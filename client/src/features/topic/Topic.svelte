@@ -5,7 +5,6 @@
   import { finished, made } from "../../../../shared/progress";
   import { mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
-  import { screens } from "../../core/registry";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
@@ -16,7 +15,7 @@
   import { exercise, kinds, lesson, nextStep, openThing, openTopic, problem, resource, roles, said, type Thing } from "./topic";
   let { topic, line }: { topic: Topic; line: string } = $props();
   type Row = { ref: string; no?: string; title: string; note?: string; thing: () => Thing }; type Group = { id: string; no?: string; title: string; note?: string; rows: Row[] };
-  const home = $derived(topic.paths.includes(line) ? line : topic.paths[0]), path = $derived(roadmap.path(home)), at = $derived(standingOf(topic.id)), known = $derived(at.state === "known" || at.state === "fading"), next = $derived(nextStep(topic, progress.marks)), mine = $derived(desk.ws?.topic === topic.id), /* Lessons have questions; the review asks them. */ asks = $derived(screens.has("review") && topic.parts.length > 0);
+  const home = $derived(topic.paths.includes(line) ? line : topic.paths[0]), path = $derived(roadmap.path(home)), at = $derived(standingOf(topic.id)), known = $derived(at.state === "known" || at.state === "fading"), next = $derived(nextStep(topic, progress.marks)), mine = $derived(desk.ws?.topic === topic.id);
   const stage = $derived.by(() => { const a = roadmap.atlas; if (!a) return 0; const { own, guests } = around(a, home), ids = [...guests, ...own]; return (layers(ids, links(a, ids, new Set(own))).get(topic.id) ?? -1) + 1; });
   const sections = $derived<{ id: string; title: string; groups: Group[] }[]>([
     { id: "learn", title: "Learn", groups: topic.parts.map((p) => ({ id: `${p.course}/${p.no}`, no: String(p.no), title: p.title, note: p.courseTitle, rows: p.lessons.map((l) => ({ ref: l.ref, no: l.no, title: l.title, thing: () => lesson(l) })) })) },
@@ -42,8 +41,8 @@
   <header>
     <div class="where"><button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}><span class="sign small">{path?.code}</span>{path?.name}</button>{#if stage}<span class="num">Stage {stage}</span>{/if}</div>
     <h1>{topic.title}</h1><p class="scope">{topic.scope}</p>
-    <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if at.state === "fading" && asks}<Button look="path" size="l" onclick={() => go("/review?topic=" + topic.id)}>Review it</Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
-      <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button>{#if asks && !known}<Button look="quiet" class="check" onclick={() => go("/review?check=" + topic.id)}>Check yourself</Button>{/if}</div>
+    <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if at.state === "fading"}<Button look="path" size="l" onclick={() => go("/review?topic=" + topic.id)}>Review it</Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
+      <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button></div>
   </header>
   {#if topic.needs.length || topic.helps.length || topic.opens.length}<div class="sits"><Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} /></div>{/if}
   {#if sections.length}<div class="main">
@@ -65,7 +64,7 @@
   .page { height: 100%; overflow: auto; background: var(--surface); container-type: inline-size; } article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; max-width: 760px; margin: 0 auto; padding: 34px 36px 80px; }
   .where { display: flex; align-items: center; gap: 12px; margin-left: -5px; } .where button { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 5px; border-radius: var(--r-2); color: var(--ink-3); font: var(--t-control); } .where button:hover { background: var(--hover); color: var(--ink); }
   h1 { margin-top: 10px; font: 650 30px/1.16 var(--sans); letter-spacing: -.026em; } .scope { max-width: 62ch; margin-top: 12px; font: var(--t-read); color: var(--ink-2); text-wrap: pretty; }
-  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 20px; } .do :global(.next) { max-width: 100%; min-width: 0; } .do :global(.next > svg) { flex: none; } .do :global(.check) { margin-left: -20px; } small { font: 450 12.5px/1.3 var(--sans); letter-spacing: 0; opacity: .78; } .do :global(.next small) { min-width: 0; }
+  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 20px; } .do :global(.next) { max-width: 100%; min-width: 0; } .do :global(.next > svg) { flex: none; } small { font: 450 12.5px/1.3 var(--sans); letter-spacing: 0; opacity: .78; } .do :global(.next small) { min-width: 0; }
   .state { display: flex; align-items: center; gap: 9px; min-width: 0; height: 38px; margin-left: -10px; padding: 0 10px; border-radius: var(--r-3); color: var(--ink-3); } .state em { display: flex; align-items: center; gap: 5px; margin-left: 4px; font: var(--t-control); color: var(--ink-2); white-space: nowrap; } .state:hover { background: var(--hover); } .state:hover em { color: var(--ink); }
   .sits { padding: 22px 0; border: solid var(--line); border-width: 1px 0; }
   h2 { margin-bottom: 8px; font: 600 17px/1.3 var(--sans); letter-spacing: -.015em; } section + section { margin-top: 34px; }
