@@ -128,7 +128,7 @@ test("from an empty desk to a lesson, by way of the map, and back", { skip: !exi
     // an address nobody meant
     for (const odd of ["/map/%E0%A4%A", "/map/nope/nope", "/topic/nope", "/w/..%2f.."]) await go(odd); await go("/map/llm"); await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor(); assert.equal(at(), "/map/llm");
     // the roadmap is not on the machine yet, and then it is
-    served = { ...atlas, paths: [], topics: {} }; await page.reload(); await page.getByRole("heading", { name: "The map is not here yet" }).waitFor(); app.emit("content", { source: "roadmap", progress: 0.5 }); served = atlas; app.emit("content"); await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor();
+    served = { ...atlas, paths: [], topics: {} }; await go("/"); await page.reload(); await page.locator(".home.alone .last").waitFor(); assert.ok(await page.locator(".home.alone").evaluate((e) => e.scrollHeight <= e.clientHeight), "nothing empty to scroll to"); await go("/map/llm"); await page.getByRole("heading", { name: "The map is not here yet" }).waitFor(); app.emit("content", { source: "roadmap", progress: 0.5 }); served = atlas; app.emit("content"); await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor();
     assert.deepEqual(errors.filter((e) => !/status of 40[04]|not a workspace|frame/.test(e)), []);
   } finally { await browser.close(); }
 });
