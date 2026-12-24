@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "ocsr helper",
+  "version": "1.0.0",
+  "description": "Opens any website beside your code in ocsr, with your own sign-ins. It acts only in the window where ocsr is open.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxWhnpEFATCd723WxDWrqgm/IsXp/+t4abNedrLxxNKmt9oeSnZ3D+JBvBhv7LtfHrP6W2qkvgExLKZ7NEfRZBPe3WZa71sv2JcNwNpsCNfgXHKYZ8y4GSp6wwhEBdNujOuZ8WnluBk3JdJo9u5aeMUEjm75pplNbGCggVhzteGKTnviWQ2cG4MpbFFiT0nccoSk2z59DsfLByuhllQ6AyYFWlXz/HEajDvFvkKRvWdXoFS2ngrIYI519Fd9EnUkK5tGqYVCNbh+RHoewk1RK5Mjy4VAkZQt6y/3NKH1fXc09mue6DpQe1CoWRAzlH9beDFdPe9Q0l5SoS377OR+i1wIDAQAB",
+  "minimum_chrome_version": "130",
+  "permissions": ["declarativeNetRequestWithHostAccess", "webNavigation", "scripting"],
+  "host_permissions": ["http://*/*", "https://*/*", "ws://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open ocsr" },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

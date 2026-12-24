@@ -1,6 +1,137 @@
-<script lang="ts">
-  import type { Source } from "../../../../shared/types";
-  let { source }: { source: Source; active: boolean } = $props();
+<script lang="ts" module>
+  import type { Trail } from "./trail";
+  /** Every open site's history: a step back in one must not move another. */
+  const trails = new Map<string, Trail>(); let seq = 0;
 </script>
-<iframe src={source.url} title={source.title}></iframe>
-<style> iframe { width: 100%; height: 100%; border: 0; background: #fff; }</style>
+<script lang="ts">
+  // A website beside the code. With the helper the page lies in the room this component leaves for it, signed in and with
+  // the study tools; in an ordinary browser window, pages that allow it are shown in a plain frame.
+  import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Ellipsis, ExternalLink, FileCode, Moon, PanelRight, RotateCw, Search, StickyNote, X, ZoomIn, ZoomOut } from "@lucide/svelte";
+  import { onMount, untrack } from "svelte";
+  import type { Place, SiteSays } from "../../../../shared/helper";
+  import type { Source } from "../../../../shared/types";
+  import { api } from "../../core/api";
+  import { command, run } from "../../core/commands.svelte";
+  import { desk, identify } from "../../core/desk.svelte";
+  import { emit } from "../../core/events.svelte";
+  import { look, prefs } from "../../core/prefs.svelte";
+  import { sourceViews } from "../../core/registry";
+  import { fail, toast } from "../../core/toast.svelte";
+  import { ide } from "../../ide/ide.svelte";
+  import Button from "../../ui/Button.svelte";
+  import Menu, { type Item } from "../../ui/Menu.svelte";
+  import { hostOf, pretty, siteName, split, titleOf, trouble, typed } from "./address";
+  import { toFile } from "./code";
+  import { helper, hostPrefs, setHost, site, writing } from "./helper.svelte";
+  import Notice from "./Notice.svelte";
+  import { arrive, start, walkable } from "./trail";
+  type Look = { frame: "yes" | "no"; title: string; icon: string; type: string };
+  let { source, active }: { source: Source; active: boolean } = $props();
+  // svelte-ignore state_referenced_locally
+  const id = source.id, first = split(source.url!).url;
+  let url = $state(first), trail = $state.raw(start()), loading = $state(true), failed = $state<{ url: string; error: string } | null>(null), seen = $state.raw<Look | null>(null), hole = $state<HTMLElement>(), field = $state<HTMLInputElement>(), draft = $state<string | null>(null);
+  let finding = $state(false), q = $state(""), found = $state({ n: 0, i: 0 }), box = $state<HTMLInputElement>(), nudge = $state(0);
+  const at = $derived(pretty(url)), host = $derived(hostOf(url)), zoom = $derived(hostPrefs(host).zoom || 1), dark = $derived(hostPrefs(host).dark ?? prefs.darkPages), bad = $derived(failed && trouble(failed.url, failed.error)), live = $derived(helper.ready && !failed);
+  const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change), named = titleOf(first);
+
+  /* ── The page speaks ── */
+  function hear(m: SiteSays) {
+    if (m.say === "loading") { loading = true; failed = null; } else if (m.say === "loaded") loading = false;
+    else if (m.say === "failed") { loading = false; void fell(m.url, m.error); }
+    else if (m.say === "here") here(m);
+    else if (m.say === "title") call(m.title); else if (m.say === "icon") patch({ icon: m.data || undefined });
+    else if (m.say === "scroll") { trail.steps[trail.i].at = m.at; mark(m.at); }
+    else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
+    else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
+    else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
+    else if (m.say === "found") found = { n: m.n, i: m.i }; else if (m.say === "zoom") scale(m.by);
+  }
+  function here(m: Extract<SiteSays, { say: "here" }>) {
+    const fresh = trail.i < 0, asked = trail.want, was = trail.steps[asked]?.key; trail = arrive(trail, m, ++seq); trails.set(id, trail); url = m.url; failed = null; draft = null;
+    const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as Place | undefined; if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });
+    if (!fresh) patch({ url: m.url, by: siteName(m.url), at: {} }); else if (m.url !== source.url) patch({ url: m.url }); if (finding && q) seek();
+  }
+  const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
+  /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
+  function call(title: string) { if (desk.ws?.name === named && desk.sources.length === 1) desk.set({ name: title }); patch({ title }); }
+  /** A page that did not open may be a PDF, which a frame does not show but the desk does. */
+  async function fell(at: string, error: string) { if (/BLOCKED|ABORTED/.test(error) && sourceViews.has("pdf")) { const l = await api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null); if (l?.type === "application/pdf") { desk.add({ kind: "pdf", title: titleOf(at), url: at }, { after: id }); if (trail.i < 0) desk.set({ sources: desk.sources.filter((s) => s.id !== id) }); else site.go(id, url, true); return; } } url = at; failed = { url: at, error }; }
+  let kin = id; // the last tab opened from here, so that several opened in a row keep their order
+  async function beside(href: string, quiet = false) { const s = await identify(href); if (!s) return; if (!desk.sources.some((x) => x.id === kin)) kin = id; kin = desk.add(s, { after: kin, quiet })?.id ?? id; }
+  async function keep(text: string, hints: Parameters<typeof toFile>[1]) { const f = toFile(text, hints, new Set(ide.files().map((x) => x.path))); await ide.write({ [f.name]: f.text }); site.focus(); }
+
+  /* ── And is spoken to ── */
+  function walk(d: 1 | -1) {
+    const to = trail.i + d, step = trail.steps[to]; if (!step) return; trail = { ...trail, want: to }; trails.set(id, trail);
+    if (!failed && walkable(trail, to, [...trails].filter(([k]) => k !== id).map(([, t]) => t))) site.ask(id, { ask: "traverse", key: step.key }); else site.go(id, step.url, true);
+  }
+  const visit = (href: string) => { failed = null; loading = true; if (helper.ready) site.go(id, href); else { url = href; patch({ url: href, title: titleOf(href), by: siteName(href), at: {}, icon: undefined }); void peek(); } };
+  const reload = () => { loading = true; if (failed) { const to = failed.url; failed = null; site.go(id, to, true); } else if (helper.ready) site.ask(id, { ask: "reload" }); else nudge++; };
+  const scale = (by: number) => { const z = by ? [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] : [1], i = z.indexOf(zoom); setHost(host, { zoom: z[Math.max(0, Math.min(z.length - 1, (i < 0 ? 5 : i) + by))] ?? 1 }); };
+  async function submit(e: Event) {
+    e.preventDefault(); const to = typed(draft ?? ""); if (!to) return void (draft = null); const s = await identify(to); draft = null; field?.blur();
+    if (s && s.kind !== "site") desk.add(s, { after: id }); else visit(to); site.focus(id);
+  }
+  const seek = (step?: 1 | -1) => site.ask(id, { ask: "find", text: q, step });
+  function find() { finding = true; requestAnimationFrame(() => box?.select()); if (q) seek(); }
+  function done() { finding = false; found = { n: 0, i: 0 }; site.ask(id, { ask: "find", text: "" }); site.focus(id); }
+  const tab = () => void window.open(url, "_blank", "noopener"), copy = () => navigator.clipboard.writeText(url).then(() => toast("Copied the address"), fail);
+  /** For sites that insist on a window of their own: one that covers the reading side and leaves the code in view. */
+  const aside = () => void window.open(url, "ocsr-beside", `popup,width=${Math.round(hole!.clientWidth)},height=${Math.round(innerHeight)},left=${screenX + Math.round(hole!.getBoundingClientRect().left)},top=${screenY}`);
+
+  $effect(() => { if (!helper.ready || !hole) return; const el = hole; return untrack(() => { const shut = site.open(id, first, el, hear); return () => { shut(); trails.delete(id); }; }); });
+  $effect(() => { site.show(id, active && live && desk.ws?.view !== "code"); });
+  $effect(() => { if (helper.ready) site.ask(id, { ask: "mute", on: !active }); });
+  // Something that points at a passage (a note, a citation) sends it here.
+  $effect(() => { const text = source.at?.passage as string | undefined; if (text && trail.i >= 0) { site.ask(id, { ask: "passage", text }); untrack(() => desk.mark(id, { passage: undefined })); } });
+  $effect(() => { if (failed?.error !== "INTERNET_DISCONNECTED") return; const again = () => reload(); addEventListener("online", again); return () => removeEventListener("online", again); });
+
+  /* ── In an ordinary window ── */
+  async function peek() { const to = url; seen = null; loading = true; const l = await api.get<Look>("/web/look?url=" + encodeURIComponent(to)).catch(() => null); if (to !== url) return; loading = false; seen = l || { frame: "yes", title: "", icon: "", type: "" }; if (l?.title) call(l.title); if (l?.icon) patch({ icon: l.icon }); }
+  onMount(() => { if (!helper.here) void peek(); });
+
+  $effect(() => { if (!active) return; const page = () => live && !writing.on; return command(
+    { id: "site.back", title: "Back in this page", group: "Page", keys: "Alt+ArrowLeft", icon: ArrowLeft, when: () => page() && trail.i > 0, run: () => walk(-1) }, { id: "site.forward", title: "Forward in this page", group: "Page", keys: "Alt+ArrowRight", icon: ArrowRight, when: () => page() && trail.i < trail.steps.length - 1, run: () => walk(1) },
+    { id: "site.reload", title: "Load this page again", group: "Page", keys: "Mod+R", icon: RotateCw, when: () => !writing.on, run: reload }, { id: "site.address", title: "Edit this page's address", group: "Page", keys: "Alt+D", when: () => !writing.on, run: () => { site.focus(); field?.focus(); } },
+    { id: "site.find", title: "Find on this page", group: "Page", keys: "Mod+F", icon: Search, when: page, run: () => { site.focus(); find(); } }, { id: "site.dark", title: "Turn the dark look of this site on or off", group: "Page", icon: Moon, when: () => live && look.dark, run: () => setHost(host, { dark: !dark }) },
+    { id: "site.larger", title: "Larger page", group: "Page", keys: "Mod+= Mod+Shift++", icon: ZoomIn, when: page, run: () => scale(1) }, { id: "site.smaller", title: "Smaller page", group: "Page", keys: "Mod+-", icon: ZoomOut, when: page, run: () => scale(-1) }, { id: "site.size", title: "Page at its own size", group: "Page", keys: "Mod+0", when: page, run: () => scale(0) },
+    { id: "site.note", title: "Add the selected text to notes", group: "Page", icon: StickyNote, when: () => live, run: () => site.ask(id, { ask: "take", what: "note" }) }, { id: "site.code", title: "Open the selected code in the editor", group: "Page", icon: FileCode, when: () => live, run: () => site.ask(id, { ask: "take", what: "code" }) },
+    { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab }, { id: "source.focus", title: "Go between the page and the code", group: "View", keys: "F6", when: () => live, run: () => (document.hasFocus() ? site.focus(id) : (site.focus(), ide.editor?.focus())) },
+  ); });
+  const items = (): Item[] => [...(live ? ([{ label: "Find on this page", icon: Search, keys: "Mod+F", run: find }, { label: "Larger", icon: ZoomIn, keys: "Mod+=", note: zoom === 1 ? undefined : Math.round(zoom * 100) + "%", run: () => scale(1) }, { label: "Smaller", icon: ZoomOut, keys: "Mod+-", run: () => scale(-1) }, ...(look.dark ? [{ label: "Dark look", icon: dark ? undefined : Moon, checked: dark, note: "this site", run: () => run("site.dark") }] : []), "line"] as Item[]) : []), { label: "Copy address", icon: Copy, run: copy }, { label: "Open in a browser tab", icon: ExternalLink, run: tab }];
+</script>
+
+<div class="site">
+  <div class="tools">
+    {#if finding}
+      <form class="box find" onsubmit={(e) => { e.preventDefault(); seek(1); }}><Search size={14} strokeWidth={1.75} /><input bind:this={box} bind:value={q} oninput={() => seek()} placeholder="Find on this page" aria-label="Find on this page" spellcheck="false" onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); done(); } else if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); seek(-1); } }} />{#if q}<span class="num">{found.n ? `${found.i} of ${found.n}${found.n >= 5000 ? "+" : ""}` : "None"}</span>{/if}</form>
+      <Button look="quiet" size="s" icon={ArrowUp} label="Previous" keys="Shift+Enter" disabled={!found.n} onclick={() => seek(-1)} /><Button look="quiet" size="s" icon={ArrowDown} label="Next" keys="Enter" disabled={!found.n} onclick={() => seek(1)} /><Button look="quiet" size="s" icon={X} label="Done" keys="Esc" onclick={done} />
+    {:else}
+      {#if helper.here}<Button look="quiet" size="s" icon={ArrowLeft} label="Back" keys="Alt+ArrowLeft" disabled={trail.i < 1} onclick={() => walk(-1)} /><Button look="quiet" size="s" icon={ArrowRight} label="Forward" keys="Alt+ArrowRight" disabled={trail.i >= trail.steps.length - 1} onclick={() => walk(1)} />{/if}
+      <Button look="quiet" size="s" icon={RotateCw} label="Load again" keys="Mod+R" onclick={reload} />
+      <form class="box" onsubmit={submit}><input bind:this={field} value={draft ?? url} oninput={(e) => (draft = e.currentTarget.value)} onfocus={(e) => e.currentTarget.select()} onblur={(e) => { if (draft !== null && !e.relatedTarget) draft = null; e.currentTarget.scrollLeft = 0; }} onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); draft = null; site.focus(id); } }} aria-label="Address" spellcheck="false" autocomplete="off" /><span class="at cut" aria-hidden="true">{#if at.plain}<i>{at.plain}</i>{/if}<b>{at.host}</b>{at.rest}</span></form>
+      {#if zoom !== 1 && live}<Button look="quiet" size="s" label="Back to 100%" keys="Mod+0" onclick={() => scale(0)}><span class="num">{Math.round(zoom * 100)}%</span></Button>{/if}
+      <Menu {items} align="end" width={228}>{#snippet button({ toggle })}<Button look="quiet" size="s" icon={Ellipsis} label="More" onclick={toggle} />{/snippet}</Menu>
+    {/if}
+    {#if loading}<i class="line" aria-hidden="true"></i>{/if}
+  </div>
+  <div bind:this={hole} class={["hole", { clear: live }]}>
+    {#if bad}<Notice icon={source.icon} name={siteName(url)} title={bad.title} text={bad.text}>{#if bad.retry}<Button onclick={reload}>Try again</Button>{/if}<Button look={bad.retry ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>Open in a browser tab</Button></Notice>
+    {:else if helper.old}<Notice title="The helper is older than the desk" text="Close this window and open ocsr again: it brings the new one. Until then, websites open in a browser tab."><Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button></Notice>
+    {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe src={url} title={source.title} allow="fullscreen; clipboard-write; autoplay"></iframe>{/key}
+    {:else if seen}<Notice icon={seen.icon} name={siteName(url)} title={seen.title || titleOf(url)} text="This site does not open inside other pages. It can stand beside this window instead." note="Opened from the ocsr icon on your laptop, every site opens right here, with your own sign-ins."><Button look="solid" icon={PanelRight} onclick={aside}>Open beside this window</Button><Button onclick={tab}>Open in a tab</Button></Notice>{/if}
+  </div>
+</div>
+
+<style>
+  .site { display: flex; flex-direction: column; height: 100%; } .hole { position: relative; flex: 1; min-height: 0; } iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+  /* The page lies behind the app here while something floats over it, so nothing may be painted in front of it. */
+  :global(.pane:has(> .views > .on > .site > .clear)) { background: transparent; }
+  .tools { position: relative; display: flex; align-items: center; gap: 2px; flex: none; height: var(--h-tool); padding: 0 5px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .box { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; height: 26px; margin: 0 4px; border-radius: var(--r-2); color: var(--ink-4); transition: background var(--fast); } .box:hover { background: var(--hover); } .box:focus-within { background: var(--bg); box-shadow: 0 0 0 1px var(--line-3); }
+  input { flex: 1; min-width: 0; height: 100%; padding: 0 9px; border: 0; background: none; outline: none; color: var(--ink); font: 400 12.5px/1 var(--sans); } input::placeholder { color: var(--ink-4); }
+  .at { position: absolute; inset: 0 9px; font: 400 12.5px/26px var(--sans); color: var(--ink-4); pointer-events: none; } .at b { font-weight: 450; color: var(--ink-2); } .at i { font-style: normal; } .box:not(.find, :focus-within) input { color: transparent; } .box:focus-within .at { display: none; }
+  .find { padding: 0 9px; gap: 8px; background: var(--bg); box-shadow: 0 0 0 1px var(--line-2); } .find input { padding: 0; } .find .num { flex: none; }
+  /* Shown only when a page takes its time. */
+  .line { position: absolute; left: 0; bottom: -1px; width: 30%; height: 1.5px; background: var(--path); opacity: 0; animation: show 0s .3s forwards, run 1.1s .3s var(--ease) infinite alternate; } @keyframes show { to { opacity: 1; } } @keyframes run { to { left: 70%; } }
+</style>

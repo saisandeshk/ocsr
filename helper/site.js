@@ -1,0 +1,125 @@
+// Runs in every page opened beside the code, before the page's own scripts, and does nothing in any other tab.
+// Here: where the page is, the keys, the links, the scroll, the sound and the dark look. In study.js: finding, notes, code.
+/** @import { Place } from "../shared/helper.ts" */
+var ocsr = [...location.ancestorOrigins].at(-1) === "chrome-extension://" + chrome.runtime.id && window.name !== "ocsr-app" ? start() : null;
+
+function start() {
+  const port = chrome.runtime.connect({ name: window.name }), say = (/** @type {any} */ m) => { try { port.postMessage(m); } catch {} };
+  // Kept from before Dark Reader is loaded: it puts one of its own in this place, which does not answer.
+  const request = /** @type {(m: any) => Promise<any>} */ (chrome.runtime.sendMessage.bind(chrome.runtime));
+  /** @type {any} */
+  let now = { role: "", chords: [], links: [], colors: {}, dark: false, mute: false }; const asked = new Map(), changed = new Set();
+  const on = (/** @type {string} */ ask, /** @type {(m: any) => void} */ f) => asked.set(ask, f);
+  port.onMessage.addListener((m) => asked.get(m.ask)?.(m));
+
+  /* ── Nothing is shown until we know how: no white flash before a dark page ── */
+  const veil = new CSSStyleSheet(); veil.replaceSync("html { visibility: hidden !important }"); document.adoptedStyleSheets.push(veil);
+  const small = new CSSStyleSheet(); small.replaceSync(":where(html) { scrollbar-width: thin } img[data-ocsr=ink] { filter: invert(1) hue-rotate(180deg); background: none !important } img:is([data-ocsr=paper], [data-ocsr=sheet]) { filter: invert(.94) hue-rotate(180deg) } img[data-ocsr=sheet] { background: #fff !important } img[data-ocsr=bright] { filter: brightness(.86) }"); document.adoptedStyleSheets.push(small);
+  const unveil = () => { if (document.adoptedStyleSheets.includes(veil)) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== veil); };
+  setTimeout(unveil, 1500);
+  on("settle", (m) => {
+    const first = !now.role; now = m; if (first) { if (m.role === "site") follow(); if (m.role === "player") captions(); else { links(); if (m.role === "site") scrolling(); } keys(); }
+    if (first && !m.dark) unveil(); darken(); hush(m.mute); changed.forEach((f) => f(m));
+  });
+
+  /* ── Where the page is ── */
+  function follow() {
+    const here = (/** @type {string} */ nav) => say({ say: "here", url: location.href, key: navigation.currentEntry?.key || "", nav }); let title = "", icon = "";
+    const name = () => {
+      if (document.title && document.title !== title) say({ say: "title", title: (title = document.title).slice(0, 300) });
+      if (document.readyState === "loading") return; const list = /** @type {HTMLLinkElement[]} */ ([...document.querySelectorAll('link[rel~="icon" i]')]), best = list.find((l) => /svg/.test(l.type + l.href)) || list.find((l) => /32|48|64|96/.test(String(l.sizes))) || list[0], url = best?.href || new URL("/favicon.ico", location.href).href;
+      if (url !== icon) say({ say: "icon", url: (icon = url) });
+    };
+    here(navigation.activation?.navigationType || "push"); navigation.addEventListener("currententrychange", (/** @type {any} */ e) => { if (e.navigationType) here(e.navigationType); });
+    const begin = () => { name(); new MutationObserver(name).observe(document.head || document.documentElement, { childList: true, subtree: true, characterData: true }); }; document.readyState === "loading" ? addEventListener("DOMContentLoaded", begin) : begin();
+    on("traverse", ({ key }) => navigation.traverseTo(key)); on("reload", () => location.reload());
+  }
+
+  /* ── The app's keys. In a text field of the page, the page comes first ── */
+  const field = (/** @type {any} */ el) => !!el?.closest?.("textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])");
+  const chord = (/** @type {KeyboardEvent} */ e) => { const k = e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : { BracketLeft: "[", BracketRight: "]", Slash: "/", Period: ".", Comma: ",", Backslash: "\\", Backquote: "Backquote" }[e.code] || e.key; return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+"); };
+  function keys() {
+    const press = (/** @type {KeyboardEvent} */ e) => { const c = chord(e); if (e.isComposing || !now.chords.includes(c)) return false; e.preventDefault(); e.stopImmediatePropagation(); say({ say: "key", chord: c }); return true; };
+    addEventListener("keydown", (e) => { if (!field(e.composedPath()[0])) press(e); }, true);
+    addEventListener("keydown", (e) => {
+      if (e.defaultPrevented) return; const el = /** @type {HTMLElement} */ (e.composedPath()[0]); if (field(el) && press(e)) return;
+      if (e.key === "Escape" && !e.isComposing && !document.fullscreenElement) { if ([...closers].some((f) => f())) return; if (field(el)) el.blur(); else say({ say: "key", chord: "Escape" }); }
+    });
+    // Ctrl and the wheel zoom this page, not the whole window. Listening only while Ctrl is down keeps scrolling smooth.
+    const wheel = (/** @type {WheelEvent} */ e) => { if (!e.ctrlKey) return; e.preventDefault(); say({ say: "zoom", by: e.deltaY < 0 ? 1 : -1 }); };
+    if (now.role !== "player") { addEventListener("keydown", (e) => { if (e.key === "Control" && !e.repeat) addEventListener("wheel", wheel, { passive: false }); }, true); for (const n of ["keyup", "blur"]) addEventListener(n, (/** @type {any} */ e) => { if (n === "blur" || e.key === "Control") removeEventListener("wheel", wheel); }, true); }
+  }
+  /** What Esc closes first: study.js adds its own things. Each says whether it closed something. @type {Set<() => boolean>} */
+  const closers = new Set();
+
+  /* ── Links: some open beside this page, some the app opens in its own way ── */
+  function links() {
+    const follow = (/** @type {MouseEvent} */ e) => {
+      if (e.defaultPrevented || e.button > 1) return; const a = /** @type {HTMLAnchorElement | undefined} */ (e.composedPath().find((n) => n instanceof HTMLAnchorElement && n.href)); if (!a || a.hasAttribute("download") || !/^https?:$/.test(a.protocol)) return;
+      const aside = e.button === 1 || e.ctrlKey || e.metaKey, target = (a.target || document.querySelector("base")?.target || "").toLowerCase(), own = a.hostname !== location.hostname || /\.pdf$/i.test(a.pathname);
+      if (aside || (target && !["_self", "_top", "_parent"].includes(target) && !window.frames[target]) || (own && now.links.some((/** @type {string} */ r) => new RegExp(r, "i").test(a.href)))) { e.preventDefault(); say({ say: "open", url: a.href, quiet: aside && !e.shiftKey }); }
+      else if (target === "_top" || target === "_parent") { e.preventDefault(); if (now.role === "site") location.href = a.href; else say({ say: "open", url: a.href, quiet: false }); }
+    };
+    addEventListener("click", follow); addEventListener("auxclick", follow);
+    // The mouse's own back and forward buttons would move the whole window.
+    addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); say({ say: "key", chord: e.button === 3 ? "Alt+ArrowLeft" : "Alt+ArrowRight" }); } }, true);
+  }
+
+  /* ── The place on the page ── */
+  function scrolling() {
+    const page = () => document.scrollingElement || document.documentElement; let timer = 0, settling = 0;
+    const path = (/** @type {Element} */ el) => { const p = []; for (let x = el; x && x !== document.body; x = x.parentElement) { if (x.id && document.querySelectorAll("#" + CSS.escape(x.id)).length === 1) { p.unshift("#" + CSS.escape(x.id)); return p.join(">"); } p.unshift(`${x.localName}:nth-child(${[...x.parentElement.children].indexOf(x) + 1})`); } return "body>" + p.join(">"); };
+    addEventListener("scroll", (e) => {
+      const t = e.target === document ? page() : /** @type {Element} */ (e.target); if (settling || (t !== page() && t.clientHeight < innerHeight * 0.5) || field(t)) return;
+      clearTimeout(timer); timer = setTimeout(() => t.isConnected && say({ say: "scroll", at: { y: Math.round(t.scrollTop), h: t.scrollHeight, ...(t === page() ? {} : { box: path(t) }) } }), 180);
+    }, { capture: true, passive: true });
+    // Pages grow while they load, so the place is kept for a few seconds, or until the reader moves.
+    on("scroll", (/** @type {{ at: Place }} */ { at }) => {
+      clearInterval(settling); const until = Date.now() + 6000, stop = () => { clearInterval(settling); settling = 0; for (const n of ["wheel", "pointerdown", "keydown"]) removeEventListener(n, stop, true); };
+      for (const n of ["wheel", "pointerdown", "keydown"]) addEventListener(n, stop, { capture: true, passive: true });
+      const move = () => { const t = at.box ? document.querySelector(at.box) : page(); if (t) { const whole = t.scrollHeight >= at.h * 0.97; t.scrollTo({ top: at.y * (whole ? t.scrollHeight / at.h : 1), behavior: "instant" }); if (whole && document.readyState === "complete") return stop(); } if (Date.now() > until) stop(); };
+      settling = setInterval(move, 120); move();
+    });
+  }
+
+  /* ── Sound: a page behind another tab keeps going, silently ── */
+  const hushed = new Set(); let silent = false; const quiet = (/** @type {any} */ m) => { if (silent && m instanceof HTMLMediaElement && !m.muted) { m.muted = true; hushed.add(m); } };
+  function hush(/** @type {boolean} */ v) { if (v === silent) return; silent = v; if (v) document.querySelectorAll("video, audio").forEach(quiet); else { hushed.forEach((m) => (m.muted = false)); hushed.clear(); } }
+  addEventListener("play", (e) => quiet(e.target), true); addEventListener("volumechange", (e) => quiet(e.target), true); on("mute", (m) => hush(m.on));
+
+  /* ── The dark look ── */
+  let inked = /** @type {() => void} */ (() => {}); const ink = new Promise((done) => (inked = () => done(undefined))), light = (/** @type {string} */ c) => { const [r, g, b, a = 1] = (c.match(/[\d.]+/g) || []).map(Number); return a < 0.1 ? null : (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  on("ink", inked);
+  /** Whether the page is dark by itself. Asked when it is about to be drawn for the first time, once its styles are in. */
+  const isDark = () => { const [h, b] = [document.documentElement, document.body].map((e) => e && getComputedStyle(e)), l = (b && light(b.backgroundColor)) ?? light(h.backgroundColor); return l === null || l === undefined ? h.colorScheme === "dark" : l < 0.3; };
+  let worn = "", turn = 0;
+  async function darken() {
+    const mine = ++turn; if (!now.dark) { if (worn) { worn = ""; DarkReader.disable(); drawings.disconnect(); fresh.disconnect(); document.querySelectorAll("img[data-ocsr]").forEach((i) => i.removeAttribute("data-ocsr")); } return; }
+    if (worn) return wear(); await ink; if (typeof DarkReader === "undefined") return unveil();
+    await new Promise((done) => (document.hidden ? done(0) : requestAnimationFrame(done))); if (mine !== turn) return; if (now.force || !isDark()) wear(); requestAnimationFrame(unveil);
+  }
+  // Pictures are looked at shortly before they come into view (inside a frame, the margin counts only from the document).
+  // The helper does the looking: a page may not read another site's pictures.
+  const looked = new WeakMap(), drawings = new IntersectionObserver((seen) => {
+    for (const { isIntersecting, target } of seen) { if (!isIntersecting) continue; const i = /** @type {HTMLImageElement} */ (target), src = i.currentSrc; drawings.unobserve(i); void request({ drawing: src }).then((k) => { if (worn && i.currentSrc === src) k && (k !== "sheet" || i.width > 140) ? i.setAttribute("data-ocsr", k) : i.removeAttribute("data-ocsr"); }, () => {}); }
+  }, { root: document, rootMargin: "800px" });
+  const pictures = () => { for (const i of document.images) if (looked.get(i) !== i.currentSrc && /^(https?|data):/.test(i.currentSrc) && i.width > 12) { looked.set(i, i.currentSrc); drawings.observe(i); } }; let later = 0;
+  const soon = () => { clearTimeout(later); later = setTimeout(pictures, 200); }, fresh = new MutationObserver(soon); addEventListener("load", () => worn && soon(), true);
+  function wear() {
+    const { surface, "ink-2": text, path } = now.colors, next = [surface, text, path].join(); if (next === worn) return; if (!worn) { fresh.observe(document, { childList: true, subtree: true }); soon(); } worn = next;
+    DarkReader.setFetchMethod(async (/** @type {string} */ url) => { const r = await request({ sheet: url }); if (!r) throw new Error("No style sheet at " + url); return new Response(Uint8Array.from(atob(r.data.split(",")[1]), (c) => c.charCodeAt(0)), { headers: { "Content-Type": r.type } }); });
+    DarkReader.enable({ brightness: 100, contrast: 96, sepia: 0, darkSchemeBackgroundColor: surface, darkSchemeTextColor: text, selectionColor: path }, { invert: [], css: "", ignoreInlineStyle: [], ignoreImageAnalysis: [], disableStyleSheetsProxy: true, disableCustomElementRegistryProxy: true });
+  }
+
+  /* ── A video player inside the app: the captions it has loaded, for the transcript ── */
+  function captions() {
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return; const done = new Set();
+    new PerformanceObserver((list) => { for (const { name } of list.getEntries()) if (name.includes("/api/timedtext?") && !done.has(name)) { done.add(name); void read(new URL(name)); } }).observe({ type: "resource", buffered: true });
+    const read = async (/** @type {URL} */ url) => {
+      url.searchParams.set("fmt", "json3"); const r = await fetch(url).then((r) => r.json()).catch(() => null); if (!r?.events) return;
+      const lines = r.events.map((/** @type {any} */ e) => ({ at: e.tStartMs / 1000, for: (e.dDurationMs || 0) / 1000, text: (e.segs || []).map((/** @type {any} */ s) => s.utf8).join("").replace(/\s+/g, " ").trim() })).filter((/** @type {any} */ l) => l.text);
+      if (lines.length) say({ say: "captions", video: url.searchParams.get("v"), lang: url.searchParams.get("tlang") || url.searchParams.get("lang"), lines });
+    };
+  }
+  return { say, on, field, closers, changed, get now() { return now; } };
+}
