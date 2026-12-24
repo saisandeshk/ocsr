@@ -42,7 +42,7 @@
       [
         ...can("editor.action.formatDocument", "Format the file"),
         ...can("editor.action.commentLine", "Comment or uncomment"),
-        ...can("editor.action.changeAll", "Change every occurrence"),
+        ...can("editor.action.changeAll", "Change every match"),
       ],
       [
         ...act("editor.action.clipboardCutAction", "Cut", "Mod+X"),
@@ -195,13 +195,23 @@
     .codicon {
       color: inherit;
     }
+    .cldr.codicon {
+      color: var(--ink-4);
+      font-size: 11px;
+    }
     .suggest-widget,
     .monaco-hover,
     .parameter-hints-widget,
     .find-widget {
       border-radius: var(--r-3) !important;
-      box-shadow: var(--shadow) !important;
       font-family: var(--sans);
+    }
+    /* Only while they are there: they wait just above the text, and a shadow would hang down from under the tabs. */
+    .suggest-widget.visible,
+    .monaco-hover:not(.hidden),
+    .parameter-hints-widget.visible,
+    .find-widget.visible {
+      box-shadow: var(--shadow) !important;
     }
     .find-widget {
       top: 6px !important;

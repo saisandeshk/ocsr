@@ -25,6 +25,8 @@ const hide = () => {
     warm = Date.now();
   }
 };
+// Whoever takes the keys no longer looks at what the pointer rests on.
+addEventListener("keydown", hide, true);
 const mac = /Mac/.test(navigator.platform);
 const signs: Record<string, string> = {
   Mod: mac ? "⌘" : "Ctrl",

@@ -12,7 +12,7 @@
   import { ago, clock, day } from "../../ui/ago";
   import Button from "../../ui/Button.svelte";
   import { back, url } from ".";
-  let { path }: { path: string } = $props();
+  let { path, active }: { path: string; active: boolean } = $props();
   type Text = { id: number; text?: string; binary?: boolean };
   let list = $state.raw<Version[] | null>(null);
   let error = $state("");
@@ -228,7 +228,7 @@
     {:else if shown?.now.binary}<p class="faint">
         This version holds bytes, not text, so there is nothing to compare. You can still go back to it.
       </p>
-    {:else if sides}<Compare {...sides} />{/if}
+    {:else if sides}<Compare {...sides} {active} />{/if}
   </div>
 </div>
 

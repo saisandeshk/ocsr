@@ -46,7 +46,7 @@ const table: Record<string, [id: string, title: string, keys?: string][]> = {
   Select: [
     ["editor.action.addSelectionToNextFindMatch", "Select the next match too", "Mod+D"],
     ["editor.action.selectHighlights", "Select every match", "Mod+Shift+L"],
-    ["editor.action.changeAll", "Change every occurrence", "Mod+F2"],
+    ["editor.action.changeAll", "Change every match", "Mod+F2"],
     ["editor.action.moveSelectionToNextFindMatch", "Skip this match, select the next"],
     ["editor.action.insertCursorAbove", "Add a cursor above", "Mod+Alt+ArrowUp"],
     ["editor.action.insertCursorBelow", "Add a cursor below", "Mod+Alt+ArrowDown"],

@@ -400,8 +400,9 @@ class Ide {
         if (g.active === path) this.put(g);
         return this.keep();
       }
+      const here = !!t.doc && g.editor?.getModel() === t.doc.model;
       this.put(g, !!o.line);
-      if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor));
+      if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor, here));
       if (o.focus !== false)
         this.when(g, () =>
           requestAnimationFrame(() => g.active === path && this.group === g && !t!.shows && g.editor?.focus()),
@@ -451,7 +452,7 @@ class Ide {
     const g = this.show_(id, { title: o.title, readonly: !o.save && o.readonly !== false }, o);
     g.tabs.find((t) => t.path === id)!.doc = d;
     this.put(g, !!o.line);
-    if (o.line) this.when(g, () => this.reveal(o.line!, 1, undefined, undefined, g.editor));
+    if (o.line) this.when(g, () => this.reveal(o.line!, 1, undefined, undefined, g.editor, false));
     if (o.focus) this.when(g, () => requestAnimationFrame(() => g.editor?.focus()));
   }
   /** A tab filled by a component of yours. Opening the same `id` again gives it new props. */
@@ -530,14 +531,15 @@ class Ide {
       };
     }
   }
-  reveal(line: number, column = 1, endLine?: number, endColumn?: number, e = this.editor) {
+  /** Puts the cursor on a line and brings it into view: gliding there, or at once in a text that has only just come. */
+  reveal(line: number, column = 1, endLine?: number, endColumn?: number, e = this.editor, glide = true) {
     if (!e?.getModel()) return;
     e.setSelection(
       endLine
         ? { startLineNumber: line, startColumn: column, endLineNumber: endLine, endColumn: endColumn ?? 1 }
         : { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column },
     );
-    e.revealLineInCenterIfOutsideViewport(line);
+    e.revealLineInCenterIfOutsideViewport(line, glide ? 0 : 1);
     const g = this.groups.find((g) => g.editor === e);
     if (g) this.moved(g);
   }

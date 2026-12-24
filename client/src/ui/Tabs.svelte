@@ -174,7 +174,7 @@
     align-self: stretch;
     min-width: 0;
     flex: 1;
-    overflow-x: auto;
+    overflow: auto hidden;
     scrollbar-width: none;
     outline: none;
   }

@@ -239,14 +239,25 @@
     const l = picked();
     const e = l.length === 1 ? l[0] : null;
     const where = e ? (e.dir ? e.path : parent(e.path)) : "";
-    const many = l.length > 1;
+    if (l.length > 1)
+      return [
+        {
+          label: `Copy ${l.length} paths`,
+          icon: ClipboardCopy,
+          run: () => void navigator.clipboard.writeText(l.map((e) => e.path).join("\n")),
+        },
+        "line",
+        {
+          label: `Delete ${l.length} items`,
+          icon: Trash2,
+          keys: "Delete",
+          danger: true,
+          run: () => void remove(l).catch(fail),
+        },
+      ];
     return [
-      ...(many
-        ? []
-        : [
-            { label: "New file", icon: FilePlus, run: () => add("file", where) },
-            { label: "New folder", icon: FolderPlus, run: () => add("folder", where) },
-          ]),
+      { label: "New file", icon: FilePlus, run: () => add("file", where) },
+      { label: "New folder", icon: FolderPlus, run: () => add("folder", where) },
       ...(e
         ? ([
             "line",
@@ -269,7 +280,7 @@
         ? ([
             "line",
             {
-              label: many ? `Delete ${l.length} items` : "Delete",
+              label: "Delete",
               icon: Trash2,
               keys: "Delete",
               danger: true,

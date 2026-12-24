@@ -30,11 +30,13 @@
   let seen = $state<Record<string, boolean>>({});
   let width = $state(800);
   let files = $state<Files>();
-  const showing = $derived(!!desk.ws?.ide.files);
+  // In a narrow window the files lie over the code, only for as long as they are asked for.
+  let peek = $state(false);
+  const narrow = $derived(width < 560);
+  const showing = $derived(narrow ? peek : !!desk.ws?.ide.files);
   const list = $derived(panels.filter((p) => p.when?.() ?? true));
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
-  const narrow = $derived(width < 560);
   const two = $derived(ide.groups.length > 1);
   const blank = $derived(!two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
@@ -42,7 +44,13 @@
   $effect(() => {
     if (open) seen[open.id] = true;
   });
-  const show = (on: boolean) => desk.set({ ide: { ...desk.ws!.ide, files: on } });
+  const show = (on: boolean) => {
+    if (narrow) peek = on;
+    else desk.set({ ide: { ...desk.ws!.ide, files: on } });
+  };
+  $effect(() => {
+    if (!narrow) peek = false;
+  });
   const step = (d: number) => {
     const g = ide.group;
     const i = g.tabs.findIndex((t) => t.path === g.active);
@@ -365,15 +373,20 @@
 {/snippet}
 {#snippet panel()}
   <div class="panel">
-    <div class="bar" role="tablist" aria-label="Panel">
-      {#each list as p (p.id)}{const n = $derived(p.badge?.())}<button
-          role="tab"
-          class="pick"
-          aria-selected={p.id === ide.panel}
-          onclick={() => ide.show(p.id)}
-        >
-          {p.title}{#if n}<b>{n}</b>{/if}
-        </button>{/each}
+    <div class="bar">
+      <div class="picks" role="tablist" aria-label="Panel">
+        {#each list as p (p.id)}{const n = $derived(p.badge?.())}{const on = $derived(p.id === ide.panel)}<button
+            role="tab"
+            class="pick"
+            aria-selected={on}
+            onclick={() => ide.show(p.id)}
+            {@attach (node) => {
+              if (on) node.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }}
+          >
+            {p.title}{#if n}<b>{n}</b>{/if}
+          </button>{/each}
+      </div>
       <span class="tools">
         {#if open?.tools}{#key open.id}<Lazy load={open.tools} />{/key}{/if}
       </span><Button
@@ -542,7 +555,16 @@
     min-height: 0;
     background: var(--bg);
   }
+  .picks {
+    display: flex;
+    gap: 2px;
+    align-self: stretch;
+    min-width: 0;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
   .pick {
+    flex: none;
     position: relative;
     display: flex;
     align-items: center;
@@ -564,7 +586,7 @@
     position: absolute;
     left: 9px;
     right: 9px;
-    bottom: -1px;
+    bottom: 0;
     height: 2px;
     background: var(--path);
     border-radius: 2px 2px 0 0;
@@ -578,10 +600,9 @@
     text-align: center;
   }
   .tools {
-    flex: 1;
+    flex: 1 0 auto;
     display: flex;
     justify-content: flex-end;
-    min-width: 0;
   }
   .body {
     flex: 1;
