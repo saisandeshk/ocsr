@@ -4,6 +4,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
@@ -119,7 +120,11 @@ export class Http {
         const m = r.method === method && r.test.exec(url.pathname); if (!m) continue;
         r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
         const out = await r.handle(c);
-        if (out !== undefined && !res.headersSent) { const body = JSON.stringify(out); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(body); }
+        if (out !== undefined && !res.headersSent) {
+          // Outlines, lessons and trees shrink to a fifth, which a tunnel feels.
+          const text = JSON.stringify(out), zip = text.length > 4000 && /\bgzip\b/.test(String(req.headers["accept-encoding"]));
+          res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...(zip ? { "Content-Encoding": "gzip" } : {}) }).end(zip ? gzipSync(text, { level: 4 }) : text);
+        }
         return;
       }
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");
