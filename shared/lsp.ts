@@ -1,0 +1,14 @@
+// What the server says to an open editor about a language server, beside the language server protocol itself.
+
+/** Which servers look after which languages. The first is the one shown in the status bar. */
+export const serversFor: Record<string, string[]> = {
+  c: ["clangd"], cpp: ["clangd"], python: ["basedpyright", "ruff"], rust: ["rust-analyzer"], zig: ["zls"], go: ["gopls"], bash: ["bash-language-server"],
+  javascript: ["typescript"], jsx: ["typescript"], typescript: ["typescript"], tsx: ["typescript"],
+};
+/** The protocol's names for our languages, where they differ. */
+export const protocolName: Record<string, string> = { jsx: "javascriptreact", tsx: "typescriptreact", bash: "shellscript" };
+
+/** Sent as "ocsr/state" when it changes, and to every window that connects. `caps` comes with "ready"; `message` says what went wrong. */
+export type ServerState = { phase: "starting" | "ready" | "failed"; version?: string; caps?: any; message?: string };
+/** The answer to "ocsr/docs": the page that describes what is under the cursor. */
+export type DocsPage = { name: string; title: string; url: string; site: string };

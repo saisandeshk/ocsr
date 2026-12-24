@@ -13,5 +13,7 @@ import git from "./modules/git.ts";
 import find from "./modules/find.ts";
 import run from "./modules/run/index.ts";
 import terminal from "./modules/terminal.ts";
+import tools from "./tools.ts";
+import lsp from "./modules/lsp/index.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find, run, terminal };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find, run, terminal, tools, lsp };
