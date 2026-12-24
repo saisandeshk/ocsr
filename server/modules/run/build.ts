@@ -45,7 +45,9 @@ export class Builder {
     const here = which(name); if (here) return here; let tools: any; try { tools = this.app.use("tools"); } catch {}
     try { const t = await tools?.ensure(name); if (t?.path) return t.path; } catch {} throw new Missing(langName[lang] || name, need[name]);
   }
-  async python(): Promise<string> { try { const p = await this.app.use("tools").python?.(); if (p) return p; } catch {} return this.find("python3", "python"); }
+  /** The Python of the course a lesson belongs to, or the usual one. */
+  async python(lesson?: string): Promise<string> { const own = lesson && this.course(lesson)?.python; if (own) return own; try { const p = await this.app.use("tools").python?.(); if (p) return p; } catch {} return this.find("python3", "python"); }
+  course(id: string): { python: string; path: string[]; env: Record<string, string>; masks: [string, string][] } | null { try { return this.app.use("content").runner(id); } catch { return null; } }
   version(path: string, arg = "--version") { if (!this.versions.has(path)) this.versions.set(path, tool(path, [arg]).then((r) => (r.out || r.err).trim(), () => "")); return this.versions.get(path)!; }
 
   /** Builds what `request` asks for. The same build asked for twice at once is done once. */
@@ -79,7 +81,13 @@ export class Builder {
     const cpp = isCpp(file), gcc = await this.find(cpp ? "g++" : "gcc", cpp ? "cpp" : "c"), std = j.o.std && /\+\+/.test(j.o.std) === cpp ? j.o.std : defaults[cpp ? "cpp" : "c"].std!;
     return { gcc, args: [...(isAsm(file) ? [] : [`-std=${std}`, "-Wall", "-Wextra"]), "-g", ...(isAsm(file) ? [] : [j.o.opt || "-O0", ...(j.o.sanitize ? sanitizers[j.o.sanitize] : [])]), ...p.include.map((d) => "-I" + d), ...words(j.o.flags).filter((f) => !/^-[lL]|^-Wl,/.test(f))] };
   }
+  /** The one command the lessons were recorded with: this file, whatever else lies in the folder. */
+  private async recorded(j: Job): Promise<Build> {
+    const cpp = isCpp(j.entry), cc = await this.find(cpp ? "g++" : "gcc", cpp ? "cpp" : "c"), name = basename(j.entry), args = [`-std=${j.o.std || defaults[cpp ? "cpp" : "c"].std}`, j.o.opt || "-O0", "-g", "-Wall", "-Wextra", ...words(j.o.flags), "-fdiagnostics-color=always", "-fdiagnostics-urls=never"], around = this.near(j, ".h").concat(this.near(j, ".c"), this.near(j, ".o"), this.near(j, ".a"), this.near(j, ".so"));
+    return this.kept(j, hash(await this.version(cc), args.join("\n"), readFileSync(j.entry), ...around.map((f) => f + statSync(f).mtimeMs + statSync(f).size)), [j.entry], async (exe) => { const r = await tool(cc, [...args, `-ffile-prefix-map=${j.cwd}=.`, "-o", exe, name, "-lm"], { cwd: j.cwd, signal: j.signal }); return { ok: !r.code, problems: fromText(r.err, j.files), text: r.err }; });
+  }
   private async native(j: Job): Promise<Build> {
+    if (j.o.lesson && !isAsm(j.entry)) return this.recorded(j);
     const main = this.main(j.id, j.dir, j.entry); if (!main) return this.part(j);
     j = { ...j, entry: main, cwd: dirname(main), files: new Files(j.dir, dirname(main)) }; const p = program(main, j.dir), checks = checked(j.o);
     const cc = await this.find(p.cpp ? "g++" : "gcc", p.cpp ? "cpp" : "c"), version = await this.version(cc), sarif = modern(version);
@@ -132,7 +140,7 @@ export class Builder {
   /** Languages that start from their source. */
   private async script(j: Job): Promise<Build> {
     const f = basename(j.entry), flags = words(j.o.flags), go = (file: string, args: string[], env?: Record<string, string>): Build => ({ ...this.empty(j), ok: true, cached: true, file, args, env });
-    if (j.lang === "python") return go(await this.python(), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    if (j.lang === "python") return go(await this.python(j.o.lesson as string | undefined), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
     if (j.lang === "javascript") return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript") return go(process.execPath, ["--experimental-transform-types", "--disable-warning=ExperimentalWarning", ...flags, f]);
     if (j.lang === "java") return go(await this.find("java"), [...flags, f]);

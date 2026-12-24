@@ -11,14 +11,14 @@ import { Fail, inside } from "../../http.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
-import { guard, launch, pipes, words } from "./guard.ts";
+import { guard, launch, PATH, pipes, words } from "./guard.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
 
 export type RunEvent = { state: RunState } | { out: Buffer; err?: boolean };
-type Live = { id: string; workspace: string; state: RunState; show: Show; tty?: Tty; stop: () => void; stopped: boolean; done: Promise<RunState> };
+type Live = { id: string; workspace: string; state: RunState; show: Show; tty?: Tty; stop: () => void; stopped: boolean; done: Promise<RunState>; lesson?: string };
 export type StartOptions = { cols?: number; rows?: number; /** Without a terminal: standard error comes apart, marked `err`. */ plain?: boolean; /** SQL: only this part of the file. */ only?: [number, number] };
 export type Run = {
   build(workspace: string, request: RunRequest, signal?: AbortSignal): Promise<Build>;
@@ -26,6 +26,8 @@ export type Run = {
   start(workspace: string, request: RunRequest, on: (e: RunEvent) => void, o?: StartOptions): { id: string; done: Promise<RunState>; write(text: string): void; resize(cols: number, rows: number): void };
   stop(id: string): Promise<void>;
 };
+/** What a terminal does to a line break, for programs that have none. */
+const returns = (b: Buffer) => (b.includes(10) ? Buffer.from(b.toString("latin1").replace(/\r?\n/g, "\r\n"), "latin1") : b);
 const says = (s: string) => Buffer.from(s.replace(/\r?\n/g, "\r\n"));
 
 export default function (app: App) {
@@ -33,7 +35,7 @@ export default function (app: App) {
 
   function start(workspace: string, request: RunRequest, on: (e: RunEvent) => void, o: StartOptions = {}): Live {
     const dir = spaces.dir(workspace), entry = inside(dir, request.path), lang = langOf(request.path), abort = new AbortController(), id = randomUUID().slice(0, 8);
-    const l: Live = { id, workspace, state: { id, path: request.path, lang, phase: "building" }, stopped: false, stop: () => {}, done: undefined!, show: new Show({ skip: true, onFlood: (flood) => set({ flood }), onBehind: (b) => l.tty?.hold(b) }) };
+    const l: Live = { id, workspace, state: { id, path: request.path, lang, phase: "building" }, stopped: false, lesson: request.options?.lesson, stop: () => {}, done: undefined!, show: new Show({ skip: true, onFlood: (flood) => set({ flood }), onBehind: (b) => l.tty?.hold(b) }) };
     const set = (change: Partial<RunState>) => { l.state = { ...l.state, ...change }; on({ state: l.state }); }, out = (b: Buffer, err?: boolean) => { l.show.push(b); on({ out: b, err }); };
     l.stop = () => { l.stopped = true; abort.abort(); };
 
@@ -41,11 +43,13 @@ export default function (app: App) {
       if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
       const b = await builder.build(workspace, request, abort.signal), built = { buildMs: b.ms, cached: b.cached, files: b.files, problems: b.problems };
       if (!b.ok) { out(says(b.text)); const n = b.problems.filter((p) => p.severity === "error").length; return { ...built, ok: false, code: null, message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build") }; }
-      const native = ["c", "cpp", "asm", "rust", "zig"].includes(lang), sanitize = native ? checked(request.options) : "", args = [...b.args, ...words(request.args)], files = new Files(dir, b.cwd);
+      const native = ["c", "cpp", "asm", "rust", "zig"].includes(lang), lesson = request.options?.lesson, sanitize = native ? checked(request.options) : "", args = [...b.args, ...words(request.args)], files = new Files(dir, b.cwd);
+      if (request.options?.warnings && b.text) out(says(b.text));
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
-      const how = await launch(b.file, args, { stdin: request.stdin, name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""), watch: native && !sanitize, fixed: request.options?.fixed, env: b.env, dir }); if (l.stopped) throw new DOMException("", "AbortError"); set({ ...built, phase: "running", began: Date.now() });
+      const how = await launch(b.file, args, { stdin: request.stdin, name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""), watch: native && !sanitize, fixed: request.options?.fixed || !!lesson, clean: !!lesson, exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined, env: { ...b.env, ...(lesson ? await recorded(lesson, b.cwd) : {}) }, dir }); if (l.stopped) throw new DOMException("", "AbortError"); set({ ...built, phase: "running", began: Date.now() });
       const types = lang === "typescript" ? builder.types(workspace, request.path, abort.signal).then((r) => (r ? fromTsc(r.out, files) : []), () => [] as Problem[]) : null;
       const exit = await new Promise<{ code: number; signal: number }>((done) => {
+        if (lesson) { const p = pipes(how, b.cwd, { joined: true, out: (x) => out(returns(x)), err: () => {}, exit: (code) => done({ code, signal: 0 }) }); l.stop = () => { l.stopped = true; p.kill("SIGTERM"); }; return; }
         if (o.plain) { const p = pipes(how, b.cwd, { out: (x) => out(x), err: (x) => out(x, true), exit: (code) => done({ code, signal: 0 }) }); l.stop = () => { l.stopped = true; p.kill("SIGTERM"); }; return; }
         l.tty = new Tty({ file: how.file, args: how.args, cwd: b.cwd, env: how.env, cols: o.cols, rows: o.rows, show: l.show, onExit: (code, signal) => done({ code, signal }) }); l.stop = () => { l.stopped = true; l.tty!.kill("SIGTERM"); };
         if (request.stdin === undefined) { const look = (after: number) => setTimeout(() => { if (!l.tty!.alive || l.state.phase !== "running") return; const waiting = l.tty!.asks(); if (waiting !== !!l.state.waiting) set({ waiting }); look(250); }, after).unref(); look(60); }
@@ -59,8 +63,11 @@ export default function (app: App) {
     live.set(id, l); return l;
   }
 
+  /** The surroundings the programs of a course were recorded in: its Python first on the path, plain English, a home of their own. */
+  async function recorded(lesson: string, cwd: string): Promise<Record<string, string>> { const c = builder.course(lesson), path = c?.path.length ? c.path : [dirname(await builder.python(lesson).catch(() => "/usr/bin/python3"))]; return { LANG: "C.UTF-8", LC_ALL: "C.UTF-8", TZ: "UTC", TERM: "dumb", ...c?.env, HOME: cwd, PATH: [...path, PATH].join(":") }; }
+
   async function sql(l: Live, dir: string, entry: string, request: RunRequest, o: StartOptions, set: (c: Partial<RunState>) => void, out: (b: Buffer) => void): Promise<Partial<RunState>> {
-    const text = readFileSync(entry, "utf8"), only = o.only && o.only[1] > o.only[0] ? o.only : null, code = only ? text.slice(0, only[0]).replace(/[^\n]/g, " ") + text.slice(...only) : text, own = request.options?.db, name = own ? `${l.workspace}:lesson` : l.workspace, first = !own && !existsSync(join(dir, ".ocsr", "pg")), job = { t: "run" as const, sql: code, cols: o.cols || 80, cwd: dirname(entry), setup: request.options?.setup }; l.stop = () => { l.stopped = true; pg.stop(name); };
+    const text = readFileSync(entry, "utf8"), only = o.only && o.only[1] > o.only[0] ? o.only : null, code = only ? text.slice(0, only[0]).replace(/[^\n]/g, " ") + text.slice(...only) : text, own = request.options?.db, name = own ? `${l.workspace}:lesson` : l.workspace, first = !own && !existsSync(join(dir, ".ocsr", "pg")), job = { t: "run" as const, sql: code, cols: own ? 400 : o.cols || 80, cwd: dirname(entry), setup: request.options?.setup, ...(own ? { nil: "" } : {}) }; l.stop = () => { l.stopped = true; pg.stop(name); };
     set({ phase: "running", began: Date.now(), ...(first ? { message: "Making a PostgreSQL database for this workspace" } : {}) });
     const r = await (own ? pg.once(name, own, job, (t) => out(says(t))) : pg.do(name, dir, job, (t) => out(says(t)))); if (r.t !== "done") return { ok: false, code: null, message: l.stopped ? "Stopped" : `PostgreSQL stopped: ${r.t === "broken" ? r.text : ""}` };
     const at = (i: number) => { const before = text.slice(0, i).split("\n"); return { line: before.length, column: before.at(-1)!.length + 1 }; }, problems = r.errors.map((e): Problem => { const a = at(e.from), b = at(e.to); return { path: l.state.path, ...a, endLine: b.line, endColumn: b.column, severity: "error", message: e.message + (e.detail ? `\n${e.detail}` : "") + (e.hint ? `\n${e.hint}` : ""), source: "postgres", code: e.code }; });
@@ -92,7 +99,7 @@ export default function (app: App) {
     });
   });
   /** What the last run printed, as text: a lesson lays it beside what it promised. */
-  app.route("GET", "/api/run/:workspace/output", (c) => { const l = rooms.get(c.params.workspace)?.now; if (!l) throw new Fail(404, "Nothing has run here yet."); return { id: l.id, path: l.state.path, text: l.show.tape.text().toString() }; });
+  app.route("GET", "/api/run/:workspace/output", (c) => { const l = rooms.get(c.params.workspace)?.now; if (!l) throw new Fail(404, "Nothing has run here yet."); const cwd = dirname(inside(spaces.dir(c.params.workspace), l.state.path)), hide: [string | RegExp, string][] = [[cwd + "/", ""], [cwd, "."], [/\/tmp\/ocs-run-[0-9a-f]{8}\//g, ""], [/\/tmp\/ocs-run-[0-9a-f]{8}/g, "."], ...(l.lesson ? (builder.course(l.lesson)?.masks ?? []) : [])]; return { id: l.id, path: l.state.path, text: hide.reduce((t, [a, b]) => t.replaceAll(a, b), l.show.tape.text().toString()) }; });
   function database(workspace: string, what: "bookshop" | "empty", path: string, on: (e: RunEvent) => void): Live {
     const dir = spaces.dir(workspace), id = randomUUID().slice(0, 8), l: Live = { id, workspace, show: new Show({ skip: true }), stopped: false, stop: () => { l.stopped = true; pg.stop(workspace); }, done: undefined!, state: { id, path, lang: "sql", phase: "running", began: Date.now(), message: what === "empty" ? "Emptying the database" : "Loading the Bookshop" } }, set = (s: Partial<RunState>) => { l.state = { ...l.state, ...s }; on({ state: l.state }); }, out = (t: string) => l.show.push(says(t));
     const go = async (): Promise<Partial<RunState>> => {

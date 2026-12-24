@@ -1,6 +1,7 @@
 // The code of a lesson, alive. Each program gets a folder of its own in the workspace, with the files and the earlier
 // blocks it needs, so that nothing you changed is ever overwritten and every block runs by itself.
-import type { Cell, Doc } from "../../../../shared/types";
+import { alike, plain, same } from "../../../../shared/compare";
+import type { Cell, Doc, RunState } from "../../../../shared/types";
 import { api, enc } from "../../core/api";
 import { can, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
@@ -9,11 +10,7 @@ import { fail, toast } from "../../core/toast.svelte";
 import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
 type Files = { files: { path: string; text: string }[]; copy: { from: string; to: string }[]; main: string; note?: string; run: { args?: string; stdin?: string; options?: Record<string, any> }; setup?: string[]; packages?: string[] };
-export type Told = { busy?: boolean; /** The program is in the workspace. */ made?: boolean; /** You have changed it since. */ changed?: boolean; /** What the last run printed, compared with the lesson. */ ran?: "same" | "other" | "varies" | "failed"; text?: string };
-
-const plain = (s: string) => s.replace(/\x1b\[[\d;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, "").replace(/\r\n?/g, "\n").split("\n").map((l) => l.trimEnd()).join("\n").trim();
-/** Where the stack starts depends on who runs the program, and is not what a lesson is about. */
-const same = (a: string, b: string) => { const f = (s: string) => plain(s).replace(/0x7ff[0-9a-f]{6,}/g, "0x7ff…"); return f(a) === f(b); };
+export type Told = { busy?: boolean; /** The program is in the workspace. */ made?: boolean; /** You have changed it since. */ changed?: boolean; /** What the last run printed, compared with the lesson. */ ran?: "same" | "numbers" | "varies" | "other"; text?: string };
 
 export class Lab {
   told = $state<Record<string, Told>>({}); private doc: Doc; private kept = new Map<string, Promise<Files>>(); private stop: () => void;
@@ -29,7 +26,7 @@ export class Lab {
   private async make(c: Cell, fresh = false) {
     const folder = this.folder(c), f = await api.post<Files>(`/cell/${enc(this.doc.ref)}`, { workspace: desk.ws!.id, folder, cell: c.id, fresh }), path = `${folder}/${f.main}`, r = f.run;
     if (!ide.known.has(path) || fresh) await ide.refresh();
-    desk.set({ ide: { ...desk.ws!.ide, run: { ...desk.ws!.ide.run, [path]: { ...(r.args ? { args: r.args } : {}), ...(r.stdin !== undefined ? { stdin: r.stdin, box: true } : {}), options: { fixed: true, ...r.options, ...(f.setup ? { setup: f.setup } : {}) } } } } });
+    desk.set({ ide: { ...desk.ws!.ide, run: { ...desk.ws!.ide.run, [path]: { ...(r.args ? { args: r.args } : {}), ...(r.stdin !== undefined ? { stdin: r.stdin, box: true } : {}), options: { ...r.options, ...(f.setup ? { setup: f.setup } : {}) } } } } });
     this.set(c, { made: true }); if (f.note && fresh === false && !this.told[c.id]?.text) toast(f.note); return path;
   }
   private async doing<T>(c: Cell, f: () => Promise<T>) { if (this.told[c.id]?.busy) return; this.set(c, { busy: true }); try { return await f(); } catch (e) { fail(e); } finally { this.set(c, { busy: false }); } }
@@ -47,10 +44,10 @@ export class Lab {
 
   private of(path: string) { return this.doc.cells.find((c) => path.startsWith(this.folder(c) + "/")); }
   /** The run part says how a program ended; what it printed is fetched and laid beside what the lesson shows. */
-  private async heard(s: { path: string; ok?: boolean; code?: number | null; stopped?: boolean }) {
+  private async heard(s: RunState) {
     const c = s.path && this.of(s.path); if (!c || !desk.ws) return; try {
       const { text } = await api.get<{ text: string }>(`/run/${desk.ws.id}/output`), varies = c.attrs.check === "skip";
-      this.set(c, { text, ran: c.output === undefined ? undefined : same(text, c.output) ? "same" : varies ? "varies" : "other" });
+      this.set(c, { text, ran: c.output === undefined ? undefined : same(text, c.output, c.attrs, s) ? "same" : varies ? "varies" : alike(text, c.output, c.attrs, s.lang) ? "numbers" : "other" });
     } catch { /* the output panel has it; only the comparison is missing */ }
   }
   private timers = new Map<string, number>();

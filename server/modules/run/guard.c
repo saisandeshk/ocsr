@@ -122,10 +122,21 @@ static void crashed(pid_t p, int sig, const char *script)
     kill(-child, SIGKILL); kill(child, SIGKILL);
 }
 
+// Starts a program exactly as the lessons were recorded. What the kernel puts above the stack (the environment, and the path the
+// program was started by) decides where the stack begins, so with the same bytes there, every address is the one in the lesson.
+static void as_recorded(const char *file, char **argv, const char *home, int itself)
+{
+    clearenv(); setenv("PWD", home, 1); setenv("TZ", "UTC", 1); setenv("HOME", home, 1); setenv("LANG", "C.UTF-8", 1); setenv("TERM", "dumb", 1); setenv("SHLVL", "0", 1); setenv("LC_ALL", "C.UTF-8", 1); setenv("PATH", "/usr/local/bin:/usr/bin:/bin", 1);
+    if (!itself) return;                // a script: what it starts gets this environment from the shell
+    int f = open(file, O_RDONLY | O_CLOEXEC), at = f < 0 ? -1 : fcntl(f, F_DUPFD_CLOEXEC, 9);
+    setenv("_", "/usr/bin/exec", 1);    // three letters shorter than setarch, for /dev/fd/9 is three longer than ./prog
+    if (at == 9) execveat(at, "", argv, environ, AT_EMPTY_PATH);
+}
+
 int main(int argc, char **argv)
 {
-    const char *report = 0, *input = 0, *script = 0; char *name = 0; long limit = 0; int o, still = 0;
-    while ((o = getopt(argc, argv, "+o:n:i:m:w:s")) > 0) switch (o) { case 'o': report = optarg; break; case 'n': name = optarg; break; case 'i': input = optarg; break; case 'm': limit = atol(optarg); break; case 'w': script = optarg; break; case 's': still = 1; break; default: return 2; }
+    const char *report = 0, *input = 0, *script = 0, *lesson = 0; char *name = 0; long limit = 0; int o, still = 0;
+    while ((o = getopt(argc, argv, "+o:n:i:m:w:l:s")) > 0) switch (o) { case 'o': report = optarg; break; case 'n': name = optarg; break; case 'i': input = optarg; break; case 'm': limit = atol(optarg); break; case 'w': script = optarg; break; case 'l': lesson = optarg; still = 1; break; case 's': still = 1; break; default: return 2; }
     if (optind >= argc) return 2;
 
     prctl(PR_SET_CHILD_SUBREAPER, 1); prctl(PR_SET_PDEATHSIG, SIGTERM);
@@ -153,6 +164,8 @@ int main(int argc, char **argv)
         while (read(ready[0], &c, 1) < 0 && errno == EINTR) ;
         // What the program believes it is called: ./list, not the name of a file in our cache.
         const char *file = argv[optind]; if (name) argv[optind] = name;
+        unsetenv("OCSR_WHERE"); unsetenv("OCSR_DIR");       // between us and the debugger's script
+        if (lesson) as_recorded(file, argv + optind, lesson, !!name);
         execvp(file, argv + optind);
         int e = errno; if (write(failed[1], &e, sizeof e) < 0) _exit(126);
         _exit(127);

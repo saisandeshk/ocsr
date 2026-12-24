@@ -30,6 +30,8 @@ export type Plan = Omit<Cell, "code" | "output"> & { uses?: string[]; work?: ({ 
 type Names = { defines: string[]; needs: string[]; data: string[]; touched: string[]; modules: string[]; stars: string[]; cls: string };
 export type Fence = Extract<Node, { t: "fence" }>;
 
+/** A block of text after a program that is pseudocode or a drawing, and not what it printed. */
+const SKETCH = /^\s*(?:for|while|if|def|elif|else)\b.*:\s*(?:#.*)?$|^\s*[|v]\s*$|-->|──/m;
 type Mode = "nb" | "script" | "file" | "sql" | "c" | "sh" | "out" | "show";
 type Block = { ref: string; l: number; n: number; lang: string; mode: Mode; code: string; attrs: Record<string, string>; names: (Omit<Names, "defines" | "needs"> & { defines: Set<string>; needs: Set<string> }) | null; before: Block[]; work: [string, Block | null][]; db: "" | "bookshop" | "empty"; why: string; note: string; key: string; no: number; out?: Block };
 
@@ -68,7 +70,7 @@ export async function planCourse(course: string, lessons: { ref: string; fences:
   for (const l of all) {
     let no = 0; for (const b of l) if (b.mode !== "out" && b.mode !== "show") b.no = ++no;
     // What a block printed is the block right after it.
-    l.forEach((b, i) => { const next = l[i + 1]; if (next && b.mode !== "out" && (next.mode === "out" || ((b.mode === "nb" || b.mode === "sql") && next.mode === "show" && next.lang === "text"))) b.out = next; });
+    l.forEach((b, i) => { const next = l[i + 1]; if (next && b.mode !== "out" && (next.mode === "out" || ((b.mode === "nb" || b.mode === "sql") && next.mode === "show" && next.lang === "text" && !SKETCH.test(next.code)))) b.out = next; });
   }
   new Planner(course, all, std, record).run();
   const id = (b: Block, from: Block) => (b.ref === from.ref ? "" : `${b.ref}#`) + `c${b.n + 1}`;
@@ -93,6 +95,21 @@ export async function planCourse(course: string, lessons: { ref: string; fences:
   })]));
 }
 
+/** Every word of a script that could name a file: "./hello", "alloc/build/libmyalloc.so" (and each folder on the way to it). */
+function mentions(code: string): Set<string> { const out = new Set<string>(); for (const [w] of code.matchAll(/[\w.@+-]+(?:\/[\w.@+-]+)*\/?/g)) { const p = w.replace(/^(?:\.\/)+|\/$/g, "").split("/"); for (let i = 1; i <= p.length; i++) out.add(p.slice(0, i).join("/")); out.add(p.at(-1)!); } return out; }
+/** What a block leaves behind in the folder. */
+function makes(b: Block): string[] {
+  if (b.mode === "c") return ["prog"]; const out: string[] = [], add = (s?: string) => { for (const w of s?.split(/\s+/) ?? []) { const p = w.replace(/^["']|["';,)]+$/g, "").replace(/^(?:\.\/)+|\/$/g, ""); if (p && !/^[-$<>&|(]/.test(p) && p !== "/dev/null") out.push(p, p.split("/").at(-1)!); } };
+  for (const line of b.code.replace(/\\\n/g, " ").split("\n")) {
+    const l = line.replace(/(^|\s)#.*$/, ""); for (const m of l.matchAll(/(?:^|\s)-o\s*(\S+)/g)) add(m[1]); for (const m of l.matchAll(/(?<![0-9&])>>?\s*(?![&(])(\S+)/g)) add(m[1]); for (const m of l.matchAll(/\b(?:mkdir|touch|tee|mkfifo|truncate)\s+((?:-\S+\s+(?:\d+\S*\s+)?)*)([^;&|<>]+)/g)) add(m[2]);
+    for (const m of l.matchAll(/\b(?:cp|mv|ln|install|objcopy)\s+([^;&|<>]+)/g)) { const w = m[1].trim().split(/\s+/); add(w.at(-1)); if (/\/$/.test(w.at(-1)!)) add(w.slice(0, -1).map((x) => x.split("/").at(-1)).join(" ")); } for (const m of l.matchAll(/\bar\s+\w+\s+(\S+)/g)) add(m[1]);
+    for (const m of l.matchAll(/\b(?:gcc|cc|clang|as)\b([^;&|<>]*)/g)) { const src = [...m[1].matchAll(/([\w./-]+)\.(?:c|s|S|i)\b/g)].map((x) => x[1].split("/").at(-1)!); if (/\s-c\b/.test(m[1])) add(src.map((x) => x + ".o").join(" ")); else if (/\s-S\b/.test(m[1])) add(src.map((x) => x + ".s").join(" ")); else if (!/\s-o/.test(m[1])) add("a.out"); if (/-save-temps/.test(m[1])) add(src.flatMap((x) => [x + ".i", x + ".s", x + ".o"]).join(" ")); }
+    // What a Makefile builds is not said here: the names of its folder, and the usual ones.
+    for (const m of l.matchAll(/\bmake\b([^;&|<>]*)/g)) { const w = m[1].trim().split(/\s+/).filter((x) => x && !/^-j|=|^-[^C]/.test(x)), dir = w.indexOf("-C"); add(dir >= 0 ? w[dir + 1] : ""); add(w.filter((x, i) => x !== "-C" && i !== dir + 1).join(" ")); const cd = /\bcd\s+(\S+)/.exec(l)?.[1]; add(cd); if (!cd && dir < 0) add(b.work.flatMap(([p]) => [p]).join(" ")); } for (const m of l.matchAll(/\bgit\s+(?:init|clone)\b([^;&|<>]*)/g)) add(m[1].trim().split(/\s+/).at(-1));
+  }
+  return [...new Set(out)].filter((p) => p.length > 1);
+}
+
 class Planner {
   private course: string; private all: Block[][]; private std: Set<string>; private record: Map<string, string>;
   private nb: Block[][]; private shared = new Map<string, Block[]>(); private modules = new Map<string, Block>();
@@ -115,9 +132,21 @@ class Planner {
         else if (b.mode === "nb") this.notebook(b);
         else if (b.mode === "script") this.script(b, [...work]);
         else if (b.mode === "c" || b.mode === "sh") b.work = [...work];
+        if (b.mode === "sh") this.shell(b, l);
+        if (b.mode === "c" && b.attrs.file) work.push([b.attrs.file, b]);
         if ("host" in b.attrs) b.note = "The lesson ran it on a machine with a GPU.";
       }
     }
+  }
+
+  /* ── shell: which commands above made the files this one uses ── */
+  private shell(b: Block, l: Block[]) {
+    const ran = l.filter((x) => x.n < b.n && (x.mode === "sh" || x.mode === "c") && !("host" in x.attrs)), taken = new Set<Block>(), todo = [b];
+    while (todo.length) { const x = todo.pop()!, uses = mentions(x.mode === "c" ? "" : x.code); for (const [p, f] of x.work) if (f && (uses.has(p) || (/makefile$/i.test(p) && uses.has("make")))) for (const w of mentions(f.code)) uses.add(w); for (const y of ran.filter((y) => y.n < x.n && !taken.has(y))) if (makes(y).some((m) => uses.has(m)) || (/\bgit\b/.test(x.code) && y.mode === "sh" && /\bgit (?:init|add|commit|switch|checkout|branch|merge|rebase|clone|tag|stash|reset|restore|config)\b/.test(y.code))) { taken.add(y); todo.push(y); } }
+    // A file nobody above names outright (made in a loop, or by a program) may come from any of the commands above.
+    const vague = /\$\{?\w+\}?\.\w|\$\{?\w+\}?\//.test(b.code), known = new Set([...b.work.flatMap(([p]) => [p, p.split("/").at(-1)!, p.split("/")[0]]), ...ran.flatMap(makes), ...makes(b)]); if (vague || [...b.code.matchAll(/(?:^|[\s<="'(])((?:\.\/)?[\w-]+(?:\/[\w.-]+)*\.(?:txt|bin|dat|data|trace|log|out|csv|o|so|a|gdb)|\.\/[\w-]+)(?=$|[\s;|)"'])/gm)].some(([, f]) => { const p = f.replace(/^\.\//, ""); return !known.has(p) && !known.has(p.split("/")[0]) && !known.has(p.split("/").at(-1)!); })) for (const x of ran) taken.add(x);
+    // Of the C programs above, only the last one is ./prog.
+    const c = [...taken].filter((x) => x.mode === "c").sort((a, z) => a.n - z.n).at(-1); b.before = [...taken].filter((x) => x.mode === "sh" || x === c).sort((a, z) => a.n - z.n);
   }
 
   /* ── plain Python: which blocks give the names this one uses ── */

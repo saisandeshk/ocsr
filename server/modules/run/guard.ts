@@ -1,7 +1,7 @@
 // Starting a program under guard.c, and reading what it reports.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { cache } from "../../config.ts";
@@ -44,21 +44,22 @@ export const guard = () => (ready ??= (async () => {
 export type Launch = { file: string; args: string[]; report: () => Report | null; env: Record<string, string> };
 const word = (text: string) => { try { return JSON.parse(text); } catch { return null; } };
 /** The command line that runs `file` under the guard. `watch`: stay at a crash and look at it. */
-export async function launch(file: string, args: string[], o: { stdin?: string; /** What the program is told it is called. */ name?: string; fixed?: boolean; watch?: boolean; env?: Record<string, string>; dir: string }): Promise<Launch> {
+export async function launch(file: string, args: string[], o: { stdin?: string; /** What the program is told it is called. */ name?: string; fixed?: boolean; watch?: boolean; env?: Record<string, string>; /** Nothing from the desk's own environment. */ clean?: boolean; /** A program or script of a lesson: the environment it was recorded in, so that its stack begins where it did then. */ exact?: string; dir: string }): Promise<Launch> {
   const g = await guard(), base = join(cache, "run", randomUUID().slice(0, 12)), report = base + ".json", where = base + ".where.json", input = base + ".in"; mkdirSync(join(cache, "run"), { recursive: true }); if (o.stdin !== undefined) writeFileSync(input, o.stdin);
-  const env: Record<string, string> = { ...(process.env as Record<string, string>), PATH, OCSR_WHERE: where, OCSR_DIR: o.dir, ...o.env }; for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "TMUX", "TMUX_PANE", "STY", "NODE_OPTIONS"]) delete env[k];
-  const tidy = () => { for (const f of [report, where, input]) rmSync(f, { force: true }); };
+  const env: Record<string, string> = { ...(o.clean ? {} : (process.env as Record<string, string>)), PATH, OCSR_WHERE: where, OCSR_DIR: o.dir, ...o.env }; for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "TMUX", "TMUX_PANE", "STY", "NODE_OPTIONS"]) delete env[k];
+  const alias = o.exact ? join("/tmp", `ocs-run-${randomUUID().slice(0, 8)}`) : ""; if (alias) try { symlinkSync(o.exact!, alias); } catch {}
+  const tidy = () => { for (const f of [report, where, input, ...(alias ? [alias] : [])]) rmSync(f, { force: true }); };
   if (!g) return { file: "/bin/sh", args: ["-c", o.stdin === undefined ? 'exec "$@"' : 'exec "$@" < "$OCSR_IN"', "sh", file, ...args], env: { ...env, OCSR_IN: input }, report: () => { tidy(); return null; } };
   // Room for everything but the machine itself.
   const limit = Math.max(512 << 10, Math.round((available() * 0.6) / 1024));
-  return { file: g, args: ["-o", report, "-m", String(limit), ...(o.name ? ["-n", o.name] : []), ...(o.fixed ? ["-s"] : []), ...(o.stdin === undefined ? [] : ["-i", input]), ...(o.watch && which("gdb") ? ["-w", join(import.meta.dirname, "where.py")] : []), file, ...args], env,
+  return { file: g, args: ["-o", report, "-m", String(limit), ...(o.name ? ["-n", o.name] : []), ...(alias ? ["-l", alias] : []), ...(o.fixed ? ["-s"] : []), ...(o.stdin === undefined ? [] : ["-i", input]), ...(o.watch && which("gdb") ? ["-w", join(import.meta.dirname, "where.py")] : []), file, ...args], env,
     report: () => { const r = existsSync(report) ? (word(readFileSync(report, "utf8")) as Report | null) : null; if (r && existsSync(where)) r.where = word(readFileSync(where, "utf8")) ?? undefined; tidy(); return r; } };
 }
 function available() { try { return Number(/MemAvailable:\s+(\d+)/.exec(readFileSync("/proc/meminfo", "utf8"))![1]) * 1024; } catch { return freemem(); } }
 
-/** The same without a terminal, for tests and checks: standard output and standard error apart. */
-export function pipes(l: Launch, cwd: string, o: { out: (b: Buffer) => void; err: (b: Buffer) => void; exit: (code: number) => void }): ChildProcess {
-  const p = spawn(l.file, l.args, { cwd, env: l.env, detached: true, stdio: ["ignore", "pipe", "pipe"] }); p.stdout!.on("data", o.out); p.stderr!.on("data", o.err); p.on("error", () => o.exit(127)); p.on("close", (c) => o.exit(c ?? -1)); return p;
+/** The same without a terminal, for tests and checks: standard output and standard error apart, or `joined` in one pipe, in the order they were written. */
+export function pipes(l: Launch, cwd: string, o: { out: (b: Buffer) => void; err: (b: Buffer) => void; exit: (code: number) => void; joined?: boolean }): ChildProcess {
+  const p = spawn(...((o.joined ? ["/bin/sh", ["-c", 'exec "$@" 2>&1', "sh", l.file, ...l.args]] : [l.file, l.args]) as [string, string[]]), { cwd, env: l.env, detached: true, stdio: ["ignore", "pipe", "pipe"] }); p.stdout!.on("data", o.out); p.stderr!.on("data", o.err); p.on("error", () => o.exit(127)); p.on("close", (c) => o.exit(c ?? -1)); return p;
 }
 
 /** Splits a line of arguments the way a shell does: quotes and backslashes, nothing else. */

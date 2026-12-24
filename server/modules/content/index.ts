@@ -45,9 +45,11 @@ export default function (app: App) {
   app.route("GET", "/api/figure/*path", (c) => { const svg = lib.drawing(c.params.path, c.query("theme") === "dark"); c.res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "private, max-age=86400", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:" }).end(svg); });
   app.route("GET", "/api/course-file/*path", (c) => { const f = lib.courseFile(c.params.path); if (f.dir) return { files: readdirSync(f.full, { withFileTypes: true }).filter((e) => !e.name.startsWith(".")).map((e) => ({ name: e.name, dir: e.isDirectory() })) }; sendFile(c, f.full, { "Content-Type": "text/plain; charset=utf-8" }); });
 
-  /** Writes a cell's folder into a workspace. What the reader already has there is kept, unless `fresh`. */
+  /** Writes a block's folder into a workspace. What the reader already has there is kept, unless `fresh`. */
   const prepare: Content["prepare"] = async (workspace, folder, ref, cell, fresh = false) => {
     const all = app.use<Workspaces>("workspaces"), to = inside(all.dir(workspace), folder), files = await lib.cell(ref, cell);
+    // The first time, the lesson's files go over what was copied: a stage of the course's library, with this lesson's part of it on top.
+    if (!existsSync(inside(to, files.main))) fresh = true;
     for (const x of files.copy) { const f = lib.courseFile(x.from), at = inside(to, x.to); if (fresh || !existsSync(at)) cpSync(f.full, at, { recursive: true, filter: (p) => !/\/(__pycache__|\.git)(\/|$)|\.(o|a|so|pyc)$/.test(p) }); }
     const { mkdirSync, writeFileSync } = await import("node:fs"), { dirname } = await import("node:path");
     for (const f of files.files) { const at = inside(to, f.path); if (!fresh && existsSync(at)) continue; mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, f.text); }

@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 import { PGlite, protocol } from "@electric-sql/pglite";
 import { command, expanded, message, split, table, type Message, type Result, type Settings } from "./psql.ts";
 
-export type SqlJob = { t: "run"; sql: string; cols: number; cwd: string; /** Files that go first, without a word. */ setup?: string[] } | { t: "load"; name: string; sql: string } | { t: "dump"; to: string };
+export type SqlJob = { t: "run"; sql: string; cols: number; cwd: string; /** Files that go first, without a word. */ setup?: string[]; /** How null is written. */ nil?: string } | { t: "load"; name: string; sql: string } | { t: "dump"; to: string };
 export type SqlError = { message: string; code?: string; from: number; to: number; detail?: string; hint?: string };
 export type SqlAnswer = { t: "out"; text: string } | { t: "ready"; ms: number } | { t: "done"; ms: number; statements: number; errors: SqlError[]; bookshop: boolean } | { t: "broken"; text: string };
 
@@ -56,7 +56,7 @@ process.on("message", (job: SqlJob) => { queue = queue.then(async () => {
   try {
     if (job.t === "load") { await fresh(); if (await has(job.name)) await send(`DROP SCHEMA ${job.name} CASCADE`); await db.exec(job.sql); await db.exec("ANALYZE"); await fresh(); print(`The ${job.name} database is loaded.\n\n`); print(await command("\\dt", ask, { expanded: false, timing: false, cols: 120 })); }
     else if (job.t === "dump") { const f = await db.dumpDataDir("none"); mkdirSync(dirname(job.to), { recursive: true }); writeFileSync(job.to + ".new", Buffer.from(await f.arrayBuffer())); renameSync(job.to + ".new", job.to); }
-    else { await fresh(); quiet = true; for (const f of job.setup ?? []) await script(readFileSync(resolve(job.cwd, f), "utf8"), job.cwd, { expanded: false, timing: false, cols: job.cols }, null); quiet = false; statements = await script(job.sql, job.cwd, { expanded: false, timing: false, cols: job.cols }, errors); if (tx !== "I") { await send("ROLLBACK"); print("\x1b[33mWARNING:\x1b[0m  The transaction was still open at the end, so its changes were undone. Add COMMIT to keep them.\n"); } }
+    else { await fresh(); quiet = true; for (const f of job.setup ?? []) await script(readFileSync(resolve(job.cwd, f), "utf8"), job.cwd, { expanded: false, timing: false, cols: job.cols }, null); quiet = false; statements = await script(job.sql, job.cwd, { expanded: false, timing: false, cols: job.cols, nil: job.nil }, errors); if (tx !== "I") { await send("ROLLBACK"); print("\x1b[33mWARNING:\x1b[0m  The transaction was still open at the end, so its changes were undone. Add COMMIT to keep them.\n"); } }
   } catch (e: any) { errors.push({ message: String(e?.message || e), from: 0, to: 0 }); print(message({ message: String(e?.message || e) }, "")); }
   if (pending) tell({ t: "out", text: pending }); pending = ""; tell({ t: "done", ms: performance.now() - t, statements, errors, bookshop: await has("bookshop").catch(() => false) });
 }); });

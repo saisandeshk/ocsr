@@ -2,6 +2,7 @@
 // It has no web server in it, so worker threads (plans, search, the audit) can hold one of their own.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { parse as yaml } from "yaml";
 import type { Atlas, Case, Doc, Question, Unit } from "../../../shared/types.ts";
@@ -17,7 +18,7 @@ import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem
 import { find, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 3;
+const FORMAT = 7;
 type Index = { courses: Course[]; oser: Oser | null; trentorch: TrenTorch | null; units: Record<string, UnitAt[]>; atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] };
 type Place = { page: Page | CoursePart; lesson?: Lesson; course: Course };
 export type Known = { ref: string; kind: Doc["kind"]; title: string; no?: string; under: string; topics: string[] };
@@ -108,17 +109,27 @@ export class Library {
     const plans = await this.coursePlans(at.course.id), code = async (cell: string, from: string) => { const [r, c] = cell.includes("#") ? cell.split("#") : [from, cell], d = await this.doc(r), x = d.cells.find((k) => k.id === c), p = plans[r]?.find((k) => k?.id === c); if (!x || !p) throw new Fail(404, "A block this one needs no longer exists."); return { x, p }; };
     const { x, p } = await code(id, ref), files = new Map<string, string>(), copy: CellFiles["copy"] = [], put = (path: string, text: string) => files.set(path, text.endsWith("\n") || !text ? text : text + "\n");
     for (const w of p.work ?? []) if ("copy" in w) copy.push({ from: posix.join(at.course.id, w.copy), to: posix.basename(w.copy) }); else put(w.path, joined(await code(w.cell, ref)));
-    const run: CellFiles["run"] = {}, a = x.attrs, out: CellFiles = { files: [], copy, main: "", run, ...(p.packages ? { packages: p.packages } : {}), ...(p.note ? { note: p.note } : {}) }, earlier = await Promise.all((p.uses ?? []).map((u) => code(u, ref)));
+    const run: CellFiles["run"] = { options: { lesson: at.course.id } }, a = x.attrs, equipped = !!this.runner(at.course.id), out: CellFiles = { files: [], copy, main: "", run, ...(p.packages ? { packages: p.packages } : {}), ...(p.note && !(equipped && /data set/.test(p.note)) ? { note: p.note } : {}) }, earlier = await Promise.all((p.uses ?? []).map((u) => code(u, ref)));
     if (a.args) run.args = a.args; if (a.stdin && files.has(a.stdin)) run.stdin = files.get(a.stdin);
     if (x.mode === "file") { out.main = x.file!; put(x.file!, x.code); }
-    else if (x.lang === "c" || x.lang === "cpp") { out.main = x.lang === "c" ? "prog.c" : "prog.cpp"; run.options = { std: x.lang === "c" ? "c17" : "c++23", flags: a.cflags || "" }; put(out.main, x.code); }
-    else if (x.lang === "bash") { out.main = "run.sh"; put(out.main, x.code); }
-    else if (x.lang === "sql") { out.main = "query.sql"; put(out.main, x.code); run.options = { db: p.db ?? "empty" }; if (earlier.length) { put("earlier.sql", earlier.map((e) => e.x.code.trimEnd()).join("\n\n")); out.setup = ["earlier.sql"]; } }
+    else if (x.lang === "c" || x.lang === "cpp") { out.main = x.file ?? (x.lang === "c" ? "prog.c" : "prog.cpp"); Object.assign(run.options!, { std: x.lang === "c" ? "c17" : "c++23", flags: a.cflags || "", ...("warnings" in a ? { warnings: true } : {}) }); put(out.main, x.code); }
+    else if (x.lang === "bash") {
+      out.main = "run.sh"; const did = earlier.map((e) => (e.x.lang === "bash" ? `(\n${e.x.code.trimEnd()}\n)` : `cat > prog.c <<'C'\n${e.x.code.trimEnd()}\nC\ngcc -std=c17 -O0 -g -Wall -Wextra ${e.x.attrs.cflags ?? ""} -o prog prog.c -lm && timeout 10 ./prog ${e.x.attrs.args ?? ""} < ${e.x.attrs.stdin || "/dev/null"}`));
+      if (did.length) { put("earlier.sh", `# What the lesson did before this block. It is done once, and again when you delete .earlier\n[ -e .earlier ] && exit\n${did.join("\n\n")}\ntouch .earlier\n`); put(out.main, `bash earlier.sh > /dev/null 2>&1  # what the lesson did before\n\n${x.code}`); } else put(out.main, x.code);
+    }
+    else if (x.lang === "sql") { out.main = "query.sql"; put(out.main, x.code); Object.assign(run.options!, { db: p.db ?? "empty" }); if (earlier.length) { put("earlier.sql", earlier.map((e) => e.x.code.trimEnd()).join("\n\n")); out.setup = ["earlier.sql"]; } }
     else if (x.lang === "python") {
       out.main = "main.py"; const own = joined({ x, p });
       if (earlier.length) { put("earlier.py", `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${earlier.map((e) => joined(e).trimEnd()).join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`); const future = /^(?:from __future__ import .*\n)+/.exec(own)?.[0] ?? ""; put(out.main, `${future}from earlier import *  # what the lesson defined before\n\n${own.slice(future.length)}`); } else put(out.main, own);
     } else { out.main = `block.${x.lang}`; put(out.main, x.code); }
     out.files = [...files].map(([path, text]) => ({ path, text })); return out;
+  }
+  /** How a course's own programs are run: its Python, its environment, and the paths it hides (code/runner.toml). Null when that Python is not here. */
+  runner(course: string): { python: string; path: string[]; env: Record<string, string>; masks: [string, string][] } | null {
+    if (!this.courses.has(course)) return null; const tree = this.trees.courses, file = `courses/${course}/code/runner.toml`; if (!tree?.has(file)) return null;
+    const home = (s: string) => s.replace(/^~(?=\/)/, homedir()), out = { python: "python3", path: [] as string[], env: {} as Record<string, string>, masks: [] as [string, string][] }; let part = "";
+    for (const line of tree.read(file).split("\n")) { const head = /^\s*\[([\w.]+)\]/.exec(line); if (head) { part = head[1]; continue; } const m = /^\s*(?:"([^"]+)"|([\w.-]+))\s*=\s*(.+?)\s*(?:#.*)?$/.exec(line); if (!m) continue; const k = m[1] ?? m[2], v = [...m[3].matchAll(/"([^"]*)"/g)].map((x) => home(x[1])); if (!part && k === "python" && v[0]) out.python = v[0]; else if (!part && k === "path") out.path = v; else if (part === "env" && v[0] !== undefined) out.env[k] = v[0]; else if (part === "masks" && v[0] !== undefined) out.masks.push([home(k), v[0]]); }
+    return out.python.startsWith("/") && !existsSync(out.python) ? null : out;
   }
   private async plainCell(ref: string, id: string): Promise<CellFiles> { const d = await this.doc(ref), x = d.cells.find((c) => c.id === id); if (!x) throw new Fail(404, "This block no longer exists."); const main = x.file || `main.${({ python: "py", bash: "sh", cpp: "cpp", rust: "rs", sql: "sql" } as Record<string, string>)[x.lang] || x.lang}`; return { files: [{ path: main, text: x.code + "\n" }], copy: [], main, run: {} }; }
   /** A file or folder of a course's code, on disk. */
