@@ -1,0 +1,3 @@
+[
+  { "name": "C to the front, then without A", "stdout": "C A B\nC B\n", "code": 0 }
+]

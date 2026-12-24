@@ -26,7 +26,8 @@ int counts_get(const struct counts *t, const char *word)
 }
 
 /* Calls visit once for every word, with the caller's context. */
-void counts_each(const struct counts *t, void (*visit)(const char *word, int count, void *context), void *context)
+void counts_each(const struct counts *t,
+                 void (*visit)(const char *word, int count, void *context), void *context)
 {
     (void)t, (void)visit, (void)context;
 }

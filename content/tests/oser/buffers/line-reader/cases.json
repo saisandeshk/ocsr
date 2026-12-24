@@ -1,0 +1,7 @@
+[
+  { "name": "Three lines", "stdin": "red\nblue\ngreen\n", "stdout": "1 red\n2 blue\n3 green\n", "code": 0 },
+  { "name": "Nothing to read", "stdin": "", "stdout": "", "code": 0 },
+  { "name": "The last line has no line break", "stdin": "red\nblue", "stdout": "1 red\n2 blue\n", "code": 0 },
+  { "name": "Ten lines", "stdin": "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", "stdout": "1 a\n2 b\n3 c\n4 d\n5 e\n6 f\n7 g\n8 h\n9 i\n10 j\n", "code": 0 },
+  { "name": "Blanks stay as they are", "stdin": "  two  before\tand after \n", "stdout": "1   two  before\tand after \n", "code": 0 }
+]

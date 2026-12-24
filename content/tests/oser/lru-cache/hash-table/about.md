@@ -3,11 +3,20 @@ The tests call these functions. What is inside a `struct counts` is up to you: t
 ```c
 struct counts;
 
-struct counts *counts_new(size_t buckets);                    /* empty, with this many buckets */
-void counts_add(struct counts *t, const char *word);          /* one more of this word */
-int  counts_get(const struct counts *t, const char *word);    /* how often it was added, 0 if never */
-void counts_each(const struct counts *t,                      /* calls visit once for every word */
-                 void (*visit)(const char *word, int count, void *context), void *context);
+/* Empty, with this many buckets. */
+struct counts *counts_new(size_t buckets);
+
+/* One more of this word. */
+void counts_add(struct counts *t, const char *word);
+
+/* How often a word was added, 0 if never. */
+int counts_get(const struct counts *t, const char *word);
+
+/* Calls visit once for every word, with the caller's context. */
+void counts_each(const struct counts *t,
+                 void (*visit)(const char *word, int count, void *context),
+                 void *context);
+
 void counts_free(struct counts *t);
 ```
 

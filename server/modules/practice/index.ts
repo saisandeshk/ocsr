@@ -49,11 +49,11 @@ export default function (app: App) {
   const ours = (ref: string) => { const d = join(root, "content/tests", ref); return existsSync(d) ? d : null; };
   const python = (f: string) => /\.py$/.test(f), isTest = (f: string) => /^test_.*\.py$|_test\.py$/.test(f);
 
-  async function what(dir: string, path: string): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string }) | null> {
+  async function what(dir: string, path: string): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[] }) | null> {
     const folder = dirname(inside(dir, path)), name = basename(path), ref = refOf(path), doc = ref ? await lib.doc(ref).catch(() => null) : null, about = doc ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" } : {};
     if (existsSync(join(folder, "tests.py")) && (name === "tests.py" || /^solution\./.test(name))) return { kind: "tests", ...about, files: ["tests.py"] };
     if (isTest(name)) return { kind: "tests", files: [name] };
-    const own = ref && ours(ref); if (own) { const file = readdirSync(own).find((f) => /^tests\.\w+$/.test(f)); const more = existsSync(join(own, "cases.json")) ? { doc: { ...doc!, cases: JSON.parse(readFileSync(join(own, "cases.json"), "utf8")) as Case[] } } : {}; if (file) return { kind: "tests", ...about, unit: join(own, file), ...more }; if (more.doc) return { kind: "cases", ...about, ...more }; }
+    const own = ref && ours(ref); if (own) { const files = readdirSync(own).filter((f) => /^tests\.\w+$/.test(f)).sort().map((f) => join(own, f)); const more = existsSync(join(own, "cases.json")) ? { doc: { ...doc!, cases: JSON.parse(readFileSync(join(own, "cases.json"), "utf8")) as Case[] } } : {}; if (files.length) return { kind: "tests", ...about, unit: files, ...more }; if (more.doc) return { kind: "cases", ...about, ...more }; }
     if (doc?.cases?.length) return { kind: "cases", ...about, doc };
     if (python(name) && existsSync(folder)) { const stem = name.slice(0, -3), files = readdirSync(folder).filter((f) => isTest(f) && imports(readFileSync(join(folder, f), "utf8")).includes(stem)); if (files.length) return { kind: "tests", files }; }
     return null;
@@ -91,16 +91,16 @@ export default function (app: App) {
   async function check(workspace: string, path: string, own: OwnCase[] = [], signal: AbortSignal): Promise<Checked> {
     const dir = spaces.dir(workspace), w = await what(dir, path), base = w ? { ref: w.ref, title: w.title } : {}; let r: Checked;
     if (w?.unit) {
-      r = await unit(w.unit, { workspace, dir, path, base, runs, pythons, pytest: (d, p, files, env) => pytest(d, p, files, base, signal, env).then((x) => ({ ...x, path, results: x.results.map(({ at: _, own: __, ...t }) => t) })), signal });
-      // Functions are tested first, then the program they make. A case's id is its number, so that it can be watched like any other.
-      if (w.doc?.cases?.length && !r.broken) { const c = await cases(workspace, dir, path, w.doc.cases, base, signal); r = { ...r, results: [...r.results, ...c.results], passed: r.passed + c.passed, total: r.total + c.total, ms: r.ms + c.ms, broken: c.broken, problems: c.problems }; }
+      // Functions are tested first (tests.c), then the program they make (tests.py, cases.json). A case's id is its number, so that it can be watched like any other.
+      const parts = [...w.unit.map((file) => () => unit(file, { workspace, dir, path, base, runs, pythons, pytest: (d, p, files, env) => pytest(d, p, files, base, signal, env).then((x) => ({ ...x, path, results: x.results.map(({ at: _, own: __, ...t }) => t) })), signal })), ...(w.doc?.cases?.length ? [() => cases(workspace, dir, path, w.doc!.cases!, base, signal)] : [])];
+      r = await parts[0](); for (const part of parts.slice(1)) { if (r.broken) break; const x = await part(); r = { ...r, results: [...r.results, ...x.results], passed: r.passed + x.passed, total: r.total + x.total, ms: r.ms + x.ms, broken: x.broken, problems: x.problems, missing: x.missing }; }
     } else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
     else { const list = [...(w?.doc?.cases ?? []), ...own]; if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own."); r = await cases(workspace, dir, path, list, base, signal); }
     if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed"); return r;
   }
   async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
     const dir = spaces.dir(workspace), w = await what(dir, path), folder = dirname(inside(dir, path));
-    if (w?.unit && !/^\d+$/.test(id)) { if (!w.unit.endsWith(".c")) throw new Fail(400, "This test starts your program by itself. Record the program instead."); const t = await alone(w.unit, id, { dir, path, signal: new AbortController().signal }); if ("broken" in t) throw new Fail(400, t.broken!); return { kind: "built", ...t }; }
+    if (w?.unit && !/^\d+$/.test(id)) { const file = w.unit.find((f) => /\.(c|cpp)$/.test(f)); if (!file || id.includes("::")) throw new Fail(400, "This test starts your program by itself. Record the program instead."); const t = await alone(file, id, { dir, path, signal: new AbortController().signal }); if ("broken" in t) throw new Fail(400, t.broken!); return { kind: "built", ...t }; }
     if (w?.kind === "tests" && !w.unit) { const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...w.files!.flatMap((f) => importsOf(join(folder, f))), ...importsOf(join(folder, basename(path)))])].filter((m) => !existsSync(join(folder, m + ".py")))); if (missing.length) throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`); return { kind: "pytest", python: py, folder, id, end: () => {} }; }
     const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined; if (!c) throw new Fail(404, "This case no longer exists.");
     if (!Object.keys(c.files ?? {}).length) return { kind: "program", args: c.args, stdin: c.stdin ?? "", end: () => {} };
