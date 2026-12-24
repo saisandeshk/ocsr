@@ -37,8 +37,9 @@
   const share = $derived(W * H > MOST ? Math.sqrt(4e6 / (W * H)) : 1);
 
   // While the book is still opening, the server's own drawing of the page can be read already.
+  const seen = $derived(r.inSight(n));
   $effect(() => {
-    if (r.file || drawn || early || r.away(n) > 1e3 || r.turn) return;
+    if (r.file || drawn || early || !seen || r.turn) return;
     const stop = new AbortController();
     void pictureOf(r.id, n, r.dark, stop.signal, Math.round(w * r.dpr)).then(
       (b) => {

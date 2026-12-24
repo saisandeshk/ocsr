@@ -241,6 +241,20 @@ export class Screen {
     this.line = this.line.then(() => this.term.write(text));
   }
 
+  /** Once everything is drawn: to the first error, with the line it came from. The last page of a long complaint explains nothing. */
+  toError() {
+    this.line = this.line.then(() =>
+      this.term.write("", () => {
+        const b = this.term.buffer.active;
+        const text = (y: number) => b.getLine(y)?.translateToString(true) ?? "";
+        let at = 0;
+        while (at < b.length && !/\berror\b/i.test(text(at))) at++;
+        const from = [4, 3, 2].find((n) => / required from here$/.test(text(at - n))) ?? 1;
+        this.term.scrollToLine(at < b.length ? Math.max(0, at - from) : 0);
+      }),
+    );
+  }
+
   /* ── Keys ──────────────────────────────────────────────────────────────── */
   private key(e: KeyboardEvent) {
     if (e.type !== "keydown") return true;

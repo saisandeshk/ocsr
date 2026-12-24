@@ -1,10 +1,12 @@
 <script lang="ts">
   // How it went, test by test. The first one that fails is open: what was called, what came back, what was expected.
+  import { emit } from "../../core/events.svelte";
   import {
     ArrowRight,
     Check,
     ChevronRight,
     GitCompare,
+    Hand,
     History,
     Minus,
     Plus,
@@ -187,21 +189,28 @@
             {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
             {#if t.out}<span class="label">It printed</span>
               <pre class="in">{t.out}</pre>{/if}
-            {#if watchable(t)}<p>
-                <Button
-                  size="s"
-                  icon={History}
-                  onclick={() =>
-                    run("trace.record", checker.path, {
-                      id: t.id,
-                      name: t.name,
-                      got: t.got,
-                      want: t.want,
-                      error: t.ok === false ? (t.error ?? t.message) : undefined,
-                    })}
-                >
-                  Watch it run
-                </Button>
+            {#if watchable(t) || (t.ok === false && can("ask.open"))}<p class="ways">
+                {#if t.ok === false && can("ask.open")}<Button
+                    size="s"
+                    icon={Hand}
+                    onclick={() => emit("ask", { question: `Give me a hint for the test “${t.name}”.` })}
+                  >
+                    Hint
+                  </Button>{/if}
+                {#if watchable(t)}<Button
+                    size="s"
+                    icon={History}
+                    onclick={() =>
+                      run("trace.record", checker.path, {
+                        id: t.id,
+                        name: t.name,
+                        got: t.got,
+                        want: t.want,
+                        error: t.ok === false ? (t.error ?? t.message) : undefined,
+                      })}
+                  >
+                    Watch it run
+                  </Button>{/if}
               </p>{/if}
             {#if t.own || t.at}<p class="links">
                 {#if t.own}<button onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>
@@ -271,6 +280,11 @@
 </div>
 
 <style>
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .tests {
     display: flex;
     flex-direction: column;

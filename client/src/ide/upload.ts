@@ -20,14 +20,16 @@ async function walk(e: FileSystemEntry, at: string, out: { path: string; file: F
 }
 /** Copies what was dropped into a folder of the workspace. Returns the paths that were made. */
 export async function bring(d: DataTransfer, to: string): Promise<string[]> {
-  // The list of entries is only there while the event is being handled.
-  const entries = [...d.items]
+  // The list is only there while the event is being handled. What was pasted has no entry, only the file itself.
+  const items = [...d.items]
     .filter((i) => i.kind === "file")
-    .map((i) => i.webkitGetAsEntry())
-    .filter((e) => !!e);
+    .map((i) => ({ entry: i.webkitGetAsEntry(), file: i.getAsFile() }));
   const found: { path: string; file: File }[] = [];
   const id = desk.ws!.id;
-  for (const e of entries) await walk(e, to ? to + "/" : "", found);
+  const at = to ? to + "/" : "";
+  for (const { entry, file } of items)
+    if (entry) await walk(entry, at, found);
+    else if (file) found.push({ path: at + file.name, file });
   if (!found.length) return [];
   const over = found.filter((f) => ide.known.has(f.path)).map((f) => f.path);
   const slow = setTimeout(() => toast(`Copying ${found.length === 1 ? found[0].path : found.length + " files"}`), 500);

@@ -1,4 +1,5 @@
 // Addresses as people read them.
+import { address } from "../../core/link.ts";
 
 /** Takes the ":~:text=…" part off an address: the page never sees it, and with it the same page would look like another. */
 export function split(href: string): { url: string; passage?: string } {
@@ -34,7 +35,9 @@ export function titleOf(href: string) {
     const t = p.replace(/\.(x?html?|php|aspx?|jsp)$/i, "").trim();
     if (
       !t ||
-      /^(index|default|home|main|en|en-us|latest|stable|docs?|\d+|v?\d+(\.\d+)*|[0-9a-f-]{16,})$/i.test(t) ||
+      /^(index|default|home|main|en|en-us|latest|stable|docs?|(fa|sp|su|wi|au|fall|spring|summer|winter)[-_]?\d+|\d+|v?\d+(\.\d+)*|[0-9a-f-]{16,})$/i.test(
+        t,
+      ) ||
       t.length > 90
     )
       continue;
@@ -43,6 +46,22 @@ export function titleOf(href: string) {
   }
   return name;
 }
+
+/** A page's title as a name: "Home | CS61C" is CS61C, and "Pointer - Wikipedia" is Pointer, since its icon says the rest. */
+export function nameOf(title: string, href: string) {
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+  const t = title.trim().replace(/^(home|home ?page|index|welcome|main page)\s+[|·•–—:-]\s+(?=\S)/i, "");
+  const [, name, site] = /^(.*\S)\s+[|·•–—-]\s+(.+)$/s.exec(t) ?? [];
+  return site && plain(site).length > 3 && plain(hostOf(href)).includes(plain(site)) ? name : t;
+}
+/** A page that asks who you are, on the way to the one you wanted. */
+export const gate = (href: string) =>
+  /(^|[/.])(log-?in|sign-?in|sso|cas|auth|oauth2?|accounts?|idp|saml2?|shibboleth)([/.?]|$)/i.test(
+    hostOf(href) + new URL(href).pathname,
+  );
+/** Google's sign-in answers a frame with an error page. The address it was asked for, or "" when this is another page. */
+export const walled = (href: string) =>
+  hostOf(href) === "accounts.google.com" ? new URL(href).searchParams.get("continue") || href : "";
 
 /** For the address field at rest: the site stands out, the rest is quiet, and only an address that is not private says so. */
 export function pretty(href: string) {
@@ -57,17 +76,19 @@ export function pretty(href: string) {
 /** What was typed into the address field: an address, or words to look up. */
 export function typed(text: string) {
   const t = text.trim();
-  if (!t) return null;
-  if (/^https?:\/\//i.test(t)) return t;
-  return !/\s/.test(t) && /^(localhost|[\w-]+(\.[\w-]+)+)(:\d+)?([/?#]|$)/i.test(t)
-    ? (/^(localhost|127\.)/.test(t) ? "http://" : "https://") + t
-    : "https://duckduckgo.com/?q=" + encodeURIComponent(t);
+  return t ? (address(t)?.href ?? "https://duckduckgo.com/?q=" + encodeURIComponent(t)) : null;
 }
 
 /** Why a page did not open, in the reader's words. The codes are Chromium's own. */
 export function trouble(href: string, error: string): { title: string; text: string; retry: boolean } {
   const host = siteName(href);
   const is = (r: RegExp) => r.test(error);
+  if (is(/SIGN_IN/))
+    return {
+      title: "Google signs you in only in a browser tab",
+      text: "Sign in there and come back. The page then opens here by itself.",
+      retry: false,
+    };
   if (is(/NAME_NOT_RESOLVED|INVALID_URL|NAME_RESOLUTION/))
     return { title: `${host} cannot be found`, text: "Check the address for a typing mistake.", retry: true };
   if (is(/INTERNET_DISCONNECTED|NETWORK_CHANGED|NETWORK_IO/))

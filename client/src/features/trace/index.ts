@@ -5,9 +5,10 @@ import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { registerPanel } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
+import { runner } from "../run/run.svelte";
 import { machine, type Watched } from "./machine.svelte";
 
-const mine = () => !!desk.ws && machine.can(ide.active) && !ide.tab?.virtual;
+const mine = () => !!desk.ws && machine.can(runner.path);
 registerPanel({
   id: "trace",
   title: "Time machine",
@@ -21,7 +22,8 @@ command(
   {
     id: "trace.record",
     title: "Record this program",
-    group: "Run",
+    also: "leak step back",
+    group: "Time machine",
     keys: "Mod+Shift+Enter",
     icon: History,
     when: () => mine() || (!!desk.ws && !!machine.path),

@@ -29,6 +29,7 @@ command(
   {
     id: "terminal.toggle",
     title: "Terminal",
+    also: "shell console",
     group: "Terminal",
     keys: "Mod+Backquote",
     icon: SquareTerminal,

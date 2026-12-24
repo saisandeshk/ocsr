@@ -56,6 +56,8 @@ Need something these do not offer? Add it to them, small and general, and say so
 
 A `Source` has a `kind`, a `ref` (inside ocsr) or `url` (outside), and `at`, the place where the reader left it. Every kind restores `at` exactly: the second in a video, the page and zoom of a PDF, the scroll of a lesson. An open source watches `source.at`: a note or a citation that leads to a place writes it there (`seconds`, `page`, `find` for a passage).
 
+What is in front of the reader says so with `sight({ id, kind, order, title, get, offers })` from `core/sights.svelte.ts`, for as long as it is there: a question asked with **Ask** can take it along, and `get` is only called then. `emit("ask", { part, question })` opens it with a passage, or asks at once.
+
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
 ## The helper and the page

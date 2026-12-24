@@ -6,7 +6,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { download, isPrivate } from "../server/modules/library/download.ts";
-import { findSection, pdfAddress, splitHeading, titleMatch, type Heading } from "../shared/pdf.ts";
+import {
+  cited,
+  findSection,
+  fullOutline,
+  pdfAddress,
+  splitHeading,
+  titleMatch,
+  type Heading,
+  type Line,
+} from "../shared/pdf.ts";
 import { textOf, Words } from "../client/src/features/pdf/text.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 
@@ -322,6 +331,25 @@ test("titles, headings and addresses are read as people write them", () => {
   for (const t of ["K&R", "Operating Systems", "Systems"]) assert.ok(titleMatch(t, cs) < 0.75, t);
   assert.ok(titleMatch("K&R", { title: "The C Programming Language" }) >= 0.75);
   assert.ok(titleMatch("K&R", { title: "C Programming: A Modern Approach" }) < 0.75);
+  // A wrong book is worse than none: a title inside another, one that goes on, the same name by someone else.
+  const no: [string, string][] = [
+    ["Systems Performance", "AI Systems Performance Engineering"],
+    ["Deep Learning", "Deep Learning with PyTorch, Second Edition"],
+    ["Introduction to Linear Algebra", "Introduction to Applied Linear Algebra: Vectors, Matrices, and Least Squares"],
+    ["Introduction to Machine Learning", "Introduction to Machine Learning Systems"],
+    ["Introduction to Algorithms", "Algorithms"],
+  ];
+  for (const [t, title] of no) assert.ok(titleMatch(t, { title }) < 0.75, t);
+  const yes: [string, string][] = [
+    ["Hands-On Machine Learning", "Hands-On Machine Learning with Scikit-Learn and PyTorch"],
+    ["Reinforcement Learning", "Reinforcement Learning An Introduction"],
+    ["Designing Data-Intensive Applications: The Big Ideas", "Designing Data-Intensive Applications"],
+    ["Deep Learning with PyTorch", "Deep Learning with PyTorch, Second Edition"],
+  ];
+  for (const [t, title] of yes) assert.ok(titleMatch(t, { title }) >= 0.75, t);
+  assert.deepEqual(cited("§§7.1–7.3, p. 671"), { section: "7.1", page: "671" });
+  assert.deepEqual(cited("Ch. 5"), { section: "5", page: undefined });
+  assert.deepEqual(cited("Appendix B.2, pp. xii–xiv"), { section: "B.2", page: "xii" });
   assert.deepEqual(splitHeading("Chapter 6: The Memory Hierarchy"), { no: "6", title: "The Memory Hierarchy" });
   const o = [
     { no: "9", title: "Virtual Memory", page: 1, y: 0, depth: 0 },
@@ -334,8 +362,47 @@ test("titles, headings and addresses are read as people write them", () => {
   assert.equal(to("https://arxiv.org/abs/1706.03762v5"), "https://arxiv.org/pdf/1706.03762v5");
   assert.equal(to("https://github.com/a/b/blob/main/x.pdf"), "https://github.com/a/b/raw/main/x.pdf");
   assert.equal(to("https://arxiv.org/list/cs.LG/recent"), undefined);
+  assert.equal(to("https://example.com/100%"), undefined);
+  assert.equal(pdfAddress(new URL("https://example.com/100%.pdf"))?.title, "100%");
 });
 
+test("headings get the numbers that the file's outline leaves out", () => {
+  const h = (depth: number, page: number, title: string, no?: string): Heading => ({ depth, page, title, no, y: 0.1 });
+  const line = (y: number, size: number, text: string): Line => ({
+    text,
+    at: 0,
+    end: text.length,
+    x: 60,
+    x2: 400,
+    y,
+    size,
+    font: size > 10 ? "bold" : "text",
+    spans: [],
+  });
+  const body = Array.from({ length: 20 }, (_, i) => line(600 - i * 14, 10, "words of the page that go on to its end"));
+  // 2.1 fills page 1. 2.2 opens page 2 at its very top, and runs on over page 3 as a running head in the same type.
+  const pages = [
+    [line(700, 10.4, "2.1 Blocks"), ...body],
+    [line(700, 10.4, "2.2 Lists"), ...body],
+    [line(700, 10.4, "2.2 Lists"), ...body],
+    [line(700, 10.4, "2.3 Trees"), ...body],
+  ];
+  const read = fullOutline([], pages, (_, y) => 1 - y / 800);
+  assert.deepEqual(
+    read.map((x) => [x.no, x.page]),
+    [
+      ["2.1", 1],
+      ["2.2", 2],
+      ["2.3", 4],
+    ],
+  );
+  const own = [h(0, 1, "Preface"), h(0, 2, "Memory"), h(1, 2, "Blocks"), h(1, 3, "Lists"), h(1, 4, "Trees", "6.3")];
+  own.push(h(0, 5, "Files", "7"), h(1, 5, "Notes"), h(1, 6, "Pages", "7.1"));
+  assert.deepEqual(
+    fullOutline(own, [], () => 0).map((x) => x.no),
+    [undefined, "6", "6.1", "6.2", "6.3", "7", undefined, "7.1"],
+  );
+});
 test("a point beside a line belongs to it, and one under a short column to that column", () => {
   const page = (lines: [x: number, y: number, text: string][]) =>
     new Words(
@@ -475,7 +542,8 @@ test("reading: the place, dark pages, find, copying, marks and jumps", { timeout
     await p.mouse.dblclick(free.l + 20, free.y);
     assert.equal(await copied(), "free");
     await p.keyboard.press("n");
-    await p.locator(".pick textarea").fill("Ask about this");
+    await p.waitForSelector(".pick textarea:focus");
+    await p.keyboard.type("Ask about this");
     await p.keyboard.press("Escape");
     await p.waitForSelector(".pin");
     const { marks } = (await d.api("GET", "/library/" + id)).data;

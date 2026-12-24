@@ -1,5 +1,6 @@
 <script lang="ts">
   // A book on the reading side: brings the file here if it is on the web, opens it where you left it, and holds the tools around the pages.
+  import { sight } from "../../core/sights.svelte";
   import {
     ArrowLeft,
     ArrowRight,
@@ -96,7 +97,6 @@
     const { spot, ...ask } = source.at || {};
     r = next;
     wrong = "";
-    if (import.meta.env.DEV || localStorage.getItem("ocsr:test")) (window as any).__reading = next;
     void next
       .open(
         Object.keys(ask).length
@@ -300,7 +300,7 @@
     const b = el.getBoundingClientRect();
     const d = last.y < b.top + 12 ? last.y - b.top - 12 : last.y > b.bottom - 12 ? last.y - b.bottom + 12 : 0;
     if (d && Math.hypot(last.x - began.x, last.y - began.y) > 3) {
-      el.scrollTop += Math.sign(d) * Math.min(36, 2 + Math.abs(d) * 0.35);
+      r!.nudge(Math.sign(d) * Math.min(36, 2 + Math.abs(d) * 0.35));
       stretch();
     }
     rolling = requestAnimationFrame(roll);
@@ -370,6 +370,13 @@
       text,
       note: m?.note,
     });
+    r!.sel = null;
+  }
+  async function toAsk() {
+    const g = chosen();
+    if (!g) return emit("ask");
+    const { text } = await r!.text(g);
+    emit("ask", { part: { kind: "passage", title: "the selected words", text } });
     r!.sel = null;
   }
   async function toEditor() {
@@ -492,6 +499,18 @@
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
     ];
   };
+  $effect(() => {
+    if (!active || !r?.info || r.info.bad) return;
+    const book = r;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () => `${info?.title || source.title}, page ${book.label(book.here.page)}`,
+      get: async () => (await book.words(book.here.page)).text,
+      offers: () => ["Explain this page", "Test me on this"],
+    });
+  });
   const here = () => active && !!r?.info && !r.info.bad;
   const mine = () => here() && inside;
   $effect(() => {
@@ -623,6 +642,12 @@
       ),
     );
   });
+  /** A click on a tool leaves the keys with the pages. */
+  const handBack = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("input, dialog, [popover]")) return;
+    e.preventDefault();
+    el?.focus({ preventScroll: true });
+  };
   /** Keys belong to the book when it was the last thing touched; the palette and menus do not count. */
   const touched = (e: Event) => {
     const t = e.target as HTMLElement;
@@ -742,7 +767,7 @@
       </div>
     </div>
   {:else if r}
-    <div class="tools">
+    <div class="tools" role="toolbar" tabindex="-1" aria-label="Book" onmousedown={handBack}>
       <Button
         look="quiet"
         size="s"
@@ -928,6 +953,7 @@
               {code}
               oncopy={copy}
               onnotes={toNotes}
+              onask={toAsk}
               oncode={toEditor}
             />{/if}
         </div>

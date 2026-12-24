@@ -171,6 +171,29 @@ export function fromSarif(json: string, f: Files): Problem[] {
   );
 }
 
+/** An error inside a library's template belongs to the line that used it: "main.cpp:28:14:   required from here". Only gcc's text says which. */
+export function fromTemplates(text: string, f: Files): Problem[] {
+  const out: Problem[] = [];
+  let user: { path: string; line: number; column: number } | null = null;
+  for (const line of plain(text).split("\n")) {
+    if (/: In (?:instantiation|substitution) of /.test(line)) user = null;
+    const from = /^(.+?):(\d+):(\d+):\s+required from here$/.exec(line);
+    const path = from && f.path(from[1]);
+    if (path) user = { path, line: +from[2], column: f.column(path, +from[2], +from[3], "cells") };
+    const m = /^(.+?):\d+:(?:\d+:)? (?:fatal )?error: (.*)$/.exec(line);
+    if (!m || !user || f.path(m[1]) || out.some((p) => p.line === user!.line && p.message === m[2])) continue;
+    out.push({
+      ...user,
+      endLine: user.line,
+      endColumn: f.word(user.path, user.line, user.column),
+      severity: "error",
+      message: m[2],
+      source: "gcc",
+    });
+  }
+  return out;
+}
+
 /** gcc, clang, zig, the assembler, javac and make: "file:line:column: error: message". Also the linker. */
 export function fromText(text: string, f: Files, source = "gcc", unit: "bytes" | "cells" = "cells"): Problem[] {
   const out: Problem[] = [];

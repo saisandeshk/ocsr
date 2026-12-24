@@ -6,6 +6,7 @@ export type Command = {
   id: string;
   title: string;
   group?: string;
+  /** Other words it is looked for with, such as its name in another editor. */ also?: string;
   keys?: string;
   icon?: Component<any>;
   /** Hidden and off when this says no. */ when?: () => boolean;

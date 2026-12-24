@@ -27,6 +27,8 @@ export type Config = {
   name?: string;
   /** How a laptop reaches this machine, "you@host" or "you@host:2222", when ./ocsr guesses it wrong. */
   address?: string;
+  /** A program of your own that answers questions: it reads the question and writes the answer, both as plain text. */
+  ask?: { command: string | string[] };
 };
 
 export const expand = (p: string) => resolve(p.replace(/^~(?=\/|$)/, homedir()));

@@ -4,13 +4,14 @@
   import { ArrowDown, ArrowUp, Columns2, Rows2 } from "@lucide/svelte";
   import type * as M from "monaco-editor/editor/editor.api.js";
   import { langOf } from "../../../../shared/syntax";
+  import { command } from "../../core/commands.svelte";
   import { look, prefs, setPref } from "../../core/prefs.svelte";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import type { Comparison } from "../compare";
   import type { Doc } from "../docs.svelte";
   import { ide } from "../ide.svelte";
-  let { path, left, right, line }: Comparison = $props();
+  let { path, left, right, line, settle, active }: Comparison & { active: boolean } = $props();
   let host: HTMLElement;
   let ed = $state.raw<M.editor.IStandaloneDiffEditor>();
   let width = $state(0);
@@ -27,7 +28,7 @@
     wordWrap: prefs.wrap ? ("on" as const) : ("off" as const),
     renderSideBySide: side,
   });
-  let mine: M.editor.ITextModel[] = [];
+  let mine: M.IDisposable[] = [];
   let live = true;
   let held: { path: string; done: () => void } | undefined;
   async function fill() {
@@ -76,10 +77,12 @@
     const old = mine;
     const a = make(left.text);
     const b = doc?.model ?? make(right?.text ?? "");
-    mine = b === doc?.model ? [a] : [a, b];
+    // Made here because the editor never lets go of one it makes: it would go on comparing at every edit of the file.
+    const pair = ed.createViewModel({ original: a, modified: b });
+    mine = b === doc?.model ? [pair, a] : [pair, a, b];
     changes = -1;
     ed.updateOptions({ readOnly: !doc, renderMarginRevertIcon: !!doc });
-    ed.setModel({ original: a, modified: b });
+    ed.setModel(pair);
     // In one column the lines that are gone are drawn once, with the colors known at that moment.
     (a as any).tokenization?.forceTokenization?.(Math.min(a.getLineCount(), 5000));
     old.forEach((m) => m.dispose());
@@ -127,6 +130,33 @@
     look.dark;
     void import("../monaco").then((m) => m.repaint());
   });
+  $effect(() => {
+    if (!active) return;
+    const when = () => changes > 0;
+    return command(
+      {
+        id: "diff.next",
+        title: "Next change",
+        group: "Go",
+        keys: "Alt+F5",
+        when,
+        run: () => ed?.goToDiff("next"),
+      },
+      {
+        id: "diff.prev",
+        title: "Previous change",
+        group: "Go",
+        keys: "Alt+Shift+F5",
+        when,
+        run: () => ed?.goToDiff("previous"),
+      },
+    );
+  });
+  const choose = (use: "mine" | "theirs") =>
+    ide.docs
+      .settle(doc!, use)
+      .then(() => ide.close("disk:" + path))
+      .catch(fail);
   // The file was renamed or deleted while it is compared: look again.
   $effect(() => {
     const d = doc;
@@ -158,7 +188,7 @@
     size="s"
     icon={ArrowUp}
     label="Previous change"
-    keys="Shift+F7"
+    keys="Alt+Shift+F5"
     disabled={changes < 1}
     onclick={() => ed?.goToDiff("previous")}
   /><Button
@@ -166,7 +196,7 @@
     size="s"
     icon={ArrowDown}
     label="Next change"
-    keys="F7"
+    keys="Alt+F5"
     disabled={changes < 1}
     onclick={() => ed?.goToDiff("next")}
   />
@@ -177,6 +207,15 @@
       label={side ? "One column" : "Side by side"}
       onclick={() => setPref("diffSide", !side)}
     />{/if}
+  {#if settle && doc?.clash}<span class="choice">
+      <Button size="s" onclick={() => choose("theirs")}>Use the one on disk</Button><Button
+        size="s"
+        look="solid"
+        onclick={() => choose("mine")}
+      >
+        Keep mine
+      </Button>
+    </span>{/if}
 </div>
 <div class="diff" bind:this={host} bind:clientWidth={width}></div>
 
@@ -184,9 +223,10 @@
   .tool {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 2px;
     flex: none;
-    height: var(--h-tool);
+    min-height: var(--h-tool);
     padding: 0 5px 0 14px;
     border-bottom: 1px solid var(--line);
   }
@@ -208,6 +248,11 @@
   }
   u {
     flex: 1;
+  }
+  .choice {
+    display: flex;
+    gap: 6px;
+    padding: 4px 0 4px 8px;
   }
   .diff {
     flex: 1;

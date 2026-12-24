@@ -3,15 +3,37 @@ import "./features";
 import * as monaco from "monaco-editor/editor/editor.api.js";
 import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 import { TokenizationRegistry } from "monaco-editor/editor/common/languages.js";
+import { RenameWidget } from "monaco-editor/editor/contrib/rename/browser/renameWidget.js";
 import { INITIAL, type StateStack } from "@shikijs/vscode-textmate";
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { syntaxTheme, tokenNames, type Colors } from "../../../shared/syntax";
 import { look } from "../core/prefs.svelte";
 import { grammars } from "./grammars";
+import "./widgets.css";
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 export { monaco };
+// The box for a new name takes the keys at once. Monaco waits a tenth of a second, and what is typed meanwhile goes into the code.
+RenameWidget.prototype._show = function () {
+  this._editor.revealLineInCenterIfOutsideViewport(this._position.lineNumber, 0);
+  this._visible = true;
+  this._visibleContextKey.set(true);
+  this._editor.layoutContentWidget(this);
+  this._editor.render();
+  const box: HTMLInputElement = this._inputWithButton.input;
+  box.focus();
+  box.setSelectionRange(Number(box.getAttribute("selectionStart")), Number(box.getAttribute("selectionEnd")));
+};
+// The browser sends cut, copy and paste to where the page's selection is, not to what has the focus. A box that closes leaves
+// the selection outside, and Ctrl+X did nothing until the next click: the editor that has the focus takes it back.
+function hold() {
+  const at = document.activeElement;
+  const s = getSelection();
+  if (at?.classList.contains("native-edit-context") && s && !at.contains(s.anchorNode)) s.collapse(at, 0);
+}
+addEventListener("focusin", hold);
+document.addEventListener("selectionchange", hold);
 
 /** Languages with colors, for the menu that changes a file's language. */
 export const languages = Object.keys(grammars);
@@ -74,6 +96,8 @@ function theme() {
     "input.border": v("--line-2"),
     "input.foreground": v("--ink"),
     focusBorder: v("--line-3"),
+    "textLink.foreground": v("--path"),
+    "textLink.activeForeground": v("--path"),
     "widget.shadow": dark ? "#000000aa" : "#00000022",
     "scrollbar.shadow": "#00000000",
     "scrollbarSlider.background": v("--line-2") + "88",

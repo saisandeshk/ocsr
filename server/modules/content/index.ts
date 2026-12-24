@@ -7,7 +7,7 @@ import { cache } from "../../config.ts";
 import { Fail, inside, sendFile } from "../../http.ts";
 import type { CellFiles } from "./cells.ts";
 import { Library } from "./library.ts";
-import { fetchSource, refreshSource } from "./sources.ts";
+import { fetchSource, refreshSource, why } from "./sources.ts";
 import type { Workspaces } from "../workspaces.ts";
 
 export type Content = Library & {
@@ -94,6 +94,7 @@ export default function (app: App) {
   /** Fetches what is not on this machine, and brings our own copies up to date. */
   async function bring(refresh: boolean) {
     for (const s of lib.specs) {
+      if (stop.signal.aborted) return false;
       if (busy.has(s.id)) continue;
       const have = lib.trees[s.id];
       const mine = have?.where.startsWith(dir);
@@ -106,8 +107,8 @@ export default function (app: App) {
         tell(0);
         await (have ? refreshSource : fetchSource)(s, dir, stop.signal, tell);
       } catch (e: any) {
-        if (!stop.signal.aborted)
-          app.emit("content", { source: s.id, error: `${s.title} could not be fetched. ${e.message}` });
+        if (stop.signal.aborted) return false;
+        app.emit("content", { source: s.id, error: `${s.title} could not be fetched. ${why(s, e.message)}` });
         app.log(s.id, e.message);
       } finally {
         busy.delete(s.id);

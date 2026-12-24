@@ -18,6 +18,7 @@ export type Capture = {
   at?: number | Record<string, any>;
   image?: string;
   lang?: string;
+  /** Written into the notes as it is. */ markdown?: string;
 };
 /** Where a link leads. `at.find` is a passage to look for, `at.seconds`, `at.page` and `at.line` are what they say. */
 export type Place = { kind: SourceKind | "workspace"; url?: string; ref?: string; at: Record<string, any> };
@@ -194,6 +195,7 @@ export const verbatim = (text: string) =>
 /** A capture as Markdown: the passage, then one line that leads back to it, then what was thought about it. */
 export const blockOf = (c: Capture) => captured(c) + (c.note?.trim() ? "\n\n" + c.note.trim() : "");
 function captured(c: Capture): string {
+  if (c.markdown) return c.markdown.trim();
   const link = `[${labelOf(c)}](${hrefOf(c)})`;
   const text = (c.text || "")
     .replace(/\r\n?/g, "\n")

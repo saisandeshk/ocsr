@@ -27,7 +27,7 @@
     said,
     type Thing,
   } from "./topic";
-  let { topic, line }: { topic: Topic; line: string } = $props();
+  let { topic, line, page = $bindable() }: { topic: Topic; line: string; page?: HTMLElement } = $props();
   type Row = { ref: string; no?: string; title: string; note?: string; thing: () => Thing };
   type Group = { id: string; no?: string; title: string; note?: string; rows: Row[] };
   const home = $derived(topic.paths.includes(line) ? line : topic.paths[0]);
@@ -161,7 +161,7 @@
   let wordy = $state<Record<string, boolean>>({});
 </script>
 
-<div class="page" data-path={home}>
+<div bind:this={page} class="page" data-path={home} tabindex="-1">
   <article class={{ two: sections.length > 0 }}>
     <header>
       <div class="where">
@@ -279,6 +279,7 @@
   .page {
     height: 100%;
     overflow: auto;
+    outline: none;
     background: var(--surface);
     container-type: inline-size;
   }

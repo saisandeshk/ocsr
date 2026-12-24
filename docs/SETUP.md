@@ -99,6 +99,7 @@ The look, the editor and the keys are in the app's settings. What belongs to the
 | `address` | how laptops reach it, such as `"you@machine.example.org:2222"` | the address your SSH came in on |
 | `books` | folders whose PDFs appear in the library, such as `["~/Books"]`. Also in the library itself | none |
 | `sources` | where the courses come from, one by one | see [other courses](MOVING.md#other-courses) |
+| `ask` | a program of your own that [answers questions](MOVING.md#someone-else-who-answers) | none |
 
 A complete one:
 

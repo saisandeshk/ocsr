@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { sight } from "../../core/sights.svelte";
   import type { Trail } from "./trail";
   /** Every open site's history: a step back in one must not move another. */
   const trails = new Map<string, Trail>();
@@ -40,7 +41,7 @@
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { hostOf, pretty, siteName, split, titleOf, trouble, typed } from "./address";
+  import { gate, hostOf, nameOf, pretty, siteName, split, titleOf, trouble, typed, walled } from "./address";
   import { toFile } from "./code";
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
@@ -91,10 +92,39 @@
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
+    else if (m.say === "looks") looked?.(m.text);
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
   }
+  let looked: ((text: string) => void) | null = null;
+  $effect(() => {
+    if (!active || !live) return;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () => source.title,
+      // An older helper does not know this question. Then the address has to do.
+      get: () =>
+        new Promise((done) => {
+          const end = (text: string) => {
+            clearTimeout(late);
+            looked = null;
+            done(`${source.title}\n${url}\n\n${text}`);
+          };
+          const late = setTimeout(() => end(""), 1200);
+          looked = end;
+          site.ask(id, { ask: "look" });
+        }),
+      offers: () => ["Explain this", "Test me on this"],
+    });
+  });
   function here(m: Extract<SiteSays, { say: "here" }>) {
+    const back = walled(m.url);
+    if (back) {
+      url = back;
+      return void (failed = { url: back, error: "SIGN_IN" });
+    }
     const fresh = trail.i < 0;
     const asked = trail.want;
     const was = trail.steps[asked]?.key;
@@ -112,8 +142,10 @@
   }
   const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
-  function call(title: string) {
-    if (desk.ws?.name === named && desk.sources.length === 1) desk.set({ name: title });
+  function call(said: string) {
+    if (failed) return;
+    const title = nameOf(said, url);
+    if (desk.ws?.name === named && desk.sources.length === 1 && !gate(url)) desk.set({ name: title });
     patch({ title });
   }
   const ask = (at: string) => api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
@@ -240,6 +272,9 @@
   $effect(() => {
     if (helper.ready) site.ask(id, { ask: "mute", on: !active });
   });
+  $effect(() => {
+    if (active && live && desk.takes(id)) site.focus(id);
+  });
   // Something that points at a passage (a note, a citation) sends it here.
   $effect(() => {
     const text = source.at?.passage as string | undefined;
@@ -253,6 +288,12 @@
     if (failed?.error !== "INTERNET_DISCONNECTED") return;
     const t = setInterval(() => navigator.onLine && reload(), 1500);
     return () => clearInterval(t);
+  });
+
+  $effect(() => {
+    if (failed?.error !== "SIGN_IN") return;
+    addEventListener("focus", reload);
+    return () => removeEventListener("focus", reload);
   });
 
   /* ── In an ordinary window ── */

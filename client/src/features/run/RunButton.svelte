@@ -21,14 +21,17 @@
   const optimizes = $derived(native || lang === "rust" || lang === "zig");
   const standards = $derived(
     lang === "c"
-      ? ["c89", "c99", "c11", "c17", "c23", "gnu17"]
+      ? ["c89", "c99", "c11", "c17", "gnu17", "c23"]
       : lang === "cpp"
-        ? ["c++11", "c++14", "c++17", "c++20", "c++23", "c++26"]
+        ? ["c++11", "c++14", "c++17", "c++20", "c++23", "gnu++23", "c++26"]
         : lang === "rust"
           ? ["2018", "2021", "2024"]
           : [],
   );
-  const usual = $derived({ c: "c17", cpp: "c++23", rust: "2024" }[lang] || "");
+  // Lessons were recorded with the plain standard. Everything else speaks GNU's dialect, as the editor and the debugger do.
+  const usual = $derived(
+    { c: o.lesson ? "c17" : "gnu17", cpp: o.lesson ? "c++23" : "gnu++23", rust: "2024" }[lang] || "",
+  );
   const checks = [
     ["", "Off"],
     ["address", "Memory"],

@@ -23,6 +23,8 @@ Nothing here is permanent. Your work is one folder, `~/ocsr`. Everything else ca
 
 When you are satisfied, run `ocsr forget OLD-NAME` on the laptop and `ocsr uninstall` on the old machine. That leaves `~/ocsr` there for you to delete.
 
+Some courses come from private repositories. For those the new machine has to be signed in to GitHub (`gh auth login`), or you copy the folder over and [name it in the settings](#other-courses).
+
 Two things do not travel by themselves. Books in folders of your own (`books` in the settings) are not inside `~/ocsr`, so copy those too. And if you had set `address` in `~/ocsr/config.json`, it still names the old machine: correct it before you paste the line.
 
 Copying `~/ocsr` yourself works as well. Stop the desk first with `ocsr down`, so that its databases are whole.
@@ -85,6 +87,16 @@ Each one can be replaced by a folder of yours, a fork or a branch:
 ```
 
 With a `path`, ocsr reads your folder and changes nothing in it, and what you edit there shows up in the app. Without one it fetches the parts it needs. **Settings, This desk, Fetch the newest** brings those up to date.
+
+## Someone else who answers
+
+**Ask** (`Alt+Q`) is off until you choose who answers, under **Settings, Asking**. The choices are the `claude` commands on the machine, each with the plan it is signed in to. Any other program can take their place, also one that runs on the machine itself. Name it in `~/ocsr/config.json` and choose it in the settings:
+
+```json
+"ask": { "command": "ollama run qwen3" }
+```
+
+It gets the question as plain text, with what you see around it, and writes the answer as Markdown.
 
 ## Another compiler
 

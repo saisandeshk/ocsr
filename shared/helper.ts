@@ -54,7 +54,9 @@ export type SiteAsk =
   | { ask: "passage"; text: string }
   | { ask: "find"; text: string; step?: 1 | -1 }
   | { ask: "mute"; on: boolean }
-  | { ask: "take"; what: "note" | "code" };
+  | { ask: "take"; what: "note" | "code" }
+  /** For a question about it: what is selected, or else what is on the screen. */
+  | { ask: "look" };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -67,6 +69,7 @@ export type SiteSays =
   | { say: "scroll"; at: Place }
   | { say: "open"; url: string; quiet: boolean }
   | { say: "note"; text: string; url: string }
+  | { say: "looks"; text: string }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 };

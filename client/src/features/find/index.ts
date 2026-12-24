@@ -4,11 +4,10 @@ import { fuzzy, fuzzyPath } from "../../../../shared/fuzzy";
 import { langOf, langSign } from "../../../../shared/syntax";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
+import { prepare, registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import { create } from "../../ide/new";
 import { symbols, type Sym } from "../../ide/symbols";
-import { ago } from "../../ui/ago";
 import { find } from "./find.svelte";
 
 /** Files you were in, latest first: this group, the other one, then what is open. */
@@ -38,14 +37,11 @@ function files(q: string, max: number, place?: { line: number; column?: number }
     const rest = ide
       .files()
       .filter((f) => !rank.has(f.path))
-      .sort((a, b) => b.at - a.at)
+      .sort((a, b) => Number(a.name[0] === ".") - Number(b.name[0] === ".") || b.at - a.at)
       .slice(0, max);
     return [
       ...first.map((p) => file(p, undefined, "Opened lately", place)),
-      ...rest.map((f) => ({
-        ...file(f.path, undefined, first.length ? "Everything else" : "Files", place),
-        ...(folder(f.path) ? {} : { note: ago(f.at) }),
-      })),
+      ...rest.map((f) => file(f.path, undefined, first.length ? "Everything else" : "Files", place)),
     ].slice(0, max);
   }
   const hits: { p: string; score: number; marks: number[] }[] = [];
@@ -74,12 +70,14 @@ const leave = () => {
   view = null;
   ide.editor?.focus();
 };
-const jump = (line: number, column = 1, focus = false) => {
+const look = (line: number, column = 1) => {
+  keep();
+  ide.glance(() => ide.reveal(line, column));
+};
+const jump = (line: number, column = 1) => {
   ide.reveal(line, column);
-  if (focus) {
-    view = null;
-    ide.editor?.focus();
-  }
+  view = null;
+  ide.editor?.focus();
 };
 async function names(q: string, path = ide.active ?? ""): Promise<Found[]> {
   let list: Sym[] = [];
@@ -119,13 +117,8 @@ async function names(q: string, path = ide.active ?? ""): Promise<Found[]> {
           key: "k",
         } as Record<string, string>
       )[s.kind] ?? "·",
-    peek: here
-      ? () => {
-          keep();
-          jump(s.line, s.column);
-        }
-      : undefined,
-    run: () => (here ? jump(s.line, s.column, true) : ide.open(path, { line: s.line, column: s.column })),
+    peek: here ? () => look(s.line, s.column) : undefined,
+    run: () => (here ? jump(s.line, s.column) : ide.open(path, { line: s.line, column: s.column })),
   });
   if (!q) return list.map((s) => row(s));
   return list
@@ -149,11 +142,8 @@ function lines(q: string): Found[] {
       title: `Line ${line}${g[2] ? `, column ${column}` : ""}`,
       note: m.getLineContent(line).trim().slice(0, 60),
       sign: ":",
-      peek: () => {
-        keep();
-        jump(line, column);
-      },
-      run: () => jump(line, column, true),
+      peek: () => look(line, column),
+      run: () => jump(line, column),
     },
   ];
 }
@@ -201,16 +191,25 @@ registerFinder({
 });
 // Fetched ahead: whoever presses the keys goes on typing at once.
 const load = () => import("./Find.svelte");
-setTimeout(() => void load().catch(() => {}), 1500);
+setTimeout(() => void prepare(load).catch(() => {}), 1500);
 registerPanel({ id: "find", title: "Search", icon: Search, order: 40, load, badge: () => find.out?.count || null });
 
 const open = (id: string) => () => run("palette.open", "", id);
 const text = () => !!ide.editor?.getModel() && !ide.tab?.shows;
 command(
-  { id: "go.file", title: "Go to a file", group: "Go", keys: "Mod+P", when: () => !!desk.ws, run: open("files") },
+  {
+    id: "go.file",
+    title: "Go to a file",
+    also: "quick open",
+    group: "Go",
+    keys: "Mod+P",
+    when: () => !!desk.ws,
+    run: open("files"),
+  },
   {
     id: "go.symbol",
     title: "Go to a function or a type",
+    also: "symbol",
     group: "Go",
     keys: "Mod+Shift+O",
     when: text,

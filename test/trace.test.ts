@@ -45,11 +45,11 @@ for (const [how, o, skip] of [
       const { t } = await record({ "frames.c": text("frames.c") }, o);
       const c = check(t);
       assert.deepEqual(c.different, []);
-      assert.equal(c.equal, 24);
+      assert.equal(c.equal, 28);
       const leaves = [...t.stops].map((n) => t.state(n)).filter((s) => s.frames[0].name === "leaf" && s.line === 10);
       const waiting = leaves.map((s) => [
         s.frames[1].name,
-        ...["a", "n", "g", "s.part[4]", "wide[1]", "any[4]", "pages[1]", "many[3]"]
+        ...["a", "n", "g", "s.part[4]", "wide[1]", "any[4]", "pages[1]", "many[3]", "all.part[3]", "names[7]"]
           .map((name) => [name, find(s, name, 1)])
           .filter(([, v]) => v)
           .map(([name, v]) => `${name}=${(v as any).num ?? (v as any).text}`),
@@ -63,6 +63,7 @@ for (const [how, o, skip] of [
           "counted n=5 g=7 wide[1]=7 any[4]=48 3 frames",
           "paged a=11 pages[1]=12 3 frames",
           "looped a=12 many[3]=12 3 frames",
+          'zeroed a=13 all.part[3]=13 names[7]="hal" 3 frames',
         ],
       );
     },
@@ -151,6 +152,24 @@ test("the heap: what is freed shows as freed, and a pointer to it dangles", asyn
   assert.ok(gone.objects.some((o) => o.freed));
   assert.equal(find(later, "a")?.to?.state, "null");
   assert.equal(t.leaks().length, 0);
+});
+test("what was never freed is told by the line that asked for it, copies of texts and `new` included", async () => {
+  const c = await record({
+    "a.c":
+      '#include <stdlib.h>\n#include <string.h>\nstruct item { char *name; };\nstatic struct item *make(const char *name) {\n  struct item *i = malloc(sizeof *i);\n  i->name = strdup(name);\n  return i;\n}\nint main(void) {\n  for (int k = 0; k < 3; k++)\n    free(make("pears"));\n  return 0;\n}\n',
+  });
+  assert.deepEqual(
+    c.t.leaks().map(({ step, ...l }) => ({ ...l, text: c.t.line(step) })),
+    [{ path: "a.c", line: 6, name: "make", count: 3, bytes: 18, text: 6 }],
+  );
+  const cpp = await record({
+    "a.cpp":
+      "#include <map>\n#include <string>\n#include <vector>\nstd::vector<std::string> all;\nint main() {\n  all.push_back(std::string(100, 'x'));\n  std::map<int, int> m{{1, 2}};\n  int *a = new int[4]{};\n  auto *s = new std::string(\"kept\");\n  delete[] a;\n  return s->empty();\n}\n",
+  });
+  assert.deepEqual(
+    cpp.t.leaks().map((l) => [l.line, l.count]),
+    [[9, 1]],
+  );
 });
 test("a value's whole history, and the times a line ran", async () => {
   const { t } = await record({

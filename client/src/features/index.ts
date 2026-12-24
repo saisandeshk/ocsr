@@ -19,4 +19,5 @@ import "./terminal";
 import "./find";
 import "./history";
 import "./video";
+import "./ask";
 import "./system";

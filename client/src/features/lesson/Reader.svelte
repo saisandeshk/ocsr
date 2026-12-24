@@ -1,5 +1,6 @@
 <script lang="ts">
   // Lessons, exercises and problems: one reader for all three. The server writes the text; this gives it a place to be read in.
+  import { sight } from "../../core/sights.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { onMount, tick, untrack } from "svelte";
@@ -30,6 +31,7 @@
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
+  const id = untrack(() => source.id);
   const ref = untrack(() => source.ref!);
   const marks = new Marks(ref);
   const words = new Words();
@@ -255,12 +257,8 @@
     }
     const cite = t.closest<HTMLElement>('.cites [data-kind="book"]');
     if (cite) {
-      const at = cite.dataset.at ?? "";
       const { openBook } = await import("../pdf");
-      return void openBook(cite.dataset.book!, {
-        section: /§\s?([\d.]+)/.exec(at)?.[1],
-        page: /pp?\.\s?(\w+)/.exec(at)?.[1],
-      }).catch(fail);
+      return void openBook(cite.dataset.book!, cite.dataset.at).catch(fail);
     }
     if (getSelection()?.isCollapsed) marks.picked = marks.at(e.clientX, e.clientY);
   }
@@ -348,6 +346,37 @@
       note: more,
     });
   };
+
+  /** The section that is being read, as text. */
+  function reading() {
+    const all = [...body!.querySelectorAll<HTMLElement>("h1, h2, h3")];
+    const from = all.find((h) => h.id === now);
+    const until = from && all.slice(all.indexOf(from) + 1).find((h) => h.tagName <= from.tagName);
+    const r = document.createRange();
+    r.selectNodeContents(body!);
+    if (from) r.setStartBefore(from);
+    if (until) r.setEndBefore(until);
+    // Laid out as it is on the page, a table or a program keeps its shape.
+    const box = document.createElement("div");
+    box.append(r.cloneContents());
+    box.style.cssText = "position:absolute;left:-9999px;width:800px";
+    body!.append(box);
+    const text = box.innerText;
+    box.remove();
+    return text;
+  }
+  $effect(() => {
+    if (!active || !d || !body) return;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () =>
+        d && [`${d.no ?? ""} ${d.title}`.trim(), d.toc.find((t) => t.id === now)?.title].filter(Boolean).join(" › "),
+      get: reading,
+      offers: () => (d?.kind === "lesson" ? ["Explain this section", "Test me on this"] : ["Give me a hint"]),
+    });
+  });
 
   const here = () => active && !!d;
   $effect(() => {
@@ -449,12 +478,7 @@
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
   $effect(() => {
-    if (
-      active &&
-      view &&
-      !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")
-    )
-      view.focus({ preventScroll: true });
+    if (active && view && desk.takes(id)) view.focus({ preventScroll: true });
   });
 </script>
 

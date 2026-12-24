@@ -34,6 +34,7 @@
   let el: HTMLElement;
   let open = $state(false);
   let anchor: HTMLElement | undefined;
+  let from: HTMLElement | undefined; // what had the focus, and gets it back
   let list = $state<Item[]>([]);
   function place(x: number, y: number, top = y) {
     const r = el.getBoundingClientRect();
@@ -47,16 +48,22 @@
   export function toggle(e?: Event) {
     if (open) return el.hidePopover();
     anchor = (e?.currentTarget as HTMLElement) || anchor;
+    const a = document.activeElement as HTMLElement | null;
+    from = a && a !== document.body ? a : anchor;
     fill();
     requestAnimationFrame(() => {
       el.showPopover();
       const a = anchor!.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       place(align === "end" ? a.right - r.width : a.left, a.bottom + 5, a.top - 5);
-      el.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+      (el.querySelector<HTMLElement>("[data-on]") ?? el.querySelector<HTMLElement>("button:not(:disabled)"))?.focus({
+        preventScroll: true,
+      });
     });
   }
   export function openAt(x: number, y: number) {
+    const a = document.activeElement as HTMLElement | null;
+    from = a && a !== document.body ? a : undefined;
     fill();
     requestAnimationFrame(() => {
       el.showPopover();
@@ -93,7 +100,9 @@
   onkeydown={key}
   ontoggle={(e) => {
     open = e.newState === "open";
-    if (!open) anchor?.focus({ preventScroll: true });
+    // Back to what had it, unless what was chosen has put it somewhere already.
+    if (!open && (document.activeElement === document.body || el.contains(document.activeElement)))
+      from?.focus({ preventScroll: true });
   }}
 >
   {#each list as i}
@@ -102,6 +111,7 @@
         class={[{ danger: i.danger }]}
         role="menuitem"
         disabled={i.disabled}
+        data-on={i.checked || undefined}
         onclick={() => {
           el.hidePopover();
           i.run();
