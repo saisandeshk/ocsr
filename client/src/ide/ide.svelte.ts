@@ -82,6 +82,8 @@ export class Group {
   }
 }
 
+const GAP = "\u00a0".repeat(4);
+
 class Ide {
   docs = new Docs();
   groups = $state<Group[]>([new Group()]);
@@ -909,9 +911,10 @@ class Ide {
             linesDecorationsClassName: m.margin,
             hoverMessage: m.hover ? { value: m.hover } : undefined,
             glyphMarginHoverMessage: m.hover && m.glyph ? { value: m.hover } : undefined,
+            // The gap is part of the text: a margin would come again in each piece of a long one, and be underlined with the code.
             after:
               m.after !== undefined
-                ? { content: m.after, inlineClassName: m.afterClass || "after", cursorStops: 3 as any }
+                ? { content: GAP + m.after, inlineClassName: m.afterClass || "after", cursorStops: 3 as any }
                 : undefined,
             showIfCollapsed: true,
             stickiness: 1,

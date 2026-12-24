@@ -146,6 +146,23 @@ test("C: a mistake comes with its fix, and names are known in files that change 
   await uses("twice.h:2 use.c:2");
   s.close();
 });
+test("C++: a template that cannot be made is one mistake, on the line that uses it, without the library's insides", async (t) => {
+  const s = await server(
+    "clangd",
+    "sort.cpp",
+    "cpp",
+    "#include <algorithm>\n#include <vector>\nstruct P { int x; };\nint main() {\n  std::vector<P> v{{2}, {1}};\n  std::sort(v.begin(), v.end());\n}\n",
+  );
+  if (!s) return t.skip("clangd is not here yet");
+  const found = (await s.problems())!.filter((x: any) => x.severity === 1);
+  assert.deepEqual(
+    found.map((x: any) => x.range.start.line),
+    [5],
+  );
+  assert.match(found[0].message, /'P' and 'P'/);
+  assert.ok(found[0].relatedInformation.length < 3);
+  s.close();
+});
 test("Python: numpy completes, and a wrong name is found", async (t) => {
   const s = await server("basedpyright", "a.py", "python", "import numpy as np\nx = np.linsp\nprint(undefined_name)\n");
   if (!s) return t.skip("basedpyright is not here yet");

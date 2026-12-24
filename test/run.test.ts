@@ -135,6 +135,13 @@ test("a mistake is found where it is, and a crash says why", async () => {
   assert.equal(bad.problems![0].line, 5);
   assert.equal(bad.problems![0].path, "bad.c");
   assert.ok(bad.problems![0].fixes?.length, "gcc's own suggestion comes along");
+  const deep = await run(
+    "sort.cpp",
+    "#include <algorithm>\n#include <vector>\nstruct P { int x; };\nint main() {\n  std::vector<P> v{{2}, {1}};\n  std::sort(v.begin(), v.end());\n}\n",
+  );
+  assert.equal(deep.message, "Did not build: 1 error");
+  assert.deepEqual([deep.problems![0].path, deep.problems![0].line], ["sort.cpp", 6], "not in the library's own files");
+  assert.match(deep.problems![0].message, /operator<.*‘P’/);
   const s = await run(
     "crash.c",
     '#include <stdio.h>\nstruct n { int v; struct n *next; };\nstatic int second(struct n *a) { return a->next->v; }\nint main(void)\n{\n    struct n one = { 1, 0 };\n    printf("%d\\n", second(&one));\n}\n',

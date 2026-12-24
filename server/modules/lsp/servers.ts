@@ -25,8 +25,8 @@ export type Spec = {
   pull?: boolean;
   /** It learns of a file that changed or went while closed only by being shown it. */
   shown?: RegExp;
-  /** Changes a reported problem, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
-  diagnose?: (d: any) => any;
+  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
+  diagnose?: (d: any, all: any[]) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
   mend?: Record<string, (result: any, text: string) => any>;
   /** Added below a document's text, for the server only. */
@@ -247,13 +247,26 @@ export const specs: Record<string, Spec> = {
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
-    // An include you have not used yet is not worth a warning; it only fades.
-    diagnose: (d) => ({
-      ...d,
-      said: d.message,
-      message: d.message.replace(/ \(fix(es)? available\)$/, ""),
-      ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}),
-    }),
+    // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
+    // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
+    diagnose(d, all) {
+      const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
+      const notes = d.relatedInformation as any[] | undefined;
+      if (/^In included file: /.test(d.message) && inside(notes?.[0]))
+        if (all.some((o) => /^In template: /.test(o.message))) return;
+      return {
+        ...d,
+        said: d.message,
+        message: d.message.replace(/ \(fix(es)? available\)$/, ""),
+        relatedInformation: notes?.filter(
+          (n) =>
+            !/^(In instantiation|Candidate template ignored)/.test(n.message) ||
+            !(inside(n) || n.location.range.start.line === d.range.start.line),
+        ),
+        // An include you have not used yet is not worth a warning; it only fades.
+        ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}),
+      };
+    },
     mend: { "textDocument/hover": cHover },
   },
 

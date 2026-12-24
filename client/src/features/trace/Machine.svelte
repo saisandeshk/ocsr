@@ -39,7 +39,7 @@
   const busy = $derived(machine.phase === "building" || machine.phase === "recording");
   const file = $derived(machine.path?.split("/").pop() ?? "");
   const kept = $derived(runner.kept(machine.path));
-  const next = $derived(machine.can(ide.active) && !ide.tab?.virtual ? ide.active : machine.path);
+  const next = $derived(machine.can(runner.path) ? runner.path : machine.path);
   const printed = $derived((void machine.version, !!t?.printed.length));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
   const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));

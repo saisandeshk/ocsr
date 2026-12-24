@@ -436,7 +436,7 @@ export class Session {
       });
   }
   private found(path: string, list: any[]) {
-    this.problems.set(path, this.spec.diagnose ? list.map(this.spec.diagnose).filter(Boolean) : list);
+    this.problems.set(path, this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list)).filter(Boolean) : list);
     this.publish(path);
   }
   private publish(path: string, only?: Window) {

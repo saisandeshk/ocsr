@@ -96,6 +96,8 @@ function theme() {
     "input.border": v("--line-2"),
     "input.foreground": v("--ink"),
     focusBorder: v("--line-3"),
+    "textLink.foreground": v("--path"),
+    "textLink.activeForeground": v("--path"),
     "widget.shadow": dark ? "#000000aa" : "#00000022",
     "scrollbar.shadow": "#00000000",
     "scrollbarSlider.background": v("--line-2") + "88",

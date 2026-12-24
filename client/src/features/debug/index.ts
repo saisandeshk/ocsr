@@ -6,10 +6,11 @@ import { desk } from "../../core/desk.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
+import { runner } from "../run/run.svelte";
 import { dbg, debugs } from "./debugger.svelte";
 
 const here = () => !!desk.ws;
-const mine = () => here() && !!ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active));
+const mine = () => here() && !!runner.path && debugs.has(langOf(runner.path));
 registerPanel({
   id: "debug",
   title: "Debug",

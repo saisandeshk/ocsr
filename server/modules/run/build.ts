@@ -22,7 +22,7 @@ import { importsOf, type Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { tool, which, words, type Out } from "./guard.ts";
-import { Files, fromGo, fromRust, fromSarif, fromText } from "./problems.ts";
+import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText } from "./problems.ts";
 
 export type Build = {
   ok: boolean;
@@ -482,7 +482,13 @@ export class Builder {
     );
     const said = r.err;
     const found = existsSync(report) ? fromSarif(readFileSync(report, "utf8"), j.files) : [];
-    const problems = found.length ? found : fromText(said, j.files, isAsm(x.f) ? "as" : "gcc");
+    const inside = fromTemplates(said, j.files);
+    const problems = [
+      ...(found.length ? found : fromText(said, j.files, isAsm(x.f) ? "as" : "gcc")).filter(
+        (p) => !inside.some((i) => i.message === p.message),
+      ),
+      ...inside,
+    ];
     rmSync(report, { force: true });
     if (r.code) {
       rmSync(part, { force: true });

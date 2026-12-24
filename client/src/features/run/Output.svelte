@@ -123,6 +123,10 @@
   $effect(() => {
     if (done) screen?.write("\x1b[?25l");
   });
+  const failed = $derived(done && !s!.ok && s!.runMs === undefined ? s!.id : "");
+  $effect(() => {
+    if (failed) screen?.toError();
+  });
   const place = (f: Frame) => `${f.path!.split("/").pop()}:${f.line}`;
   const values = (f: Frame) => (f.values || []).filter((v) => v.text.length < 60).slice(0, 5);
 </script>
