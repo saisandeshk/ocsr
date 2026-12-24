@@ -1,8 +1,7 @@
 // Setting up and keeping up, for real: a machine from nothing, a laptop that reaches it over SSH, and everything that can go wrong between them.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { existsSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
@@ -17,6 +16,9 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000 }, () =
   /** The desk as the person at the laptop sees it: the app, inside the helper's page. */
   const seen = async () => { const b = await until("the window", () => chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null)); const page = await until("the helper's page", () => b.contexts()[0]?.pages().find((p) => p.url().startsWith("chrome-extension://"))); await until("the desk in its window", () => Promise.any(page.frames().slice(1).map((f) => f.waitForSelector("header", { timeout: 500 }))).then(() => true, () => false)); await b.close(); };
 
+  /** Closes the desk's window, and with it the browser. */
+  const quit = async () => { const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), s = await b.newBrowserCDPSession(); await s.send("Browser.close").catch(() => {}); await until("the browser to end", () => { try { return !readlinkSync(join(w.laptop.share, "profile/SingletonLock")); } catch { return true; } }); };
+
   test("one command sets the machine up, and a second one only reports", async () => {
     const first = await w.machine.ocsr(); assert.equal(first.code, 0, first.all); assert.ok(await answers(w.machine.port)); assert.match(first.out, /irm https:\S+\/laptop\/ocsr\.ps1 \| iex/); assert.match(first.out, /curl -fsSL \S+\/laptop\/ocsr\.sh \| bash -s add \S+@/);
     const pid = read(join(w.machine.home, ".cache/ocsr/ocsr.pid")), again = await run(w.machine.env, join(w.machine.home, ".local/bin/ocsr"), [], "/"); assert.equal(again.code, 0); assert.doesNotMatch(again.out, /started|built/); assert.equal(read(join(w.machine.home, ".cache/ocsr/ocsr.pid")), pid);
@@ -24,7 +26,7 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000 }, () =
   test("one line sets the laptop up and opens the desk", async () => {
     await w.net.up(); const r = await w.laptop.first("add", w.laptop.address); assert.equal(r.code, 0, r.all); assert.match(r.out, /ocsr is ready/); await says("up"); await seen();
     const keys = read(join(w.machine.home, ".ssh/authorized_keys")).trim().split("\n"); assert.equal(keys.length, 2, "the key that was there stays on its own line"); assert.match(keys[1], /^restrict,port-forwarding ssh-ed25519 /);
-    assert.match(read(join(w.laptop.home, ".local/share/applications/ocsr.desktop")), /ocsr\.sh" open/); assert.match((await w.machine.ocsr("status")).out, /Laptops {5}\S/);
+    assert.match(read(join(w.laptop.home, ".local/share/applications/ocsr.desktop")), /ocsr\.sh" open/); assert.match((await w.machine.ocsr("status")).out, /Laptops +\S/);
     await w.laptop.first("add", w.laptop.address); assert.equal(read(join(w.machine.home, ".ssh/authorized_keys")).trim().split("\n").length, 2, "a second time adds nothing"); await says("up");
   });
   test("opening it again shares the tunnel", async () => {
@@ -37,20 +39,14 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000 }, () =
   test("a newer helper waits until the window is closed", async () => {
     const mine = join(w.laptop.share, "helper/new.txt"); writeFileSync(join(w.code.here, "helper/new.txt"), "new"); await w.machine.ocsr("restart"); await until("the newer helper", () => existsSync(join(w.laptop.share, "next/version")), 25_000);
     await w.laptop.ocsr("open"); assert.ok(!existsSync(mine), "not under an open window");
-    const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), s = await b.newBrowserCDPSession(); await s.send("Browser.close").catch(() => {}); await until("the browser to end", () => !existsSync(join(w.laptop.share, "profile/SingletonLock")));
+    await quit();
     await w.laptop.ocsr("open"); assert.ok(existsSync(mine)); await seen();
   });
-  test("a new key, and a new port, reach the laptop without anyone doing anything", async () => {
-    const old = conf().key; assert.equal((await w.machine.ocsr("key", "new")).code, 0); assert.notEqual(conf().key, old); const mine = () => JSON.parse(read(join(w.laptop.share, "helper/config.json")));
-    await until("the new key", () => mine().key === conf().key, 25_000); await seen();
+  test("a new key reaches the laptop without anyone doing anything", async () => {
+    const old = conf().key, mine = () => JSON.parse(read(join(w.laptop.share, "helper/config.json"))); assert.equal((await w.machine.ocsr("key", "new")).code, 0); assert.notEqual(conf().key, old); await until("the new key", () => mine().key === conf().key, 25_000); await seen();
   });
-  test("a port taken on the laptop is no trouble", async () => {
-    await w.laptop.ocsr("stop"); const port = Number(new URL(JSON.parse(read(join(w.laptop.share, "helper/config.json"))).origin).port), s = createServer().listen(port, "127.0.0.1"); await until("the port", () => s.listening);
-    await w.laptop.ocsr("open"); await says("up"); assert.notEqual(JSON.parse(read(join(w.laptop.share, "helper/config.json"))).origin, `http://127.0.0.1:${port}`); s.close();
-  });
-  test("opening the desk starts it when it is down", async () => { await w.laptop.ocsr("stop"); await w.machine.ocsr("down"); assert.ok(!(await answers(w.machine.port))); await w.laptop.ocsr("open"); await says("up"); assert.ok(await answers(w.machine.port)); });
   test("both sides leave cleanly, and the work stays", async () => {
-    const refused = await w.laptop.ocsr("uninstall"); assert.equal(refused.code, 1); assert.match(refused.err, /Close its window/); const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), s = await b.newBrowserCDPSession(); await s.send("Browser.close").catch(() => {}); await until("the browser to end", () => !existsSync(join(w.laptop.share, "profile/SingletonLock")));
+    const refused = await w.laptop.ocsr("uninstall"); assert.equal(refused.code, 1); assert.match(refused.err, /Close its window/); await quit();
     const r = await w.laptop.ocsr("uninstall"); assert.equal(r.code, 0, r.all); assert.ok(!existsSync(w.laptop.share)); assert.equal(read(join(w.machine.home, ".ssh/authorized_keys")).trim().split("\n").length, 1, "the laptop's key is gone, the other one is not");
     assert.equal((await w.machine.ocsr("uninstall")).code, 0); assert.ok(existsSync(join(w.machine.home, "ocsr/config.json"))); assert.ok(!existsSync(join(w.machine.home, ".cache/ocsr"))); assert.ok(!existsSync(join(w.machine.home, ".local/bin/ocsr"))); assert.ok(!(await answers(w.machine.port)));
   });

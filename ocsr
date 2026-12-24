@@ -2,6 +2,8 @@
 # ocsr, on the machine it runs on. `./ocsr` sets everything up and says what to paste on the laptop; after that it only
 # reports. Your work is in ~/ocsr. Everything in ~/.cache/ocsr can be deleted and comes back.
 # The laptop has a command of the same name: laptop/ocsr.ps1 (Windows) and laptop/ocsr.sh (Linux).
+# `a && b || die` is meant as it reads here: die when either of them fails.
+# shellcheck disable=SC2015
 set -uo pipefail
 
 root=$(readlink -f "${BASH_SOURCE[0]}") root=${root%/*}
@@ -56,12 +58,13 @@ find_node() { # Node 24 or later with npm beside it, wherever it was put
 fetch_node() { # a private copy, checked against the sums nodejs.org publishes
   local from=https://nodejs.org/dist/latest-v24.x arch sum file new=$cache/node.new
   case $(uname -sm) in 'Linux x86_64') arch=linux-x64 ;; 'Linux aarch64') arch=linux-arm64 ;; *) echo "Node has no ready build for $(uname -sm). Install Node 24 yourself, then run this again."; return 1 ;; esac
-  if ldd --version 2>&1 | grep -qi musl; then echo "Node's ready builds do not run on this system. Install its own packages (apk add nodejs npm), then run this again."; return 1; fi
+  case $(ldd --version 2>&1) in *musl*) echo "Node's ready builds do not run on this system. Install its own packages (apk add nodejs npm), then run this again."; return 1 ;; esac
   rm -rf "$new" && mkdir -p "$new" && curl -fsSL --retry 3 -o "$new/sums" "$from/SHASUMS256.txt" || { echo "nodejs.org does not answer. Is this machine online?"; return 1; }
   read -r sum file < <(grep -- "-$arch.tar.gz\$" "$new/sums") && curl -fsSL --retry 3 -o "$new/$file" "$from/$file" || { echo "The download from nodejs.org broke off. Run this again."; return 1; }
   echo "$sum  $new/$file" | sha256sum -c --status || { echo "What arrived from nodejs.org is damaged: its checksum is wrong. Run this again."; return 1; }
   tar -xzf "$new/$file" -C "$new" --strip-components=1 && rm "$new/$file" "$new/sums" && rm -rf "$cache/node" && mv "$new" "$cache/node"
 }
+# shellcheck disable=SC2329 # step runs it
 npm_in() { cd "$1" && shift && PATH=${node%/*}:$PATH exec npm "$@"; }
 
 prepare() { # DIR: its packages and the built app, each only when what it is made from has changed
@@ -77,7 +80,7 @@ prepare() { # DIR: its packages and the built app, each only when what it is mad
 # ── Running ──────────────────────────────────────────────────────────────────
 
 sc() { systemctl --user "$@"; }
-has_systemd() { [ "${XDG_RUNTIME_DIR:-}" ] || export XDG_RUNTIME_DIR="/run/user/$(id -u)"; [ "$(command -v systemctl)" ] && sc show-environment >/dev/null 2>&1; }
+has_systemd() { [ "${XDG_RUNTIME_DIR:-}" ] || { XDG_RUNTIME_DIR=/run/user/$(id -u); export XDG_RUNTIME_DIR; }; [ "$(command -v systemctl)" ] && sc show-environment >/dev/null 2>&1; }
 lingers() { [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; }
 pid() { local p; p=$(cat "$pidfile" 2>/dev/null) && grep -qa server/main.ts "/proc/$p/cmdline" 2>/dev/null && echo "$p"; }
 
@@ -171,7 +174,7 @@ report() {
 }
 laptop() {
   case ${1:-} in
-    remove) [ "${2:-}" ] || die "Which laptop?" "$(me) laptop remove NAME, one of: $(laptops | paste -sd' ')"; laptops | grep -qxF -- "$2" || die "No laptop called $2 is set up."
+    remove) [ "${2:-}" ] || die "Which laptop?" "$(me) laptop remove NAME, one of: $(laptops | paste -sd' ')"; grep -qxF -- "$2" <<<"$(laptops)" || die "No laptop called $2 is set up."
       drop_key " ocsr@$2"; line "" "$2 can no longer reach this machine with ocsr's key." "If it was lost, also run: $(me) key new" "" ;;
     '') echo; paste_this; if [ "$(laptops)" ]; then row "Set up" "$(laptops | paste -sd, | sed 's/,/, /g')"; row "" "${D}To lock one out: $(me) laptop remove NAME$X"; echo; fi ;;
     *) die "$(me) laptop takes no '$1'." ;;
@@ -180,7 +183,7 @@ laptop() {
 drop_key() { [ ! -e "$keys" ] || { grep -vF -- "$1" "$keys" >"$keys.ocsr"; cat "$keys.ocsr" >"$keys"; rm -f "$keys.ocsr"; }; }
 bundle_version() { cd "$root" && find helper laptop -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
 bundle() { # everything the laptop needs, as this machine has it: the helper, the laptop's own command, the icon
-  local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -r "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
+  local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -R "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
   cp "$root"/laptop/* "$t" && bundle_version >"$t/version"
   # Chromium derives an extension's id from its public key: the first half of its hash, in letters a to p.
   [ ! -f "$t/helper/manifest.json" ] || sed -nE 's/.*"key": *"([^"]+)".*/\1/p' "$t/helper/manifest.json" | base64 -d 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p >"$t/helper-id"
@@ -231,18 +234,19 @@ restore() {
   # Anyone can hand you a file: look before unpacking, and unpack beside the desk, not over it.
   tar -tzf "$file" 2>/dev/null | awk '!/^ocsr\// || /(^|\/)\.\.(\/|$)/ { bad = 1 } END { exit !NR || bad }' || die "$file is not a backup made by ocsr."
   mkdir -p "$cache"; find_node || step Node "fetching a private copy" fetched fetch_node && find_node || die "ocsr needs Node 24 or later."
-  rm -rf "$new"; mkdir -p -m 700 "$new"; tar -xzf "$file" -C "$new" --strip-components=1 || { rm -rf "$new"; die "$file could not be unpacked." "Is there room on the disk?"; }
+  rm -rf "$new"; mkdir -m 700 "$new"; tar -xzf "$file" -C "$new" --strip-components=1 || { rm -rf "$new"; die "$file could not be unpacked." "Is there room on the disk?"; }
   if [ -e "$new/desk.db" ]; then "$node" -e 'const r = new (require("node:sqlite").DatabaseSync)(process.argv[1]).prepare("pragma quick_check").get(); process.exit(r.quick_check === "ok" ? 0 : 1)' "$new/desk.db" 2>/dev/null || { rm -rf "$new"; die "The database in $file is damaged. Nothing was changed."; }; fi
   halt; if [ "$(ls -A "$home" 2>/dev/null)" ]; then old=$home.before-$(date +%Y%m%d-%H%M%S); mv "$home" "$old" || die "Cannot move $(tilde "$home") aside."; else rm -rf "$home"; fi
   mv "$new" "$home"; row Restored "$(find "$home/workspaces" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) workspaces, from $file"; [ -z "${old:-}" ] || row "" "What was there before is in $(tilde "$old")"
   ensure; report
 }
 
+# shellcheck disable=SC2329 # step runs it
 try() { # DIR: does this version answer, on a desk of its own that is thrown away?
   local dir=$1 h p port k i ok=1; h=$(mktemp -d "$cache/try.XXXXXX") port=$(free_port 4800)
   (cd "$dir" && OCSR_HOME=$h OCSR_PORT=$port exec "$node" server/main.ts) & p=$!
-  for ((i = 0; i < 100 && ok; i++)); do sleep .1; kill -0 $p 2>/dev/null || break; k=$(home=$h conf key); [ -z "$k" ] || ! curl -fsS -m 3 --noproxy '*' -K - "http://127.0.0.1:$port/" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null | grep -q 'id="app"' || ok=; done
-  kill $p 2>/dev/null; wait $p 2>/dev/null; rm -rf "$h"; [ -z "$ok" ] || { echo "The new version does not answer."; return 1; }
+  for ((i = 0; i < 100 && ok; i++)); do sleep .1; kill -0 "$p" 2>/dev/null || break; k=$(home=$h conf key); [ -z "$k" ] || case $(curl -fsS -m 3 --noproxy '*' -K - "http://127.0.0.1:$port/" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null) in *'id="app"'*) ok= ;; esac; done
+  kill "$p" 2>/dev/null; wait "$p" 2>/dev/null; rm -rf "$h"; [ -z "$ok" ] || { echo "The new version does not answer."; return 1; }
 }
 swap() { # take DIR's built app and packages; what they replace goes to PREV
   local dir=$1 prev=$2 p; for p in client/dist node_modules; do [ -L "$dir/$p" ] || [ ! -e "$dir/$p" ] || { mkdir -p "$prev/${p%/*}"; rm -rf "${prev:?}/$p"; if [ -e "$root/$p" ]; then mv "$root/$p" "$prev/$p"; fi; mv "$dir/$p" "$root/$p"; } || return 1; done
@@ -331,7 +335,7 @@ main() {
   case $cmd in
     up) ensure; report ;; down) down ;; restart) halt; ensure; report ;; status) status ;; logs) logs ;; open) open ;;
     laptop) laptop "$@" ;; icon) icon ;; key) new_key "$@" ;; backup) backup "$@" ;; restore) restore "$@" ;; update) update ;; doctor) doctor ;; uninstall) uninstall ;; help | -h | --help) help ;;
-    _serve) serve ;; _start) start ;; _hello) hello "$@" ;; _bundle) bundle ;; _lines) lines; laptops | sed 's/^/laptop=/' ;; _version) bundle_version ;; _forget) drop_key "${1:?}" ;; _update) update_apart ;;
+    _serve) serve ;; _start) start ;; _hold) ensure >&2; exec sleep infinity ;; _hello) hello "$@" ;; _bundle) bundle ;; _lines) lines; laptops | sed 's/^/laptop=/' ;; _version) bundle_version ;; _forget) drop_key "${1:?}" ;; _update) update_apart ;;
     # These belong to the laptop's command. On a computer that is both, pass them on.
     use | stop | add | forget | browser) if [ -x "$HOME/.local/share/ocsr/ocsr.sh" ]; then exec "$HOME/.local/share/ocsr/ocsr.sh" "$cmd" "$@"; fi; die "$cmd is a command of ocsr on the laptop, not here." "What there is here: $(me) help" ;;
     *) die "There is no '$cmd'." "What there is: $(me) help" ;;

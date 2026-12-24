@@ -8,12 +8,14 @@
 #   settings          use=<machine>  browser=auto|brave|chromium|edge|chrome|/a/path  window=own|everyday
 #   machines/<name>   to=you@host[:port] or here, port= and key= of its desk, local= the port on this laptop
 #   key               opens nothing but these machines   helper/  the browser extension   profile/  the window's own browser profile
+# `a && b || die` is meant as it reads here, and ~ in quotes is for the machine's shell, not this one.
+# shellcheck disable=SC2015,SC2088
 set -uo pipefail
 umask 077
 
 dir=${XDG_DATA_HOME:-$HOME/.local/share}/ocsr set=$dir/settings bin=$HOME/.local/bin/ocsr
 menu=${XDG_DATA_HOME:-$HOME/.local/share}/applications/ocsr.desktop
-at='' m='' to='' port='' key='' near='' host='' ssh=() browser=() kind=''
+at='' m='' to='' port='' key='' near='' host='' ssh=() browser=() kind='' tunnel=''
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' R=$'\e[31m' X=$'\e[0m'; else B='' D='' G='' R='' X=''; fi
 line() { printf '  %s\n' "$@" | sed 's/ *$//'; }
@@ -65,7 +67,7 @@ ask() { local said; said=$(there _hello "$@") && learn "$said" && put "$m" port 
 
 # ── What the machine sent ────────────────────────────────────────────────────
 
-unpack() { rm -rf "$dir/next" "$dir/next.new"; mkdir -p "$dir/next.new" && tar -xzf "$1" -C "$dir/next.new" 2>/dev/null && [ -s "$dir/next.new/version" ] && mv "$dir/next.new" "$dir/next"; }
+unpack() { rm -rf "$dir/next" "$dir/next.new"; mkdir -p "$dir/next.new" && tar -xzf "$1" -C "$dir/next.new" 2>/dev/null && [ -s "$dir/next.new/version" ] && { cmp -s "$dir/next.new/version" "$dir/version" || mv "$dir/next.new" "$dir/next"; }; }
 settle() { # puts it in place, but never under an open window: its page and its extension must be of one kind
   local f; [ -d "$dir/next" ] && ! window || return 0
   rm -rf "$dir/helper"; for f in helper helper-id ocsr.sh ocsr.png version; do rm -f "${dir:?}/$f" 2>/dev/null; [ ! -e "$dir/next/$f" ] || mv "$dir/next/$f" "$dir/$f"; done
@@ -90,32 +92,35 @@ check() { # asks the desk through the tunnel, with the version of the helper thi
   case $code in 200) unpack "$dir/new.tgz"; rm -f "$dir/new.tgz"; [ $r = 0 ] ;; 401) ask --still ;; 000) case $r in 7) return 1 ;; 28) return 3 ;; *) return 2 ;; esac ;; *) return 0 ;; esac
 }
 keep() { # one of these however many windows: holds the tunnel, and leaves when the last window has closed
-  local tunnel='' pause=1 open_until=$((SECONDS + 90)) next now r was missing reason
+  local pause=1 open_until=$((SECONDS + 90)) next now r was missing reason asked
   exec 9>"$dir/lock"; flock -n 9 || return 0; echo $$ >"$dir/keeper"; machine
   trap '[ -z "$tunnel" ] || kill "$tunnel" 2>/dev/null; tell off; [ "$(cat "$dir/keeper" 2>/dev/null)" != $$ ] || rm -f "$dir/keeper"' EXIT; trap 'exit 0' TERM INT HUP
   leftovers
-  wanted() { [ "$(cat "$dir/keeper" 2>/dev/null)" = $$ ] || return 1; if [ "$(get "$set" window)" = everyday ] || window; then open_until=$((SECONDS + 20)); fi; [ $SECONDS -lt $open_until ]; }
+  wanted() { [ "$(cat "$dir/keeper" 2>/dev/null)" = $$ ] || return 1; if [ "$(get "$set" window)" = everyday ] || window; then open_until=$((SECONDS + 10)); fi; [ $SECONDS -lt $open_until ]; }
   while wanted; do
     [ "$(state)" = down ] || tell connecting; : >"$dir/tunnel.log"
     "${ssh[@]}" -E "$dir/tunnel.log" "${quietly[@]}" -o ExitOnForwardFailure=yes -N -L "127.0.0.1:$near:127.0.0.1:$port" -- "$host" >/dev/null 2>&1 </dev/null 9>&- & tunnel=$!
-    was=$port missing=0 next=0 reason=''
+    was=$port missing=0 next=0 reason='' asked=''
     while kill -0 $tunnel 2>/dev/null && wanted && [ "$was" = "$port" ]; do
       now=$SECONDS; if [ "$(state)" = up ] && [ $now -lt "$next" ]; then
-        sleep 1; [ $((SECONDS - now)) -lt 5 ] || next=0; continue # the laptop slept: look at once
+        sleep 1; [ $((SECONDS - now)) -lt 4 ] || next=0; continue # the laptop slept: look at once
       fi
-      check; r=$?; next=$((SECONDS + 15))
+      check; r=$?; next=$((SECONDS + 3))
       case $r in
-        0) [ "$(state)" = up ] || tell up; pause=1 missing=0 ;;
+        0) [ "$(state)" = up ] || tell up; pause=1 missing=0 asked=1 ;;
         1) sleep .15 ;;
-        2) # Opening the desk starts it when it is down. Once it was up, someone stopping it, or an update, is respected.
-          missing=$((missing + 1)); if [ "$(state)" != up ] && [ $missing = 1 ]; then ask || { reason=$(why); break; }; elif [ $missing -gt 2 ]; then ask --still; tell down "ocsr is not running on $at. Open it again from its icon to start it."; missing=0; sleep 3; else next=0; sleep 2; fi ;;
+        2) # A desk that is down is started when we get there, and when someone opens it again. One that stops while we are here was stopped on purpose, or is being updated: leave it alone, but look whether it moved to another port.
+          missing=$((missing + 1)) next=0
+          if [ ! "$asked" ] || [ "$(state)" = connecting ]; then asked=1; ask || { reason=$(why); break; }; continue; fi
+          if [ $missing -le 3 ] || [ $((missing % 10)) = 0 ]; then ask --still; fi
+          [ $missing != 3 ] || tell down "ocsr is not running on $at. Open it again from its icon to start it."; sleep 1.5 ;;
         *) break ;;
       esac
     done
     wanted || break; [ "$was" = "$port" ] || { kill $tunnel 2>/dev/null; continue; }
     if ! kill $tunnel 2>/dev/null; then reason=$(why tunnel); fi; wait $tunnel 2>/dev/null; tunnel=''
     case ${reason:=$at does not answer. Is the VPN connected, and the machine on?} in 'Port '*) pick_port; continue ;; *' key '* | *'does not know'* | *'not the machine'*) pause=60 ;; esac # asking over and over could get this laptop locked out
-    tell down "$reason"; now=$((SECONDS + pause)); while wanted && [ $SECONDS -lt $now ]; do sleep .5; done; [ $pause -ge 4 ] || pause=$((pause + 1))
+    tell down "$reason"; now=$((SECONDS + pause)); while wanted && [ $SECONDS -lt $now ] && [ "$(state)" = down ]; do sleep .5; done; [ $pause -ge 4 ] || pause=$((pause + 1))
   done
 }
 leftovers() { pkill -f -- "-i $dir/key .*-N -L" 2>/dev/null; }
@@ -149,7 +154,8 @@ open() {
   local i wait=15; machine; settle
   if [ "$to" = here ]; then ask || die "ocsr does not start on this computer." "See: ocsr logs"; if [ "$(cat "$dir/version" 2>/dev/null)" != "$(there _version)" ]; then there _bundle >"$dir/new.tgz" && unpack "$dir/new.tgz"; rm -f "$dir/new.tgz"; settle; fi
   else
-    if ! keeping; then pick_port; tell connecting; setsid nohup "$dir/ocsr.sh" _keep >/dev/null 2>&1 </dev/null & fi
+    if ! keeping; then pick_port; tell connecting; setsid nohup "$dir/ocsr.sh" _keep >/dev/null 2>&1 </dev/null &
+    elif [ "$(state)" = down ]; then tell connecting; fi # the keeper tries again at once
     # Nearly always the tunnel is up at once, and then a newer helper is in place before the window opens. Otherwise the
     # window does not wait: its own page says what is going on. Without the helper there is no such page.
     [ -f "$dir/helper/manifest.json" ] || wait=120
@@ -186,7 +192,7 @@ add() {
   there _bundle >"$dir/new.tgz" && unpack "$dir/new.tgz" || die "$name let you in, but not ocsr's own key." "$(why)"; rm -f "$dir/new.tgz"
   put "$m" to "$to"; put "$m" port "$port"; put "$m" key "$key"; put "$set" use "$at"
   if [ "$to" = here ]; then near=$port; else pick_port; fi
-  if window; then line "A window of ocsr is open. Close it to finish."; for ((n = 0; n < 1200; n++)); do window || break; sleep .5; done; fi; settle
+  configure; settle # an open window follows the new settings by itself; a newer helper waits for it to close
   mkdir -p "${menu%/*}" "${bin%/*}"; printf '[Desktop Entry]\nType=Application\nName=ocsr\nComment=Your learning desk\nExec="%s" open\nIcon=%s\nStartupWMClass=ocsr\nCategories=Education;Development;\nTerminal=false\n' "$dir/ocsr.sh" "$dir/ocsr.png" >"$menu"; chmod 644 "$menu"
   # On a computer that is also the machine, the name ocsr belongs to the machine's command, which passes ours on.
   if [ ! -e "$bin" ] || [ "$(readlink "$bin")" = "$dir/ocsr.sh" ]; then ln -sfn "$dir/ocsr.sh" "$bin"; fi
