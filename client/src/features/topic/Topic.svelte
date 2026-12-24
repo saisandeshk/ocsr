@@ -1,8 +1,10 @@
 <script lang="ts">
   // Everything about one topic: where it sits, what it is, what to do next, and all there is to learn, build, solve, read and watch.
   import { ArrowRight, BookOpen, Check, ChevronRight, Circle, FileText, Globe, Play, Undo2 } from "@lucide/svelte";
+  import type { Knowledge } from "../../../../shared/review";
   import type { Resource, Topic } from "../../../../shared/types";
   import { finished, made } from "../../../../shared/progress";
+  import { api } from "../../core/api";
   import { mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
@@ -28,6 +30,9 @@
   const digits = (rows: Row[]) => Math.max(...rows.map((r) => r.no?.length ?? 0));
   const isOpen = (id: string) => folds[id] ?? id === current;
   const act = (t: Thing, e?: MouseEvent) => (desk.ws ? openThing(t, !!e && (e.ctrlKey || e.metaKey || e.button === 1)) : openTopic(topic, { path: home, thing: t }));
+  // What the answers to its questions say. Asked each time the page opens, since reviews change it.
+  let recall = $state.raw<Knowledge | null>(null); $effect(() => { const id = topic.id; recall = null; void api.get<Knowledge>("/review/knowledge/" + id).then((k) => { if (topic.id === id) recall = k; }, () => {}); });
+  const askable = $derived(topic.questions > 0);
   const start = async () => { try { const t = next && (await next.open()); if (mine && t) openThing(t); else await openTopic(topic, { path: home, thing: t ?? undefined }); } catch (e) { fail(e); } };
   const see = (id: string) => (desk.ws ? desk.add({ kind: "topic", ref: id, title: roadmap.topic(id)!.title }) : go("/topic/" + id));
   function know() { const to = !known; mark(topic.id, { done: to }); said(to, topic.title, () => mark(topic.id, { done: !to })); }
@@ -42,7 +47,8 @@
     <div class="where"><button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}><span class="sign small">{path?.code}</span>{path?.name}</button>{#if stage}<span class="num">Stage {stage}</span>{/if}</div>
     <h1>{topic.title}</h1><p class="scope">{topic.scope}</p>
     <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
-      <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button></div>
+      <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button>
+      {#if askable}<button class="check" onclick={() => go(`/review?check=${topic.id}`)} {@attach tip("A few questions from all over it. Nothing is counted.")}>{#if recall?.asked}<span class="num">{recall.remembered} of {recall.asked}</span> answers remembered<i>·</i>{/if}<em>Check what I know</em></button>{/if}</div>
   </header>
   {#if topic.needs.length || topic.helps.length || topic.opens.length}<div class="sits"><Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} /></div>{/if}
   {#if sections.length}<div class="main">
@@ -66,6 +72,7 @@
   h1 { margin-top: 10px; font: 650 30px/1.16 var(--sans); letter-spacing: -.026em; } .scope { max-width: 62ch; margin-top: 12px; font: var(--t-read); color: var(--ink-2); text-wrap: pretty; }
   .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 20px; } .do :global(.next) { max-width: 100%; min-width: 0; } .do :global(.next > svg) { flex: none; } small { font: 450 12.5px/1.3 var(--sans); letter-spacing: 0; opacity: .78; } .do :global(.next small) { min-width: 0; }
   .state { display: flex; align-items: center; gap: 9px; min-width: 0; height: 38px; margin-left: -10px; padding: 0 10px; border-radius: var(--r-3); color: var(--ink-3); } .state em { display: flex; align-items: center; gap: 5px; margin-left: 4px; font: var(--t-control); color: var(--ink-2); white-space: nowrap; } .state:hover { background: var(--hover); } .state:hover em { color: var(--ink); }
+  .check { height: 38px; padding: 0 2px; color: var(--ink-3); } .check em { font: var(--t-control); color: var(--ink-2); } .check i { margin: 0 8px; font-style: normal; color: var(--ink-4); } .check:hover em { color: var(--ink); text-decoration: underline; text-decoration-color: var(--path); text-underline-offset: 4px; }
   .sits { padding: 22px 0; border: solid var(--line); border-width: 1px 0; }
   h2 { margin-bottom: 8px; font: 600 17px/1.3 var(--sans); letter-spacing: -.015em; } section + section { margin-top: 34px; }
   .group { border-top: 1px solid var(--line); } .group:last-child { border-bottom: 1px solid var(--line); } .head { display: flex; align-items: center; gap: 8px; width: 100%; height: 42px; color: var(--ink); font: 500 14px/1.4 var(--sans); } .head small { flex: 0 1 auto; color: var(--ink-4); opacity: 1; } .head .num { margin-left: auto; padding-left: 8px; white-space: nowrap; } .head:hover .chev { color: var(--ink); } .chev { display: grid; place-items: center; width: 16px; margin-left: -2px; color: var(--ink-4); transition: rotate var(--fast); } .down { rotate: 90deg; }
