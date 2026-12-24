@@ -332,6 +332,7 @@ export class Library {
     this.path(id);
     const card = await this.card(id);
     const w = this.full.get(id);
+    if (!card.bad) this.readers.ready(); // whoever asks this wants a picture of a page next
     if (!w && !card.bad) void this.words(id).catch(() => {});
     return {
       ...this.book(id),

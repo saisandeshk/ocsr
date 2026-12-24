@@ -78,8 +78,11 @@ export class Reading {
       if (this.gone) return;
       const at = from || i.at;
       if (at) this.hold = { place: at, x: 0.5, vx: this.w / 2, vy: 0 };
-      this.info = i;
       this.view = i.view;
+      this.info = i;
+      // There from the first moment: laid out from the top, the first pages would be asked for in vain.
+      const b = at && this.box(at.page);
+      if (b) this.top = b.y + (at.y ?? 0) * b.h;
       this.marks = i.marks;
       this.locked = !!i.locked;
       if (i.bad && !i.locked) this.error = i.bad;
@@ -214,6 +217,10 @@ export class Reading {
       ? rows.slice(Math.max(0, this.rowAt(this.top) - 1), this.rowAt(this.top + this.h) + 2).flatMap((r) => r.pages)
       : [];
   });
+  inSight(n: number) {
+    const b = this.box(n);
+    return !!b && b.y < this.top + this.h && b.y + b.h > this.top;
+  }
   /** How far a page is from the middle of the window. */
   away(n: number) {
     const b = this.box(n);
