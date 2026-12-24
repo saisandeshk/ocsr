@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import WebSocket from "ws";
 import type { Point, Shot, Value } from "../shared/debug.ts";
-import { root, startDesk, type Desk } from "./lib/desk.ts";
+import { patience, root, startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
 let ws = "";
@@ -54,7 +54,7 @@ async function open(window = Math.random().toString(36)) {
     s.once("open", r);
     s.once("error", f);
   });
-  const until = <T = any>(what: string, f: (m: any) => T | undefined | false | null, ms = 8_000) =>
+  const until = <T = any>(what: string, f: (m: any) => T | undefined | false | null, ms = 8_000 * patience) =>
     new Promise<T>((done, fail) => {
       const look = () => {
         while (read < heard.length) {
