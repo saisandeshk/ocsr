@@ -25,7 +25,7 @@
     {#if slots.some((s) => s.place === "rail" && (s.when?.() ?? true)) && desk.ws}<Button look="quiet" icon={ListTree} label="Outline" keys="Alt+0" pressed={desk.ws.sizes.rail !== 0} onclick={() => run("rail.toggle")} />{/if}
     <button class="home" onclick={() => go("/")} aria-label="Home"><Mark />{#if !desk.ws}<b>ocsr</b>{/if}</button>
     {#if desk.ws}<Menu {items} width={270}>{#snippet button({ toggle })}<button class="name" onclick={(e) => look(e, toggle)}><span class="cut">{desk.ws!.name}</span><ChevronDown size={13} /></button>{/snippet}</Menu>
-    {:else}<nav>{#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"]] as [v, to, label]}<button aria-current={route.view === v ? "page" : undefined} onclick={() => go(to)}>{label}</button>{/each}</nav>{/if}
+    {:else}<nav>{#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button aria-current={route.view === v ? "page" : undefined} onclick={() => go(to)}>{label}</button>{/each}</nav>{/if}
   </div>
   <button class="search" onclick={() => run("palette.open")}><Search size={14} strokeWidth={1.75} /><span class="cut">Search, or paste a link</span><kbd>{pretty("Mod+K")}</kbd></button>
   <div class="right">

@@ -19,7 +19,7 @@ async function outlineOf(doc: pdfjs.PDFDocumentProxy) {
   const out: Heading[] = [], tree = await doc.getOutline().catch(() => null), whole = new RegExp("^\\s*$");
   const walk = async (items: any[], depth: number) => {
     for (const i of items) {
-      const dest = typeof i.dest === "string" ? await doc.getDestination(i.dest).catch(() => null) : i.dest, title = String(i.title || "").replace(/[\s\u0000-\u001f]+/g, " ").trim(); let page = 0, y = 0;
+      const dest = typeof i.dest === "string" ? await doc.getDestination(i.dest).catch(() => null) : i.dest, title = String(i.title || "").replace(/[\s\u0000-\u001f]+/g, " ").replace(/^[\s–—-]{2,}/, "").trim(); let page = 0, y = 0;
       if (dest) try { page = (typeof dest[0] === "object" ? await doc.getPageIndex(dest[0]) : dest[0]) + 1; const top = destTop(dest); if (top !== null) y = await down(doc, page, top); } catch { page = 0; }
       if (page && !whole.test(title)) out.push({ ...splitHeading(title), page, y, depth }); await walk(i.items || [], depth + (page ? 1 : 0));
     }
