@@ -30,7 +30,7 @@
 <svelte:window onkeydown={escape} />
 <div class={["map", { sheeted: !!topic }]} bind:clientWidth={w} data-path={path?.id ?? "none"}>
   {#if atlas}
-    <Lines bind:this={map} {atlas} {view} selected={looked && !looked.line ? looked.id : topic?.id} here={end ? left[0] : latest()} {cover} {head} onpick={pick} onhover={(h) => (hover = h)} onback={back} />
+    {#key atlas}<Lines bind:this={map} {atlas} {view} selected={looked && !looked.line ? looked.id : topic?.id} here={end ? left[0] : latest()} {cover} {head} onpick={pick} onhover={(h) => (hover = h)} onback={back} />{/key}
     <header>
       {#if end}<Button look="quiet" icon={ArrowLeft} label="Back to the line" keys="Escape" onclick={() => to(path?.id ?? "", topic?.id, "")} /><div class="title"><h1 class="cut">The way to {end}</h1><p class="cut">{left.length ? `${left.length} station${left.length === 1 ? "" : "s"} to go. Open one you already know and mark it: the way gets shorter.` : "You know everything on it."}</p></div>
       {:else if path}<Button look="quiet" icon={ArrowLeft} label="All lines" keys="Escape" onclick={() => to("")} /><span class="sign big">{path.code}</span><div class="title"><h1>{path.name}</h1><p class="cut">{path.tagline}</p></div>
@@ -41,7 +41,7 @@
     <footer class="key" aria-hidden="true">{#each [["new", "New"], ["underway", "Underway"], ["known", "Known"], ["fading", "Fading"]] as const as [s, label]}<span><Station state={s} size={12} />{label}</span>{/each}{#if path && !end}<span><i></i>Needed first</span><span><i class="soft"></i>Helps</span>{/if}</footer>
     <div class="zoom" role="group" aria-label="Zoom"><Button look="quiet" size="s" icon={Minus} label="Zoom out" keys="-" onclick={() => map!.zoom(1 / 1.35)} /><Button look="quiet" size="s" icon={Maximize} label="Show all of it" keys="0" onclick={() => map!.fit()} /><Button look="quiet" size="s" icon={Plus} label="Zoom in" keys="+" onclick={() => map!.zoom(1.35)} /></div>
     {#if topic}<div class="side">{#key topic.id}<Sheet {topic} line={path?.id ?? roadmap.home(topic.id)} onclose={() => to(path!.id)} onway={() => to(path!.id, topic!.id, topic!.id)} ontopic={(t) => to(atlas.topics[t].paths.includes(path!.id) ? path!.id : roadmap.home(t), t, "", true)} />{/key}</div>{/if}
-  {:else if roadmap.error}<div class="none"><h1>The map did not load</h1><p>{roadmap.error}</p><Button onclick={() => void roadmap.load()}>Try again</Button></div>{/if}
+  {:else if roadmap.error}<div class="none"><h1>The map is not here yet</h1><p>{roadmap.error}</p><Button onclick={() => void roadmap.load()}>Try again</Button></div>{/if}
 </div>
 <style>
   .map { container-type: inline-size; position: relative; height: 100%; overflow: hidden; background: var(--bg); }
@@ -50,5 +50,5 @@
   .zoom { position: absolute; right: 16px; bottom: 12px; display: flex; padding: 1px; border: 1px solid var(--line-2); border-radius: var(--r-3); background: var(--bg); transition: right var(--move) var(--ease); } .sheeted .zoom { right: 388px; }
   .side { position: absolute; right: 12px; top: 58px; bottom: 12px; width: min(364px, 100% - 24px); } @media (prefers-reduced-motion: no-preference) { .side { animation: in var(--move) var(--ease); } @keyframes in { from { opacity: 0; transform: translateX(14px); } } }
   @container (width < 760px) { header { max-width: calc(100% - 40px); } .tools { left: 20px; top: 66px; } .key { display: none; } .side { top: 12px; } .sheeted .zoom { right: 16px; } }
-  .none { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; } .none p { margin-bottom: 8px; color: var(--ink-3); }
+  .none { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; } .none p { max-width: 46ch; text-align: center; text-wrap: balance; margin-bottom: 8px; color: var(--ink-3); }
 </style>

@@ -36,15 +36,16 @@
   export const focus = () => box.focus({ preventScroll: true });
 
   /* the pointer */
-  let drag: { x: number; y: number; at: number; vx: number; vy: number; moved: boolean } | null = null;
+  let drag: { x: number; y: number; at: number; vx: number; vy: number; moved: boolean } | null = null, dragged = false;
   const where = (e: MouseEvent): [number, number] => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function point(hit: Hit | null) { const n = hit ?? {}; if (n.topic === chart.hover.topic && n.path === chart.hover.path) return; chart.hover = n; over = !!(n.topic || n.path); onhover?.(n); chart.draw(); }
   function move(e: PointerEvent) {
     if (!ready) return; const [x, y] = where(e); if (!drag) return point(chart.hit(x, y)); const dx = x - drag.x, dy = y - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    if (!drag.moved) { drag.moved = held = true; box.setPointerCapture(e.pointerId); point(null); } const dt = Math.max(1, e.timeStamp - drag.at); drag = { x, y, at: e.timeStamp, vx: drag.vx * 0.6 + (dx / dt) * 0.4, vy: drag.vy * 0.6 + (dy / dt) * 0.4, moved: true }; chart.pan(dx, dy, true);
+    if (!drag.moved) { drag.moved = held = dragged = true; box.setPointerCapture(e.pointerId); point(null); } const dt = Math.max(1, e.timeStamp - drag.at); drag = { x, y, at: e.timeStamp, vx: drag.vx * 0.6 + (dx / dt) * 0.4, vy: drag.vy * 0.6 + (dy / dt) * 0.4, moved: true }; chart.pan(dx, dy, true);
   }
   function up(e: PointerEvent) { const d = drag; drag = null; held = false; if (d?.moved) { if (e.timeStamp - d.at < 60) chart.release(d.vx, d.vy); else chart.release(0, 0); } }
-  function click(e: MouseEvent) { if (!ready || e.detail > 1) return; const hit = chart.hit(...where(e)); cursor = ""; onpick?.(hit ?? {}); }
+  // The browser reports a click at the end of a drag as well.
+  function click(e: MouseEvent) { if (!ready || dragged || e.detail > 1) return; const hit = chart.hit(...where(e)); cursor = ""; onpick?.(hit ?? {}); }
 
   /* wheel and trackpad: a mouse wheel zooms, two fingers move, a pinch zooms. Past the end of the zoom lies the next view. */
   let fingers = 0, push = 0, pushed = 0;
@@ -65,7 +66,7 @@
 </script>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div bind:this={box} class={["lines", { over, held, quiet }]} role="listbox" aria-label="Map" aria-activedescendant={cursor || selected ? `${id}-${cursor || selected}` : undefined} tabindex="0" onkeydown={key} onblur={() => (cursor = "")} onpointermove={move} onpointerleave={() => ready && !drag && point(null)} onclick={click}
-  onpointerdown={(e) => { if (!quiet && e.button === 0) { const [x, y] = where(e); drag = { x, y, at: e.timeStamp, vx: 0, vy: 0, moved: false }; } }} onpointerup={up} onlostpointercapture={() => { drag = null; held = false; }}>
+  onpointerdown={(e) => { dragged = false; if (!quiet && e.button === 0) { const [x, y] = where(e); drag = { x, y, at: e.timeStamp, vx: 0, vy: 0, moved: false }; } }} onpointerup={up} onlostpointercapture={() => { drag = null; held = false; }}>
   <b bind:this={dots}></b><canvas bind:this={canvas} aria-hidden="true"></canvas><i bind:this={pulse} data-path={here ? (view.kind === "line" ? view.path : atlas.topics[here]?.paths[0]) : undefined}></i>
   <ul class="sr">{#each names as t (t)}<li id="{id}-{t}" role="option" aria-selected={t === selected}>{atlas.topics[t].title}, {standingOf(t).why.toLowerCase()}</li>{/each}</ul>
 </div>

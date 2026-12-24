@@ -143,12 +143,13 @@ export class Chart {
     const weight = (p: Spot) => (p.id === this.hover.topic || p.id === this.cursor ? 900 : p.id === this.selected ? 800 : p.id === this.here ? 700 : 0) + (this.lit ? (this.lit.spots.has(p.id) ? 300 : 0) : 0) + (p.end ? 60 : 0) + (this.state(p.id) === "underway" ? 80 : 0) + (p.hub ? 12 : 0) + (this.atlas.topics[p.id]?.opens.length ?? 0) * 3 - (p.guest ? 20 : 0);
     const base = font[s.kind], px = parseFloat(base.split(" ")[1]), lead = (sys ? 14 : LINE) * scale; g.textAlign = "left";
     for (const p of [...s.spots.values()].sort((a, b) => weight(b) - weight(a))) {
-      const at = now.get(p.id); if (!at) continue; const n: Name = p.name, w = n.w * scale, h = n.lines.length * lead, x = at.x + (n.center ? -w / 2 : n.dx * size), must = weight(p) >= 600, up = at.y + (n.dy > 0 ? n.dy * size : n.dy * size - h), below = at.y - n.dy * size - 1, tries = sys ? (this.under.has(p.id) ? [below, up] : [up, below]) : [up];
+      // At the edge of the whole map a name slides inwards, as far as it still lies over its station.
+      const at = now.get(p.id); if (!at) continue; const n: Name = p.name, w = n.w * scale, h = n.lines.length * lead, x0 = at.x + (n.center ? -w / 2 : n.dx * size), slide = sys ? clamp(clamp(x0, 6, this.w - w - 6) - x0, -w / 2, w / 2) : 0, x = x0 + slide, must = weight(p) >= 600, up = at.y + (n.dy > 0 ? n.dy * size : n.dy * size - h), below = at.y - n.dy * size - 1, tries = sys ? (this.under.has(p.id) ? [below, up] : [up, below]) : [up];
       let box: Box | null = null; for (const y of tries) { const b: Box = [x - 3, y, x + w + 3, y + h]; if (must || (!taken.some((t) => hits(t, b)) && (!sys || (b[0] > 2 && b[2] < this.w - 2)))) { box = b; if (sys) this.under[y === below ? "add" : "delete"](p.id); break; } }
       const goal = box ? 1 : 0, a0 = this.named.get(p.id) ?? (this.was || this.intro ? 0 : goal), a1 = Math.abs(goal - a0) < 0.02 ? goal : a0 + (goal - a0) * fade; this.named.set(p.id, a1); if (a1 !== goal) more = true; if (!box) { if (a1 > 0.02 && sys) box = [x - 3, tries[0], x + w + 3, tries[0] + h]; else continue; } else { taken.push(box); this.boxes.push({ id: p.id, box }); }
       const lit = !this.lit || this.lit.spots.has(p.id), v = glowOf("name:" + p.id, lit, 0.22 + low * 1.8), a = at.a * a1 * v * (this.was ? out : 1) * clamp((front(at.y) - at.x) / 90, 0, 1); if (a < 0.02) continue; const strong = must || (this.lit && lit);
       g.font = `${p.end ? 650 : strong && !sys ? 550 : 500} ${(px * scale).toFixed(2)}px ${SANS}`; g.lineWidth = 4; g.strokeStyle = this.c.bg; g.fillStyle = strong ? this.c.ink : sys || p.guest ? this.c["ink-3"] : this.state(p.id) === "new" && s.kind === "line" ? this.c["ink-2"] : this.c.ink;
-      n.lines.forEach((text, i) => { const ty = box![1] + lead * (i + 0.76), tx = n.center ? at.x - g.measureText(text).width / 2 : x; g.globalAlpha = a; g.strokeText(text, tx, ty); g.fillText(text, tx, ty); });
+      n.lines.forEach((text, i) => { const ty = box![1] + lead * (i + 0.76), tx = n.center ? at.x - g.measureText(text).width / 2 + slide : x; g.globalAlpha = a; g.strokeText(text, tx, ty); g.fillText(text, tx, ty); });
     }
     return more;
   }

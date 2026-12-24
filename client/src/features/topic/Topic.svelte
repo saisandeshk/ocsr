@@ -46,7 +46,7 @@
   <header>
     <div class="where"><button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}><span class="sign small">{path?.code}</span>{path?.name}</button>{#if stage}<span class="num">Stage {stage}</span>{/if}</div>
     <h1>{topic.title}</h1><p class="scope">{topic.scope}</p>
-    <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
+    <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if at.state === "fading"}<Button look="path" size="l" onclick={() => go("/review?topic=" + topic.id)}>Review it</Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
       <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button>
       {#if askable}<button class="check" onclick={() => go(`/review?check=${topic.id}`)} {@attach tip("A few questions from all over it. Nothing is counted.")}>{#if recall?.asked}<span class="num">{recall.remembered} of {recall.asked}</span> answers remembered<i>·</i>{/if}<em>Check what I know</em></button>{/if}</div>
   </header>
