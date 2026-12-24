@@ -21,25 +21,29 @@ function kept<T>(ms: number, ask: () => Promise<T>) { let at = 0, value: Promise
 
 const manager = (["apt", "dnf", "pacman", "apk"] as const).find((m) => (process.env.PATH || "").split(":").some((d) => d && existsSync(join(d, m))));
 const install = { apt: "sudo apt install", dnf: "sudo dnf install", pacman: "sudo pacman -S", apk: "sudo apk add" };
-// What each one is called for apt, dnf, pacman and apk. The first command that answers counts.
-const wanted: { name: string; sign: string; ask: [string, ...string[]][]; get: string | [string, string, string, string] }[] = [
+// `get`: what it is called for apt, dnf, pacman and apk. `own`: ocsr fetches it when it is first needed, under this name, and
+// then uses that copy. Otherwise the first command that answers counts.
+const wanted: { name: string; sign: string; ask: [string, ...string[]][]; get?: [string, string, string, string]; own?: string }[] = [
   { name: "C", sign: "C", ask: [["gcc", "--version"], ["clang", "--version"]], get: ["gcc", "gcc", "gcc", "build-base"] },
   { name: "C++", sign: "C+", ask: [["g++", "--version"], ["clang++", "--version"]], get: ["g++", "gcc-c++", "gcc", "g++"] },
   { name: "Debugger", sign: "db", ask: [["gdb", "--version"]], get: ["gdb", "gdb", "gdb", "gdb"] },
   { name: "Make", sign: "mk", ask: [["make", "--version"]], get: ["make", "make", "make", "make"] },
-  { name: "Python", sign: "Py", ask: [["python3", "--version"]], get: ["python3 python3-venv", "python3", "python", "python3"] },
-  { name: "Rust", sign: "Rs", ask: [["rustc", "--version"]], get: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" },
-  { name: "Go", sign: "Go", ask: [["go", "version"]], get: ["golang-go", "golang", "go", "go"] },
+  { name: "Python", sign: "Py", ask: [["python3", "--version"]], own: "python" },
+  { name: "Rust", sign: "Rs", ask: [["rustc", "--version"]], own: "rust" },
+  { name: "Go", sign: "Go", ask: [["go", "version"]], own: "go" },
+  { name: "Zig", sign: "Zg", ask: [["zig", "version"]], own: "zig" },
   { name: "Java", sign: "Ja", ask: [["javac", "-version"]], get: ["default-jdk", "java-latest-openjdk-devel", "jdk-openjdk", "openjdk21"] },
   { name: "C manual", sign: "mn", ask: [["man", "-w", "3", "malloc"]], get: ["manpages-dev", "man-pages", "man-pages", "man-pages"] },
 ];
 export async function tools(): Promise<Tools> {
+  const dir = join(cache, "tools"), list = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+  const fetched = new Map(list(dir).flatMap((name) => { const v = list(join(dir, name)).filter((v) => /^\d/.test(v)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1); return v ? [[name, v]] : []; }));
   const find = async (w: (typeof wanted)[number]): Promise<Tool> => {
+    const own = w.own && fetched.get(w.own); if (own) return { name: w.name, sign: w.sign, version: own, get: "" };
     for (const [cmd, ...args] of w.ask) { const out = await say(cmd, args); if (out) return { name: w.name, sign: w.sign, version: cmd === "man" ? "installed" : `${cmd} ${/\d+(\.\d+)+/.exec(out.split("\n")[0].replace(/\([^)]*\)/g, ""))?.[0] || ""}`.trim(), get: "" }; }
-    return { name: w.name, sign: w.sign, version: "", get: typeof w.get === "string" ? w.get : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
+    return { name: w.name, sign: w.sign, version: "", get: !w.get ? "" : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
   };
-  const dir = join(cache, "tools"), list = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name); } catch { return []; } };
-  return { tools: await Promise.all(wanted.map(find)), own: list(dir).flatMap((name) => { const versions = list(join(dir, name)); return versions.length ? [{ name, version: versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)! }] : []; }) };
+  return { tools: await Promise.all(wanted.map(find)), own: [...fetched].filter(([name]) => !wanted.some((w) => w.own === name)).map(([name, version]) => ({ name, version })) };
 }
 
 /* ── The machine ─────────────────────────────────────────────────────────── */

@@ -7,7 +7,7 @@
   import Button from "../../ui/Button.svelte";
   import { here } from "./here.svelte";
   let disk = $state.raw<Disk | null>(null), tools = $state.raw<Tools | null>(null), wrong = $state(""), copied = $state(""), all = $state(false), sure = $state(false), checking = $state(false);
-  const s = $derived(here.about), u = $derived(here.update), missing = $derived(tools?.tools.filter((t) => !t.version) ?? []);
+  const s = $derived(here.about), u = $derived(here.update), missing = $derived(tools?.tools.filter((t) => t.get) ?? []);
   const linger = $derived(s?.runs === "service" && !s.boot), none = "\u00a0"; // a line that is on its way keeps its height
   const fresh = $derived(s?.updated?.state === "updated" && !u?.behind ? s.updated.changes : []), news = $derived(u?.behind ? u.changes : fresh);
   const note = $derived(u?.behind ? `. ${u.behind} ${u.behind === 1 ? "change" : "changes"} since then:` : u?.why ? `. ${u.why}` : here.looking && !u ? ". Looking for a newer one" : fresh.length ? ", the newest there is. It brought:" : u ? ", the newest there is" : "");
@@ -42,9 +42,9 @@
 <div class="row"><span>Free{#if disk && disk.free < 3 * 2 ** 30}<small class="warn">Compilers and language servers need about 3 GB</small>{/if}</span><span class="num">{disk ? size(disk.free) : ""}</span></div>
 
 <div class="head"><h3 class="label">Tools</h3><Button look="quiet" size="s" busy={checking} onclick={again}>Look again</Button></div>
-<ul class="tools">{#each tools?.tools.filter((t) => t.version) ?? [] as t (t.name)}<li><span class="sign lang">{t.sign}</span><span class="cut">{t.name}</span><span class="num">{t.version}</span></li>{/each}</ul>
+<ul class="tools">{#each tools?.tools.filter((t) => !t.get) ?? [] as t (t.name)}<li><span class="sign lang">{t.sign}</span><span class="cut">{t.name}</span>{#if t.version}<span class="num">{t.version}</span>{:else}<span class="later">when first needed</span>{/if}</li>{/each}</ul>
 {#each missing as t (t.name)}<div class="gone"><span class="sign lang">{t.sign}</span><span>{t.name} is missing</span>{@render line("", t.get)}</div>{/each}
-{#if tools?.own.length}<p class="fetched faint">Fetched by ocsr for itself</p><ul class="tools own">{#each tools.own as t (t.name)}<li><span class="cut">{t.name}</span><span class="num">{t.version}</span></li>{/each}</ul>{/if}
+{#if tools?.own.length}<p class="fetched faint">Fetched by ocsr</p><ul class="tools own">{#each tools.own as t (t.name)}<li><span class="cut">{t.name}</span><span class="num">{t.version}</span></li>{/each}</ul>{/if}
 {/if}
 <style>
   .row b { color: var(--ink); font-weight: 600; } .row > span:first-child { min-width: 0; overflow-wrap: anywhere; } .row > .num, .end .num { color: var(--ink-3); font-size: 12px; white-space: nowrap; } .row.open { border-bottom: 0; } .end { display: flex; align-items: center; gap: 10px; } .row small.bad { color: var(--bad); } .row small.warn { color: var(--warn); }
@@ -53,6 +53,6 @@
   .more { padding: 0 0 10px; border-bottom: 1px solid var(--line); } .more button { padding-left: 14px; color: var(--ink-3); } .more button:hover { color: var(--ink); }
   .paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 6px; margin: 0 0 6px; } .paste .faint { grid-column: 1 / -1; font-size: 12px; } .paste code { height: 30px; padding: 0 10px; border-radius: var(--r-2); background: var(--bg); color: var(--ink-2); font: 11.5px/30px var(--mono); font-variant-ligatures: none; white-space: nowrap; overflow-x: auto; scrollbar-width: none; user-select: all; }
   .news li { position: relative; padding: 2px 0 2px 14px; font-size: 12.5px; color: var(--ink-2); } .news li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: var(--line-3); }
-  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 26px; min-height: 30px; } .tools li { display: flex; align-items: center; gap: 9px; min-width: 0; height: 30px; color: var(--ink); } .tools .num { margin-left: auto; color: var(--ink-3); white-space: nowrap; } .own { margin-top: 6px; } .fetched { margin-top: 12px; font-size: 12px; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 26px; min-height: 30px; } .tools li { display: flex; align-items: center; gap: 9px; min-width: 0; height: 30px; color: var(--ink); } .tools .num { margin-left: auto; color: var(--ink-3); white-space: nowrap; } .later { margin-left: auto; color: var(--ink-4); font-size: 12px; } .own { margin-top: 6px; } .fetched { margin-top: 12px; font-size: 12px; }
   .gone { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 9px; padding: 6px 0 0; color: var(--ink); } .gone > :global(.paste) { grid-column: 2; margin: 0; }
 </style>

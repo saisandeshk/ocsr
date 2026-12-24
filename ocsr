@@ -124,7 +124,8 @@ halt() {
 }
 start() { # and wait until it answers; fails as soon as it has clearly given up
   local i
-  if has_systemd; then write_unit; { sc daemon-reload && sc enable --quiet "$name" && sc restart "$name"; } 2>>"$log" || return 1
+  # systemd gives up on a desk that keeps crashing. Someone asking for it starts a new count.
+  if has_systemd; then write_unit; sc reset-failed "$name" 2>/dev/null; { sc daemon-reload && sc enable --quiet "$name" && sc restart "$name"; } 2>>"$log" || return 1
   else halt; setsid nohup "$root/ocsr" _serve >>"$log" 2>&1 </dev/null 9>&- & fi
   for ((i = 0; i < 150; i++)); do answers && return; sleep .1; if [ $i -gt 15 ] && ! pid >/dev/null; then return 1; fi; done; return 1
 }
@@ -137,7 +138,7 @@ ensure() { # everything up to a desk that answers; only says what it had to do
   prepare "$root" || die "ocsr is not ready." "What went wrong is above."
   if [ -L "$link" ] || [ ! -e "$link" ]; then [ "$(readlink "$link")" = "$root/ocsr" ] || ln -sfn "$root/ocsr" "$link"; else die "$(tilde "$link") is a different program." "The laptop looks for ocsr there. Move that file away, then run this again."; fi
   if [ -z "$(conf key)" ] && [ -z "${OCSR_PORT:-}" ] && busy "$(port)"; then printf '{\n  "port": %s\n}\n' "$(free_port $(($(port) + 1)))" >"$home/config.json"; fi
-  answers && ! newer "$cache/$name.started" "$root/server" "$root/shared" "$root/package-lock.json" && return
+  answers && ! newer "$cache/$name.started" "$root/server" "$root/shared" "$root/content" "$root/package-lock.json" && return
   start || { echo; tail -n 12 "$log" | sed 's/^/    /'; die "ocsr does not start." "Its last words are above; all of them: $(me) logs"; }
   row Desk started
 }
@@ -296,7 +297,7 @@ doctor() {
   if ! has_systemd; then hm Service "none: this system has no systemd for you" "The desk runs in the background and stops with the machine. $(me), or opening it from the laptop, starts it."; elif lingers; then ok Service "starts with the machine"; else hm Service "starts when you log in" "To start with the machine and go on after you log out: loginctl enable-linger"; fi
   if [ "$(command -v sshd)" ] || [ -x /usr/sbin/sshd ]; then ok "SSH server" installed; else hm "SSH server" "not found" "Only needed to reach this machine from another one: $(how openssh-server)"; fi
   free=$(df -Pk "$home" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }'); if [ "${free:-9}" -ge 3 ]; then ok Disk "${free:-?} GB free"; else hm Disk "$free GB free" "Compilers and language servers need about 3 GB. $(tilde "$cache") can be emptied."; fi
-  [ -z "$node" ] || { echo; line "${D}What the desk can run$X"; "$node" "$root/server/modules/system.ts" | while IFS=$'\x1f' read -r t v h; do if [ "$v" ]; then ok "$t" "$v"; else hm "$t" missing "$h"; fi; done; }
+  [ -z "$node" ] || { echo; line "${D}What the desk can run$X"; "$node" "$root/server/modules/system.ts" | while IFS=$'\x1f' read -r t v h; do if [ "$v" ]; then ok "$t" "$v"; elif [ "$h" ]; then hm "$t" missing "$h"; else row "$t" "${D}ocsr fetches it when it is first needed$X"; fi; done; }
   echo; return $bad
 }
 uninstall() {
