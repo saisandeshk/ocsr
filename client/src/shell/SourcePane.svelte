@@ -23,7 +23,7 @@
 {#snippet sources()}<section class="pane" aria-label="Sources">
   {#if desk.sources.length}
     <Tabs label="Open sources" items={desk.sources} active={desk.ws!.active} onpick={(id) => desk.show(id)} onclose={(id) => desk.shut(id)} onmove={(id, to) => desk.move(id, to)} onmenu={(id, e) => { about = id; menu.openAt(e.clientX, e.clientY); }}>
-      {#snippet tab(s)}{const v = $derived(sourceViews.get(s.kind))}{#if v}<v.icon size={14} strokeWidth={1.75} class="kind" />{/if}<span class="cut" {@attach tip(s.title.length > 26 ? s.title : "")}>{s.title}</span>{/snippet}
+      {#snippet tab(s)}{const v = $derived(sourceViews.get(s.kind))}{#if s.icon}<img class="kind" src={s.icon} alt="" width="14" height="14" />{:else if v}<v.icon size={14} strokeWidth={1.75} class="kind" />{/if}<span class="cut" {@attach tip(s.title.length > 26 ? s.title : "")}>{s.title}</span>{/snippet}
       {#snippet end()}<Button look="quiet" size="s" icon={Plus} label="Open a link" keys="Mod+L" onclick={() => run("link.open")} />{/snippet}
     </Tabs>
     <div class="views">{#each desk.sources.filter((s) => live[s.id]) as s (s.id)}{const v = $derived(sourceViews.get(s.kind))}<div class={["view", { on: s.id === desk.ws!.active }]} inert={s.id !== desk.ws!.active}>{#if v}<Lazy load={v.load} props={{ source: s, active: s.id === desk.ws!.active }} />{/if}</div>{/each}</div>

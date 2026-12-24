@@ -12,6 +12,8 @@ export type Source = {
   ref?: string;
   /** Where the reader left it: scroll, page, seconds. Each kind keeps what it needs. */
   at?: Record<string, any>;
+  /** A small picture for its tab, as a data address. Without one, the kind's own icon is shown. */
+  icon?: string;
   /** Shown under the title where there is room: an author, a site, "Lesson 4.9". */
   by?: string;
 };

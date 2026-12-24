@@ -1,0 +1,72 @@
+// What the app and the helper (the browser extension in helper/) say to each other.
+//
+//   page of a site ── port ──▶ desk.html ── postMessage ──▶ app
+//                  ◀─────────  (the helper) ◀─────────────
+//
+// The helper lives on the laptop and is replaced less often than the app, so it only does what a page cannot do for
+// itself. Deciding (history, titles, what a link is, where things go) is the app's job.
+
+/** Fixed by the `key` in the helper's manifest. */
+export const HELPER_ID = "fmdnogmfnnkpdhemcfpkgcgbehpkfnnn";
+export const HELPER_ORIGIN = `chrome-extension://${HELPER_ID}`;
+/** Raise it, and the first number of the helper's manifest version, when an old helper could no longer follow. */
+export const PROTOCOL = 1;
+
+/** x, y, width, height, in the app's own pixels. */
+export type Rect = [number, number, number, number];
+/** How far down a page is: `y` of `h`, in the scrolling box `box` when it is not the page itself that scrolls. */
+export type Place = { y: number; h: number; box?: string };
+/** What the reader chose for one site. Unset means the usual. */
+export type Host = { dark?: boolean; zoom?: number };
+/** Everything around a block of code that hints at its language and name. */
+export type CodeHints = { names: string; near: string; title: string; url: string };
+export type Line = { at: number; for: number; text: string };
+
+export type ToHelper =
+  | { do: "hello" }
+  | { do: "look"; dark: boolean; colors: Record<string, string>; title: string }
+  | { do: "place"; hash: string }
+  /** The app's shortcuts that must work while a page has the focus, and the links it opens in its own way. */
+  | { do: "keys"; chords: string[]; links: string[] }
+  | { do: "hosts"; hosts: Record<string, Host>; dark: boolean }
+  | { do: "open"; id: string; url: string }
+  | { do: "close"; id: string }
+  | { do: "go"; id: string; url: string; replace?: boolean }
+  /** Where the sites are. Those not named are hidden and stay alive. `over`: true while a menu or a dialog is open, or the places of small things that float over a site. */
+  | { do: "lay"; sites: Record<string, Rect>; over: true | Rect[] }
+  /** Gives the keyboard to a site, or back to the app. */
+  | { do: "focus"; id?: string }
+  | { do: "ask"; id: string; ask: SiteAsk };
+
+export type FromHelper =
+  | { on: "hello"; protocol: number; version: string }
+  | { on: "place"; hash: string }
+  | { on: "key"; chord: string; id?: string }
+  | { on: "site"; id: string; say: SiteSays }
+  | { on: "captions"; video: string; lang: string; lines: Line[] };
+
+/** From the app to the page inside a site's frame. */
+export type SiteAsk =
+  | { ask: "traverse"; key: string }
+  | { ask: "reload" }
+  | { ask: "scroll"; at: Place }
+  /** Shows a passage: the part of an address after ":~:text=". */
+  | { ask: "passage"; text: string }
+  | { ask: "find"; text: string; step?: 1 | -1 }
+  | { ask: "mute"; on: boolean }
+  | { ask: "take"; what: "note" | "code" };
+
+export type SiteSays =
+  | { say: "loading"; url: string }
+  | { say: "loaded" }
+  | { say: "failed"; url: string; error: string }
+  /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there. */
+  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload" }
+  | { say: "title"; title: string }
+  | { say: "icon"; data: string }
+  | { say: "scroll"; at: Place }
+  | { say: "open"; url: string; quiet: boolean }
+  | { say: "note"; text: string; url: string }
+  | { say: "code"; text: string; hints: CodeHints }
+  | { say: "found"; n: number; i: number }
+  | { say: "zoom"; by: 1 | -1 };

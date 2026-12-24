@@ -7,7 +7,7 @@ const parse = () => { const [path, q] = location.hash.replace(/^#\/?/, "").split
 export const route = $state(parse()); let turn = 0;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path; if (location.hash === hash || (hash === "#/" && !location.hash)) return;
-  const mine = ++turn, move = () => { history[o.replace ? "replaceState" : "pushState"](null, "", hash); Object.assign(route, parse()); parent !== window && parent.postMessage({ ocsr: "place", hash }, "*"); };
+  const mine = ++turn, move = () => { history[o.replace ? "replaceState" : "pushState"](null, "", hash); Object.assign(route, parse()); };
   if (o.still || !document.startViewTransition || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return move();
   // The next screen is fetched first, so that the page turns to something that is there. A slow connection holds it up only briefly.
   const screen = screens.get(path.split(/[/?]/)[1] || "home"), late = new Promise((r) => setTimeout(r, 400));

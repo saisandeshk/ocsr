@@ -15,12 +15,17 @@ export function chord(e: KeyboardEvent) {
   const k = e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : (named[e.code] ?? e.key);
   return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
 }
+/** Shortcuts that work while typing: with Ctrl or Alt, or a function key. */
+export const strong = (c: string) => /^(Mod|Alt)\+/.test(c) || /(^|\+)F\d+$/.test(c);
+/** Does what a shortcut stands for. Says whether there was anything to do. Where two commands share a key, the one made for where the focus is wins. */
+export function press(c: string, typing = false, code = false) {
+  const hits = Object.values(commands).filter((x) => (code || x.where !== "code") && (!typing || strong(c) || x.typing) && keysOf(x.id).split(" ").includes(c) && (x.when?.() ?? true)), hit = hits.find((x) => x.here || x.where === "code") ?? hits[0];
+  if (hit) run(hit.id); return !!hit;
+}
 /** Capture phase, so the app's own keys win over the editor's and the page's. */
 export function keyboard(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
   const c = chord(e); for (const f of claims) if (f(c, e)) return;
-  const code = !!(e.target as HTMLElement)?.matches?.(".monaco-editor .inputarea, .monaco-editor .native-edit-context"), typing = (e.target as HTMLElement)?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm"), strong = /^(Mod|Alt)\+/.test(c) || /^F\d+$/.test(e.key) || /\+F\d+$/.test(c);
-  // Where two commands share a key, the one made for where the focus is wins.
-  const hits = Object.values(commands).filter((x) => (code || x.where !== "code") && (!typing || strong || x.typing) && keysOf(x.id).split(" ").includes(c) && (x.when?.() ?? true)), hit = hits.find((x) => x.here || x.where === "code") ?? hits[0];
-  if (hit) { e.preventDefault(); e.stopPropagation(); run(hit.id); }
+  const at = e.target as HTMLElement | null, code = !!at?.matches?.(".monaco-editor .inputarea, .monaco-editor .native-edit-context"), typing = !!at?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm");
+  if (press(c, typing, code)) { e.preventDefault(); e.stopPropagation(); }
 }
