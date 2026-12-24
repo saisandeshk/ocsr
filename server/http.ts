@@ -4,6 +4,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
+import { gzipSync } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
@@ -119,7 +120,11 @@ export class Http {
         const m = r.method === method && r.test.exec(url.pathname); if (!m) continue;
         r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
         const out = await r.handle(c);
-        if (out !== undefined && !res.headersSent) { const body = JSON.stringify(out); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(body); }
+        if (out !== undefined && !res.headersSent) {
+          // Trees, lessons and long files shrink several times over, which is what a tunnel is slow at.
+          const body = Buffer.from(JSON.stringify(out)), small = body.length > 1400 && /\bgzip\b/.test(String(req.headers["accept-encoding"])) ? gzipSync(body, { level: 4 }) : null;
+          res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ...(small ? { "Content-Encoding": "gzip" } : {}) }).end(small ?? body);
+        }
         return;
       }
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");

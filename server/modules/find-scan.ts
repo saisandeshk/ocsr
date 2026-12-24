@@ -1,0 +1,35 @@
+// The search used when ripgrep is missing. Runs in a worker thread; see find.ts.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, matchesGlob } from "node:path";
+import { parentPort, workerData } from "node:worker_threads";
+import type { Query } from "../../shared/types.ts";
+const { dir, q, limit, skip, include, exclude } = workerData as { dir: string; q: Query; limit: number; skip: string[]; include: string[]; exclude: string[] };
+
+function list(): string[] {
+  // In a repository git knows what is ignored.
+  if (existsSync(join(dir, ".git"))) try { return execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { cwd: dir, maxBuffer: 64 << 20, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\0").filter(Boolean).sort(); } catch {}
+  const out: string[] = [], walk = (at: string) => { for (const e of readdirSync(join(dir, at), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { if (skip.includes(e.name) || e.isSymbolicLink()) continue; const p = at ? at + "/" + e.name : e.name; if (e.isDirectory()) walk(p); else out.push(p); } }; walk(""); return out;
+}
+try {
+  const source = q.regex ? q.text : q.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), multi = /\n|\\n/.test(q.text), re = new RegExp(q.word ? `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])` : source, "gmu" + (q.case ? "" : "i"));
+  const to = q.to === undefined ? undefined : q.regex ? q.to.replace(/\\n/g, "\n").replace(/\\t/g, "\t") : q.to, matches: any[] = []; let cut = false;
+  for (const path of list()) {
+    if (cut) break; if (path.split("/").some((p) => skip.includes(p)) || (include.length && !include.some((g) => matchesGlob(path, g))) || exclude.some((g) => matchesGlob(path, g))) continue;
+    const s = statSync(join(dir, path), { throwIfNoEntry: false }); if (!s?.isFile() || s.size > 16 << 20) continue; const b = readFileSync(join(dir, path)); if (b.subarray(0, 8000).includes(0)) continue;
+    // latin1 would keep byte offsets but break the pattern's letters, so offsets are counted as we go.
+    const text = b.toString("utf8"); let line = 1, offset = 0;
+    for (const part of multi ? [text] : text.split(/(?<=\n)/)) {
+      const body = multi ? part : part.replace(/\r?\n$/, ""), spans: any[] = [], fill = (m: RegExpMatchArray) => (to === undefined ? undefined : Buffer.from(q.regex ? to.replace(/\$(\$|&|\d{1,2})/g, (_, k) => (k === "$" ? "$" : k === "&" ? m[0] : (m[Number(k)] ?? ""))) : to));
+      for (const m of body.matchAll(re)) {
+        if (!m[0]) continue; const start = Buffer.byteLength(body.slice(0, m.index)), end = start + Buffer.byteLength(m[0]);
+        if (!multi) { spans.push({ start, end, to: fill(m) }); continue; }
+        const l0 = body.lastIndexOf("\n", m.index - 1) + 1, l1 = body.indexOf("\n", m.index + m[0].length - 1), whole = body.slice(l0, l1 < 0 ? undefined : l1 + 1), base = Buffer.byteLength(body.slice(0, l0));
+        matches.push({ path, line: body.slice(0, l0).split("\n").length, offset: base, text: Buffer.from(whole), spans: [{ start: start - base, end: end - base, to: fill(m) }] }); if (matches.length >= limit) { cut = true; break; }
+      }
+      if (spans.length) { matches.push({ path, line, offset, text: Buffer.from(part), spans }); if (matches.length >= limit) { cut = true; break; } }
+      line++; offset += Buffer.byteLength(part);
+    }
+  }
+  parentPort!.postMessage({ matches, cut });
+} catch (e: any) { parentPort!.postMessage({ error: String(e.message).replace(/^Invalid regular expression: \/.*\/\w*: /s, "") + "." }); }

@@ -1,64 +1,126 @@
-// The files of a workspace: read, write, move, watch.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
-import { dirname, join, relative } from "node:path";
+// The files of a workspace: read, write, move, watch. Every change leaves the version before it in the history.
+import { isUtf8 } from "node:buffer";
+import { randomBytes } from "node:crypto";
+import { accessSync, closeSync, constants, cpSync, existsSync, fdatasyncSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync, writeSync, type FSWatcher } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
+import { langOf } from "../../shared/syntax.ts";
 import type { App } from "../app.ts";
 import { Fail, inside, sendFile } from "../http.ts";
+import type { History } from "./history.ts";
 import type { Workspaces } from "./workspaces.ts";
 
-const skip = new Set([".ocsr", ".git", "node_modules", "__pycache__", "target", ".zig-cache", ".pytest_cache", ".cache"]);
-const LIMIT = 5000;
+/** Folders nobody wants to see, search or keep: they are rebuilt. */
+export const skip = new Set([".ocsr", ".git", "node_modules", "__pycache__", "target", ".zig-cache", ".pytest_cache", ".cache"]);
+const LIMIT = 20000, FOLDER = 3000, TEXT = 8 << 20;
 
 export function tree(dir: string, base = dir, count = { n: 0 }): Entry[] {
-  return readdirSync(dir, { withFileTypes: true }).filter((e) => !skip.has(e.name) && !e.isSymbolicLink()).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name, "en", { numeric: true })).flatMap((e) => {
-    if (count.n++ > LIMIT) return [];
-    const full = join(dir, e.name), s = statSync(full, { throwIfNoEntry: false }); if (!s) return [];
-    return [{ name: e.name, path: relative(base, full), dir: e.isDirectory(), size: s.size, at: s.mtimeMs, ...(e.isDirectory() ? { children: tree(full, base, count) } : {}) }];
-  });
+  const all = readdirSync(dir, { withFileTypes: true }).filter((e) => !skip.has(e.name) && !e.isSymbolicLink()), order = new Intl.Collator("en", { numeric: true });
+  const sorted = all.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || order.compare(a.name, b.name)), shown = sorted.slice(0, Math.max(0, Math.min(FOLDER, LIMIT - count.n))), more = sorted.length - shown.length; count.n += shown.length;
+  const out: Entry[] = shown.flatMap((e) => { const full = join(dir, e.name), s = statSync(full, { throwIfNoEntry: false }); return s ? [{ name: e.name, path: relative(base, full), dir: e.isDirectory(), size: s.size, at: s.mtimeMs, ...(e.isDirectory() ? { children: tree(full, base, count) } : {}) }] : []; });
+  if (more) out.push({ name: `${more.toLocaleString("en")} more`, path: relative(base, join(dir, "\0")), dir: false, size: 0, at: 0, more });
+  return out;
 }
-const binary = (b: Buffer) => b.subarray(0, 8000).includes(0);
+
+export type Encoding = "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" | "latin1";
+/** The text in a file, or null when it holds something else. The encoding comes along so that saving does not change it. */
+export function decode(b: Buffer): { text: string; encoding: Encoding } | null {
+  if (b[0] === 0xff && b[1] === 0xfe) return { text: b.subarray(2).toString("utf16le"), encoding: "utf-16le" };
+  if (b[0] === 0xfe && b[1] === 0xff && b.length % 2 === 0) return { text: Buffer.from(b.subarray(2)).swap16().toString("utf16le"), encoding: "utf-16be" };
+  if (b.subarray(0, 8000).includes(0)) return null;
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return { text: b.subarray(3).toString("utf8"), encoding: "utf-8-bom" };
+  return isUtf8(b) ? { text: b.toString("utf8"), encoding: "utf-8" } : { text: b.toString("latin1"), encoding: "latin1" };
+}
+export function encode(text: string, as: Encoding = "utf-8") {
+  if (as === "utf-16le" || as === "utf-16be") { const b = Buffer.from("\ufeff" + text, "utf16le"); return as === "utf-16le" ? b : b.swap16(); }
+  if (as === "latin1" && !/[^\0-\xff]/.test(text)) return Buffer.from(text, "latin1");
+  return Buffer.from((as === "utf-8-bom" ? "\ufeff" : "") + text, "utf8");
+}
+
+/** Writes a file whole or not at all: a crash halfway leaves the old one. */
+function replace(file: string, data: Buffer, scratch: string) {
+  const old = statSync(file, { throwIfNoEntry: false }); if (old?.isDirectory()) throw new Fail(400, "That is a folder.");
+  try {
+    if (old) accessSync(file, constants.W_OK); else mkdirSync(dirname(file), { recursive: true });
+    // A file with other names (hard links) keeps them only when it is written in place.
+    if (old && old.nlink > 1) return writeFileSync(file, data);
+    const real = old ? realpathSync(file) : file, part = join(scratch, "part-" + randomBytes(6).toString("hex")); mkdirSync(scratch, { recursive: true });
+    const fd = openSync(part, "wx", old ? old.mode & 0o777 : 0o666); try { for (let n = 0; n < data.length; ) n += writeSync(fd, data, n); fdatasyncSync(fd); } finally { closeSync(fd); }
+    try { renameSync(part, real); } catch (e: any) { rmSync(part, { force: true }); if (e.code !== "EXDEV") throw e; writeFileSync(real, data); }
+  } catch (e: any) {
+    const name = basename(file); if (["ENOSPC", "EDQUOT"].includes(e.code)) throw new Fail(507, `The disk is full, so ${name} was not saved.`);
+    if (["EACCES", "EPERM", "EROFS"].includes(e.code)) throw new Fail(403, `${name} is read-only on disk, so it was not saved.`); if (["ENOTDIR", "EEXIST"].includes(e.code)) throw new Fail(409, `A file is in the way of ${name}.`); throw e;
+  }
+}
+
+/** For other modules: change files through here, and what was there before stays in the history. */
+export class Files {
+  private spaces: Workspaces; private history: History;
+  constructor(spaces: Workspaces, history: History) { this.spaces = spaces; this.history = history; }
+  // Losing a version must never stop someone from saving.
+  private past(f: () => unknown) { try { f(); } catch (e) { if (e instanceof Fail) throw e; console.error("The history could not be written:", e); } }
+  put(id: string, path: string, data: Buffer | string, o: { why?: string } = {}) {
+    const dir = this.spaces.dir(id), f = inside(dir, path), b = typeof data === "string" ? Buffer.from(data) : data; if (f === dir) throw new Fail(400, "That file has no name."); const p = relative(dir, f);
+    this.past(() => { this.history.keep(id, p, { why: o.why }); this.history.keep(id, p, { data: b }); }); replace(f, b, join(dir, ".ocsr")); return { at: statSync(f).mtimeMs };
+  }
+  remove(id: string, path: string) { const dir = this.spaces.dir(id), f = inside(dir, path); if (f === dir) throw new Fail(400, "Choose something inside the workspace."); this.past(() => this.history.gone(id, relative(dir, f))); rmSync(f, { recursive: true, force: true }); }
+}
 
 export default function (app: App) {
-  const spaces = app.use<Workspaces>("workspaces"), at = (id: string, path: string) => inside(spaces.dir(id), path);
-  const watchers = new Map<string, { w: FSWatcher; idle: NodeJS.Timeout }>();
+  const spaces = app.use<Workspaces>("workspaces"), history = app.use<History>("history"), files = new Files(spaces, history), at = (id: string, path: string) => inside(spaces.dir(id), path); app.offer("files", files);
+  type Watched = { w: FSWatcher; idle: NodeJS.Timeout; known: Set<string>; past: Map<string, NodeJS.Timeout> };
+  const watchers = new Map<string, Watched>(), paths = (list: Entry[], into = new Set<string>()) => { for (const e of list) { into.add(e.path); if (e.children) paths(e.children, into); } return into; };
 
-  // Watch a workspace while someone looks at it. The client asks again every few minutes.
-  function observe(id: string) {
-    const old = watchers.get(id), stop = () => { watchers.get(id)?.w.close(); watchers.delete(id); };
-    if (old) { clearTimeout(old.idle); old.idle = setTimeout(stop, 15 * 60_000).unref(); return; }
-    const dir = spaces.dir(id), changed = new Set<string>(); let timer: NodeJS.Timeout | undefined;
+  // Watch a workspace while someone looks at it. The client asks again whenever it reads the tree.
+  function observe(id: string, now: Entry[]) {
+    const old = watchers.get(id), stop = () => { const o = watchers.get(id); o?.w.close(); o?.past.forEach(clearTimeout); watchers.delete(id); }, idle = () => setTimeout(stop, 15 * 60_000).unref();
+    if (old) { clearTimeout(old.idle); old.idle = idle(); old.known = paths(now); return; }
+    const dir = spaces.dir(id), changed = new Set<string>(), past = new Map<string, NodeJS.Timeout>(); let timer: NodeJS.Timeout | undefined, git: NodeJS.Timeout | undefined;
+    const tell = () => {
+      timer = undefined; const me = watchers.get(id); if (!me) return; if (!existsSync(dir)) return stop();
+      // `at` tells a window whether it already has a change; `tree` whether files came or went.
+      const seen = Object.fromEntries([...changed].map((p) => [p, statSync(join(dir, p), { throwIfNoEntry: false })?.mtimeMs ?? 0])), tree = Object.entries(seen).some(([p, t]) => me.known.has(p) !== !!t); changed.clear();
+      app.emit("files", { workspace: id, paths: Object.keys(seen), at: seen, tree });
+      // What another program wrote (vim in the terminal, git) belongs in the history too, though not every moment of it.
+      for (const [p, t] of Object.entries(seen)) if (t && langOf(p) !== "text" && !past.has(p)) past.set(p, setTimeout(() => { past.delete(p); try { if ((statSync(join(dir, p), { throwIfNoEntry: false })?.size ?? Infinity) < 512 << 10) history.keep(id, p); } catch {} }, 2000).unref());
+    };
     try {
       const w = watch(dir, { recursive: true }, (_, name) => {
-        const path = String(name || ""); if (!path || path.split("/").some((p) => skip.has(p))) return;
-        changed.add(path); timer ??= setTimeout(() => { timer = undefined; app.emit("files", { workspace: id, paths: [...changed] }); changed.clear(); }, 60);
+        const path = String(name || ""), parts = path.split("/"); if (!path) return;
+        if (parts.includes(".git")) { if (/\.git\/(index|HEAD|logs\/HEAD)$/.test(path)) git ??= setTimeout(() => { git = undefined; app.emit("git", { workspace: id }); }, 200); return; }
+        if (parts.some((p) => skip.has(p))) return; changed.add(path); timer ??= setTimeout(tell, 60);
       });
-      w.on("error", stop); watchers.set(id, { w, idle: setTimeout(stop, 15 * 60_000).unref() });
+      w.on("error", stop); watchers.set(id, { w, idle: idle(), known: paths(now), past });
     } catch (e) { app.log("Cannot watch", dir, e); }
   }
-  app.onClose(() => watchers.forEach(({ w }) => w.close()));
+  app.onClose(() => watchers.forEach((o) => { o.w.close(); o.past.forEach(clearTimeout); }));
 
-  app.route("GET", "/api/workspaces/:id/tree", (c) => { observe(c.params.id); return tree(spaces.dir(c.params.id)); });
+  app.route("GET", "/api/workspaces/:id/tree", (c) => { const now = tree(spaces.dir(c.params.id)); observe(c.params.id, now); return now; });
   app.route("GET", "/api/workspaces/:id/file/*path", (c) => {
-    const f = at(c.params.id, c.params.path); if (c.query("raw")) return sendFile(c, f, c.query("download") ? { "Content-Disposition": "attachment" } : {});
-    if (!existsSync(f)) throw new Fail(404, "That file no longer exists."); const s = statSync(f); if (s.isDirectory()) throw new Fail(400, "That is a folder.");
-    if (s.size > 8 << 20) return { binary: true, size: s.size, at: s.mtimeMs };
-    const b = readFileSync(f); return binary(b) ? { binary: true, size: s.size, at: s.mtimeMs } : { text: b.toString("utf8"), size: s.size, at: s.mtimeMs };
+    // Files of the workspace may be anything, a web page included: shown raw, they get no rights of ours.
+    const f = at(c.params.id, c.params.path); if (c.query("raw")) return sendFile(c, f, { ...(c.query("download") ? { "Content-Disposition": "attachment" } : {}), ...(/\.pdf$/i.test(f) ? {} : { "Content-Security-Policy": "sandbox allow-scripts" }) });
+    if (!existsSync(f)) throw new Fail(404, "That file no longer exists."); const s = statSync(f), info = { size: s.size, at: s.mtimeMs }; if (s.isDirectory()) throw new Fail(400, "That is a folder.");
+    const anyway = !!c.query("text"); if (s.size > (anyway ? 4 : 1) * TEXT) return { binary: true, large: true, ...info };
+    const b = readFileSync(f), t = decode(b); return t ? { ...t, ...info } : anyway ? { text: b.toString("latin1").replace(/[\0-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "·"), shown: true, ...info } : { binary: true, ...info };
   });
   // `at` is the version the editor started from. If the file changed on disk since then, the editor decides what to do.
   app.route("PUT", "/api/workspaces/:id/file/*path", async (c) => {
-    const f = at(c.params.id, c.params.path), { text, at: seen, force } = await c.json(), now = statSync(f, { throwIfNoEntry: false });
-    if (typeof text !== "string") throw new Fail(400, "Expected text.");
-    if (now?.isDirectory()) throw new Fail(400, "That is a folder.");
-    if (now && seen && !force && Math.abs(now.mtimeMs - seen) > 1 && readFileSync(f, "utf8") !== text) throw new Fail(409, "This file changed on disk.");
-    mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); return { at: statSync(f).mtimeMs };
+    const { text, at: seen, force, encoding, why } = await c.json(); if (typeof text !== "string") throw new Fail(400, "Expected text.");
+    const f = at(c.params.id, c.params.path), now = statSync(f, { throwIfNoEntry: false }), data = encode(text, encoding); if (now?.isDirectory()) throw new Fail(400, "That is a folder.");
+    if (now && now.mtimeMs !== seen) { const same = now.size === data.length && readFileSync(f).equals(data); if (same) return { at: now.mtimeMs }; if (seen && !force) throw new Fail(409, "This file changed on disk."); }
+    return files.put(c.params.id, c.params.path, data, { why });
   });
   app.route("POST", "/api/workspaces/:id/files", async (c) => {
-    const o = await c.json<{ do: "folder" | "move" | "copy" | "delete" | "write"; path: string; to?: string; files?: Record<string, string>; keep?: boolean }>(), f = at(c.params.id, o.path || "");
+    const o = await c.json<{ do: "folder" | "move" | "copy" | "delete" | "write"; path: string; to?: string; files?: Record<string, string>; keep?: boolean; why?: string }>(), id = c.params.id, dir = spaces.dir(id), f = at(id, o.path || "");
     if (o.do === "folder") mkdirSync(f, { recursive: true });
-    else if (o.do === "delete") { if (f === spaces.dir(c.params.id)) throw new Fail(400, "Choose something inside the workspace."); rmSync(f, { recursive: true, force: true }); }
-    else if (o.do === "write") { for (const [name, text] of Object.entries(o.files || {})) { const t = at(c.params.id, join(o.path || "", name)); if (o.keep && existsSync(t)) continue; mkdirSync(dirname(t), { recursive: true }); writeFileSync(t, text); } }
-    else { const t = at(c.params.id, o.to || ""); if (existsSync(t)) throw new Fail(409, "Something with that name is already there."); mkdirSync(dirname(t), { recursive: true }); if (o.do === "move") renameSync(f, t); else cpSync(f, t, { recursive: true }); }
+    else if (o.do === "delete") files.remove(id, o.path || "");
+    else if (o.do === "write") { for (const [name, text] of Object.entries(o.files || {})) { const p = join(o.path || "", name); if (o.keep && existsSync(at(id, p))) continue; files.put(id, p, text, { why: o.why }); } }
+    else {
+      const t = at(id, o.to || ""); if (!existsSync(f)) throw new Fail(404, "That file no longer exists."); if (f === dir || t === f || t.startsWith(f + "/")) throw new Fail(400, "It cannot go inside itself.");
+      if (existsSync(t) && !(o.do === "move" && t.toLowerCase() === f.toLowerCase())) throw new Fail(409, `${basename(t)} is already there.`); mkdirSync(dirname(t), { recursive: true });
+      if (o.do === "move") { renameSync(f, t); history.moved(id, relative(dir, f), relative(dir, t)); } else cpSync(f, t, { recursive: true });
+    }
     return { ok: true };
   });
-  app.route("POST", "/api/workspaces/:id/upload/*path", async (c) => { const f = at(c.params.id, c.params.path); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, await c.bytes(512 << 20)); return { ok: true }; });
+  app.route("POST", "/api/workspaces/:id/upload/*path", async (c) => files.put(c.params.id, c.params.path, await c.bytes(512 << 20)));
 }

@@ -10,6 +10,7 @@ const base = join(home, "workspaces"), trash = join(home, "trash");
 const slug = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "workspace";
 
 export class Workspaces {
+  private made = 0;
   dir(id: string) { if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Fail(400, "That is not a workspace."); const d = join(base, id); if (!existsSync(d)) throw new Fail(404, "That workspace no longer exists."); return d; }
   private file(id: string) { return join(base, id, ".ocsr", "workspace.json"); }
   get(id: string): Workspace {
@@ -28,7 +29,8 @@ export class Workspaces {
     const name = String(o.name || "").trim().slice(0, 120) || "Untitled", stem = slug(name); let id = stem;
     for (let n = 2; existsSync(join(base, id)); n++) id = `${stem}-${n}`;
     mkdirSync(join(base, id), { recursive: true });
-    const now = Date.now(), sources = o.sources || [];
+    // No two are made at the same moment: the history knows a workspace by it.
+    const now = (this.made = Math.max(Date.now(), this.made + 1)), sources = o.sources || [];
     return this.save({ id, name, created: now, opened: now, topic: o.topic, path: o.path, sources, active: sources[0]?.id ?? null, view: "both", ide: { tabs: [], active: null }, sizes: {} });
   }
 }
