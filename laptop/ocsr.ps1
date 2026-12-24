@@ -13,6 +13,8 @@
 # the window), and arguments for other programs go through `quote` (5.1 drops empty ones and breaks inner quotes).
 & {
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+  # Started by PowerShell 7, Windows PowerShell looks for its own commands in folders of the other, and finds none that work.
+  if ($PSVersionTable.PSEdition -eq 'Desktop') { $env:PSModulePath = ($env:PSModulePath -split ';' | Where-Object { $_ -notmatch '[\\/]PowerShell[\\/]' }) -join ';' }
   $dir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ocsr'; $settings = Join-Path $dir 'settings'
   $o = @{ at = ''; m = ''; to = ''; port = ''; key = ''; near = ''; name = ''; target = ''; ssh = @(); browser = ''; kind = ''; icon = $false }
   $shell = if ($env:SystemRoot) { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' } else { (Get-Process -Id $PID).Path }
@@ -36,6 +38,7 @@
   function quote([string[]]$list) { ($list | ForEach-Object { if ($_ -eq '' -or $_ -match '[\s"]') { '"' + (($_ -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' } else { $_ } }) -join ' ' }
   function hidden($program, [string[]]$list, [switch]$piped, $in = [IO.Path]::GetTempPath()) { # starts a program without a window
     $i = New-Object Diagnostics.ProcessStartInfo; $i.FileName = $program; $i.Arguments = quote $list; $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.WorkingDirectory = $in
+    if ($program -eq $shell) { $i.EnvironmentVariables.Remove('PSModulePath') } # it knows its own folders best
     $i.RedirectStandardInput = $i.RedirectStandardOutput = $i.RedirectStandardError = [bool]$piped; [Diagnostics.Process]::Start($i)
   }
   function run($program, [string[]]$list, $file = '', $in = [IO.Path]::GetTempPath()) { # runs it to its end: its code, and what it said or a file with that

@@ -79,11 +79,19 @@ class Console {
 }
 const ps = new Console();
 after(() => ps.shut());
+/** GitHub sometimes answers that it is busy. Then one pastes the line again. */
+async function paste(to: string, then: RegExp) {
+  for (let left = 4; ; left--) {
+    ps.type(`$ocsr='${to}'; irm ${from}/ocsr.ps1 | iex`);
+    const heard = await ps.hears(new RegExp(`${then.source}|Error 50[0-9][\\s\\S]*PS .*>`), 120);
+    if (then.test(heard) || !left) return heard;
+    await wait(5000);
+  }
+}
 
 test("the line is pasted, and the icon and the window are there", { timeout: 240_000 }, async (t) => {
   await ps.hears(/PS .*>/);
-  ps.type(`$ocsr='ada@127.0.0.1:2222'; irm ${from}/ocsr.ps1 | iex`);
-  await ps.hears(/continue connecting/);
+  await paste("ada@127.0.0.1:2222", /continue connecting/);
   ps.type("yes");
   await ps.hears(/password:/);
   ps.type("open sesame");
@@ -139,8 +147,7 @@ test("nothing is left after uninstalling", { timeout: 60_000 }, async (t) => {
 });
 
 test("without a second computer: ocsr in WSL opens the same way", { timeout: 180_000 }, async (t) => {
-  ps.type(`$ocsr='wsl:Ubuntu-24.04'; irm ${from}/ocsr.ps1 | iex`);
-  t.diagnostic(await ps.hears(/ocsr is ready[\s\S]*PS .*>/, 120));
+  t.diagnostic(await paste("wsl:Ubuntu-24.04", /ocsr is ready[\s\S]*PS .*>/));
   await until("the desk", () => state().startsWith("up"));
   await until("the window", () => windows().length);
   await wait(10_000);

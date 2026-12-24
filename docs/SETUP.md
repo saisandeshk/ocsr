@@ -142,6 +142,7 @@ Whatever is wrong, `ocsr status` on the laptop and `ocsr doctor` on the machine 
 
 | What you see | What it is |
 | --- | --- |
+| Red text with `503` or `504` right after pasting the line | GitHub could not send the script just then. Paste the line again. |
 | "… does not answer. Is the VPN connected, and the machine on?" | The laptop cannot reach the machine. The window tries again by itself, so you can leave it open. |
 | "… does not accept this laptop's key any more" | The laptop was removed, or the machine's `authorized_keys` was replaced. Paste the line again. |
 | "… is not the machine it was before" | The machine was reinstalled, or it really is another one. If you know why, run the `ssh-keygen -R` command it shows. |
