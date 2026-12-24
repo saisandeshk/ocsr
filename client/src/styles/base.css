@@ -31,6 +31,7 @@ code, kbd, pre, samp { font-family: var(--mono); font-feature-settings: normal; 
 
 /* overlays: menus, dialogs, the palette */
 .sheet { background: var(--raised); border: 0; border-radius: var(--r-4); box-shadow: var(--shadow); color: var(--ink-2); }
+/* Only behind dialogs: menus and tooltips are popovers, which have a backdrop too. */
 dialog::backdrop { background: var(--veil); }
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }

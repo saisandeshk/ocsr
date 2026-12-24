@@ -4,8 +4,7 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 import { initVimMode, StatusBar, VimMode } from "monaco-vim";
 import { claims, run } from "../core/commands.svelte";
 import { prefs, setPref } from "../core/prefs.svelte";
-import { toast } from "../core/toast.svelte";
-import { fail } from "../core/toast.svelte";
+import { fail, toast } from "../core/toast.svelte";
 import { ide, type Group } from "./ide.svelte";
 
 const Vim = (VimMode as any).Vim, act = (id: string, ...args: unknown[]) => () => void run(id, ...args), editor = (id: string) => () => void ide.editor?.getAction(id)?.run();
@@ -40,14 +39,14 @@ for (const r of ["+", "*"]) Vim.defineRegister(r, new Clipboard());
 
 // Ctrl keys that belong to Vim while its editor has the focus. Everything else stays with the app.
 const normal = new Set("ABCDEFIORUVWXY[".split("").map((k) => "Mod+" + k)), insert = new Set(["Mod+W", "Mod+U", "Mod+R", "Mod+[", "Mod+O", "Mod+H"]), modes = new WeakMap<Element, any>();
-claims.add((c, e) => { const root = (e.target as HTMLElement).closest?.(".monaco-editor"), cm = root && modes.get(root); if (!cm || !prefs.vim || !(e.target as HTMLElement).matches(".inputarea, .native-edit-context") || e.metaKey) return false; return (cm.state.vim?.insertMode ? insert : normal).has(c); });
+claims.add((c, e) => { const root = (e.target as HTMLElement).closest?.(".monaco-editor")?.parentElement, cm = root && modes.get(root); if (!cm || !prefs.vim || !(e.target as HTMLElement).matches(".inputarea, .native-edit-context") || e.metaKey) return false; return (cm.state.vim?.insertMode ? insert : normal).has(c); });
 
 class Line extends (StatusBar as any) {
   setMode(m: { mode: string; subMode?: string }) { (this as any).modeInfoNode.className = "mode"; (this as any).setText(m.mode === "visual" ? (m.subMode === "linewise" ? "VISUAL LINE" : m.subMode === "blockwise" ? "VISUAL BLOCK" : "VISUAL") : m.mode.toUpperCase()); }
 }
 /** Turns Vim on in an editor. Returns how to turn it off. */
 export function attach(ed: M.editor.IStandaloneCodeEditor, group: Group) {
-  const node = document.createElement("span"); node.className = "vimline"; const cm = (initVimMode as any)(ed, node, Line); node.querySelector("span")!.className = "mode"; node.querySelector("span")!.textContent = "NORMAL"; group.vim = node; const root = ed.getDomNode()!; modes.set(root, cm); read();
+  const node = document.createElement("span"); node.className = "vimline"; const cm = (initVimMode as any)(ed, node, Line); node.querySelector("span")!.className = "mode"; node.querySelector("span")!.textContent = "NORMAL"; group.vim = node; const root = ed.getContainerDomNode(); modes.set(root, cm); read();
   const quote = ed.onKeyDown((e) => { if (e.browserEvent.key === '"') read(); }); addEventListener("focus", read);
   return () => { quote.dispose(); removeEventListener("focus", read); modes.delete(root); cm.dispose(); if (group.vim === node) group.vim = null; ed.updateOptions({ cursorStyle: "line", cursorBlinking: "smooth" }); };
 }

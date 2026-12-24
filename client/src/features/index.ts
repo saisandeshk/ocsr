@@ -9,3 +9,5 @@ import "./notes";
 import "./pdf";
 import "./run";
 import "./terminal";
+import "./find";
+import "./history";

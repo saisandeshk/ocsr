@@ -32,6 +32,6 @@
   .menu { position: fixed; inset: auto; margin: 0; padding: 5px; max-height: min(70vh, 560px); overflow: auto; }
   button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 28px; padding: 4px 8px 4px 6px; border-radius: var(--r-2); color: var(--ink-2); font: var(--t-ui); }
   button:hover, button:focus { background: var(--press); color: var(--ink); outline: none; } .danger:hover, .danger:focus { color: var(--bad); }
-  .ic { display: grid; place-items: center; width: 16px; color: var(--ink-3); } kbd, small { margin-left: auto; padding-left: 14px; font: 400 11px/1 var(--mono); color: var(--ink-4); white-space: nowrap; }
+  .ic { display: grid; place-items: center; flex: none; width: 16px; color: var(--ink-3); } kbd, small { margin-left: auto; padding-left: 14px; font: 400 11px/1 var(--mono); color: var(--ink-4); white-space: nowrap; }
   hr { height: 1px; margin: 5px 6px; border: 0; background: var(--line-2); } .label { padding: 7px 8px 4px; }
 </style>

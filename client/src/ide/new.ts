@@ -1,4 +1,4 @@
-// New files: from a language, from a longer beginning, by name, or out of pasted code.
+// New files: from a language, from a template, by name, or out of pasted code.
 import { FilePlus, FileText } from "@lucide/svelte";
 import { langName, langOf, langSign } from "../../../shared/syntax";
 import { prefs, setPref } from "../core/prefs.svelte";
@@ -16,10 +16,10 @@ export async function create(s: Starter, lang = langOf(s.name)) { const name = f
 const forLang = (lang: string) => templates.filter((t) => t.for.includes(lang));
 export const fresh = (): Item[] => [
   { label: "New file", icon: FilePlus, keys: "Mod+Alt+N", run: () => run("file.new") }, "line", ...Object.keys(starters).slice(0, 9).map((l) => ({ label: langName[l] || l, note: starters[l].name, checked: l === prefs.lang, run: () => void create(starters[l], l) })),
-  ...(forLang(prefs.lang).length ? [{ heading: "Beginnings" }, ...forLang(prefs.lang).map((t) => ({ label: t.title, run: () => void create(t) }))] : []), { label: "All beginnings", run: () => run("palette.open", "", "templates") },
+  ...(forLang(prefs.lang).length ? [{ heading: "Templates" }, ...forLang(prefs.lang).map((t) => ({ label: t.title, run: () => void create(t) }))] : []), { label: "All templates", run: () => run("palette.open", "", "templates") },
 ];
-const beginning = (t: (typeof templates)[number]): Found => ({ title: t.title, note: t.name, sign: langSign[langOf(t.name)], run: () => void create(t) });
-registerLookup({ id: "templates", placeholder: "Find a beginning", none: "No beginning like that.", find: (q) => templates.filter((t) => q.toLowerCase().split(/\s+/).every((w) => (t.title + " " + t.for.join(" ")).toLowerCase().includes(w))).sort((a, b) => Number(b.for.includes(prefs.lang)) - Number(a.for.includes(prefs.lang))).map(beginning) });
+const template = (t: (typeof templates)[number]): Found => ({ title: t.title, note: t.name, sign: langSign[langOf(t.name)], run: () => void create(t) });
+registerLookup({ id: "templates", placeholder: "Find a template", none: "No template like that.", find: (q) => templates.filter((t) => q.toLowerCase().split(/\s+/).every((w) => (t.title + " " + t.for.join(" ")).toLowerCase().includes(w))).sort((a, b) => Number(b.for.includes(prefs.lang)) - Number(a.for.includes(prefs.lang))).map(template) });
 // A name makes that file. Folders in it are made too.
 registerLookup({ id: "new", placeholder: "Name the file, such as src/list.c", none: "That is not a name.", find: (q) => {
   const name = q.trim().replace(/^\/+/, ""); if (!name) return [...Object.keys(starters).map((l): Found => ({ title: starters[l].name, note: langName[l], sign: langSign[l], run: () => void create(starters[l], l) }))];

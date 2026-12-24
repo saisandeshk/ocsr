@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { command, commands, keysOf } from "../core/commands.svelte";
+  import { command } from "../core/commands.svelte";
   import { prefs, setPref, type Prefs } from "../core/prefs.svelte";
   import { slots } from "../core/registry";
   import Dialog from "../ui/Dialog.svelte";
   import Lazy from "../ui/Lazy.svelte";
-  import { pretty } from "../ui/tip";
+
   let open = $state(false), page = $state("look");
   const pages = $derived([["look", "Look"], ["editor", "Editor"], ["keys", "Keys"], ...slots.filter((s) => s.place === "settings").map((s) => [s.id, s.title || s.id])]);
-  const flags: [keyof Prefs, string, string][] = [["vim", "Vim keys", "Modal editing, with a line for commands"], ["inlay", "Hints in the code", "Parameter names and inferred types"], ["minimap", "Minimap", "A small view of the whole file"], ["wrap", "Wrap long lines", ""], ["ligatures", "Ligatures", "Draw != and -> as one sign"], ["formatOnSave", "Format when saving", "With the language's own formatter"]];
+  const flags: [keyof Prefs, string, string][] = [["vim", "Vim keys", "Modal editing, with a line for commands"], ["inlay", "Hints in the code", "Parameter names and inferred types"], ["minimap", "Minimap", "A small view of the whole file"], ["wrap", "Wrap long lines", ""], ["ligatures", "Ligatures", "Draw != and -> as one sign"], ["formatOnSave", "Format when saving", "With the language's own formatter"], ["tidy", "Tidy when saving", "Removes spaces at line ends, never while you type"], ["sticky", "Keep headings in view", "The function you are in stays at the top"], ["relative", "Count lines from the cursor", "For jumping by number"]];
   command({ id: "settings.open", title: "Settings", group: "Help", keys: "Mod+,", run: (p) => { page = typeof p === "string" ? p : page; open = true; } }, { id: "look.theme", title: "Switch between dark and light", group: "View", run: () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark") });
 </script>
 {#snippet number(key: "fontSize" | "readSize" | "tabSize", label: string, min: number, max: number, step: number)}<div class="row"><span>{label}</span><div class="step"><button aria-label="Smaller" disabled={prefs[key] <= min} onclick={() => setPref(key, +(prefs[key] - step).toFixed(1))}>−</button><b class="num">{prefs[key]}</b><button aria-label="Larger" disabled={prefs[key] >= max} onclick={() => setPref(key, +(prefs[key] + step).toFixed(1))}>+</button></div></div>{/snippet}
@@ -17,7 +17,7 @@
       {#if page === "look"}<div class="row"><span>Theme</span><div class="seg">{#each [["dark", "Dark"], ["light", "Light"], ["system", "Match laptop"]] as [v, l]}<button aria-pressed={prefs.theme === v} onclick={() => setPref("theme", v as any)}>{l}</button>{/each}</div></div>{@render number("readSize", "Reading size", 13, 21, 0.5)}
         <label class="row"><span>Dark pages<small>For PDFs and websites that only come in white</small></span><input type="checkbox" checked={prefs.darkPages} onchange={(e) => setPref("darkPages", e.currentTarget.checked)} /></label><label class="row"><span>Pause videos while I type</span><input type="checkbox" checked={prefs.pauseVideo} onchange={(e) => setPref("pauseVideo", e.currentTarget.checked)} /></label>
       {:else if page === "editor"}{@render number("fontSize", "Code size", 10, 22, 0.5)}{@render number("tabSize", "Indent", 2, 8, 2)}{#each flags as [k, l, n]}<label class="row"><span>{l}{#if n}<small>{n}</small>{/if}</span><input type="checkbox" checked={prefs[k]} onchange={(e) => setPref(k, e.currentTarget.checked)} /></label>{/each}
-      {:else if page === "keys"}<ul>{#each Object.values(commands).filter((c) => keysOf(c.id)).sort((a, b) => (a.group || "").localeCompare(b.group || "")) as c}<li class="row"><span>{c.title}<small>{c.group || "Everywhere"}</small></span><kbd>{keysOf(c.id).split(" ").map(pretty).join("  or  ")}</kbd></li>{/each}</ul>
+      {:else if page === "keys"}<Lazy load={() => import("../ide/Keys.svelte")} />
       {:else}{#each slots.filter((s) => s.place === "settings" && s.id === page) as s (s.id)}<Lazy load={s.load} />{/each}{/if}
     </div></div>
 </Dialog>
