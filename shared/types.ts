@@ -75,12 +75,25 @@ export type Cell = {
   why?: string;
 };
 export type TocItem = { id: string; title: string; depth: number };
+/** `id` is unique everywhere and opens the question: a document's ref, # and the anchor. `q` and `a` are HTML, like `Doc.html`. */
 export type Question = { id: string; q: string; a: string };
+/** One run of a program and what it must do: `files` before it (null: must not exist), `expect` after it. What is left out is not checked. */
+export type Case = { name: string; args?: string; stdin?: string; files?: Record<string, string | null>; stdout?: string; stderr?: string; code?: number; expect?: Record<string, string> };
+/** Self-test for a topic, from the owner's AI Atlas. All HTML, except the title. */
+export type Unit = { id: string; title: string; why: string; questions: Question[]; reproduce: string; traps: string[] };
 export type Doc = {
   ref: string; kind: "lesson" | "exercise" | "problem"; title: string; no?: string; by?: string;
   course?: string; courseTitle?: string; part?: string; partTitle?: string; summary?: string;
   html: string; toc: TocItem[]; cells: Cell[]; questions: Question[];
   needs: { ref: string; title: string; why?: string }[]; prev?: LessonRef; next?: LessonRef; topics: string[];
+  /** Whose work it is and under which licence, when it is not the owner's own. */
+  credit?: { text: string; url: string };
+  /** Problems: Beginner, Intermediate, Advanced or Mastery. */
+  level?: string;
+  /** Problems: what to start from and what checks it. The solution is only at /api/doc/<ref>/solution. */
+  files?: { path: string; text: string; role: "starter" | "tests" }[];
+  /** Exercises checked by what the program prints. */
+  cases?: Case[];
 };
 
 /* ── Running, recording ──────────────────────────────────────────────────── */
