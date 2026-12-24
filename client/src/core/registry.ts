@@ -12,7 +12,7 @@ export const sourceViews = new Map<string, SourceView>();
 export const registerSource = (v: SourceView) => void sourceViews.set(v.kind, v);
 
 /** A tab in the panel under (or beside) the editor. */
-export type Panel = { id: string; title: string; icon: Component<any>; order: number; load: Lazy<{ active: boolean }>; when?: () => boolean; badge?: () => string | number | null | undefined; /** Drawn at the right end of the panel's bar while it is open. */ tools?: Lazy<Record<string, never>> };
+export type Panel = { id: string; title: string; icon: Component<any>; order: number; load: Lazy<{ active: boolean }>; when?: () => boolean; badge?: () => string | number | null | undefined; /** Drawn at the right end of the panel's bar while it is open. */ tools?: Lazy<Record<string, never>>; /** How much of the height the editor keeps above it, when this panel needs more or less room than the others. It is remembered for this panel alone. */ share?: number };
 export const panels: Panel[] = [];
 export const registerPanel = (p: Panel) => { panels.push(p); panels.sort((a, b) => a.order - b.order); };
 

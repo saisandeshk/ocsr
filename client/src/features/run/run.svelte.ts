@@ -53,11 +53,19 @@ class Runner {
   }
   send(m: object) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); else if ("do" in m) this.waiting.push(m); }
 
+  /** What was typed into each program the last time it ran, so that recording it does not ask again. */
+  typed = new Map<string, string>();
+  type(text: string) {
+    const path = this.state?.path; if (!path || !this.busy) return; let s = this.typed.get(path) ?? "";
+    for (const c of text.replace(/\x1b\[[\d;]*[~A-Za-z]/g, "")) if (c === "\x7f" || c === "\b") { if (s && !s.endsWith("\n")) s = s.slice(0, -1); } else if (c === "\r" || c === "\n") s += "\n"; else if (c >= " " || c === "\t") s += c;
+    this.typed.set(path, s.slice(-100_000));
+  }
+
   /* ── Doing ─────────────────────────────────────────────────────────────── */
   async run(path = this.path) {
     if (!desk.ws) return; if (!path) return void toast(ide.active ? `${ide.active.split("/").pop()} is not something that runs. Open a program first.` : "Open a program to run it.");
     const lang = langOf(path), k = this.kept(path), e = ide.editor, s = lang === "sql" && path === ide.active ? e?.getSelection() : null, m = e?.getModel(), only = s && m && !s.isEmpty() ? [m.getOffsetAt(s.getStartPosition()), m.getOffsetAt(s.getEndPosition())] : undefined;
-    this.pressed = performance.now(); this.last = path; this.state = { id: "", path, lang, phase: "building" }; ide.unmark("run"); if (ide.panel !== "output") ide.show("output");
+    this.pressed = performance.now(); this.last = path; this.typed.delete(path); this.state = { id: "", path, lang, phase: "building" }; ide.unmark("run"); if (ide.panel !== "output") ide.show("output");
     await ide.saveAll(); const [cols, rows] = this.sink?.size() ?? [80, 24];
     this.send({ do: "run", request: { path, args: k.args, stdin: k.box ? (k.stdin ?? "") : undefined, options: k.options && $state.snapshot(k.options) }, cols, rows, only });
   }

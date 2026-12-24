@@ -1,4 +1,5 @@
-// Every feature of the app. Each registers itself; the order here does not matter.
+// Every feature of the app. Each registers itself. The order matters once: the time machine takes a click in the margin
+// before the debugger does, while a recording is open.
 import "./site";
 import "./home";
 import "./map";
@@ -12,6 +13,7 @@ import "./pdf";
 import "./languages";
 import "./run";
 import "./practice";
+import "./trace";
 import "./debug";
 import "./terminal";
 import "./find";

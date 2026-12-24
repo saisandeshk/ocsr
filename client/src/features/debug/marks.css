@@ -7,3 +7,5 @@
 .monaco-editor .debug-value { margin-left: 28px; color: var(--ink-4); font-style: normal; font-size: .92em; }
 /* Monaco draws a long text in pieces, and each has the class. */
 .monaco-editor .debug-value + .debug-value { margin-left: 0; }
+.monaco-editor .debug-value.fresh { color: var(--path); }
+.monaco-editor .debug-value.fresh + .debug-value.fresh { margin-left: 0; }

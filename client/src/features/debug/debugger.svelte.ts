@@ -7,6 +7,7 @@ import { socket } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
+import { atEnds } from "../../ide/ends";
 import { ide } from "../../ide/ide.svelte";
 import { runner } from "../run/run.svelte";
 
@@ -15,9 +16,6 @@ export type Line = { id: number; text: string; kind: "log" | "note" | "bad" | "a
 type Kept = { points?: Point[]; watches?: string[]; globals?: boolean; registers?: boolean; code?: boolean; library?: boolean };
 type Sink = { write: (text: string, all: boolean) => void; size: () => [number, number]; focus: () => void };
 type Asks = Ask extends infer A ? A : never;
-
-/** The beginning of a long value, cut where a part of it ends. */
-const short = (s: string, n = 64) => (s.length <= n ? s : s.slice(0, n).replace(/[\s,]+[^\s,]*$/, "") + ", …");
 
 class Debugger {
   state = $state.raw<DebugState>({ phase: "idle" }); shot = $state.raw<Shot | null>(null); status = $state.raw<Record<string, PointState>>({}); lines = $state.raw<Line[]>([]); away = $state(false);
@@ -80,11 +78,9 @@ class Debugger {
     const s = this.shot; if (!s || this.state.phase !== "stopped") return; const f = s.frames[s.frame], to = f?.path ?? f?.file; if (!f || !to || !f.line) return;
     ide.mark("stopped", to, [{ line: f.line, whole: true, class: s.frame === 0 ? (s.bad ? "stopped bad" : "stopped") : "stopped above", glyph: s.frame === 0 ? "here" : "caller", ruler: "--path" }]); this.values(to, f.from ?? Math.max(1, f.line - 60), f.line, s.locals);
   }
-  /** What each line has just worked with, at its end: only names that stand on it, the nearest lines first. */
   private values(path: string, from: number, line: number, rows: Value[]) {
-    const m = ide.model(path); if (!m) return; const known = new Map(rows.filter((r) => !r.remark).map((r) => [r.name, r])), out: { line: number; after: string; afterClass: string }[] = [], told = new Set<string>();
-    for (let l = Math.min(line, m.getLineCount()); l >= Math.max(1, from) && out.length < 40; l--) { const text = m.getLineContent(l).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$|#(?!include).*$/g, ""), here: string[] = []; for (const w of new Set(text.match(/[A-Za-z_]\w*/g) ?? [])) { const v = known.get(w); if (!v || told.has(w)) continue; told.add(w); here.push(`${w} = ${short(v.peek && !v.null ? v.peek : v.text)}`); } if (here.length) out.push({ line: l, after: here.join("   "), afterClass: "debug-value" }); }
-    ide.mark("values", path, out);
+    const m = ide.model(path), known = new Map(rows.filter((r) => !r.remark).map((r) => [r.name, r.peek && !r.null ? r.peek : r.text]));
+    if (m) ide.mark("values", path, atEnds(m, from, line, known));
   }
   private follow(m: M.editor.ITextModel) {
     const path = ide.pathOf(m.uri); if (!path) return; m.onDidChangeContent((e) => {

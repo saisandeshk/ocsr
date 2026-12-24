@@ -27,7 +27,7 @@
   $effect(() => { if (s && s.phase === "building" && old !== "building") started = now = performance.now(); old = s?.phase || ""; });
   $effect(() => { if (!s || done) return; const t = setInterval(() => (now = performance.now()), 100); return () => clearInterval(t); });
   onMount(() => {
-    const t = new Screen(host, { label: "Output", onInput: (text) => { if (runner.busy) runner.send({ in: text }); }, onSize: (c, r) => runner.send({ size: [c, r] }), onDrawn: (n) => runner.send({ drawn: n }), find: (p) => fileAt(p, folder(runner.state?.path || "")), open: (at) => void ide.open(at.path, at), onSearch: () => (finding = true) }); screen = t;
+    const t = new Screen(host, { label: "Output", onInput: (text) => { if (runner.busy) { runner.send({ in: text }); runner.type(text); } }, onSize: (c, r) => runner.send({ size: [c, r] }), onDrawn: (n) => runner.send({ drawn: n }), find: (p) => fileAt(p, folder(runner.state?.path || "")), open: (at) => void ide.open(at.path, at), onSearch: () => (finding = true) }); screen = t;
     const leave = runner.attach({ receive: (d) => t.receive(d), size: () => [t.term.cols, t.term.rows], focus: () => t.focus(), clear: () => t.term.reset() }); return () => { leave(); t.end(); };
   });
   $effect(() => screen?.front(active)); $effect(() => { look.dark; prefs.terminalSize; prefs.fontSize; desk.ws?.path; screen?.look(); });

@@ -315,8 +315,8 @@ def visible(name, x):
     t = type(x)
     if t is types.ModuleType:
         return False
-    # What `def` and `class` leave behind under its own name is no news.
-    return not ((t is types.FunctionType or t is type or isinstance(x, type)) and getattr(x, "__name__", None) == name)
+    # What `def` and `class` leave behind under its own name is no news, unless it remembers something.
+    return not ((t is types.FunctionType and not x.__closure__ or t is type or isinstance(x, type)) and getattr(x, "__name__", None) == name)
 
 
 def snapshot(current):

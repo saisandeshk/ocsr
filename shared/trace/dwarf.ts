@@ -176,8 +176,10 @@ class Types {
   /** The index of a type. Nothing at all is "void", index -1. */
   of(at: number | undefined): number {
     if (at === undefined) return -1; const old = this.known.get(at); if (old !== undefined) return old; const d = this.e.find(at); if (!d) return -1;
-    const i = this.put({ k: "opaque", name: "?", size: 0 }); this.known.set(at, i); this.list[i] = this.make(d); return i;
+    const i = this.put({ k: "opaque", name: this.early(d), size: 0 }); this.known.set(at, i); this.list[i] = this.make(d); return i;
   }
+  /** What a type will be called, for pointers to it that are read before it is complete. */
+  private early(d: Die) { const raw = String(this.e.get(d, "name") ?? ""); return d.tag === T.typedef || d.tag === T.enum || d.tag === T.base ? tidy(raw) : d.tag === T.struct || d.tag === T.class || d.tag === T.union ? (raw && this.inC(d) ? `${d.tag === T.union ? "union" : "struct"} ${raw}` : tidy(raw) || (d.tag === T.union ? "union" : "struct")) : "?"; }
   private name(i: number) { return i < 0 ? "void" : this.list[i].name; }
   private make(d: Die): Type {
     const e = this.e, name = String(e.get(d, "name") ?? ""), size = Number(d.size ?? 0);

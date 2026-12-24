@@ -348,7 +348,8 @@ export class NativeTimeline extends Timeline {
 const hex = (n: number) => "0x" + n.toString(16);
 const escapes: Record<number, string> = { 0: "\\0", 7: "\\a", 8: "\\b", 9: "\\t", 10: "\\n", 11: "\\v", 12: "\\f", 13: "\\r", 27: "\\e", 39: "\\'", 92: "\\\\" };
 const quoted = (n: number) => `'${escapes[n] ?? (n >= 32 && n < 127 ? String.fromCharCode(n) : n > 159 && n < 0x110000 ? String.fromCodePoint(n) : "\\x" + (n & 255).toString(16).padStart(2, "0"))}'`;
-const short = (v: Value) => (v.set === false && !v.items ? "?" : v.text.length > 48 ? v.text.slice(0, 46) + "…" : v.text);
+/** Inside another value an address says nothing: that it leads somewhere is enough. */
+const short = (v: Value) => (v.set === false && !v.items ? "?" : v.kind === "pointer" && v.text.startsWith("0x") ? "→" : v.text.length > 48 ? v.text.slice(0, 46) + "…" : v.text);
 const brief = (items: Value[], total: number, open: string, close: string) => open + items.slice(0, 12).map(short).join(", ") + (total > 12 ? ", …" : "") + close;
 
 /** A floating number in the fewest digits that name it exactly, and as a double. */

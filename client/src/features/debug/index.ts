@@ -9,7 +9,7 @@ import "./marks.css";
 import { dbg, debugs } from "./debugger.svelte";
 
 const here = () => !!desk.ws, mine = () => here() && !!ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active));
-registerPanel({ id: "debug", title: "Debug", icon: Bug, order: 60, load: () => import("./Debug.svelte"), when: () => dbg.live || ide.panel === "debug" || mine() });
+registerPanel({ id: "debug", title: "Debug", icon: Bug, order: 60, share: 0.55, load: () => import("./Debug.svelte"), when: () => dbg.live || ide.panel === "debug" || mine() });
 registerSlot({ place: "bar", id: "debug-edit", order: 0, load: () => import("./PointEdit.svelte"), when: () => !!dbg.edit });
 command(
   { id: "debug.start", title: "Debug this file, or go on", group: "Debug", keys: "F5", icon: Bug, when: () => mine() || (here() && (dbg.live || !!dbg.state.path)), run: (o?: { path?: string; first?: boolean }) => (dbg.stopped && !o ? dbg.go("continue") : dbg.live && !o ? undefined : dbg.launch(o?.first, o?.path)) },

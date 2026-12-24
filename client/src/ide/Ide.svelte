@@ -27,6 +27,7 @@
   import { starters } from "./starters";
   let seen = $state<Record<string, boolean>>({}), width = $state(800), files = $state<Files>();
   const showing = $derived(!!desk.ws?.ide.files), list = $derived(panels.filter((p) => p.when?.() ?? true)), open = $derived(list.find((p) => p.id === ide.panel)), side = $derived(prefs.panelSide === "right"), narrow = $derived(width < 560), two = $derived(ide.groups.length > 1), blank = $derived(!two && !ide.groups[0].tabs.length);
+  const share = $derived(side ? 0.58 : (open?.share ?? 0.62)), place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
   $effect(() => { if (open) seen[open.id] = true; });
   const show = (on: boolean) => desk.set({ ide: { ...desk.ws!.ide, files: on } }), step = (d: number) => { const g = ide.group, i = g.tabs.findIndex((t) => t.path === g.active), t = g.tabs[(i + d + g.tabs.length) % g.tabs.length]; if (t) void ide.open(t.path, { group: g, focus: true, still: true }); }, zoom = (by: number) => setPref("fontSize", by ? Math.max(9, Math.min(28, prefs.fontSize + by)) : 13.5), some = () => !!ide.active;
   // What was worked on last, for a workspace with files but nothing open.
@@ -65,7 +66,7 @@
   </div>
 {/snippet}
 {#snippet tree()}{#if showing}<Files bind:this={files} onopen={() => narrow && show(false)} />{/if}{/snippet}
-{#snippet main()}<Split a={editor} b={panel} column={!side} show={open ? "both" : "a"} at={desk.size(side ? "panelx" : "panel", side ? 0.58 : 0.62)} start={side ? 0.58 : 0.62} min={side ? 260 : 120} minB={side ? 260 : 90} label="Resize the panel" onchange={(v) => desk.resize(side ? "panelx" : "panel", v)} />{/snippet}
+{#snippet main()}<Split a={editor} b={panel} column={!side} show={open ? "both" : "a"} at={desk.size(place, share)} start={share} min={side ? 260 : 120} minB={side ? 260 : 90} label="Resize the panel" onchange={(v) => desk.resize(place, v)} />{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="ide" aria-label="Code" bind:clientWidth={width} onmousedowncapture={travel} onmouseupcapture={travel}>
