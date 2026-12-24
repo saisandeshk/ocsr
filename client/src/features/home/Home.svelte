@@ -55,7 +55,7 @@
     {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
   {/if}
 </div>
-<div class="map">{#if roadmap.atlas}<Lines atlas={roadmap.atlas} view={{ kind: "system" }} here={latest() || (fresh ? first?.id : "")} quiet onpick={(h) => go(h.topic ? `/map/${roadmap.home(h.topic)}/${h.topic}` : `/map${h.path ? "/" + h.path : ""}`)} />{/if}</div></div></div>
+<div class="map">{#if roadmap.atlas}{#key roadmap.atlas}<Lines atlas={roadmap.atlas} view={{ kind: "system" }} here={latest() || (fresh ? first?.id : "")} quiet onpick={(h) => go(h.topic ? `/map/${roadmap.home(h.topic)}/${h.topic}` : `/map${h.path ? "/" + h.path : ""}`)} />{/key}{/if}</div></div></div>
 <style>
   .home { container-type: size; height: 100%; overflow: hidden auto; } .spread { min-height: 100%; }
   .col { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 34px; width: min(100%, 600px); margin: 0 auto; padding: clamp(28px, 9cqh, 104px) 24px 48px; } .map { display: none; }

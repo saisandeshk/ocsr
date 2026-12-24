@@ -6,6 +6,7 @@ import { desk } from "./desk.svelte";
 import { on } from "./events.svelte";
 import { fail } from "./toast.svelte";
 
+const AWAY = "The roadmap is fetched the first time ocsr runs, and appears here as soon as it has arrived.";
 class Roadmap {
   atlas = $state.raw<Atlas | null>(null);
   error = $state("");
@@ -13,8 +14,11 @@ class Roadmap {
   private coming: Promise<void> | null = null;
   /** Safe to call from every component that needs it. */
   load() {
-    return (this.coming ??= api.get<Atlas>("/atlas").then((a) => { this.atlas = a; this.error = ""; }, (e: ApiError) => { this.coming = null; this.error = e.status === 404 ? "The roadmap is not on this machine yet." : e.message; }));
+    return (this.coming ??= api.get<Atlas>("/atlas").then((a) => { if (a.paths.length) { this.atlas = a; this.error = ""; } else this.missing(AWAY); }, (e: ApiError) => this.missing(e.status === 404 ? AWAY : e.message)));
   }
+  /** It arrived, or a newer one did. What is shown stays until then. */
+  again() { this.coming = null; return this.load(); }
+  private missing(why: string) { this.coming = null; if (!this.atlas) this.error = why; }
   topic(id?: string): Topic | undefined { return id ? this.atlas?.topics[id] : undefined; }
   path(id?: string): Path | undefined { return id ? this.lines.get(id) : undefined; }
   /** The line a topic is drawn on; others may pass through it. */
@@ -50,6 +54,8 @@ async function send() {
 
 export function listen() {
   on("progress", (e) => take(e.marks));
+  // The course material came, or changed. With a `source` it only says how far one of them is.
+  on("content", (e) => { if (!e.source) void roadmap.again(); });
   on("reconnected", async () => { await send(); coming = null; void loadProgress(); if (roadmap.error) void roadmap.load(); });
   addEventListener("pagehide", () => void send());
   // Whatever comes to the front on the reading side has been opened, whoever put it there.

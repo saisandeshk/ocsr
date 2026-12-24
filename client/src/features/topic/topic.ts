@@ -4,6 +4,7 @@ import { finished, lessonsOf, made, type Marks } from "../../../../shared/progre
 import { roadmap } from "../../core/atlas.svelte";
 import { api } from "../../core/api";
 import { desk, identify } from "../../core/desk.svelte";
+import { sourceViews } from "../../core/registry";
 import { go } from "../../core/router.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 
@@ -11,7 +12,13 @@ export type Thing = Omit<Source, "id">;
 export const lesson = (l: LessonRef): Thing => ({ kind: "lesson", ref: l.ref, title: l.title, by: `Lesson ${l.no}` });
 export const exercise = (s: Step): Thing => ({ kind: "exercise", ref: s.ref, title: s.title });
 export const problem = (p: { ref: string; title: string }): Thing => ({ kind: "problem", ref: p.ref, title: p.title });
-export const resource = async (r: Resource): Promise<Thing> => ({ ...((await identify(r.url)) ?? { kind: "site", url: r.url }), title: r.title, by: r.by }) as Thing;
+/** A book you have opens in the library; anything else, and a book you do not have, at its address. */
+export const resource = async (r: Resource): Promise<Thing> => (r.type === "book" && (await owned(r))) || ({ ...((await identify(r.url)) ?? { kind: "site", url: r.url }), title: r.title, by: r.by }) as Thing;
+
+async function owned(r: Resource): Promise<Thing | null> {
+  if (!sourceViews.has("pdf")) return null; const b = await api.get<{ id: string; title: string; by?: string; url?: string } | null>(`/library/match?${new URLSearchParams({ title: r.title, by: r.by ?? "" })}`).catch(() => null);
+  return b && { kind: "pdf", ref: b.id, title: b.title, by: b.by, url: b.url };
+}
 
 /** The one next step: the lesson you were in, the next one, something to build, something to solve; without lessons, the main book or course. */
 export type Next = { verb: string; title: string; open: () => Thing | Promise<Thing> };

@@ -15,14 +15,14 @@ import type { Atlas, WorkspaceCard } from "../shared/types.ts";
 import { openApp, root, type Desk } from "./lib/desk.ts";
 
 const atlas: Atlas = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/atlas.json"), "utf8")), home = mkdtempSync(join(tmpdir(), "ocsr-places-")), T = atlas.topics["data-structures"], lessons = T.parts.flatMap((p) => p.lessons.map((l) => l.ref));
-let desk: Desk, progress: any, http: any;
+let desk: Desk, progress: any, http: any, app: any, served = atlas;
 
 before(async () => {
   Object.assign(process.env, { OCSR_HOME: home, OCSR_CACHE: join(home, "cache"), OCSR_PORT: "0" });
   const { createServer } = await import("node:net"), port = await new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); }); process.env.OCSR_PORT = String(port);
   const [{ App }, { loadConfig }, h, { Store }, { modules }] = await Promise.all([import("../server/app.ts"), import("../server/config.ts"), import("../server/http.ts"), import("../server/store.ts"), import("../server/modules.ts")]);
-  const config = loadConfig(); http = new h.Http(config.port, config.key); const app = new App(config, http, new Store()), dist = join(root, "client/dist");
-  app.route("GET", "/api/atlas", () => atlas); for (const load of Object.values(modules)) await load(app); app.offer("content", { atlas }); progress = app.use("progress");
+  const config = loadConfig(); http = new h.Http(config.port, config.key); app = new App(config, http, new Store()); const dist = join(root, "client/dist");
+  app.route("GET", "/api/atlas", () => served); for (const load of Object.values(modules)) await load(app); app.offer("content", { atlas }); progress = app.use("progress");
   http.fallback = (c: any) => { const f = join(dist, c.url.pathname); h.sendFile(c, c.url.pathname.length > 1 && existsSync(f) ? f : join(dist, "index.html")); };
   await http.listen(); const base = `http://127.0.0.1:${port}`;
   const api: Desk["api"] = async (method, path, body) => { const r = await fetch(base + "/api" + path, { method, headers: { Authorization: "Bearer " + config.key }, body: body === undefined ? undefined : JSON.stringify(body) }), t = await r.text(); return { status: r.status, data: t && JSON.parse(t) }; };
@@ -101,7 +101,7 @@ test("search finds a station by the start of a word, and takes any text", () => 
 test("home speaks about places, times and contents plainly", () => {
   const now = new Date(2026, 9, 14, 15, 0).getTime(), h = 36e5; assert.deepEqual([now - 1e4, now - 5 * 6e4, now - 3 * h, now - 20 * h, now - 72 * h, now - 40 * 24 * h, now - 500 * 24 * h].map((t) => ago(t, now)), ["Now", "5 minutes ago", "3 hours ago", "Yesterday", "Sunday", "Sep 4", "Jun 1, 2025"]);
   const s = (o: object) => ({ id: "a", kind: "site", title: "x", ...o }) as any, card = (o: object) => ({ id: "w", name: "Graphs", created: 1, opened: 1, active: null, sources: [], files: [], file: null, ...o }) as WorkspaceCard;
-  assert.deepEqual([place(s({})), place(s({ at: { page: 12 } })), place(s({ at: { seconds: 845.4 } })), place(s({ at: { seconds: 3725 } }))], ["", "Page 12", "14:05", "1:02:05"]);
+  assert.deepEqual([place(s({})), place(s({ at: { page: 12 } })), place(s({ at: { spot: [7, 0.4] } })), place(s({ at: { seconds: 845.4 } })), place(s({ at: { seconds: 3725 } }))], ["", "Page 12", "Page 7", "14:05", "1:02:05"]);
   assert.equal(named(card({}), s({ title: "Graphs", url: "https://www.cs.cmu.edu/a" })), "cs.cmu.edu"); assert.deepEqual(inside(card({ active: "b", sources: [s({ title: "One" }), s({ id: "b", title: "Two" })], files: ["bfs.c"] })), ["Two", "One", "bfs.c"]);
   const list = [card({}), card({ id: "v", name: "Trees", files: ["graph.py"] }), card({ id: "u", name: "Heaps" })]; assert.deepEqual([match(list, "gra").named.length, match(list, "gra").other.length, match(list, "graph trees").other.length, match(list, " ").other.length], [1, 1, 1, 0]);
 });
@@ -127,6 +127,8 @@ test("from an empty desk to a lesson, by way of the map, and back", { skip: !exi
     await page.keyboard.press("Delete"); await page.locator(".row").first().waitFor({ state: "detached" }); await page.getByRole("button", { name: "Undo" }).last().click(); await page.locator(".row b", { hasText: /^Lists$/ }).waitFor(); await page.locator(".start input").focus(); await page.keyboard.press("Enter"); await until("/w/data-structures");
     // an address nobody meant
     for (const odd of ["/map/%E0%A4%A", "/map/nope/nope", "/topic/nope", "/w/..%2f.."]) await go(odd); await go("/map/llm"); await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor(); assert.equal(at(), "/map/llm");
+    // the roadmap is not on the machine yet, and then it is
+    served = { ...atlas, paths: [], topics: {} }; await page.reload(); await page.getByRole("heading", { name: "The map is not here yet" }).waitFor(); app.emit("content", { source: "roadmap", progress: 0.5 }); served = atlas; app.emit("content"); await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor();
     assert.deepEqual(errors.filter((e) => !/status of 40[04]|not a workspace|frame/.test(e)), []);
   } finally { await browser.close(); }
 });

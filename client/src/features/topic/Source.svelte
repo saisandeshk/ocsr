@@ -8,5 +8,5 @@
   void roadmap.load(); void loadProgress();
   const topic = $derived(roadmap.topic(source.ref));
 </script>
-{#if topic}<Topic {topic} line={desk.ws?.path ?? topic.paths[0]} />{:else if roadmap.atlas || roadmap.error}<p>{roadmap.error || "This topic is no longer on the roadmap."}</p>{/if}
-<style> p { display: grid; place-content: center; height: 100%; padding: 24px; color: var(--ink-3); text-align: center; }</style>
+{#if topic}<Topic {topic} line={desk.ws?.path ?? topic.paths[0]} />{:else if roadmap.atlas || roadmap.error}<p><span>{roadmap.error || "This topic is no longer on the roadmap."}</span></p>{/if}
+<style> p { display: grid; place-content: center; height: 100%; padding: 24px; color: var(--ink-3); text-align: center; } span { max-width: 46ch; text-wrap: balance; }</style>
