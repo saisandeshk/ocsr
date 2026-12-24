@@ -123,8 +123,8 @@ export type RunRequest = {
   stdin?: string;
   options?: RunOptions;
 };
-/** `fixed`: the same addresses in every run. */
-export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean };
+/** `fixed`: the same addresses in every run. `db`: SQL runs in a database of its folder, begun from an example ("bookshop") or empty, instead of the workspace's own. */
+export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean; db?: "bookshop" | "empty" };
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
 export type Frame = { name: string; path?: string; line?: number; column?: number; values?: { name: string; text: string; null?: boolean }[] };
 /** Why a program stopped: "Segmentation fault", "`n` is null.", and where, innermost call first. */
