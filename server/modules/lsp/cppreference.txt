@@ -1,0 +1,2365 @@
+# Where cppreference.com describes each name of the C++ library, relative to https://en.cppreference.com/w/cpp/.
+# Compiled from index-functions-cpp.xml of cppreference-doc by Povilas Kanapickas (CC BY-SA 3.0), release 20250209.
+# name page member member=page <base …   A page of "." is the class itself. "name = other" is an alias.
+std::size_t types/size_t
+std::ptrdiff_t types/ptrdiff_t
+std::nullptr_t types/nullptr_t
+NULL types/NULL
+std::max_align_t types/max_align_t
+offsetof types/offsetof
+std::byte types/byte
+std::int8_t types/integer
+std::int16_t types/integer
+std::int32_t types/integer
+std::int64_t types/integer
+std::int_fast8_t types/integer
+std::int_fast16_t types/integer
+std::int_fast32_t types/integer
+std::int_fast64_t types/integer
+std::int_least8_t types/integer
+std::int_least16_t types/integer
+std::int_least32_t types/integer
+std::int_least64_t types/integer
+std::intmax_t types/integer
+std::intptr_t types/integer
+std::uint8_t types/integer
+std::uint16_t types/integer
+std::uint32_t types/integer
+std::uint64_t types/integer
+std::uint_fast8_t types/integer
+std::uint_fast16_t types/integer
+std::uint_fast32_t types/integer
+std::uint_fast64_t types/integer
+std::uint_least8_t types/integer
+std::uint_least16_t types/integer
+std::uint_least32_t types/integer
+std::uint_least64_t types/integer
+std::uintmax_t types/integer
+std::uintptr_t types/integer
+INT8_MIN types/integer
+INT16_MIN types/integer
+INT32_MIN types/integer
+INT64_MIN types/integer
+INT_FAST8_MIN types/integer
+INT_FAST16_MIN types/integer
+INT_FAST32_MIN types/integer
+INT_FAST64_MIN types/integer
+INT_LEAST8_MIN types/integer
+INT_LEAST16_MIN types/integer
+INT_LEAST32_MIN types/integer
+INT_LEAST64_MIN types/integer
+INTPTR_MIN types/integer
+INTMAX_MIN types/integer
+INT8_MAX types/integer
+INT16_MAX types/integer
+INT32_MAX types/integer
+INT64_MAX types/integer
+INT_FAST8_MAX types/integer
+INT_FAST16_MAX types/integer
+INT_FAST32_MAX types/integer
+INT_FAST64_MAX types/integer
+INT_LEAST8_MAX types/integer
+INT_LEAST16_MAX types/integer
+INT_LEAST32_MAX types/integer
+INT_LEAST64_MAX types/integer
+INTPTR_MAX types/integer
+INTMAX_MAX types/integer
+UINT8_MAX types/integer
+UINT16_MAX types/integer
+UINT32_MAX types/integer
+UINT64_MAX types/integer
+UINT_FAST8_MAX types/integer
+UINT_FAST16_MAX types/integer
+UINT_FAST32_MAX types/integer
+UINT_FAST64_MAX types/integer
+UINT_LEAST8_MAX types/integer
+UINT_LEAST16_MAX types/integer
+UINT_LEAST32_MAX types/integer
+UINT_LEAST64_MAX types/integer
+UINTPTR_MAX types/integer
+UINTMAX_MAX types/integer
+PRId8 types/integer
+PRId16 types/integer
+PRId32 types/integer
+PRId64 types/integer
+PRIdLEAST8 types/integer
+PRIdLEAST16 types/integer
+PRIdLEAST32 types/integer
+PRIdLEAST64 types/integer
+PRIdFAST8 types/integer
+PRIdFAST16 types/integer
+PRIdFAST32 types/integer
+PRIdFAST64 types/integer
+PRIdMAX types/integer
+PRIdPTR types/integer
+PRIi8 types/integer
+PRIi16 types/integer
+PRIi32 types/integer
+PRIi64 types/integer
+PRIiLEAST8 types/integer
+PRIiLEAST16 types/integer
+PRIiLEAST32 types/integer
+PRIiLEAST64 types/integer
+PRIiFAST8 types/integer
+PRIiFAST16 types/integer
+PRIiFAST32 types/integer
+PRIiFAST64 types/integer
+PRIiMAX types/integer
+PRIiPTR types/integer
+PRIu8 types/integer
+PRIu16 types/integer
+PRIu32 types/integer
+PRIu64 types/integer
+PRIuLEAST8 types/integer
+PRIuLEAST16 types/integer
+PRIuLEAST32 types/integer
+PRIuLEAST64 types/integer
+PRIuFAST8 types/integer
+PRIuFAST16 types/integer
+PRIuFAST32 types/integer
+PRIuFAST64 types/integer
+PRIuMAX types/integer
+PRIuPTR types/integer
+PRIo8 types/integer
+PRIo16 types/integer
+PRIo32 types/integer
+PRIo64 types/integer
+PRIoLEAST8 types/integer
+PRIoLEAST16 types/integer
+PRIoLEAST32 types/integer
+PRIoLEAST64 types/integer
+PRIoFAST8 types/integer
+PRIoFAST16 types/integer
+PRIoFAST32 types/integer
+PRIoFAST64 types/integer
+PRIoMAX types/integer
+PRIoPTR types/integer
+PRIx8 types/integer
+PRIx16 types/integer
+PRIx32 types/integer
+PRIx64 types/integer
+PRIxLEAST8 types/integer
+PRIxLEAST16 types/integer
+PRIxLEAST32 types/integer
+PRIxLEAST64 types/integer
+PRIxFAST8 types/integer
+PRIxFAST16 types/integer
+PRIxFAST32 types/integer
+PRIxFAST64 types/integer
+PRIxMAX types/integer
+PRIxPTR types/integer
+PRIX8 types/integer
+PRIX16 types/integer
+PRIX32 types/integer
+PRIX64 types/integer
+PRIXLEAST8 types/integer
+PRIXLEAST16 types/integer
+PRIXLEAST32 types/integer
+PRIXLEAST64 types/integer
+PRIXFAST8 types/integer
+PRIXFAST16 types/integer
+PRIXFAST32 types/integer
+PRIXFAST64 types/integer
+PRIXMAX types/integer
+PRIXPTR types/integer
+SCNd8 types/integer
+SCNd16 types/integer
+SCNd32 types/integer
+SCNd64 types/integer
+SCNdLEAST8 types/integer
+SCNdLEAST16 types/integer
+SCNdLEAST32 types/integer
+SCNdLEAST64 types/integer
+SCNdFAST8 types/integer
+SCNdFAST16 types/integer
+SCNdFAST32 types/integer
+SCNdFAST64 types/integer
+SCNdMAX types/integer
+SCNdPTR types/integer
+SCNi8 types/integer
+SCNi16 types/integer
+SCNi32 types/integer
+SCNi64 types/integer
+SCNiLEAST8 types/integer
+SCNiLEAST16 types/integer
+SCNiLEAST32 types/integer
+SCNiLEAST64 types/integer
+SCNiFAST8 types/integer
+SCNiFAST16 types/integer
+SCNiFAST32 types/integer
+SCNiFAST64 types/integer
+SCNiMAX types/integer
+SCNiPTR types/integer
+SCNu8 types/integer
+SCNu16 types/integer
+SCNu32 types/integer
+SCNu64 types/integer
+SCNuLEAST8 types/integer
+SCNuLEAST16 types/integer
+SCNuLEAST32 types/integer
+SCNuLEAST64 types/integer
+SCNuFAST8 types/integer
+SCNuFAST16 types/integer
+SCNuFAST32 types/integer
+SCNuFAST64 types/integer
+SCNuMAX types/integer
+SCNuPTR types/integer
+SCNo8 types/integer
+SCNo16 types/integer
+SCNo32 types/integer
+SCNo64 types/integer
+SCNoLEAST8 types/integer
+SCNoLEAST16 types/integer
+SCNoLEAST32 types/integer
+SCNoLEAST64 types/integer
+SCNoFAST8 types/integer
+SCNoFAST16 types/integer
+SCNoFAST32 types/integer
+SCNoFAST64 types/integer
+SCNoMAX types/integer
+SCNoPTR types/integer
+SCNx8 types/integer
+SCNx16 types/integer
+SCNx32 types/integer
+SCNx64 types/integer
+SCNxLEAST8 types/integer
+SCNxLEAST16 types/integer
+SCNxLEAST32 types/integer
+SCNxLEAST64 types/integer
+SCNxFAST8 types/integer
+SCNxFAST16 types/integer
+SCNxFAST32 types/integer
+SCNxFAST64 types/integer
+SCNxMAX types/integer
+SCNxPTR types/integer
+std::numeric_limits types/numeric_limits is_specialized is_signed is_integer is_exact has_infinity has_quiet_NaN has_signaling_NaN has_denorm has_denorm_loss round_style is_iec559 is_bounded is_modulo digits digits10 max_digits10 radix min_exponent min_exponent10 max_exponent max_exponent10 traps tinyness_before min max lowest epsilon round_error infinity quiet_NaN signaling_NaN denorm_min
+std::float_round_style types/numeric_limits/float_round_style
+std::round_indeterminate types/numeric_limits/float_round_style
+std::round_toward_zero types/numeric_limits/float_round_style
+std::round_to_nearest types/numeric_limits/float_round_style
+std::round_toward_infinity types/numeric_limits/float_round_style
+std::round_toward_neg_infinity types/numeric_limits/float_round_style
+std::float_denorm_style types/numeric_limits/float_denorm_style
+std::denorm_indeterminate types/numeric_limits/float_denorm_style
+std::denorm_absent types/numeric_limits/float_denorm_style
+std::denorm_present types/numeric_limits/float_denorm_style
+PTRDIFF_MIN types/climits
+PTRDIFF_MAX types/climits
+SIZE_MAX types/climits
+SIG_ATOMIC_MIN types/climits
+SIG_ATOMIC_MAX types/climits
+WCHAR_MIN types/climits
+WCHAR_MAX types/climits
+WINT_MIN types/climits
+WINT_MAX types/climits
+CHAR_BIT types/climits
+MB_LEN_MAX types/climits
+CHAR_MIN types/climits
+CHAR_MAX types/climits
+SCHAR_MIN types/climits
+SHRT_MIN types/climits
+INT_MIN types/climits
+LONG_MIN types/climits
+LLONG_MIN types/climits
+SCHAR_MAX types/climits
+SHRT_MAX types/climits
+INT_MAX types/climits
+LONG_MAX types/climits
+LLONG_MAX types/climits
+UCHAR_MAX types/climits
+USHRT_MAX types/climits
+UINT_MAX types/climits
+ULONG_MAX types/climits
+ULLONG_MAX types/climits
+FLT_RADIX types/climits
+DECIMAL_DIG types/climits
+FLT_DECIMAL_DIG types/climits
+DBL_DECIMAL_DIG types/climits
+LDBL_DECIMAL_DIG types/climits
+FLT_MIN types/climits
+DBL_MIN types/climits
+LDBL_MIN types/climits
+FLT_TRUE_MIN types/climits
+DBL_TRUE_MIN types/climits
+LDBL_TRUE_MIN types/climits
+FLT_MAX types/climits
+DBL_MAX types/climits
+LDBL_MAX types/climits
+FLT_EPSILON types/climits
+DBL_EPSILON types/climits
+LDBL_EPSILON types/climits
+FLT_DIG types/climits
+DBL_DIG types/climits
+LDBL_DIG types/climits
+FLT_MANT_DIG types/climits
+DBL_MANT_DIG types/climits
+LDBL_MANT_DIG types/climits
+FLT_MIN_EXP types/climits
+DBL_MIN_EXP types/climits
+LDBL_MIN_EXP types/climits
+FLT_MIN_10_EXP types/climits
+DBL_MIN_10_EXP types/climits
+LDBL_MIN_10_EXP types/climits
+FLT_MAX_EXP types/climits
+DBL_MAX_EXP types/climits
+LDBL_MAX_EXP types/climits
+FLT_MAX_10_EXP types/climits
+DBL_MAX_10_EXP types/climits
+LDBL_MAX_10_EXP types/climits
+FLT_ROUNDS types/climits/FLT_ROUNDS
+FLT_EVAL_METHOD types/climits/FLT_EVAL_METHOD
+FLT_HAS_SUBNORM types/climits
+DBL_HAS_SUBNORM types/climits
+LDBL_HAS_SUBNORM types/climits
+std::type_info types/type_info operator===operator_cmp operator!==operator_cmp before hash_code name
+std::type_index types/type_index type_index operator===operator_cmp operator!==operator_cmp operator<==operator_cmp operator<=operator_cmp operator>==operator_cmp operator>=operator_cmp hash_code name
+std::bad_typeid types/bad_typeid <std::exception bad_typeid=.
+std::bad_cast types/bad_cast <std::exception bad_cast=.
+std::is_void types/is_void
+std::is_void_v types/is_void
+std::is_null_pointer types/is_null_pointer
+std::is_null_pointer_v types/is_null_pointer
+std::is_integral types/is_integral
+std::is_integral_v types/is_integral
+std::is_floating_point types/is_floating_point
+std::is_floating_point_v types/is_floating_point
+std::is_array types/is_array
+std::is_array_v types/is_array
+std::is_enum types/is_enum
+std::is_enum_v types/is_enum
+std::is_union types/is_union
+std::is_union_v types/is_union
+std::is_class types/is_class
+std::is_class_v types/is_class
+std::is_function types/is_function
+std::is_function_v types/is_function
+std::is_pointer types/is_pointer
+std::is_pointer_v types/is_pointer
+std::is_lvalue_reference types/is_lvalue_reference
+std::is_lvalue_reference_v types/is_lvalue_reference
+std::is_rvalue_reference types/is_rvalue_reference
+std::is_rvalue_reference_v types/is_rvalue_reference
+std::is_member_object_pointer types/is_member_object_pointer
+std::is_member_object_pointer_v types/is_member_object_pointer
+std::is_member_function_pointer types/is_member_function_pointer
+std::is_member_function_pointer_v types/is_member_function_pointer
+std::is_fundamental types/is_fundamental
+std::is_fundamental_v types/is_fundamental
+std::is_arithmetic types/is_arithmetic
+std::is_arithmetic_v types/is_arithmetic
+std::is_scalar types/is_scalar
+std::is_scalar_v types/is_scalar
+std::is_object types/is_object
+std::is_object_v types/is_object
+std::is_compound types/is_compound
+std::is_compound_v types/is_compound
+std::is_reference types/is_reference
+std::is_reference_v types/is_reference
+std::is_member_pointer types/is_member_pointer
+std::is_member_pointer_v types/is_member_pointer
+std::is_const types/is_const
+std::is_const_v types/is_const
+std::is_volatile types/is_volatile
+std::is_volatile_v types/is_volatile
+std::is_trivial types/is_trivial
+std::is_trivial_v types/is_trivial
+std::is_trivially_copyable types/is_trivially_copyable
+std::is_trivially_copyable_v types/is_trivially_copyable
+std::is_standard_layout types/is_standard_layout
+std::is_standard_layout_v types/is_standard_layout
+std::is_pod types/is_pod
+std::is_pod_v types/is_pod
+std::is_literal_type types/is_literal_type
+std::is_literal_type_v types/is_literal_type
+std::has_unique_object_representations types/has_unique_object_representations
+std::has_unique_object_representations_v types/has_unique_object_representations
+std::is_empty types/is_empty
+std::is_empty_v types/is_empty
+std::is_polymorphic types/is_polymorphic
+std::is_polymorphic_v types/is_polymorphic
+std::is_abstract types/is_abstract
+std::is_abstract_v types/is_abstract
+std::is_final types/is_final
+std::is_final_v types/is_final
+std::is_aggregate types/is_aggregate
+std::is_aggregate_v types/is_aggregate
+std::is_signed types/is_signed
+std::is_signed_v types/is_signed
+std::is_unsigned types/is_unsigned
+std::is_unsigned_v types/is_unsigned
+std::is_bounded_array types/is_bounded_array
+std::is_bounded_array_v types/is_bounded_array
+std::is_unbounded_array types/is_unbounded_array
+std::is_unbounded_array_v types/is_unbounded_array
+std::is_constructible types/is_constructible
+std::is_constructible_v types/is_constructible
+std::is_trivially_constructible types/is_constructible
+std::is_trivially_constructible_v types/is_constructible
+std::is_nothrow_constructible types/is_constructible
+std::is_nothrow_constructible_v types/is_constructible
+std::is_default_constructible types/is_default_constructible
+std::is_default_constructible_v types/is_default_constructible
+std::is_trivially_default_constructible types/is_default_constructible
+std::is_trivially_default_constructible_v types/is_default_constructible
+std::is_nothrow_default_constructible types/is_default_constructible
+std::is_nothrow_default_constructible_v types/is_default_constructible
+std::is_copy_constructible types/is_copy_constructible
+std::is_copy_constructible_v types/is_copy_constructible
+std::is_trivially_copy_constructible types/is_copy_constructible
+std::is_trivially_copy_constructible_v types/is_copy_constructible
+std::is_nothrow_copy_constructible types/is_copy_constructible
+std::is_nothrow_copy_constructible_v types/is_copy_constructible
+std::is_move_constructible types/is_move_constructible
+std::is_move_constructible_v types/is_move_constructible
+std::is_trivially_move_constructible types/is_move_constructible
+std::is_trivially_move_constructible_v types/is_move_constructible
+std::is_nothrow_move_constructible types/is_move_constructible
+std::is_nothrow_move_constructible_v types/is_move_constructible
+std::is_assignable types/is_assignable
+std::is_assignable_v types/is_assignable
+std::is_trivially_assignable types/is_assignable
+std::is_trivially_assignable_v types/is_assignable
+std::is_nothrow_assignable types/is_assignable
+std::is_nothrow_assignable_v types/is_assignable
+std::is_copy_assignable types/is_copy_assignable
+std::is_copy_assignable_v types/is_copy_assignable
+std::is_trivially_copy_assignable types/is_copy_assignable
+std::is_trivially_copy_assignable_v types/is_copy_assignable
+std::is_nothrow_copy_assignable types/is_copy_assignable
+std::is_nothrow_copy_assignable_v types/is_copy_assignable
+std::is_move_assignable types/is_move_assignable
+std::is_move_assignable_v types/is_move_assignable
+std::is_trivially_move_assignable types/is_move_assignable
+std::is_trivially_move_assignable_v types/is_move_assignable
+std::is_nothrow_move_assignable types/is_move_assignable
+std::is_nothrow_move_assignable_v types/is_move_assignable
+std::is_destructible types/is_destructible
+std::is_destructible_v types/is_destructible
+std::is_trivially_destructible types/is_destructible
+std::is_trivially_destructible_v types/is_destructible
+std::is_nothrow_destructible types/is_destructible
+std::is_nothrow_destructible_v types/is_destructible
+std::is_swappable types/is_swappable
+std::is_swappable_v types/is_swappable
+std::is_swappable_with types/is_swappable
+std::is_swappable_with_v types/is_swappable
+std::is_nothrow_swappable types/is_swappable
+std::is_nothrow_swappable_v types/is_swappable
+std::is_nothrow_swappable_with types/is_swappable
+std::is_nothrow_swappable_with_v types/is_swappable
+std::has_virtual_destructor types/has_virtual_destructor
+std::has_virtual_destructor_v types/has_virtual_destructor
+std::alignment_of types/alignment_of
+std::alignment_of_v types/alignment_of
+std::rank types/rank
+std::rank_v types/rank
+std::extent types/extent
+std::extent_v types/extent
+std::is_same types/is_same
+std::is_same_v types/is_same
+std::is_base_of types/is_base_of
+std::is_base_of_v types/is_base_of
+std::is_convertible types/is_convertible
+std::is_convertible_v types/is_convertible
+std::is_nothrow_convertible types/is_convertible
+std::is_nothrow_convertible_v types/is_convertible
+std::is_invocable types/is_invocable
+std::is_invocable_v types/is_invocable
+std::is_invocable_r types/is_invocable
+std::is_invocable_r_v types/is_invocable
+std::is_nothrow_invocable types/is_invocable
+std::is_nothrow_invocable_v types/is_invocable
+std::is_nothrow_invocable_r types/is_invocable
+std::is_nothrow_invocable_r_v types/is_invocable
+std::remove_cv types/remove_cv
+std::remove_const types/remove_cv
+std::remove_volatile types/remove_cv
+std::remove_cv_t = std::remove_cv
+std::remove_const_t = std::remove_const
+std::remove_volatile_t = std::remove_volatile
+std::add_cv types/add_cv
+std::add_const types/add_cv
+std::add_volatile types/add_cv
+std::add_cv_t = std::add_cv
+std::add_const_t = std::add_const
+std::add_volatile_t = std::add_volatile
+std::remove_reference types/remove_reference
+std::remove_reference_t = std::remove_reference
+std::add_lvalue_reference types/add_reference
+std::add_lvalue_reference_t = std::add_lvalue_reference
+std::add_rvalue_reference types/add_reference
+std::add_rvalue_reference_t = std::add_rvalue_reference
+std::remove_pointer types/remove_pointer
+std::remove_pointer_t = std::remove_pointer
+std::add_pointer types/add_pointer
+std::add_pointer_t = std::add_pointer
+std::make_signed types/make_signed
+std::make_signed_t = std::make_signed
+std::make_unsigned types/make_unsigned
+std::make_unsigned_t = std::make_unsigned
+std::remove_extent types/remove_extent
+std::remove_extent_t = std::remove_extent
+std::remove_all_extents types/remove_all_extents
+std::remove_all_extents_t = std::remove_all_extents
+std::aligned_storage types/aligned_storage
+std::aligned_storage_t = std::aligned_storage
+std::aligned_union types/aligned_union
+std::aligned_union_t = std::aligned_union
+std::decay types/decay
+std::decay_t = std::decay
+std::remove_cvref types/remove_cvref
+std::remove_cvref_t = std::remove_cvref
+std::enable_if types/enable_if
+std::enable_if_t = std::enable_if
+std::conditional types/conditional
+std::conditional_t = std::conditional
+std::common_type types/common_type
+std::common_type_t = std::common_type
+std::common_reference types/common_reference
+std::common_reference_t = std::common_reference
+std::basic_common_reference types/common_reference
+std::underlying_type types/underlying_type
+std::underlying_type_t = std::underlying_type
+std::result_of types/result_of
+std::result_of_t = std::result_of
+std::invoke_result types/result_of
+std::invoke_result_t = std::invoke_result
+std::void_t types/void_t
+std::type_identity types/type_identity
+std::type_identity_t = std::type_identity
+std::conjunction types/conjunction
+std::conjunction_v types/conjunction
+std::disjunction types/disjunction
+std::disjunction_v types/disjunction
+std::negation types/negation
+std::negation_v types/negation
+std::integral_constant types/integral_constant
+std::bool_constant = std::integral_constant
+std::true_type = std::integral_constant
+std::false_type = std::integral_constant
+std::endian types/endian little=. big=. native=.
+std::is_constant_evaluated types/is_constant_evaluated
+std::iterator_traits iterator/iterator_traits
+std::input_iterator_tag iterator/iterator_tags
+std::output_iterator_tag iterator/iterator_tags
+std::forward_iterator_tag iterator/iterator_tags
+std::bidirectional_iterator_tag iterator/iterator_tags
+std::random_access_iterator_tag iterator/iterator_tags
+std::iterator iterator/iterator
+std::incrementable_traits iterator/incrementable_traits
+std::readable_traits iterator/readable_traits
+std::iter_value_t iterator/iter_t
+std::iter_reference_t iterator/iter_t
+std::iter_difference_t iterator/iter_t
+std::iter_rvalue_reference_t iterator/iter_t
+std::iter_common_reference_t iterator/iter_t
+std::reverse_iterator iterator/reverse_iterator reverse_iterator operator= base operator* operator->=operator* operator[]=operator_at operator++=operator_arith operator++(int)=operator_arith operator+==operator_arith operator+=operator_arith operator--=operator_arith operator--(int)=operator_arith operator-==operator_arith operator-=operator_arith
+std::move_iterator iterator/move_iterator move_iterator operator= base operator* operator->=operator* operator[]=operator_at operator++=operator_arith operator++(int)=operator_arith operator+==operator_arith operator+=operator_arith operator--=operator_arith operator--(int)=operator_arith operator-==operator_arith operator-=operator_arith
+std::back_insert_iterator iterator/back_insert_iterator back_insert_iterator operator= operator* operator++ operator++(int)=operator++ container=.
+std::front_insert_iterator iterator/front_insert_iterator front_insert_iterator operator= operator* operator++ operator++(int)=operator++ container=.
+std::insert_iterator iterator/insert_iterator insert_iterator operator= operator* operator++ operator++(int)=operator++ container=. iter=.
+std::make_reverse_iterator iterator/make_reverse_iterator
+std::make_move_iterator iterator/make_move_iterator
+std::back_inserter iterator/back_inserter
+std::front_inserter iterator/front_inserter
+std::inserter iterator/inserter
+std::istream_iterator iterator/istream_iterator istream_iterator operator* operator->=operator* operator++=operator_arith operator++(int)=operator_arith
+std::istreambuf_iterator iterator/istreambuf_iterator istreambuf_iterator operator* operator->=operator* operator++=operator_arith operator++(int)=operator_arith equal
+std::ostream_iterator iterator/ostream_iterator ostream_iterator operator= operator* operator++=operator_arith operator++(int)=operator_arith
+std::ostreambuf_iterator iterator/ostreambuf_iterator ostreambuf_iterator operator= operator* operator++=operator_arith operator++(int)=operator_arith failed
+std::advance iterator/advance
+std::distance iterator/distance
+std::next iterator/next
+std::prev iterator/prev
+std::begin iterator/begin
+std::cbegin iterator/begin
+std::rbegin iterator/rbegin
+std::crbegin iterator/rbegin
+std::end iterator/end
+std::cend iterator/end
+std::rend iterator/rend
+std::crend iterator/rend
+std::size iterator/size
+std::ssize iterator/size
+std::empty iterator/empty
+std::data iterator/data
+std::ranges::begin ranges/begin
+std::ranges::cbegin ranges/begin
+operator_new memory/new/operator_new
+operator_new[] memory/new/operator_new
+operator_delete memory/new/operator_delete
+operator_delete[] memory/new/operator_delete
+std::get_new_handler memory/new/get_new_handler
+std::set_new_handler memory/new/set_new_handler
+std::bad_alloc memory/new/bad_alloc <std::exception bad_alloc=. operator==. what=.
+std::bad_array_new_length memory/new/bad_array_new_length <std::bad_alloc bad_array_new_length=.
+std::nothrow_t memory/new/nothrow_t
+std::align_val_t memory/new/align_val_t
+std::new_handler memory/new/new_handler
+std::nothrow memory/new/nothrow
+std::allocator memory/allocator allocator address allocate deallocate max_size construct destroy
+std::allocator_traits memory/allocator_traits rebind_alloc=. rebind_traits=. allocate deallocate max_size construct destroy select_on_container_copy_construction
+std::allocator_arg_t memory/allocator_arg_t
+std::allocator_arg memory/allocator_arg
+std::uses_allocator memory/uses_allocator
+std::uses_allocator_v memory/uses_allocator
+std::uses_allocator_construction_args memory/uses_allocator_construction_args
+std::make_obj_using_allocator memory/make_obj_using_allocator
+std::uninitialized_construct_using_allocator memory/uninitialized_construct_using_allocator
+std::scoped_allocator_adaptor memory/scoped_allocator_adaptor scoped_allocator_adaptor operator= inner_allocator outer_allocator allocate deallocate max_size construct destroy select_on_container_copy_construction
+std::pmr::polymorphic_allocator memory/polymorphic_allocator polymorphic_allocator allocate deallocate construct destroy select_on_container_copy_construction resource
+std::pmr::memory_resource memory/memory_resource memory_resource allocate deallocate is_equal do_allocate do_deallocate do_is_equal
+std::pmr::pool_options memory/pool_options max_blocks_per_chunk=. largest_required_pool_block=.
+std::pmr::synchronized_pool_resource memory/synchronized_pool_resource <std::pmr::memory_resource synchronized_pool_resource release upstream_resource options do_allocate do_deallocate do_is_equal
+std::pmr::unsynchronized_pool_resource memory/unsynchronized_pool_resource <std::pmr::memory_resource unsynchronized_pool_resource release upstream_resource options do_allocate do_deallocate do_is_equal
+std::pmr::monotonic_buffer_resource memory/monotonic_buffer_resource <std::pmr::memory_resource monotonic_buffer_resource release upstream_resource do_allocate do_deallocate do_is_equal
+std::pmr::new_delete_resource memory/new_delete_resource
+std::pmr::null_memory_resource memory/null_memory_resource
+std::pmr::get_default_resource memory/get_default_resource
+std::pmr::set_default_resource memory/set_default_resource
+std::uninitialized_copy memory/uninitialized_copy
+std::uninitialized_copy_n memory/uninitialized_copy_n
+std::uninitialized_fill memory/uninitialized_fill
+std::uninitialized_fill_n memory/uninitialized_fill_n
+std::uninitialized_move memory/uninitialized_move
+std::uninitialized_move_n memory/uninitialized_move_n
+std::uninitialized_default_construct memory/uninitialized_default_construct
+std::uninitialized_default_construct_n memory/uninitialized_default_construct_n
+std::uninitialized_value_construct memory/uninitialized_value_construct
+std::uninitialized_value_construct_n memory/uninitialized_value_construct_n
+std::destroy memory/destroy
+std::destroy_at memory/destroy_at
+std::destroy_n memory/destroy_n
+std::construct_at memory/construct_at
+std::ranges::uninitialized_copy memory/ranges/uninitialized_copy
+std::ranges::uninitialized_copy_n memory/ranges/uninitialized_copy_n
+std::ranges::uninitialized_fill memory/ranges/uninitialized_fill
+std::ranges::uninitialized_fill_n memory/ranges/uninitialized_fill_n
+std::ranges::uninitialized_move memory/ranges/uninitialized_move
+std::ranges::uninitialized_move_n memory/ranges/uninitialized_move_n
+std::ranges::uninitialized_default_construct memory/ranges/uninitialized_default_construct
+std::ranges::uninitialized_default_construct_n memory/ranges/uninitialized_default_construct_n
+std::ranges::uninitialized_value_construct memory/ranges/uninitialized_value_construct
+std::ranges::uninitialized_value_construct_n memory/ranges/uninitialized_value_construct_n
+std::ranges::destroy memory/ranges/destroy
+std::ranges::destroy_at memory/ranges/destroy_at
+std::ranges::destroy_n memory/ranges/destroy_n
+std::ranges::construct_at memory/ranges/construct_at
+std::raw_storage_iterator memory/raw_storage_iterator raw_storage_iterator operator* operator= operator++=operator_arith
+std::get_temporary_buffer memory/get_temporary_buffer
+std::return_temporary_buffer memory/return_temporary_buffer
+std::unique_ptr memory/unique_ptr unique_ptr operator= release reset swap get get_deleter operator* operator->=operator* operator[]=operator_at operator_bool=operator_bool
+std::shared_ptr memory/shared_ptr weak_type=. shared_ptr operator= reset swap get operator* operator->=operator* operator[]=operator_at unique use_count operator_bool=operator_bool owner_before
+std::make_unique memory/unique_ptr/make_unique
+std::make_unique_for_overwrite memory/unique_ptr/make_unique
+std::make_shared memory/shared_ptr/make_shared
+std::make_shared_for_overwrite memory/shared_ptr/make_shared
+std::allocate_shared memory/shared_ptr/allocate_shared
+std::allocate_shared_for_overwrite memory/shared_ptr/allocate_shared
+std::static_pointer_cast memory/shared_ptr/pointer_cast
+std::dynamic_pointer_cast memory/shared_ptr/pointer_cast
+std::const_pointer_cast memory/shared_ptr/pointer_cast
+std::reinterpret_pointer_cast memory/shared_ptr/pointer_cast
+std::weak_ptr memory/weak_ptr weak_ptr operator= reset swap use_count expired lock owner_before
+std::auto_ptr memory/auto_ptr auto_ptr operator= reset release get operator* operator->=operator* operator_auto_ptr<Y>=operator_auto_ptr
+std::owner_less memory/owner_less operator()=.
+std::enable_shared_from_this memory/enable_shared_from_this enable_shared_from_this operator= shared_from_this weak_from_this
+std::bad_weak_ptr memory/bad_weak_ptr <std::exception bad_weak_ptr=.
+std::default_delete memory/default_delete default_delete=. operator()=.
+std::declare_reachable memory/gc/declare_reachable
+std::undeclare_reachable memory/gc/undeclare_reachable
+std::declare_no_pointers memory/gc/declare_no_pointers
+std::undeclare_no_pointers memory/gc/undeclare_no_pointers
+std::pointer_safety memory/gc/pointer_safety relaxed=. preferred=. strict=.
+std::get_pointer_safety memory/gc/get_pointer_safety
+std::pointer_traits memory/pointer_traits rebind=. pointer_to to_address
+std::to_address memory/to_address
+std::addressof memory/addressof
+std::align memory/align
+std::assume_aligned memory/assume_aligned
+std::malloc memory/c/malloc
+std::aligned_alloc memory/c/aligned_alloc
+std::calloc memory/c/calloc
+std::realloc memory/c/realloc
+std::free memory/c/free
+std::exception error/exception exception operator= what
+std::logic_error error/logic_error <std::exception logic_error=.
+std::domain_error error/domain_error <std::exception domain_error=.
+std::length_error error/length_error <std::exception length_error=.
+std::out_of_range error/out_of_range <std::exception out_of_range=.
+std::invalid_argument error/invalid_argument <std::exception invalid_argument=.
+std::runtime_error error/runtime_error <std::exception runtime_error=.
+std::range_error error/range_error <std::exception range_error=.
+std::overflow_error error/overflow_error <std::exception overflow_error=.
+std::underflow_error error/underflow_error <std::exception underflow_error=.
+assert error/assert
+std::uncaught_exception error/uncaught_exception
+std::uncaught_exceptions error/uncaught_exception
+std::exception_ptr error/exception_ptr
+std::make_exception_ptr error/make_exception_ptr
+std::current_exception error/current_exception
+std::rethrow_exception error/rethrow_exception
+std::nested_exception error/nested_exception nested_exception operator= rethrow_nested nested_ptr
+std::throw_with_nested error/throw_with_nested
+std::rethrow_if_nested error/rethrow_if_nested
+std::terminate error/terminate
+std::terminate_handler error/terminate_handler
+std::get_terminate error/get_terminate
+std::set_terminate error/set_terminate
+std::unexpected error/unexpected
+std::bad_exception error/bad_exception
+std::unexpected_handler error/unexpected_handler
+std::get_unexpected error/get_unexpected
+std::set_unexpected error/set_unexpected
+errno error/errno
+E2BIG error/errno_macros
+EACCESS error/errno_macros
+EADDRINUSE error/errno_macros
+EADDRNOTAVAIL error/errno_macros
+EAFNOSUPPORT error/errno_macros
+EAGAIN error/errno_macros
+EALREADY error/errno_macros
+EBADF error/errno_macros
+EBADMSG error/errno_macros
+EBUSY error/errno_macros
+ECANCELED error/errno_macros
+ECHILD error/errno_macros
+ECONNABORTED error/errno_macros
+ECONNREFUSED error/errno_macros
+ECONNRESET error/errno_macros
+EDEADLK error/errno_macros
+EDESTADDRREQ error/errno_macros
+EDOM error/errno_macros
+EEXIST error/errno_macros
+EFAULT error/errno_macros
+EFBIG error/errno_macros
+EHOSTUNREACH error/errno_macros
+EIDRM error/errno_macros
+EILSEQ error/errno_macros
+EINPROGRESS error/errno_macros
+EINTR error/errno_macros
+EINVAL error/errno_macros
+EIO error/errno_macros
+EISCONN error/errno_macros
+EISDIR error/errno_macros
+ELOOP error/errno_macros
+EMFILE error/errno_macros
+EMLINK error/errno_macros
+EMSGSIZE error/errno_macros
+ENAMETOOLONG error/errno_macros
+ENETDOWN error/errno_macros
+ENETRESET error/errno_macros
+ENETUNREACH error/errno_macros
+ENFILE error/errno_macros
+ENOBUFS error/errno_macros
+ENODATA error/errno_macros
+ENODEV error/errno_macros
+ENOENT error/errno_macros
+ENOEXEC error/errno_macros
+ENOLCK error/errno_macros
+ENOLINK error/errno_macros
+ENOMEM error/errno_macros
+ENOMSG error/errno_macros
+ENOPROTOOPT error/errno_macros
+ENOSPC error/errno_macros
+ENOSR error/errno_macros
+ENOSTR error/errno_macros
+ENOSYS error/errno_macros
+ENOTCONN error/errno_macros
+ENOTDIR error/errno_macros
+ENOTEMPTY error/errno_macros
+ENOTRECOVERABLE error/errno_macros
+ENOTSOCK error/errno_macros
+ENOTSUP error/errno_macros
+ENOTTY error/errno_macros
+ENXIO error/errno_macros
+EOPNOTSUPP error/errno_macros
+EOVERFLOW error/errno_macros
+EOWNERDEAD error/errno_macros
+EPERM error/errno_macros
+EPIPE error/errno_macros
+EPROTO error/errno_macros
+EPROTONOSUPPORT error/errno_macros
+EPROTOTYPE error/errno_macros
+ERANGE error/errno_macros
+EROFS error/errno_macros
+ESPIPE error/errno_macros
+ESRCH error/errno_macros
+ETIME error/errno_macros
+ETIMEDOUT error/errno_macros
+ETXTBSY error/errno_macros
+EWOULDBLOCK error/errno_macros
+EXDEV error/errno_macros
+std::error_category error/error_category error_category name default_error_condition equivalent message operator===operator_cmp operator!==operator_cmp operator<=operator_cmp
+std::generic_category error/generic_category
+std::system_category error/system_category
+std::error_condition error/error_condition error_condition operator= assign clear value category message operator_bool=operator_bool
+std::is_error_condition_enum error/error_condition/is_error_condition_enum
+std::is_error_condition_enum_v error/error_condition/is_error_condition_enum
+std::error_code error/error_code error_code operator= assign clear value category default_error_condition message operator_bool=operator_bool
+std::is_error_code_enum error/error_code/is_error_code_enum
+std::is_error_code_enum_v error/error_code/is_error_code_enum
+std::errc error/errc address_family_not_supported=. address_in_use=. address_not_available=. already_connected=. argument_list_too_long=. argument_out_of_domain=. bad_address=. bad_file_descriptor=. bad_message=. broken_pipe=. connection_aborted=. connection_already_in_progress=. connection_refused=. connection_reset=. cross_device_link=. destination_address_required=. device_or_resource_busy=. directory_not_empty=. executable_format_error=. file_exists=. file_too_large=. filename_too_long=. function_not_supported=. host_unreachable=. identifier_removed=. illegal_byte_sequence=. inappropriate_io_control_operation=. interrupted=. invalid_argument=. invalid_seek=. io_error=. is_a_directory=. message_size=. network_down=. network_reset=. network_unreachable=. no_buffer_space=. no_child_process=. no_link=. no_lock_available=. no_message_available=. no_message=. no_protocol_option=. no_space_on_device=. no_stream_resources=. no_such_device_or_address=. no_such_device=. no_such_file_or_directory=. no_such_process=. not_a_directory=. not_a_socket=. not_a_stream=. not_connected=. not_enough_memory=. not_supported=. operation_canceled=. operation_in_progress=. operation_not_permitted=. operation_not_supported=. operation_would_block=. owner_dead=. permission_denied=. protocol_error=. protocol_not_supported=. read_only_file_system=. resource_deadlock_would_occur=. resource_unavailable_try_again=. result_out_of_range=. state_not_recoverable=. stream_timeout=. text_file_busy=. timed_out=. too_many_files_open_in_system=. too_many_files_open=. too_many_links=. too_many_symbolic_link_levels=. value_too_large=. wrong_protocol_type=.
+std::system_error error/system_error <std::runtime_error system_error code what
+std::source_location utility/source_location source_location current line column file_name function_name
+std::initializer_list utility/initializer_list initializer_list size begin end
+std::coroutine_traits coroutine/coroutine_traits promise_type=.
+std::coroutine_handle coroutine/coroutine_handle coroutine_handle operator= from_promise operator_coroutine_handle<>=operator_coroutine_handle_void done operator_bool=operator_bool operator()=resume resume destroy promise address from_address
+std::noop_coroutine_promise coroutine/noop_coroutine_promise
+std::noop_coroutine_handle coroutine/coroutine_handle
+std::noop_coroutine coroutine/noop_coroutine
+std::suspend_never coroutine/suspend_never await_ready=. await_suspend=. await_resume=.
+std::suspend_always coroutine/suspend_always await_ready=. await_suspend=. await_resume=.
+va_start utility/variadic/va_start
+va_copy utility/variadic/va_copy
+va_arg utility/variadic/va_arg
+va_end utility/variadic/va_end
+va_list utility/variadic/va_list
+std::abort utility/program/abort
+std::exit utility/program/exit
+std::quick_exit utility/program/quick_exit
+std::_Exit utility/program/_Exit
+std::atexit utility/program/atexit
+std::at_quick_exit utility/program/at_quick_exit
+EXIT_SUCCESS utility/program/EXIT_status
+EXIT_FAILURE utility/program/EXIT_status
+std::system utility/program/system
+std::getenv utility/program/getenv
+std::signal utility/program/signal
+std::raise utility/program/raise
+std::sig_atomic_t utility/program/sig_atomic_t
+SIG_DFL utility/program/SIG_strategies
+SIG_IGN utility/program/SIG_strategies
+SIG_ERR utility/program/SIG_ERR
+SIGABRT utility/program/SIG_types
+SIGFPE utility/program/SIG_types
+SIGILL utility/program/SIG_types
+SIGINT utility/program/SIG_types
+SIGSEGV utility/program/SIG_types
+SIGTERM utility/program/SIG_types
+std::longjmp utility/program/longjmp
+setjmp utility/program/setjmp
+std::jmp_buf utility/program/jmp_buf
+std::chrono::time_point chrono/time_point time_point time_since_epoch min max operator+==operator_arith operator-==operator_arith operator++=operator_inc_dec operator--=operator_inc_dec
+std::chrono::time_point_cast chrono/time_point/time_point_cast
+std::chrono::duration chrono/duration duration operator= count zero min max operator+=operator_arith operator-=operator_arith operator++=operator_arith2 operator++(int)=operator_arith2 operator--=operator_arith2 operator--(int)=operator_arith2 operator+==operator_arith3 operator-==operator_arith3 operator*==operator_arith3 operator/==operator_arith3 operator%==operator_arith3
+std::chrono::nanoseconds = std::chrono::duration
+std::chrono::microseconds = std::chrono::duration
+std::chrono::milliseconds = std::chrono::duration
+std::chrono::seconds = std::chrono::duration
+std::chrono::minutes = std::chrono::duration
+std::chrono::hours = std::chrono::duration
+std::chrono::days = std::chrono::duration
+std::chrono::weeks = std::chrono::duration
+std::chrono::months = std::chrono::duration
+std::chrono::years = std::chrono::duration
+std::chrono::duration_cast chrono/duration/duration_cast
+std::chrono::treat_as_floating_point chrono/treat_as_floating_point
+std::chrono::treat_as_floating_point_v chrono/treat_as_floating_point
+std::chrono::duration_values chrono/duration_values zero min max
+std::literals::chrono_literals::operator""h chrono/operator""h
+std::literals::chrono_literals::operator""min chrono/operator""min
+std::literals::chrono_literals::operator""s chrono/operator""s
+std::literals::chrono_literals::operator""ms chrono/operator""ms
+std::literals::chrono_literals::operator""us chrono/operator""us
+std::literals::chrono_literals::operator""ns chrono/operator""ns
+std::chrono::system_clock chrono/system_clock is_steady=. now to_time_t from_time_t
+std::chrono::sys_time chrono/system_clock
+std::chrono::sys_seconds = std::chrono::sys_time
+std::chrono::sys_days = std::chrono::sys_time
+std::chrono::steady_clock chrono/steady_clock is_steady=. now
+std::chrono::high_resolution_clock chrono/high_resolution_clock is_steady=. now
+std::chrono::utc_clock chrono/utc_clock is_steady=. now to_sys from_sys
+std::chrono::utc_time chrono/utc_clock
+std::chrono::utc_seconds = std::chrono::utc_time
+std::chrono::tai_clock chrono/tai_clock is_steady=. now to_utc from_utc
+std::chrono::tai_time chrono/tai_clock
+std::chrono::tai_seconds = std::chrono::tai_time
+std::chrono::gps_clock chrono/gps_clock is_steady=. now to_utc from_utc
+std::chrono::gps_time chrono/gps_clock
+std::chrono::gps_seconds = std::chrono::gps_time
+std::chrono::file_clock chrono/file_clock is_steady=. now to_utc=to_from_utc from_utc=to_from_utc to_sys=to_from_sys from_sys=to_from_sys
+std::chrono::file_time chrono/file_clock
+std::chrono::local_t chrono/local_t
+std::chrono::local_time chrono/local_t
+std::chrono::local_seconds = std::chrono::local_time
+std::chrono::local_days = std::chrono::local_time
+std::chrono::is_clock chrono/is_clock
+std::chrono::is_clock_v chrono/is_clock
+std::chrono::clock_time_conversion chrono/clock_time_conversion
+std::chrono::clock_cast chrono/clock_cast
+std::chrono::hh_mm_ss chrono/hh_mm_ss fractional_width=. precision=. hh_mm_ss is_negative=accessors hours=accessors minutes=accessors seconds=accessors subseconds=accessors operator_precision=duration to_duration=duration
+std::chrono::is_am chrono/hour_fun
+std::chrono::is_pm chrono/hour_fun
+std::chrono::make12 chrono/hour_fun
+std::chrono::make24 chrono/hour_fun
+std::chrono::last_spec chrono/last_spec
+std::chrono::last chrono/last_spec
+std::chrono::day chrono/day day operator++=operator_inc_dec operator++(int)=operator_inc_dec operator--=operator_inc_dec operator--(int)=operator_inc_dec operator+==operator_arith operator-==operator_arith operator_unsigned=operator_unsigned ok
+std::literals::chrono_literals::operator""d chrono/operator""d
+std::chrono::month chrono/month month operator++=operator_inc_dec operator++(int)=operator_inc_dec operator--=operator_inc_dec operator--(int)=operator_inc_dec operator+==operator_arith operator-==operator_arith operator_unsigned=operator_unsigned ok
+std::chrono::January chrono/month
+std::chrono::February chrono/month
+std::chrono::March chrono/month
+std::chrono::April chrono/month
+std::chrono::May chrono/month
+std::chrono::June chrono/month
+std::chrono::July chrono/month
+std::chrono::August chrono/month
+std::chrono::September chrono/month
+std::chrono::October chrono/month
+std::chrono::November chrono/month
+std::chrono::December chrono/month
+std::chrono::year chrono/year year operator++=operator_inc_dec operator++(int)=operator_inc_dec operator--=operator_inc_dec operator--(int)=operator_inc_dec operator+==operator_arith operator-==operator_arith operator+=operator_sign operator-=operator_sign is_leap operator_int=operator_int ok min max
+std::literals::chrono_literals::operator""y chrono/operator""y
+std::chrono::weekday chrono/weekday weekday operator++=operator_inc_dec operator++(int)=operator_inc_dec operator--=operator_inc_dec operator--(int)=operator_inc_dec operator+==operator_arith operator-==operator_arith c_encoding=encoding iso_encoding=encoding ok operator[]=operator_at
+std::chrono::Sunday chrono/weekday
+std::chrono::Monday chrono/weekday
+std::chrono::Tuesday chrono/weekday
+std::chrono::Wednesday chrono/weekday
+std::chrono::Thursday chrono/weekday
+std::chrono::Friday chrono/weekday
+std::chrono::Saturday chrono/weekday
+std::chrono::weekday_indexed chrono/weekday_indexed weekday_indexed weekday index ok
+std::chrono::weekday_last chrono/weekday_last weekday_last weekday ok
+std::chrono::month_day chrono/month_day month_day month=accessors day=accessors ok
+std::chrono::month_day_last chrono/month_day_last month_day_last month ok
+std::chrono::month_weekday chrono/month_weekday month_weekday month=accessors weekday_indexed=accessors ok
+std::chrono::month_weekday_last chrono/month_weekday_last month_weekday_last month=accessors weekday_last=accessors ok
+std::chrono::year_month chrono/year_month year_month operator+==operator_arith operator-==operator_arith year=accessors month=accessors ok
+std::chrono::year_month_day chrono/year_month_day year_month_day operator+==operator_arith operator-==operator_arith year=accessors month=accessors day=accessors operator_sys_days=operator_days operator_local_days=operator_days ok
+std::chrono::year_month_day_last chrono/year_month_day_last year_month_day_last operator+==operator_arith operator-==operator_arith year=accessors month=accessors day=accessors month_day_last=accessors operator_sys_days=operator_days operator_local_days=operator_days ok
+std::chrono::year_month_weekday chrono/year_month_weekday year_month_weekday operator+==operator_arith operator-==operator_arith year=accessors month=accessors weekday=accessors index=accessors weekday_indexed=accessors operator_sys_days=operator_days operator_local_days=operator_days ok
+std::chrono::year_month_weekday_last chrono/year_month_weekday_last year_month_weekday_last operator+==operator_arith operator-==operator_arith year=accessors month=accessors weekday=accessors weekday_last=accessors operator_sys_days=operator_days operator_local_days=operator_days ok
+std::chrono::operator/ chrono/operator_slash
+std::chrono::tzdb chrono/tzdb locate_zone current_zone
+std::chrono::tzdb_list chrono/tzdb_list front erase_after begin cbegin=begin end cend=end
+std::chrono::get_tzdb_list chrono/tzdb_functions
+std::chrono::get_tzdb chrono/tzdb_functions
+std::chrono::remote_version chrono/tzdb_functions
+std::chrono::reload_tzdb chrono/tzdb_functions
+std::chrono::locate_zone chrono/locate_zone
+std::chrono::current_zone chrono/current_zone
+std::chrono::time_zone chrono/time_zone name get_info to_sys to_local
+std::chrono::sys_info chrono/sys_info
+std::chrono::local_info chrono/local_info
+std::chrono::choose chrono/choose
+std::chrono::zoned_traits chrono/zoned_traits
+std::chrono::zoned_time chrono/zoned_time zoned_time operator= get_time_zone operator_local_time=get_local_time get_local_time operator_sys_time=get_sys_time get_sys_time get_info
+std::chrono::leap_second chrono/leap_second date
+std::chrono::leap_second_info chrono/utc_clock/leap_second_info
+std::chrono::get_leap_second_info chrono/utc_clock/get_leap_second_info
+std::chrono::time_zone_link chrono/time_zone_link name=accessors target=accessors
+std::chrono::nonexistent_local_time chrono/nonexistent_local_time <std::runtime_error nonexistent_local_time=. operator==. what=.
+std::chrono::ambiguous_local_time chrono/ambiguous_local_time <std::runtime_error ambiguous_local_time=. operator==. what=.
+std::chrono::parse chrono/parse
+std::difftime chrono/c/difftime
+std::time chrono/c/time
+std::clock chrono/c/clock
+std::timespec_get chrono/c/timespec_get
+TIME_UTC chrono/c/timespec_get
+std::asctime chrono/c/asctime
+std::ctime chrono/c/ctime
+std::strftime chrono/c/strftime
+std::wcsftime chrono/c/wcsftime
+std::gmtime chrono/c/gmtime
+std::localtime chrono/c/localtime
+std::mktime chrono/c/mktime
+CLOCKS_PER_SEC chrono/c/CLOCKS_PER_SEC
+std::tm chrono/c/tm
+std::time_t chrono/c/time_t
+std::clock_t chrono/c/clock_t
+std::timespec chrono/c/timespec
+std::bitset utility/bitset bitset reference operator===operator_cmp operator!==operator_cmp operator[]=operator_at test all=all_any_none any=all_any_none none=all_any_none count size operator&==operator_logic operator|==operator_logic operator^==operator_logic operator~=operator_logic operator<<==operator_ltltgtgt operator>>==operator_ltltgtgt operator<<=operator_ltltgtgt operator>>=operator_ltltgtgt set reset flip to_string to_ulong to_ullong
+std::plus utility/functional/plus operator()=.
+std::minus utility/functional/minus operator()=.
+std::multiplies utility/functional/multiplies operator()=.
+std::divides utility/functional/divides operator()=.
+std::modulus utility/functional/modulus operator()=.
+std::negate utility/functional/negate operator()=.
+std::equal_to utility/functional/equal_to operator()=.
+std::not_equal_to utility/functional/not_equal_to operator()=.
+std::greater utility/functional/greater operator()=.
+std::greater_equal utility/functional/greater_equal operator()=.
+std::less utility/functional/less operator()=.
+std::less_equal utility/functional/less_equal operator()=.
+std::logical_and utility/functional/logical_and operator()=.
+std::logical_or utility/functional/logical_or operator()=.
+std::logical_not utility/functional/logical_not operator()=.
+std::bit_and utility/functional/bit_and operator()=.
+std::bit_or utility/functional/bit_or operator()=.
+std::bit_xor utility/functional/bit_xor operator()=.
+std::bit_not utility/functional/bit_not operator()=.
+std::not_fn utility/functional/not_fn
+std::identity utility/functional/identity operator()=.
+std::bind utility/functional/bind
+std::bind_front utility/functional/bind_front
+std::is_bind_expression utility/functional/is_bind_expression
+std::is_placeholder utility/functional/is_placeholder
+std::is_bind_expression_v utility/functional/is_bind_expression
+std::is_placeholder_v utility/functional/is_placeholder
+std::mem_fn utility/functional/mem_fn
+std::invoke utility/functional/invoke
+std::function utility/functional/function function operator= swap assign operator_bool=operator_bool operator() target_type target
+std::bad_function_call utility/functional/bad_function_call <std::exception bad_function_call=.
+std::placeholders utility/functional/placeholders
+std::default_searcher utility/functional/default_searcher default_searcher=. operator()=.
+std::boyer_moore_searcher utility/functional/boyer_moore_searcher boyer_moore_searcher=. operator()=.
+std::boyer_moore_horspool_searcher utility/functional/boyer_moore_horspool_searcher boyer_moore_horspool_searcher=. operator()=.
+std::reference_wrapper utility/functional/reference_wrapper reference_wrapper operator= operator_T&=get get operator()
+std::ref utility/functional/ref
+std::cref utility/functional/ref
+std::unwrap_reference utility/functional/unwrap_reference
+std::unwrap_reference_t = std::unwrap_reference
+std::unwrap_ref_decay utility/functional/unwrap_reference
+std::unwrap_ref_decay_t = std::unwrap_ref_decay
+std::ranges::equal_to utility/functional/ranges/equal_to is_transparent=. operator()=.
+std::ranges::not_equal_to utility/functional/ranges/not_equal_to is_transparent=. operator()=.
+std::ranges::less utility/functional/ranges/less is_transparent=. operator()=.
+std::ranges::greater utility/functional/ranges/greater is_transparent=. operator()=.
+std::ranges::less_equal utility/functional/ranges/less_equal is_transparent=. operator()=.
+std::ranges::greater_equal utility/functional/ranges/greater_equal is_transparent=. operator()=.
+std::unary_function utility/functional/unary_function
+std::binary_function utility/functional/binary_function
+std::binder1st utility/functional/binder12
+std::binder2nd utility/functional/binder12
+std::bind1st utility/functional/bind12
+std::bind2nd utility/functional/bind12
+std::pointer_to_unary_function utility/functional/pointer_to_unary_function
+std::pointer_to_binary_function utility/functional/pointer_to_binary_function
+std::ptr_fun utility/functional/ptr_fun
+std::mem_fun_t utility/functional/mem_fun_t
+std::mem_fun1_t utility/functional/mem_fun_t
+std::const_mem_fun_t utility/functional/mem_fun_t
+std::const_mem_fun1_t utility/functional/mem_fun_t
+std::mem_fun utility/functional/mem_fun
+std::mem_fun_ref_t utility/functional/mem_fun_ref_t
+std::mem_fun1_ref_t utility/functional/mem_fun_ref_t
+std::const_mem_fun_ref_t utility/functional/mem_fun_ref_t
+std::const_mem_fun1_ref_t utility/functional/mem_fun_ref_t
+std::mem_fun_ref utility/functional/mem_fun_ref
+std::unary_negate utility/functional/unary_negate unary_negate=. operator()=.
+std::binary_negate utility/functional/binary_negate binary_negate=. operator()=.
+std::not1 utility/functional/not1
+std::not2 utility/functional/not2
+std::any utility/any any operator= emplace reset swap has_value type
+std::any_cast utility/any/any_cast
+std::make_any utility/any/make_any
+std::bad_any_cast utility/any/bad_any_cast
+std::optional utility/optional optional operator= operator* operator->=operator* operator_bool=operator_bool has_value=operator_bool value value_or swap reset emplace
+std::make_optional utility/optional/make_optional
+std::bad_optional_access utility/optional/bad_optional_access
+std::nullopt_t utility/optional/nullopt_t
+std::nullopt utility/optional/nullopt
+std::in_place_t utility/in_place
+std::in_place utility/in_place
+std::in_place_type_t utility/in_place
+std::in_place_type utility/in_place
+std::in_place_index_t utility/in_place
+std::in_place_index utility/in_place
+std::variant utility/variant variant operator= index valueless_by_exception swap emplace
+std::visit utility/variant/visit
+std::holds_alternative utility/variant/holds_alternative
+std::get_if utility/variant/get_if
+std::bad_variant_access utility/variant/bad_variant_access
+std::variant_npos utility/variant/variant_npos
+std::variant_size utility/variant/variant_size
+std::variant_size_v utility/variant/variant_size
+std::variant_alternative utility/variant/variant_alternative
+std::variant_alternative_t utility/variant/variant_alternative
+std::monostate utility/variant/monostate monostate=. operator==.
+std::format utility/format/format
+std::format_to utility/format/format_to
+std::format_to_n utility/format/format_to_n
+std::format_to_n_result utility/format/format_to_n
+std::formatted_size utility/format/formatted_size
+std::vformat utility/format/vformat
+std::vformat_to utility/format/vformat_to
+std::formatter utility/format/formatter
+std::basic_format_parse_context utility/format/basic_format_parse_context
+std::format_parse_context = std::basic_format_parse_context
+std::wformat_parse_context = std::basic_format_parse_context
+std::basic_format_context utility/format/basic_format_context
+std::format_context = std::basic_format_context
+std::wformat_context = std::basic_format_context
+std::basic_format_arg utility/format/basic_format_arg
+std::basic_format_args utility/format/basic_format_args
+std::format_args = std::basic_format_args
+std::wformat_args = std::basic_format_args
+std::visit_format_arg utility/format/visit_format_arg
+std::make_format_args utility/format/make_format_args
+std::make_wformat_args utility/format/make_format_args
+std::format_error utility/format/format_error
+std::pair utility/pair pair first=. second=. operator= swap
+std::make_pair utility/pair/make_pair
+std::tuple utility/tuple tuple operator= swap
+std::tuple_size_v utility/tuple/tuple_size
+std::apply utility/apply
+std::make_from_tuple utility/make_from_tuple
+std::piecewise_construct_t utility/piecewise_construct_t
+std::piecewise_construct utility/piecewise_construct
+std::integer_sequence utility/integer_sequence
+std::index_sequence utility/integer_sequence
+std::make_integer_sequence utility/integer_sequence
+std::make_index_sequence utility/integer_sequence
+std::index_sequence_for utility/integer_sequence
+std::make_tuple utility/tuple/make_tuple
+std::tie utility/tuple/tie
+std::forward_as_tuple utility/tuple/forward_as_tuple
+std::tuple_cat utility/tuple/tuple_cat
+std::ignore utility/tuple/ignore
+std::ranges::swap utility/ranges/swap
+std::forward utility/forward
+std::exchange utility/exchange
+std::move_(utility) utility/move
+std::move_if_noexcept utility/move_if_noexcept
+std::declval utility/declval
+std::as_const utility/as_const
+std::launder utility/launder
+std::partial_ordering utility/compare/partial_ordering less=. equivalent=. greater=. unordered=.
+std::weak_ordering utility/compare/weak_ordering less=. equivalent=. greater=. operator_partial_ordering=.
+std::strong_ordering utility/compare/strong_ordering less=. equivalent=. equal=. greater=. operator_partial_ordering=. operator_weak_ordering=.
+std::is_eq utility/compare/named_comparison_functions
+std::is_neq utility/compare/named_comparison_functions
+std::is_lt utility/compare/named_comparison_functions
+std::is_lteq utility/compare/named_comparison_functions
+std::is_gt utility/compare/named_comparison_functions
+std::is_gteq utility/compare/named_comparison_functions
+std::common_comparison_category utility/compare/common_comparison_category
+std::common_comparison_category_t = std::common_comparison_category
+std::strong_order utility/compare/strong_order
+std::weak_order utility/compare/weak_order
+std::partial_order utility/compare/partial_order
+std::rel_ops::operator!= utility/rel_ops/operator_cmp
+std::rel_ops::operator> utility/rel_ops/operator_cmp
+std::rel_ops::operator<= utility/rel_ops/operator_cmp
+std::rel_ops::operator>= utility/rel_ops/operator_cmp
+std::to_chars utility/to_chars
+std::to_chars_result utility/to_chars
+std::from_chars utility/from_chars
+std::from_chars_result utility/from_chars
+std::chars_format utility/chars_format scientific=. fixed=. hex=. general=.
+std::hash utility/hash hash operator()
+std::isalnum_(<cctype>) string/byte/isalnum
+std::isalpha_(<cctype>) string/byte/isalpha
+std::islower_(<cctype>) string/byte/islower
+std::isupper_(<cctype>) string/byte/isupper
+std::isdigit_(<cctype>) string/byte/isdigit
+std::isxdigit_(<cctype>) string/byte/isxdigit
+std::iscntrl_(<cctype>) string/byte/iscntrl
+std::isgraph_(<cctype>) string/byte/isgraph
+std::isspace_(<cctype>) string/byte/isspace
+std::isblank_(<cctype>) string/byte/isblank
+std::isprint_(<cctype>) string/byte/isprint
+std::ispunct_(<cctype>) string/byte/ispunct
+std::tolower_(<cctype>) string/byte/tolower
+std::toupper_(<cctype>) string/byte/toupper
+std::atof string/byte/atof
+std::atoi string/byte/atoi
+std::atol string/byte/atoi
+std::atoll string/byte/atoi
+std::strtol string/byte/strtol
+std::strtoll string/byte/strtol
+std::strtoul string/byte/strtoul
+std::strtoull string/byte/strtoul
+std::strtof string/byte/strtof
+std::strtod string/byte/strtof
+std::strtold string/byte/strtof
+std::strtoimax string/byte/strtoimax
+std::strtoumax string/byte/strtoimax
+std::strcpy string/byte/strcpy
+std::strncpy string/byte/strncpy
+std::strcat string/byte/strcat
+std::strncat string/byte/strncat
+std::strxfrm string/byte/strxfrm
+std::strlen string/byte/strlen
+std::strcmp string/byte/strcmp
+std::strncmp string/byte/strncmp
+std::strcoll string/byte/strcoll
+std::strchr string/byte/strchr
+std::strrchr string/byte/strrchr
+std::strspn string/byte/strspn
+std::strcspn string/byte/strcspn
+std::strpbrk string/byte/strpbrk
+std::strstr string/byte/strstr
+std::strtok string/byte/strtok
+std::memchr string/byte/memchr
+std::memcmp string/byte/memcmp
+std::memset string/byte/memset
+std::memcpy string/byte/memcpy
+std::memmove string/byte/memmove
+std::strerror string/byte/strerror
+std::mblen string/multibyte/mblen
+std::mbtowc string/multibyte/mbtowc
+std::wctomb string/multibyte/wctomb
+std::mbstowcs string/multibyte/mbstowcs
+std::wcstombs string/multibyte/wcstombs
+std::mbsinit string/multibyte/mbsinit
+std::btowc string/multibyte/btowc
+std::wctob string/multibyte/wctob
+std::mbrlen string/multibyte/mbrlen
+std::mbrtowc string/multibyte/mbrtowc
+std::wcrtomb string/multibyte/wcrtomb
+std::mbsrtowcs string/multibyte/mbsrtowcs
+std::wcsrtombs string/multibyte/wcsrtombs
+std::mbrtoc8 string/multibyte/mbrtoc8
+std::c8rtomb string/multibyte/c8rtomb
+std::mbrtoc16 string/multibyte/mbrtoc16
+std::c16rtomb string/multibyte/c16rtomb
+std::mbrtoc32 string/multibyte/mbrtoc32
+std::c32rtomb string/multibyte/c32rtomb
+std::mbstate_t string/multibyte/mbstate_t
+std::iswalnum string/wide/iswalnum
+std::iswalpha string/wide/iswalpha
+std::iswlower string/wide/iswlower
+std::iswupper string/wide/iswupper
+std::iswdigit string/wide/iswdigit
+std::iswxdigit string/wide/iswxdigit
+std::iswcntrl string/wide/iswcntrl
+std::iswgraph string/wide/iswgraph
+std::iswspace string/wide/iswspace
+std::iswblank string/wide/iswblank
+std::iswprint string/wide/iswprint
+std::iswpunct string/wide/iswpunct
+std::iswctype string/wide/iswctype
+std::wctype string/wide/wctype
+std::towlower string/wide/towlower
+std::towupper string/wide/towupper
+std::towctrans string/wide/towctrans
+std::wctrans string/wide/wctrans
+std::wcstof string/wide/wcstof
+std::wcstod string/wide/wcstof
+std::wcstold string/wide/wcstof
+std::wcstol string/wide/wcstol
+std::wcstoll string/wide/wcstol
+std::wcstoul string/wide/wcstoul
+std::wcstoull string/wide/wcstoul
+std::wcstoimax string/wide/wcstoimax
+std::wcstoumax string/wide/wcstoimax
+std::wcscpy string/wide/wcscpy
+std::wcsncpy string/wide/wcsncpy
+std::wcscat string/wide/wcscat
+std::wcsncat string/wide/wcsncat
+std::wcsxfrm string/wide/wcsxfrm
+std::wcslen string/wide/wcslen
+std::wcscmp string/wide/wcscmp
+std::wcsncmp string/wide/wcsncmp
+std::wcscoll string/wide/wcscoll
+std::wcschr string/wide/wcschr
+std::wcsrchr string/wide/wcsrchr
+std::wcsspn string/wide/wcsspn
+std::wcscspn string/wide/wcscspn
+std::wcspbrk string/wide/wcspbrk
+std::wcsstr string/wide/wcsstr
+std::wcstok string/wide/wcstok
+std::wmemchr string/wide/wmemchr
+std::wmemcmp string/wide/wmemcmp
+std::wmemset string/wide/wmemset
+std::wmemcpy string/wide/wmemcpy
+std::wmemmove string/wide/wmemmove
+std::basic_string string/basic_string basic_string assign operator= get_allocator at operator[]=operator_at front back data c_str operator_basic_string_view=operator_basic_string_view begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size length=size max_size reserve capacity shrink_to_fit clear insert erase push_back pop_back append operator+= compare starts_with ends_with replace substr copy resize swap find rfind find_first_of find_first_not_of find_last_of find_last_not_of npos
+std::string = std::basic_string
+std::wstring = std::basic_string
+std::u8string = std::basic_string
+std::u16string = std::basic_string
+std::u32string = std::basic_string
+std::pmr::string = std::basic_string
+std::pmr::wstring = std::basic_string
+std::pmr::u8string = std::basic_string
+std::pmr::u16string = std::basic_string
+std::pmr::u32string = std::basic_string
+std::literals::string_literals::operator""s string/basic_string/operator""s
+std::basic_string_view string/basic_string_view basic_string_view operator= begin cbegin=begin rbegin crbegin=rbegin end cend=end rend crend=rend operator[]=operator_at at front back data size length=size max_size empty remove_prefix remove_suffix swap copy substr compare starts_with ends_with find rfind find_first_of find_last_of find_first_not_of find_last_not_of npos
+std::string_view = std::basic_string_view
+std::wstring_view = std::basic_string_view
+std::u8string_view = std::basic_string_view
+std::u16string_view = std::basic_string_view
+std::u32string_view = std::basic_string_view
+std::literals::string_view_literals::operator""sv string/basic_string_view/operator""sv
+std::getline string/basic_string/getline
+std::stoi string/basic_string/stol
+std::stol string/basic_string/stol
+std::stoll string/basic_string/stol
+std::stoul string/basic_string/stoul
+std::stoull string/basic_string/stoul
+std::stof string/basic_string/stof
+std::stod string/basic_string/stof
+std::stold string/basic_string/stof
+std::to_string string/basic_string/to_string
+std::to_wstring string/basic_string/to_wstring
+std::char_traits string/char_traits assign eq=cmp lt=cmp move copy compare length find to_char_type to_int_type eq_int_type eof not_eof
+std::array container/array at operator[]=operator_at front back data begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size fill swap
+std::vector container/vector vector operator= assign get_allocator at operator[]=operator_at front back data begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size reserve capacity shrink_to_fit clear insert emplace erase push_back emplace_back pop_back resize swap
+std::pmr::vector = std::vector
+std::deque container/deque deque operator= assign get_allocator at operator[]=operator_at front back begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size shrink_to_fit clear insert emplace erase push_back emplace_back pop_back push_front emplace_front pop_front resize swap
+std::pmr::deque = std::deque
+std::forward_list container/forward_list forward_list operator= assign get_allocator front before_begin cbefore_begin=before_begin begin cbegin=begin end cend=end empty max_size clear insert_after emplace_after erase_after push_front emplace_front pop_front resize swap merge splice_after remove remove_if=remove reverse unique sort
+std::pmr::forward_list = std::forward_list
+std::list container/list list operator= assign get_allocator front back begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size clear insert emplace erase push_back emplace_back pop_back push_front emplace_front pop_front resize swap merge splice remove remove_if=remove reverse unique sort
+std::pmr::list = std::list
+std::set container/set set operator= get_allocator begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range lower_bound upper_bound key_comp value_comp
+std::pmr::set = std::set
+std::multiset container/multiset multiset operator= get_allocator begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range lower_bound upper_bound key_comp value_comp
+std::pmr::multiset = std::multiset
+std::map container/map value_compare map operator= get_allocator at operator[]=operator_at begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size clear insert insert_or_assign emplace emplace_hint try_emplace erase swap extract merge count find contains equal_range lower_bound upper_bound key_comp value_comp
+std::pmr::map = std::map
+std::multimap container/multimap value_compare multimap operator= get_allocator begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range lower_bound upper_bound key_comp value_comp
+std::pmr::multimap = std::multimap
+std::unordered_set container/unordered_set unordered_set operator= get_allocator begin cbegin=begin end cend=end empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range begin(int)=begin2 cbegin(int)=begin2 end(int)=end2 cend(int)=end2 bucket_count max_bucket_count bucket_size bucket load_factor max_load_factor reserve rehash hash_function key_eq
+std::pmr::unordered_set = std::unordered_set
+std::unordered_multiset container/unordered_multiset unordered_multiset operator= get_allocator begin cbegin=begin end cend=end empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range begin(int)=begin2 cbegin(int)=begin2 end(int)=end2 cend(int)=end2 bucket_count max_bucket_count bucket_size bucket load_factor max_load_factor reserve rehash hash_function key_eq
+std::pmr::unordered_multiset = std::unordered_multiset
+std::unordered_map container/unordered_map unordered_map operator= get_allocator begin cbegin=begin end cend=end empty size max_size clear insert insert_or_assign emplace emplace_hint try_emplace erase swap extract merge at operator[]=operator_at count find contains equal_range begin(int)=begin2 cbegin(int)=begin2 end(int)=end2 cend(int)=end2 bucket_count max_bucket_count bucket_size bucket load_factor max_load_factor reserve rehash hash_function key_eq
+std::pmr::unordered_map = std::unordered_map
+std::unordered_multimap container/unordered_multimap unordered_multimap operator= get_allocator begin cbegin=begin end cend=end empty size max_size clear insert emplace emplace_hint erase swap extract merge count find contains equal_range begin(int)=begin2 cbegin(int)=begin2 end(int)=end2 cend(int)=end2 bucket_count max_bucket_count bucket_size bucket load_factor max_load_factor reserve rehash hash_function key_eq
+std::pmr::unordered_multimap = std::unordered_multimap
+std::stack container/stack stack operator= top empty size push emplace pop swap c=.
+std::queue container/queue queue operator= front back empty size push emplace pop swap c=.
+std::priority_queue container/priority_queue priority_queue operator= top empty size push emplace pop swap c=.
+std::span container/span span operator= begin cbegin=begin end cend=end rbegin crbegin=rbegin rend crend=rend front back operator[]=operator_at data size size_bytes empty first last subspan
+std::dynamic_extent container/span/dynamic_extent
+std::midpoint numeric/midpoint
+std::lerp numeric/lerp
+std::bit_cast numeric/bit_cast
+std::has_single_bit numeric/has_single_bit
+std::bit_ceil numeric/bit_ceil
+std::bit_floor numeric/bit_floor
+std::bit_width numeric/bit_width
+std::rotl numeric/rotl
+std::rotr numeric/rotr
+std::countl_zero numeric/countl_zero
+std::countl_one numeric/countl_one
+std::countr_zero numeric/countr_zero
+std::countr_one numeric/countr_one
+std::popcount numeric/popcount
+std::abs(int) numeric/math/abs
+std::labs numeric/math/abs
+std::llabs numeric/math/abs
+std::imaxabs numeric/math/abs
+std::abs(float) numeric/math/fabs
+std::fabs numeric/math/fabs
+std::div numeric/math/div
+std::ldiv numeric/math/div
+std::lldiv numeric/math/div
+std::imaxdiv numeric/math/div
+std::div_t numeric/math/div quot=. rem=.
+std::ldiv_t numeric/math/div quot=. rem=.
+std::lldiv_t numeric/math/div quot=. rem=.
+std::imaxdiv_t numeric/math/div quot=. rem=.
+std::fmod numeric/math/fmod
+std::remainder numeric/math/remainder
+std::remquo numeric/math/remquo
+std::fma numeric/math/fma
+std::fmax numeric/math/fmax
+std::fmin numeric/math/fmin
+std::fdim numeric/math/fdim
+std::nan numeric/math/nan
+std::nanf numeric/math/nan
+std::nanl numeric/math/nan
+std::exp numeric/math/exp
+std::exp2 numeric/math/exp2
+std::expm1 numeric/math/expm1
+std::log numeric/math/log
+std::log10 numeric/math/log10
+std::log1p numeric/math/log1p
+std::log2 numeric/math/log2
+std::ilogb numeric/math/ilogb
+std::logb numeric/math/logb
+std::sqrt numeric/math/sqrt
+std::cbrt numeric/math/cbrt
+std::hypot numeric/math/hypot
+std::pow numeric/math/pow
+std::sin numeric/math/sin
+std::cos numeric/math/cos
+std::tan numeric/math/tan
+std::asin numeric/math/asin
+std::acos numeric/math/acos
+std::atan numeric/math/atan
+std::atan2 numeric/math/atan2
+std::sinh numeric/math/sinh
+std::cosh numeric/math/cosh
+std::tanh numeric/math/tanh
+std::asinh numeric/math/asinh
+std::acosh numeric/math/acosh
+std::atanh numeric/math/atanh
+std::erf numeric/math/erf
+std::erfc numeric/math/erfc
+std::lgamma numeric/math/lgamma
+std::tgamma numeric/math/tgamma
+std::ceil numeric/math/ceil
+std::floor numeric/math/floor
+std::trunc numeric/math/trunc
+std::round numeric/math/round
+std::lround numeric/math/round
+std::llround numeric/math/round
+std::nearbyint numeric/math/nearbyint
+std::rint numeric/math/rint
+std::lrint numeric/math/rint
+std::llrint numeric/math/rint
+std::frexp numeric/math/frexp
+std::ldexp numeric/math/ldexp
+std::modf numeric/math/modf
+std::scalbn numeric/math/scalbn
+std::scalbln numeric/math/scalbn
+std::nextafter numeric/math/nextafter
+std::nexttoward numeric/math/nextafter
+std::copysign numeric/math/copysign
+std::fpclassify numeric/math/fpclassify
+std::isfinite numeric/math/isfinite
+std::isinf numeric/math/isinf
+std::isnan numeric/math/isnan
+std::isnormal numeric/math/isnormal
+std::signbit numeric/math/signbit
+std::isgreater numeric/math/isgreater
+std::isgreaterequal numeric/math/isgreaterequal
+std::isless numeric/math/isless
+std::islessequal numeric/math/islessequal
+std::islessgreater numeric/math/islessgreater
+std::isunordered numeric/math/isunordered
+HUGE_VAL numeric/math/HUGE_VAL
+HUGE_VALF numeric/math/HUGE_VAL
+HUGE_VALL numeric/math/HUGE_VAL
+INFINITY numeric/math/INFINITY
+NAN numeric/math/NAN
+math_errhandling numeric/math/math_errhandling
+MATH_ERRNO numeric/math/math_errhandling
+MATH_ERREXCEPT numeric/math/math_errhandling
+FP_INFINITE numeric/math/FP_categories
+FP_NAN numeric/math/FP_categories
+FP_NORMAL numeric/math/FP_categories
+FP_SUBNORMAL numeric/math/FP_categories
+FP_ZERO numeric/math/FP_categories
+std::assoc_laguerre numeric/special_functions/assoc_laguerre
+std::assoc_laguerref numeric/special_functions/assoc_laguerre
+std::assoc_laguerrel numeric/special_functions/assoc_laguerre
+std::assoc_legendre numeric/special_functions/assoc_legendre
+std::assoc_legendref numeric/special_functions/assoc_legendre
+std::assoc_legendrel numeric/special_functions/assoc_legendre
+std::beta numeric/special_functions/beta
+std::betaf numeric/special_functions/beta
+std::betal numeric/special_functions/beta
+std::comp_ellint_1 numeric/special_functions/comp_ellint_1
+std::comp_ellint_1f numeric/special_functions/comp_ellint_1
+std::comp_ellint_1l numeric/special_functions/comp_ellint_1
+std::comp_ellint_2 numeric/special_functions/comp_ellint_2
+std::comp_ellint_2f numeric/special_functions/comp_ellint_2
+std::comp_ellint_2l numeric/special_functions/comp_ellint_2
+std::comp_ellint_3 numeric/special_functions/comp_ellint_3
+std::comp_ellint_3f numeric/special_functions/comp_ellint_3
+std::comp_ellint_3l numeric/special_functions/comp_ellint_3
+std::cyl_bessel_i numeric/special_functions/cyl_bessel_i
+std::cyl_bessel_if numeric/special_functions/cyl_bessel_i
+std::cyl_bessel_il numeric/special_functions/cyl_bessel_i
+std::cyl_bessel_j numeric/special_functions/cyl_bessel_j
+std::cyl_bessel_jf numeric/special_functions/cyl_bessel_j
+std::cyl_bessel_jl numeric/special_functions/cyl_bessel_j
+std::cyl_bessel_k numeric/special_functions/cyl_bessel_k
+std::cyl_bessel_kf numeric/special_functions/cyl_bessel_k
+std::cyl_bessel_kl numeric/special_functions/cyl_bessel_k
+std::cyl_neumann numeric/special_functions/cyl_neumann
+std::cyl_neumannf numeric/special_functions/cyl_neumann
+std::cyl_neumannl numeric/special_functions/cyl_neumann
+std::ellint_1 numeric/special_functions/ellint_1
+std::ellint_1f numeric/special_functions/ellint_1
+std::ellint_1l numeric/special_functions/ellint_1
+std::ellint_2 numeric/special_functions/ellint_2
+std::ellint_2f numeric/special_functions/ellint_2
+std::ellint_2l numeric/special_functions/ellint_2
+std::ellint_3 numeric/special_functions/ellint_3
+std::ellint_3f numeric/special_functions/ellint_3
+std::ellint_3l numeric/special_functions/ellint_3
+std::expint numeric/special_functions/expint
+std::expintf numeric/special_functions/expint
+std::expintl numeric/special_functions/expint
+std::hermite numeric/special_functions/hermite
+std::hermitef numeric/special_functions/hermite
+std::hermitel numeric/special_functions/hermite
+std::legendre numeric/special_functions/legendre
+std::legendref numeric/special_functions/legendre
+std::legendrel numeric/special_functions/legendre
+std::laguerre numeric/special_functions/laguerre
+std::laguerref numeric/special_functions/laguerre
+std::laguerrel numeric/special_functions/laguerre
+std::riemann_zeta numeric/special_functions/riemann_zeta
+std::riemann_zetaf numeric/special_functions/riemann_zeta
+std::riemann_zetal numeric/special_functions/riemann_zeta
+std::sph_bessel numeric/special_functions/sph_bessel
+std::sph_besself numeric/special_functions/sph_bessel
+std::sph_bessell numeric/special_functions/sph_bessel
+std::sph_legendre numeric/special_functions/sph_legendre
+std::sph_legendref numeric/special_functions/sph_legendre
+std::sph_legendrel numeric/special_functions/sph_legendre
+std::sph_neumann numeric/special_functions/sph_neumann
+std::sph_neumannf numeric/special_functions/sph_neumann
+std::sph_neumannl numeric/special_functions/sph_neumann
+std::feclearexcept numeric/fenv/feclearexcept
+std::fetestexcept numeric/fenv/fetestexcept
+std::feraiseexcept numeric/fenv/feraiseexcept
+std::fegetexceptflag numeric/fenv/feexceptflag
+std::fesetexceptflag numeric/fenv/feexceptflag
+std::fegetround numeric/fenv/feround
+std::fesetround numeric/fenv/feround
+std::fegetenv numeric/fenv/feenv
+std::fesetenv numeric/fenv/feenv
+std::feholdexcept numeric/fenv/feholdexcept
+std::feupdateenv numeric/fenv/feupdateenv
+FE_ALL_EXCEPT numeric/fenv/FE_exceptions
+FE_DIVBYZERO numeric/fenv/FE_exceptions
+FE_INEXACT numeric/fenv/FE_exceptions
+FE_INVALID numeric/fenv/FE_exceptions
+FE_OVERFLOW numeric/fenv/FE_exceptions
+FE_UNDERFLOW numeric/fenv/FE_exceptions
+FE_DOWNWARD numeric/fenv/FE_round
+FE_TONEAREST numeric/fenv/FE_round
+FE_TOWARDZERO numeric/fenv/FE_round
+FE_UPWARD numeric/fenv/FE_round
+FE_DFL_ENV numeric/fenv/FE_DFL_ENV
+std::complex numeric/complex complex operator= real imag operator+==operator_arith operator-==operator_arith operator*==operator_arith operator/==operator_arith
+std::literals::complex_literals::operator""i numeric/complex/operator""i
+std::literals::complex_literals::operator""if numeric/complex/operator""i
+std::literals::complex_literals::operator""il numeric/complex/operator""i
+std::valarray numeric/valarray valarray operator= operator[]=operator_at operator+=operator_arith operator-=operator_arith operator~=operator_arith operator!=operator_arith operator+==operator_arith2 operator-==operator_arith2 operator*==operator_arith2 operator/==operator_arith2 operator%==operator_arith2 operator&==operator_arith2 operator|==operator_arith2 operator^==operator_arith2 operator<<==operator_arith2 operator>>==operator_arith2 swap size resize sum min max shift cshift apply
+std::slice numeric/valarray/slice slice=. start=. size=. stride=.
+std::gslice numeric/valarray/gslice gslice=. start=. size=. stride=.
+std::slice_array numeric/valarray/slice_array slice_array operator= operator+==operator_arith operator-==operator_arith operator*==operator_arith operator/==operator_arith operator%==operator_arith operator&==operator_arith operator|==operator_arith operator^==operator_arith operator<<==operator_arith operator>>==operator_arith
+std::gslice_array numeric/valarray/gslice_array gslice_array operator= operator+==operator_arith operator-==operator_arith operator*==operator_arith operator/==operator_arith operator%==operator_arith operator&==operator_arith operator|==operator_arith operator^==operator_arith operator<<==operator_arith operator>>==operator_arith
+std::mask_array numeric/valarray/mask_array mask_array operator= operator+==operator_arith operator-==operator_arith operator*==operator_arith operator/==operator_arith operator%==operator_arith operator&==operator_arith operator|==operator_arith operator^==operator_arith operator<<==operator_arith operator>>==operator_arith
+std::indirect_array numeric/valarray/indirect_array indirect_array operator= operator+==operator_arith operator-==operator_arith operator*==operator_arith operator/==operator_arith operator%==operator_arith operator&==operator_arith operator|==operator_arith operator^==operator_arith operator<<==operator_arith operator>>==operator_arith
+std::linear_congruential_engine numeric/random/linear_congruential_engine linear_congruential_engine seed operator() discard min max multiplier=. increment=. modulus=. default_seed=.
+std::mersenne_twister_engine numeric/random/mersenne_twister_engine mersenne_twister_engine seed operator() discard min max word_size=. state_size=. shift_size=. mask_bits=. xor_mask=. tempering_u=. tempering_d=. tempering_s=. tempering_b=. tempering_t=. tempering_c=. tempering_l=. initialization_multiplier=. default_seed=.
+std::subtract_with_carry_engine numeric/random/subtract_with_carry_engine subtract_with_carry_engine seed operator() discard min max word_size=. short_lag=. long_lag=. default_seed=.
+std::discard_block_engine numeric/random/discard_block_engine discard_block_engine seed base operator() discard min max block_size=. used_block=.
+std::independent_bits_engine numeric/random/independent_bits_engine independent_bits_engine seed base operator() discard min max
+std::shuffle_order_engine numeric/random/shuffle_order_engine shuffle_order_engine seed base operator() discard min max table_size=.
+std::random_device numeric/random/random_device random_device operator() min max entropy
+std::minstd_rand0 = std::linear_congruential_engine
+std::minstd_rand = std::linear_congruential_engine
+std::mt19937 = std::mersenne_twister_engine
+std::mt19937_64 = std::mersenne_twister_engine
+std::ranlux24_base = std::subtract_with_carry_engine
+std::ranlux48_base = std::subtract_with_carry_engine
+std::ranlux24 = std::discard_block_engine
+std::ranlux48 = std::discard_block_engine
+std::knuth_b = std::shuffle_order_engine
+std::default_random_engine numeric/random
+std::srand numeric/random/srand
+std::rand numeric/random/rand
+RAND_MAX numeric/random/RAND_MAX
+std::generate_canonical numeric/random/generate_canonical
+std::seed_seq numeric/random/seed_seq seed_seq generate size param
+std::uniform_int_distribution numeric/random/uniform_int_distribution uniform_int_distribution reset operator() a=params b=params param min max
+std::uniform_real_distribution numeric/random/uniform_real_distribution uniform_real_distribution reset operator() a=params b=params param min max
+std::bernoulli_distribution numeric/random/bernoulli_distribution bernoulli_distribution reset operator() p param min max
+std::binomial_distribution numeric/random/binomial_distribution binomial_distribution reset t=params p=params param min max
+std::negative_binomial_distribution numeric/random/negative_binomial_distribution negative_binomial_distribution reset operator() k=params p=params param min max
+std::geometric_distribution numeric/random/geometric_distribution geometric_distribution reset operator() p param min max
+std::poisson_distribution numeric/random/poisson_distribution poisson_distribution reset operator() mean param min max
+std::exponential_distribution numeric/random/exponential_distribution exponential_distribution reset operator() lambda param min max
+std::gamma_distribution numeric/random/gamma_distribution gamma_distribution reset operator() alpha=params beta=params param min max
+std::weibull_distribution numeric/random/weibull_distribution weibull_distribution reset operator() a=params b=params param min max
+std::extreme_value_distribution numeric/random/extreme_value_distribution extreme_value_distribution reset operator() a=params b=params param min max
+std::normal_distribution numeric/random/normal_distribution normal_distribution reset operator() mean=params stddev=params param min max
+std::lognormal_distribution numeric/random/lognormal_distribution lognormal_distribution reset operator() m=params s=params param min max
+std::chi_squared_distribution numeric/random/chi_squared_distribution chi_squared_distribution reset operator() n param min max
+std::cauchy_distribution numeric/random/cauchy_distribution cauchy_distribution reset operator() a=params b=params param min max
+std::fisher_f_distribution numeric/random/fisher_f_distribution fisher_f_distribution reset operator() m=params n=params param min max
+std::student_t_distribution numeric/random/student_t_distribution student_t_distribution reset operator() n param min max
+std::discrete_distribution numeric/random/discrete_distribution discrete_distribution reset operator() probabilities param min max
+std::piecewise_constant_distribution numeric/random/piecewise_constant_distribution piecewise_constant_distribution reset operator() intervals=params densities=params param min max
+std::piecewise_linear_distribution numeric/random/piecewise_linear_distribution piecewise_linear_distribution reset operator() intervals=params densities=params param min max
+std::ratio numeric/ratio/ratio
+std::yocto = std::ratio
+std::zepto = std::ratio
+std::atto = std::ratio
+std::femto = std::ratio
+std::pico = std::ratio
+std::nano = std::ratio
+std::micro = std::ratio
+std::milli = std::ratio
+std::centi = std::ratio
+std::deci = std::ratio
+std::deca = std::ratio
+std::hecto = std::ratio
+std::kilo = std::ratio
+std::mega = std::ratio
+std::giga = std::ratio
+std::tera = std::ratio
+std::peta = std::ratio
+std::exa = std::ratio
+std::zetta = std::ratio
+std::yotta = std::ratio
+std::ratio_add numeric/ratio/ratio_add
+std::ratio_subtract numeric/ratio/ratio_subtract
+std::ratio_multiply numeric/ratio/ratio_multiply
+std::ratio_divide numeric/ratio/ratio_divide
+std::ratio_equal numeric/ratio/ratio_equal
+std::ratio_equal_v numeric/ratio/ratio_equal
+std::ratio_not_equal numeric/ratio/ratio_not_equal
+std::ratio_not_equal_v numeric/ratio/ratio_not_equal
+std::ratio_less numeric/ratio/ratio_less
+std::ratio_less_v numeric/ratio/ratio_less
+std::ratio_less_equal numeric/ratio/ratio_less_equal
+std::ratio_less_equal_v numeric/ratio/ratio_less_equal
+std::ratio_greater numeric/ratio/ratio_greater
+std::ratio_greater_v numeric/ratio/ratio_greater
+std::ratio_greater_equal numeric/ratio/ratio_greater_equal
+std::ratio_greater_equal_v numeric/ratio/ratio_greater_equal
+std::execution::sequenced_policy algorithm/execution_policy_tag_t
+std::execution::parallel_policy algorithm/execution_policy_tag_t
+std::execution::parallel_unsequenced_policy algorithm/execution_policy_tag_t
+std::execution::unsequenced_policy algorithm/execution_policy_tag_t
+std::execution::seq algorithm/execution_policy_tag
+std::execution::par algorithm/execution_policy_tag
+std::execution::par_unseq algorithm/execution_policy_tag
+std::execution::unseq algorithm/execution_policy_tag
+std::is_execution_policy algorithm/is_execution_policy
+std::is_execution_policy_v algorithm/is_execution_policy
+std::all_of algorithm/all_any_none_of
+std::any_of algorithm/all_any_none_of
+std::none_of algorithm/all_any_none_of
+std::for_each algorithm/for_each
+std::for_each_n algorithm/for_each_n
+std::count algorithm/count
+std::count_if algorithm/count
+std::mismatch algorithm/mismatch
+std::find algorithm/find
+std::find_if algorithm/find
+std::find_if_not algorithm/find
+std::find_end algorithm/find_end
+std::find_first_of algorithm/find_first_of
+std::adjacent_find algorithm/adjacent_find
+std::search algorithm/search
+std::search_n algorithm/search_n
+std::copy algorithm/copy
+std::copy_if algorithm/copy
+std::copy_n algorithm/copy_n
+std::copy_backward algorithm/copy_backward
+std::move_(algorithm) algorithm/move
+std::move_backward algorithm/move_backward
+std::fill algorithm/fill
+std::fill_n algorithm/fill_n
+std::transform algorithm/transform
+std::generate algorithm/generate
+std::generate_n algorithm/generate_n
+std::remove_(<algorithm>) algorithm/remove
+std::remove_if algorithm/remove
+std::remove_copy algorithm/remove_copy
+std::remove_copy_if algorithm/remove_copy
+std::replace algorithm/replace
+std::replace_if algorithm/replace
+std::replace_copy algorithm/replace_copy
+std::replace_copy_if algorithm/replace_copy
+std::swap algorithm/swap
+std::swap_ranges algorithm/swap_ranges
+std::iter_swap algorithm/iter_swap
+std::reverse algorithm/reverse
+std::reverse_copy algorithm/reverse_copy
+std::rotate algorithm/rotate
+std::rotate_copy algorithm/rotate_copy
+std::shift_left algorithm/shift
+std::shift_right algorithm/shift
+std::random_shuffle algorithm/random_shuffle
+std::shuffle algorithm/random_shuffle
+std::sample algorithm/sample
+std::unique algorithm/unique
+std::unique_copy algorithm/unique_copy
+std::is_partitioned algorithm/is_partitioned
+std::partition algorithm/partition
+std::partition_copy algorithm/partition_copy
+std::stable_partition algorithm/stable_partition
+std::partition_point algorithm/partition_point
+std::is_sorted algorithm/is_sorted
+std::is_sorted_until algorithm/is_sorted_until
+std::sort algorithm/sort
+std::partial_sort algorithm/partial_sort
+std::partial_sort_copy algorithm/partial_sort_copy
+std::stable_sort algorithm/stable_sort
+std::nth_element algorithm/nth_element
+std::lower_bound algorithm/lower_bound
+std::upper_bound algorithm/upper_bound
+std::binary_search algorithm/binary_search
+std::equal_range algorithm/equal_range
+std::merge algorithm/merge
+std::inplace_merge algorithm/inplace_merge
+std::includes algorithm/includes
+std::set_difference algorithm/set_difference
+std::set_intersection algorithm/set_intersection
+std::set_symmetric_difference algorithm/set_symmetric_difference
+std::set_union algorithm/set_union
+std::is_heap algorithm/is_heap
+std::is_heap_until algorithm/is_heap_until
+std::make_heap algorithm/make_heap
+std::push_heap algorithm/push_heap
+std::pop_heap algorithm/pop_heap
+std::sort_heap algorithm/sort_heap
+std::max algorithm/max
+std::max_element algorithm/max_element
+std::min algorithm/min
+std::min_element algorithm/min_element
+std::minmax algorithm/minmax
+std::minmax_element algorithm/minmax_element
+std::clamp algorithm/clamp
+std::equal algorithm/equal
+std::lexicographical_compare algorithm/lexicographical_compare
+std::lexicographical_compare_three_way algorithm/lexicographical_compare_three_way
+std::is_permutation algorithm/is_permutation
+std::next_permutation algorithm/next_permutation
+std::prev_permutation algorithm/prev_permutation
+std::accumulate algorithm/accumulate
+std::inner_product algorithm/inner_product
+std::adjacent_difference algorithm/adjacent_difference
+std::partial_sum algorithm/partial_sum
+std::iota algorithm/iota
+std::reduce algorithm/reduce
+std::inclusive_scan algorithm/inclusive_scan
+std::exclusive_scan algorithm/exclusive_scan
+std::transform_reduce algorithm/transform_reduce
+std::transform_inclusive_scan algorithm/transform_inclusive_scan
+std::transform_exclusive_scan algorithm/transform_exclusive_scan
+std::ranges::all_of algorithm/ranges/all_any_none_of
+std::ranges::any_of algorithm/ranges/all_any_none_of
+std::ranges::none_of algorithm/ranges/all_any_none_of
+std::ranges::for_each algorithm/ranges/for_each
+std::ranges::for_each_n algorithm/ranges/for_each_n
+std::ranges::count algorithm/ranges/count
+std::ranges::count_if algorithm/ranges/count
+std::ranges::mismatch algorithm/ranges/mismatch
+std::ranges::find algorithm/ranges/find
+std::ranges::find_if algorithm/ranges/find
+std::ranges::find_if_not algorithm/ranges/find
+std::ranges::find_end algorithm/ranges/find_end
+std::ranges::find_first_of algorithm/ranges/find_first_of
+std::ranges::adjacent_find algorithm/ranges/adjacent_find
+std::ranges::search algorithm/ranges/search
+std::ranges::search_n algorithm/ranges/search_n
+std::ranges::copy algorithm/ranges/copy
+std::ranges::copy_if algorithm/ranges/copy
+std::ranges::copy_n algorithm/ranges/copy_n
+std::ranges::copy_backward algorithm/ranges/copy_backward
+std::ranges::move algorithm/ranges/move
+std::ranges::move_backward algorithm/ranges/move_backward
+std::ranges::fill algorithm/ranges/fill
+std::ranges::fill_n algorithm/ranges/fill_n
+std::ranges::transform algorithm/ranges/transform
+std::ranges::generate algorithm/ranges/generate
+std::ranges::generate_n algorithm/ranges/generate_n
+std::ranges::remove algorithm/ranges/remove
+std::ranges::remove_if algorithm/ranges/remove
+std::ranges::remove_copy algorithm/ranges/remove_copy
+std::ranges::remove_copy_if algorithm/ranges/remove_copy
+std::ranges::replace algorithm/ranges/replace
+std::ranges::replace_if algorithm/ranges/replace
+std::ranges::replace_copy algorithm/ranges/replace_copy
+std::ranges::replace_copy_if algorithm/ranges/replace_copy
+std::ranges::swap_ranges algorithm/ranges/swap_ranges
+std::ranges::reverse algorithm/ranges/reverse
+std::ranges::reverse_copy algorithm/ranges/reverse_copy
+std::ranges::rotate algorithm/ranges/rotate
+std::ranges::rotate_copy algorithm/ranges/rotate_copy
+std::ranges::shuffle algorithm/ranges/shuffle
+std::ranges::sample algorithm/ranges/sample
+std::ranges::unique algorithm/ranges/unique
+std::ranges::unique_copy algorithm/ranges/unique_copy
+std::ranges::is_partitioned algorithm/ranges/is_partitioned
+std::ranges::partition algorithm/ranges/partition
+std::ranges::partition_copy algorithm/ranges/partition_copy
+std::ranges::stable_partition algorithm/ranges/stable_partition
+std::ranges::partition_point algorithm/ranges/partition_point
+std::ranges::is_sorted algorithm/ranges/is_sorted
+std::ranges::is_sorted_until algorithm/ranges/is_sorted_until
+std::ranges::sort algorithm/ranges/sort
+std::ranges::partial_sort algorithm/ranges/partial_sort
+std::ranges::partial_sort_copy algorithm/ranges/partial_sort_copy
+std::ranges::stable_sort algorithm/ranges/stable_sort
+std::ranges::nth_element algorithm/ranges/nth_element
+std::ranges::lower_bound algorithm/ranges/lower_bound
+std::ranges::upper_bound algorithm/ranges/upper_bound
+std::ranges::binary_search algorithm/ranges/binary_search
+std::ranges::equal_range algorithm/ranges/equal_range
+std::ranges::merge algorithm/ranges/merge
+std::ranges::inplace_merge algorithm/ranges/inplace_merge
+std::ranges::includes algorithm/ranges/includes
+std::ranges::set_difference algorithm/ranges/set_difference
+std::ranges::set_intersection algorithm/ranges/set_intersection
+std::ranges::set_symmetric_difference algorithm/ranges/set_symmetric_difference
+std::ranges::set_union algorithm/ranges/set_union
+std::ranges::is_heap algorithm/ranges/is_heap
+std::ranges::is_heap_until algorithm/ranges/is_heap_until
+std::ranges::make_heap algorithm/ranges/make_heap
+std::ranges::push_heap algorithm/ranges/push_heap
+std::ranges::pop_heap algorithm/ranges/pop_heap
+std::ranges::sort_heap algorithm/ranges/sort_heap
+std::ranges::max algorithm/ranges/max
+std::ranges::max_element algorithm/ranges/max_element
+std::ranges::min algorithm/ranges/min
+std::ranges::min_element algorithm/ranges/min_element
+std::ranges::minmax algorithm/ranges/minmax
+std::ranges::minmax_element algorithm/ranges/minmax_element
+std::ranges::clamp algorithm/ranges/clamp
+std::ranges::equal algorithm/ranges/equal
+std::ranges::lexicographical_compare algorithm/ranges/lexicographical_compare
+std::ranges::is_permutation algorithm/ranges/is_permutation
+std::ranges::next_permutation algorithm/ranges/next_permutation
+std::ranges::prev_permutation algorithm/ranges/prev_permutation
+std::gcd numeric/gcd
+std::lcm numeric/lcm
+std::qsort algorithm/qsort
+std::bsearch algorithm/bsearch
+std::basic_streambuf io/basic_streambuf basic_streambuf pubimbue getloc pubsetbuf pubseekoff pubseekpos pubsync in_avail snextc sbumpc sgetc sgetn sputc sputn sputbackc sungetc operator= swap imbue=pubimbue setbuf=pubsetbuf seekoff=pubseekoff seekpos=pubseekpos sync=pubsync showmanyc underflow uflow xsgetn=sgetn eback=gptr gptr egptr=gptr gbump setg xsputn=sputn overflow pbase=pptr pptr epptr=pptr pbump setp pbackfail
+std::basic_filebuf io/basic_filebuf <std::basic_streambuf basic_filebuf operator= swap is_open open close showmanyc underflow uflow pbackfail overflow setbuf seekoff seekpos sync imbue
+std::basic_stringbuf io/basic_stringbuf <std::basic_streambuf basic_stringbuf operator= swap str underflow pbackfail overflow setbuf seekoff seekpos
+std::basic_syncbuf io/basic_syncbuf <std::basic_streambuf basic_syncbuf operator= swap emit get_wrapped get_allocator set_emit_on_sync sync
+std::ios_base io/ios_base ios_base flags setf unsetf precision width imbue getloc xalloc iword pword register_callback sync_with_stdio failure openmode app=openmode binary=openmode in=openmode out=openmode trunc=openmode ate=openmode fmtflags dec=fmtflags oct=fmtflags hex=fmtflags basefield=fmtflags left=fmtflags right=fmtflags internal=fmtflags adjustfield=fmtflags scientific=fmtflags fixed=fmtflags floatfield=fmtflags boolalpha=fmtflags showbase=fmtflags showpoint=fmtflags showpos=fmtflags skipws=fmtflags unitbuf=fmtflags uppercase=fmtflags iostate goodbit=iostate badbit=iostate failbit=iostate eofbit=iostate seekdir beg=seekdir cur=seekdir end=seekdir event erase_event=event imbue_event=event copyfmt_event=event event_callback Init
+std::basic_ios io/basic_ios <std::ios_base basic_ios good eof fail bad operator! operator_bool=operator_bool rdstate setstate clear copyfmt fill exceptions imbue rdbuf tie narrow widen init move swap set_rdbuf
+std::basic_istream io/basic_istream <std::basic_ios basic_istream operator= swap operator>>=operator_gtgt get peek unget putback getline ignore read readsome gcount tellg seekg sync sentry
+std::basic_ostream io/basic_ostream <std::basic_ios basic_ostream operator= swap operator<<=operator_ltlt put write tellp seekp flush sentry
+std::basic_iostream io/basic_iostream <std::basic_istream <std::basic_ostream basic_iostream operator= swap
+std::basic_ifstream io/basic_ifstream <std::basic_istream basic_ifstream operator= swap rdbuf is_open open close
+std::basic_ofstream io/basic_ofstream <std::basic_ostream basic_ofstream operator= swap rdbuf is_open open close
+std::basic_fstream io/basic_fstream <std::basic_iostream basic_fstream operator= swap rdbuf is_open open close
+std::basic_istringstream io/basic_istringstream <std::basic_istream basic_istringstream operator= swap rdbuf str
+std::basic_ostringstream io/basic_ostringstream <std::basic_ostream basic_ostringstream operator= swap rdbuf str
+std::basic_stringstream io/basic_stringstream <std::basic_iostream basic_stringstream operator= swap rdbuf str
+std::basic_osyncstream io/basic_osyncstream <std::basic_ostream basic_osyncstream operator= rdbuf get_wrapped emit
+std::streambuf = std::basic_streambuf
+std::filebuf = std::basic_filebuf
+std::stringbuf = std::basic_stringbuf
+std::syncbuf = std::basic_syncbuf
+std::ios = std::basic_ios
+std::istream = std::basic_istream
+std::ostream = std::basic_ostream
+std::iostream = std::basic_iostream
+std::ifstream = std::basic_ifstream
+std::ofstream = std::basic_ofstream
+std::fstream = std::basic_fstream
+std::istringstream = std::basic_istringstream
+std::ostringstream = std::basic_ostringstream
+std::stringstream = std::basic_stringstream
+std::osyncstream = std::basic_osyncstream
+std::wstreambuf = std::basic_streambuf
+std::wfilebuf = std::basic_filebuf
+std::wstringbuf = std::basic_stringbuf
+std::wsyncbuf = std::basic_syncbuf
+std::wios = std::basic_ios
+std::wistream = std::basic_istream
+std::wostream = std::basic_ostream
+std::wiostream = std::basic_iostream
+std::wifstream = std::basic_ifstream
+std::wofstream = std::basic_ofstream
+std::wfstream = std::basic_fstream
+std::wistringstream = std::basic_istringstream
+std::wostringstream = std::basic_ostringstream
+std::wstringstream = std::basic_stringstream
+std::wosyncstream = std::basic_osyncstream
+std::strstreambuf io/strstreambuf <std::basic_streambuf strstreambuf freeze str pcount underflow pbackfail overflow setbuf seekoff seekpos
+std::istrstream io/istrstream <std::basic_istream istrstream rdbuf str
+std::ostrstream io/ostrstream <std::basic_ostream ostrstream rdbuf str freeze pcount
+std::strstream io/strstream <std::basic_iostream strstream rdbuf str freeze pcount
+std::cin io/cin
+std::wcin io/cin
+std::cout io/cout
+std::wcout io/cout
+std::cerr io/cerr
+std::wcerr io/cerr
+std::clog io/clog
+std::wclog io/clog
+std::boolalpha io/manip/boolalpha
+std::noboolalpha io/manip/boolalpha
+std::showbase io/manip/showbase
+std::noshowbase io/manip/showbase
+std::showpoint io/manip/showpoint
+std::noshowpoint io/manip/showpoint
+std::showpos io/manip/showpos
+std::noshowpos io/manip/showpos
+std::skipws io/manip/skipws
+std::noskipws io/manip/skipws
+std::uppercase io/manip/uppercase
+std::nouppercase io/manip/uppercase
+std::unitbuf io/manip/unitbuf
+std::nounitbuf io/manip/unitbuf
+std::internal io/manip/left
+std::left io/manip/left
+std::right io/manip/left
+std::dec io/manip/hex
+std::hex io/manip/hex
+std::oct io/manip/hex
+std::fixed io/manip/fixed
+std::scientific io/manip/fixed
+std::hexfloat io/manip/fixed
+std::defaultfloat io/manip/fixed
+std::ws io/manip/ws
+std::ends io/manip/ends
+std::flush io/manip/flush
+std::endl io/manip/endl
+std::emit_on_flush io/manip/emit_on_flush
+std::no_emit_on_flush io/manip/emit_on_flush
+std::flush_emit io/manip/flush_emit
+std::resetiosflags io/manip/resetiosflags
+std::setiosflags io/manip/setiosflags
+std::setbase io/manip/setbase
+std::setfill io/manip/setfill
+std::setprecision io/manip/setprecision
+std::setw io/manip/setw
+std::get_money io/manip/get_money
+std::put_money io/manip/put_money
+std::get_time io/manip/get_time
+std::put_time io/manip/put_time
+std::quoted io/manip/quoted
+std::streamoff io/streamoff
+std::streamsize io/streamsize
+std::fpos io/fpos state
+std::streampos = std::fpos
+std::u8streampos = std::fpos
+std::u16streampos = std::fpos
+std::u32streampos = std::fpos
+std::wstreampos = std::fpos
+std::io_errc io/io_errc stream=.
+std::iostream_category io/iostream_category
+std::fopen io/c/fopen
+std::freopen io/c/freopen
+std::fflush io/c/fflush
+std::fclose io/c/fclose
+std::fwide io/c/fwide
+std::setbuf io/c/setbuf
+std::setvbuf io/c/setvbuf
+std::fread io/c/fread
+std::fwrite io/c/fwrite
+std::fgetc io/c/fgetc
+std::getc io/c/fgetc
+std::fgets io/c/fgets
+std::fputc io/c/fputc
+std::putc io/c/fputc
+std::fputs io/c/fputs
+std::getchar io/c/getchar
+std::gets io/c/gets
+std::putchar io/c/putchar
+std::puts io/c/puts
+std::ungetc io/c/ungetc
+std::fgetwc io/c/fgetwc
+std::getwc io/c/fgetwc
+std::fgetws io/c/fgetws
+std::fputwc io/c/fputwc
+std::putwc io/c/fputwc
+std::fputws io/c/fputws
+std::getwchar io/c/getwchar
+std::putwchar io/c/putwchar
+std::ungetwc io/c/ungetwc
+std::scanf io/c/fscanf
+std::fscanf io/c/fscanf
+std::sscanf io/c/fscanf
+std::vscanf io/c/vfscanf
+std::vfscanf io/c/vfscanf
+std::vsscanf io/c/vfscanf
+std::printf io/c/fprintf
+std::fprintf io/c/fprintf
+std::sprintf io/c/fprintf
+std::snprintf io/c/fprintf
+std::vprintf io/c/vfprintf
+std::vfprintf io/c/vfprintf
+std::vsprintf io/c/vfprintf
+std::vsnprintf io/c/vfprintf
+std::wscanf io/c/fwscanf
+std::fwscanf io/c/fwscanf
+std::swscanf io/c/fwscanf
+std::vwscanf io/c/vfwscanf
+std::vfwscanf io/c/vfwscanf
+std::vswscanf io/c/vfwscanf
+std::wprintf io/c/fwprintf
+std::fwprintf io/c/fwprintf
+std::swprintf io/c/fwprintf
+std::vwprintf io/c/vfwprintf
+std::vfwprintf io/c/vfwprintf
+std::vswprintf io/c/vfwprintf
+std::ftell io/c/ftell
+std::fgetpos io/c/fgetpos
+std::fseek io/c/fseek
+std::fsetpos io/c/fsetpos
+std::rewind io/c/rewind
+std::clearerr io/c/clearerr
+std::feof io/c/feof
+std::ferror io/c/ferror
+std::perror io/c/perror
+std::remove_(<cstdio>) io/c/remove
+std::rename io/c/rename
+std::tmpfile io/c/tmpfile
+std::tmpnam io/c/tmpnam
+std::FILE io/c/FILE
+std::fpos_t io/c/fpos_t
+stdin io/c/std_streams
+stdout io/c/std_streams
+stderr io/c/std_streams
+EOF io/c
+FOPEN_MAX io/c
+FILENAME_MAX io/c
+BUFSIZ io/c
+_IOFBF io/c
+_IOLBF io/c
+_IONBF io/c
+SEEK_SET io/c
+SEEK_CUR io/c
+SEEK_END io/c
+TMP_MAX io/c
+L_tmpnam io/c
+std::isalnum_(<clocale>) locale/isalnum
+std::isalpha_(<clocale>) locale/isalpha
+std::islower_(<clocale>) locale/islower
+std::isupper_(<clocale>) locale/isupper
+std::isdigit_(<clocale>) locale/isdigit
+std::isxdigit_(<clocale>) locale/isxdigit
+std::iscntrl_(<clocale>) locale/iscntrl
+std::isgraph_(<clocale>) locale/isgraph
+std::isspace_(<clocale>) locale/isspace
+std::isblank_(<clocale>) locale/isblank
+std::isprint_(<clocale>) locale/isprint
+std::ispunct_(<clocale>) locale/ispunct
+std::tolower_(<clocale>) locale/tolower
+std::toupper_(<clocale>) locale/toupper
+std::locale locale/locale locale operator= combine name operator===operator_cmp operator!==operator_cmp operator() global classic
+std::locale::id locale/locale/id id
+std::locale::facet locale/locale/facet facet
+std::use_facet locale/use_facet
+std::has_facet locale/has_facet
+std::wstring_convert locale/wstring_convert wstring_convert from_bytes to_bytes converted state
+std::wbuffer_convert locale/wbuffer_convert wbuffer_convert rdbuf state
+std::ctype_base locale/ctype_base mask=. space=. print=. cntrl=. upper=. lower=. alpha=. digit=. punct=. xdigit=. blank=. alnum=. graph=.
+std::codecvt_base locale/codecvt_base result=. ok=. partial=. error=. noconv=.
+std::messages_base locale/messages_base catalog=.
+std::time_base locale/time_base dateorder=. no_order=. dmy=. mdy=. ymd=. ydm=.
+std::money_base locale/money_base part=. none=. space=. symbol=. sign=. value=. pattern=.
+std::ctype locale/ctype <std::ctype_base ctype is scan_is scan_not toupper tolower widen narrow do_is=is do_scan_is=scan_is do_scan_not=scan_not do_toupper=toupper do_tolower=tolower do_widen=widen do_narrow=narrow id=.
+std::codecvt locale/codecvt <std::codecvt_base intern_type=. extern_type=. state_type=. codecvt out in unshift encoding always_noconv length max_length do_out=out do_in=in do_unshift=unshift do_encoding=encoding do_always_noconv=always_noconv do_length=length do_max_length=max_length id=.
+std::collate locale/collate char_type=. string_type=. collate compare transform hash do_compare=compare do_transform=transform do_hash=hash id=.
+std::messages locale/messages <std::messages_base char_type=. string_type=. messages open get close do_open=open do_get=get do_close=close id=.
+std::time_get locale/time_get <std::time_base char_type=. iter_type=. time_get date_order get_time get_date get_weekday get_monthname get_year get do_date_order=date_order do_get_time=get_time do_get_date=get_date do_get_weekday=get_weekday do_get_monthname=get_monthname do_get_year=get_year do_get=get id=.
+std::time_put locale/time_put <std::time_base char_type=. iter_type=. time_put put do_put=put id=.
+std::num_get locale/num_get char_type=. iter_type=. num_get get do_get=get id=.
+std::num_put locale/num_put char_type=. iter_type=. num_put put do_put=put id=.
+std::numpunct locale/numpunct char_type=. string_type=. numpunct decimal_point thousands_sep grouping truename=truefalsename falsename=truefalsename do_decimal_point=decimal_point do_thousands_sep=thousands_sep do_grouping=grouping do_truename=truefalsename do_falsename=truefalsename id=.
+std::money_get locale/money_get <std::money_base char_type=. iter_type=. string_type=. money_get get do_get=get id=.
+std::money_put locale/money_put <std::money_base char_type=. iter_type=. string_type=. money_put put do_put=put id=.
+std::moneypunct locale/moneypunct char_type=. string_type=. <std::money_base moneypunct decimal_point thousands_sep grouping curr_symbol positive_sign negative_sign=positive_sign frac_digits pos_format neg_format=pos_format do_decimal_point=decimal_point do_thousands_sep=thousands_sep do_grouping=grouping do_curr_symbol=curr_symbol do_positive_sign=positive_sign do_negative_sign=positive_sign do_frac_digits=frac_digits do_pos_format=pos_format do_neg_format=pos_format intl=. id=.
+std::ctype_byname locale/ctype_byname <std::ctype ctype_byname=.
+std::codecvt_byname locale/codecvt_byname <std::codecvt codecvt_byname=.
+std::messages_byname locale/messages_byname <std::messages messages_byname=.
+std::collate_byname locale/collate_byname <std::collate collate_byname=.
+std::time_get_byname locale/time_get_byname <std::time_get time_get_byname=.
+std::time_put_byname locale/time_put_byname <std::time_put time_put_byname=.
+std::numpunct_byname locale/numpunct_byname <std::numpunct numpunct_byname=.
+std::moneypunct_byname locale/moneypunct_byname <std::moneypunct moneypunct_byname=.
+std::codecvt_utf8 locale/codecvt_utf8 <std::codecvt
+std::codecvt_utf16 locale/codecvt_utf16 <std::codecvt
+std::codecvt_utf8_utf16 locale/codecvt_utf8_utf16 <std::codecvt
+std::codecvt_mode locale/codecvt_mode
+std::consume_header locale/codecvt_mode
+std::generate_header locale/codecvt_mode
+std::little_endian locale/codecvt_mode
+std::setlocale locale/setlocale
+std::localeconv locale/localeconv
+std::lconv locale/lconv
+LC_ALL locale/LC_categories
+LC_COLLATE locale/LC_categories
+LC_CTYPE locale/LC_categories
+LC_MONETARY locale/LC_categories
+LC_NUMERIC locale/LC_categories
+LC_TIME locale/LC_categories
+std::basic_regex regex/basic_regex basic_regex operator= assign mark_count flags getloc imbue swap
+std::regex = std::basic_regex
+std::wregex = std::basic_regex
+std::sub_match regex/sub_match <std::pair matched=. sub_match length str operator_string_type=str compare
+std::csub_match = std::sub_match
+std::wcsub_match = std::sub_match
+std::ssub_match = std::sub_match
+std::wssub_match = std::sub_match
+std::match_results regex/match_results match_results get_allocator ready empty size max_size length position str operator[]=operator_at prefix suffix begin cbegin=begin end cend=end format swap
+std::cmatch = std::match_results
+std::wcmatch = std::match_results
+std::smatch = std::match_results
+std::wsmatch = std::match_results
+std::regex_match regex/regex_match
+std::regex_search regex/regex_search
+std::regex_replace regex/regex_replace
+std::regex_iterator regex/regex_iterator regex_iterator operator= operator===operator_cmp operator!==operator_cmp operator* operator->=operator* operator++=operator_arith operator++(int)=operator_arith
+std::cregex_iterator = std::regex_iterator
+std::wcregex_iterator = std::regex_iterator
+std::sregex_iterator = std::regex_iterator
+std::wsregex_iterator = std::regex_iterator
+std::regex_token_iterator regex/regex_token_iterator regex_token_iterator operator= operator===operator_cmp operator!==operator_cmp operator* operator->=operator* operator++=operator_arith operator++(int)=operator_arith
+std::cregex_token_iterator = std::regex_token_iterator
+std::wcregex_token_iterator = std::regex_token_iterator
+std::sregex_token_iterator = std::regex_token_iterator
+std::wsregex_token_iterator = std::regex_token_iterator
+std::regex_error regex/regex_error <std::runtime_error regex_error code
+std::regex_traits regex/regex_traits regex_traits length translate translate_nocase transform transform_primary lookup_collatename lookup_classname isctype value imbue getloc
+std::regex_constants::syntax_option_type regex/syntax_option_type
+std::regex_constants::icase regex/syntax_option_type
+std::regex_constants::nosubs regex/syntax_option_type
+std::regex_constants::optimize regex/syntax_option_type
+std::regex_constants::collate regex/syntax_option_type
+std::regex_constants::ECMAScript regex/syntax_option_type
+std::regex_constants::basic regex/syntax_option_type
+std::regex_constants::extended regex/syntax_option_type
+std::regex_constants::awk regex/syntax_option_type
+std::regex_constants::grep regex/syntax_option_type
+std::regex_constants::egrep regex/syntax_option_type
+std::regex_constants::multiline regex/syntax_option_type
+std::regex_constants::match_flag_type regex/match_flag_type
+std::regex_constants::match_default regex/match_flag_type
+std::regex_constants::match_not_bol regex/match_flag_type
+std::regex_constants::match_not_eol regex/match_flag_type
+std::regex_constants::match_not_bow regex/match_flag_type
+std::regex_constants::match_not_eow regex/match_flag_type
+std::regex_constants::match_any regex/match_flag_type
+std::regex_constants::match_not_null regex/match_flag_type
+std::regex_constants::match_continuous regex/match_flag_type
+std::regex_constants::match_prev_avail regex/match_flag_type
+std::regex_constants::format_default regex/match_flag_type
+std::regex_constants::format_sed regex/match_flag_type
+std::regex_constants::format_no_copy regex/match_flag_type
+std::regex_constants::format_first_only regex/match_flag_type
+std::regex_constants::error_type regex/error_type
+std::regex_constants::error_collate regex/error_type
+std::regex_constants::error_ctype regex/error_type
+std::regex_constants::error_escape regex/error_type
+std::regex_constants::error_backref regex/error_type
+std::regex_constants::error_brack regex/error_type
+std::regex_constants::error_paren regex/error_type
+std::regex_constants::error_brace regex/error_type
+std::regex_constants::error_badbrace regex/error_type
+std::regex_constants::error_range regex/error_type
+std::regex_constants::error_space regex/error_type
+std::regex_constants::error_badrepeat regex/error_type
+std::regex_constants::error_complexity regex/error_type
+std::regex_constants::error_stack regex/error_type
+std::atomic atomic/atomic atomic operator= is_lock_free store load operator_T=operator_T exchange compare_exchange_strong=compare_exchange compare_exchange_weak=compare_exchange wait notify_one notify_all is_always_lock_free fetch_add fetch_sub fetch_and fetch_or fetch_xor operator++=operator_arith operator++(int)=operator_arith operator--=operator_arith operator--(int)=operator_arith operator+==operator_arith2 operator-==operator_arith2 operator&==operator_arith2 operator|==operator_arith2 operator^==operator_arith2
+std::atomic_ref atomic/atomic_ref atomic_ref operator= is_lock_free store load operator_T=operator_T exchange compare_exchange_strong=compare_exchange compare_exchange_weak=compare_exchange wait notify_one notify_all is_always_lock_free required_alignment fetch_add fetch_sub fetch_and fetch_or fetch_xor operator++=operator_arith operator++(int)=operator_arith operator--=operator_arith operator--(int)=operator_arith operator+==operator_arith2 operator-==operator_arith2 operator&==operator_arith2 operator|==operator_arith2 operator^==operator_arith2
+std::atomic_is_lock_free atomic/atomic_is_lock_free
+std::atomic_store atomic/atomic_store
+std::atomic_store_explicit atomic/atomic_store
+std::atomic_load atomic/atomic_load
+std::atomic_load_explicit atomic/atomic_load
+std::atomic_exchange atomic/atomic_exchange
+std::atomic_exchange_explicit atomic/atomic_exchange
+std::atomic_compare_exchange_weak atomic/atomic_compare_exchange
+std::atomic_compare_exchange_weak_explicit atomic/atomic_compare_exchange
+std::atomic_compare_exchange_strong atomic/atomic_compare_exchange
+std::atomic_compare_exchange_strong_explicit atomic/atomic_compare_exchange
+std::atomic_fetch_add atomic/atomic_fetch_add
+std::atomic_fetch_add_explicit atomic/atomic_fetch_add
+std::atomic_fetch_sub atomic/atomic_fetch_sub
+std::atomic_fetch_sub_explicit atomic/atomic_fetch_sub
+std::atomic_fetch_and atomic/atomic_fetch_and
+std::atomic_fetch_and_explicit atomic/atomic_fetch_and
+std::atomic_fetch_or atomic/atomic_fetch_or
+std::atomic_fetch_or_explicit atomic/atomic_fetch_or
+std::atomic_fetch_xor atomic/atomic_fetch_xor
+std::atomic_fetch_xor_explicit atomic/atomic_fetch_xor
+std::atomic_wait atomic/atomic_wait
+std::atomic_wait_explicit atomic/atomic_wait
+std::atomic_notify_one atomic/atomic_notify_one
+std::atomic_notify_all atomic/atomic_notify_all
+std::atomic_flag atomic/atomic_flag atomic_flag operator= clear test_and_set test wait notify_one notify_all
+std::atomic_flag_test_and_set atomic/atomic_flag_test_and_set
+std::atomic_flag_test_and_set_explicit atomic/atomic_flag_test_and_set
+std::atomic_flag_clear atomic/atomic_flag_clear
+std::atomic_flag_clear_explicit atomic/atomic_flag_clear
+std::atomic_flag_test atomic/atomic_flag_test
+std::atomic_flag_test_explicit atomic/atomic_flag_test
+std::atomic_flag_wait atomic/atomic_flag_wait
+std::atomic_flag_wait_explicit atomic/atomic_flag_wait
+std::atomic_flag_notify_one atomic/atomic_flag_notify_one
+std::atomic_flag_notify_all atomic/atomic_flag_notify_all
+std::atomic_init atomic/atomic_init
+ATOMIC_VAR_INIT atomic/ATOMIC_VAR_INIT
+ATOMIC_FLAG_INIT atomic/ATOMIC_FLAG_INIT
+std::memory_order atomic/memory_order relaxed=. consume=. acquire=. release=. acq_rel=. seq_cst=.
+std::memory_order_relaxed atomic/memory_order
+std::memory_order_consume atomic/memory_order
+std::memory_order_acquire atomic/memory_order
+std::memory_order_release atomic/memory_order
+std::memory_order_acq_rel atomic/memory_order
+std::memory_order_seq_cst atomic/memory_order
+std::kill_dependency atomic/kill_dependency
+std::atomic_thread_fence atomic/atomic_thread_fence
+std::atomic_signal_fence atomic/atomic_signal_fence
+std::atomic_bool = std::atomic
+std::atomic_char = std::atomic
+std::atomic_schar = std::atomic
+std::atomic_uchar = std::atomic
+std::atomic_short = std::atomic
+std::atomic_ushort = std::atomic
+std::atomic_int = std::atomic
+std::atomic_uint = std::atomic
+std::atomic_long = std::atomic
+std::atomic_ulong = std::atomic
+std::atomic_llong = std::atomic
+std::atomic_ullong = std::atomic
+std::atomic_char8_t = std::atomic
+std::atomic_char16_t = std::atomic
+std::atomic_char32_t = std::atomic
+std::atomic_wchar_t = std::atomic
+std::atomic_int8_t = std::atomic
+std::atomic_uint8_t = std::atomic
+std::atomic_int16_t = std::atomic
+std::atomic_uint16_t = std::atomic
+std::atomic_int32_t = std::atomic
+std::atomic_uint32_t = std::atomic
+std::atomic_int64_t = std::atomic
+std::atomic_uint64_t = std::atomic
+std::atomic_int_least8_t = std::atomic
+std::atomic_uint_least8_t = std::atomic
+std::atomic_int_least16_t = std::atomic
+std::atomic_uint_least16_t = std::atomic
+std::atomic_int_least32_t = std::atomic
+std::atomic_uint_least32_t = std::atomic
+std::atomic_int_least64_t = std::atomic
+std::atomic_uint_least64_t = std::atomic
+std::atomic_int_fast8_t = std::atomic
+std::atomic_uint_fast8_t = std::atomic
+std::atomic_int_fast16_t = std::atomic
+std::atomic_uint_fast16_t = std::atomic
+std::atomic_int_fast32_t = std::atomic
+std::atomic_uint_fast32_t = std::atomic
+std::atomic_int_fast64_t = std::atomic
+std::atomic_uint_fast64_t = std::atomic
+std::atomic_intptr_t = std::atomic
+std::atomic_uintptr_t = std::atomic
+std::atomic_size_t = std::atomic
+std::atomic_ptrdiff_t = std::atomic
+std::atomic_intmax_t = std::atomic
+std::atomic_uintmax_t = std::atomic
+std::atomic_signed_lock_free = std::atomic
+std::atomic_unsigned_lock_free = std::atomic
+std::thread thread/thread thread operator= joinable get_id native_handle hardware_concurrency join detach swap
+std::thread::id thread/thread/id id operator===operator_cmp operator!==operator_cmp operator<=operator_cmp operator<==operator_cmp operator>=operator_cmp operator>==operator_cmp operator<<=operator_ltlt
+std::jthread thread/jthread jthread operator= joinable get_id native_handle hardware_concurrency join detach swap get_stop_source get_stop_token request_stop
+std::this_thread::get_id thread/get_id
+std::this_thread::sleep_for thread/sleep_for
+std::this_thread::sleep_until thread/sleep_until
+std::this_thread::yield thread/yield
+std::stop_token thread/stop_token stop_token operator= swap stop_requested stop_possible
+std::stop_source thread/stop_source stop_source operator= request_stop swap get_token stop_requested stop_possible
+std::nostopstate_t thread/stop_source/nostopstate_t
+std::nostopstate thread/stop_source/nostopstate
+std::stop_callback thread/stop_callback callback_type=. stop_callback
+std::hardware_constructive_interference_size thread/hardware_destructive_interference_size
+std::hardware_destructive_interference_size thread/hardware_destructive_interference_size
+std::mutex thread/mutex mutex lock try_lock unlock native_handle
+std::recursive_mutex thread/recursive_mutex recursive_mutex lock try_lock unlock native_handle
+std::timed_mutex thread/timed_mutex timed_mutex lock try_lock try_lock_for try_lock_until unlock native_handle
+std::recursive_timed_mutex thread/recursive_timed_mutex recursive_timed_mutex lock try_lock try_lock_for try_lock_until unlock native_handle
+std::shared_timed_mutex thread/shared_timed_mutex shared_timed_mutex lock try_lock try_lock_for try_lock_until unlock lock_shared try_lock_shared try_lock_shared_for try_lock_shared_until unlock_shared
+std::shared_mutex thread/shared_mutex shared_mutex lock try_lock unlock lock_shared try_lock_shared unlock_shared native_handle
+std::defer_lock_t thread/lock_tag_t
+std::try_to_lock_t thread/lock_tag_t
+std::adopt_lock_t thread/lock_tag_t
+std::defer_lock thread/lock_tag
+std::try_to_lock thread/lock_tag
+std::adopt_lock thread/lock_tag
+std::lock_guard thread/lock_guard lock_guard
+std::scoped_lock thread/scoped_lock scoped_lock
+std::unique_lock thread/unique_lock unique_lock operator= lock try_lock try_lock_for try_lock_until unlock swap release mutex owns_lock operator_bool=operator_bool
+std::shared_lock thread/shared_lock shared_lock operator= lock try_lock try_lock_for try_lock_until unlock swap release mutex owns_lock operator_bool=operator_bool
+std::lock thread/lock
+std::try_lock thread/try_lock
+std::condition_variable thread/condition_variable condition_variable notify_one notify_all wait wait_for wait_until native_handle
+std::condition_variable_any thread/condition_variable_any condition_variable_any notify_one notify_all wait wait_for wait_until
+std::notify_all_at_thread_exit thread/notify_all_at_thread_exit
+std::once_flag thread/once_flag once_flag=.
+std::call_once thread/call_once
+std::cv_status thread/cv_status no_timeout=. timeout=.
+std::counting_semaphore thread/counting_semaphore counting_semaphore release acquire try_acquire try_acquire_for try_acquire_until max
+std::binary_semaphore = std::counting_semaphore
+std::latch thread/latch latch count_down try_wait wait arrive_and_wait max
+std::barrier thread/barrier arrival_token=. barrier arrive wait arrive_and_wait arrive_and_drop max
+std::promise thread/promise promise operator= swap get_future set_value set_value_at_thread_exit set_exception set_exception_at_thread_exit
+std::future thread/future future operator= share get valid wait wait_for wait_until
+std::shared_future thread/shared_future shared_future operator= get valid wait wait_for wait_until
+std::packaged_task thread/packaged_task packaged_task operator= valid swap get_future operator() make_ready_at_thread_exit reset
+std::async thread/async
+std::launch thread/launch async=. deferred=.
+std::future_status thread/future_status ready=. timeout=. deferred=.
+std::future_error thread/future_error <std::logic_error future_error operator= code what
+std::future_category thread/future_category
+std::future_errc thread/future_errc broken_promise=. future_already_retrieved=. promise_already_satisfied=. no_state=.
+std::filesystem::path filesystem/path path operator= assign format preferred_separator=. append operator/==append concat operator+==concat clear make_preferred remove_filename replace_filename replace_extension swap c_str=native native operator_string_type=native string wstring=string u8string=string u16string=string u32string=string generic_string generic_wstring=generic_string generic_u8string=generic_string generic_u16string=generic_string generic_u32string=generic_string compare lexically_normal lexically_proximate=lexically_normal lexically_relative=lexically_normal root_name root_directory root_path relative_path parent_path filename stem extension empty has_root_path=has_path has_root_name=has_path has_root_directory=has_path has_relative_path=has_path has_parent_path=has_path has_filename=has_path has_stem=has_path has_extension=has_path is_absolute=is_absrel is_relative=is_absrel begin end=begin
+std::filesystem::u8path filesystem/path/u8path
+std::filesystem::filesystem_error filesystem/filesystem_error filesystem_error operator= path1=path path2=path what
+std::filesystem::directory_entry filesystem/directory_entry directory_entry operator= assign replace_filename refresh path operator_const_path&=path exists is_block_file is_character_file is_directory is_fifo is_other is_regular_file is_socket is_symlink file_size hard_link_count last_write_time status symlink_status=status operator===operator_cmp operator!==operator_cmp operator<=operator_cmp operator<==operator_cmp operator>=operator_cmp operator>==operator_cmp operator<=>=operator_cmp
+std::filesystem::directory_iterator filesystem/directory_iterator directory_iterator operator= operator* operator->=operator* increment operator++=increment
+std::filesystem::recursive_directory_iterator filesystem/recursive_directory_iterator recursive_directory_iterator operator* operator->=operator* options depth recursion_pending operator= increment operator++=increment pop disable_recursion_pending
+std::filesystem::file_status filesystem/file_status file_status operator= type permissions
+std::filesystem::space_info filesystem/space_info capacity=. free=. available=.
+std::filesystem::file_type filesystem/file_type none=. not_found=. regular=. directory=. symlink=. block=. character=. fifo=. socket=. unknown=.
+std::filesystem::perms filesystem/perms none=. owner_read=. owner_write=. owner_exec=. owner_all=. group_read=. group_write=. group_exec=. group_all=. others_read=. others_write=. others_exec=. others_all=. all=. set_uid=. set_gid=. sticky_bit=. mask=. unknown=. add_perms=. remove_perms=. resolve_symlinks=.
+std::filesystem::perm_options filesystem/perm_options replace=. add=. remove=. nofollow=.
+std::filesystem::copy_options filesystem/copy_options none=. skip_existing=. overwrite_existing=. update_existing=. recursive=. copy_symlinks=. skip_symlinks=. directories_only=. create_symlinks=. create_hard_links=.
+std::filesystem::directory_options filesystem/directory_options none=. follow_directory_symlink=. overwrite_existing=. skip_permission_denied=.
+std::filesystem::file_time_type filesystem/file_time_type
+std::filesystem::absolute filesystem/absolute
+std::filesystem::canonical filesystem/canonical
+std::filesystem::weakly_canonical filesystem/canonical
+std::filesystem::relative filesystem/relative
+std::filesystem::proximate filesystem/relative
+std::filesystem::copy filesystem/copy
+std::filesystem::copy_file filesystem/copy_file
+std::filesystem::copy_symlink filesystem/copy_symlink
+std::filesystem::create_directory filesystem/create_directory
+std::filesystem::create_directories filesystem/create_directory
+std::filesystem::create_hard_link filesystem/create_hard_link
+std::filesystem::create_symlink filesystem/create_symlink
+std::filesystem::create_directory_symlink filesystem/create_symlink
+std::filesystem::current_path filesystem/current_path
+std::filesystem::exists filesystem/exists
+std::filesystem::equivalent filesystem/equivalent
+std::filesystem::file_size filesystem/file_size
+std::filesystem::hard_link_count filesystem/hard_link_count
+std::filesystem::last_write_time filesystem/last_write_time
+std::filesystem::permissions filesystem/permissions
+std::filesystem::read_symlink filesystem/read_symlink
+std::filesystem::remove filesystem/remove
+std::filesystem::remove_all filesystem/remove
+std::filesystem::rename filesystem/rename
+std::filesystem::resize_file filesystem/resize_file
+std::filesystem::space filesystem/space
+std::filesystem::status filesystem/status
+std::filesystem::symlink_status filesystem/status
+std::filesystem::temp_directory_path filesystem/temp_directory_path
+std::filesystem::is_block_file filesystem/is_block_file
+std::filesystem::is_character_file filesystem/is_character_file
+std::filesystem::is_directory filesystem/is_directory
+std::filesystem::is_empty filesystem/is_empty
+std::filesystem::is_fifo filesystem/is_fifo
+std::filesystem::is_other filesystem/is_other
+std::filesystem::is_regular_file filesystem/is_regular_file
+std::filesystem::is_socket filesystem/is_socket
+std::filesystem::is_symlink filesystem/is_symlink
+std::filesystem::status_known filesystem/status_known
+std::experimental::optional experimental/optional optional operator= operator* operator->=operator* operator_bool=operator_bool value value_or swap emplace
+# C++23 and later, which that release does not have.
+std::print io/print
+std::println io/println
+std::expected utility/expected expected value value_or error error_or and_then transform or_else transform_error emplace swap operator*=operator* operator->=operator* operator_bool=operator_bool has_value=operator_bool
+std::mdspan container/mdspan
+std::extents container/mdspan/extents
+std::flat_map container/flat_map
+std::flat_set container/flat_set
+std::generator coroutine/generator
+std::move_only_function utility/functional/move_only_function
+std::stacktrace utility/basic_stacktrace
+std::byteswap numeric/byteswap
+std::unreachable utility/unreachable
+std::forward_like utility/forward_like
+std::ranges::to ranges/to
+std::ranges::fold_right algorithm/ranges/fold_right
+std::ranges::starts_with algorithm/ranges/starts_with
+std::ranges::ends_with algorithm/ranges/ends_with
+std::ranges::iota algorithm/ranges/iota
+std::ranges::find_last algorithm/ranges/find_last
+std::views::zip ranges/zip_view
+std::views::enumerate ranges/enumerate_view
+std::views::adjacent ranges/adjacent_view
+std::views::chunk ranges/chunk_view
+std::views::stride ranges/stride_view
+std::views::repeat ranges/repeat_view
+std::views::as_rvalue ranges/as_rvalue_view
+std::inplace_vector container/inplace_vector
