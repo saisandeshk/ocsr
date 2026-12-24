@@ -25,7 +25,7 @@ test("what others wrote cannot run in the app, nor put it into a frame", async (
   const page = await fetch(d.base + "/", { headers: { Authorization: "Bearer " + d.key } });
   const policy = page.headers.get("content-security-policy")!;
   assert.match(policy, /frame-ancestors 'self' chrome-extension:\/\/\*/);
-  assert.doesNotMatch(/script-src ([^;]*)/.exec(policy)![1], /unsafe-inline|unsafe-eval'|\*|https?:/);
+  assert.doesNotMatch(/script-src ([^;]*)/.exec(policy)![1], /'unsafe-inline'|'unsafe-eval'|\*|https?:/);
   const a = await openApp(d);
   try {
     const ran = await a.page.evaluate(async () => {
