@@ -1,17 +1,34 @@
 // A review session: the questions of today, one after another, each fetched before it is needed.
 import { SvelteSet } from "svelte/reactivity";
-import type { Asked, Card, Grade, Session, Summary } from "../../../../shared/review";
+import type { Asked, Card, Grade, Rebuild, Session, Summary } from "../../../../shared/review";
 import { api } from "../../core/api";
 import { on } from "../../core/events.svelte";
 import { fail } from "../../core/toast.svelte";
 
+export const solvedOn = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+
 class Review {
   summary = $state.raw<Summary | null>(null);
+  /** Something solved before that could be built once more. */
+  build = $state.raw<Rebuild | null>(null);
   load() {
+    void this.look();
     return api.get<Summary>("/review").then(
       (s) => void (this.summary = s),
       () => {},
     );
+  }
+  look() {
+    return api.get<{ build: Rebuild | null }>("/again").then(
+      (r) => void (this.build = r.build),
+      () => {},
+    );
+  }
+  /** Not today, or never again for this one. */
+  put(what: "later" | "never") {
+    const b = this.build;
+    this.build = null;
+    if (b) void api.post<{ build: Rebuild | null }>("/again", { ref: b.ref, do: what }).catch(fail);
   }
   get waiting() {
     return (this.summary?.due ?? 0) + (this.summary?.fresh ?? 0);
@@ -19,6 +36,7 @@ class Review {
   listen() {
     on("reviews", (s) => (this.summary = s));
     on("reconnected", () => void this.load());
+    on("again", () => void this.look());
     on("graded", (g) => void api.post("/review/grade", { id: g.id, grade: g.grade }).then((r) => g.told?.(r), fail));
     requestIdleCallback(() => void this.load(), { timeout: 4000 });
     setInterval(() => !document.hidden && void this.load(), 5 * 60_000);

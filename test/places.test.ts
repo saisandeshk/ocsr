@@ -289,7 +289,7 @@ test("home speaks about places, times and contents plainly", () => {
     [now - 1e4, now - 5 * 6e4, now - 3 * h, now - 20 * h, now - 72 * h, now - 40 * 24 * h, now - 500 * 24 * h].map(
       (t) => ago(t, now),
     ),
-    ["Now", "5 minutes ago", "3 hours ago", "Yesterday", "Sunday", "Sep 4", "Jun 1, 2025"],
+    ["Now", "5 minutes ago", "3 hours ago", "Yesterday", "Sunday", "4 Sept", "1 Jun 2025"],
   );
   const s = (o: object) => ({ id: "a", kind: "site", title: "x", ...o }) as any;
   const card = (o: object) =>

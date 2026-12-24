@@ -58,6 +58,13 @@
     if (!chosen) lookup?.leave?.();
   };
   const hide = () => el.close();
+  /** A title without its number and its punctuation. */
+  const plain = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/^[\d.]+\s+/, "")
+      .replace(/[^\p{L}\p{N}.]+/gu, " ")
+      .trim();
   const match = (title: string, words: string[]) => {
     const t = title.toLowerCase();
     let s = 0;
@@ -157,6 +164,10 @@
           );
           if (stop.signal.aborted) return;
           busy = false;
+          // Whatever is called exactly what was typed comes first, wherever it is from: a file, a lesson, a section of a book.
+          const is = (r: Row) => plain(r.title) === plain(text);
+          for (const l of lists) l.rows.sort((a, b) => Number(is(b)) - Number(is(a)));
+          lists.sort((a, b) => Number(b.rows.some(is)) - Number(a.rows.some(is)));
           found.push(...lists.filter((l) => l.rows.length));
         }
         groups = [...found, ...(mode === "link" ? [] : commandRows.rows.length ? [commandRows] : [])];

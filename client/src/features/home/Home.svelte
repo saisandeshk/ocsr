@@ -100,6 +100,8 @@
     { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText },
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
+  /** What waits for you today: lines that belong together. */
+  const waiting = $derived(slots.filter((s) => s.place === "home" && (s.when?.() ?? true)));
 </script>
 
 <div class={["home", { fresh, alone: !!roadmap.error }]}>
@@ -165,7 +167,9 @@
                 </li>{/each}
             </ol>
           </section>{/if}
-        {#each slots.filter((s) => s.place === "home" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}
+        {#if waiting.length}<div class="waiting">
+            {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
+          </div>{/if}
         {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
       {/if}
     </div>
@@ -183,6 +187,9 @@
 </div>
 
 <style>
+  .waiting {
+    border-top: 1px solid var(--line);
+  }
   .home {
     container-type: size;
     height: 100%;

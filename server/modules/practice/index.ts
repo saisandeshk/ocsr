@@ -12,6 +12,7 @@ import { root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
 import { imports, importsOf, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
+import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
@@ -438,7 +439,10 @@ export default function (app: App) {
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
     }
-    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed");
+    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) {
+      app.use<Progress>("progress").mark(r.ref, "passed");
+      r.again = app.use<Again>("again").passed(r.ref, workspace, path);
+    }
     return r;
   }
   async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {

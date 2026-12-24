@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { App } from "./app.ts";
@@ -34,14 +35,36 @@ if (process.argv.includes("--dev")) {
   app.onClose(() => vite.close());
 } else {
   const dist = join(root, "client/dist");
+  const index = join(dist, "index.html");
+  // Notes, lessons and websites bring HTML of others into this page. It is cleaned, and if something ever got past that,
+  // it still could not run: only the app's own scripts may. And no website can put the desk into a frame.
+  const policy = () =>
+    [
+      "default-src 'self'",
+      `script-src 'self' 'wasm-unsafe-eval' ${[...readFileSync(index, "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)]
+        .map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`)
+        .join(" ")}`,
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data:",
+      "img-src * data: blob:",
+      "media-src * data: blob:",
+      "frame-src * data: blob:",
+      "connect-src 'self' data: blob: ws://127.0.0.1:* ws://localhost:*",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'self' chrome-extension://*",
+    ].join("; ");
   http.fallback = (c) => {
     let path = inside(dist, decodeURIComponent(c.url.pathname));
-    if (!existsSync(path) || statSync(path).isDirectory()) path = join(dist, "index.html");
+    if (!existsSync(path) || statSync(path).isDirectory()) path = index;
     if (!existsSync(path)) throw new Fail(503, "The app has not been built yet. Run ./ocsr build.");
     const hashed = c.url.pathname.startsWith("/assets/");
     const headers: Record<string, string> = {
       "Cache-Control": hashed ? "public, max-age=31536000, immutable" : "no-cache",
       Vary: "Accept-Encoding",
+      ...(path === index ? { "Content-Security-Policy": policy() } : {}),
     };
     // Brotli copies are made at build time; over a tunnel they are the difference between instant and not.
     if (/\bbr\b/.test(String(c.req.headers["accept-encoding"])) && existsSync(path + ".br"))

@@ -18,8 +18,7 @@
     width: 100%;
     height: 44px;
     padding: 0 4px;
-    border: solid var(--line);
-    border-width: 1px 0;
+    border-bottom: 1px solid var(--line);
     color: var(--ink-3);
     font: 400 14px/1 var(--sans);
   }

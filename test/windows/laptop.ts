@@ -115,6 +115,34 @@ test("Enter goes on with the last workspace: a website beside the code", { timeo
   assert.match(titles(), /Linked lists/);
 });
 
+test(
+  "working there: find a file, run it, record it, and Ctrl+W closes a tab and not the window",
+  { timeout: 120_000 },
+  async (t) => {
+    const press = async (keys: string, then = 1200) => {
+      look(
+        `Add-Type -AssemblyName System.Windows.Forms; $w = Get-Process | Where-Object { $_.MainWindowTitle -match 'Linked lists' } | Select-Object -First 1; $null = (New-Object -ComObject WScript.Shell).AppActivate($w.Id); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('${keys}')`,
+      );
+      await wait(then);
+    };
+    await press("^p");
+    await press("reverse.c");
+    await press("{ENTER}", 6000);
+    await press("^{ENTER}", 8000);
+    picture("3-run");
+    await press("^+{ENTER}", 8000);
+    await press(
+      "{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}{RIGHT}",
+      1500,
+    );
+    picture("4-recorded");
+    await press("^w", 2500);
+    t.diagnostic(titles());
+    assert.match(titles(), /Linked lists/, "the window is still there");
+    picture("5-tab-closed");
+  },
+);
+
 test("the command says how things are, and the icon opens the same desk again", { timeout: 90_000 }, async (t) => {
   ps.type("ocsr status");
   const said = await ps.hears(/Folder[\s\S]*PS .*>/);
@@ -122,7 +150,7 @@ test("the command says how things are, and the icon opens the same desk again", 
   assert.match(said, /Tunnel\s+up/);
   look(`Invoke-Item '${join(place("Desktop"), "ocsr.lnk")}'`);
   await wait(8000);
-  picture("3-from-the-icon");
+  picture("6-from-the-icon");
   assert.equal(keepers().length, 1, "one keeper however many windows");
   assert.equal(tunnels().length, 1, "one tunnel however many windows");
 });
@@ -151,7 +179,7 @@ test("without a second computer: ocsr in WSL opens the same way", { timeout: 180
   await until("the desk", () => state().startsWith("up"));
   await until("the window", () => windows().length);
   await wait(10_000);
-  picture("4-wsl");
+  picture("7-wsl");
   assert.match(titles(), /ocsr/i);
   close(windows());
 });

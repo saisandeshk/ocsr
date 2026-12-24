@@ -21,6 +21,17 @@ export type Asked = Card & {
   anchor?: string;
   next: [string, string, string, string];
 };
+/** Something solved before, to be built once more from its empty starter. */
+export type Rebuild = {
+  ref: string;
+  title: string;
+  kind: string;
+  /** Where it was solved, and the file. */ workspace: string;
+  path: string;
+  last: number;
+  times: number;
+  begun: boolean;
+};
 export type Session = { cards: Card[]; /** Due, but more than a day should hold. */ later: number; done: number };
 export type Summary = {
   due: number;
