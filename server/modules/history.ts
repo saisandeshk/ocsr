@@ -36,7 +36,7 @@ export class History {
 
   /** Keeps a version of a file: what is on disk now, or `data`. Nothing is added when the newest version already says the same. */
   keep(id: string, path: string, o: { data?: Buffer; at?: number; why?: string; name?: string } = {}): number | undefined {
-    const file = inside(this.spaces.dir(id), path); let data = o.data, at = o.at ?? Date.now();
+    const file = inside(this.spaces.dir(id), path); if (path.split("/").some((p) => skip.has(p))) return; let data = o.data, at = o.at ?? Date.now();
     if (!data) { const s = statSync(file, { throwIfNoEntry: false }); if (!s?.isFile() || s.size > KEEP) return; data = readFileSync(file); at = Math.min(at, Math.round(s.mtimeMs)); }
     if (data.length > KEEP) return;
     const space = this.space(id), hash = createHash("sha256").update(data).digest("base64url"), last = this.last(space, path);

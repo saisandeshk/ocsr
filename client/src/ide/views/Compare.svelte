@@ -1,0 +1,40 @@
+<script lang="ts">
+  // Two texts side by side, or in one column where there is little room. The arrows between them take a change back.
+  import { onMount } from "svelte";
+  import { ArrowDown, ArrowUp, Columns2, Rows2 } from "@lucide/svelte";
+  import type * as M from "monaco-editor/editor/editor.api.js";
+  import { langOf } from "../../../../shared/syntax";
+  import { look, prefs, setPref } from "../../core/prefs.svelte";
+  import { fail } from "../../core/toast.svelte";
+  import Button from "../../ui/Button.svelte";
+  import type { Comparison } from "../compare";
+  import type { Doc } from "../docs.svelte";
+  import { ide } from "../ide.svelte";
+  let { path, left, right, line }: Comparison = $props();
+  let host: HTMLElement, ed = $state.raw<M.editor.IStandaloneDiffEditor>(), width = $state(0), changes = $state(-1), at = $state(0), doc = $state.raw<Doc>();
+  const narrow = $derived(width > 0 && width < 640), side = $derived(!narrow && prefs.diffSide !== false);
+  const look_ = () => ({ fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace', fontSize: prefs.fontSize, lineHeight: Math.round(prefs.fontSize * 1.62), fontLigatures: prefs.ligatures, wordWrap: prefs.wrap ? ("on" as const) : ("off" as const), renderSideBySide: side });
+  let mine: M.editor.ITextModel[] = [], live = true, held: { path: string; done: () => void } | undefined;
+  async function fill() {
+    const { monaco, ensureLang, repaint } = await import("../monaco"); await repaint(); const lang = langOf(path); await ensureLang(lang); if (!live) return;
+    // The file's own text when it is open or can be opened; a copy of it otherwise.
+    if (held && (right || held.path !== path)) { held.done(); held = undefined; } if (!right && !held) { const h = await ide.hold(path).catch(() => null); if (h) held = { path, done: h.done }; } if (!live) return held?.done(); doc = right ? undefined : (ide.docs.all.get(path) ?? undefined);
+    ed ??= monaco.editor.createDiffEditor(host, { ...look_(), automaticLayout: true, minimap: { enabled: false }, scrollBeyondLastLine: false, padding: { top: 8, bottom: 80 }, renderOverviewRuler: false, useInlineViewWhenSpaceIsLimited: false, hideUnchangedRegions: { enabled: true, contextLineCount: 4, minimumLineCount: 6 }, renderMarginRevertIcon: true, renderGutterMenu: false, originalEditable: false, lineNumbersMinChars: 3, glyphMargin: false, folding: false, stickyScroll: { enabled: false }, scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false }, fixedOverflowWidgets: true, diffAlgorithm: "advanced", ignoreTrimWhitespace: false, renderIndicators: true });
+    const make = (text: string) => { const m = monaco.editor.createModel(text.replace(/\r\n/g, "\n"), lang); return m; }, old = mine, a = make(left.text), b = doc?.model ?? make(right?.text ?? ""); mine = b === doc?.model ? [a] : [a, b]; changes = -1; ed.updateOptions({ readOnly: !doc, renderMarginRevertIcon: !!doc }); ed.setModel({ original: a, modified: b }); old.forEach((m) => m.dispose()); if (line) ed.getModifiedEditor().revealLineInCenter(line);
+  }
+  onMount(() => () => { live = false; ed?.dispose(); mine.forEach((m) => m.dispose()); held?.done(); });
+  $effect(() => { left; right; path; void fill().catch(fail); });
+  $effect(() => { const e = ed; if (!e) return; const count = () => { const c = e.getLineChanges(); if (c) changes = c.length; }, d = e.onDidUpdateDiff(count), m = e.getModifiedEditor().onDidChangeCursorPosition(() => { const l = e.getModifiedEditor().getPosition()!.lineNumber, c = e.getLineChanges() ?? []; at = c.findIndex((x) => l >= x.modifiedStartLineNumber && l <= Math.max(x.modifiedStartLineNumber, x.modifiedEndLineNumber)) + 1; }); count(); return () => { d.dispose(); m.dispose(); }; });
+  $effect(() => { const o = look_(); ed?.updateOptions(o); });
+  $effect(() => { look.dark; void import("../monaco").then((m) => m.repaint()); });
+  // The file was renamed or deleted while it is compared: look again.
+  $effect(() => { const d = doc; if (!d) return; const w = d.model.onWillDispose(() => { held = undefined; if (live) queueMicrotask(() => void fill().catch(fail)); }); return () => w.dispose(); });
+</script>
+<div class="tool"><span class="cut"><b>{left.label}</b> <i>→</i> <b>{right?.label ?? (doc ? "Now" : "The file")}</b></span><span class="num">{changes < 0 ? "" : changes === 0 ? "no differences" : at ? `${at} of ${changes}` : changes === 1 ? "1 change" : `${changes} changes`}</span><u></u>
+  <Button look="quiet" size="s" icon={ArrowUp} label="Previous change" keys="Shift+F7" disabled={changes < 1} onclick={() => ed?.goToDiff("previous")} /><Button look="quiet" size="s" icon={ArrowDown} label="Next change" keys="F7" disabled={changes < 1} onclick={() => ed?.goToDiff("next")} />
+  {#if !narrow}<Button look="quiet" size="s" icon={side ? Rows2 : Columns2} label={side ? "One column" : "Side by side"} onclick={() => setPref("diffSide", !side)} />{/if}</div>
+<div class="diff" bind:this={host} bind:clientWidth={width}></div>
+<style>
+  .tool { display: flex; align-items: center; gap: 2px; flex: none; height: var(--h-tool); padding: 0 5px 0 14px; border-bottom: 1px solid var(--line); } .cut { color: var(--ink-3); } b { font-weight: 500; color: var(--ink); } i { font-style: normal; color: var(--ink-4); padding: 0 3px; } .num { margin-left: 14px; white-space: nowrap; } u { flex: 1; }
+  .diff { flex: 1; min-height: 0; } .diff :global { .monaco-editor { outline: none !important; } .cursors-layer .cursor { background: var(--path) !important; } .diff-hidden-lines .center { font: 400 11px/1 var(--mono); color: var(--ink-4); background: var(--surface); } .diff-hidden-lines a, .diff-hidden-lines .breadcrumb-item { color: var(--ink-3); } .gutter-delete, .insert-sign, .delete-sign { opacity: .6 !important; } .codicon-arrow-right, .revertButton { cursor: pointer; color: var(--ink-3); } .monaco-diff-editor .margin-view-overlays .line-numbers { padding-right: 6px; } }
+</style>

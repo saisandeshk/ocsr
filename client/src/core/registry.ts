@@ -24,7 +24,12 @@ export const slots: Slot[] = [];
 export const registerSlot = (s: Slot) => { slots.push(s); slots.sort((a, b) => a.order - b.order); };
 
 /** Results for the palette. `q` is trimmed and never empty. Return the best few, quickly. */
-export type Found = { title: string; note?: string; icon?: Component<any>; path?: string; score?: number; run: () => void };
+export type Found = { title: string; note?: string; icon?: Component<any>; path?: string; score?: number; run: () => void; /** Two letters in place of the icon: a language. */ sign?: string; keys?: string; /** Letters of the title that matched. */ marks?: number[]; /** Starts a new heading in a lookup. */ group?: string; /** Called when the row is highlighted, to show it in place. */ peek?: () => void };
 export type Finder = { id: string; heading: string; order: number; find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]> };
 export const finders: Finder[] = [];
 export const registerFinder = (f: Finder) => { finders.push(f); finders.sort((a, b) => a.order - b.order); };
+
+/** The palette's box used for one thing: files, symbols, a line. Open it with run("palette.open", text, id). `q` may be empty. */
+export type Lookup = { id: string; placeholder: string; /** Shown when nothing is found. */ none?: string; find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]>; /** It closed without a choice: put back what peeking moved. */ leave?: () => void };
+export const lookups = new Map<string, Lookup>();
+export const registerLookup = (l: Lookup) => void lookups.set(l.id, l);

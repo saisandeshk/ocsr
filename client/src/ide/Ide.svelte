@@ -1,46 +1,62 @@
+<script module lang="ts">
+  import { git } from "./git.svelte";
+  import { install } from "./keys.svelte";
+  git.listen(); install();
+</script>
 <script lang="ts">
-  // The building side: files, editor, and the panel under it (or beside it, when there is room and you prefer that).
+  // The building side: files, one or two groups of tabs, the panel under them (or beside, when you prefer that), the status bar.
   import { PanelBottom, PanelLeft, PanelRight, Plus, X } from "@lucide/svelte";
-  import { langName, langOf, langSign } from "../../../shared/syntax";
-  import { command } from "../core/commands.svelte";
+  import { tick } from "svelte";
+  import { langName, langSign } from "../../../shared/syntax";
+  import { command, run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
   import { fail } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
-  import Menu, { type Item } from "../ui/Menu.svelte";
+  import Menu from "../ui/Menu.svelte";
+  import { ago } from "../ui/ago";
   import Split from "../ui/Split.svelte";
-  import Tabs from "../ui/Tabs.svelte";
-  import { tip } from "../ui/tip";
-  import Editor from "./Editor.svelte";
+  import { pretty } from "../ui/tip";
   import Files from "./Files.svelte";
   import { ide } from "./ide.svelte";
+  import { create, fresh, paste } from "./new";
+  import Pane from "./Pane.svelte";
+  import StatusBar from "./StatusBar.svelte";
   import { starters } from "./starters";
-  let menu: Menu, about = $state(""), seen = $state<Record<string, boolean>>({});
-  const showing = $derived(!!desk.ws?.ide.files), list = $derived(panels.filter((p) => p.when?.() ?? true)), open = $derived(list.find((p) => p.id === ide.panel)), side = $derived(prefs.panelSide === "right"), names = $derived(ide.tabs.map((t) => t.path.split("/").pop()!));
+  let seen = $state<Record<string, boolean>>({}), width = $state(800), files = $state<Files>();
+  const showing = $derived(!!desk.ws?.ide.files), list = $derived(panels.filter((p) => p.when?.() ?? true)), open = $derived(list.find((p) => p.id === ide.panel)), side = $derived(prefs.panelSide === "right"), narrow = $derived(width < 560), two = $derived(ide.groups.length > 1), blank = $derived(!two && !ide.groups[0].tabs.length);
   $effect(() => { if (open) seen[open.id] = true; });
-  const files = (on: boolean) => desk.set({ ide: { ...desk.ws!.ide, files: on } });
-  const create = async (lang: string) => { const s = starters[lang], have = new Set(ide.files().map((f) => f.path)); let name = s.name; for (let n = 2; have.has(name); n++) name = s.name.replace(/(\.[^.]+)?$/, `-${n}$1`); setPref("lang", lang); await ide.write({ [name]: s.text }).catch(fail); if (s.at) ide.reveal(...s.at); };
-  const fresh: Item[] = Object.keys(starters).map((l) => ({ label: langName[l] || l, note: starters[l].name, run: () => void create(l) }));
-  const tabMenu = (): Item[] => [{ label: "Close", keys: "Alt+W", run: () => void ide.close(about) }, { label: "Close others", run: () => ide.tabs.filter((t) => t.path !== about).forEach((t) => void ide.close(t.path)) }, "line", { label: "Copy path", run: () => void navigator.clipboard.writeText(about) }];
-  command({ id: "ide.files", title: "Show or hide files", group: "Editor", keys: "Mod+B", when: () => !!desk.ws, run: () => files(!showing) }, { id: "ide.panel", title: "Show or hide the panel", group: "Editor", keys: "Mod+J", when: () => !!desk.ws, run: () => ide.toggle() }, { id: "ide.close", title: "Close file", group: "Editor", keys: "Alt+W", when: () => !!ide.active, run: () => ide.close(ide.active!) }, { id: "ide.save", title: "Save", group: "Editor", keys: "Mod+S", when: () => !!ide.active, run: () => ide.save() }, { id: "ide.side", title: "Move the panel below or beside the editor", group: "Editor", when: () => !!desk.ws, run: () => setPref("panelSide", side ? "bottom" : "right") });
+  const show = (on: boolean) => desk.set({ ide: { ...desk.ws!.ide, files: on } }), step = (d: number) => { const g = ide.group, i = g.tabs.findIndex((t) => t.path === g.active), t = g.tabs[(i + d + g.tabs.length) % g.tabs.length]; if (t) void ide.open(t.path, { group: g, focus: true, still: true }); }, zoom = (by: number) => setPref("fontSize", by ? Math.max(9, Math.min(28, prefs.fontSize + by)) : 13.5), some = () => !!ide.active;
+  // What was worked on last, for a workspace with files but nothing open.
+  const here = $derived(blank ? ide.files().filter((f) => !f.name.startsWith(".")).sort((a, b) => b.at - a.at).slice(0, 4) : []);
+  const reveal = async (p?: string) => { if (!showing) { show(true); await tick(); } files?.reveal(typeof p === "string" ? p : ide.active!, true); };
+  $effect(() => command(
+    { id: "ide.files", title: "Show or hide files", group: "View", keys: "Mod+B", when: () => !!desk.ws, run: () => show(!showing) }, { id: "ide.tree", title: "Go to the files", group: "Go", keys: "Mod+Shift+E", when: () => !!desk.ws, run: async () => { if (!showing) { show(true); await tick(); } files?.focus(); } }, { id: "files.reveal", title: "Show this file among the files", group: "Go", when: some, run: reveal }, { id: "files.rename", title: "Rename this file", group: "File", when: () => some() && !ide.tab?.virtual, run: async (p?: string) => { await reveal(p); files?.rename(typeof p === "string" ? p : ide.active!); } },
+    { id: "ide.panel", title: "Show or hide the panel", group: "View", keys: "Mod+J", when: () => !!desk.ws, run: () => ide.toggle() }, { id: "ide.side", title: "Move the panel below or beside the editor", group: "View", when: () => !!desk.ws, run: () => setPref("panelSide", side ? "bottom" : "right") },
+    { id: "ide.save", title: "Save", group: "File", keys: "Mod+S", when: some, run: () => ide.save() }, { id: "ide.close", title: "Close this file", group: "File", keys: "Alt+W Mod+W Mod+F4", when: some, run: () => ide.close(ide.active!, ide.group) }, { id: "ide.reopen", title: "Open the last closed file again", group: "File", keys: "Mod+Shift+T", when: () => !!desk.ws, run: () => ide.reopen() }, { id: "ide.pin", title: "Pin or unpin this tab", group: "File", when: some, run: () => ide.pin(ide.group, ide.active!) },
+    { id: "ide.next", title: "Next tab", group: "Go", keys: "Mod+PageDown", when: some, run: () => step(1) }, { id: "ide.prev", title: "Previous tab", group: "Go", keys: "Mod+PageUp", when: some, run: () => step(-1) }, { id: "ide.last", title: "Go to the file before this one", group: "Go", keys: "Mod+Tab", when: () => ide.group.recent.length > 1, run: () => ide.open(ide.group.recent.find((p) => p !== ide.active && ide.group.has(p)) ?? ide.active!, { group: ide.group, still: true }) },
+    { id: "ide.split", title: "Open to the side", group: "View", keys: "Mod+\\", when: some, run: () => ide.carry(ide.group, ide.active!, { copy: true, down: two ? undefined : false }) }, { id: "ide.below", title: "Open below", group: "View", when: () => some() && !two, run: () => ide.carry(ide.group, ide.active!, { copy: true, down: true }) }, { id: "ide.turn", title: "Put the two editors side by side or one below the other", group: "View", when: () => two, run: () => { ide.down = !ide.down; ide.keep(); } }, { id: "ide.carry", title: "Move this tab to the other side", group: "View", keys: "Mod+Alt+ArrowRight Mod+Alt+ArrowLeft", when: some, run: () => ide.carry(ide.group, ide.active!) },
+    { id: "ide.first", title: "Go to the first editor", group: "Go", keys: "Mod+1", when: () => two, run: () => { ide.focus(ide.groups[0]); ide.editor?.focus(); } }, { id: "ide.second", title: "Go to the second editor", group: "Go", keys: "Mod+2", when: () => two, run: () => { ide.focus(ide.groups[1]); ide.editor?.focus(); } },
+    { id: "ide.back", title: "Back to where the cursor was", group: "Go", keys: "Alt+ArrowLeft", where: "code", when: () => ide.canBack, run: () => ide.travel(-1) }, { id: "ide.forward", title: "Forward again", group: "Go", keys: "Alt+ArrowRight", where: "code", when: () => ide.canForward, run: () => ide.travel(1) },
+    { id: "ide.wrap", title: "Wrap long lines", group: "View", keys: "Alt+Z", when: some, run: () => setPref("wrap", !prefs.wrap) }, { id: "ide.larger", title: "Larger code", group: "View", keys: "Mod+=", where: "code", run: () => zoom(0.5) }, { id: "ide.smaller", title: "Smaller code", group: "View", keys: "Mod+-", where: "code", run: () => zoom(-0.5) }, { id: "ide.normal", title: "Code in its normal size", group: "View", keys: "Mod+0", where: "code", run: () => zoom(0) },
+    { id: "file.new", title: "New file", group: "File", keys: "Mod+Alt+N Mod+N", when: () => !!desk.ws, run: () => run("palette.open", "", "new") },
+  ));
+  // The two side buttons of the mouse go back and forward through places in the code, not through the pages of the browser.
+  const travel = (e: MouseEvent) => { if (e.button === 3 || e.button === 4) { e.preventDefault(); e.stopPropagation(); if (e.type === "mouseup") void ide.travel(e.button === 3 ? -1 : 1); } };
 </script>
+<svelte:window onpaste={(e) => { if (blank && desk.ws?.view !== "read" && !(e.target as HTMLElement).closest?.("input, textarea, [contenteditable], dialog, .xterm")) void paste(e).catch(fail); }} />
 
+{#snippet toggle()}<span class="lead"><Button look="quiet" size="s" icon={PanelLeft} label="Files" keys="Mod+B" pressed={showing} onclick={() => show(!showing)} /></span>{/snippet}
+{#snippet tools()}<Menu items={fresh} align="end" width={260}>{#snippet button({ toggle })}<Button look="quiet" size="s" icon={Plus} label="New file" keys="Mod+Alt+N" onclick={toggle} />{/snippet}</Menu>{#each slots.filter((s) => s.place === "run" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}{/snippet}
+{#snippet none()}{/snippet}
+{#snippet one()}{#key ide.groups[0].id}<Pane group={ide.groups[0]} start={toggle} end={two && !ide.down ? none : tools} />{/key}{/snippet}
+{#snippet other()}{#if ide.groups[1]}{#key ide.groups[1].id}<Pane group={ide.groups[1]} end={ide.down ? none : tools} />{/key}{/if}{/snippet}
 {#snippet editor()}
-  <div class="edit">
-    {#if ide.tabs.length}
-      <Tabs label="Open files" items={ide.tabs.map((t) => ({ id: t.path, t }))} active={ide.active} soft={(x) => x.t.preview} onpick={(p) => void ide.open(p, { focus: false })} onclose={(p) => void ide.close(p)} onmove={(p, to) => { const i = ide.tabs.findIndex((t) => t.path === p); ide.tabs.splice(to, 0, ...ide.tabs.splice(i, 1)); }} onmenu={(p, e) => { about = p; menu.openAt(e.clientX, e.clientY); }}>
-        {#snippet start()}{@render toggle()}{/snippet}
-        {#snippet tab({ t })}{const name = $derived(t.virtual?.title || t.path.split("/").pop()!)}<span class="mark">{langSign[langOf(name)] || "·"}</span><span class="cut" {@attach tip(t.virtual ? "" : t.path)}>{name}</span>{#if !t.virtual && names.filter((n) => n === name).length > 1}<small class="faint cut">{t.path.split("/").slice(-2, -1)[0] || "/"}</small>{/if}{#if t.dirty}<i class="dot" aria-label="Not saved yet"></i>{/if}{/snippet}
-        {#snippet end()}<Menu items={fresh} align="end" width={210}>{#snippet button({ toggle })}<Button look="quiet" size="s" icon={Plus} label="New file" onclick={toggle} />{/snippet}</Menu>{#each slots.filter((s) => s.place === "run" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}{/snippet}
-      </Tabs>
-    {:else}<div class="bar">{@render toggle()}<span></span></div>{/if}
-    <Editor />
-    {#if !ide.active}<div class="blank"><p>Start writing in</p><div>{#each Object.keys(starters).slice(0, 6) as l}<button class={[{ last: l === prefs.lang }]} onclick={() => create(l)}><span class="sign lang">{langSign[l]}</span>{langName[l]}</button>{/each}</div></div>{/if}
-  </div>
+  <Split a={one} b={other} column={ide.down} show={two ? "both" : "a"} at={desk.size(ide.down ? "groupsy" : "groups", 0.5)} min={ide.down ? 110 : 160} label="Resize the two editors" onchange={(v) => desk.resize(ide.down ? "groupsy" : "groups", v)} />
+  {#if blank}<div class="blank"><p>Start writing in</p><div>{#each Object.keys(starters).slice(0, 6) as l}<button class={[{ last: l === prefs.lang }]} onclick={() => create(starters[l], l)}><span class="sign lang">{langSign[l]}</span>{langName[l]}</button>{/each}</div>{#if here.length}<ul>{#each here as f (f.path)}<li><button onclick={() => ide.open(f.path)}><span class="cut">{f.path}</span><small class="faint">{ago(f.at)}</small></button></li>{/each}</ul>{/if}<p class="faint">or paste code{#if here.length}, or find a file with <kbd>{pretty("Mod+P")}</kbd>{/if}</p></div>{/if}
 {/snippet}
-{#snippet toggle()}<span class="lead"><Button look="quiet" size="s" icon={PanelLeft} label="Files" keys="Mod+B" pressed={showing} onclick={() => files(!showing)} /></span>{/snippet}
 {#snippet panel()}
   <div class="panel"><div class="bar" role="tablist" aria-label="Panel">
       {#each list as p (p.id)}{const n = $derived(p.badge?.())}<button role="tab" class="pick" aria-selected={p.id === ide.panel} onclick={() => ide.show(p.id)}>{p.title}{#if n}<b>{n}</b>{/if}</button>{/each}
@@ -48,17 +64,23 @@
     {#each list.filter((p) => seen[p.id]) as p (p.id)}<div class="body" hidden={p.id !== ide.panel} role="tabpanel"><Lazy load={p.load} props={{ active: p.id === ide.panel }} /></div>{/each}
   </div>
 {/snippet}
+{#snippet tree()}{#if showing}<Files bind:this={files} onopen={() => narrow && show(false)} />{/if}{/snippet}
+{#snippet main()}<Split a={editor} b={panel} column={!side} show={open ? "both" : "a"} at={desk.size(side ? "panelx" : "panel", side ? 0.58 : 0.62)} start={side ? 0.58 : 0.62} min={side ? 260 : 120} minB={side ? 260 : 90} label="Resize the panel" onchange={(v) => desk.resize(side ? "panelx" : "panel", v)} />{/snippet}
 
-<div class={["ide", { showing }]}>
-  {#if showing}<aside><Files /></aside>{/if}
-  <div class="main"><Split a={editor} b={panel} column={!side} show={open ? "both" : "a"} at={desk.size(side ? "panelx" : "panel", side ? 0.58 : 0.62)} start={side ? 0.58 : 0.62} min={side ? 260 : 120} minB={side ? 260 : 90} label="Resize the panel" onchange={(v) => { desk.resize(side ? "panelx" : "panel", v); }} /></div>
-</div>
-<Menu bind:this={menu} items={tabMenu} width={180} />
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="ide" aria-label="Code" bind:clientWidth={width} onmousedowncapture={travel} onmouseupcapture={travel}>
+  <div class="work">{#if narrow}{@render main()}{#if showing}<button class="veil" aria-label="Hide files" tabindex="-1" onclick={() => show(false)}></button><aside>{@render tree()}</aside>{/if}{:else}<Split a={tree} b={main} px show={showing ? "both" : "b"} at={desk.size("files", 196)} start={196} min={140} minB={300} label="Resize the files" onchange={(v) => desk.resize("files", v)} />{/if}</div>
+  <StatusBar />
+</section>
 <style>
-  .ide { display: grid; grid-template-columns: minmax(0, 1fr); height: 100%; min-width: 0; background: var(--bg); } .showing { grid-template-columns: minmax(150px, 210px) minmax(0, 1fr); } aside { min-width: 0; border-right: 1px solid var(--line); overflow: hidden; } .main { min-width: 0; min-height: 0; }
-  .edit { position: relative; display: flex; flex-direction: column; height: 100%; } .bar { display: flex; align-items: center; gap: 2px; height: var(--h-tabs); padding-right: 5px; border-bottom: 1px solid var(--line); flex: none; } .lead { padding-left: 5px; display: inline-flex; }
-  .mark { font: 600 8.5px/1 var(--mono); color: var(--ink-4); letter-spacing: -.03em; } .edit :global([aria-selected="true"] .mark) { color: var(--path); } .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); flex: none; } small { font: 400 11px/1 var(--mono); }
-  .blank { position: absolute; inset: var(--h-tabs) 0 0; display: grid; place-content: center; justify-items: center; gap: 14px; color: var(--ink-3); } .blank div { display: grid; grid-template-columns: repeat(3, 128px); gap: 8px; } .blank button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-3); color: var(--ink-2); font: 500 13px/1 var(--sans); transition: background var(--fast), border-color var(--fast); } .blank button:hover { background: var(--hover); color: var(--ink); border-color: var(--line-3); } .blank .last { border-color: var(--path-mid); } .blank .last .sign { background: var(--path); color: var(--on-path); }
-  .panel { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); } .panel .bar { padding-left: 4px; } .pick { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 9px; color: var(--ink-3); font: 450 12.5px/1 var(--sans); white-space: nowrap; } .pick:hover { color: var(--ink); } .pick[aria-selected="true"] { color: var(--ink); } .pick[aria-selected="true"]::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--path); border-radius: 2px 2px 0 0; } .pick b { min-width: 16px; padding: 2px 4px; border-radius: 8px; background: var(--press); font: 600 10px/1.2 var(--mono); text-align: center; } .tools { flex: 1; display: flex; justify-content: flex-end; min-width: 0; }
+  .ide { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); } .work { position: relative; flex: 1; min-height: 0; }
+  aside { position: absolute; z-index: 30; inset: 0 auto 0 0; width: min(260px, 82%); border-right: 1px solid var(--line-2); box-shadow: var(--shadow); } .veil { position: absolute; z-index: 29; inset: 0; background: var(--veil); }
+  .bar { display: flex; align-items: center; gap: 2px; height: var(--h-tabs); padding: 0 5px 0 4px; border-bottom: 1px solid var(--line); flex: none; } .lead { padding-left: 5px; display: inline-flex; }
+  .blank { position: absolute; inset: var(--h-tabs) 0 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; color: var(--ink-3); container-type: inline-size; } .blank div { display: grid; grid-template-columns: repeat(3, 128px); gap: 8px; } .blank button { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-3); color: var(--ink-2); font: 500 13px/1 var(--sans); transition: background var(--fast), border-color var(--fast); } .blank button:hover { background: var(--hover); color: var(--ink); border-color: var(--line-3); } .blank .last { border-color: var(--path-mid); } .blank .last .sign { background: var(--path); color: var(--on-path); } kbd { font: 500 11.5px/1 var(--mono); color: var(--ink-3); }
+  ul { display: grid; width: 400px; max-width: 100%; } .blank li button { width: 100%; height: 30px; border: 0; justify-content: space-between; font: 400 12.5px/1.4 var(--mono); } small { flex: none; font: 400 12px/1 var(--sans); }
+  @container (max-width: 410px) { .blank div { grid-template-columns: repeat(2, 128px); } }
+  .panel { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); } .pick { position: relative; display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 9px; color: var(--ink-3); font: 450 12.5px/1 var(--sans); white-space: nowrap; } .pick:hover { color: var(--ink); } .pick[aria-selected="true"] { color: var(--ink); } .pick[aria-selected="true"]::after { content: ""; position: absolute; left: 9px; right: 9px; bottom: -1px; height: 2px; background: var(--path); border-radius: 2px 2px 0 0; } .pick b { min-width: 16px; padding: 2px 4px; border-radius: 8px; background: var(--press); font: 600 10px/1.2 var(--mono); text-align: center; } .tools { flex: 1; display: flex; justify-content: flex-end; min-width: 0; }
   .body { flex: 1; min-height: 0; overflow: hidden; }
+  /* What changed since the last commit, in the margin. */
+  .ide :global { .git.add, .git.mod, .git.cut { cursor: pointer; } .git.add::before, .git.mod::before, .git.cut::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--ok); } .git.mod::before { background: var(--ink-4); } .git.cut::before { top: auto; bottom: -3px; width: 7px; height: 6px; background: var(--bad); clip-path: polygon(0 0, 100% 50%, 0 100%); } .git.cut.top::before { top: -3px; bottom: auto; } }
 </style>
