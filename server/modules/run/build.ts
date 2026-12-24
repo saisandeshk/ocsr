@@ -697,8 +697,10 @@ export class Builder {
       return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript")
       return go(process.execPath, [
-        "--experimental-transform-types",
         "--disable-warning=ExperimentalWarning",
+        "--enable-source-maps",
+        "--import",
+        new URL("./typescript.ts", import.meta.url).href,
         ...flags,
         f,
       ]);

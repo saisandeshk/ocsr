@@ -107,6 +107,24 @@ test("programs in many languages build, run and say hello", async (t) => {
         assert.match(s.text, /hello from \S+/);
       });
 });
+test("TypeScript has all of its language: enums, namespaces, parameter properties, and lines that are right", async () => {
+  const s = await run(
+    "shapes.ts",
+    [
+      "enum Kind { Dot = 1, Line }",
+      "namespace Units { export const each = 10; }",
+      "class Shape { constructor(readonly kind: Kind, private size: number) {} get area() { return this.size * Units.each; } }",
+      "const s: Shape = new Shape(Kind.Line, 4);",
+      "console.log(Kind[s.kind], s.area);",
+      "interface Named { name: string }",
+      "function whose(n?: Named): string { return n!.name; }",
+      "whose();",
+    ].join("\n"),
+  );
+  assert.match(s.text, /^Line 40\n/);
+  assert.match(s.text, /shapes\.ts:7:\d+/);
+  assert.doesNotMatch(s.text, /Warning/);
+});
 test("a mistake is found where it is, and a crash says why", async () => {
   const bad = await run(
     "bad.c",
