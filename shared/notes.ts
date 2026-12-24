@@ -66,7 +66,7 @@ export function labelOf(c: Capture): string {
 export const readLabel = (label: string) => { const m = /^(?:▸ )?((?:\d+:)?\d?\d:\d\d|p\. \S+) · ([^]+)$/.exec(label); return m ? { where: m[1], title: m[2] } : { where: "", title: label }; };
 
 /** Someone else's words, written so that Markdown shows them as they were. Escapes only what would change them. */
-export const verbatim = (text: string) => text.replace(/\\(?=[!-/:-@[-`{-~])/g, "\\\\").replace(/(^|[^\w\\])([*_~]+)(?=\S)|(?<=\S)([*_~]+)(?=\W|$)/gm, (m, before, a, b) => (before ?? "") + [...(a || b)].map((c) => "\\" + c).join("")).replace(/<(?=[a-z/!?])/gi, "\\<").replace(/\[(?=[^\]\n]*\][([:])/g, "\\[").replace(/\$(?=\S)/g, "\\$").replace(/^(\s*)(#{1,6}(?=\s)|[-+>](?=\s|$)|\|)/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(?=\s)/gm, "$1\\$2");
+export const verbatim = (text: string) => text.replace(/\\(?=[!-/:-@[-`{-~])/g, "\\\\").replace(/(^|[^\w\\])([*_~]+)(?=\S)|(?<=\S)([*_~]+)(?=\W|$)/gm, (_, before, a, b) => (before ?? "") + [...(a || b)].map((c) => "\\" + c).join("")).replace(/<(?=[a-z/!?])/gi, "\\<").replace(/\[(?=[^\]\n]*\][([:])/g, "\\[").replace(/\$(?=\S)/g, "\\$").replace(/^(\s*)(#{1,6}(?=\s)|[-+>](?=\s|$)|\|)/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(?=\s)/gm, "$1\\$2");
 
 /** A capture as Markdown: the passage, then one line that leads back to it, then what was thought about it. */
 export const blockOf = (c: Capture) => captured(c) + (c.note?.trim() ? "\n\n" + c.note.trim() : "");

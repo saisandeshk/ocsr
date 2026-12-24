@@ -1,6 +1,6 @@
 // All notes together: finding things in them, naming what a note can link to, and taking them out. Each workspace's
 // notes are its own notes.md and are read and written like any other file; nothing about them is kept elsewhere.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { crc32 } from "node:zlib";
 import { blocksOf, exported, type NoteBlock, type NoteGroup, type NoteLink } from "../../shared/notes.ts";
@@ -50,7 +50,8 @@ export default function (app: App) {
         if (b.kind !== "text" && b.kind !== "head") counts[b.kind] = (counts[b.kind] || 0) + 1; if (only && only !== w.id) return;
         if (kind ? b.kind === kind : !(words.length && b.kind === "text" && hits.at(-1)?.text.endsWith(b.text))) hits.push(kind || (words.length && all !== b && !words.every((x) => b.text.toLowerCase().includes(x))) ? all : b);
       });
-      if (hits.length) groups.push({ id: w.id, name: w.name, path: w.path, at: n.at, total: hits.length, blocks: hits.slice(0, only ? undefined : limit) });
+      if (!hits.length) continue; const first = hits.slice(0, only ? undefined : limit); if (first.length > 1 && first.length < hits.length && first.at(-1)!.kind === "head") first.pop();
+      groups.push({ id: w.id, name: w.name, path: w.path, at: n.at, total: hits.length, blocks: first });
     }
     groups.sort((a, b) => b.at - a.at); return c.query("counts") ? { groups, counts } : groups;
   });
@@ -60,7 +61,7 @@ export default function (app: App) {
   });
   // One file when that is all there is; with pictures, a zip that holds both.
   app.route("GET", "/api/notes/:id/export", (c) => {
-    const dir = spaces.dir(c.params.id), f = join(dir, "notes.md"); if (!existsSync(f)) throw new Fail(404, "There are no notes here yet."); const name = spaces.get(c.params.id).name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || c.params.id, text = exported(readFileSync(f, "utf8"));
+    const dir = spaces.dir(c.params.id), f = join(dir, "notes.md"); if (!existsSync(f)) throw new Fail(404, "There are no notes here yet."); const name = spaces.get(c.params.id).name.replace(/[\\/:*?"<>|\s\x00-\x1f]+/g, " ").trim() || c.params.id, text = exported(readFileSync(f, "utf8"));
     const pictures = [...new Set([...text.matchAll(/!\[(?:\\.|[^\]\\])*\]\(([^()\s]+)\)/g)].map((m) => { try { return decodeURIComponent(m[1]).replace(/^\.\//, ""); } catch { return ""; } }))].filter((p) => { try { return p && !/^[a-z]+:/i.test(p) && statSync(inside(dir, p)).isFile(); } catch { return false; } });
     const file = `${name}.${pictures.length ? "zip" : "md"}`, body = pictures.length ? zip([{ name: `${name}/${name}.md`, data: Buffer.from(text) }, ...pictures.map((p) => ({ name: `${name}/${p}`, data: readFileSync(inside(dir, p)) }))]) : Buffer.from(text);
     c.res.writeHead(200, { "Content-Type": pictures.length ? "application/zip" : "text/markdown; charset=utf-8", "Content-Length": body.length, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file)}` }).end(body);

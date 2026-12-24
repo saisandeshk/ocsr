@@ -59,7 +59,7 @@ class Drawn extends WidgetType {
   ignoreEvent() { return true; }
 }
 const el = (tag: string, cls: string, inner = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = inner; return e; };
-const hide = Decoration.replace({}), cls = (name: string) => Decoration.mark({ class: name }), sign = cls("sign-md");
+const hide = Decoration.replace({}), cls = (name: string) => Decoration.mark({ class: name }), sign = cls("sign-md"), tied = cls("tied");
 const press = (e: HTMLElement, f: () => void) => { e.addEventListener("mousedown", (m) => { m.preventDefault(); m.stopPropagation(); }); e.addEventListener("click", (m) => { m.preventDefault(); if (!m.button) f(); }); };
 
 export function toggleTask(view: EditorView, line: Line) { const m = /\[([ xX])\]/.exec(line.text), at = m && line.from + m.index + 1; if (at) view.dispatch({ changes: { from: at, to: at + 1, insert: m[1] === " " ? "x" : " " }, userEvent: "input.task" }); }
@@ -111,8 +111,14 @@ function codeOf(state: EditorState, n: SyntaxNode) {
 /* ── Inside lines ────────────────────────────────────────────────────────── */
 
 function build(view: EditorView, o: Live) {
-  const { state } = view, { doc } = state, out: Range<Decoration>[] = [], leads: Range<Decoration>[] = [], tree = syntaxTree(state), seen = new Set<number>(), add = (d: Decoration, from: number, to = from) => { if (to > from || d.spec.class || d.spec.attributes || d.spec.widget) out.push(d.range(from, to)); };
+  const { state } = view, { doc } = state, out: Range<Decoration>[] = [], leads: Range<Decoration>[] = [], ties = new Map<string, Range<Decoration>>(), tree = syntaxTree(state), seen = new Set<number>(), add = (d: Decoration, from: number, to = from) => { if (to > from || d.spec.class || d.spec.attributes || d.spec.widget) out.push(d.range(from, to)); };
   const marks = (n: SyntaxNode, shown: boolean) => { for (let c = n.firstChild; c; c = c.nextSibling) if (/^(Emphasis|Strikethrough|Code|Link)Mark$/.test(c.name)) add(shown ? sign : hide, c.from, c.to); };
+  // A line may break beside anything hidden or drawn, which leaves a full stop alone on the next one: what has no space between it is tied.
+  const tie = (from: number, to: number) => { if (to > from) ties.set(from + ":" + to, tied.range(from, to)); };
+  const bind = (from: number, to: number, a = from, b = to, icon = false) => {
+    const line = doc.lineAt(from), left = /\S*$/.exec(line.text.slice(0, from - line.from))![0].length, right = /^\S*/.exec(line.text.slice(to - line.from))![0].length, words = state.sliceDoc(a, b); if (left > 24 || right > 24 || (!left && !right && !icon)) return;
+    if (!/\s/.test(words)) { if (b - a < 40) tie(from - left, to + right); return; } if (left || icon) tie(from - left, a + /^\S*/.exec(words)![0].length); if (right) tie(b - /\S*$/.exec(words)![0].length, to + right);
+  };
   for (const { from, to } of view.visibleRanges) {
     const code = new Map<number, boolean>();
     tree.iterate({ from, to, enter(ref) {
@@ -131,8 +137,8 @@ function build(view: EditorView, o: Live) {
       }
       if (name === "Table" || name === "BlockMath") { for (let i = doc.lineAt(Math.max(from, n.from)).number; i <= doc.lineAt(n.to).number && doc.line(i).from <= to; i++) { code.set(i, false); add(Decoration.line({ class: "raw" }), doc.line(i).from); } return false; }
       if (name === "HorizontalRule") { if (!touched(state, n.from, n.to)) add(Decoration.replace({ widget: rule }), n.from, n.to); return false; }
-      if (name === "Emphasis" || name === "StrongEmphasis" || name === "Strikethrough" || name === "InlineCode") { const on = touched(state, n.from, n.to); add(cls({ Emphasis: "em", StrongEmphasis: "strong", Strikethrough: "del", InlineCode: "code-in" }[name]!), n.from, n.to); marks(n, on); return; }
-      if (name === "InlineMath") { if (touched(state, n.from, n.to)) add(cls("tex"), n.from, n.to); else { const t = state.sliceDoc(n.from, n.to), wide = t.startsWith("$$"); add(Decoration.replace({ widget: formula(t.slice(wide ? 2 : 1, wide ? -2 : -1), false) }), n.from, n.to); } return false; }
+      if (name === "Emphasis" || name === "StrongEmphasis" || name === "Strikethrough" || name === "InlineCode") { const on = touched(state, n.from, n.to); add(cls({ Emphasis: "em", StrongEmphasis: "strong", Strikethrough: "del", InlineCode: "code-in" }[name]!), n.from, n.to); marks(n, on); if (name !== "InlineCode") bind(n.from, n.to); else if (n.to - n.from < 28) tie(n.from - /\S*$/.exec(state.sliceDoc(doc.lineAt(n.from).from, n.from))![0].length, n.to + /^\S*/.exec(state.sliceDoc(n.to, doc.lineAt(n.to).to))![0].length); return; }
+      if (name === "InlineMath") { if (n.to - n.from < 40) bind(n.from, n.to, n.from, n.from); if (touched(state, n.from, n.to)) add(cls("tex"), n.from, n.to); else { const t = state.sliceDoc(n.from, n.to), wide = t.startsWith("$$"); add(Decoration.replace({ widget: formula(t.slice(wide ? 2 : 1, wide ? -2 : -1), false) }), n.from, n.to); } return false; }
       if (name === "Image") {
         const url = n.getChild("URL"), alt = /^!\[((?:\\.|[^\]\\])*)\]/.exec(state.sliceDoc(n.from, n.to))?.[1] || "", on = touched(state, n.from, n.to); if (!url) return false;
         const widget = picture(o, state.sliceDoc(url.from, url.to), alt); if (on) { add(sign, n.from, n.to); add(Decoration.widget({ widget, side: 1 }), n.to); } else add(Decoration.replace({ widget }), n.from, n.to); return false;
@@ -140,7 +146,7 @@ function build(view: EditorView, o: Live) {
       if (name === "Link") {
         const url = n.getChild("URL"), line = doc.lineAt(n.from); if (!url) return; const href = state.sliceDoc(url.from, url.to), on = touched(state, n.from, n.to), whole = referenceOf(line.text), place = placeOf(href);
         if (whole && !on) { add(Decoration.replace({ widget: reference(o, whole.label, href, whole.place.kind) }), n.from, n.to); return false; }
-        const [, shut] = n.getChildren("LinkMark"); add(Decoration.mark({ class: "a", attributes: on ? {} : { "data-href": href } }), n.from, n.to);
+        const [, shut] = n.getChildren("LinkMark"); if (shut) bind(n.from, n.to, n.from + 1, shut.from, !!place && place.kind !== "site"); add(Decoration.mark({ class: "a", attributes: on ? {} : { "data-href": href } }), n.from, n.to);
         if (!on) { if (place && place.kind !== "site") add(Decoration.widget({ widget: icon(place.kind), side: 1 }), n.from); add(hide, n.from, n.from + 1); if (shut) add(hide, shut.from, n.to); }
         else { add(sign, n.from, n.from + 1); if (shut) add(sign, shut.from, n.to); if (href.length > 24 && !touched(state, url.from + 1, url.to)) add(Decoration.replace({ widget: dots }), url.from, url.to); } return;
       }
@@ -154,12 +160,12 @@ function build(view: EditorView, o: Live) {
       if (l?.x) { const bars = l.bars.map((x) => `linear-gradient(var(--line-3), var(--line-3)) calc(var(--pad) + ${x}px) 0 / 2px 100% no-repeat`).join(", "), done = l.signs.at(-1)?.on; add(Decoration.line({ class: `in${l.bars.length ? " quote" : ""}${l.item ? " item" : ""}${done ? " done" : ""}`, attributes: { style: `--in:${l.x}px${bars ? `;--bars:${bars}` : ""}` } }), line.from); }
       if (l && l.end > line.from) { const d = (l.signs.length ? Decoration.replace({ widget: lead(l) }) : hide).range(line.from, l.end); out.push(d); leads.push(d); }
       // A line of code that does not fit goes on under itself, one tab further in.
-      if (code.get(line.number)) { let n = 0; for (const c of /^[ \t]*/.exec(line.text.slice((l?.end ?? line.from) - line.from))![0]) n += c === "\t" ? 4 - (n % 4) : 1; add(Decoration.line({ attributes: { style: `--hang:${(Math.floor(n / 4) + 1) * 4}ch` } }), line.from); }
+      if (code.get(line.number)) { let n = 0; for (const c of /^[ \t]*/.exec(line.text.slice((l?.end ?? line.from) - line.from))![0]) n += c === "\t" ? 4 - (n % 4) : 1; add(Decoration.line({ attributes: { style: `--hang:${(Math.floor(n / 4) + 1) * 4}ch` } }), line.from); for (const m of line.text.matchAll(/->/g)) tie(line.from + m.index, line.from + m.index + 2); }
       if (line.number > 1 && !code.has(line.number) && referenceOf(line.text) && /^\s*(`{3,}|~{3,})\s*$/.test(doc.line(line.number - 1).text)) add(Decoration.line({ class: "under" }), line.from);
       if (!code.has(line.number) && !/[^\s>]/.test(line.text) && !l?.signs.length) add(Decoration.line({ class: "blank" }), line.from);
     }
   }
-  return { deco: Decoration.set(out, true), leads: Decoration.set(leads, true) };
+  return { deco: Decoration.set(out, true), leads: Decoration.set(leads, true), ties: Decoration.set([...ties.values()], true) };
 }
 
 /* ── Whole blocks ────────────────────────────────────────────────────────── */
@@ -191,17 +197,17 @@ const keepOut = EditorState.transactionFilter.of((tr) => {
 export function live(o: Live) {
   const blocks = StateField.define<DecorationSet>({ create: (s) => whole(s, o), update: (v, tr) => (tr.docChanged || tr.selection || parsed(tr) || tr.effects.some(stirred) ? whole(tr.state, o) : v), provide: (f) => EditorView.decorations.from(f) });
   const lines = ViewPlugin.fromClass(class {
-    deco: DecorationSet; leads: DecorationSet; private held = false; private off: (() => void)[];
+    deco: DecorationSet; leads: DecorationSet; ties: DecorationSet; private held = false; private off: (() => void)[];
     constructor(view: EditorView) {
-      ({ deco: this.deco, leads: this.leads } = build(view, o)); const again = () => view.dispatch({ effects: redraw.of(null) }); this.off = [onColor(again), onMath(again)];
+      ({ deco: this.deco, leads: this.leads, ties: this.ties } = build(view, o)); const again = () => view.dispatch({ effects: redraw.of(null) }); this.off = [onColor(again), onMath(again)];
       // While the mouse is down the text must not move under it: what the click opens, opens when it is let go.
       const up = () => { if (this.held) { this.held = false; again(); } }; addEventListener("mouseup", up); addEventListener("dragend", up); this.off.push(() => { removeEventListener("mouseup", up); removeEventListener("dragend", up); });
     }
     hold() { this.held = true; }
-    update(u: ViewUpdate) { if (this.held && !u.docChanged) { if (!u.viewportChanged) return; } if (u.docChanged || u.selectionSet || u.viewportChanged || parsed(u) || u.transactions.some((t) => t.effects.some(stirred))) ({ deco: this.deco, leads: this.leads } = build(u.view, o)); }
+    update(u: ViewUpdate) { if (this.held && !u.docChanged) { if (!u.viewportChanged) return; } if (u.docChanged || u.selectionSet || u.viewportChanged || parsed(u) || u.transactions.some((t) => t.effects.some(stirred))) ({ deco: this.deco, leads: this.leads, ties: this.ties } = build(u.view, o)); }
     destroy() { this.off.forEach((f) => f()); }
   }, {
-    decorations: (v) => v.deco, provide: (p) => EditorView.atomicRanges.of((view) => view.plugin(p)?.leads || Decoration.none),
+    decorations: (v) => v.deco, provide: (p) => [EditorView.atomicRanges.of((view) => view.plugin(p)?.leads || Decoration.none), EditorView.decorations.of((view) => view.plugin(p)?.ties || Decoration.none)],
     eventHandlers: {
       mousedown(e) {
         const a = (e.target as HTMLElement).closest<HTMLElement>("[data-href]"); if (!a || e.button || e.altKey || e.shiftKey) { this.hold(); return; }
