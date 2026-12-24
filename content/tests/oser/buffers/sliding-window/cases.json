@@ -1,0 +1,10 @@
+[
+  { "name": "The example", "args": "3 ,", "stdin": "a,,b,c\n", "stdout": "0 2\n", "code": 0 },
+  { "name": "Every line has its own answer", "args": "3 ,", "stdin": "a,,b,c\na\n,,,\n\nabc", "stdout": "0 2\n-\n0 3\n-\n0 0\n", "code": 0 },
+  { "name": "Another delimiter", "args": "2 ;", "stdin": "a,,;;b\n", "stdout": "3 2\n", "code": 0 },
+  { "name": "The line break does not count", "args": "4 ,", "stdin": "a,b\n", "stdout": "-\n", "code": 0 },
+  { "name": "Nothing to read", "args": "3 ,", "stdin": "", "stdout": "", "code": 0 },
+  { "name": "A width of zero", "args": "0 ,", "stdin": "a,b\n", "stdout": "", "code": 1 },
+  { "name": "A width below zero", "args": "-2 ,", "stdin": "a,b\n", "stdout": "", "code": 1 },
+  { "name": "A width that is not a number", "args": "3x ,", "stdin": "a,b\n", "stdout": "", "code": 1 }
+]

@@ -1,0 +1,7 @@
+[
+  { "name": "Hello world", "stdin": "hello world", "stdout": "dlrow olleh", "code": 0 },
+  { "name": "Nothing to read", "stdin": "", "stdout": "", "code": 0 },
+  { "name": "One byte", "stdin": "x", "stdout": "x", "code": 0 },
+  { "name": "The line break comes first", "stdin": "one\ntwo\n", "stdout": "\nowt\neno", "code": 0 },
+  { "name": "A zero byte in the middle", "stdin": "ab\u0000c", "stdout": "c\u0000ba", "code": 0 }
+]

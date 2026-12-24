@@ -1,0 +1,8 @@
+[
+  { "name": "Four fields", "stdin": "red,,blue,\n", "stdout": "3 0 4 0\n", "code": 0 },
+  { "name": "One field", "stdin": "red\n", "stdout": "3\n", "code": 0 },
+  { "name": "No line break at the end", "stdin": "red,green", "stdout": "3 5\n", "code": 0 },
+  { "name": "An empty line", "stdin": "\n", "stdout": "0\n", "code": 0 },
+  { "name": "Only commas", "stdin": ",,\n", "stdout": "0 0 0\n", "code": 0 },
+  { "name": "Only the first line counts", "stdin": "a,bb\nccc,d\n", "stdout": "1 2\n", "code": 0 }
+]

@@ -2,11 +2,12 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
 import type { Checked, Result } from "../../../shared/practice.ts";
 import { root } from "../../config.ts";
 import { inside } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
+import { program } from "../run/belong.ts";
 import { fromText, Files } from "../run/problems.ts";
 import { which } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
@@ -20,7 +21,8 @@ const FLAGS = ["-std=gnu17", "-g", "-O0", "-Wall", "-Wextra", "-Wno-unused-funct
 async function build(file: string, at: string, w: Pick<Work, "dir" | "path" | "signal">): Promise<{ exe: string } | Partial<Checked>> {
   const cc = which("gcc") || which("clang"); if (!cc) return { broken: "There is no C compiler here." }; const entry = inside(w.dir, w.path), folder = dirname(entry), exe = join(at, "check");
   // The reader's main steps aside for the one of the tests. Their file is compiled first, so that its mistakes are theirs and the tests' are ours.
-  const mine = await run(cc, [...FLAGS, "-Dmain=your_main", "-c", "-o", join(at, "yours.o"), basename(entry)], { cwd: folder, signal: w.signal, ms: 30_000 }), files = new Files(w.dir, folder); if (mine.code) return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
+  // The files it needs come along, as they do when it runs.
+  const parts = program(entry, w.dir).files.filter((f) => f.endsWith(".c")), mine = await run(cc, [...FLAGS, "-Dmain=your_main", ...(parts.length > 1 ? ["-r", "-nostdlib"] : ["-c"]), "-o", join(at, "yours.o"), ...parts.map((f) => relative(folder, f))], { cwd: folder, signal: w.signal, ms: 30_000 }), files = new Files(w.dir, folder); if (mine.code) return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
   const more = readdirSync(at).filter((f) => f.endsWith(".c") && f !== "tests.c"), link = await run(cc, [...FLAGS, "-w", "-I" + join(root, "native/include"), "-I" + at, "-I" + folder, "-o", exe, "tests.c", ...more, "yours.o", "-lm", "-pthread"], { cwd: at, signal: w.signal, ms: 30_000 });
   if (link.code) { const need = [...new Set([...link.out.matchAll(/undefined reference to `(\w+)'/g)].map((m) => m[1]))], twice = /multiple definition of `(\w+)'/.exec(link.out)?.[1]; return { broken: need.length ? `The tests call ${need.slice(0, 6).map((n) => "`" + n + "`").join(", ")}, which ${need.length > 1 ? "are" : "is"} not in your file yet.` : twice ? `\`${twice}\` is defined twice.` : link.out.replaceAll(at + "/", "").slice(0, 2000) }; }
   return { exe };
