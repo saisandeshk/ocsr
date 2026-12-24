@@ -221,24 +221,25 @@ icon() { # for sitting in front of this machine: the laptop's window, without th
   [ -z "${WSL_DISTRO_NAME:-}" ] || { echo; paste_this; return; }; ensure >&2; exec bash "$root/laptop/ocsr.sh" add here
 }
 
-backup() { # FILE, or - for a stream: all of ~/ocsr. The database is copied by SQLite itself, so it is whole even while in use.
-  local to=${1:-ocsr-$(date +%Y-%m-%d).tar.gz} t code; [ -d "$home" ] || die "There is nothing in $(tilde "$home") yet."; find_node || die "ocsr is not set up here yet." "Run: $(me)"
+backup() { # FILE, or - for a stream: all of ~/ocsr. Its databases are copied by SQLite itself, so they are whole even while in use.
+  local to=${1:-ocsr-$(date +%Y-%m-%d).tar.gz} t code f dbs=() not=(--anchored --no-wildcards); [ -d "$home" ] || die "There is nothing in $(tilde "$home") yet."; find_node || die "ocsr is not set up here yet." "Run: $(me)"
   umask 077; if [ "$to" != - ]; then case $(readlink -f -- "$to") in "$(readlink -f "$home")"/*) die "Put the backup outside $(tilde "$home"), or it would contain itself." ;; esac; fi
   mkdir -p "$cache" && t=$(mktemp -d "$cache/backup.XXXXXX") || die "Cannot write in $(tilde "$cache")."; trap 'rm -rf "$t"' EXIT
-  if [ -e "$home/desk.db" ]; then "$node" -e 'const [, from, to] = process.argv; new (require("node:sqlite").DatabaseSync)(from).prepare("vacuum into ?").run(to)' "$home/desk.db" "$t/copy.db" || die "The database in $(tilde "$home") cannot be read."; fi
-  pack() { local db=(); [ ! -e "$t/copy.db" ] || db=(-C "$t" ./copy.db); tar -czf - --transform='flags=rSH;s,^\.,ocsr,;s,^ocsr/copy\.db$,ocsr/desk.db,' --warning=no-file-changed --exclude='./desk.db*' -C "$home" . "${db[@]}"; }
+  for f in "$home"/*.db; do [ -f "$f" ] || continue; f=${f##*/}; [ ${#dbs[@]} != 0 ] || dbs=(-C "$t"); dbs+=("./$f.whole") not+=(--exclude="./$f" --exclude="./$f-wal" --exclude="./$f-shm" --exclude="./$f-journal")
+    "$node" -e 'const [, from, to] = process.argv; new (require("node:sqlite").DatabaseSync)(from).prepare("vacuum into ?").run(to)' "$home/$f" "$t/$f.whole" || die "The database $(tilde "$home/$f") cannot be read."; done
+  pack() { tar -czf - --transform='flags=rSH;s,^\.,ocsr,;s,^\(ocsr/[^/]*\.db\)\.whole$,\1,' --warning=no-file-changed "${not[@]}" -C "$home" . "${dbs[@]}"; }
   if [ "$to" = - ]; then pack; [ $? -le 1 ]; return; fi
   if [ -d "$to" ]; then to=${to%/}/ocsr-$(date +%Y-%m-%d).tar.gz; fi
   pack >"$to.part"; code=$?; { [ $code -le 1 ] && mv -f "$to.part" "$to"; } || { rm -f "$to.part"; die "The backup could not be written to $to."; }
   line "" "Backed up to $to ($(du -h "$to" | cut -f1))." "It holds your key: keep it private. To use it: $(me) restore $to" ""
 }
 restore() {
-  local file=${1:-} new=$home.restoring old; [ "$file" ] || die "Which backup?" "$(me) restore FILE"; [ -r "$file" ] || die "Cannot read $file."
+  local file=${1:-} new=$home.restoring old f; [ "$file" ] || die "Which backup?" "$(me) restore FILE"; [ -r "$file" ] || die "Cannot read $file."
   # Anyone can hand you a file: look before unpacking, and unpack beside the desk, not over it.
   tar -tzf "$file" 2>/dev/null | awk '!/^ocsr\// || /(^|\/)\.\.(\/|$)/ { bad = 1 } END { exit !NR || bad }' || die "$file is not a backup made by ocsr."
   mkdir -p "$cache"; find_node || step Node "fetching a private copy" fetched fetch_node && find_node || die "ocsr needs Node 24 or later."
   rm -rf "$new"; mkdir -m 700 "$new"; tar -xzf "$file" -C "$new" --strip-components=1 || { rm -rf "$new"; die "$file could not be unpacked." "Is there room on the disk?"; }
-  if [ -e "$new/desk.db" ]; then "$node" -e 'const r = new (require("node:sqlite").DatabaseSync)(process.argv[1]).prepare("pragma quick_check").get(); process.exit(r.quick_check === "ok" ? 0 : 1)' "$new/desk.db" 2>/dev/null || { rm -rf "$new"; die "The database in $file is damaged. Nothing was changed."; }; fi
+  for f in "$new"/*.db; do [ ! -f "$f" ] || "$node" -e 'const r = new (require("node:sqlite").DatabaseSync)(process.argv[1]).prepare("pragma quick_check").get(); process.exit(r.quick_check === "ok" ? 0 : 1)' "$f" 2>/dev/null || { rm -rf "$new"; die "${f##*/} in $file is damaged. Nothing was changed."; }; done
   halt; if [ "$(ls -A "$home" 2>/dev/null)" ]; then old=$home.before-$(date +%Y%m%d-%H%M%S); mv "$home" "$old" || die "Cannot move $(tilde "$home") aside."; else rm -rf "$home"; fi
   mv "$new" "$home"; row Restored "$(find "$home/workspaces" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) workspaces, from $file"; [ -z "${old:-}" ] || row "" "What was there before is in $(tilde "$old")"
   ensure; report
@@ -271,13 +272,13 @@ update() {
   find_node || fail "Node 24 or later is missing." "Run: $(me)"; rm -rf "$next" "$prev"; mkdir -p "$next"; "${g[@]}" archive "$new" | tar -x -C "$next" || fail "The new version cannot be unpacked in $(tilde "$cache")." "Is there room on the disk?"
   if cmp -s "$root/package-lock.json" "$next/package-lock.json" && [ -d "$root/node_modules" ]; then ln -s "$root/node_modules" "$next/node_modules"; fi
   prepare "$next" && step Try "starting it on the side" "the new one answers" try "$next" || { rm -rf "$next"; fail "The new version does not work here. Nothing was changed; the one you had is still running."; }
-  halt; mkdir -p "$prev"; cp -p "$home"/desk.db* "$prev/" 2>/dev/null
+  halt; mkdir -p "$prev"; cp -p "$home"/*.db "$home"/*.db-* "$prev/" 2>/dev/null
   if "${g[@]}" merge --quiet --ff-only "$new" >>"$log" 2>&1 && swap "$next" "$prev"; then
     touch "$root/client/dist/index.html"; rm -rf "$next"
     # From here on it is the new version's own script that knows how to start it. It must answer, or everything goes back.
     if "$root/ocsr" _start; then rm -rf "$prev"; outcome "updated $old $new"; row Desk "running the new version, $("${g[@]}" log -1 --format='%h of %cd' --date=short)"; echo; return; fi
   fi
-  halt; "${g[@]}" reset --quiet --keep "$old"; swap "$prev" "$next"; touch "$root/client/dist/index.html"; if [ -e "$prev/desk.db" ]; then rm -f "$home"/desk.db*; cp -p "$prev"/desk.db* "$home/"; fi; rm -rf "$next" "$prev"
+  halt; "${g[@]}" reset --quiet --keep "$old"; swap "$prev" "$next"; touch "$root/client/dist/index.html"; if [ -e "$prev/desk.db" ]; then rm -f "$home"/*.db "$home"/*.db-*; cp -p "$prev"/*.db "$prev"/*.db-* "$home/" 2>/dev/null; fi; rm -rf "$next" "$prev"
   start || fail "The new version did not start, and neither does the one you had." "See: $(me) logs"
   fail "The new version did not start, so the one you had is back and running." "What went wrong is in: $(me) logs"
 }

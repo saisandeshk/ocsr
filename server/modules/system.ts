@@ -74,8 +74,9 @@ export default function (app: App) {
     return { name, user, os: osName(), cores: cpus().length, memory: totalmem(), version, ...(await about()), started, port: app.config.port, home: tilde(home), cache: tilde(cache), runs: service ? "service" : "background", boot: service && existsSync(`/var/lib/systemd/linger/${user}`), updated: late ? null : { ...end, changes } };
   });
   const disk = kept(30_000, async (): Promise<Disk> => {
-    const [workspaces, library, progress, trash, rest, df] = await Promise.all([size(join(home, "workspaces")), size(join(home, "library")), size(...["desk.db", "desk.db-wal"].map((f) => join(home, f))), size(join(home, "trash")), size(cache), say("df", ["-Pk", home])]);
-    return { work: { workspaces, library, progress, trash }, cache: rest, free: (parseInt(df.split("\n")[1]?.split(/\s+/)[3]) || 0) * 1024 };
+    const db = (f: string) => size(...[f, f + "-wal"].map((f) => join(home, f)));
+    const [workspaces, library, history, progress, trash, rest, df] = await Promise.all([size(join(home, "workspaces")), size(join(home, "library")), db("history.db"), db("desk.db"), size(join(home, "trash")), size(cache), say("df", ["-Pk", home])]);
+    return { work: { workspaces, library, history, progress, trash }, cache: rest, free: (parseInt(df.split("\n")[1]?.split(/\s+/)[3]) || 0) * 1024 };
   });
   app.route("GET", "/api/system/disk", (c) => disk(!!c.query("again")));
   const found = kept(60_000, tools); app.route("GET", "/api/system/tools", (c) => found(!!c.query("again")));

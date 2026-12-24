@@ -21,8 +21,8 @@
   $effect(() => on("content", (e) => { if (e.error) faults = { ...faults, [e.source]: e.error }; if (e.progress === undefined) void material(); else courses = courses.map((c) => (c.id === e.source ? { ...c, progress: e.progress } : c)); }));
   async function renew() { if (fetching) return; fetching = true; newest = false; faults = {}; try { courses = (await api.post<{ sources: Course[] }>("/content/refresh")).sources; newest = true; } catch (e) { fail(e); } finally { fetching = false; } }
   const size = (n: number) => (n < 1 << 20 ? `${Math.ceil(n / 1024)} KB` : n < 1 << 30 ? `${(n / (1 << 20)).toFixed(n < 10 << 20 ? 1 : 0)} MB` : `${(n / (1 << 30)).toFixed(n < 100 * (1 << 30) ? 1 : 0)} GB`);
-  const date = (t: string | number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), sum = (d: Disk) => d.work.workspaces + d.work.library + d.work.progress;
-  const parts = (d: Disk) => ([["Workspaces", d.work.workspaces], ["library", d.work.library], ["progress", d.work.progress]] as const).filter((p) => p[1]).map(([k, n]) => `${k} ${size(n)}`).join(", ");
+  const date = (t: string | number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), sum = (d: Disk) => d.work.workspaces + d.work.library + d.work.history + d.work.progress;
+  const parts = (d: Disk) => ([["Workspaces", d.work.workspaces], ["library", d.work.library], ["earlier versions", d.work.history], ["progress", d.work.progress]] as const).filter((p) => p[1]).map(([k, n]) => `${k} ${size(n)}`).join(", ");
   async function copy(text: string) { try { await navigator.clipboard.writeText(text); copied = text; setTimeout(() => (copied = ""), 1400); } catch (e) { fail(e); } }
   async function again() { checking = true; try { tools = await api.get<Tools>("/system/tools?again=1"); } catch (e) { fail(e); } finally { checking = false; } }
   async function empty() { if (!sure) { sure = true; setTimeout(() => (sure = false), 4000); return; } sure = false; try { await api.del("/trash"); disk = await api.get<Disk>("/system/disk?again=1"); toast("The trash is empty"); } catch (e) { fail(e); } }
@@ -44,7 +44,7 @@
 
 <h3 class="label">On the disk</h3>
 <div class="row"><span>Your work<small>{disk ? parts(disk) || "Nothing yet" : none}</small></span><span class="num">{disk ? size(sum(disk)) : ""}</span></div>
-{#if disk?.work.trash}<div class="row"><span>Trash<small>Deleted workspaces, until you empty it</small></span><span class="end"><span class="num">{size(disk.work.trash)}</span><Button size="s" onclick={empty}>{sure ? "Delete for good" : "Empty"}</Button></span></div>{/if}
+{#if disk?.work.trash}<div class="row"><span>Trash<small>Deleted workspaces and books, until you empty it</small></span><span class="end"><span class="num">{size(disk.work.trash)}</span><Button size="s" onclick={empty}>{sure ? "Delete for good" : "Empty"}</Button></span></div>{/if}
 <div class="row"><span>Fetched and prepared<small>In {s?.cache ?? "~/.cache/ocsr"}. It can be deleted, and comes back when it is needed</small></span><span class="num">{disk ? size(disk.cache) : ""}</span></div>
 <div class="row"><span>Free{#if disk && disk.free < 3 * 2 ** 30}<small class="warn">Compilers and language servers need about 3 GB</small>{/if}</span><span class="num">{disk ? size(disk.free) : ""}</span></div>
 

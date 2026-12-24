@@ -13,7 +13,7 @@ export type System = {
   /** How the last update ended, for a while after it: what it brought, or why it failed. */
   updated: (UpdateEnd & { changes: string[] }) | null;
 };
-export type Disk = { work: { workspaces: number; library: number; progress: number; trash: number }; cache: number; free: number };
+export type Disk = { work: { workspaces: number; library: number; history: number; progress: number; trash: number }; cache: number; free: number };
 export type Tool = { name: string; sign: string; version: string; /** The command that installs it here, when it is missing. Empty when ocsr fetches it by itself. */ get: string };
 export type Tools = { tools: Tool[]; /** What else ocsr fetched: language servers and the like. */ own: { name: string; version: string }[] };
 export type Update = { behind: number; changes: string[]; /** Why this copy cannot update itself. */ why: string };
