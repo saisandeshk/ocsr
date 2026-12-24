@@ -22,5 +22,6 @@ export function begun(d: Doc): string | null {
 export async function begin(d: Doc, lang?: Lang) {
   const had = begun(d); if (had) return ide.open(had); if (!desk.ws) return; const dir = folderOf(d);
   if (d.kind === "problem") { const files = Object.fromEntries((d.files ?? []).map((f) => [`${dir}/${f.path}`, f.text])); const first = d.files?.find((f) => f.role === "starter"); await ide.write(files, { open: first ? `${dir}/${first.path}` : false }); return; }
-  const l = lang ?? langsOf(d)[0], path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`, s = starters[l]; await ide.write({ [path]: s?.text ?? "" }, { open: false }); await ide.open(path, s?.at ? { line: s.at[0], column: s.at[1] } : {});
+  // An exercise with tests begins with what they call, so that the first Check has something to say.
+  const own = (x: Lang) => d.files?.find((f) => f.path === `start.${ENDS[x]}`)?.text, l = lang ?? langsOf(d).find((x) => own(x)) ?? langsOf(d)[0], given = own(l), path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`, s = starters[l]; await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false }); await ide.open(path, !given && s?.at ? { line: s.at[0], column: s.at[1] } : {});
 }

@@ -25,7 +25,7 @@ async function build(file: string, at: string, w: Pick<Work, "dir" | "path" | "s
   if (link.code) { const need = [...new Set([...link.out.matchAll(/undefined reference to `(\w+)'/g)].map((m) => m[1]))], twice = /multiple definition of `(\w+)'/.exec(link.out)?.[1]; return { broken: need.length ? `The tests call ${need.slice(0, 6).map((n) => "`" + n + "`").join(", ")}, which ${need.length > 1 ? "are" : "is"} not in your file yet.` : twice ? `\`${twice}\` is defined twice.` : link.out.replaceAll(at + "/", "").slice(0, 2000) }; }
   return { exe };
 }
-const folderOf = (file: string) => { const at = mkdtempSync(join(tmpdir(), "ocsr-check-")); cpSync(dirname(file), at, { recursive: true, filter: (p) => basename(p) !== "reference" }); return at; };
+const folderOf = (file: string) => { const at = mkdtempSync(join(tmpdir(), "ocsr-check-")); cpSync(dirname(file), at, { recursive: true, filter: (p) => !/^(reference|start\.\w+|about\.md|cases\.json)$/.test(basename(p)) }); return at; };
 /** One C test, ready to run by itself under a recorder. */
 export async function alone(file: string, id: string, w: Pick<Work, "dir" | "path" | "signal">) {
   const at = folderOf(file), b = await build(file, at, w), end = () => rmSync(at, { recursive: true, force: true }); if (!("exe" in b)) { end(); return { broken: (b as Partial<Checked>).broken!, end }; }

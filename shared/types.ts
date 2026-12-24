@@ -97,7 +97,7 @@ export type TocItem = { id: string; title: string; depth: number };
 /** `id` is unique everywhere and opens the question: a document's ref, # and the anchor. `q` and `a` are HTML, like `Doc.html`. */
 export type Question = { id: string; q: string; a: string };
 /** One run of a program and what it must do: `files` before it (null: must not exist), `expect` after it. What is left out is not checked. */
-export type Case = { name: string; args?: string; stdin?: string; files?: Record<string, string | null>; stdout?: string; stderr?: string; code?: number; expect?: Record<string, string> };
+export type Case = { name: string; args?: string; stdin?: string; files?: Record<string, string | null>; stdout?: string; /** These lines and no others, in any order. */ lines?: string[]; stderr?: string; code?: number; expect?: Record<string, string> };
 /** Self-test for a topic, from the owner's AI Atlas. All HTML, except the title. */
 export type Unit = { id: string; title: string; why: string; questions: Question[]; reproduce: string; traps: string[] };
 export type Doc = {

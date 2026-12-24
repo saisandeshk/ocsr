@@ -89,7 +89,10 @@ const section = (sec: string, title: string, html: string) => `<section class="s
 /** Where the exercise says to use the website's own editor, this desk is meant. */
 const here = (s: string) => s.replace(/ · Workshop or a local compiler/g, "").replace(/^\*\*In the editor\*\* — .*\n/gm, "");
 
-export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Record<string, Case[]>, topics: string[]): Promise<Doc> {
+/** What we add to an exercise so that it can be checked: what its tests expect of a program, and something to begin with. */
+export type Extras = { about?: string; starters: { path: string; text: string }[] };
+
+export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Record<string, Case[]>, topics: string[], extras: Extras = { starters: [] }): Promise<Doc> {
   const nodes = parse(here(tree.read(at.file))).filter((n) => !(n.t === "head" && n.level === 1)), show = new Show({ link: (h) => resolveOser(o, at.file, h) }); await ready(fences(nodes).map((f) => parseInfo(f.info).lang));
   const own: Record<string, Node[]> = {}, project = o.projects.find((p) => p.ref === at.project), about = project && o.refs[project.ref]; let now = "task", behavior = "Expected behavior", platform = "", table: Case[] = [];
   const put = (k: string, n: Node) => (own[k] ??= []).push(n);
@@ -102,6 +105,7 @@ export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Re
   show.toc.push({ id: "task", title: "What to build", depth: 1 });
   const add = (sec: string, title: string, make: () => string) => { show.toc.push({ id: sec, title, depth: 1 }); html += section(sec, title, make()); };
   if (own.behavior) add("behavior", behavior, () => show.blocks(own.behavior));
+  if (extras.about) { const said = parse(extras.about); await ready(fences(said).map((f) => parseInfo(f.info).lang)); add("expect", "What the tests expect", () => show.blocks(said)); }
   if (own.try) add("try", "Try first", () => show.blocks(own.try));
   if (own.concepts) add("concepts", "Concepts", () => own.concepts.map((n) => (n.t === "list" ? n.items.map((i) => concept(show, i)).join("") : isReview(n) ? review(show, (n as Extract<Node, { t: "details" }>).kids) : show.blocks([n]))).join(""));
   if (own.tests) {
@@ -109,10 +113,10 @@ export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Re
     for (const n of own.tests) if (n.t === "table") table = n.rows.map(([a, b, c]) => ({ name: plain(a.kids), stdin: plain(b.kids) + "\n", stdout: plain(c.kids) + "\n", stderr: "", code: 0 }));
   }
   const ready_ = cases[at.ref.slice(5)] ?? [];
-  if (ready_.length) add("tests", "Tests", () => `<div class="table"><table class="cases">\n<thead><tr><th scope="col">Case</th><th scope="col">Arguments</th><th scope="col">Input</th><th scope="col">Expected</th></tr></thead>\n<tbody>\n${ready_.map((c) => `<tr>${[esc(c.name), quote(c.args), quote(c.stdin || Object.entries(c.files ?? {}).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdin), quote(c.stdout || Object.entries(c.expect ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdout)].map((x) => `<td>${x}</td>`).join("")}</tr>\n`).join("")}</tbody></table></div>\n`);
+  if (ready_.length) add("tests", "Tests", () => `<div class="table"><table class="cases">\n<thead><tr><th scope="col">Case</th><th scope="col">Arguments</th><th scope="col">Input</th><th scope="col">Expected</th></tr></thead>\n<tbody>\n${ready_.map((c) => `<tr>${[esc(c.name), quote(c.args), quote(c.stdin || Object.entries(c.files ?? {}).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdin), quote(c.stdout || c.lines?.join("\n") || Object.entries(c.expect ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdout)].map((x) => `<td>${x}</td>`).join("")}</tr>\n`).join("")}</tbody></table></div>\n`);
   if (own.scope) add("scope", "Scope", () => show.blocks(own.scope));
   const steps = project?.steps ?? [], k = steps.indexOf(at.ref), step = (r?: string): LessonRef | undefined => { const s = r && o.refs[r]; return s ? { ref: s.ref, no: s.final ? "Final" : String(s.no), title: s.title } : undefined; };
-  return { ref: at.ref, kind: "exercise", title: at.title, no: at.final ? "Final" : at.no ? String(at.no) : undefined, by: "OSER", course: "oser", courseTitle: "OSER", part: project?.ref, partTitle: about?.title, summary: first(own.task), html, toc: show.toc, cells: show.cells, questions: show.questions, needs: [], prev: step(steps[k - 1]) ?? (project && { ref: project.ref, no: "", title: project.title }), next: step(steps[k + 1]), topics, ...(ready_.length || table.length ? { cases: ready_.length ? ready_ : table } : {}), ...faults(show) };
+  return { ref: at.ref, kind: "exercise", title: at.title, no: at.final ? "Final" : at.no ? String(at.no) : undefined, by: "OSER", course: "oser", courseTitle: "OSER", part: project?.ref, partTitle: about?.title, summary: first(own.task), html, toc: show.toc, cells: show.cells, questions: show.questions, needs: [], prev: step(steps[k - 1]) ?? (project && { ref: project.ref, no: "", title: project.title }), next: step(steps[k + 1]), topics, ...(ready_.length || table.length ? { cases: ready_.length ? ready_ : table } : {}), ...(extras.starters.length ? { files: extras.starters.map((f) => ({ ...f, role: "starter" as const })) } : {}), ...faults(show) };
 }
 const first = (nodes?: Node[]) => { const n = nodes?.find((n) => n.t === "text") as Text | undefined; return n && plain(n.kids).slice(0, 320); };
 /** A value with its invisible characters shown, as a C string would. */

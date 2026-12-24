@@ -1,7 +1,7 @@
 // Everything there is to learn from, in one object: found on disk, indexed once, rendered when asked.
 // It has no web server in it, so worker threads (plans, search, the audit) can hold one of their own.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { parse as yaml } from "yaml";
@@ -12,7 +12,7 @@ import { Fail } from "../../http.ts";
 import { compile, readUnits, topicUnits, type Links, type UnitAt } from "./atlas.ts";
 import { planCourse, recordOf, type CellFiles, type Plan } from "./cells.ts";
 import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
-import { exerciseDoc, projectDoc, readOser, type Oser } from "./exercise.ts";
+import { exerciseDoc, projectDoc, readOser, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
@@ -20,6 +20,12 @@ import { find, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
 const FORMAT = 8;
+/** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
+function extras(ref: string): Extras {
+  const dir = join(root, "content/tests", ref); if (!existsSync(dir)) return { starters: [] };
+  const about = join(dir, "about.md"), read = (f: string) => readFileSync(join(dir, f), "utf8");
+  return { about: existsSync(about) ? read("about.md") : undefined, starters: readdirSync(dir).filter((f) => /^start\.\w+$/.test(f)).map((f) => ({ path: f, text: read(f) })) };
+}
 type Index = { courses: Course[]; oser: Oser | null; trentorch: TrenTorch | null; units: Record<string, UnitAt[]>; atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] };
 type Place = { page: Page | CoursePart; lesson?: Lesson; course: Course };
 export type Known = { ref: string; kind: Doc["kind"]; title: string; no?: string; under: string; topics: string[] };
@@ -91,7 +97,7 @@ export class Library {
       const { course, page, lesson } = at, lines = this.text(course, page.file), where = { course, link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h), figure: (p: string) => this.figure(p), topics };
       return lesson ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? []) : pageDoc(where, page, lines);
     }
-    const o = this.index.oser, e = o?.refs[ref]; if (e) return { ...(o!.projects.some((p) => p.ref === ref) ? await projectDoc(o!, e, this.trees.oser!, topics) : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics)), ...credit("oser") };
+    const o = this.index.oser, e = o?.refs[ref]; if (e) return { ...(o!.projects.some((p) => p.ref === ref) ? await projectDoc(o!, e, this.trees.oser!, topics) : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics, extras(ref))), ...credit("oser") };
     const t = this.index.trentorch, q = t?.problems[ref]; if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
     const id = ref.split("/")[0], lost = this.specs.find((s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "trentorch"].includes(id)))); throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }

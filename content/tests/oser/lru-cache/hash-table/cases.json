@@ -1,0 +1,6 @@
+[
+  { "name": "Two pears and a plum", "stdin": "pear plum pear\n", "lines": ["pear 2", "plum 1", "2 distinct"], "code": 0 },
+  { "name": "No words at all", "stdin": "", "stdout": "0 distinct\n", "code": 0 },
+  { "name": "Blanks and line breaks", "stdin": "  one\n\n two\tone  \n three", "lines": ["one 2", "two 1", "three 1", "3 distinct"], "code": 0 },
+  { "name": "Capital letters are other letters", "stdin": "A a A\n", "lines": ["A 2", "a 1", "2 distinct"], "code": 0 }
+]
