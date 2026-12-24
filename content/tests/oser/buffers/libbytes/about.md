@@ -1,23 +1,31 @@
 Four files stand side by side: the library `libbytes.c`, its public header `libbytes.h`, and the two programs `pick.c` and `grep.c`. The tests call the library's functions, build it into `libbytes.a`, and link each program with that. This is what the header says:
 
 ```c
-struct view { const char *start; size_t length; };              /* borrowed bytes */
+struct view { const char *start; size_t length; };   /* borrowed bytes */
 
-struct array;                                                   /* what is inside only libbytes.c knows */
-struct array *array_new(size_t size);                           /* for elements of this size; NULL without memory */
-bool   array_append(struct array *a, const void *element);      /* copies it in; false when there is no memory */
-bool   array_get(const struct array *a, size_t at, void *element); /* copies it out; false when nothing is there */
-const void *array_data(const struct array *a);                  /* all elements in a row, good until the next append */
+struct array;                       /* only libbytes.c knows what is inside */
+
+/* For elements of this size. NULL when there is no memory. */
+struct array *array_new(size_t size);
+/* Copies the element in. False when there is no memory. */
+bool array_append(struct array *a, const void *element);
+/* Copies the element out. False when nothing is there. */
+bool array_get(const struct array *a, size_t at, void *element);
+/* All elements in a row, good until the next append. */
+const void *array_data(const struct array *a);
 size_t array_length(const struct array *a);
-void   array_clear(struct array *a);                            /* length 0; the memory is kept */
-void   array_free(struct array *a);
+/* Length 0. The memory is kept. */
+void array_clear(struct array *a);
+void array_free(struct array *a);
 
 struct reader;
 struct reader *reader_new(FILE *from);
-int    reader_next(struct reader *r, struct view *line);        /* 1: a line. 0: the end. -1: a failure */
-void   reader_free(struct reader *r);
+/* 1: a line. 0: the end. -1: a failure. */
+int reader_next(struct reader *r, struct view *line);
+void reader_free(struct reader *r);
 
-bool   split(struct view line, struct array *fields);           /* clears the array, then adds a view for each field */
+/* Clears the array, then adds a view for each field. */
+bool split(struct view line, struct array *fields);
 ```
 
 - An element that is appended lies outside the array. After an append that returns `false` the array is what it was before.

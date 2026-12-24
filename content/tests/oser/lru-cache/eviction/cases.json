@@ -1,0 +1,6 @@
+[
+  { "name": "What is used stays", "args": "2", "stdin": "put a 1\nput b 2\nget a\nput c 3\nget b\n", "stdout": "1\nmiss\nhits 1\nmisses 1\nevictions 1\n", "code": 0 },
+  { "name": "No commands at all", "args": "3", "stdin": "", "stdout": "hits 0\nmisses 0\nevictions 0\n", "code": 0 },
+  { "name": "A new value for an old key", "args": "2", "stdin": "put a 1\nput b 2\nput a -5\nput c 3\nget a\nget b\nget c\n", "stdout": "-5\nmiss\n3\nhits 2\nmisses 1\nevictions 1\n", "code": 0 },
+  { "name": "A deleted key", "args": "2", "stdin": "put a 1\ndelete a\nget a\nput b 2\nput c 3\nget b\nget c\n", "stdout": "miss\n2\n3\nhits 2\nmisses 1\nevictions 0\n", "code": 0 }
+]

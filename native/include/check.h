@@ -81,12 +81,12 @@ int main(void)
 {
     const char *to = getenv("CHECK_OUT"); int failed = 0; FILE *all = to ? fopen(to, "w") : 0; signal(SIGPIPE, SIG_IGN); setvbuf(stdout, 0, _IONBF, 0);
     const char *only = getenv("CHECK_ONLY"); if (only) { check_to = fopen("/dev/null", "w"); for (int i = 0; i < check_count; i++) if (!strcmp(check_all[i].name, only)) check_all[i].run(); return 0; }
-    if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); }
+    if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); } double patience = 5; /* after one test that hangs, the others get a second each: it is often the same mistake */
     for (int i = 0; i < check_count; i++) {
         struct check_test *t = &check_all[i]; int said[2], told[2]; if (pipe(said) || pipe(told)) return 2; fflush(0); double began = check_clock(); pid_t p = fork();
         if (!p) { setpgid(0, 0); prctl(PR_SET_DUMPABLE, 0); /* a crash leaves no report behind, and takes no second to write one */ close(said[0]); close(told[0]); dup2(said[1], 1); dup2(said[1], 2); if (said[1] > 2) close(said[1]); fcntl(told[1], F_SETFD, FD_CLOEXEC); check_to = fdopen(told[1], "w"); t->run(); fflush(0); _exit(0); }
         setpgid(p, p); close(said[1]); close(told[1]); fcntl(said[0], F_SETFL, O_NONBLOCK); static char text[65536]; size_t n = 0; int st = 0, late = 0; ssize_t r;
-        while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; if (check_clock() - began > t->limit * 1000) { late = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
+        while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; if (check_clock() - began > (t->limit == 5 ? patience : t->limit) * 1000) { late = 1; patience = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
         kill(-p, SIGKILL); while (n < sizeof text - 1 && (r = read(said[0], text + n, sizeof text - 1 - n)) > 0) n += r; text[n] = 0; char why[8192]; ssize_t w = read(told[0], why, sizeof why - 1); why[w > 0 ? w : 0] = 0; close(said[0]); close(told[0]);
         int ok = !late && WIFEXITED(st) && WEXITSTATUS(st) == 0; failed += !ok; double ms = check_clock() - began;
         if (all) { fprintf(all, "{\"test\":\"%s\",\"ok\":%s,\"ms\":%.2f,\"late\":%s,\"signal\":%d,\"exit\":%d,\"line\":%d,\"why\":%s,\"out\":", t->name, ok ? "true" : "false", ms, late ? "true" : "false", WIFSIGNALED(st) ? WTERMSIG(st) : 0, WIFEXITED(st) ? WEXITSTATUS(st) : -1, t->line, w > 0 ? strtok(why, "\n") : "null"); check_text(all, text); fputs("}\n", all); fflush(all); }

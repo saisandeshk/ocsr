@@ -2,7 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* Writes the lengths of the first `room` fields and returns how many fields there are, which can be more. */
+/* Writes the lengths of the first `room` fields. Returns how many fields there are,
+   which can be more. */
 size_t field_lengths(const char *line, size_t length, size_t *lengths, size_t room)
 {
     (void)line, (void)length, (void)lengths, (void)room;

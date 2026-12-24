@@ -3,13 +3,18 @@ The tests call these functions. What is inside a `struct bytes` is up to you: th
 ```c
 struct bytes;
 
-struct bytes *bytes_new(void);                             /* empty; NULL when there is no memory for it */
-bool   bytes_append(struct bytes *b, unsigned char byte);  /* false when there is no memory to grow */
-bool   bytes_get(const struct bytes *b, size_t at,         /* false when nothing is stored at this position */
-                 unsigned char *byte);
-size_t bytes_length(const struct bytes *b);                /* how many bytes are stored */
-size_t bytes_capacity(const struct bytes *b);              /* how many fit before it must grow */
-void   bytes_free(struct bytes *b);
+/* Empty. NULL when there is no memory for it. */
+struct bytes *bytes_new(void);
+
+/* False when there is no memory to grow. */
+bool bytes_append(struct bytes *b, unsigned char byte);
+
+/* False when nothing is stored at this position. */
+bool bytes_get(const struct bytes *b, size_t at, unsigned char *byte);
+
+size_t bytes_length(const struct bytes *b);    /* how many are stored */
+size_t bytes_capacity(const struct bytes *b);  /* how many fit */
+void bytes_free(struct bytes *b);
 ```
 
 - The first four bytes fit without growing. The fifth makes it grow.

@@ -37,12 +37,13 @@ test("heap.h: a mistake with memory ends the test and says what it was", { skip:
 describe("each exercise", { concurrency: 4 }, () => { for (const dir of found) {
   const ref = relative(all, dir); if (only && !ref.includes(only)) continue;
   it(ref, async () => {
-    assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect"); const files = readdirSync(join(dir, "reference")), good = files.filter((f) => /^solution\.\w+$/.test(f)), beside = files.filter((f) => !/^(solution|wrong-)/.test(f)).map((f) => join(dir, "reference", f)); assert.ok(good.length, "a reference solution");
+    assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect"); for (const code of readFileSync(join(dir, "about.md"), "utf8").matchAll(/^```[\s\S]*?^```/gm)) for (const line of code[0].split("\n")) assert.ok(line.length <= 78, `about.md has a line that does not fit beside the editor: ${line}`);
+    const files = readdirSync(join(dir, "reference")), good = files.filter((f) => /^solution\.\w+$/.test(f)), beside = files.filter((f) => !/^(solution|wrong-)/.test(f)).map((f) => join(dir, "reference", f)); assert.ok(good.length, "a reference solution");
     for (const f of good) {
       const ext = extname(f), r = await check(ref, readFileSync(join(dir, "reference", f), "utf8"), ext, beside); assert.equal(told(r), "", `${f} passes`); assert.ok(r.total >= 3, `${r.total} tests are too few`); assert.ok(r.ms < 15_000, `it takes ${Math.round(r.ms)} ms`);
       const wrong = files.filter((x) => x.startsWith("wrong-") && extname(x) === ext); assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
       await Promise.all(wrong.map(async (w) => { const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside); assert.ok(!x.broken, `${w} builds: ${told(x)}`); assert.ok(x.passed < x.total, `${w} is caught`); }));
-      const start = join(dir, "start" + ext); if (existsSync(start)) { const s = await check(ref, readFileSync(start, "utf8"), ext, beside); assert.ok(!s.broken, `the starter builds: ${told(s)}`); assert.ok(s.passed < s.total, "the starter does not pass yet"); }
+      const start = join(dir, "start" + ext); if (existsSync(start)) { for (const line of readFileSync(start, "utf8").split("\n")) assert.ok(line.length <= 104, `the starter has a line that is too long: ${line}`); const s = await check(ref, readFileSync(start, "utf8"), ext, beside); assert.ok(!s.broken, `the starter builds: ${told(s)}`); assert.ok(s.passed < s.total, "the starter does not pass yet"); }
     }
   });
 } });

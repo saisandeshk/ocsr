@@ -43,7 +43,9 @@ static void *heap_take(size_t size, size_t align)
 }
 static struct heap_block *heap_block_of(void *p, const char *freed)
 {
-    struct heap_block *b = (struct heap_block *)p - 1; if ((uintptr_t)p % 16) heap_stop("free or realloc was given an address inside a block, not its start.\n", 0);
+    struct heap_block *b = (struct heap_block *)p - 1; if ((uintptr_t)p == 0xDDDDDDDDDDDDDDDDu) heap_stop("free or realloc was given an address that was read from freed memory.\n", 0);
+    if ((uintptr_t)p == 0xA5A5A5A5A5A5A5A5u) heap_stop("free or realloc was given an address that was never set: new memory is not empty.\n", 0);
+    if ((uintptr_t)p % 16) heap_stop("free or realloc was given an address inside a block, not its start.\n", 0);
     if (b->mark == HEAP_DEAD) heap_stop(freed, b->size);
     if (b->mark != HEAP_LIVE || b->pad != HEAP_LIVE) heap_stop("free or realloc was given an address that malloc did not return, or something was written right before the block.\n", 0);
     if (heap_differs((char *)p + b->size, 0xFD, HEAP_TAIL)) heap_stop("Something was written behind the end of a block of %zu bytes.\n", b->size);

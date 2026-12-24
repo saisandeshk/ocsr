@@ -6,7 +6,8 @@ struct view {
     size_t length;
 };
 
-/* The fields of a line: an array of *count views that the caller frees. NULL when there is no memory. */
+/* The fields of a line: an array of *count views that the caller frees.
+   NULL when there is no memory. */
 struct view *split(const char *line, size_t length, size_t *count);
 ```
 

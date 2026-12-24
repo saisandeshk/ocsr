@@ -1,4 +1,4 @@
-/* The library. The declarations belong in libbytes.h, which pick.c and grep.c include as well. */
+/* The library. The declarations belong in libbytes.h, which pick.c and grep.c include too. */
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>

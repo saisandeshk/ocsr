@@ -3,10 +3,14 @@ The tests call these functions. What is inside a `struct reader` is up to you: t
 ```c
 struct reader;
 
-struct reader *reader_new(FILE *from);     /* reads this stream; NULL when there is no memory */
-int  reader_next(struct reader *r,         /* 1: a line. 0: the end. -1: reading failed, or no memory */
-                 const char **line, size_t *length);
-void reader_free(struct reader *r);        /* the stream stays open: closing it is for the caller */
+/* Reads this stream. NULL when there is no memory. */
+struct reader *reader_new(FILE *from);
+
+/* 1: a line. 0: the end. -1: reading failed, or there is no memory. */
+int reader_next(struct reader *r, const char **line, size_t *length);
+
+/* The stream stays open: closing it is for the caller. */
+void reader_free(struct reader *r);
 ```
 
 - After `1`, `*line` and `*length` say where the line is and how long, **without** its line break. Nothing has to follow it in memory, and it is good until the next call.

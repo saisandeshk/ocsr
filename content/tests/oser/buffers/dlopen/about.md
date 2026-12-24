@@ -3,8 +3,10 @@ The tests are for the client that loads a library by its path, and for the libra
 The library exports this one function, which is your field splitter behind a narrow door:
 
 ```c
-/* Writes the lengths of the first `room` fields and returns how many fields there are, which can be more. */
-size_t field_lengths(const char *line, size_t length, size_t *lengths, size_t room);
+/* Writes the lengths of the first `room` fields. Returns how many fields
+   there are, which can be more. */
+size_t field_lengths(const char *line, size_t length,
+                     size_t *lengths, size_t room);
 ```
 
 The program is started as `./dlopen <library> <function> <line>`. It opens the library at this path, looks the function up by its name, calls it with the line and prints the lengths, with one blank between two numbers and a line break at the end:
