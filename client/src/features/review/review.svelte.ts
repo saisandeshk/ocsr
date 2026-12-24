@@ -1,0 +1,45 @@
+// A review session: the questions of today, one after another, each fetched before it is needed.
+import { SvelteSet } from "svelte/reactivity";
+import type { Asked, Card, Grade, Session, Summary } from "../../../../shared/review";
+import { api } from "../../core/api";
+import { on } from "../../core/events.svelte";
+import { fail } from "../../core/toast.svelte";
+
+class Review {
+  summary = $state.raw<Summary | null>(null);
+  load() { return api.get<Summary>("/review").then((s) => void (this.summary = s), () => {}); }
+  get waiting() { return (this.summary?.due ?? 0) + (this.summary?.fresh ?? 0); }
+  listen() { on("reviews", (s) => (this.summary = s)); on("reconnected", () => void this.load()); on("graded", (g) => void api.post("/review/grade", { id: g.id, grade: g.grade }).then((r) => g.told?.(r), fail)); requestIdleCallback(() => void this.load(), { timeout: 4000 }); setInterval(() => !document.hidden && void this.load(), 5 * 60_000); }
+}
+export const review = new Review();
+
+type Done = { card: Asked; grade: Grade };
+export class Sitting {
+  cards = $state.raw<Card[]>([]); at = $state(0); later = $state(0); open = $state(false); ready = $state(false); failed = $state(""); now = $state.raw<Asked | null>(null); done = $state.raw<Done[]>([]); said = $state("");
+  /** Trying what is known of a topic, without putting anything on the calendar. */
+  check: string; private topic: string; private more = false; private texts = new Map<string, Promise<Asked>>(); private since = 0; private turn = 0;
+  /** Missed in this session and not known since. */
+  again = new SvelteSet<string>(); second = $derived(!!this.now && this.done.some((d) => d.card.id === this.now!.id));
+  constructor(o: { check?: string; topic?: string } = {}) { this.check = o.check ?? ""; this.topic = o.topic ?? ""; }
+  async begin(more = false) {
+    this.more = more; this.ready = false; this.failed = ""; this.at = 0; this.done = []; this.open = false; this.now = null;
+    try { const s = await api.get<Session>(this.check ? `/review/check/${this.check}` : `/review/session?topic=${this.topic}${more ? "&more=1" : ""}`); this.cards = s.cards; this.later = s.later; this.ready = true; await this.show(); } catch (e: any) { this.failed = e.message; }
+  }
+  private text(id: string) { let p = this.texts.get(id); if (!p) { p = api.get<Asked>("/review/ask?id=" + encodeURIComponent(id)); this.texts.set(id, p); p.catch(() => this.texts.delete(id)); } return p; }
+  private async show(): Promise<void> {
+    const n = ++this.turn, c = this.cards[this.at]; this.open = false; if (!c) { this.now = null; return; }
+    try { const a = await this.text(c.id); if (n !== this.turn) return; this.now = a; this.since = performance.now(); for (const x of this.cards.slice(this.at + 1, this.at + 4)) void this.text(x.id).catch(() => {}); }
+    // A question whose lesson has changed is gone; the session goes on without it.
+    catch (e: any) { if (n !== this.turn) return; if (e.status === 404) { this.cards = this.cards.filter((x) => x !== c); return this.show(); } this.failed = e.message; }
+  }
+  turnOver() { if (this.now) this.open = true; }
+  async grade(g: Grade) {
+    const c = this.now; if (!c || !this.open) return; const ms = Math.round(performance.now() - this.since); this.done = [...this.done, { card: c, grade: g }]; this.said = "";
+    // What was missed comes once more before the end, without counting: the calendar has the first answer.
+    const again = this.again.has(c.id); if (g === 1 && !this.check) { this.again.add(c.id); this.cards = [...this.cards, { ...c }]; } else if (again) this.again.delete(c.id);
+    if (!this.check && !again) { void api.post<{ due: number; in: string }>("/review/grade", { id: c.id, grade: g, ms }).then((r) => (this.said = r.in), fail); }
+    this.at++; await this.show();
+  }
+  async undo() { const last = this.done.at(-1); if (!last) return; const counted = this.done.filter((d) => d.card.id === last.card.id).length === 1; if (!this.check && counted) { const { id } = await api.post<{ id: string | null }>("/review/undo"); if (!id) return; } this.done = this.done.slice(0, -1); if (last.grade === 1 && counted) this.again.delete(last.card.id); else if (!counted) this.again.add(last.card.id); const i = this.cards.findIndex((c, k) => k < this.at && c.id === last.card.id); if (this.cards.at(-1)?.id === last.card.id && this.cards.length - 1 !== i) this.cards = this.cards.slice(0, -1); this.at = i < 0 ? Math.max(0, this.at - 1) : i; await this.show(); this.open = true; }
+  async later_() { const c = this.now; if (!c || this.check) return; await api.patch("/review/cards", { id: c.id, suspended: true }).catch(fail); this.cards = this.cards.filter((x) => x.id !== c.id); await this.show(); }
+}

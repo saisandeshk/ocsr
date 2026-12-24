@@ -1,10 +1,10 @@
 <script lang="ts">
   // What you can do with the words you selected, or with a mark you clicked. The same tools as in a book.
-  import { Check, Copy, Highlighter, MessageCircleQuestionMark, MessageSquareText, NotebookPen, Search, Trash2 } from "@lucide/svelte";
+  import { Check, Copy, GalleryVerticalEnd, Highlighter, MessageCircleQuestionMark, MessageSquareText, NotebookPen, Search, Trash2 } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
   import Button from "../../ui/Button.svelte";
   import type { LessonMark, Marks } from "./marks.svelte";
-  let { marks, range, box, view, onmark, onnote, ondone }: { marks: Marks; range: Range | null; /** The page the marks scroll with. */ box: HTMLElement; view: HTMLElement; onmark: (k: "mark" | "question") => Promise<LessonMark | undefined>; onnote: (text: string, note?: string) => void; ondone: () => void } = $props();
+  let { marks, range, box, view, onmark, onnote, oncard, ondone }: { marks: Marks; range: Range | null; /** The page the marks scroll with. */ box: HTMLElement; view: HTMLElement; onmark: (k: "mark" | "question") => Promise<LessonMark | undefined>; onnote: (text: string, note?: string) => void; /** The place a card is made at. */ oncard: () => string; ondone: () => void } = $props();
   const m = $derived(marks.list.find((x) => x.id === marks.picked)); let el = $state<HTMLElement>(), copied = $state(false), note = $state(""), spot = $state({ x: 0, y: -999 });
   $effect(() => { const r = m ? marks.range(m.id) : range; if (!r || !el) return; const all = r.getClientRects(), a = all[0], z = all[all.length - 1], b = box.getBoundingClientRect(), v = view.getBoundingClientRect(); if (!a) return; const w = el.offsetWidth, h = el.offsetHeight, up = a.top - h - 8, low = z.bottom + 8, y = up > v.top + 40 ? up : low + h < v.bottom ? low : v.top + 48; spot = { x: Math.max(8, Math.min(b.width - w - 8, a.left + Math.min(a.width, 320) / 2 - w / 2 - b.left)), y: y - b.top }; });
   let from = ""; $effect(() => { if (m?.id !== from) { from = m?.id ?? ""; note = m?.note ?? ""; } }); const keep = () => { const x = marks.list.find((y) => y.id === from), t = note.trim() || undefined; if (x && x.note !== t) void marks.save({ ...x, note: t }); };
@@ -18,6 +18,7 @@
       {#if m}<Button look="quiet" size="s" icon={Highlighter} label="Highlight" pressed={m.kind === "mark"} onclick={() => marks.save({ ...m, kind: "mark" })} /><Button look="quiet" size="s" icon={MessageCircleQuestionMark} label="Question" pressed={m.kind === "question"} onclick={() => marks.save({ ...m, kind: "question" })} />
       {:else}<Button look="quiet" size="s" icon={Highlighter} label="Highlight" keys="H" onclick={() => onmark("mark")} /><Button look="quiet" size="s" icon={MessageCircleQuestionMark} label="Mark as a question" keys="Q" onclick={() => onmark("question")} /><Button look="quiet" size="s" icon={MessageSquareText} label="Write a note" keys="N" onclick={write} />{/if}
       <span class="line"></span><Button look="quiet" size="s" icon={copied ? Check : Copy} label="Copy" keys={m ? "" : "Mod+C"} onclick={async () => { if (m) await navigator.clipboard.writeText(m.text); else document.execCommand("copy"); copied = true; setTimeout(() => (copied = false), 1200); }} /><Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" keys="Mod+Shift+C" onclick={() => { onnote(text(), m?.note); ondone(); }} />
+      <Button look="quiet" size="s" icon={GalleryVerticalEnd} label="Make a card of it" keys="Alt+C" onclick={() => { void run("review.make", { front: "", back: text().trim(), ref: oncard() }); ondone(); }} />
       <Button look="quiet" size="s" icon={Search} label="Find this in your library" onclick={() => { void run("palette.open", text().trim().replace(/\s+/g, " ").slice(0, 80)); ondone(); }} />
       {#if m}<span class="push"></span><Button look="quiet" size="s" icon={Trash2} label="Remove" onclick={() => marks.remove(m)} />{/if}
     </div>

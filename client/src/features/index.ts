@@ -5,6 +5,7 @@ import "./map";
 import "./topic";
 import "./lesson";
 import "./search";
+import "./review";
 import "./rail";
 import "./notes";
 import "./pdf";

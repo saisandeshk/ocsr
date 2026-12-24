@@ -5,7 +5,7 @@
   import { run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { link } from "../core/events.svelte";
-  import { slots } from "../core/registry";
+  import { screens, slots } from "../core/registry";
   import { go, route } from "../core/router.svelte";
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
@@ -25,7 +25,7 @@
     {#if slots.some((s) => s.place === "rail" && (s.when?.() ?? true)) && desk.ws}<Button look="quiet" icon={ListTree} label="Outline" keys="Alt+0" pressed={desk.ws.sizes.rail !== 0} onclick={() => run("rail.toggle")} />{/if}
     <button class="home" onclick={() => go("/")} aria-label="Home"><Mark />{#if !desk.ws}<b>ocsr</b>{/if}</button>
     {#if desk.ws}<Menu {items} width={270}>{#snippet button({ toggle })}<button class="name" onclick={(e) => look(e, toggle)}><span class="cut">{desk.ws!.name}</span><ChevronDown size={13} /></button>{/snippet}</Menu>
-    {:else}<nav>{#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button aria-current={route.view === v ? "page" : undefined} onclick={() => go(to)}>{label}</button>{/each}</nav>{/if}
+    {:else}<nav>{#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button aria-current={route.view === v ? "page" : undefined} onclick={() => go(to)}>{label}{#if screens.get(v)?.badge?.()}<i>{screens.get(v)!.badge!()}</i>{/if}</button>{/each}</nav>{/if}
   </div>
   <button class="search" onclick={() => run("palette.open")}><Search size={14} strokeWidth={1.75} /><span class="cut">Search, or paste a link</span><kbd>{pretty("Mod+K")}</kbd></button>
   <div class="right">
@@ -37,6 +37,7 @@
 </header>
 <Dialog bind:open={renaming} title="Rename workspace" width={400}><form onsubmit={(e) => { e.preventDefault(); if (name.trim()) desk.set({ name: name.trim() }); renaming = false; }}><!-- svelte-ignore a11y_autofocus --><input class="text" autofocus bind:value={name} aria-label="Name" /><div class="end"><Button look="solid" type="submit">Rename</Button></div></form></Dialog>
 <style>
+  nav i { margin-left: 6px; padding: 1px 5px; border-radius: 8px; background: var(--press); color: var(--ink-2); font: 600 10px/1.4 var(--mono); font-style: normal; }
   header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 420px) minmax(0, 1fr); align-items: center; gap: 12px; height: var(--h-bar); padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--bg); } .left, .right { display: flex; align-items: center; gap: 4px; min-width: 0; } .right { justify-content: flex-end; gap: 6px; }
   .home { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 6px; border-radius: var(--r-2); } .home:hover { background: var(--hover); } b { font: 700 14px/1 var(--mono); letter-spacing: -.04em; color: var(--ink); }
   .name { display: flex; align-items: center; gap: 6px; min-width: 0; height: 30px; padding: 0 8px; border-radius: var(--r-2); color: var(--ink); font: 550 13px/1 var(--sans); } .name:hover { background: var(--hover); }

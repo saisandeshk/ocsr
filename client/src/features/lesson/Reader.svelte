@@ -129,7 +129,7 @@
             <nav aria-label="Before and after">{#if d.next}<button class="next" onclick={() => go(d!.next!.ref)}><small>Next</small><span>{title(d.next)}</span></button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}><small>Before this</small><span>{title(d.prev)}</span></button>{/if}</nav>
             {#if d.credit}<p class="credit">From <button onclick={() => void openLink(d!.credit!.url).catch(fail)}>{d.credit.text}</button></p>{/if}
           </footer>
-          <Pick bind:this={pick} {marks} range={chosen} box={page!} view={view!} onmark={put} onnote={note} ondone={() => { getSelection()?.removeAllRanges(); chosen = null; }} />
+          <Pick bind:this={pick} {marks} range={chosen} box={page!} view={view!} onmark={put} onnote={note} oncard={() => { const a = chosen ? under(chosen) : now; return a ? `${ref}#${a}` : ref; }} ondone={() => { getSelection()?.removeAllRanges(); chosen = null; }} />
         {:else if failed}<div class="say"><h3>{failed}</h3><Button onclick={load}>Try again</Button></div>{/if}
       </div>
     </div>
