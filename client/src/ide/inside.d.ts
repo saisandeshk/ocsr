@@ -11,3 +11,6 @@ declare module "monaco-editor/editor/common/services/languageFeatures.js" {
 declare module "monaco-editor/base/common/cancellation.js" {
   export const CancellationToken: { None: any };
 }
+declare module "monaco-editor/editor/contrib/rename/browser/renameWidget.js" {
+  export const RenameWidget: { prototype: any };
+}

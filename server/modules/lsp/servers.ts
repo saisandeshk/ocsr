@@ -23,7 +23,9 @@ export type Spec = {
   later?: (p: Place) => Promise<unknown>;
   /** It only reports problems when asked. */
   pull?: boolean;
-  /** Changes a reported problem, or drops it by returning nothing. */
+  /** It learns of a file that changed or went while closed only by being shown it. */
+  shown?: RegExp;
+  /** Changes a reported problem, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
   diagnose?: (d: any) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
   mend?: Record<string, (result: any, text: string) => any>;
@@ -244,9 +246,11 @@ export const specs: Record<string, Spec> = {
       };
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
+    shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     // An include you have not used yet is not worth a warning; it only fades.
     diagnose: (d) => ({
       ...d,
+      said: d.message,
       message: d.message.replace(/ \(fix(es)? available\)$/, ""),
       ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}),
     }),

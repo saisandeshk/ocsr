@@ -106,6 +106,46 @@ test("C: members complete, a hover reads like a manual, mistakes are found", asy
   assert.ok(p?.some((x: any) => /valeu/.test(x.message)));
   s.close();
 });
+test("C: a mistake comes with its fix, and names are known in files that change or go while they are closed", async (t) => {
+  await d.api("PUT", `/workspaces/${w}/file/twice.h`, { text: "#pragma once\nint twice(int n);\n" });
+  await d.api("GET", `/workspaces/${w}/tree`); // a window that shows the files: from now on changes are heard
+  const s = await server(
+    "clangd",
+    "use.c",
+    "c",
+    '#include "twice.h"\nint main(void) { return twice(1) - strlen("a") }\n',
+  );
+  if (!s) return t.skip("clangd is not here yet");
+  const found = (await s.problems())!;
+  const offered = async (what: RegExp) => {
+    const one = found.find((x: any) => what.test(x.message));
+    assert.doesNotMatch(one.message, /fix available/);
+    const r = await s.ask("codeAction", 0, 0, { range: one.range, context: { diagnostics: [one] } });
+    return r.map((a: any) => a.title).join();
+  };
+  assert.match(await offered(/Expected ';'/), /insert ';'/);
+  assert.match(await offered(/strlen/), /Include <string\.h>/);
+  const uses = async (right: string) => {
+    let now = "";
+    for (let i = 0; i < 40 && now !== right; i++) {
+      const r = await s.ask("references", 1, 25, { context: { includeDeclaration: true } });
+      now = r
+        .map((x: any) => `${x.uri.split("/").pop()}:${x.range.start.line + 1}`)
+        .sort()
+        .join(" ");
+      if (now !== right) await new Promise((f) => setTimeout(f, 100));
+    }
+    assert.equal(now, right);
+  };
+  const body = '#include "twice.h"\nint twice(int n) { return 2 * n; }\n';
+  await d.api("PUT", `/workspaces/${w}/file/twice.c`, { text: body });
+  await uses("twice.c:2 twice.h:2 use.c:2");
+  await d.api("PUT", `/workspaces/${w}/file/twice.c`, { text: "// moved down\n\n" + body });
+  await uses("twice.c:4 twice.h:2 use.c:2");
+  await d.api("POST", `/workspaces/${w}/files`, { do: "delete", path: "twice.c" });
+  await uses("twice.h:2 use.c:2");
+  s.close();
+});
 test("Python: numpy completes, and a wrong name is found", async (t) => {
   const s = await server("basedpyright", "a.py", "python", "import numpy as np\nx = np.linsp\nprint(undefined_name)\n");
   if (!s) return t.skip("basedpyright is not here yet");

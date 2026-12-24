@@ -4,6 +4,7 @@
 // every window's text of a document is kept apart. The server always holds the text of the window that spoke last, and
 // its problems go to the windows that show exactly that text.
 import { spawn, type ChildProcess } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
 import type { Readable } from "node:stream";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -98,6 +99,7 @@ export class Session {
   private tools: Tools;
   private docs = new Map<string, Doc>();
   private problems = new Map<string, any[]>();
+  private showing = new Set<string>();
   private list?: string[];
   private child?: ChildProcess;
   private live = false;
@@ -234,6 +236,7 @@ export class Session {
   private down() {
     this.live = false;
     this.child = undefined;
+    this.showing.clear();
     this.work.clear();
     for (const f of this.waiting.values()) f({ result: null });
     this.waiting.clear();
@@ -304,7 +307,8 @@ export class Session {
       return void this.answer(m).then((result) => this.write(this.child, { id: m.id, result: result ?? null }));
     if (m.method === "textDocument/publishDiagnostics") {
       const path = place(p.uri);
-      if (path) this.found(path, p.diagnostics);
+      if (path && this.showing.has(path)) this.hide(path);
+      else if (path && (!this.spec.shown || this.docs.has(path))) this.found(path, p.diagnostics);
     } else if (m.method === "$/progress") {
       const v = p.value || {};
       const title = v.title || this.work.get(p.token)?.split("\t")[0] || "";
@@ -362,6 +366,7 @@ export class Session {
     return this.spec.tail?.(this.place, text) || "";
   }
   private open(path: string, d: Doc) {
+    this.hide(path);
     d.version = 1;
     d.tail = this.tail(d.text);
     this.say("textDocument/didOpen", {
@@ -454,6 +459,22 @@ export class Session {
       this.say("workspace/didChangeConfiguration", { settings: s });
     }
   }
+  /** Opens closed files until they are read, so that names are not looked up where they no longer are. One that is gone is shown empty. */
+  private show(paths: string[]) {
+    for (const path of paths.filter((p) => this.spec.shown?.test(p) && !this.docs.has(p)).slice(0, 200)) {
+      let text = "";
+      try {
+        if (statSync(path).size > 1 << 20) continue;
+        text = readFileSync(path, "utf8");
+      } catch {}
+      this.hide(path);
+      this.showing.add(path);
+      this.say("textDocument/didOpen", { textDocument: { uri: link(path), languageId: "", version: 0, text } });
+    }
+  }
+  private hide(path: string) {
+    if (this.showing.delete(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+  }
   /** Files changed on disk, by us or by anything else. */
   files(paths: string[]) {
     const known = new Set(this.list || []);
@@ -465,6 +486,7 @@ export class Session {
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
+    this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
   }
 
@@ -561,6 +583,7 @@ export class Session {
       return;
     }
     if (path) this.front(w, path);
+    if (m.method === "textDocument/codeAction") for (const d of p.context.diagnostics) if (d.said) d.message = d.said;
     this.actor = w;
     const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method];
     const own = this.own[m.method];

@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
+
+// The IDE as someone uses it, by keyboard: what only shows when the parts work together.
+let d: Desk;
+let a: Awaited<ReturnType<typeof openApp>>;
+const slow = 8000 * patience;
+before(async () => {
+  d = await startDesk();
+  a = await openApp(d);
+  a.page.setDefaultTimeout(slow);
+});
+after(async () => {
+  await a.browser.close();
+  await d.stop();
+});
+
+async function space(name: string, files: Record<string, string>, tabs: string[] = []) {
+  const { id } = (await d.api("POST", "/workspaces", { name })).data;
+  await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs, active: tabs.at(-1) ?? null } });
+  await a.go("/w/" + id);
+  await a.page.waitForSelector(tabs.length ? ".view-line" : ".blank");
+  return id as string;
+}
+const text = async (id: string, path: string) => (await d.api("GET", `/workspaces/${id}/file/${path}`)).data.text;
+async function until(what: string, f: () => Promise<unknown>) {
+  for (const end = Date.now() + slow; ;) {
+    if (await f()) return;
+    if (Date.now() > end) assert.fail(what);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
+const focused = () =>
+  a.page.evaluate(
+    () => (document.activeElement as HTMLInputElement | null)?.placeholder ?? document.activeElement?.tagName,
+  );
+
+test("a command chosen in the palette may open it again, and keys pressed at once are not lost", async () => {
+  const id = await space("Palette", {});
+  const { keyboard } = a.page;
+  await keyboard.press("Control+Shift+P");
+  await keyboard.type("new file");
+  await a.page.locator("#found [aria-selected=true]", { hasText: "New file" }).waitFor();
+  await keyboard.press("Enter");
+  await until("the box asks for a name", async () => /Name the file/.test(String(await focused())));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.match(String(await focused()), /Name the file/, "and stays");
+  await keyboard.press("Escape");
+  await keyboard.press("Control+Alt+N");
+  await keyboard.type("quick.txt");
+  await keyboard.press("Enter");
+  await until("the file is made", async () => (await text(id, "quick.txt")) === "");
+});
+
+test("a new name reaches files whose tabs were not looked at yet, letters typed at once included; one Undo takes it back", async (t) => {
+  const files = {
+    "sum.h": "int sum(int a, int b);\n",
+    "sum.c": '#include "sum.h"\nint sum(int a, int b) { return a + b; }\n',
+    "main.c": '#include "sum.h"\nint main(void) { return sum(1, 2); }\n',
+  };
+  const id = await space("Rename", files, ["sum.h", "sum.c", "main.c"]);
+  const { keyboard } = a.page;
+  // It stands alone in the status bar when it is neither starting nor being fetched.
+  const ready = a.page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  const here = await ready.waitFor().then(
+    () => true,
+    () => false,
+  );
+  if (!here) return t.skip("clangd is not here yet");
+  await a.page.locator(".view-line", { hasText: "return" }).locator("span", { hasText: /^sum$/ }).last().click();
+  await keyboard.press("F2");
+  await a.page.locator(".monaco-editor.rename-box").waitFor();
+  await keyboard.type("add");
+  await keyboard.press("Enter");
+  await a.page.locator(".toast", { hasText: "Changed 3 files" }).waitFor();
+  for (const [path, was] of Object.entries(files))
+    await until(path, async () => (await text(id, path)) === was.replace(/\bsum\(/, "add("));
+  await a.page.locator(".toast button", { hasText: "Undo" }).click();
+  for (const [path, was] of Object.entries(files)) await until(path, async () => (await text(id, path)) === was);
+  assert.deepEqual(a.errors, []);
+});
