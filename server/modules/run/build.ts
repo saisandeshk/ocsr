@@ -8,6 +8,7 @@ import type { Problem, RunOptions, RunRequest } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
+import { importsOf, type Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { tool, which, words, type Out } from "./guard.ts";
@@ -45,8 +46,8 @@ export class Builder {
     const here = which(name); if (here) return here; let tools: any; try { tools = this.app.use("tools"); } catch {}
     try { const t = await tools?.ensure(name); if (t?.path) return t.path; } catch {} throw new Missing(langName[lang] || name, need[name]);
   }
-  /** The Python of the course a lesson belongs to, or the usual one. */
-  async python(lesson?: string): Promise<string> { const own = lesson && this.course(lesson)?.python; if (own) return own; try { const p = await this.app.use("tools").python?.(); if (p) return p; } catch {} return this.find("python3", "python"); }
+  /** The Python of the course a lesson belongs to, or the first that has what the file imports. */
+  async python(lesson?: string, file?: string): Promise<string> { const own = lesson && this.course(lesson)?.python; if (own) return own; if (file) try { return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python; } catch {} try { const p = await this.app.use("tools").python?.(); if (p) return p; } catch {} return this.find("python3", "python"); }
   course(id: string): { python: string; path: string[]; env: Record<string, string>; masks: [string, string][] } | null { try { return this.app.use("content").runner(id); } catch { return null; } }
   version(path: string, arg = "--version") { if (!this.versions.has(path)) this.versions.set(path, tool(path, [arg]).then((r) => (r.out || r.err).trim(), () => "")); return this.versions.get(path)!; }
 
@@ -140,7 +141,7 @@ export class Builder {
   /** Languages that start from their source. */
   private async script(j: Job): Promise<Build> {
     const f = basename(j.entry), flags = words(j.o.flags), go = (file: string, args: string[], env?: Record<string, string>): Build => ({ ...this.empty(j), ok: true, cached: true, file, args, env });
-    if (j.lang === "python") return go(await this.python(j.o.lesson as string | undefined), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    if (j.lang === "python") return go(await this.python(j.o.lesson, j.entry), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
     if (j.lang === "javascript") return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript") return go(process.execPath, ["--experimental-transform-types", "--disable-warning=ExperimentalWarning", ...flags, f]);
     if (j.lang === "java") return go(await this.find("java"), [...flags, f]);

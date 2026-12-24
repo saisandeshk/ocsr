@@ -46,6 +46,7 @@
         {#if mine.length}<ol>{#each mine.slice(0, 5) as f, i}<li><button onclick={() => void ide.open(f.path!, { line: f.line, column: f.column })}><span class="fn cut">{f.name}</span><span class="at">{place(f)}</span></button><span class="vals cut">{#each values(f) as v}<span><i>{v.name}</i> {v.text}</span>{/each}</span></li>{/each}{#if mine.length > 5}<li class="faint">and {mine.length - 5} more calls</li>{/if}</ol>{/if}</div>
     {/if}
     {#if s.offer === "bookshop" && done}<div class="offer"><p>These tables belong to the Bookshop, the example database of the Databases course.</p><Button size="s" onclick={() => runner.database("bookshop")}>Load the Bookshop</Button></div>{/if}
+    {#if s.missing && done}<div class="offer"><p><code>{s.missing}</code> is not installed here.</p><Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>{runner.installing ? "Installing" : "Install it and run again"}</Button></div>{/if}
     {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}><BookOpen size={14} strokeWidth={1.75} /><span class="cut"><b>{hint.title}</b> {hint.many ? "are" : "is"} explained in {hint.lesson}</span></button>{/if}
   {/if}
   {#if kept.box && s?.lang !== "sql"}<label class="box"><span class="label">Input</span><textarea spellcheck="false" rows="3" placeholder="What the program reads, line by line" value={kept.stdin || ""} oninput={(e) => runner.keep({ stdin: e.currentTarget.value })}></textarea></label>{/if}

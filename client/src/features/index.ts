@@ -10,6 +10,7 @@ import "./rail";
 import "./notes";
 import "./pdf";
 import "./run";
+import "./practice";
 import "./terminal";
 import "./find";
 import "./history";

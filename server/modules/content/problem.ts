@@ -36,10 +36,11 @@ import importlib.util
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+THIS = "OWN"
 
 
 def load_solution(ref):
-    own = ref.endswith(".py") or "/" in ref
+    own = ref == THIS or ref.endswith(".py") or "/" in ref
     path = HERE / "solution.py" if own else HERE / "_solutions" / f"{ref}.py"
     spec = importlib.util.spec_from_file_location("solution" if own else "_solution_" + ref.replace("-", "_"), path)
     module = importlib.util.module_from_spec(spec)
@@ -48,7 +49,10 @@ def load_solution(ref):
 `;
 const CASES = `"""Every case of this problem, as a test. The cases are in problem.json, and cases_runtime.py compares the answers."""
 
+import functools
 import json
+import signal
+import time
 from pathlib import Path
 
 import pytest
@@ -58,11 +62,33 @@ from _load import load_solution
 
 problem = json.loads((Path(__file__).resolve().parent / "problem.json").read_text(encoding="utf-8"))
 solution = getattr(load_solution(__file__), problem["function"]["name"])
+# The limits were set for a browser; a program of its own runs about three times as fast.
+LIMIT = max(100, round(problem.get("limits", {}).get("timeMs", 1000) * 0.35))
 
 
 @pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
 def test_case(case):
-    cases_runtime.check_case(problem, {**case, "visible": True}, solution)
+    spent = 0.0
+
+    @functools.wraps(solution)
+    def timed(*args, **kwargs):
+        nonlocal spent
+        start = time.perf_counter()
+        signal.signal(signal.SIGALRM, too_slow)
+        signal.setitimer(signal.ITIMER_REAL, 5 * LIMIT / 1000)
+        try:
+            return solution(*args, **kwargs)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            spent += (time.perf_counter() - start) * 1000
+
+    cases_runtime.check_case(problem, {**case, "visible": True}, timed)
+    if spent > LIMIT:
+        pytest.fail(f"The answer is right, but it took {spent:,.0f} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
+
+
+def too_slow(*_):
+    pytest.fail(f"Stopped after {5 * LIMIT:,} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
 `;
 const SQL = `"""Gives every test \`sql\`: your query from solution.sql, run on the tables of schema.sql."""
 
@@ -85,12 +111,12 @@ const splitSql = (text: string): [string, string] => { const [, a = "", b = text
 type File = NonNullable<Doc["files"]>[number];
 
 function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree): File[] {
-  const at = `${base}${p.dir}/`, read = (f: string) => tree.read(at + f), tests = (path: string, text: string): File => ({ path, text, role: "tests" }), starter = read("starter.py");
+  const at = `${base}${p.dir}/`, read = (f: string) => tree.read(at + f), tests = (path: string, text: string): File => ({ path, text, role: "tests" }), solved = tree.has(at + "solution.py") ? read("solution.py") : "", starter = read("starter.py"), me = p.ref.slice("trentorch/".length);
   if (p.kind === "sql") { const [schema, query] = splitSql(starter); return [{ path: "solution.sql", text: query, role: "starter" }, tests("schema.sql", schema), tests("tests.py", read("tests.py")), tests("conftest.py", SQL), tests("sql_runtime.py", tree.read(web + "code-execution/sql-runtime.py"))]; }
   // Finished solutions the tests, the starter or those solutions themselves refer to by name.
-  const others = new Map<string, string>(), follow = (text: string) => { for (const [, name] of text.matchAll(/load_solution\(\s*["']([\w-]+)["']\s*\)/g)) { const q = t.problems[`trentorch/${name}`]; if (q && !others.has(name)) { const s = tree.read(`${base}${q.dir}/solution.py`); others.set(name, s); follow(s); } } };
-  const check = p.kind === "cases" ? CASES : read("tests.py"); follow(check); follow(starter);
-  return [{ path: "solution.py", text: starter, role: "starter" }, tests("tests.py", check), tests("_load.py", LOAD), ...(p.kind === "cases" ? [tests("problem.json", read("problem.json")), tests("cases_runtime.py", tree.read(web + "curriculum-build/cases-runtime.py"))] : []), ...[...others].map(([name, text]) => tests(`_solutions/${name}.py`, text))];
+  const others = new Map<string, string>(), follow = (text: string) => { for (const [, name] of text.matchAll(/load_solution\(\s*["']([\w-]+)["']\s*\)/g)) { const q = t.problems[`trentorch/${name}`]; if (q && name !== me && !others.has(name)) { const s = tree.read(`${base}${q.dir}/solution.py`); others.set(name, s); follow(s); } } };
+  const check = p.kind === "cases" ? CASES : read("tests.py"); follow(check); follow(starter); follow(solved);
+  return [{ path: "solution.py", text: starter, role: "starter" }, tests("tests.py", check), tests("_load.py", LOAD.replace("OWN", me)), ...(p.kind === "cases" ? [tests("problem.json", read("problem.json")), tests("cases_runtime.py", tree.read(web + "curriculum-build/cases-runtime.py"))] : []), ...[...others].map(([name, text]) => tests(`_solutions/${name}.py`, text))];
 }
 
 /** Front matter written by hand: a colon in a plain value, or an apostrophe in a quoted one, is not valid YAML. */

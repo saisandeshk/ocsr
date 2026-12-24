@@ -148,5 +148,7 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
+  /** A Python module it could not find, and that can be installed. */
+  missing?: string;
 };
 export type TerminalInfo = { id: string; name: string; began: number };

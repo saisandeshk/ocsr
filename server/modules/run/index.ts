@@ -8,6 +8,7 @@ import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
+import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
@@ -55,7 +56,7 @@ export default function (app: App) {
         if (request.stdin === undefined) { const look = (after: number) => setTimeout(() => { if (!l.tty!.alive || l.state.phase !== "running") return; const waiting = l.tty!.asks(); if (waiting !== !!l.state.waiting) set({ waiting }); look(250); }, after).unref(); look(60); }
       });
       const text = l.show.tape.text().toString(), end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped }), more = lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
-      if (types) void types.then((p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] })); return { ...end, problems: [...b.problems, ...end.problems, ...more] };
+      const lacks = lang === "python" && end.code ? /ModuleNotFoundError: No module named '(\w+)/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1] : undefined, missing = lacks && app.use<Pythons>("pythons").offers(lacks) ? { missing: lacks } : {}; if (types) void types.then((p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] })); return { ...end, ...missing, problems: [...b.problems, ...end.problems, ...more] };
     };
     on({ state: l.state });
     l.done = run().catch((e): Partial<RunState> => { if (e?.name === "AbortError") return { ok: false, code: null, message: "Stopped" }; if (!(e instanceof Fail)) console.error(e); out(says((e instanceof Fail ? e.message : `ocsr could not run this: ${e?.message || e}`) + "\n")); return { ok: false, code: null, message: "Could not run" }; })

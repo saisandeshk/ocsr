@@ -19,7 +19,7 @@ import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem
 import { find, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 7;
+const FORMAT = 8;
 type Index = { courses: Course[]; oser: Oser | null; trentorch: TrenTorch | null; units: Record<string, UnitAt[]>; atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] };
 type Place = { page: Page | CoursePart; lesson?: Lesson; course: Course };
 export type Known = { ref: string; kind: Doc["kind"]; title: string; no?: string; under: string; topics: string[] };

@@ -14,6 +14,8 @@ import marks from "./modules/marks.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
 import run from "./modules/run/index.ts";
+import pythons from "./python.ts";
+import practice from "./modules/practice/index.ts";
 import terminal from "./modules/terminal.ts";
 import lsp from "./modules/lsp/index.ts";
 import debug from "./modules/debug/index.ts";
@@ -22,4 +24,4 @@ import search from "./modules/search/index.ts";
 import system from "./modules/system.ts";
 import snippets from "./modules/snippets.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, tools, history, files, git, find, content, progress, marks, notes, library, run, terminal, lsp, debug, learn, search, system, snippets };
+export const modules: Record<string, Module> = { prefs, workspaces, tools, history, files, git, find, content, progress, marks, notes, library, run, pythons, practice, terminal, lsp, debug, learn, search, system, snippets };

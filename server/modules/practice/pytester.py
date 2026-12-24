@@ -1,0 +1,190 @@
+"""Runs tests in no time: this process keeps pytest and numpy loaded and forks for every request.
+
+One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
+For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
+"""
+import ast, functools, inspect, io, json, os, re, select, signal, sys, time, types
+
+out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
+try:
+    import numpy as np
+    np.set_printoptions(precision=6, suppress=True, threshold=60, edgeitems=4, linewidth=96)
+except ImportError:
+    np = None
+try:
+    import pytest
+except ImportError:
+    out.write(json.dumps({"missing": "pytest"}) + "\n"); sys.exit(3)
+import _pytest.assertion.rewrite, _pytest.python, _pytest.fixtures, _pytest.capture, _pytest.tmpdir, _pytest.monkeypatch  # noqa: E401,F401
+
+MOST = 1500
+
+
+def show(v):
+    """A value the way a person would write it down."""
+    # A list that counts how often it is read must not be read by us.
+    if isinstance(v, (list, dict, tuple, set, str, int, float)) and type(v).__module__ not in ("builtins", "collections", "numpy"): return f"<{type(v).__name__}>"
+    try:
+        if np is not None and isinstance(v, np.ndarray):
+            s = np.array2string(v, separator=", ", threshold=60, edgeitems=4); s += "" if v.dtype.kind in "fib" and v.ndim == 1 else f"   {v.dtype}, shape {v.shape}"
+        elif np is not None and isinstance(v, np.generic): s = repr(v.item())
+        elif isinstance(v, (list, tuple)) and np is not None and any(isinstance(x, (np.ndarray, np.generic)) for x in v): s = ("[%s]" if isinstance(v, list) else "(%s)") % ", ".join(show(x) for x in v)
+        elif type(v).__name__ == "Tensor": s = repr(v)
+        elif type(v).__name__ in ("ApproxScalar", "ApproxSequenceLike", "ApproxNumpy", "ApproxMapping"): s = "about " + show(v.expected)
+        else: s = repr(v)
+    except Exception as e:
+        s = f"<{type(v).__name__}: {e}>"
+    return s if len(s) <= MOST else s[:MOST] + " …"
+
+
+def spoken(name):
+    """test_01_mean_of_two -> Mean of two."""
+    base, _, case = name.partition("["); case = case.rstrip("]"); base = re.sub(r"^test_?(\d+_)?", "", base).replace("_", " ").strip()
+    if case and base in ("case", ""): base, case = re.sub(r"[_-]", " ", case), ""
+    return (base[:1].upper() + base[1:] or name) + (f": {case}" if case else "")
+
+
+class Watch:
+    def __init__(self, send, folder, own): self.send, self.folder, self.own, self.compared, self.calls, self.began = send, folder, own, None, [], 0
+
+    # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
+    # now, and may replace things in it; the solution's own calls to itself are not watched.
+    def watched(self, module):
+        class View(types.ModuleType):
+            def __getattr__(v, k): return getattr(module, k)
+            def __setattr__(v, k, x): setattr(module, k, x); v.__dict__.pop(k, None)
+            def __delattr__(v, k): v.__dict__.pop(k, None); hasattr(module, k) and delattr(module, k)
+            def __dir__(v): return dir(module)
+        view = View(module.__name__)
+        for k, f in list(vars(module).items()):
+            if isinstance(f, types.FunctionType) and f.__module__ == module.__name__ and not k.startswith("_") and not inspect.isgeneratorfunction(f) and not inspect.iscoroutinefunction(f): view.__dict__[k] = self.wrap(f)
+            elif k.startswith("__"): view.__dict__[k] = f
+        return view
+
+    def wrap(self, f):
+        @functools.wraps(f)
+        def g(*a, **k):
+            if len(self.calls) > 400: return f(*a, **k)
+            said = f"{f.__name__}({', '.join([show(x) for x in a] + [f'{n}={show(x)}' for n, x in k.items()])})"; me = [said, None]; self.calls.append(me)
+            r = f(*a, **k); me[1] = show(r); return r
+        return g
+
+    def pytest_collection_finish(self, session): self.send({"count": len(session.items)})
+    def pytest_runtest_logstart(self, nodeid): self.compared, self.calls = None, []
+    def pytest_assertrepr_compare(self, op, left, right): self.compared = (op, show(left), show(right))
+
+    @pytest.hookimpl(hookwrapper=True)
+    def pytest_runtest_makereport(self, item, call):
+        r = (yield).get_result()
+        if r.when == "call" or r.failed or r.skipped:
+            t = {"name": spoken(item.name), "id": item.nodeid, "ok": None if r.skipped else not r.failed, "ms": round(call.duration * 1000, 2)}
+            if r.failed: t.update(self.why(call.excinfo, item))
+            elif r.skipped: t["message"] = str(r.longrepr[2] if isinstance(r.longrepr, tuple) else "").replace("Skipped: ", "")
+            text = "".join(c for n, c in r.sections if n.startswith("Captured std"))
+            if text: t["out"] = text[-4000:]
+            self.send({"test": t})
+
+    def pytest_collectreport(self, report):
+        if report.failed: self.send({"broken": self.tidy(str(report.longreprtext if hasattr(report, "longreprtext") else report.longrepr))})
+
+    def tidy(self, s): return s.replace(self.folder + "/", "")[-6000:]
+
+    def why(self, info, item):
+        e, tb, frames = info.value, info.tb, []
+        while tb: frames.append((tb.tb_frame, tb.tb_lineno)); tb = tb.tb_next
+        here = [(f, n) for f, n in frames if f.f_code.co_filename.startswith(self.folder + "/")]; t = {}
+        test = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) not in self.own), None); mine = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) in self.own), None)
+        if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
+        if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
+        if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
+        if self.compared and isinstance(e, AssertionError): t["op"], t["got"], t["want"] = self.compared
+        elif isinstance(e, AssertionError):
+            # numpy's own checks know both sides; "assert np.isclose(f(x), y)" has them in the source.
+            for f, _ in reversed(frames):
+                l = f.f_locals
+                if "actual" in l and ("desired" in l or "expected" in l) and "numpy" in f.f_code.co_filename: t["op"], t["got"], t["want"] = "is close to" if "rtol" in l or "atol" in l else "equals", show(l["actual"]), show(l.get("desired", l.get("expected"))); break
+            else:
+                if test: t.update(self.sides(*test))
+        if not isinstance(e, AssertionError):
+            t["error"] = type(e).__name__; t["message"] = str(e)[:1200]
+            if type(e).__name__ == "Failed": del t["error"]
+        elif str(e) and not ("got" in t and str(e).startswith(("assert", "\n", "Arrays are not", "Not equal"))):
+            m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:1600].strip()
+        return t
+
+    def sides(self, frame, line):
+        try:
+            tree = ast.parse(open(frame.f_code.co_filename).read()); a = next(n for n in ast.walk(tree) if isinstance(n, ast.Assert) and n.lineno <= line <= (n.end_lineno or n.lineno)); c = a.test
+            if isinstance(c, ast.Call) and getattr(c.func, "attr", getattr(c.func, "id", "")) in ("isclose", "allclose", "array_equal", "array_equiv") and len(c.args) >= 2:
+                before = list(self.calls); g, w = (eval(compile(ast.Expression(x), "", "eval"), frame.f_globals, frame.f_locals) for x in c.args[:2]); self.calls = before
+                return {"op": "is close to" if "close" in getattr(c.func, "attr", getattr(c.func, "id", "")) else "equals", "got": show(g), "want": show(w)}
+            return {"asserted": ast.unparse(c)[:600]}
+        except Exception: return {}
+
+
+def work(q, w):
+    pipe = os.fdopen(w, "w", buffering=1); send = lambda m: pipe.write(json.dumps({"id": q["id"], **m}, default=str) + "\n"); folder = os.path.realpath(q["dir"])
+    os.setpgid(0, 0); os.chdir(folder); sys.path.insert(0, folder); null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2): os.dup2(null, fd)
+    sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
+    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]))
+    if os.path.exists("_load.py"):
+        import _load; plain = _load.load_solution
+
+        def load(ref):
+            m = plain(ref); return watch.watched(m) if m.__name__ == "solution" else m
+        _load.load_solution = load
+    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+
+
+running = {}
+
+
+def main():
+    """Requests come on standard input; every one gets a child of its own, and nothing outlives this process."""
+    signal.signal(signal.SIGCHLD, lambda *_: None); buffer = b""; out.write(json.dumps({"ready": sys.version.split()[0]}) + "\n")
+    while True:
+        fds = [0, *running]; ready, _, _ = select.select(fds, [], [], 0.25 if running else 600)
+        if not ready and not running: return
+        for fd in ready:
+            if fd == 0:
+                d = os.read(0, 1 << 16)
+                if not d:
+                    for x in running.values(): kill(x)
+                    return
+                buffer += d
+                while b"\n" in buffer:
+                    line, buffer = buffer.split(b"\n", 1); q = json.loads(line)
+                    if q.get("stop"):
+                        for x in running.values():
+                            if x["id"] == q["stop"]: kill(x)
+                        continue
+                    r, w = os.pipe(); pid = os.fork()
+                    if not pid:
+                        os.close(r)
+                        try: work(q, w)
+                        except BaseException as e:  # noqa: BLE001
+                            try: os.write(w, (json.dumps({"id": q["id"], "broken": f"{type(e).__name__}: {e}"}) + "\n").encode())
+                            finally: os._exit(1)
+                    os.close(w); running[r] = {"id": q["id"], "pid": pid, "until": time.time() + q.get("limit", 60), "said": False, "late": False}
+            else:
+                x = running[fd]; d = os.read(fd, 1 << 16)
+                if d:
+                    x["rest"] = x.get("rest", b"") + d; *lines, x["rest"] = x["rest"].split(b"\n")
+                    for l in lines:
+                        if b'"done"' in l: x["said"] = True
+                        out.write(l.decode() + "\n")
+                else:
+                    os.close(fd); del running[fd]; _, st = os.waitpid(x["pid"], 0)
+                    if not x["said"]: out.write(json.dumps({"id": x["id"], "done": -1, "signal": os.WTERMSIG(st) if os.WIFSIGNALED(st) else 0, "late": x["late"]}) + "\n")
+        for x in running.values():
+            if time.time() > x["until"] and not x["late"]: x["late"] = True; kill(x)
+
+
+def kill(x):
+    for f in (os.killpg, os.kill):
+        try: f(x["pid"], signal.SIGKILL)
+        except OSError: pass
+
+
+main()

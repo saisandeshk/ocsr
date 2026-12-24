@@ -1,0 +1,79 @@
+/* check.h: tests for C, small enough to read.
+
+       #include "check.h"
+
+       TEST(push_puts_the_new_node_first)
+       {
+           struct node *list = NULL;
+           push(&list, 1); push(&list, 2);
+           CHECK_EQ(list->value, 2);
+           CHECK(list->next != NULL);
+           CHECK_STR(name_of(list), "two");
+       }
+
+   There is no main to write. Every test runs in a process of its own: one that crashes, hangs or corrupts memory fails alone.
+   What a test prints is shown only when it fails. With CHECK_OUT set to a file, results are written there as JSON lines instead. */
+#ifndef CHECK_H
+#define CHECK_H
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+
+struct check_test { const char *name; void (*run)(void); int line; double limit; };
+static struct check_test check_all[512]; static int check_count; static FILE *check_to;
+static void check_add(const char *name, void (*run)(void), int line, double limit) { if (check_count < 512) check_all[check_count++] = (struct check_test){ name, run, line, limit }; }
+
+#define TEST(name) TEST_WITHIN(name, 5)
+/* A test that may take longer (or must be faster), in seconds. */
+#define TEST_WITHIN(name, seconds) static void check_run_##name(void); __attribute__((constructor)) static void check_add_##name(void) { check_add(#name, check_run_##name, __LINE__, seconds); } static void check_run_##name(void)
+
+static void check_text(FILE *f, const char *s) { fputc('"', f); for (; s && *s; s++) if (*s == '"' || *s == '\\') fprintf(f, "\\%c", *s); else if (*s == '\n') fputs("\\n", f); else if (*s == '\t') fputs("\\t", f); else if ((unsigned char)*s < 32) fprintf(f, "\\u%04x", *s); else fputc(*s, f); fputc('"', f); }
+__attribute__((noreturn)) static void check_fail(int line, const char *what, const char *op, const char *got, const char *want)
+{
+    fprintf(check_to, "{\"line\":%d,\"asserted\":", line); check_text(check_to, what); if (op) { fputs(",\"op\":", check_to); check_text(check_to, op); fputs(",\"got\":", check_to); check_text(check_to, got); fputs(",\"want\":", check_to); check_text(check_to, want); } fputs("}\n", check_to); fflush(check_to); fflush(0); _exit(77);
+}
+static void check_true(bool ok, const char *what, int line) { if (!ok) check_fail(line, what, 0, 0, 0); }
+static void check_ints(long long a, long long b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, "%lld", a); snprintf(y, sizeof y, "%lld", b); check_fail(l, w, "==", x, y); }
+static void check_uints(unsigned long long a, unsigned long long b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, "%llu", a); snprintf(y, sizeof y, "%llu", b); check_fail(l, w, "==", x, y); }
+static void check_reals(double a, double b, const char *w, int l) { char x[40], y[40]; if (a == b || fabs(a - b) <= 1e-9 * fmax(fabs(a), fabs(b))) return; snprintf(x, sizeof x, "%.12g", a); snprintf(y, sizeof y, "%.12g", b); check_fail(l, w, "is close to", x, y); }
+static void check_places(const void *a, const void *b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, a ? "%p" : "NULL", a); snprintf(y, sizeof y, b ? "%p" : "NULL", b); check_fail(l, w, "==", x, y); }
+static void check_strings(const char *a, const char *b, const char *w, int l) { if (a == b || (a && b && !strcmp(a, b))) return; check_fail(l, w, "is", a ? a : "NULL", b ? b : "NULL"); }
+static void check_bytes(const void *a, const void *b, size_t n, const char *w, int l) { char x[200] = "", y[200] = ""; if (!memcmp(a, b, n)) return; size_t i = 0; while (((const unsigned char *)a)[i] == ((const unsigned char *)b)[i]) i++; size_t from = i > 4 ? i - 4 : 0; for (size_t k = from; k < n && k < from + 16; k++) { sprintf(x + strlen(x), "%02x ", ((const unsigned char *)a)[k]); sprintf(y + strlen(y), "%02x ", ((const unsigned char *)b)[k]); } char op[64]; snprintf(op, sizeof op, "bytes %zu to %zu are", from, from + 15 < n ? from + 15 : n - 1); check_fail(l, w, op, x, y); }
+
+#define CHECK(condition) check_true(!!(condition), #condition, __LINE__)
+/* Whole numbers of any type, characters, real numbers and pointers. */
+#define CHECK_EQ(got, want) _Generic((got), float: check_reals, double: check_reals, unsigned char: check_uints, unsigned short: check_uints, unsigned: check_uints, unsigned long: check_uints, unsigned long long: check_uints, bool: check_ints, char: check_ints, signed char: check_ints, short: check_ints, int: check_ints, long: check_ints, long long: check_ints, default: check_places)((got), (want), #got, __LINE__)
+#define CHECK_STR(got, want) check_strings((got), (want), #got, __LINE__)
+#define CHECK_MEM(got, want, size) check_bytes((got), (want), (size), #got, __LINE__)
+#define CHECK_NEAR(got, want, within) do { double check_g = (got), check_w = (want); if (!(fabs(check_g - check_w) <= (within))) { char x[40], y[40]; snprintf(x, sizeof x, "%.12g", check_g); snprintf(y, sizeof y, "%.12g", check_w); check_fail(__LINE__, #got, "is close to", x, y); } } while (0)
+
+static double check_clock(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+int main(void)
+{
+    const char *to = getenv("CHECK_OUT"); int failed = 0; FILE *all = to ? fopen(to, "w") : 0; signal(SIGPIPE, SIG_IGN); setvbuf(stdout, 0, _IONBF, 0);
+    if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); }
+    for (int i = 0; i < check_count; i++) {
+        struct check_test *t = &check_all[i]; int said[2], told[2]; if (pipe(said) || pipe(told)) return 2; fflush(0); double began = check_clock(); pid_t p = fork();
+        if (!p) { setpgid(0, 0); close(said[0]); close(told[0]); dup2(said[1], 1); dup2(said[1], 2); if (said[1] > 2) close(said[1]); fcntl(told[1], F_SETFD, FD_CLOEXEC); check_to = fdopen(told[1], "w"); t->run(); fflush(0); _exit(0); }
+        setpgid(p, p); close(said[1]); close(told[1]); fcntl(said[0], F_SETFL, O_NONBLOCK); static char text[65536]; size_t n = 0; int st = 0, late = 0; ssize_t r;
+        while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; if (check_clock() - began > t->limit * 1000) { late = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
+        kill(-p, SIGKILL); while (n < sizeof text - 1 && (r = read(said[0], text + n, sizeof text - 1 - n)) > 0) n += r; text[n] = 0; char why[8192]; ssize_t w = read(told[0], why, sizeof why - 1); why[w > 0 ? w : 0] = 0; close(said[0]); close(told[0]);
+        int ok = !late && WIFEXITED(st) && WEXITSTATUS(st) == 0; failed += !ok; double ms = check_clock() - began;
+        if (all) { fprintf(all, "{\"test\":\"%s\",\"ok\":%s,\"ms\":%.2f,\"late\":%s,\"signal\":%d,\"exit\":%d,\"line\":%d,\"why\":%s,\"out\":", t->name, ok ? "true" : "false", ms, late ? "true" : "false", WIFSIGNALED(st) ? WTERMSIG(st) : 0, WIFEXITED(st) ? WEXITSTATUS(st) : -1, t->line, w > 0 ? strtok(why, "\n") : "null"); check_text(all, text); fputs("}\n", all); fflush(all); }
+        else { printf("%s %s", ok ? "\033[32mok\033[0m  " : "\033[31mfail\033[0m", t->name); if (!ok) printf("\n     %s%s\n%s", late ? "did not come to an end" : WIFSIGNALED(st) ? strsignal(WTERMSIG(st)) : w > 0 ? why : "ended early", "", text); putchar('\n'); }
+    }
+    if (all) fclose(all); else printf("%d of %d passed\n", check_count - failed, check_count); return failed ? 1 : 0;
+}
+#endif

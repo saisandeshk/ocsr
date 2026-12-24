@@ -2,7 +2,7 @@
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
 import type { Fix, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
-import { socket } from "../../core/api";
+import { api, socket } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -62,6 +62,9 @@ class Runner {
     this.send({ do: "run", request: { path, args: k.args, stdin: k.box ? (k.stdin ?? "") : undefined, options: k.options && $state.snapshot(k.options) }, cols, rows, only });
   }
   stop() { this.send({ do: "stop" }); }
+  installing = $state(false);
+  /** Adds a package to the desk's Python, then runs the program again. */
+  async install(module: string) { this.installing = true; try { await api.post("/python/add", { modules: [module] }); await this.run(this.state?.path); } catch (e) { fail(e); } finally { this.installing = false; } }
   /** Puts the example database in, or takes everything out. */
   database(what: "bookshop" | "empty") { if (ide.panel !== "output") ide.show("output"); this.send({ do: what, path: this.path, cols: this.sink?.size()[0] ?? 80 }); }
 

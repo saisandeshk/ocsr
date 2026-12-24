@@ -1,0 +1,50 @@
+// Which Python runs a program: the folder's own environment if it has one; else the first of the desk's, and the courses',
+// that has everything the program imports. What is missing can be added to an environment of the desk's own.
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import type { App } from "./app.ts";
+import { cache } from "./config.ts";
+import { Fail } from "./http.ts";
+import type { Tools } from "./tools.ts";
+
+/** Modules we offer to install, with the name of their package where it differs. Anything else may be a slip of the finger, or worse. */
+const KNOWN: Record<string, string> = Object.fromEntries("numpy scipy pandas matplotlib sklearn=scikit-learn pytest hypothesis torch torchvision torchaudio polars pyarrow duckdb statsmodels seaborn plotly sympy networkx numba jax flax optax einops transformers datasets tokenizers accelerate peft safetensors sentence_transformers=sentence-transformers huggingface_hub=huggingface-hub timm tiktoken sentencepiece xgboost lightgbm catboost shap faiss=faiss-cpu cv2=opencv-python-headless PIL=pillow skimage=scikit-image imageio requests httpx aiohttp flask fastapi uvicorn starlette pydantic sqlalchemy psycopg redis yaml=pyyaml toml tomli rich typer click tqdm bs4=beautifulsoup4 lxml regex nltk spacy gensim gymnasium stable_baselines3=stable-baselines3 pygame websockets cryptography dotenv=python-dotenv jinja2 markdown openpyxl tabulate more_itertools=more-itertools sortedcontainers cachetools joblib dask ray cython=Cython cffi pybind11 onnx onnxruntime tensorboard wandb mlflow lightning pytorch_lightning=pytorch-lightning triton umap=umap-learn hdbscan ipywidgets tree_sitter=tree-sitter z3=z3-solver simpy pulp ortools cvxpy nbformat anthropic openai langchain chromadb".split(" ").map((x) => { const [m, p = m] = x.split("="); return [m, p]; }));
+/** What a program imports, first names only. */
+export const imports = (text: string) => [...new Set([...text.matchAll(/^[ \t]*(?:from[ \t]+(\w+)[\w.]*[ \t]+import\b|import[ \t]+([\w., \t]+))/gm)].flatMap((m) => (m[1] ? [m[1]] : m[2].split(",").map((s) => s.trim().split(/[\s.]/)[0]))).filter(Boolean))];
+
+export class Pythons {
+  private app: App; private has = new Map<string, Promise<string[]>>(); private going: Promise<unknown> = Promise.resolve();
+  constructor(app: App) { this.app = app; }
+  private get env() { return join(cache, "tools", "python", "desk"); } private get own() { const p = join(this.env, "bin/python"); return existsSync(join(this.env, ".ready")) && existsSync(p) ? p : null; }
+  private lacks(python: string, modules: string[], dir: string) {
+    const key = [python, dir, ...modules].join("\0"); let p = this.has.get(key);
+    if (!p) { p = new Promise((done) => execFile(python, ["-c", "import sys,json,importlib.util as u\nsys.path.insert(0,sys.argv[1]);o=[]\nfor m in sys.argv[2:]:\n try:\n  if not u.find_spec(m): o.append(m)\n except Exception: o.append(m)\nprint(json.dumps(o))", dir, ...modules], { timeout: 15_000 }, (e, out) => { try { done(e ? modules : JSON.parse(out)); } catch { done(modules); } })); this.has.set(key, p); if (this.has.size > 500) this.has.clear(); } return p;
+  }
+  /** `dir`: the folder of the program, whose own modules count as present. */
+  async pick(dir: string, modules: string[] = []): Promise<{ python: string; missing: string[] }> {
+    const tools = this.app.use<Tools>("tools"), base = await tools.python(dir); if (/\/\.?venv\/bin\/python$/.test(base) && base.startsWith(dir)) return { python: base, missing: await this.lacks(base, modules, dir) };
+    const content = (() => { try { return this.app.use("content"); } catch { return null; } })(), courses: string[] = content ? [...content.courses.keys()].map((c: string) => content.runner(c)?.python).filter((p: string) => p?.startsWith("/")) : [], all = [...new Set([...(this.own ? [this.own] : []), base, ...courses])]; if (!modules.length) return { python: all[0], missing: [] };
+    let best = { python: all[0], missing: modules }; for (const python of all) { const missing = await this.lacks(python, modules, dir); if (!missing.length) return { python, missing }; if (missing.length < best.missing.length) best = { python, missing }; } return best;
+  }
+  offers(module: string) { return module in KNOWN; }
+  /** Adds packages to the desk's own environment, which sees everything the usual Python has. */
+  add(modules: string[]): Promise<void> {
+    const names = modules.map((m) => { const p = KNOWN[m]; if (!p) throw new Fail(400, `${m} is not a package the desk knows. If it is one, add it in a terminal.`); return p; }), tell = (o: object) => this.app.emit("python", { modules, ...o });
+    const job = this.going.catch(() => {}).then(async () => {
+      const tools = this.app.use<Tools>("tools"); try {
+        tell({ phase: "installing" }); const uv = (await tools.ensure("uv")).path, vars = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1" }, python = join(this.env, "bin/python");
+        if (!this.own) { mkdirSync(dirname(this.env), { recursive: true }); await tools.run(uv, ["venv", "--clear", "--seed", "--system-site-packages", "--python", await tools.python(), this.env], { env: vars }); writeFileSync(join(this.env, ".ready"), ""); }
+        // Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use.
+        await tools.run(uv, ["pip", "install", "--python", python, ...(existsSync("/proc/driver/nvidia/version") ? [] : ["--torch-backend", "cpu"]), ...names], { env: vars }); this.has.clear(); tell({ phase: "ready" });
+      } catch (e: any) { tell({ phase: "failed", message: e.message }); throw new Fail(502, `${names.join(" and ")} could not be installed. ${e.message}`); }
+    }); this.going = job; return job;
+  }
+}
+
+export default function (app: App) {
+  const all = new Pythons(app); app.offer("pythons", all);
+  app.route("POST", "/api/python/add", async (c) => { const { modules } = await c.json(); if (!Array.isArray(modules) || !modules.length || modules.length > 20 || modules.some((m) => typeof m !== "string")) throw new Fail(400, "Say which modules."); await all.add(modules); return { ok: true }; });
+}
+/** The imports of a file, or none if it cannot be read. */
+export const importsOf = (file: string) => { try { return imports(readFileSync(file, "utf8")); } catch { return []; } };

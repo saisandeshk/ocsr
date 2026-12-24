@@ -1,0 +1,22 @@
+// What a check of someone's work says.
+import type { Problem } from "./types.ts";
+type Place = { path: string; line: number };
+export type Result = {
+  /** In words: "Mean of two", "Example 1". */
+  name: string; id: string; /** null: skipped. */ ok: boolean | null; ms?: number;
+  /** The call that went wrong, and what came back. */
+  call?: string; returned?: string | null; /** How the two sides were compared: "==", "is close to". */ op?: string; got?: string; want?: string;
+  /** The condition, when there are no two sides. */ asserted?: string; error?: string; message?: string; /** In the test, and in the reader's own code when it failed there. */ at?: Place; own?: Place; out?: string;
+  /** Programs checked by what they print: how it was started. */ args?: string; stdin?: string;
+};
+export type Checked = { kind: "tests" | "cases"; path: string; /** The exercise or problem this belongs to. */ ref?: string; title?: string; results: Result[]; passed: number; total: number; ms: number; /** Nothing could be tested, and why. */ broken?: string; missing?: string[]; problems?: Problem[] };
+/** A case someone wrote for a program of their own. What is left out is not checked. */
+export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };
+export type Checkable = { kind: Checked["kind"]; ref?: string; title?: string; solution?: boolean } | null;
+/** Two texts as runs of what is alike and what is not, by word: [text, where it stands: both, only the first, only the second]. */
+export function differ(a: string, b: string): { a: [string, boolean][]; b: [string, boolean][] } {
+  const cut = (s: string) => s.match(/\s+|[\w.+-]+|[^\s\w]/g) ?? [], x = cut(a), y = cut(b); if (x.length * y.length > 400_000) return { a: [[a, true]], b: [[b, true]] };
+  const t = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1)); for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) t[i][j] = x[i] === y[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const A: [string, boolean][] = [], B: [string, boolean][] = [], put = (l: [string, boolean][], s: string, d: boolean) => { const e = l.at(-1); if (e && e[1] === d) e[0] += s; else l.push([s, d]); }; let i = 0, j = 0;
+  while (i < x.length || j < y.length) if (i < x.length && j < y.length && x[i] === y[j]) { put(A, x[i++], false); put(B, y[j++], false); } else if (j >= y.length || (i < x.length && t[i + 1][j] >= t[i][j + 1])) put(A, x[i++], true); else put(B, y[j++], true); return { a: A, b: B };
+}
