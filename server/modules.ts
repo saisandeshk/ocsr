@@ -8,5 +8,8 @@ import content from "./modules/content/index.ts";
 import progress from "./modules/progress.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
+import history from "./modules/history.ts";
+import git from "./modules/git.ts";
+import find from "./modules/find.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find };

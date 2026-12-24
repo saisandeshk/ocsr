@@ -1,0 +1,10 @@
+// Comparisons, in a tab of their own. The right side is the file itself: typing in it, or taking a change back, changes the file.
+import type { Doc } from "./docs.svelte";
+import { git } from "./git.svelte";
+import { ide } from "./ide.svelte";
+
+/** `left` is what the file is compared with; `right` replaces the file by another fixed text. */
+export type Comparison = { path: string; left: { label: string; text: string }; right?: { label: string; text: string }; line?: number };
+export const compareWith = (id: string, title: string, props: Comparison) => ide.openView(id, { title, load: () => import("./views/Compare.svelte"), props });
+export const compareDisk = (d: Doc) => compareWith("disk:" + d.path, `${d.path.split("/").pop()}: disk and here`, { path: d.path, left: { label: "On disk", text: d.clash!.text }, line: 1 });
+export async function compareHead(path: string, line?: number) { const text = await git.committed(path); if (text !== null) compareWith("head:" + path, `${path.split("/").pop()}: changes`, { path, left: { label: "Last commit", text }, line }); }

@@ -43,7 +43,15 @@ export type Workspace = {
 /** A workspace in a list: enough to show what is in it, what was being read and which file was open. */
 export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path" | "active"> & { sources: Source[]; files: string[]; file: string | null };
 
-export type Entry = { name: string; path: string; dir: boolean; size: number; at: number; children?: Entry[] };
+export type Entry = { name: string; path: string; dir: boolean; size: number; at: number; children?: Entry[]; /** Stands for this many entries that are not listed. */ more?: number };
+/** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
+export type Version = { id: number; path: string; at: number; size: number; added: number; removed: number; why?: string; name?: string; gone?: boolean };
+
+/** Find in files. `to` asks for what each match would become. */
+export type Query = { text: string; to?: string; case?: boolean; word?: boolean; regex?: boolean; include?: string; exclude?: string };
+/** `text` starts at column `from` of the line; spans count columns from the start of the line, from 0. */
+export type FoundLine = { line: number; from: number; text: string; spans: { start: number; end: number; to?: string }[] };
+export type Findings = { files: { path: string; lines: FoundLine[] }[]; count: number; /** There were more than are listed. */ cut: boolean };
 
 export type Severity = "error" | "warning" | "info" | "hint";
 export type Problem = { path: string; line: number; column: number; endLine?: number; endColumn?: number; severity: Severity; message: string; source: string; code?: string };

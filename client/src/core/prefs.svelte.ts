@@ -3,9 +3,11 @@ import { api } from "./api";
 import { on } from "./events.svelte";
 export type Prefs = {
   theme: "dark" | "light" | "system"; fontSize: number; readSize: number; vim: boolean; minimap: boolean; wrap: boolean; inlay: boolean; tabSize: number; ligatures: boolean; formatOnSave: boolean;
+  /** Line numbers counted from the cursor; the headings of long functions kept in view; spaces at line ends removed on saving. */
+  relative: boolean; sticky: boolean; tidy: boolean;
   lang: string; panelSide: "bottom" | "right"; drawerSide: "bottom" | "right"; pauseVideo: boolean; darkPages: boolean; keys: Record<string, string>; [module: string]: any;
 };
-export const prefs = $state<Prefs>({ theme: "dark", fontSize: 13.5, readSize: 15.5, vim: false, minimap: false, wrap: false, inlay: true, tabSize: 4, ligatures: false, formatOnSave: false, lang: "c", panelSide: "bottom", drawerSide: "bottom", pauseVideo: true, darkPages: true, keys: {} });
+export const prefs = $state<Prefs>({ theme: "dark", fontSize: 13.5, readSize: 15.5, vim: false, minimap: false, wrap: false, inlay: true, tabSize: 4, ligatures: false, formatOnSave: false, relative: false, sticky: true, tidy: true, lang: "c", panelSide: "bottom", drawerSide: "bottom", pauseVideo: true, darkPages: true, keys: {} });
 const light = matchMedia("(prefers-color-scheme: light)");
 export const look = $state({ dark: true });
 export function paint() {

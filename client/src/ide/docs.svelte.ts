@@ -1,0 +1,132 @@
+// The open texts: loading them, saving them, and never losing one. Typing never waits for any of this.
+//
+// A text is saved a moment after typing stops. While that has not been confirmed a draft of it stays in the browser.
+// When the file changed on disk meanwhile the two are merged by lines; where both touched the same lines the owner is asked.
+import type * as M from "monaco-editor/editor/editor.api.js";
+import { langOf } from "../../../shared/syntax";
+import { compare, lines, merge } from "../../../shared/merge";
+import { api, ApiError, enc } from "../core/api";
+import { emit } from "../core/events.svelte";
+import { prefs } from "../core/prefs.svelte";
+import { fail, toast } from "../core/toast.svelte";
+import { drafts } from "./drafts";
+
+type OnDisk = { text: string; at: number; encoding?: string };
+const plain = (s: string) => s.replace(/\r\n?/g, "\n"), ends = (s: string) => (s.split("\r\n").length * 2 > s.split("\n").length + 1 ? "CRLF" : "LF"), away = (e: unknown) => e instanceof ApiError && e.status === 0;
+
+export class Doc {
+  path: string; model: M.editor.ITextModel;
+  lang = $state("text"); dirty = $state(false); eol = $state<"LF" | "CRLF">("LF"); encoding = $state("utf-8");
+  /** Deleted on disk. Typing in it brings it back. */
+  gone = $state(false);
+  /** The last save did not get through; the text is kept in this browser and sent when the link returns. */
+  late = $state(false);
+  /** Why it could not be saved, in the server's words. */
+  trouble = $state("");
+  /** What is on disk, when it cannot be merged with what is here. Nothing is saved until the owner chooses. */
+  clash = $state.raw<OnDisk | null>(null);
+  /** Not a file of the workspace. `save` is there when it can be edited all the same. */
+  virtual = false; write?: (text: string) => Promise<unknown>;
+  // What this window knows is on disk, and the version of the model that matches it.
+  base = ""; at = 0; saved = 0;
+  // Texts sent without an answer. If one of them turns up on disk, it was ours.
+  tried: string[] = []; busy: Promise<void> | null = null; timer = 0; since = 0; keep = 0; changed = 0;
+  constructor(path: string, model: M.editor.ITextModel) { this.path = path; this.model = model; this.saved = model.getAlternativeVersionId(); }
+  text() { return this.model.getValue(1); }
+}
+
+export class Docs {
+  ws = ""; monaco: typeof M | null = null; ensure: (lang: string) => Promise<void> = async () => {};
+  all = new Map<string, Doc>(); private changed = new Set<(path: string) => void>(); private retry = 0;
+  /** Set by the ide: is this text still in a tab? Cursor lines, which tidying leaves alone. */
+  shown: (path: string) => boolean = () => true; cursors: (doc: Doc) => Set<number> = () => new Set();
+  /** True while any text waits for the link to return. */
+  late = $state(false);
+  uri: (path: string) => M.Uri = (p) => this.monaco!.Uri.file(p);
+
+  url(path: string) { return `/workspaces/${this.ws}/file/${enc(path)}`; }
+  onChange(f: (path: string) => void) { this.changed.add(f); return () => void this.changed.delete(f); }
+
+  /** Makes a text. Colors come when their grammar has loaded; the text does not wait for them. */
+  make(path: string, text: string, o: { lang?: string; uri?: M.Uri; virtual?: boolean } = {}) {
+    const m = this.monaco!, lang = o.lang || langOf(path), model = m.editor.createModel(text, lang, o.uri ?? this.uri(path)), d = new Doc(path, model); d.lang = lang; d.virtual = !!o.virtual; d.eol = model.getEOL() === "\n" ? "LF" : "CRLF"; d.base = d.text(); this.all.set(path, d);
+    model.updateOptions({ tabSize: prefs.tabSize, insertSpaces: lang !== "make" && lang !== "go" }); if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize); void this.color(d, lang);
+    model.onDidChangeContent(() => { const dirty = model.getAlternativeVersionId() !== d.saved; if (d.dirty !== dirty) d.dirty = dirty; if (dirty) this.soon(d); this.changed.forEach((f) => f(path)); }); return d;
+  }
+  async color(d: Doc, lang: string) { d.lang = lang; await this.ensure(lang); if (!d.model.isDisposed() && d.lang === lang && this.monaco!.languages.getLanguages().some((l) => l.id === lang)) this.monaco!.editor.setModelLanguage(d.model, lang); }
+  // Saved 0.7s after the last key, and every 3s of typing without a pause. Very long texts wait longer.
+  private soon(d: Doc) {
+    if (d.virtual && !d.write) return; const heavy = d.model.getValueLength() > 1e6, now = Date.now(); d.changed = now; d.since ||= now; clearTimeout(d.timer);
+    d.timer = window.setTimeout(() => void this.push(d).catch(fail), heavy ? 3000 : Math.max(0, Math.min(700, d.since + 3000 - now)));
+    if (!d.virtual) d.keep ||= window.setTimeout(() => { d.keep = 0; if (d.dirty) void drafts.put(this.draft(d)); }, heavy ? 4000 : 350);
+  }
+  private draft(d: Doc) { return { ws: this.ws, path: d.path, text: d.text(), base: d.base, at: d.at }; }
+  drop(d: Doc) { clearTimeout(d.timer); clearTimeout(d.keep); this.all.delete(d.path); d.model.dispose(); }
+
+  /** Sends what changed. One request at a time per file; what was typed meanwhile goes in the next. */
+  async push(d: Doc, force = false): Promise<void> {
+    while (d.busy) await d.busy; if (d.model.isDisposed() || (!d.dirty && !force)) return;
+    const job = this.send(d, force); d.busy = job.catch(() => {}).then(() => { d.busy = null; this.late = [...this.all.values()].some((x) => x.late); }); await d.busy; await job;
+    if (!d.dirty && !d.virtual && !this.shown(d.path) && this.all.get(d.path) === d) this.drop(d);
+  }
+  private async send(d: Doc, force: boolean) {
+    clearTimeout(d.timer); d.since = 0; const ws = this.ws, v = d.model.getAlternativeVersionId(), text = d.text(), sent = d.eol === "CRLF" ? text.replaceAll("\n", "\r\n") : text;
+    if (d.write) { await d.write(sent); d.saved = v; d.dirty = d.model.getAlternativeVersionId() !== v; return; }
+    // An edit may have settled a clash by itself.
+    if (d.clash && !force) { if (merge(d.base, text, plain(d.clash.text)) !== null) { this.meet(d, d.clash); if (d.dirty) this.soon(d); } return; }
+    try {
+      if (d.tried.at(-1) !== text) d.tried = [...d.tried.slice(-4), text];
+      const r = await api.put<{ at: number }>(this.url(d.path), { text: sent, at: d.at, force, encoding: d.encoding }, { signal: AbortSignal.timeout(12_000 + sent.length / 50) }); if (ws !== this.ws || d.model.isDisposed()) return;
+      d.at = r.at; d.base = text; d.saved = v; d.tried = []; d.late = d.gone = false; d.trouble = ""; d.clash = null; d.dirty = d.model.getAlternativeVersionId() !== v;
+      if (d.encoding === "latin1" && /[^\0-\xff]/.test(text)) { d.encoding = "utf-8"; toast(`${d.path} is saved as UTF-8 from now on: it has letters its old encoding lacks.`); }
+      if (!d.dirty) await drafts.drop(ws, d.path); else this.soon(d); emit("saved", { path: d.path });
+    } catch (e: any) {
+      if (e.status === 409) { const now = await api.get(this.url(d.path)).catch(() => null); if (now && typeof now.text === "string") { this.meet(d, now); if (d.dirty && !d.clash) this.soon(d); } return; }
+      if (away(e)) d.late = true; if (ws === this.ws) await drafts.put(this.draft(d)); if (away(e)) return this.again();
+      // Said once, not after every key. If another workspace is open by now, the draft is all there is to do.
+      const known = d.trouble === e.message; d.trouble = e.message; if (!known && ws === this.ws) throw e;
+    }
+  }
+  // While something waits, ask every few seconds. A tunnel that hangs does not say when it is back.
+  again(ms = 2500) { clearTimeout(this.retry); this.retry = window.setTimeout(async () => { const late = [...this.all.values()].filter((d) => d.late); await Promise.all(late.map((d) => this.push(d).catch(fail))); if (late.some((d) => d.late)) this.again(); }, ms); }
+
+  /** What is on disk meets what is here. */
+  meet(d: Doc, disk: OnDisk) {
+    if (d.model.isDisposed()) return; const theirs = plain(disk.text), mine = d.text(), base = d.tried.includes(theirs) ? theirs : d.base, whole = d.dirty ? merge(base, mine, theirs) : theirs;
+    d.gone = false; if (whole === null) { d.clash = disk; void drafts.put(this.draft(d)); return; }
+    if (whole !== mine) this.turn(d, whole); d.at = disk.at; d.base = theirs; d.tried = []; d.clash = null; d.late = false; if (disk.encoding) d.encoding = disk.encoding;
+    if (whole === theirs) { this.lineEnds(d, ends(disk.text)); d.saved = d.model.getAlternativeVersionId(); d.dirty = false; clearTimeout(d.timer); d.since = 0; void drafts.drop(this.ws, d.path); }
+    else { d.saved = -1; d.dirty = true; if (whole !== mine) toast(`Merged ${d.path.split("/").pop()} with the changes made on disk`); }
+  }
+  lineEnds(d: Doc, eol: "LF" | "CRLF") { if (d.eol !== eol) { d.model.pushEOL(eol === "LF" ? 0 : 1); d.eol = eol; } }
+  /** Changes a text by its differing lines only, so the cursor, the marks and undo keep their place. */
+  turn(d: Doc, text: string) {
+    const m = d.model, from = lines(d.text()), to = lines(text), at = (offset: number) => { const p = m.getPositionAt(offset); return [p.lineNumber, p.column] as const; }, eol = m.getEOL(); m.pushStackElement();
+    m.pushEditOperations([], compare(from, to).map((h) => {
+      const end = h.a1 === from.length, first = h.a0 === 0, r = end && !first ? [h.a0, m.getLineMaxColumn(h.a0), h.a1, m.getLineMaxColumn(h.a1)] : [h.a0 + 1, 1, end ? h.a1 : h.a1 + 1, end ? m.getLineMaxColumn(h.a1) : 1];
+      const body = to.slice(h.b0, h.b1), full = (end && !first ? body.map((l) => eol + l) : end ? [body.join(eol)] : body.map((l) => l + eol)).join(""), range = { startLineNumber: r[0], startColumn: r[1], endLineNumber: r[2], endColumn: r[3] }, old = m.getValueInRange(range);
+      let a = 0, z = 0; while (a < old.length && a < full.length && old[a] === full[a]) a++; while (z < old.length - a && z < full.length - a && old[old.length - 1 - z] === full[full.length - 1 - z]) z++;
+      const o = m.getOffsetAt({ lineNumber: r[0], column: r[1] }), [l0, c0] = at(o + a), [l1, c1] = at(o + old.length - z); return { range: { startLineNumber: l0, startColumn: c0, endLineNumber: l1, endColumn: c1 }, text: full.slice(a, full.length - z) };
+    }), () => null); m.pushStackElement();
+  }
+  /** Looks at the disk again, unless `at` says there is nothing new. */
+  async look(path: string, at?: number) {
+    const d = this.all.get(path); if (!d || d.virtual) return; while (d.busy) await d.busy; if (at === d.at || d.model.isDisposed()) return; if (at === 0) { d.gone = true; return; }
+    const f = await api.get(this.url(path)).catch((e) => (e.status === 404 ? null : undefined)); if (f === undefined || this.all.get(path) !== d) return; if (!f) { d.gone = true; return; } if (typeof f.text === "string" && !f.shown) { this.meet(d, f); if (d.dirty && !d.clash) this.soon(d); }
+  }
+  /** The owner's answer to a clash. What loses is kept in the history. */
+  async settle(d: Doc, use: "mine" | "theirs") {
+    const c = d.clash; if (!c) return; if (use === "mine") return this.push(d, true);
+    await api.post("/history/" + this.ws, { path: d.path, text: d.text(), why: "Yours, before taking the one on disk" }); d.clash = null; d.dirty = false; this.meet(d, c);
+  }
+
+  /** Removes spaces at line ends and ends the text with a line break. Never on a line where a cursor is. */
+  tidy(d: Doc) {
+    if (!prefs.tidy || d.virtual || d.clash || ["markdown", "diff"].includes(d.lang) || d.model.getValueLength() > 2e6) return; const m = d.model, busy = this.cursors(d), edits: M.editor.IIdentifiedSingleEditOperation[] = [], n = m.getLineCount();
+    for (let i = 1; i <= n; i++) { if (busy.has(i)) continue; const l = m.getLineContent(i), end = l.trimEnd().length; if (end < l.length) edits.push({ range: { startLineNumber: i, startColumn: end + 1, endLineNumber: i, endColumn: l.length + 1 }, text: "" }); }
+    if (m.getLineLength(n)) { const c = m.getLineMaxColumn(n); edits.push({ range: { startLineNumber: n, startColumn: c, endLineNumber: n, endColumn: c }, text: m.getEOL() }); }
+    if (edits.length) { m.pushStackElement(); m.pushEditOperations([], edits, () => null); m.pushStackElement(); }
+  }
+  /** The window is going away. */
+  leave() { for (const d of this.all.values()) if (d.dirty && !d.virtual) { drafts.now(this.draft(d)); if (!d.clash) void fetch("/api" + this.url(d.path), { method: "PUT", keepalive: d.model.getValueLength() < 50_000, body: JSON.stringify({ text: d.eol === "CRLF" ? d.text().replaceAll("\n", "\r\n") : d.text(), at: d.at, encoding: d.encoding }) }).catch(() => {}); } }
+}

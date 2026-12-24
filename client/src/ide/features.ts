@@ -1,4 +1,5 @@
-// Every editor feature Monaco has, without its built-in languages: ours come from grammars and language servers.
+// Every editor feature Monaco has, without its built-in languages (ours come from grammars and language servers)
+// and without its own palette and boxes for lines and symbols (ours do those).
 import "monaco-editor/editor/contrib/anchorSelect/browser/anchorSelect.js";
 import "monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching.js";
 import "monaco-editor/editor/contrib/caretOperations/browser/transpose.js";
@@ -22,7 +23,7 @@ import "monaco-editor/editor/contrib/folding/browser/folding.js";
 import "monaco-editor/editor/contrib/fontZoom/browser/fontZoom.js";
 import "monaco-editor/editor/contrib/format/browser/formatActions.js";
 import "monaco-editor/editor/contrib/gotoError/browser/gotoError.js";
-import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoLineQuickAccess.js";
+
 import "monaco-editor/editor/contrib/gotoSymbol/browser/link/goToDefinitionAtPosition.js";
 import "monaco-editor/editor/contrib/hover/browser/hoverContribution.js";
 import "monaco-editor/editor/contrib/indentation/browser/indentation.js";
@@ -40,9 +41,7 @@ import "monaco-editor/editor/contrib/middleScroll/browser/middleScroll.contribut
 import "monaco-editor/editor/contrib/multicursor/browser/multicursor.js";
 import "monaco-editor/editor/contrib/parameterHints/browser/parameterHints.js";
 import "monaco-editor/editor/contrib/placeholderText/browser/placeholderText.contribution.js";
-import "monaco-editor/editor/standalone/browser/quickAccess/standaloneCommandsQuickAccess.js";
-import "monaco-editor/editor/standalone/browser/quickAccess/standaloneHelpQuickAccess.js";
-import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoSymbolQuickAccess.js";
+
 import "monaco-editor/editor/contrib/readOnlyMessage/browser/contribution.js";
 import "monaco-editor/editor/standalone/browser/referenceSearch/standaloneReferenceSearch.js";
 import "monaco-editor/editor/contrib/rename/browser/rename.js";

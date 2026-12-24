@@ -1,45 +1,108 @@
 <script lang="ts">
-  // The files of the workspace. Click opens a preview, double-click keeps it. Drag to move, F2 renames, Delete deletes.
-  import { ChevronRight, FilePlus, FolderPlus, Pencil, Trash2, Download, Copy } from "@lucide/svelte";
+  // The files of the workspace. A click opens a preview, a double click keeps it. Ctrl and Shift select several.
+  // Drag to move, drag in from the laptop, F2 renames, Delete deletes (and can be undone). Only the rows in view are drawn.
+  import { ChevronRight, ClipboardCopy, Copy, Download, FilePlus, FolderPlus, History, Pencil, RotateCcw, Trash2 } from "@lucide/svelte";
   import type { Entry } from "../../../shared/types";
   import { langOf, langSign } from "../../../shared/syntax";
-  import { enc } from "../core/api";
+  import { api, enc } from "../core/api";
+  import { run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
+  import Dialog from "../ui/Dialog.svelte";
   import Menu, { type Item } from "../ui/Menu.svelte";
+  import { git } from "./git.svelte";
   import { ide } from "./ide.svelte";
-  let shut = $state<Record<string, boolean>>({}), naming = $state<{ in: string; kind: "file" | "folder" | "rename"; path?: string } | null>(null), menu: Menu, about = $state<Entry | null>(null), over = $state("");
-  const parent = (p: string) => p.split("/").slice(0, -1).join("/"), join = (a: string, b: string) => (a ? a + "/" + b : b), folder = () => (about ? (about.dir ? about.path : parent(about.path)) : "");
-  async function name(value: string) { const n = naming, v = value.trim().replace(/^\/+|\/+$/g, ""); naming = null; if (!n || !v) return; try { if (n.kind === "rename") { const to = join(parent(n.path!), v); if (to !== n.path) await ide.act({ do: "move", path: n.path!, to }); } else if (n.kind === "folder") await ide.act({ do: "folder", path: join(n.in, v) }); else await ide.write({ [join(n.in, v)]: "" }); } catch (e) { fail(e); } }
-  export const add = (kind: "file" | "folder", at = "") => { if (at) shut[at] = false; naming = { in: at, kind }; };
-  const remove = async (e: Entry) => { if (!e.dir) { const text = await ide.text(e.path).catch(() => null); await ide.act({ do: "delete", path: e.path }); toast(`Deleted ${e.name}`, text === null ? {} : { action: { label: "Undo", run: () => void ide.write({ [e.path]: text }).catch(fail) } }); } else if (confirm(`Delete the folder ${e.name} and everything in it?`)) await ide.act({ do: "delete", path: e.path }); };
-  const items = (): Item[] => { const e = about; return [{ label: "New file", icon: FilePlus, run: () => add("file", folder()) }, { label: "New folder", icon: FolderPlus, run: () => add("folder", folder()) }, ...(e ? (["line", { label: "Rename", icon: Pencil, keys: "F2", run: () => (naming = { in: "", kind: "rename", path: e.path }) }, { label: "Copy path", icon: Copy, run: () => void navigator.clipboard.writeText(e.path) }, ...(e.dir ? [] : [{ label: "Download", icon: Download, run: () => void open(`/api/workspaces/${desk.ws!.id}/file/${enc(e.path)}?raw=1&download=1`) }]), "line", { label: "Delete", icon: Trash2, keys: "Delete", danger: true, run: () => void remove(e).catch(fail) }] as Item[]) : [])]; };
-  async function drop(e: DragEvent, to: string) {
-    e.preventDefault(); over = ""; const from = e.dataTransfer!.getData("ocsr/path"); try { if (from) { const name = from.split("/").pop()!; if (parent(from) !== to && from !== to && !to.startsWith(from + "/")) await ide.act({ do: "move", path: from, to: join(to, name) }); return; }
-      for (const f of e.dataTransfer!.files) { const r = await fetch(`/api/workspaces/${desk.ws!.id}/upload/${enc(join(to, f.name))}`, { method: "POST", body: f }); if (!r.ok) throw new Error(`${f.name} could not be copied.`); } await ide.refresh(); } catch (x) { fail(x); }
+  import { bring } from "./upload";
+  import { size } from "./views";
+  let { onopen }: { onopen?: () => void } = $props();
+  type Row = { e: Entry; depth: number } | { naming: true; depth: number };
+  type Naming = { in: string; kind: "file" | "folder" | "rename"; path?: string; value: string };
+  const ROW = 25, parent = (p: string) => p.split("/").slice(0, -1).join("/"), join = (a: string, b: string) => (a ? a + "/" + b : b);
+  // Folders are open unless closed; in a tree that was large to begin with it is the other way round.
+  let large = $state<boolean>(), set = $state<Record<string, boolean>>({ ...desk.ws?.ide.folders }); $effect(() => { if (large === undefined && ide.tree.length) large = ide.known.size > 400; });
+  const isOpen = (p: string) => set[p] ?? !(large ?? (ide.tree.length > 0 && ide.known.size > 400)), turn = (p: string, open: boolean) => { set[p] = open; if (desk.ws) desk.set({ ide: { ...desk.ws.ide, folders: $state.snapshot(set) } }); };
+  let at = $state(""), from = "", chosen = $state.raw(new Set<string>()), naming = $state<Naming | null>(null), wrong = $state(""), over = $state<string | null>(null), top = $state(0), high = $state(400), list = $state<HTMLElement>(), menu: Menu, doomed = $state.raw<Entry[]>([]), asking = $state(false), focused = $state(false);
+  const rows = $derived.by(() => { const out: Row[] = [], n = naming, walk = (l: Entry[], depth: number, where: string) => { if (n && n.kind !== "rename" && n.in === where) out.push({ naming: true, depth }); for (const e of l) { out.push({ e, depth }); if (e.dir && isOpen(e.path)) walk(e.children || [], depth + 1, e.path); } }; walk(ide.tree, 0, ""); return out; });
+  const first = $derived(Math.max(0, Math.floor(top / ROW) - 10)), last = $derived(Math.min(rows.length, first + Math.ceil(high / ROW) + 20)), index = (p: string) => rows.findIndex((r) => "e" in r && r.e.path === p), picked = () => (chosen.size ? [...chosen] : at ? [at] : []).map((p) => ide.known.get(p)).filter((e) => !!e);
+  // Things inside a chosen folder go with it.
+  const outer = (l: Entry[]) => l.filter((e) => !l.some((x) => x !== e && e.path.startsWith(x.path + "/")));
+  function see(i: number) { if (!list || i < 0) return; const y = i * ROW; if (y < list.scrollTop) list.scrollTop = y - 4; else if (y + ROW > list.scrollTop + list.clientHeight) list.scrollTop = y + ROW - list.clientHeight + 4; }
+  function go(p: string, extend = false) { at = p; if (extend) { const a = index(from || p), b = index(p); chosen = new Set(rows.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap((r) => ("e" in r && !r.e.more ? [r.e.path] : []))); } else { from = p; chosen = new Set(); } see(index(p)); }
+  export const focus = () => list?.focus();
+  export function reveal(path: string, take = false) { const parts = path.split("/"); if (take) list?.focus(); for (let i = 1; i < parts.length; i++) { const p = parts.slice(0, i).join("/"); if (!isOpen(p)) turn(p, true); } at = from = path; chosen = new Set(); requestAnimationFrame(() => { const i = index(path); if (list && (i * ROW < list.scrollTop || (i + 1) * ROW > list.scrollTop + list.clientHeight)) list.scrollTop = i * ROW - list.clientHeight / 2; }); }
+  $effect(() => { const p = ide.active; if (p && ide.tab && !ide.tab.virtual) { ide.tree; if (ide.known.has(p) && p !== at) reveal(p); } });
+
+  function press(m: MouseEvent, e: Entry) {
+    if (e.more) return; if (m.shiftKey) return go(e.path, true); if (m.ctrlKey || m.metaKey) { const s = new Set(chosen.size ? chosen : at ? [at] : []); if (s.has(e.path)) s.delete(e.path); else s.add(e.path); chosen = s; at = from = e.path; return; }
+    go(e.path); if (e.dir) turn(e.path, !isOpen(e.path)); else { void ide.open(e.path, { preview: true, focus: false }); onopen?.(); }
   }
-  function key(e: KeyboardEvent, x: Entry) { const rows = [...document.querySelectorAll<HTMLElement>(".files .row")], i = rows.indexOf(e.currentTarget as HTMLElement); if (e.key === "ArrowDown") rows[i + 1]?.focus(); else if (e.key === "ArrowUp") rows[i - 1]?.focus(); else if (e.key === "ArrowRight" && x.dir) shut[x.path] = false; else if (e.key === "ArrowLeft") { if (x.dir && !shut[x.path]) shut[x.path] = true; else rows.find((r) => r.dataset.path === parent(x.path))?.focus(); } else if (e.key === "Enter") x.dir ? (shut[x.path] = !shut[x.path]) : void ide.open(x.path); else if (e.key === "F2") naming = { in: "", kind: "rename", path: x.path }; else if (e.key === "Delete") void remove(x).catch(fail); else return; e.preventDefault(); e.stopPropagation(); }
+  export function add(kind: "file" | "folder", where = "") { if (where) turn(where, true); wrong = ""; naming = { in: where, kind, value: "" }; requestAnimationFrame(() => see(rows.findIndex((r) => "naming" in r))); }
+  export const rename = (path: string) => { wrong = ""; naming = { in: "", kind: "rename", path, value: path.split("/").pop()! }; };
+  // A name is checked while it is typed. Slashes make folders.
+  function check(v: string): string {
+    const n = naming!, name = v.trim().replace(/^\/+|\/+$/g, ""), to = join(n.kind === "rename" ? parent(n.path!) : n.in, name); if (!name || (n.kind === "rename" && to === n.path)) return "";
+    if (name.split("/").some((p) => p === "." || p === ".." || !p.trim())) return "That is not a name."; if (/[\0-\x1f]/.test(name) || name.split("/").some((p) => new TextEncoder().encode(p).length > 255)) return "That name is too long or has signs a file cannot have."; if (to.split("/")[0] === ".ocsr") return "ocsr keeps its own things there."; if (ide.known.has(to)) return `${name} is already here.`; return "";
+  }
+  async function name(value: string, leaving = false) {
+    const n = naming, v = value.trim().replace(/^\/+|\/+$/g, ""); if (!n) return; if ((wrong = check(value)) && !leaving) return; naming = null; const bad = !!wrong; wrong = ""; if (!v || bad) return void (leaving || list?.focus()); const to = join(n.kind === "rename" ? parent(n.path!) : n.in, v);
+    try { if (n.kind === "rename") { if (to !== n.path) await ide.act({ do: "move", path: n.path!, to }); } else if (n.kind === "folder") await ide.act({ do: "folder", path: to }); else { await ide.write({ [to]: "" }); onopen?.(); } reveal(to); if (n.kind !== "file" && !leaving) list?.focus(); } catch (e) { fail(e); }
+  }
+  // Deleting is quick, because it can be taken back. Only what is too large to keep a copy of is asked about.
+  const heavy = (e: Entry): Entry[] => (e.dir ? (e.children || []).flatMap(heavy) : e.size > 64 << 20 ? [e] : []);
+  async function remove(l: Entry[], sure = false) {
+    l = outer(l); if (!l.length) return; if (!sure && l.some((e) => heavy(e).length)) { doomed = l; asking = true; return; } const i = index(l[0].path), id = desk.ws!.id, what = l.length === 1 ? l[0].name : `${l.length} items`, inside = (p: string) => l.some((e) => p === e.path || p.startsWith(e.path + "/"));
+    for (const e of l) await ide.act({ do: "delete", path: e.path }); chosen = new Set(); const next = rows[Math.min(i, rows.length - 1)]; if (next && "e" in next) at = from = next.e.path;
+    toast(`Deleted ${what}`, { ms: 12_000, action: { label: "Undo", run: async () => { try { const all = (await api.get<{ id: number; path: string }[]>(`/history/${id}/deleted`)).filter((x) => inside(x.path)); for (const x of all) await api.post(`/history/${id}/restore`, { id: x.id }); for (const e of l) if (e.dir && !ide.known.has(e.path)) await ide.act({ do: "folder", path: e.path }); await ide.refresh(); if (l.length === 1 && !l[0].dir) await ide.open(l[0].path); } catch (e) { fail(e); } } } });
+  }
+  async function duplicate(e: Entry) { const dot = e.dir ? -1 : e.name.lastIndexOf("."), stem = dot > 0 ? e.name.slice(0, dot) : e.name, ext = dot > 0 ? e.name.slice(dot) : ""; let to = "", n = 2; do to = join(parent(e.path), `${stem}-${n++}${ext}`); while (ide.known.has(to)); await ide.act({ do: "copy", path: e.path, to }); reveal(to); if (!e.dir) await ide.open(to); }
+  const items = (): Item[] => {
+    const l = picked(), e = l.length === 1 ? l[0] : null, where = e ? (e.dir ? e.path : parent(e.path)) : "", many = l.length > 1;
+    return [...(many ? [] : [{ label: "New file", icon: FilePlus, run: () => add("file", where) }, { label: "New folder", icon: FolderPlus, run: () => add("folder", where) }]),
+      ...(e ? (["line", { label: "Rename", icon: Pencil, keys: "F2", run: () => rename(e.path) }, { label: "Duplicate", icon: Copy, run: () => void duplicate(e).catch(fail) }, { label: "Copy path", icon: ClipboardCopy, run: () => void navigator.clipboard.writeText(e.path) }, ...(e.dir ? [] : [{ label: "Download", icon: Download, run: () => void open(`/api/workspaces/${desk.ws!.id}/file/${enc(e.path)}?raw=1&download=1`) }, { label: "History", icon: History, run: () => run("history.open", e.path) }])] as Item[]) : []),
+      ...(l.length ? (["line", { label: many ? `Delete ${l.length} items` : "Delete", icon: Trash2, keys: "Delete", danger: true, run: () => void remove(l).catch(fail) }] as Item[]) : (["line", { label: "Bring back a deleted file", icon: RotateCcw, run: () => run("history.deleted") }] as Item[]))];
+  };
+  async function drop(d: DragEvent) {
+    d.preventDefault(); d.stopPropagation(); const to = over ?? ""; over = null; const moved = d.dataTransfer!.getData("ocsr/paths");
+    try { if (moved) { for (const p of JSON.parse(moved) as string[]) { const next = join(to, p.split("/").pop()!); if (next === p || to === p || to.startsWith(p + "/")) continue; if (ide.known.has(next)) { toast(`${p.split("/").pop()} is already there.`, { kind: "bad" }); continue; } await ide.act({ do: "move", path: p, to: next }); } chosen = new Set(); if (to) turn(to, true); return; }
+      const made = await bring(d.dataTransfer!, to); if (made.length) { if (to) turn(to, true); reveal(made[0]); if (made.length === 1) await ide.open(made[0], { preview: true, focus: false }); } } catch (x) { fail(x); }
+  }
+  const target = (r: Row) => ("e" in r && !r.e.more ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
+  let typed = "", when = 0;
+  function key(k: KeyboardEvent) {
+    if (naming) return; const i = index(at), e = ide.known.get(at), entry = (n: number) => { for (let j = n; j >= 0 && j < rows.length; j += n > i ? 1 : -1) { const r = rows[j]; if ("e" in r && !r.e.more) return r.e.path; } }, move = (n: number) => { const p = entry(Math.max(0, Math.min(rows.length - 1, n))); if (p) go(p, k.shiftKey); }, page = Math.max(1, Math.floor(high / ROW) - 1);
+    if (k.key === "ArrowDown") move(i + 1); else if (k.key === "ArrowUp") move(i < 0 ? 0 : i - 1); else if (k.key === "PageDown") move(i + page); else if (k.key === "PageUp") move(i - page); else if (k.key === "Home") move(0); else if (k.key === "End") move(rows.length - 1);
+    else if (k.key === "ArrowRight" && e?.dir) isOpen(at) ? move(i + 1) : turn(at, true); else if (k.key === "ArrowLeft" && e) { if (e.dir && isOpen(at)) turn(at, false); else if (parent(at)) go(parent(at)); }
+    else if (k.key === "Enter" && e) { if (e.dir) turn(at, !isOpen(at)); else { void ide.open(at); onopen?.(); } } else if (k.key === " " && e && !e.dir) void ide.open(at, { preview: true, focus: false }); else if (k.key === "F2" && e) rename(at); else if (k.key === "Delete" || (k.key === "Backspace" && k.metaKey)) void remove(picked()).catch(fail);
+    else if (k.key.toLowerCase() === "a" && (k.ctrlKey || k.metaKey)) chosen = new Set(rows.flatMap((r) => ("e" in r && !r.e.more ? [r.e.path] : []))); else if (k.key === "Escape") { if (chosen.size) chosen = new Set(); else ide.editor?.focus(); }
+    else if (k.key.length === 1 && /\S/.test(k.key) && !k.ctrlKey && !k.altKey && !k.metaKey) { typed = Date.now() - when < 700 ? typed + k.key.toLowerCase() : k.key.toLowerCase(); when = Date.now(); const all = rows.flatMap((r) => ("e" in r && !r.e.more ? [r.e] : [])), s = all.findIndex((x) => x.path === at) + (typed.length > 1 ? 0 : 1), hit = [...all.slice(s), ...all.slice(0, s)].find((x) => x.name.toLowerCase().startsWith(typed)); if (hit) go(hit.path); } else return;
+    k.preventDefault(); k.stopPropagation();
+  }
 </script>
-{#snippet field(value: string, depth: number)}<!-- svelte-ignore a11y_autofocus --><input autofocus spellcheck="false" style:margin-left={14 + depth * 14 + "px"} {value} aria-label="Name" onfocus={(e) => { const d = value.lastIndexOf("."); e.currentTarget.setSelectionRange(0, d > 0 ? d : value.length); }} onblur={(e) => naming && name(e.currentTarget.value)} onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") name(e.currentTarget.value); else if (e.key === "Escape") naming = null; }} />{/snippet}
-{#snippet level(list: Entry[], depth: number, at: string)}
-  {#if naming && naming.kind !== "rename" && naming.in === at}{@render field("", depth)}{/if}
-  {#each list as e (e.path)}
-    {#if naming?.kind === "rename" && naming.path === e.path}{@render field(e.name, depth)}{:else}
-      <button class={["row", { over: over === e.path }]} data-path={e.path} aria-current={ide.active === e.path ? "true" : undefined} aria-expanded={e.dir ? !shut[e.path] : undefined} style:padding-left={8 + depth * 14 + "px"} draggable="true" onclick={() => (e.dir ? (shut[e.path] = !shut[e.path]) : void ide.open(e.path, { preview: true, focus: false }))} ondblclick={() => !e.dir && void ide.open(e.path)} onkeydown={(k) => key(k, e)} oncontextmenu={(m) => { m.preventDefault(); m.stopPropagation(); about = e; menu.openAt(m.clientX, m.clientY); }}
-        ondragstart={(d) => d.dataTransfer!.setData("ocsr/path", e.path)} ondragover={(d) => { if (e.dir) { d.preventDefault(); d.stopPropagation(); over = e.path; } }} ondragleave={() => (over = "")} ondrop={(d) => { if (e.dir) { d.stopPropagation(); void drop(d, e.path); } }}>
-        {#if e.dir}<span class={["chev", { down: !shut[e.path] }]}><ChevronRight size={13} /></span>{:else}<span class="mark">{langSign[langOf(e.name)] || "·"}</span>{/if}<span class="cut">{e.name}</span></button>{/if}
-    {#if e.dir && !shut[e.path]}{@render level(e.children || [], depth + 1, e.path)}{/if}
-  {/each}
-{/snippet}
-<div class={["files", { over: over === "/" }]} role="tree" tabindex="-1" aria-label="Files" oncontextmenu={(e) => { e.preventDefault(); about = null; menu.openAt(e.clientX, e.clientY); }} ondragover={(e) => { e.preventDefault(); over ||= "/"; }} ondragleave={() => (over = "")} ondrop={(e) => drop(e, "")}>
-  <header><span class="label">Files</span><Button look="quiet" size="s" icon={FilePlus} label="New file" onclick={() => add("file")} /><Button look="quiet" size="s" icon={FolderPlus} label="New folder" onclick={() => add("folder")} /></header>
-  <div class="list">{@render level(ide.tree, 0, "")}{#if !ide.tree.length && !naming}<p class="faint">Nothing yet. Drop files here, or make one.</p>{/if}</div>
+<div class="files" role="region" aria-label="Files">
+  <header><span class="label">Files</span><Button look="quiet" size="s" icon={FilePlus} label="New file" onclick={() => add("file", target(rows[index(at)] ?? { naming: true, depth: 0 }))} /><Button look="quiet" size="s" icon={FolderPlus} label="New folder" onclick={() => add("folder", target(rows[index(at)] ?? { naming: true, depth: 0 }))} /></header>
+  <div class={["list", { over: over === "" }]} role="tree" tabindex="0" aria-label="Files" aria-multiselectable="true" aria-activedescendant={index(at) >= 0 ? "file-" + index(at) : undefined} bind:this={list} bind:clientHeight={high} onscroll={(e) => (top = e.currentTarget.scrollTop)} onkeydown={key} onfocus={() => { focused = true; if (!at && rows[0] && "e" in rows[0]) at = rows[0].e.path; }} onblur={() => (focused = false)}
+    oncontextmenu={(e) => { e.preventDefault(); if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("all")) { at = ""; chosen = new Set(); } menu.openAt(e.clientX, e.clientY); }} onclick={(e) => { if (e.target === e.currentTarget) chosen = new Set(); }} ondragover={(e) => { e.preventDefault(); if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains("all")) over = ""; }} ondragleave={(e) => { if (!list!.contains(e.relatedTarget as Node)) over = null; }} ondrop={drop}>
+    {#if rows.length}<div class="all" style:height={rows.length * ROW + "px"}>
+      {#each rows.slice(first, last) as r, k ("e" in r ? r.e.path : "\n")}{const i = $derived(first + k)}
+        {#if "naming" in r || (naming?.kind === "rename" && naming.path === r.e.path)}
+          <div class="row" style:top={i * ROW + "px"} style:padding-left={8 + r.depth * 14 + 23 + "px"}><!-- svelte-ignore a11y_autofocus --><input autofocus spellcheck="false" class={[{ wrong }]} value={naming!.value} placeholder={naming!.kind === "folder" ? "Folder name" : "name.c"} aria-label="Name" aria-invalid={!!wrong} onfocus={(e) => { const v = e.currentTarget.value, d = v.lastIndexOf("."); e.currentTarget.setSelectionRange(0, d > 0 ? d : v.length); }} oninput={(e) => { naming!.value = e.currentTarget.value; wrong = check(e.currentTarget.value); }} onblur={(e) => naming && name(e.currentTarget.value, true)} onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") void name(e.currentTarget.value); else if (e.key === "Escape") { naming = null; wrong = ""; list?.focus(); } }} />{#if wrong}<p class="why" role="alert">{wrong}</p>{/if}</div>
+        {:else if r.e.more}<div class="row more" style:top={i * ROW + "px"} style:padding-left={8 + r.depth * 14 + 23 + "px"}>{r.e.name}</div>
+        {:else}{const e = $derived(r.e)}{const mark = $derived(git.changes[e.path])}<!-- svelte-ignore a11y_click_events_have_key_events (the tree itself takes the keys) -->
+          <div class={["row", { dir: e.dir, active: ide.active === e.path, on: chosen.has(e.path) || (focused && at === e.path), ring: focused && at === e.path, over: over !== null && over !== "" && (over === e.path || e.path.startsWith(over + "/")), dim: git.dim(e.path) }]} id={"file-" + i} role="treeitem" tabindex="-1" aria-level={r.depth + 1} aria-selected={chosen.size ? chosen.has(e.path) : at === e.path} aria-expanded={e.dir ? isOpen(e.path) : undefined} style:top={i * ROW + "px"} style:padding-left={8 + r.depth * 14 + "px"} draggable="true" title={e.dir ? undefined : `${e.path} · ${size(e.size)}`}
+            onclick={(m) => press(m, e)} ondblclick={() => { if (!e.dir) { void ide.open(e.path); onopen?.(); } }} oncontextmenu={() => { if (!chosen.has(e.path)) { at = from = e.path; chosen = new Set(); } }} ondragstart={(d) => { const l = chosen.has(e.path) ? outer(picked()).map((x) => x.path) : [e.path]; d.dataTransfer!.setData("ocsr/paths", JSON.stringify(l)); d.dataTransfer!.setData("ocsr/path", l[0]); d.dataTransfer!.effectAllowed = "copyMove"; }} ondragover={(d) => { d.preventDefault(); over = target(r); }}>
+            {#if e.dir}<span class={["chev", { down: isOpen(e.path) }]}><ChevronRight size={13} /></span>{:else}<span class="mark">{langSign[langOf(e.name)] || "·"}</span>{/if}<span class="cut">{e.name}</span>{#if mark}<span class="git" aria-label={{ M: "Changed", U: "New", A: "Added", R: "Renamed", C: "In conflict", D: "Deleted" }[mark]}>{mark}</span>{:else if e.dir && git.folders.has(e.path)}<span class="git dot" aria-label="Changes inside"></span>{/if}</div>{/if}
+      {/each}</div>
+    {:else}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
+  </div>
 </div>
-<Menu bind:this={menu} {items} width={200} />
+<Menu bind:this={menu} {items} width={216} />
+<Dialog bind:open={asking} title="Delete for good?" width={420}><p>{doomed.flatMap(heavy).slice(0, 3).map((e) => `${e.name} (${size(e.size)})`).join(", ")}{doomed.flatMap(heavy).length > 3 ? " and more" : ""} {doomed.flatMap(heavy).length === 1 ? "is" : "are"} too large to keep a copy of. This cannot be undone.</p>
+  {#snippet footer()}<Button onclick={() => (asking = false)}>Keep</Button><Button look="solid" onclick={() => { asking = false; void remove(doomed, true).catch(fail); }}>Delete</Button>{/snippet}</Dialog>
 <style>
-  .files { display: flex; flex-direction: column; height: 100%; min-width: 0; outline: none; } header { display: flex; align-items: center; height: var(--h-tabs); padding: 0 5px 0 12px; border-bottom: 1px solid var(--line); flex: none; } .label { flex: 1; }
-  .list { flex: 1; overflow: auto; padding: 5px 0 24px; } .row { display: flex; align-items: center; gap: 7px; width: 100%; height: 25px; padding-right: 10px; color: var(--ink-3); font: 400 13px/1 var(--sans); } .row:hover { background: var(--hover); color: var(--ink); } .row[aria-current] { background: var(--path-soft); color: var(--ink); } .row:focus-visible { outline-offset: -2px; }
-  .chev { display: grid; place-items: center; width: 16px; transition: rotate var(--fast); } .down { rotate: 90deg; } .mark { width: 16px; text-align: center; font: 600 8.5px/1 var(--mono); color: var(--ink-4); letter-spacing: -.03em; } [aria-current] .mark { color: var(--path); } .over { box-shadow: inset 0 0 0 1px var(--path-mid); }
-  input { width: calc(100% - 30px); height: 24px; padding: 0 6px; border: 1px solid var(--path); border-radius: 4px; background: var(--bg); color: var(--ink); outline: none; font: 13px var(--sans); } p { padding: 10px 14px; }
+  .files { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--bg); } header { display: flex; align-items: center; height: var(--h-tabs); padding: 0 5px 0 12px; border-bottom: 1px solid var(--line); flex: none; } .label { flex: 1; }
+  .list { flex: 1; min-height: 0; overflow: auto; outline: none; padding: 5px 0 24px; } .all { position: relative; } .list > p { padding: 10px 14px; } .list.over { box-shadow: inset 0 0 0 1px var(--path-mid); }
+  .row { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 7px; height: 25px; padding-right: 10px; color: var(--ink-3); font: 400 13px/1.4 var(--sans); outline: none; } .row:hover { background: var(--hover); color: var(--ink); } .row.dir { color: var(--ink-2); } .row.on { background: var(--press); color: var(--ink); } .row.active { background: var(--path-soft); color: var(--ink); } .row.ring { box-shadow: inset 0 0 0 1px var(--line-3); } .row.over { background: var(--path-soft); } .row.dim { opacity: .5; } .more { color: var(--ink-4); } .more:hover { background: none; color: var(--ink-4); }
+  .chev { display: grid; place-items: center; flex: none; width: 16px; color: var(--ink-4); transition: rotate var(--fast); } .down { rotate: 90deg; } .mark { flex: none; width: 16px; text-align: center; font: 600 8.5px/1 var(--mono); color: var(--ink-4); letter-spacing: -.03em; } .active .mark { color: var(--path); } .cut { flex: 0 1 auto; } .git { margin-left: auto; font: 600 10px/1 var(--mono); color: var(--ink-4); } .git.dot { width: 5px; height: 5px; margin-right: .5px; border-radius: 50%; background: var(--ink-4); }
+  input { width: 100%; height: 23px; margin-left: -7px; padding: 0 6px; border: 1px solid var(--path); border-radius: 4px; background: var(--bg); color: var(--ink); outline: none; font: 13px var(--sans); } input.wrong { border-color: var(--bad); } .why { position: absolute; z-index: 3; top: 27px; left: 24px; right: 8px; padding: 6px 9px; border-radius: var(--r-2); background: var(--raised); box-shadow: var(--shadow); color: var(--ink-2); font: 400 12px/1.4 var(--sans); }
 </style>

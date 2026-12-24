@@ -21,11 +21,11 @@ export function findBrowser() {
 export async function startDesk(o: { env?: Record<string, string>; home?: string } = {}) {
   const port = await free(), home = o.home || mkdtempSync(join(tmpdir(), "ocsr-test-")); let log = "";
   const p = spawn(process.execPath, [join(root, "server/main.ts")], { env: { ...process.env, OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), ...o.env, OCSR_HOME: home, OCSR_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
-  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log += d));
+  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log += d)); process.once("exit", () => p.kill());
   for (let i = 0; ; i++) { if ((await fetch(`http://127.0.0.1:${port}/health`).catch(() => null))?.ok) break; if (i > 150 || p.exitCode !== null) throw new Error("The server did not start:\n" + log); await new Promise((r) => setTimeout(r, 100)); }
   const key: string = JSON.parse(readFileSync(join(home, "config.json"), "utf8")).key, base = `http://127.0.0.1:${port}`;
   const api = async (method: string, path: string, body?: unknown) => { const r = await fetch(base + "/api" + path, { method, headers: { Authorization: "Bearer " + key }, body: body === undefined ? undefined : JSON.stringify(body) }), t = await r.text(); return { status: r.status, data: (() => { try { return JSON.parse(t); } catch { return t; } })() as any }; };
-  return { base, key, home, port, api, log: () => log, stop: async () => { p.kill(); await new Promise((r) => (p.exitCode !== null ? r(0) : p.once("exit", r))); if (!o.home) rmSync(home, { recursive: true, force: true }); } };
+  return { base, key, home, port, pid: p.pid!, api, log: () => log, stop: async () => { p.kill(); await new Promise((r) => (p.exitCode !== null || p.signalCode ? r(0) : p.once("exit", r))); if (!o.home) rmSync(home, { recursive: true, force: true }); } };
 }
 export type Desk = Awaited<ReturnType<typeof startDesk>>;
 
