@@ -418,7 +418,7 @@
     const was = at();
     change();
     await tick();
-    if (el) el.scrollTop += at() - was;
+    r?.nudge(at() - was);
   }
   async function find() {
     const t = r!.textNow()?.text;

@@ -429,6 +429,7 @@ test("reading: the place, dark pages, find, copying, marks and jumps", { timeout
     // Where a word stands on the screen, asked of find: it marks the current hit with a box around exactly those letters.
     const box = async (words: string) => {
       await p.keyboard.press("Control+f");
+      await p.locator(".find input").fill(""); // what the search before this one found goes first
       await p.locator(".find input").fill(words);
       await p.waitForFunction(
         (w) =>

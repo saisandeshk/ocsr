@@ -262,6 +262,13 @@ export class Reading {
     this.left = this.el.scrollLeft;
     if (this.top !== scrollTop || this.left !== scrollLeft) this.held = true; /* its own event is on the way */
   }
+  /** Moves the window over the pages a little, and holds on to what it shows then. */
+  nudge(by: number) {
+    if (!this.el || !by) return;
+    this.el.scrollTop += by;
+    this.top = this.el.scrollTop;
+    this.grip(0, 0);
+  }
   private grip(vx: number, vy: number) {
     const p = this.placeAt(vy, vx);
     this.hold = { place: p, x: p.x, vx, vy };
