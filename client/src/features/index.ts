@@ -19,3 +19,4 @@ import "./terminal";
 import "./find";
 import "./history";
 import "./video";
+import "./system";

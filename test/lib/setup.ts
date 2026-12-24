@@ -8,7 +8,7 @@ import { findBrowser, root } from "./desk.ts";
 
 export const free = () => new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); });
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { for (const end = Date.now() + ms; ; await wait(100)) { const v = await ask(); if (v) return v; if (Date.now() > end) throw new Error(`Waited in vain: ${what}`); } }
+export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { const end = Date.now() + ms, late = new Promise<undefined>((r) => setTimeout(r, ms).unref()); for (; ; await wait(100)) { const v = await Promise.race([ask(), late]); if (v) return v; if (Date.now() >= end) throw new Error(`Waited in vain: ${what}`); } }
 const at = (tool: string) => { try { return execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH + ":/usr/sbin" } }).trim(); } catch { return ""; } };
 
 /** Ends every process whose command line contains all of these. */
@@ -16,7 +16,7 @@ export function end(...words: string[]) { for (const p of readdirSync("/proc")) 
 
 export type Ran = { code: number | null; out: string; err: string; all: string };
 export function run(env: Record<string, string>, cmd: string, args: string[], cwd = env.HOME) {
-  return new Promise<Ran>((done) => { let out = "", err = ""; const p = spawn(cmd, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] }); p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d)); p.on("exit", (code) => setTimeout(() => done({ code, out, err, all: out + err }), 30)); });
+  return new Promise<Ran>((done) => { let out = "", err = ""; const p = spawn(cmd, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] }), late = setTimeout(() => { err += `\n(still running after 20 s: ${cmd} ${args.join(" ")})`; p.kill("SIGKILL"); }, 20_000); p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (err += d)); p.on("error", (e) => { clearTimeout(late); done({ code: -1, out, err: String(e), all: String(e) }); }); p.on("exit", (code) => { clearTimeout(late); setTimeout(() => done({ code, out, err, all: out + err }), 30); }); });
 }
 /** A home and a PATH with nothing in it but what `tools` names. No systemd, so nothing here can touch the real service. */
 export function place(dir: string, tools: string) {
@@ -38,21 +38,22 @@ export function clone(dir: string) {
 export async function world() {
   const dir = mkdtempSync(join(tmpdir(), "ocsr-setup-")), code = clone(dir), port = await free(), sshPort = await free(), debug = await free(), children: ChildProcess[] = [];
   const m = place(join(dir, "machine"), "git node npm gcc make python3 ssh"), l = place(join(dir, "laptop"), "ssh-keygen pkill");
-  Object.assign(m.env, { OCSR_PORT: String(port) });
+  mkdirSync(join(m.home, "ocsr"), { mode: 0o700 }); writeFileSync(join(m.home, "ocsr/config.json"), `{ "port": ${port} }\n`);
   const machine = { ...m, port, ocsr: (...a: string[]) => run(m.env, join(code.here, "ocsr"), a) };
 
   const keygen = (f: string) => execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", f]); keygen(join(dir, "host")); keygen(join(dir, "old-key"));
   mkdirSync(join(m.home, ".ssh"), { mode: 0o700 }); writeFileSync(join(m.home, ".ssh/authorized_keys"), readFileSync(join(dir, "old-key.pub"), "utf8").trim(), { mode: 0o600 }); // no newline at the end, as people leave it
   writeFileSync(join(dir, "sshd"), `Port ${sshPort}\nListenAddress 127.0.0.1\nHostKey ${dir}/host\nPidFile none\nAuthorizedKeysFile ${m.home}/.ssh/authorized_keys\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nSetEnv ${Object.entries(m.env).map(([k, v]) => `"${k}=${v}"`).join(" ")}\n`);
   let sshd: ChildProcess | undefined; const net = {
-    up: async () => { sshd = spawn(at("sshd"), ["-D", "-e", "-f", join(dir, "sshd")], { stdio: ["ignore", "ignore", "pipe"], detached: true }); children.push(sshd); await until("sshd", () => run(m.env, "bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${sshPort}`]).then((r) => r.code === 0)); },
+    up: async () => { sshd = spawn(at("sshd"), ["-D", "-e", "-f", join(dir, "sshd")], { stdio: "ignore", detached: true }); sshd.unref(); children.push(sshd); await until("sshd", () => run(m.env, "bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${sshPort}`]).then((r) => r.code === 0)); },
     /** The network goes away: the server and every connection it holds. */
-    down: async () => { sshd?.kill(); end("ssh ", l.home, " -N -L"); await wait(100); },
+    down: async () => { sshd?.kill(); end("ssh ", dir, " -N -L"); await wait(100); },
   };
   // ssh reads ~/.ssh from the password file, not from $HOME, so the laptop's ssh is told where its own files are.
   writeFileSync(join(dir, "ssh_config"), `Host *\n  UserKnownHostsFile ${l.home}/known_hosts\n  StrictHostKeyChecking accept-new\n  IdentityFile ${dir}/old-key\n  LogLevel ERROR\n`);
   script(join(l.bin, "ssh"), `exec ${at("ssh")} -F ${dir}/ssh_config "$@"`);
-  script(join(l.bin, "brave-browser"), `exec ${findBrowser()} --headless=new --no-sandbox --disable-gpu --remote-debugging-port=${debug} "$@"`);
+  // Without a desktop the browser would wait for a keyring that nobody unlocks, and load nothing.
+  script(join(l.bin, "brave-browser"), `exec ${findBrowser()} --headless=new --no-sandbox --password-store=basic --remote-debugging-port=${debug} "$@"`);
   const share = join(l.home, ".local/share/ocsr"), laptop = { ...l, share, debug, address: `${userInfo().username}@127.0.0.1:${sshPort}`, first: (...a: string[]) => run(l.env, "bash", [join(code.here, "laptop/ocsr.sh"), ...a]), ocsr: (...a: string[]) => run(l.env, join(l.home, ".local/bin/ocsr"), a), state: () => { try { return readFileSync(join(share, "state"), "utf8").trim(); } catch { return ""; } } };
   const close = async () => { await laptop.ocsr("stop").catch(() => {}); end(`user-data-dir=${share}`); await machine.ocsr("down"); await net.down().catch(() => {}); children.forEach((c) => c.kill()); await wait(300); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); };
   return { dir, code, machine, laptop, net, close };

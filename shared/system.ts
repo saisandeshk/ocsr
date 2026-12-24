@@ -10,11 +10,11 @@ export type System = {
   /** What to paste on a laptop, for each kind there is a way for. */
   lines: { windows?: string; linux?: string };
   laptops: string[];
-  /** The last update, for a while after it ended. */
-  updated: UpdateEnd | null;
+  /** How the last update ended, for a while after it: what it brought, or why it failed. */
+  updated: (UpdateEnd & { changes: string[] }) | null;
 };
-export type Disk = { work: { workspaces: number; library: number; progress: number; trash: number }; cache: number; free: number };
-export type Tool = { name: string; sign: string; version: string; /** The command that installs it here, when it is missing. */ get: string };
-export type Tools = { tools: Tool[]; /** What ocsr fetched for itself. */ own: { name: string; version: string }[] };
+export type Disk = { work: { workspaces: number; library: number; history: number; progress: number; trash: number }; cache: number; free: number };
+export type Tool = { name: string; sign: string; version: string; /** The command that installs it here, when it is missing. Empty when ocsr fetches it by itself. */ get: string };
+export type Tools = { tools: Tool[]; /** What else ocsr fetched: language servers and the like. */ own: { name: string; version: string }[] };
 export type Update = { behind: number; changes: string[]; /** Why this copy cannot update itself. */ why: string };
 export type UpdateEnd = { state: "updated" | "same" | "failed"; text: string; at: number };

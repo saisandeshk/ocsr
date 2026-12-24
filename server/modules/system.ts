@@ -9,7 +9,9 @@ import type { App } from "../app.ts";
 import { cache, home, root, version } from "../config.ts";
 import { Fail } from "../http.ts";
 
-const env = { ...process.env, OCSR_HOME: home, OCSR_CACHE: cache, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C.UTF-8" };
+// A service starts with a short PATH. The folders after it are where people's own compilers usually are.
+const path = [process.env.PATH || "/usr/bin:/bin", ...[".local/bin", ".cargo/bin", "go/bin"].map((d) => join(homedir(), d)), "/usr/local/go/bin", "/usr/local/bin"].join(":");
+const env = { ...process.env, PATH: path, OCSR_HOME: home, OCSR_CACHE: cache, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C.UTF-8" };
 /** What a command prints, or "" when it is missing, fails or takes too long. */
 const say = (cmd: string, args: string[], timeout = 5000) => new Promise<string>((done) => execFile(cmd, args, { env, timeout, maxBuffer: 1 << 26 }, (e, out) => done(e ? "" : out.trim())));
 const launcher = (...args: string[]) => say("bash", [join(root, "ocsr"), ...args], 20_000);
@@ -19,27 +21,31 @@ function kept<T>(ms: number, ask: () => Promise<T>) { let at = 0, value: Promise
 
 /* ── Tools ───────────────────────────────────────────────────────────────── */
 
-const manager = (["apt", "dnf", "pacman", "apk"] as const).find((m) => (process.env.PATH || "").split(":").some((d) => d && existsSync(join(d, m))));
+const manager = (["apt", "dnf", "pacman", "apk"] as const).find((m) => path.split(":").some((d) => d && existsSync(join(d, m))));
 const install = { apt: "sudo apt install", dnf: "sudo dnf install", pacman: "sudo pacman -S", apk: "sudo apk add" };
-// What each one is called for apt, dnf, pacman and apk. The first command that answers counts.
-const wanted: { name: string; sign: string; ask: [string, ...string[]][]; get: string | [string, string, string, string] }[] = [
+// The first command that answers counts. `get`: what it is called for apt, dnf, pacman and apk. `own`: when this machine has none,
+// ocsr fetches it when it is first needed, under this name. Python is the exception: once ocsr made one, with numpy, that one runs.
+const wanted: { name: string; sign: string; ask: [string, ...string[]][]; get?: [string, string, string, string]; own?: string }[] = [
   { name: "C", sign: "C", ask: [["gcc", "--version"], ["clang", "--version"]], get: ["gcc", "gcc", "gcc", "build-base"] },
   { name: "C++", sign: "C+", ask: [["g++", "--version"], ["clang++", "--version"]], get: ["g++", "gcc-c++", "gcc", "g++"] },
   { name: "Debugger", sign: "db", ask: [["gdb", "--version"]], get: ["gdb", "gdb", "gdb", "gdb"] },
   { name: "Make", sign: "mk", ask: [["make", "--version"]], get: ["make", "make", "make", "make"] },
-  { name: "Python", sign: "Py", ask: [["python3", "--version"]], get: ["python3 python3-venv", "python3", "python", "python3"] },
-  { name: "Rust", sign: "Rs", ask: [["rustc", "--version"]], get: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" },
-  { name: "Go", sign: "Go", ask: [["go", "version"]], get: ["golang-go", "golang", "go", "go"] },
+  { name: "Python", sign: "Py", ask: [["python3", "--version"]], own: "python" },
+  { name: "Rust", sign: "Rs", ask: [["rustc", "--version"]], own: "rust" },
+  { name: "Go", sign: "Go", ask: [["go", "version"]], own: "go" },
+  { name: "Zig", sign: "Zg", ask: [["zig", "version"]], own: "zig" },
   { name: "Java", sign: "Ja", ask: [["javac", "-version"]], get: ["default-jdk", "java-latest-openjdk-devel", "jdk-openjdk", "openjdk21"] },
   { name: "C manual", sign: "mn", ask: [["man", "-w", "3", "malloc"]], get: ["manpages-dev", "man-pages", "man-pages", "man-pages"] },
 ];
 export async function tools(): Promise<Tools> {
+  const dir = join(cache, "tools"), list = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
+  const fetched = new Map(list(dir).flatMap((name) => { const v = list(join(dir, name)).filter((v) => /^\d/.test(v)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1); return v ? [[name, v]] : []; }));
   const find = async (w: (typeof wanted)[number]): Promise<Tool> => {
+    const own = (w.own && fetched.get(w.own)) || ""; if (own && w.own === "python") return { name: w.name, sign: w.sign, version: own, get: "" };
     for (const [cmd, ...args] of w.ask) { const out = await say(cmd, args); if (out) return { name: w.name, sign: w.sign, version: cmd === "man" ? "installed" : `${cmd} ${/\d+(\.\d+)+/.exec(out.split("\n")[0].replace(/\([^)]*\)/g, ""))?.[0] || ""}`.trim(), get: "" }; }
-    return { name: w.name, sign: w.sign, version: "", get: typeof w.get === "string" ? w.get : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
+    return { name: w.name, sign: w.sign, version: own, get: !w.get ? "" : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
   };
-  const dir = join(cache, "tools"), list = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name); } catch { return []; } };
-  return { tools: await Promise.all(wanted.map(find)), own: list(dir).flatMap((name) => { const versions = list(join(dir, name)); return versions.length ? [{ name, version: versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1)! }] : []; }) };
+  return { tools: await Promise.all(wanted.map(find)), own: [...fetched].filter(([name]) => !wanted.some((w) => w.own === name)).map(([name, version]) => ({ name, version })) };
 }
 
 /* ── The machine ─────────────────────────────────────────────────────────── */
@@ -50,7 +56,7 @@ const outcomeFile = join(cache, "update.outcome"), logFile = join(cache, "update
 function outcome(): UpdateEnd | null {
   try {
     const at = statSync(outcomeFile).mtimeMs, [, state, text] = /^(updated|same|failed) (.*)/s.exec(readFileSync(outcomeFile, "utf8").trim())!;
-    return { state: state as UpdateEnd["state"], text: state === "failed" ? text : "", at };
+    return { state: state as UpdateEnd["state"], text, at };
   } catch { return null; }
 }
 const size = async (...paths: string[]) => { const there = paths.filter((p) => existsSync(p)); return there.length ? (await say("du", ["-skc", ...there], 60_000)).split("\n").slice(-1).reduce((_, l) => parseInt(l) * 1024 || 0, 0) : 0; };
@@ -63,14 +69,16 @@ export default function (app: App) {
     return { commit, date, lines: { windows: of("windows")[0], linux: of("linux")[0] }, laptops: of("laptop") };
   });
   app.route("GET", "/api/system", async (): Promise<System> => {
-    const end = outcome(), service = !!process.env.INVOCATION_ID;
-    return { name, user, os: osName(), cores: cpus().length, memory: totalmem(), version, ...(await about()), started, port: app.config.port, home: tilde(home), cache: tilde(cache), runs: service ? "service" : "background", boot: service && existsSync(`/var/lib/systemd/linger/${user}`), updated: end && Date.now() - end.at < 10 * 60_000 ? end : null };
+    const end = outcome(), service = !!process.env.INVOCATION_ID, late = !end || Date.now() - end.at > (end.state === "updated" ? 24 * 3_600_000 : 10 * 60_000);
+    const changes = !late && end.state === "updated" ? (await git("log", "--format=%s", end.text.replace(" ", ".."))).split("\n").filter(Boolean).slice(0, 40) : [];
+    return { name, user, os: osName(), cores: cpus().length, memory: totalmem(), version, ...(await about()), started, port: app.config.port, home: tilde(home), cache: tilde(cache), runs: service ? "service" : "background", boot: service && existsSync(`/var/lib/systemd/linger/${user}`), updated: late ? null : { ...end, changes } };
   });
   const disk = kept(30_000, async (): Promise<Disk> => {
-    const [workspaces, library, progress, trash, rest, df] = await Promise.all([size(join(home, "workspaces")), size(join(home, "library")), size(...["desk.db", "desk.db-wal"].map((f) => join(home, f))), size(join(home, "trash")), size(cache), say("df", ["-Pk", home])]);
-    return { work: { workspaces, library, progress, trash }, cache: rest, free: (parseInt(df.split("\n")[1]?.split(/\s+/)[3]) || 0) * 1024 };
+    const db = (f: string) => size(...[f, f + "-wal"].map((f) => join(home, f)));
+    const [workspaces, library, history, progress, trash, rest, df] = await Promise.all([size(join(home, "workspaces")), size(join(home, "library")), db("history.db"), db("desk.db"), size(join(home, "trash")), size(cache), say("df", ["-Pk", home])]);
+    return { work: { workspaces, library, history, progress, trash }, cache: rest, free: (parseInt(df.split("\n")[1]?.split(/\s+/)[3]) || 0) * 1024 };
   });
-  app.route("GET", "/api/system/disk", () => disk());
+  app.route("GET", "/api/system/disk", (c) => disk(!!c.query("again")));
   const found = kept(60_000, tools); app.route("GET", "/api/system/tools", (c) => found(!!c.query("again")));
 
   // The laptop asks for what it needs with the version it has, and gets nothing when that is still right.
