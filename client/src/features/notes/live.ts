@@ -4,7 +4,7 @@
 // What decorates words (stars, brackets, an address) shows only while the cursor touches that element.
 // Tables and formulas open as a whole when the cursor enters them.
 import { syntaxTree } from "@codemirror/language";
-import { EditorSelection, EditorState, StateEffect, StateField, type Line, type Range } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, type Line, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { Check, Copy } from "@lucide/svelte";
@@ -114,7 +114,7 @@ function build(view: EditorView, o: Live) {
   const { state } = view, { doc } = state, out: Range<Decoration>[] = [], leads: Range<Decoration>[] = [], tree = syntaxTree(state), seen = new Set<number>(), add = (d: Decoration, from: number, to = from) => { if (to > from || d.spec.class || d.spec.attributes || d.spec.widget) out.push(d.range(from, to)); };
   const marks = (n: SyntaxNode, shown: boolean) => { for (let c = n.firstChild; c; c = c.nextSibling) if (/^(Emphasis|Strikethrough|Code|Link)Mark$/.test(c.name)) add(shown ? sign : hide, c.from, c.to); };
   for (const { from, to } of view.visibleRanges) {
-    const code = new Set<number>();
+    const code = new Map<number, boolean>();
     tree.iterate({ from, to, enter(ref) {
       const { name } = ref, n = ref.node;
       if (/^ATXHeading/.test(name)) {
@@ -123,13 +123,13 @@ function build(view: EditorView, o: Live) {
       }
       if (name === "FencedCode") {
         const first = doc.lineAt(n.from), last = doc.lineAt(n.to), closed = n.getChildren("CodeMark").length > 1, info = n.getChild("CodeInfo"), lang = info ? langNamed(state.sliceDoc(info.from, info.to)) : "", on = touched(state, first.from, first.to);
-        for (let i = Math.max(first.number, doc.lineAt(Math.max(from, n.from)).number); i <= last.number && doc.line(i).from <= to; i++) { code.add(i); const edge = i === first.number ? " open" : closed && i === last.number ? " shut" : ""; add(Decoration.line({ class: "code" + edge + (i === last.number && !closed ? " end" : "") }), doc.line(i).from); }
+        for (let i = Math.max(first.number, doc.lineAt(Math.max(from, n.from)).number); i <= last.number && doc.line(i).from <= to; i++) { const edge = i === first.number ? " open" : closed && i === last.number ? " shut" : ""; code.set(i, !edge); add(Decoration.line({ class: "code" + edge + (i === last.number && !closed ? " end" : "") }), doc.line(i).from); }
         if (on) add(sign, n.from, first.to); else add(Decoration.replace({ widget: fence(info ? langName[lang] || langName[langOf("x." + state.sliceDoc(info.from, info.to))] || state.sliceDoc(info.from, info.to) : "") }), n.from, first.to);
         if (closed) { const c = n.getChildren("CodeMark").at(-1)!; add(touched(state, last.from, last.to) ? sign : hide, c.from, c.to); }
         if (lang) { const { code: text, lines } = codeOf(state, n); let k = 0; for (const s of colors(text, lang)) { while (k < lines.length - 1 && lines[k + 1].at <= s.from) k++; const l = lines[k], a = l.from + s.from - l.at, b = Math.min(l.from + l.text.length, l.from + s.to - l.at); if (b > from && a < to && b > a) add(Decoration.mark({ attributes: { style: "color:" + s.color } }), a, b); } }
         return false;
       }
-      if (name === "Table" || name === "BlockMath") { for (let i = doc.lineAt(Math.max(from, n.from)).number; i <= doc.lineAt(n.to).number && doc.line(i).from <= to; i++) { code.add(i); add(Decoration.line({ class: "raw" }), doc.line(i).from); } return false; }
+      if (name === "Table" || name === "BlockMath") { for (let i = doc.lineAt(Math.max(from, n.from)).number; i <= doc.lineAt(n.to).number && doc.line(i).from <= to; i++) { code.set(i, false); add(Decoration.line({ class: "raw" }), doc.line(i).from); } return false; }
       if (name === "HorizontalRule") { if (!touched(state, n.from, n.to)) add(Decoration.replace({ widget: rule }), n.from, n.to); return false; }
       if (name === "Emphasis" || name === "StrongEmphasis" || name === "Strikethrough" || name === "InlineCode") { const on = touched(state, n.from, n.to); add(cls({ Emphasis: "em", StrongEmphasis: "strong", Strikethrough: "del", InlineCode: "code-in" }[name]!), n.from, n.to); marks(n, on); return; }
       if (name === "InlineMath") { if (touched(state, n.from, n.to)) add(cls("tex"), n.from, n.to); else { const t = state.sliceDoc(n.from, n.to), wide = t.startsWith("$$"); add(Decoration.replace({ widget: formula(t.slice(wide ? 2 : 1, wide ? -2 : -1), false) }), n.from, n.to); } return false; }
@@ -153,6 +153,8 @@ function build(view: EditorView, o: Live) {
       const line = doc.lineAt(p); p = line.to + 1; if (seen.has(line.number)) continue; seen.add(line.number); const l = leadOf(state, line);
       if (l?.x) { const bars = l.bars.map((x) => `linear-gradient(var(--line-3), var(--line-3)) calc(var(--pad) + ${x}px) 0 / 2px 100% no-repeat`).join(", "), done = l.signs.at(-1)?.on; add(Decoration.line({ class: `in${l.bars.length ? " quote" : ""}${l.item ? " item" : ""}${done ? " done" : ""}`, attributes: { style: `--in:${l.x}px${bars ? `;--bars:${bars}` : ""}` } }), line.from); }
       if (l && l.end > line.from) { const d = (l.signs.length ? Decoration.replace({ widget: lead(l) }) : hide).range(line.from, l.end); out.push(d); leads.push(d); }
+      // A line of code that does not fit goes on under itself, one tab further in.
+      if (code.get(line.number)) { let n = 0; for (const c of /^[ \t]*/.exec(line.text.slice((l?.end ?? line.from) - line.from))![0]) n += c === "\t" ? 4 - (n % 4) : 1; add(Decoration.line({ attributes: { style: `--hang:${(Math.floor(n / 4) + 1) * 4}ch` } }), line.from); }
       if (line.number > 1 && !code.has(line.number) && referenceOf(line.text) && /^\s*(`{3,}|~{3,})\s*$/.test(doc.line(line.number - 1).text)) add(Decoration.line({ class: "under" }), line.from);
       if (!code.has(line.number) && !/[^\s>]/.test(line.text) && !l?.signs.length) add(Decoration.line({ class: "blank" }), line.from);
     }
@@ -207,5 +209,6 @@ export function live(o: Live) {
       },
     },
   });
-  return [focus, EditorView.focusChangeEffect.of((_, on) => setFocus.of(on)), blocks, lines, keepOut];
+  // Lowest: what is found or selected in a word is drawn inside its box and does not cut it in two.
+  return [focus, EditorView.focusChangeEffect.of((_, on) => setFocus.of(on)), blocks, Prec.lowest(lines), keepOut];
 }

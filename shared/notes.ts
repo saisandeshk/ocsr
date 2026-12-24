@@ -4,8 +4,9 @@
 // ocsr gets an address of its own: `ocsr:lesson/computer-systems/linked-structures?anchor=traverse`.
 import type { SourceKind } from "./types.ts";
 
-/** What other parts send with `emit("capture", …)`. `at` is a second for a video, or whatever the source needs to return. */
-export type Capture = { kind: SourceKind | "output"; title: string; text?: string; url?: string; ref?: string; page?: number; at?: number | Record<string, any>; image?: string; lang?: string };
+/** What other parts send with `emit("capture", …)`. `at` is a second for a video, or whatever the source needs to return;
+ *  `label` is the page as it is printed, `note` a thought that came with it. */
+export type Capture = { kind: SourceKind | "output"; title: string; text?: string; note?: string; url?: string; ref?: string; page?: number; label?: string; at?: number | Record<string, any>; image?: string; lang?: string };
 /** Where a link leads. `at.find` is a passage to look for, `at.seconds`, `at.page` and `at.line` are what they say. */
 export type Place = { kind: SourceKind | "workspace"; url?: string; ref?: string; at: Record<string, any> };
 /** A piece of a note: a paragraph, a heading, a list, or something captured with the words around it. */
@@ -58,7 +59,7 @@ export function fragment(text: string) {
 
 export function labelOf(c: Capture): string {
   const at: Record<string, any> = typeof c.at === "number" ? { seconds: c.at } : c.at || {}, title = words(c.title || c.ref || c.url || "Untitled"), t = at.seconds ?? at.t ?? at.time, name = (c.ref || title).split("/").pop()!;
-  const l = c.kind === "video" && t !== undefined ? `▸ ${clock(t)} · ${title}` : c.kind === "pdf" && (c.page ?? at.page) ? `p. ${c.page ?? at.page} · ${title}` : c.kind === "output" ? `Output of ${name}` : c.kind === "code" && at.line ? `${name}:${at.line}${at.endLine > at.line ? `–${at.endLine}` : ""}` : title;
+  const l = c.kind === "video" && t !== undefined ? `▸ ${clock(t)} · ${title}` : c.kind === "pdf" && (c.page ?? at.page) ? `p. ${c.label || (c.page ?? at.page)} · ${title}` : c.kind === "output" ? `Output of ${name}` : c.kind === "code" && at.line ? `${name}:${at.line}${at.endLine > at.line ? `–${at.endLine}` : ""}` : title;
   return l.replace(/[\\[\]]/g, "\\$&");
 }
 /** Takes a label apart for showing: the moment or the page, and the title. */
@@ -67,8 +68,9 @@ export const readLabel = (label: string) => { const m = /^(?:▸ )?((?:\d+:)?\d?
 /** Someone else's words, written so that Markdown shows them as they were. Escapes only what would change them. */
 export const verbatim = (text: string) => text.replace(/\\(?=[!-/:-@[-`{-~])/g, "\\\\").replace(/(^|[^\w\\])([*_~]+)(?=\S)|(?<=\S)([*_~]+)(?=\W|$)/gm, (m, before, a, b) => (before ?? "") + [...(a || b)].map((c) => "\\" + c).join("")).replace(/<(?=[a-z/!?])/gi, "\\<").replace(/\[(?=[^\]\n]*\][([:])/g, "\\[").replace(/\$(?=\S)/g, "\\$").replace(/^(\s*)(#{1,6}(?=\s)|[-+>](?=\s|$)|\|)/gm, "$1\\$2").replace(/^(\s*\d+)([.)])(?=\s)/gm, "$1\\$2");
 
-/** A capture as Markdown: the passage, then one line that leads back to it. */
-export function blockOf(c: Capture): string {
+/** A capture as Markdown: the passage, then one line that leads back to it, then what was thought about it. */
+export const blockOf = (c: Capture) => captured(c) + (c.note?.trim() ? "\n\n" + c.note.trim() : "");
+function captured(c: Capture): string {
   const link = `[${labelOf(c)}](${hrefOf(c)})`, text = (c.text || "").replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/^\n+|\n+$/g, ""), out: string[] = [];
   if (c.image) out.push(`![${words(c.title).replace(/[\\[\]]/g, "\\$&")}](${address(c.image)})`, "");
   if (text && (c.kind === "code" || c.kind === "output" || c.lang)) {

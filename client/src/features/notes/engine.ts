@@ -4,9 +4,9 @@ import { autocompletion, completionKeymap, type CompletionContext, type Completi
 import { addCursorAbove, addCursorBelow, defaultKeymap, history, historyKeymap, indentLess, indentMore, isolateHistory } from "@codemirror/commands";
 import { indentUnit, syntaxTree } from "@codemirror/language";
 import { search, searchKeymap, selectNextOccurrence } from "@codemirror/search";
-import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from "@codemirror/state";
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from "@codemirror/state";
 import { crosshairCursor, Decoration, drawSelection, dropCursor, EditorView, keymap, placeholder, rectangularSelection, tooltips, type DecorationSet } from "@codemirror/view";
-import { blockOf, placeOf, referenceOf, type Capture, type NoteLink } from "../../../../shared/notes";
+import { blockOf, referenceOf, type Capture, type NoteLink } from "../../../../shared/notes";
 import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
@@ -60,7 +60,7 @@ async function complete(c: CompletionContext): Promise<CompletionResult | null> 
 
 /* ── The editor ──────────────────────────────────────────────────────────── */
 
-const seen = new Compartment(), escape = (v: EditorView) => { if (v.state.selection.ranges.length > 1 || !v.state.selection.main.empty) { v.dispatch({ selection: { anchor: v.state.selection.main.head } }); return true; } notes.leave(); return true; };
+const escape = (v: EditorView) => { if (v.state.selection.ranges.length > 1 || !v.state.selection.main.empty) { v.dispatch({ selection: { anchor: v.state.selection.main.head } }); return true; } notes.leave(); return true; };
 /** Up and down go into a table or a formula instead of over it. */
 const step = (d: 1 | -1) => (v: EditorView) => {
   const r = v.state.selection.main; if (!r.empty) return false; const from = v.state.doc.lineAt(r.head).number, to = v.state.doc.lineAt(v.moveVertically(r, d > 0).head).number; if ((to - from) * d < 1) return false;
@@ -75,7 +75,7 @@ const extensions = [
   history(), drawSelection(), dropCursor(), rectangularSelection(), crosshairCursor({ key: "Alt" }), EditorState.allowMultipleSelections.of(true), EditorView.clickAddsSelectionRange.of((e) => e.altKey), EditorView.lineWrapping, EditorView.scrollMargins.of(() => ({ top: 20, bottom: 28 })), EditorState.tabSize.of(4), indentUnit.of("  "),
   EditorView.editorAttributes.of({ class: "notes-editor" }), EditorView.contentAttributes.of({ "aria-label": "Notes", spellcheck: "true", autocapitalize: "sentences" }), placeholder("Write, or select something you are reading and add it here."), search({ top: true, createPanel: finder }), tooltips({ position: "fixed", parent: document.body }),
   autocompletion({ override: [complete], icons: false, tooltipClass: () => "note-links", addToOptions: [{ position: 10, render: (c: any) => { const e = document.createElement("i"); e.innerHTML = svg(c.type); if (c.link?.path) e.dataset.path = c.link.path; return e; } }] }),
-  seen.of([]), EditorView.updateListener.of((u) => { if (!current?.screen) return; current.state = u.state; if (u.docChanged) current.changed(); if (u.docChanged || u.focusChanged || u.selectionSet) notes.moved(u.view.hasFocus, !u.state.selection.main.empty); }),
+  EditorView.updateListener.of((u) => { if (!current?.screen) return; current.state = u.state; if (u.docChanged) current.changed(); if (u.docChanged || u.focusChanged || u.selectionSet) notes.moved(u.view.hasFocus, !u.state.selection.main.empty); }),
   Prec.high(keymap.of([
     { key: "Enter", run: (v) => tableEnter(v) || enter(v) }, { key: "Backspace", run: backspace }, { key: "Delete", run: forward }, { key: "Tab", run: tab(1), shift: tab(-1) }, { key: "Alt-ArrowUp", run: moveBy(-1) }, { key: "Alt-ArrowDown", run: moveBy(1) }, { key: "ArrowDown", run: step(1) }, { key: "ArrowUp", run: step(-1) },
     { key: "Mod-Alt-ArrowUp", run: addCursorAbove }, { key: "Mod-Alt-ArrowDown", run: addCursorBelow }, { key: "Mod-d", run: selectNextOccurrence, preventDefault: true },

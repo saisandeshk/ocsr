@@ -14,7 +14,14 @@ export function changes(a: string, b: string): Hunk[] {
 }
 /** The changes that bring `theirs` into `mine`, both made from `base`. Where both changed the same words, both stay. */
 export function merge(base: string, mine: string, theirs: string): ChangeSet {
-  const ours = changes(base, mine), same = (h: Hunk) => ours.some((o) => o.from === h.from && o.to === h.to && o.insert === h.insert); return ChangeSet.of(changes(base, theirs).filter((h) => !same(h)), base.length).map(ChangeSet.of(ours, base.length));
+  const ours = changes(base, mine), rest = changes(base, theirs).flatMap((h): Hunk[] => {
+    const o = ours.find((o) => o.from === h.from && o.to === h.to); if (!o) return [h];
+    // One of them is where the other was a moment ago: a save that did arrive, then more of the same.
+    if (o.insert.startsWith(h.insert)) return []; if (h.insert.startsWith(o.insert)) return [{ from: h.to, to: h.to, insert: h.insert.slice(o.insert.length) }];
+    // Both wrote on in the same place: two paragraphs, not one word. What was there before the first reading stays first.
+    if (!base) return [{ ...h, insert: h.insert.trimEnd() + "\n\n" }]; return [h.from === h.to && /^(\n|$)/.test(base.slice(h.to)) && !/\n$/.test(o.insert) && !h.insert.startsWith("\n") ? { ...h, insert: "\n\n" + h.insert } : h];
+  });
+  return ChangeSet.of(rest, base.length).map(ChangeSet.of(ours, base.length), !base);
 }
 
 export type Trouble = "" | "unread" | "unsaved" | "gone";

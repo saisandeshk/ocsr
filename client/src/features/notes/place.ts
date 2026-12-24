@@ -17,9 +17,10 @@ export async function visit(href: string, o: { title?: string; quote?: string; w
   try {
     const p = placeOf(href); if (!p) return; if (p.kind === "workspace") return go("/w/" + p.ref); if (o.workspace) await enter(o.workspace, p.kind === "code" ? "ide" : "desk"); if (!desk.ws) return;
     if (p.kind === "code") return await openFile(p, o.quote);
-    const at = { ...p.at, ...(o.quote ? { find: o.quote } : {}) }; if (!p.url) return void desk.visit({ kind: p.kind, ref: p.ref, title: o.title || p.ref!.split("/").pop()! }, at);
-    const s = (await identify(p.url)) || { kind: p.kind, url: p.url, title: "" }, same = desk.sources.find((x) => x.kind === s.kind && x.url && bare(x.url) === bare(p.url)), title = o.title || s.title;
-    if (same) { desk.visit({ ...same, url: same.url }, { ...at, ...s.at }); return; } desk.visit({ ...s, title }, { ...at, ...s.at });
+    const at = { ...p.at, ...(o.quote ? { find: o.quote.slice(0, 300) } : {}) }; if (!p.url) return void desk.add({ kind: p.kind, ref: p.ref, title: o.title || p.ref!.split("/").pop()!, at });
+    // Whoever knows the address may read the place in it better than we do, and is the only one to for a page's passage.
+    const s = (await identify(p.url)) || { kind: p.kind, url: p.url, title: "" }, same = desk.sources.find((x) => x.kind === s.kind && x.url && bare(x.url) === bare(p.url));
+    desk.add({ ...(same || { ...s, title: o.title || s.title }), at: p.kind === "site" ? s.at : { ...at, ...s.at } });
   } catch (e) { fail(e); }
 }
 /** Lines move while code is worked on, so the captured code is looked for first, nearest to where it was. */

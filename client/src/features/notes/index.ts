@@ -13,7 +13,7 @@ registerSource({ kind: "notes", label: "Notes", icon: NotebookPen, load: () => i
 registerSlot({ place: "reading", id: "notes", order: 10, load: () => import("./Drawer.svelte"), when: () => notes.drawer });
 registerSlot({ place: "bar", id: "notes", order: 50, load: () => import("./Open.svelte") });
 registerScreen({ view: "notes", title: () => "All notes", load: () => import("./All.svelte") });
-registerFinder({ id: "notes", heading: "Notes", order: 60, find: async (q, signal) => (await import("./found")).found(await api.get<NoteGroup[]>(`/notes?limit=2&q=${encodeURIComponent(q)}`, { signal })) });
+registerFinder({ id: "notes", heading: "Notes", order: 60, find: async (q, signal) => (await import("./found")).found(await api.get<NoteGroup[]>(`/notes?limit=2&q=${encodeURIComponent(q)}`, { signal }), q) });
 
 // What is done to the text happens at once: with the cursor in the notes, the editor is there.
 const here = () => notes.focused, act = (name: "bold" | "italic" | "code" | "strike" | "link" | "check") => () => void loaded?.act[name]();

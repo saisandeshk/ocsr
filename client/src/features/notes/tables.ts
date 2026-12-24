@@ -14,7 +14,7 @@ export function cellsOf(line: string) {
 }
 function tableAt(state: EditorState) { for (let n = syntaxTree(state).resolveInner(state.selection.main.head, -1), k = 0; n && k < 12; n = n.parent!, k++) if (n.name === "Table") return { first: state.doc.lineAt(n.from).number, last: state.doc.lineAt(n.to).number }; return null; }
 const select = (view: EditorView, line: number, cell: number) => { const l = view.state.doc.line(line), c = cellsOf(l.text)[cell]; if (c) view.dispatch({ selection: EditorSelection.range(l.from + c.from, l.from + c.to), scrollIntoView: true }); };
-function addRow(view: EditorView, after: number) { const l = view.state.doc.line(after), n = cellsOf(l.text).length; view.dispatch({ changes: { from: l.to, insert: "\n|" + "  |".repeat(n) }, userEvent: "input" }); select(view, after + 1, 0); }
+function addRow(view: EditorView, after: number) { const l = view.state.doc.line(after), n = cellsOf(l.text).length; view.dispatch({ changes: { from: l.to, insert: "\n|" + "   |".repeat(n) }, userEvent: "input" }); select(view, after + 1, 0); }
 
 export const nextCell = (d: 1 | -1) => (view: EditorView) => {
   const t = tableAt(view.state); if (!t) return false; const head = view.state.selection.main.head, line = view.state.doc.lineAt(head), cells = cellsOf(line.text); let row = line.number, i = Math.max(0, cells.findLastIndex((c) => line.from + c.from <= head)) + d;
