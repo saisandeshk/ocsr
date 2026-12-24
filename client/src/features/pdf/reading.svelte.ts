@@ -82,7 +82,7 @@ export class Reading {
   percent = $derived.by(() => { const b = this.box(this.here.page); return b ? Math.round((b.scale / POINT) * 100) : 100; });
 
   /** Called after every change of layout: puts back what was under the eye, or under the pointer that zooms. */
-  settle() { const { place, x, vx, vy } = this.hold, b = this.box(place.page); if (!this.el || !b) return; this.el.scrollTo({ top: b.y + (place.y ?? 0) * b.h - vy, left: b.x + x * b.w - vx, behavior: "instant" }); this.held = true; this.top = this.el.scrollTop; this.left = this.el.scrollLeft; }
+  settle() { const { place, x, vx, vy } = this.hold, b = this.box(place.page); if (!this.el || !b) return; const { scrollTop, scrollLeft } = this.el; this.el.scrollTo({ top: b.y + (place.y ?? 0) * b.h - vy, left: b.x + x * b.w - vx, behavior: "instant" }); this.top = this.el.scrollTop; this.left = this.el.scrollLeft; if (this.top !== scrollTop || this.left !== scrollLeft) this.held = true; /* its own event is on the way */ }
   private grip(vx: number, vy: number) { const p = this.placeAt(vy, vx); this.hold = { place: p, x: p.x, vx, vy }; }
   scrolled() { const el = this.el!; const far = Math.abs(el.scrollTop - this.top); this.hurry = far > this.h * 0.6; this.top = el.scrollTop; this.left = el.scrollLeft; if (this.held) this.held = false; else this.grip(0, 0); }
   resize(w: number, h: number) { this.dpr = devicePixelRatio; if (w && h) { this.w = w; this.h = h; } }

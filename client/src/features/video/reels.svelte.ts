@@ -37,5 +37,5 @@ command(
   { id: "video.play", title: "Play or pause the video", group: "Video", keys: "Alt+K", icon: Play, when: some, run: () => toggle(current()!) },
   { id: "video.back", title: "Back 5 seconds", group: "Video", keys: "Alt+J", icon: Rewind, when: some, run: () => skip(-5) },
   { id: "video.on", title: "Forward 5 seconds", group: "Video", keys: "Alt+L", icon: FastForward, when: some, run: () => skip(5) },
-  { id: "video.note", title: "Note this moment", group: "Video", keys: "Alt+T", icon: StickyNote, when: () => { const r = current(); return !!r && (busy(r) || seen(r)); }, run: () => current()!.note() },
+  { id: "video.note", title: "Note this moment", group: "Video", keys: "Alt+S", icon: StickyNote, when: () => { const r = current(); return !!r && (busy(r) || seen(r)); }, run: () => current()!.note() },
 );

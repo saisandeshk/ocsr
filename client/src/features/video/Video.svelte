@@ -120,7 +120,7 @@
         <span class="time num"><b>{clock(reel.at)}</b><span class="of">/ {clock(reel.length || facts?.seconds || 0)}</span></span>{/if}
       <span class="where cut">{reel.held ? "Waits while you type" : (chapter?.title ?? "")}</span>
       <Menu items={speeds} align="end" width={132}>{#snippet button({ toggle: open })}<Button look="quiet" size="s" label="Speed" onclick={open}>{rate}×</Button>{/snippet}</Menu>
-      <Button look="quiet" size="s" icon={StickyNote} label="Note this moment" keys="Alt+T" onclick={note} />
+      <Button look="quiet" size="s" icon={StickyNote} label="Note this moment" keys="Alt+S" onclick={note} />
       <Menu items={more} align="end" width={264}>{#snippet button({ toggle: open })}<Button look="quiet" size="s" icon={Ellipsis} label="More" onclick={open} />{/snippet}</Menu>
     </div>
     <div class="name"><h2>{source.title}</h2>{#if source.by}<p>{source.by}</p>{/if}</div>

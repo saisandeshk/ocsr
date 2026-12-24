@@ -5,7 +5,7 @@
 export type Book = {
   id: string; title: string; by?: string; pages: number; added: number; size: number;
   /** The shelf it stands on: a folder of yours, or nothing for what you added yourself. */
-  shelf?: string; url?: string; opened?: number; at?: Place;
+  shelf?: string; url?: string; opened?: number; /** What is at the top edge, and the page being read. */ at?: Place & { on?: number };
   /** Why it cannot be read. "locked" asks for a password. */
   bad?: string; locked?: boolean;
 };

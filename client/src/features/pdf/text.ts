@@ -1,7 +1,7 @@
 // The words of a page, and where each letter stands. Selecting, highlighting, find and copying all work on this, not on
 // the browser's own selection: that one jumps about on a PDF, and forgets pages that have scrolled away.
 import type { PageViewport } from "pdfjs-dist";
-import { linesOf, pageText, type Line, type Span, type TextItem } from "../../../../shared/pdf";
+import { linesOf, pageText, type Line, type Span, type TextItem } from "../../../../shared/pdf.ts";
 
 /** Part of a page as it is shown, in fractions of its width and height. */
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -9,7 +9,8 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type Spot = [page: number, at: number];
 /** A line in its own direction: `from` and `to` along it, `base` across it (its baseline). */
 type Row = { line: Line; cos: number; sin: number; from: number; to: number; base: number; size: number; block: Block };
-type Block = { from: number; to: number; rows: Row[] };
+/** `left` and `right`: as far as its column goes. */
+type Block = { from: number; to: number; left: number; right: number; rows: Row[] };
 
 const pen = typeof OffscreenCanvas === "undefined" ? null : new OffscreenCanvas(1, 1).getContext("2d")!, widths = new Map<string, Map<string, number>>();
 function widthOf(font: string, c: string) { let m = widths.get(font); if (!m) widths.set(font, (m = new Map())); let w = m.get(c); if (w === undefined) { const f = `100px "${font}", serif`; if (pen!.font !== f) pen!.font = f; m.set(c, (w = pen!.measureText(c).width)); } return w; }
@@ -25,8 +26,9 @@ export class Words {
       const from = Math.min(...ink.map((s) => along(turn, s.x, s.y))), to = Math.max(...ink.map((s) => along(turn, s.x, s.y) + s.w)), base = across(turn, main.x, main.y), last = this.rows.at(-1), b = last?.block;
       // Lines close under each other in one column make a block. Beside a short line there is still its block, not the next column.
       const joined = b && Math.abs(last.cos - turn.cos) + Math.abs(last.sin - turn.sin) < 0.02 && last.base - base > 0 && last.base - base < Math.max(last.size, line.size) * 2.1 && Math.max(last.size, line.size) < Math.min(last.size, line.size) * 1.15 && Math.min(b.to, to) - Math.max(b.from, from) > Math.min(b.to - b.from, to - from) * 0.3;
-      const block = joined ? b : { from, to, rows: [] }; if (!joined) this.blocks.push(block); block.from = Math.min(block.from, from); block.to = Math.max(block.to, to); const row: Row = { line, ...turn, from, to, base, size: line.size, block }; block.rows.push(row); this.rows.push(row);
+      const block = joined ? b : { from, to, left: from, right: to, rows: [] }; if (!joined) this.blocks.push(block); block.from = Math.min(block.from, from); block.to = Math.max(block.to, to); const row: Row = { line, ...turn, from, to, base, size: line.size, block }; block.rows.push(row); this.rows.push(row);
     }
+    columnsOf(this.blocks);
     // Code is set in a font whose letters are all equally wide, whether or not the file says so.
     const seen = new Map<string, number[]>(); for (const s of said.spans) { const t = this.text.slice(s.at, s.end); if (t.length > 3 && /[a-z]/i.test(t)) seen.set(s.font, [...(seen.get(s.font) || []), s.w / t.length / s.size]); }
     for (const [font, w] of seen) if (w.length > 2 ? Math.max(...w) - Math.min(...w) < 0.02 : styles[font]?.fontFamily === "monospace") this.mono.add(font);
@@ -51,7 +53,7 @@ export class Words {
   /** The place in the text nearest to a point of the page (in fractions), and whether the point is on the text itself. */
   at(x: number, y: number, v: PageViewport): { at: number; on: boolean } {
     const [px, py] = v.convertToPdfPoint(x * v.width, y * v.height); let best: Row | null = null, least = Infinity, dy = 0;
-    for (const r of this.rows) { const l = along(r, px, py), c = across(r, px, py), up = Math.max(0, c - r.base - r.size * 0.95), low = Math.max(0, r.base - r.size * 0.3 - c), out = (a: number, b: number) => Math.max(0, a - l, l - b), d = Math.hypot(out(r.block.from, r.block.to), up + low) + out(r.from, r.to) * 0.001; if (d < least) { least = d; best = r; dy = up - low; } }
+    for (const r of this.rows) { const l = along(r, px, py), c = across(r, px, py), up = Math.max(0, c - r.base - r.size * 0.95), low = Math.max(0, r.base - r.size * 0.3 - c), out = (a: number, b: number) => Math.max(0, a - l, l - b), d = Math.hypot(out(r.block.left, r.block.right), up + low) + out(r.from, r.to) * 0.001; if (d < least) { least = d; best = r; dy = up - low; } }
     if (!best) return { at: 0, on: false }; const r = best, l = along(r, px, py);
     if (dy < -r.size * 0.8 && r === r.block.rows.at(-1)) return { at: r.line.end, on: false }; if (dy > r.size * 0.8 && r === r.block.rows[0]) return { at: r.line.at, on: false };
     let at = r.line.at, near = Infinity; for (const s of r.line.spans) { const start = along(r, s.x, s.y), m = this.marks(s); for (let i = 0; i < m.length; i++) { const d = Math.abs(start + m[i] - l); if (d < near - 1e-6) { near = d; at = s.at + i; } } }
@@ -74,6 +76,15 @@ export class Words {
     }
     return this.code.has(r);
   }
+}
+
+/** The empty end of a short line still belongs to it, up to where the lines above and below it end. The empty place under a
+ *  short column does not belong to the column beside it, so what stands over two columns, like a title, widens neither. */
+function columnsOf(blocks: Block[]) {
+  if (blocks.length > 120) return; // a table or an index: every block is a column
+  const turned = (a: Block, b: Block) => Math.abs(a.rows[0].cos - b.rows[0].cos) + Math.abs(a.rows[0].sin - b.rows[0].sin) > 0.02, shared = (a: Block, b: Block) => Math.min(a.to, b.to) - Math.max(a.from, b.from), beside = (a: Block, b: Block) => shared(a, b) < 0 && a.rows[0].base >= b.rows.at(-1)!.base && b.rows[0].base >= a.rows.at(-1)!.base;
+  const near = blocks.map((o) => blocks.filter((b) => b !== o && !turned(o, b) && shared(o, b) > (b.to - b.from) * 0.5)); // what each block stands over or under
+  blocks.forEach((o, i) => { if (near[i].some((a, k) => near[i].slice(k + 1).some((b) => beside(a, b)))) return; for (const b of near[i]) { b.left = Math.min(b.left, o.from); b.right = Math.max(b.right, o.to); } });
 }
 
 const bullet = /^\s*([•●▪◦■‣∙·]|[–—*.]\s|\(?\d{1,2}[.)]\s|\(?[a-z][.)]\s)/;
@@ -109,14 +120,14 @@ function flow(list: Piece[], said: string): string {
 const straight = (s: string) => s.replace(/[‘’‛′]/g, "'").replace(/[“”‟]/g, '"').replace(/[−–‐‑]/g, "-").replace(/[\u00a0\u2002-\u200a]/g, " ").replace(/˜/g, "~").replace(/ˆ/g, "^").replace(/\u00ad|\u200b/g, "");
 /** Code again as it was typed: every run goes to the column it is printed at, and numbers beside the lines go away. */
 function columns(list: Piece[]): string {
-  type Bit = { x: number; w: number; t: string; mono: boolean }; const lines: { page: number; base: number; bits: Bit[] }[] = [];
+  type Bit = { x: number; w: number; t: string; mono: boolean }; const lines: { page: number; base: number; bits: Bit[]; /** How the printed line begins, selected or not. */ first: Span; words: Words }[] = [];
   for (const p of list) {
-    let l = lines.find((l) => l.page === p.page && Math.abs(l.base - p.row.base) < p.row.size * 0.35); if (!l) lines.push((l = { page: p.page, base: p.row.base, bits: [] }));
+    let l = lines.find((l) => l.page === p.page && Math.abs(l.base - p.row.base) < p.row.size * 0.35); const first = p.row.line.spans.reduce((a, b) => (b.x < a.x ? b : a)); if (!l) lines.push((l = { page: p.page, base: p.row.base, bits: [], first, words: p.words })); else if (first.x < l.first.x) l.first = first;
     for (const s of p.row.line.spans) { const a = Math.max(s.at, p.a), b = Math.min(s.end, p.a + p.text.length), t = p.words.text.slice(a, b); if (b > a && t.trim()) l.bits.push({ x: along(p.row, s.x, s.y) + (s.w * (a - s.at)) / (s.end - s.at), w: (s.w * (b - a)) / (s.end - s.at), t, mono: p.words.mono.has(s.font) }); }
   }
   lines.sort((a, b) => a.page - b.page || b.base - a.base); for (const l of lines) l.bits.sort((a, b) => a.x - b.x);
-  const numbers = lines.map((l) => /^\s*(\d{1,4})(?=\s{2}|\s*$)/.exec(l.bits[0].t)?.[1]), steps = numbers.filter((n, i) => n && numbers[i - 1] && +n === +numbers[i - 1]! + 1).length;
-  if (lines.length > 1 && steps >= (lines.length - 1) * 0.7) lines.forEach((l, i) => { if (!numbers[i]) return; const b = l.bits[0], cut = b.t.indexOf(numbers[i]!) + numbers[i]!.length, rest = b.t.slice(cut); if (!rest.trim()) l.bits.shift(); else { const lead = cut + rest.length - rest.trimStart().length; l.bits[0] = { ...b, x: b.x + (b.w * lead) / b.t.length, w: b.w * (1 - lead / b.t.length), t: rest.trimStart() }; } });
+  const number = /^\s*(\d{1,4})(?=\s{2}|\s*$)/, numbers = lines.map((l) => number.exec(l.words.text.slice(l.first.at, l.first.end))?.[1]), steps = numbers.filter((n, i) => n && numbers[i - 1] && +n === +numbers[i - 1]! + 1).length;
+  if (lines.length > 1 && steps >= (lines.length - 1) * 0.7) lines.forEach((l, i) => { if (!numbers[i] || !number.test(l.bits[0].t)) return; const b = l.bits[0], cut = b.t.indexOf(numbers[i]!) + numbers[i]!.length, rest = b.t.slice(cut); if (!rest.trim()) l.bits.shift(); else { const lead = cut + rest.length - rest.trimStart().length; l.bits[0] = { ...b, x: b.x + (b.w * lead) / b.t.length, w: b.w * (1 - lead / b.t.length), t: rest.trimStart() }; } });
   const all = lines.flatMap((l) => l.bits), each = all.filter((b) => b.mono && b.t.length > 1).map((b) => b.w / b.t.length).sort((a, b) => a - b), wide = each[each.length >> 1] || 5, left = Math.min(...all.map((b) => b.x)), gaps = lines.slice(1).map((l, i) => lines[i].base - l.base).filter((g) => g > 0).sort((a, b) => a - b), step = gaps[Math.floor(gaps.length * 0.3)] || 0;
   return lines.map((l, i) => {
     let s = ""; for (const b of l.bits) { const lead = b.t.length - b.t.trimStart().length, col = Math.round((b.x - left) / wide) + lead; s = s.length < col ? s.padEnd(col) + b.t.trimStart() : s + b.t; }

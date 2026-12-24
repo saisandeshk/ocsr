@@ -9,9 +9,9 @@ export function ago(at: number, now = Date.now()): string {
   return new Date(at).toLocaleDateString("en", { day: "numeric", month: "short", ...(now - at > 300 * day ? { year: "numeric" } : {}) });
 }
 
-/** "Page 12", "14:05": the place kept in a source, where it has one a reader would recognise. A PDF keeps `spot`, a page and how far down it. */
+/** "Page 12", "14:05": the place kept in a source, where it has one a reader would recognise. A PDF keeps `spot`: the page at the top edge, how far down it, and the number printed on the page being read. */
 export function place(s: Source): string {
-  const at = s.at ?? {}, page = at.spot?.[0] ?? at.page; if (page > 0) return `Page ${page}`; const t = Math.floor(at.seconds ?? 0); if (!(t > 0)) return ""; const two = (n: number) => String(n).padStart(2, "0"), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
+  const at = s.at ?? {}, page = at.spot?.[2] ?? at.spot?.[0] ?? at.page; if (page) return `Page ${page}`; const t = Math.floor(at.seconds ?? 0); if (!(t > 0)) return ""; const two = (n: number) => String(n).padStart(2, "0"), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60;
   return h ? `${h}:${two(m)}:${two(t % 60)}` : `${m}:${two(t % 60)}`;
 }
 

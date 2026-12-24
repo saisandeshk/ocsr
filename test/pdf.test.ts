@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { download, isPrivate } from "../server/modules/library/download.ts";
 import { findSection, pdfAddress, splitHeading, titleMatch, type Heading } from "../shared/pdf.ts";
+import { textOf, Words } from "../client/src/features/pdf/text.ts";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
 
 /* ── A small, real PDF: lines of text, links between pages, and a password if asked ───────────── */
@@ -83,11 +84,22 @@ test("titles, headings and addresses are read as people write them", () => {
   const to = (s: string) => pdfAddress(new URL(s))?.url; assert.equal(to("https://arxiv.org/abs/1706.03762v5"), "https://arxiv.org/pdf/1706.03762v5"); assert.equal(to("https://github.com/a/b/blob/main/x.pdf"), "https://github.com/a/b/raw/main/x.pdf"); assert.equal(to("https://arxiv.org/list/cs.LG/recent"), undefined);
 });
 
+test("a point beside a line belongs to it, and one under a short column to that column", () => {
+  const page = (lines: [x: number, y: number, text: string][]) => new Words(lines.map(([x, y, str]) => ({ str, transform: [10, 0, 0, 10, x, y], width: str.length * 5, height: 10, fontName: "f", hasEOL: true }))), view = { width: 600, height: 800, convertToPdfPoint: (x: number, y: number) => [x, 800 - y] } as any, long = "every request is rounded up to a multiple of eight";
+  const said = (w: Words, x: number, y: number) => { const i = w.at(x / 600, (800 - y) / 800, view).at, r = w.rows.find((r) => i >= r.line.at && i <= r.line.end)!; return [r.line.text.trim(), i === r.line.end ? "end" : i === r.line.at ? "start" : "in"].join(": "); };
+  // One column: a short listing under a wide paragraph.
+  const one = page([[60, 700, long], [60, 688, long], [60, 650, "int a;"], [60, 638, "int b;"], [60, 626, "}"], [60, 590, long]]); assert.equal(said(one, 280, 640), "int b;: end"); assert.equal(said(one, 300, 627), "}: end"); assert.equal(said(one, 20, 640), "int b;: start");
+  // Two columns under a title that stands over both; the right one ends early.
+  const left = Array.from({ length: 20 }, (_, i): [number, number, string] => [60, 680 - i * 12, `left ${i} of the first column`]), right = Array.from({ length: 5 }, (_, i): [number, number, string] => [320, 680 - i * 12, `right ${i} of the second column`]);
+  const two = page([[60, 730, "A title that stands over both of the columns, from the left edge to the right one"], ...left, ...right]); assert.equal(said(two, 330, 560), "right 4 of the second column: end"); assert.equal(said(two, 215, 560), "left 10 of the first column: end"); assert.equal(said(two, 400, 657), "right 2 of the second column: in");
+  assert.equal(textOf([{ page: 1, words: one, from: one.text.indexOf("int a"), to: one.text.indexOf("}") + 1 }]).text, "int a;\nint b;\n}");
+});
+
 test("reading: the place, dark pages, find, copying, marks and jumps", { timeout: 60_000 }, async () => {
   const id = (await d.api("GET", "/library/match?title=The+Little+Allocator")).data.id, ws = (await d.api("POST", "/workspaces", { name: "Reading", sources: [{ id: "s", kind: "pdf", ref: id, title: "x", at: { section: "1.1" } }] })).data.id, a = await openApp(d, { width: 1300, height: 800, theme: "dark" }), p = a.page;
   try {
-    await a.context.grantPermissions(["clipboard-read", "clipboard-write"]); const tools = p.locator(".tools"), corner = () => p.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>(".page.drawn canvas")!, g = new OffscreenCanvas(1, 1).getContext("2d")!; g.drawImage(c, -4, -4); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(); });
-    await a.go("#/w/" + ws); await p.waitForSelector('.page.drawn[data-page="4"]'); assert.match(await tools.innerText(), /1\.1\s*Headers/); assert.equal(await tools.locator("input").inputValue(), "2"); assert.match(await tools.innerText(), /\(4 of 12\)/); assert.equal(await corner(), "13,13,15"); assert.equal(await p.locator('[role="tab"][aria-selected="true"]').first().innerText(), "The Little Allocator");
+    await a.context.grantPermissions(["clipboard-read", "clipboard-write"]); const tools = p.locator(".reader .tools"), corner = () => p.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>(".page.drawn canvas")!, g = new OffscreenCanvas(1, 1).getContext("2d")!; g.drawImage(c, -4, -4); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3); }), isColor = async (want: number[]) => { const got = await corner(); assert.ok(got.every((v, i) => Math.abs(v - want[i]) <= 1), `the paper is ${got}, not ${want}`); }; // reading a pixel back may round it
+    await a.go("#/w/" + ws); await p.waitForSelector('.page.drawn[data-page="4"]'); assert.match(await tools.innerText(), /1\.1\s*Headers/); assert.equal(await tools.locator("input").inputValue(), "2"); assert.match(await tools.innerText(), /\(4 of 12\)/); await isColor([13, 13, 15]); assert.equal(await p.locator('[role="tab"][aria-selected="true"]').first().innerText(), "The Little Allocator");
     // Where a word stands on the screen, asked of find: it marks the current hit with a box around exactly those letters.
     const box = async (words: string) => { await p.keyboard.press("Control+f"); await p.locator(".find input").fill(words); await p.waitForFunction((w) => /^\d+ of/.test(document.querySelector(".find .num")!.textContent!) && document.querySelector(".hit.now") && (document.querySelector(".find input") as HTMLInputElement).value === w, words); await p.waitForTimeout(250); const b = (await p.locator(".hit.now").all()).map((l) => l.boundingBox()), all = (await Promise.all(b)).filter((x) => x!); await p.keyboard.press("Escape"); return all.map((x) => ({ l: x!.x, r: x!.x + x!.width, y: x!.y + x!.height / 2 })); };
     const drag = async (x0: number, y0: number, x1: number, y1: number) => { await p.mouse.move(x0, y0); await p.mouse.down(); await p.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 3 }); await p.mouse.move(x1, y1, { steps: 3 }); await p.mouse.up(); }, copied = async () => { await p.keyboard.press("Control+c"); await p.waitForTimeout(60); return p.evaluate(() => navigator.clipboard.readText()); };
@@ -97,7 +109,7 @@ test("reading: the place, dark pages, find, copying, marks and jumps", { timeout
     // Go to a page by its printed number, follow a link inside the book, and come back twice.
     await p.keyboard.press("Control+g"); await p.keyboard.type("1\n"); await p.waitForSelector('.page.drawn[data-page="3"] a'); await p.locator('[data-page="3"] a').first().click(); await p.waitForFunction(() => /2\.1\s*Boundary/.test(document.querySelector<HTMLElement>(".where")!.innerText)); await p.keyboard.press("Alt+ArrowLeft"); await p.keyboard.press("Alt+ArrowLeft"); await p.waitForFunction(() => /1\.1\s*Headers/.test(document.querySelector<HTMLElement>(".where")!.innerText)); await p.keyboard.press("Alt+ArrowRight"); await p.waitForFunction(() => /1\s*Blocks/.test(document.querySelector<HTMLElement>(".where")!.innerText));
     // Another window opens the book where this one left it, on white paper in the light theme.
-    await p.keyboard.press("End"); await p.waitForTimeout(1300); await d.api("PATCH", "/prefs", { theme: "light" }); await p.reload(); await p.waitForSelector(".page.drawn"); await p.waitForFunction(() => document.querySelector<HTMLInputElement>(".tools input")?.value === "10"); assert.equal(await corner(), "255,255,255");
+    await p.keyboard.press("End"); await p.waitForTimeout(1300); await d.api("PATCH", "/prefs", { theme: "light" }); await p.reload(); await p.waitForSelector(".page.drawn"); await p.waitForFunction(() => document.querySelector<HTMLInputElement>(".reader .tools input")?.value === "10"); await isColor([255, 255, 255]);
     await p.setViewportSize({ width: 680, height: 700 }); await p.waitForTimeout(400); const wide = await p.locator(".reader").evaluate((e) => [e.scrollWidth, e.clientWidth]); assert.ok(wide[0] <= wide[1], `${wide}`); await a.go("#/library"); await p.waitForSelector(".going"); assert.match(await p.locator(".going").first().innerText(), /The Little Allocator\s*Page 12 of 12, today/); assert.deepEqual(a.errors, []);
   } finally { await a.browser.close(); }
 });
