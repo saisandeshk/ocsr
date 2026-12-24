@@ -1,20 +1,31 @@
 // Records a program from its source text, without a server or a browser, and gives back its timeline.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
+import type { Program } from "../../shared/trace/program.ts";
 import type { State, Timeline, Value } from "../../shared/trace/timeline.ts";
 // The server reads where its cache is when it is loaded, so that has to be settled first.
 process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
 const { packets, recordNative } = await import("../../server/modules/trace/native.ts");
-const { build } = await import("../../server/modules/debug/build.ts");
+const { build, which } = await import("../../server/modules/debug/build.ts");
+const zig = which("zig") ?? join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
 
 /** The programs built here belong to nobody's workspace, and go when the tests end. */
 const mine = "tests-" + process.pid;
 process.on("exit", () => rmSync(join(process.env.OCSR_CACHE!, "debug", mine), { recursive: true, force: true }));
 
-export type Recording = { t: NativeTimeline; dir: string; exe: string; ms: number; bytes: number; problem: string };
+export type Recording = {
+  t: NativeTimeline;
+  program: Program;
+  dir: string;
+  exe: string;
+  env: Record<string, string>;
+  ms: number;
+  bytes: number;
+  problem: string;
+};
 export async function record(
   files: Record<string, string>,
   o: {
@@ -33,14 +44,16 @@ export async function record(
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
-  const { program: exe } = await build(
-    mine,
+  const built = await build(
+    join(mine, basename(dir)),
     dir,
     { path: o.main ?? Object.keys(files)[0], options: o.options },
-    { python: async () => "python3", zig: async () => "zig" },
+    { python: async () => "python3", zig: async () => zig },
   );
+  const exe = built.program;
+  const env = { ...built.env, ...o.env };
   const from = performance.now();
-  const r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env: o.env });
+  const r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env });
   const t = new NativeTimeline(r.program, files);
   const state = { rest: Buffer.alloc(0) };
   let bytes = 0;
@@ -63,7 +76,7 @@ export async function record(
     });
     r.process.on("close", () => done());
   });
-  return { t, dir, exe, ms: performance.now() - from, bytes, problem: r.problem() };
+  return { t, program: r.program, dir, exe, env, ms: performance.now() - from, bytes, problem: r.problem() };
 }
 
 /** Records a Python program from its source text. */
