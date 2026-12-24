@@ -110,6 +110,8 @@ export type RunState = {
   crash?: Crash; problems?: Problem[];
   /** When it began to run, how long it took, and the most memory it held. `cached`: nothing had to be built. */
   began?: number; buildMs?: number; cached?: boolean; runMs?: number; peakKb?: number;
+  /** It stands still until something is typed. */
+  waiting?: boolean;
   /** Set while it prints faster than anyone can read: how much so far. */
   flood?: { bytes: number; lines: number };
   /** The files it was built from. */

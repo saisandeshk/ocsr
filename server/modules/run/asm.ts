@@ -20,25 +20,27 @@ const doubles = (n: number) => (Number.isInteger(n) && Math.abs(n) < 1e15 ? n.to
 
 /** Reads a compiler's assembly. `mine` recognizes the reader's own file among those it names. */
 export function clean(text: string, mine: (name: string) => boolean): { lines: AsmLine[]; hidden: number } {
-  const files = new Map<string, { mine: boolean; name: string }>(), blocks: Block[] = [], fns = new Set<string>(), globals = new Set<string>(), weak = new Set<string>(), labels = new Set<string>();
+  const files = new Map<string, { mine: boolean; name: string }>(), blocks: Block[] = [], fns = new Set<string>(), globals = new Set<string>(), weak = new Set<string>(), pads = new Set<string>();
   let section = ".text", block: Block | null = null, at: { src?: number; col?: number; lib?: string } = {}, stack: string[] = [];
   const open = (name: string) => { const b: Block = { name, fn: false, global: false, weak: false, section, lines: [], refs: new Set() }; blocks.push(b); return b; }
-  for (const raw of text.split("\n")) {
+  for (const raw of text.replace(/\.Lanon\.[0-9a-f]{32}\./g, ".Lanon.").split("\n")) {
     const l = raw.trim(); if (!l || l[0] === "#" || l[0] === "/") continue;
     const label = /^("[^"]+"|[\w.$@]+):/.exec(l);
     if (label) {
-      const name = label[1], code = /^\.text/.test(section); labels.add(name); if (quiet.test(section)) continue;
+      const name = label[1], code = /^\.text/.test(section); if (quiet.test(section)) continue;
       // In code only a function begins a block. Among data every name does.
-      if (!code || !name.startsWith(".L") || !block) { block = open(name); at = {}; if (!code || name.startsWith(".L")) block.lines.push({ t: "label", text: name }); } else block.lines.push({ t: "label", text: name, ...at }); continue;
+      if (!code || !name.startsWith(".L") || !block) { block = open(name); at = {}; if (!code || name.startsWith(".L")) block.lines.push({ t: "label", text: name }); } else block.lines.push({ t: "label", text: name }); continue;
     }
     const [, op, rest = ""] = /^(\S+)\s*(.*)$/.exec(l)!;
     if (op[0] === ".") {
-      if (op === ".loc") { const [f, line, col] = rest.split(/\s+/), file = files.get(f); at = !file || +line < 1 ? {} : file.mine ? { src: +line, ...(+col ? { col: +col } : {}) } : { lib: `${file.name}:${line}` }; if (block && file) block.mine ??= file.mine; }
+      if (op === ".loc") { const [f, line, col] = rest.split(/\s+/), file = files.get(f); at = !file || +line < 1 ? {} : file.mine ? { src: +line, ...(+col ? { col: +col } : {}) } : { lib: `${file.name}:${line}` }; if (block && file?.mine) block.mine = true; }
       else if (op === ".file") { const m = /^(\d+)\s+"([^"]*)"(?:\s+"([^"]*)")?/.exec(rest); if (m) { const name = m[3] ?? m[2]; files.set(m[1], { name: basename(name), mine: mine(m[3] ? (name[0] === "/" ? name : join(m[2], name)) : name) }); } }
       else if (op === ".section" || op === ".pushsection") { if (op === ".pushsection") stack.push(section); section = rest.split(",")[0].replace(/"/g, ""); block = null; } else if (op === ".text" || op === ".data" || op === ".bss") { section = op; block = null; } else if (op === ".popsection") section = stack.pop() || section;
       else if (op === ".type") { const m = /^("[^"]+"|[^,\s]+)\s*,\s*[@%]?(\w+)/.exec(rest); if (m?.[2] === "function") fns.add(m[1]); } else if (op === ".globl" || op === ".global") globals.add(rest); else if (op === ".weak") weak.add(rest);
-      else if (op === ".comm" || op === ".lcomm") { const [name, size] = rest.split(","); section = ".bss"; labels.add(name); globals.add(name); open(name).lines.push({ t: "label", text: name }, { t: "data", op: ".zero", text: size }); block = null; }
+      else if (op === ".comm" || op === ".lcomm") { const [name, size] = rest.split(","); section = ".bss"; globals.add(name); open(name).lines.push({ t: "label", text: name }, { t: "data", op: ".zero", text: size }); block = null; }
       else if (dataOp.test(op) && block && !quiet.test(section)) { block.lines.push({ t: "data", op, text: rest.replace(/\s+#.*$/, "") }); refer(block, rest.replace(/"(?:[^"\\]|\\.)*"/g, "")); }
+      // Where a C++ function continues when an exception passes through it. Nothing jumps there in plain sight.
+      else if (/^\.gcc_except/.test(section)) for (const m of rest.matchAll(/\.L\d+\b/g)) pads.add(m[0]);
       continue;
     }
     if (!block || quiet.test(section)) continue;
@@ -51,12 +53,12 @@ export function clean(text: string, mine: (name: string) => boolean): { lines: A
   const take = (name: string, from: Block) => { const b = byName.get(name); if (!b || b.fn || seen.has(b) || (!from.fn && !name.startsWith(".L"))) return; seen.add(b); data.push(b); for (const r of b.refs) take(r, b); };
   for (const f of own) for (const r of f.refs) take(r, f); for (const b of blocks) if (!b.fn && b.global && !b.weak && !seen.has(b) && mine("")) { seen.add(b); data.push(b); }
   const used = new Set([...own, ...data].flatMap((b) => [...b.refs])), lines: AsmLine[] = [];
-  for (const b of own) { if (lines.length) lines.push({ t: "gap", text: "" }); lines.push({ t: "fn", text: b.name, src: b.lines.find((l) => l.t === "op" && l.src)?.src }, ...b.lines.filter((l) => l.t !== "label" || used.has(l.text))); }
+  for (const b of own) { if (lines.length) lines.push({ t: "gap", text: "" }); lines.push({ t: "fn", text: b.name, src: b.lines.find((l) => l.t === "op" && l.src)?.src }, ...b.lines.filter((l) => l.t !== "label" || used.has(l.text) || pads.has(l.text)).map((l) => (l.t === "label" && pads.has(l.text) ? { ...l, note: "an exception arrives here" } : l))); }
   for (const b of data) { lines.push({ t: "gap", text: "" }, ...(b.lines.length > 80 ? [...b.lines.slice(0, 64), { t: "data" as const, op: "", text: `… ${(b.lines.length - 64).toLocaleString("en")} more` }] : b.lines)); number(b, lines); }
   const where = new Map(lines.flatMap((l, i) => (l.t === "fn" || l.t === "label" ? [[l.text, i] as const] : []))); for (const l of lines) if (l.t === "op") for (const m of l.text.matchAll(symbol)) { const i = where.get(m[0]); if (i !== undefined) { l.to = i; break; } }
   return { lines, hidden: blocks.filter((b) => b.fn && !b.mine).length };
 }
-const tidy = (args: string) => args.replace(/\s+#\s.*$/, "").replace(/\b(byte|word|dword|qword|xmmword|ymmword|zmmword|tbyte) ptr\b/g, (m) => m.toUpperCase()).replace(/\[[^\]]*\]/g, (m) => m.replace(/\s+/g, "")).replace(/@PLT\b/g, "").replace(/,\s*/g, ", ").replace(/\t+/g, " ");
+const tidy = (args: string) => args.replace(/\s+#\s.*$/, "").replace(/\b(byte|word|dword|qword|xmmword|ymmword|zmmword|tbyte) ptr\b/g, (m) => m.toUpperCase()).replace(/\[[^\]]*\]/g, (m) => m.replace(/\s+/g, "")).replace(/@PLT\b/g, "").replace(/,\s*(?![^()]*\))/g, ", ").replace(/\t+/g, " ");
 // ".long 0, .long 1071644672" is the number 0.5. Constants for the floating point unit say what they are.
 function number(b: Block, lines: AsmLine[]) {
   const kind = /cst(4|8)$/.exec(b.section)?.[1], first = lines.length - b.lines.length, words = b.lines.filter((l) => l.t === "data").map((l) => [l.op, Number(l.text)] as const); if (!kind || words.some(([, n]) => !Number.isFinite(n))) return;

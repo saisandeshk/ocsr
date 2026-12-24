@@ -1,5 +1,6 @@
 // The IDE's state and the calls other features make on it. Run, language servers, the debugger, the time machine
 // and practice all go through this object; none of them reaches into the editor's components.
+import type { Component } from "svelte";
 import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Entry, Problem } from "../../../shared/types";
 import { langOf } from "../../../shared/syntax";
@@ -13,6 +14,8 @@ import { fail, toast } from "../core/toast.svelte";
 /** A line (or a stretch) other features draw on: the line being executed, a breakpoint, a value at the end of a line. */
 export type Mark = { line: number; endLine?: number; column?: number; endColumn?: number; whole?: boolean; class?: string; glyph?: string; margin?: string; hover?: string; after?: string; afterClass?: string; ruler?: string };
 export type Tab = { path: string; dirty: boolean; preview: boolean; /** Not a file of the workspace: a library header, a comparison, assembly. */ virtual?: { title: string; readonly: boolean }; gone?: boolean };
+/** A component beside the editor instead of a text: assembly, a comparison. */
+export type Shows = { load: () => Promise<{ default: Component<any> }>; props?: Record<string, any> };
 type Buffer = { model: M.editor.ITextModel; saved: number; at: number; timer: number; view?: M.editor.ICodeEditorViewState | null };
 
 class Ide {
@@ -24,6 +27,7 @@ class Ide {
   cursor = $state({ line: 1, column: 1, selected: 0 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
+  view = $state.raw<({ id: string; title: string } & Shows) | null>(null);
   lang = $derived(this.active ? langOf(this.active) : "text");
   tab = $derived(this.tabs.find((t) => t.path === this.active) ?? null);
   /** The workspace the open buffers belong to. */
@@ -36,7 +40,7 @@ class Ide {
   uri(path: string) { return this.monaco!.Uri.file(this.dir + "/" + path); }
   /** The workspace path of an address, or null when it lies outside (a system header, say). */
   pathOf(uri: M.Uri | string) { const p = typeof uri === "string" ? decodeURIComponent(uri.replace(/^file:\/\//, "")) : uri.path; return this.dir && p.startsWith(this.dir + "/") ? p.slice(this.dir.length + 1) : null; }
-  isOpen(path: string) { return this.tabs.some((t) => t.path === path); }
+  isOpen(path: string) { return this.view?.id === path || this.tabs.some((t) => t.path === path); }
 
   /** Called when a workspace opens. Brings back its tabs. */
   async load() {
@@ -78,6 +82,8 @@ class Ide {
     const m = await this.lib(), lang = o.lang || langOf(o.title); await this.ensure(lang); const old = this.buffers.get(id); if (old) { if (old.model.getValue() !== o.text) old.model.setValue(o.text); } else this.adopt(id, m.editor.createModel(o.text, lang, m.Uri.parse("ocsr:/" + encodeURIComponent(id))), 0);
     if (!this.isOpen(id)) this.tabs.push({ path: id, dirty: false, preview: false, virtual: { title: o.title, readonly: o.readonly !== false } }); this.front(id); if (o.line) this.reveal(o.line);
   }
+  /** Opening the same `id` again gives it new props. Closed with `close(id)`. */
+  openView(id: string, o: { title: string; beside?: boolean; focus?: boolean } & Shows) { this.view = { id, title: o.title, load: o.load, props: o.props }; if (desk.ws?.view === "read") desk.setView("both"); }
   private front(path: string) {
     const from = this.active && this.buffers.get(this.active); if (from && this.editor?.getModel() === from.model) from.view = this.editor.saveViewState(); this.active = path; const b = this.buffers.get(path); if (!b || !this.editor) return;
     if (this.editor.getModel() !== b.model) { this.editor.setModel(b.model); this.redraw(path); } this.editor.updateOptions({ readOnly: !!this.tabs.find((t) => t.path === path)?.virtual?.readonly });
@@ -87,7 +93,7 @@ class Ide {
   attach(e: M.editor.IStandaloneCodeEditor | null) { this.editor = e; if (e && this.active) { const p = this.active; this.active = null; this.front(p); } }
   private drop(path: string) { const b = this.buffers.get(path); if (b) { clearTimeout(b.timer); b.model.dispose(); this.buffers.delete(path); this.drawn.delete(path); } }
   async close(path: string) {
-    const i = this.tabs.findIndex((t) => t.path === path); if (i < 0) return; if (this.tabs[i].dirty) await this.save(path).catch(fail); this.tabs.splice(i, 1);
+    if (this.view?.id === path) { this.view = null; return; } const i = this.tabs.findIndex((t) => t.path === path); if (i < 0) return; if (this.tabs[i].dirty) await this.save(path).catch(fail); this.tabs.splice(i, 1);
     if (this.active === path) { this.active = null; const n = this.tabs[Math.min(i, this.tabs.length - 1)]; if (n) this.front(n.path); else this.editor?.setModel(null); } this.drop(path); this.keep();
   }
 

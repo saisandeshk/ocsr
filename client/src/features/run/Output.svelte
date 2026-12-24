@@ -1,0 +1,67 @@
+<script lang="ts">
+  // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
+  import { BookOpen, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { onMount } from "svelte";
+  import type { Frame } from "../../../../shared/types";
+  import { desk } from "../../core/desk.svelte";
+  import { look, prefs } from "../../core/prefs.svelte";
+  import { ide } from "../../ide/ide.svelte";
+  import Button from "../../ui/Button.svelte";
+  import { pretty } from "../../ui/tip";
+  import Find from "../terminal/Find.svelte";
+  import { fileAt, folder } from "../terminal/paths";
+  import { Screen } from "../terminal/screen";
+  import { hintFor } from "./hints";
+  import { runner } from "./run.svelte";
+  import { amount, code, took } from "./words";
+  let { active }: { active: boolean } = $props();
+  let host: HTMLElement, screen = $state.raw<Screen>(), finding = $state(false), now = $state(0);
+  const s = $derived(runner.state), done = $derived(s?.phase === "done"), kept = $derived(runner.kept()), crash = $derived(done ? s?.crash : undefined), mine = $derived((crash?.frames || []).filter((f) => f.path));
+  const hint = $derived(done && s ? hintFor(s) : null), native = $derived(s && ["c", "cpp"].includes(s.lang)), check = $derived(done && native && !kept.options?.sanitize && ["SIGSEGV", "SIGABRT", "SIGBUS"].includes(s?.signal || "") && !/assert|stack overflow|uncaught/i.test(crash?.what || ""));
+  const tone = $derived(!s || !done ? "on" : s.ok ? "ok" : /^Stopped( with Ctrl\+C)?$/.test(s.message || "") ? "" : s.code && !crash && !s.problems?.length ? "warn" : /^Finished, but/.test(s.message || "") ? "warn" : "bad");
+  const says = $derived(!s ? "" : done ? s.message || "Finished" : s.phase === "building" ? "Building" : s.waiting ? "Waiting for input" : s.message || "Running");
+  const clock = $derived(!done && s ? Math.max(0, now - (s.phase === "running" ? runner.began : started)) : 0);
+  const facts = $derived(!s ? [] : done ? [s.runMs !== undefined && took(s.runMs), s.peakKb && amount(s.peakKb * 1024), s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`].filter(Boolean) : [clock > 700 && took(clock, true), s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`].filter(Boolean));
+  let started = $state(0), old = "";
+  $effect(() => { if (s && s.phase === "building" && old !== "building") started = now = performance.now(); old = s?.phase || ""; });
+  $effect(() => { if (!s || done) return; const t = setInterval(() => (now = performance.now()), 100); return () => clearInterval(t); });
+  onMount(() => {
+    const t = new Screen(host, { label: "Output", onInput: (text) => { if (runner.busy) runner.send({ in: text }); }, onSize: (c, r) => runner.send({ size: [c, r] }), onDrawn: (n) => runner.send({ drawn: n }), find: (p) => fileAt(p, folder(runner.state?.path || "")), open: (at) => void ide.open(at.path, at), onSearch: () => (finding = true) }); screen = t;
+    const leave = runner.attach({ receive: (d) => t.receive(d), size: () => [t.term.cols, t.term.rows], focus: () => t.focus(), clear: () => t.term.reset() }); return () => { leave(); t.end(); };
+  });
+  $effect(() => screen?.front(active)); $effect(() => { look.dark; prefs.terminalSize; prefs.fontSize; desk.ws?.path; screen?.look(); });
+  // A program that has ended needs no cursor.
+  $effect(() => { if (done) screen?.write("\x1b[?25l"); });
+  const place = (f: Frame) => `${f.path!.split("/").pop()}:${f.line}`, values = (f: Frame) => (f.values || []).filter((v) => v.text.length < 60).slice(0, 5);
+</script>
+{#snippet words(text: string)}{#each code(text) as [t, isCode]}{#if isCode}<code>{t}</code>{:else}{t}{/if}{/each}{/snippet}
+<div class="out">
+  {#if s}
+    <div class="row"><i class={["lamp", tone]}></i><b class="cut" role="status">{says}</b><span class="num facts cut">{facts.join("  ·  ")}</span>
+      {#if runner.away}<span class="away">Connecting again. The program goes on.</span>{/if}
+      <span class="end">{#if check}<Button size="s" icon={ScanSearch} label="Runs it again with AddressSanitizer, which stops at the first wrong access" keys=" " onclick={() => { runner.option({ sanitize: "address" }); void runner.run(); }}>Check memory</Button>{/if}
+        {#if s.lang !== "sql"}<Button look="quiet" size="s" icon={TextCursorInput} label={kept.box ? "Type the input instead" : "Give the input in a box"} pressed={!!kept.box} onclick={() => runner.keep({ box: !kept.box })} />{/if}</span></div>
+    {#if crash && (crash.why || mine.length)}
+      <div class="crash">{#if crash.why}<p>{@render words(crash.why)}</p>{/if}
+        {#if mine.length}<ol>{#each mine.slice(0, 5) as f, i}<li><button onclick={() => void ide.open(f.path!, { line: f.line, column: f.column })}><span class="fn cut">{f.name}</span><span class="at">{place(f)}</span></button><span class="vals cut">{#each values(f) as v}<span><i>{v.name}</i> {v.text}</span>{/each}</span></li>{/each}{#if mine.length > 5}<li class="faint">and {mine.length - 5} more calls</li>{/if}</ol>{/if}</div>
+    {/if}
+    {#if s.offer === "bookshop" && done}<div class="offer"><p>These tables belong to the Bookshop, the example database of the Databases course.</p><Button size="s" onclick={() => runner.database("bookshop")}>Load the Bookshop</Button></div>{/if}
+    {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}><BookOpen size={14} strokeWidth={1.75} /><span class="cut"><b>{hint.title}</b> {hint.many ? "are" : "is"} explained in {hint.lesson}</span></button>{/if}
+  {/if}
+  {#if kept.box && s?.lang !== "sql"}<label class="box"><span class="label">Input</span><textarea spellcheck="false" rows="3" placeholder="What the program reads, line by line" value={kept.stdin || ""} oninput={(e) => runner.keep({ stdin: e.currentTarget.value })}></textarea></label>{/if}
+  {#if finding && screen}<Find {screen} onclose={() => { finding = false; screen?.focus(); }} />{/if}
+  <div class={["term", { blank: !s }]} bind:this={host}></div>
+  {#if !s}<div class="none"><p>What your program prints appears here.</p>{#if runner.path}<Button look="line" onclick={() => runner.run()} keys="Mod+Enter">Run {runner.path.split("/").pop()}</Button>{:else}<p class="faint">Open a program, then press {pretty("Mod+Enter")}</p>{/if}</div>{/if}
+</div>
+<style>
+  .out { position: relative; display: flex; flex-direction: column; height: 100%; container-type: inline-size; }
+  .row { display: flex; align-items: center; gap: 9px; flex: none; height: var(--h-tool); padding: 0 5px 0 13px; border-bottom: 1px solid var(--line); min-width: 0; } b { font: var(--t-strong); color: var(--ink); } .facts { flex: 0 1 auto; white-space: pre; } .end { display: flex; align-items: center; gap: 4px; margin-left: auto; } .away { color: var(--warn); font-size: 12px; white-space: nowrap; }
+  .lamp { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-4); } .lamp.ok { background: var(--ok); } .lamp.bad { background: var(--bad); } .lamp.warn { background: var(--warn); } .lamp.on { background: var(--path); animation: beat 1.1s var(--ease) infinite alternate; } @keyframes beat { to { opacity: .35; } }
+  .crash { flex: none; max-height: 42%; overflow: auto; padding: 8px 13px 9px 29px; border-bottom: 1px solid var(--line); background: var(--surface); } .crash p { color: var(--ink); } code { font: 500 .92em/1 var(--mono); }
+  ol { margin-top: 5px; } li { display: flex; align-items: baseline; gap: 12px; min-width: 0; font: 400 12px/21px var(--mono); } li button { display: flex; align-items: baseline; gap: 9px; flex: none; max-width: 60%; margin-left: -6px; padding: 0 6px; border-radius: var(--r-1); font: inherit; } li button:hover { background: var(--hover); } .fn { color: var(--s-function); } .at { color: var(--ink-3); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; } li button:hover .at { color: var(--ink); } .vals { color: var(--ink-3); } .vals span { margin-right: 14px; } .vals i { color: var(--ink-4); font-style: normal; }
+  .offer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; flex: none; padding: 7px 8px 7px 29px; border-bottom: 1px solid var(--line); background: var(--surface); } .offer p { flex: 1 1 240px; }
+  .hint { display: flex; align-items: center; gap: 9px; flex: none; height: 30px; padding: 0 13px 0 10px; border-bottom: 1px solid var(--line); color: var(--ink-3); } .hint:hover { background: var(--hover); color: var(--ink-2); } .hint :global(svg) { flex: none; color: var(--path); }
+  .box { display: flex; gap: 12px; flex: none; padding: 8px 13px 6px 13px; border-bottom: 1px solid var(--line); } .box .label { padding-top: 5px; } textarea { flex: 1; min-width: 0; min-height: 30px; max-height: 40vh; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: var(--r-2); background: var(--surface); color: var(--ink); font: 400 12.5px/1.55 var(--mono); resize: vertical; outline: none; } textarea:focus { border-color: var(--path-mid); } textarea::placeholder { color: var(--ink-4); }
+  .term { flex: 1; min-height: 0; padding: 7px 0 2px 13px; } .blank { visibility: hidden; } .none { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; color: var(--ink-3); text-align: center; }
+  @container (max-width: 420px) { .vals { display: none; } } @container (max-width: 330px) { .facts { display: none; } }
+</style>
