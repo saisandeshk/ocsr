@@ -8,42 +8,159 @@ import { extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
 import { root, startDesk, type Desk } from "./lib/desk.ts";
 
-const all = join(root, "content/tests"), found: string[] = [], only = process.env.ONLY;
-const look = (dir: string) => { for (const e of readdirSync(dir, { withFileTypes: true })) if (e.isDirectory()) { if (e.name === "reference") found.push(dir); else look(join(dir, e.name)); } };
+const all = join(root, "content/tests");
+const found: string[] = [];
+const only = process.env.ONLY;
+const look = (dir: string) => {
+  for (const e of readdirSync(dir, { withFileTypes: true }))
+    if (e.isDirectory()) {
+      if (e.name === "reference") found.push(dir);
+      else look(join(dir, e.name));
+    }
+};
 if (existsSync(all)) look(all);
-let d: Desk; before(async () => { d = await startDesk(); }); after(() => d.stop());
+let d: Desk;
+before(async () => {
+  d = await startDesk();
+});
+after(() => d.stop());
 
 /** Checks a text as the answer to an exercise, in a workspace of its own. */
 async function check(ref: string, text: string, ext: string, beside: string[]) {
-  const [, project, step] = ref.split("/"), ws = (await d.api("POST", "/workspaces", { name: ref })).data.id, path = step ? `projects/${project}/${step}${ext}` : `projects/${project}/main${ext}`;
-  for (const f of beside) await d.api("PUT", `/workspaces/${ws}/file/projects/${project}/${f.split("/").pop()}`, { text: readFileSync(f, "utf8") });
-  await d.api("PUT", `/workspaces/${ws}/file/${path}`, { text }); const r = await d.api("POST", `/check/${ws}`, { path }); assert.equal(r.status, 200, r.data.error); await d.api("DELETE", `/workspaces/${ws}`); return r.data;
+  const [, project, step] = ref.split("/");
+  const ws = (await d.api("POST", "/workspaces", { name: ref })).data.id;
+  const path = step ? `projects/${project}/${step}${ext}` : `projects/${project}/main${ext}`;
+  for (const f of beside)
+    await d.api("PUT", `/workspaces/${ws}/file/projects/${project}/${f.split("/").pop()}`, {
+      text: readFileSync(f, "utf8"),
+    });
+  await d.api("PUT", `/workspaces/${ws}/file/${path}`, { text });
+  const r = await d.api("POST", `/check/${ws}`, { path });
+  assert.equal(r.status, 200, r.data.error);
+  await d.api("DELETE", `/workspaces/${ws}`);
+  return r.data;
 }
-const told = (r: any) => (r.broken ? `${r.broken} ${JSON.stringify(r.problems?.[0]?.message ?? "")}` : r.results.filter((x: any) => x.ok === false).map((x: any) => `${x.name}: ${x.message ?? x.asserted ?? `${x.got} instead of ${x.want}`}`).join("; "));
+const told = (r: any) =>
+  r.broken
+    ? `${r.broken} ${JSON.stringify(r.problems?.[0]?.message ?? "")}`
+    : r.results
+        .filter((x: any) => x.ok === false)
+        .map((x: any) => `${x.name}: ${x.message ?? x.asserted ?? `${x.got} instead of ${x.want}`}`)
+        .join("; ");
 
 test("heap.h: a mistake with memory ends the test and says what it was", { skip: !!only }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "heap-")), says: Record<string, [string, string]> = {
-    past_the_end: ["char *p = malloc(5); p[5] = 1; free(p);", "Something was written behind the end of a block of 5 bytes."], twice: ["char *p = malloc(5), *volatile q = p; free(p); free(q);", "A block of 5 bytes was freed twice."],
-    inside: ["char *volatile p = malloc(5); free(p + 1);", "free or realloc was given an address inside a block, not its start."], after_free: ["char *volatile p = malloc(5); free(p); p[1] = 1; heap_check();", "A block of 5 bytes was written to after it was freed."],
-    stale: ["char *volatile p = malloc(4), *volatile old = p; p = realloc(p, 5); CHECK(p != old); CHECK_EQ((unsigned char)old[0], 0xDD);", ""], all_is_well: ["long held = heap.held; void *p = aligned_alloc(64, 100), *q; CHECK_EQ((uintptr_t)p % 64, 0); CHECK(!posix_memalign(&q, 256, 1)); q = realloc(q, 9000); free(p); free(q); free(strdup(\"x\")); p = calloc(3, 3); CHECK_MEM(p, \"\\0\\0\\0\\0\\0\\0\\0\\0\", 9); free(p); CHECK_EQ(heap.held, held); heap_check();", ""],
-    refused: ["heap.grants = 1; char *p = malloc(1); CHECK(p != NULL); CHECK(malloc(1) == NULL); CHECK(realloc(p, 2) == NULL); *p = 1; heap.grants = -1; free(p);", ""], the_edge: ["char *p = at_the_edge(\"abc\", 3); CHECK_MEM(p, \"abc\", 3); *(volatile char *)(p + 3);", "SIGSEGV"] };
+  const dir = mkdtempSync(join(tmpdir(), "heap-"));
+  const says: Record<string, [string, string]> = {
+    past_the_end: [
+      "char *p = malloc(5); p[5] = 1; free(p);",
+      "Something was written behind the end of a block of 5 bytes.",
+    ],
+    twice: ["char *p = malloc(5), *volatile q = p; free(p); free(q);", "A block of 5 bytes was freed twice."],
+    inside: [
+      "char *volatile p = malloc(5); free(p + 1);",
+      "free or realloc was given an address inside a block, not its start.",
+    ],
+    after_free: [
+      "char *volatile p = malloc(5); free(p); p[1] = 1; heap_check();",
+      "A block of 5 bytes was written to after it was freed.",
+    ],
+    stale: [
+      "char *volatile p = malloc(4), *volatile old = p; p = realloc(p, 5); CHECK(p != old); CHECK_EQ((unsigned char)old[0], 0xDD);",
+      "",
+    ],
+    all_is_well: [
+      'long held = heap.held; void *p = aligned_alloc(64, 100), *q; CHECK_EQ((uintptr_t)p % 64, 0); CHECK(!posix_memalign(&q, 256, 1)); q = realloc(q, 9000); free(p); free(q); free(strdup("x")); p = calloc(3, 3); CHECK_MEM(p, "\\0\\0\\0\\0\\0\\0\\0\\0", 9); free(p); CHECK_EQ(heap.held, held); heap_check();',
+      "",
+    ],
+    refused: [
+      "heap.grants = 1; char *p = malloc(1); CHECK(p != NULL); CHECK(malloc(1) == NULL); CHECK(realloc(p, 2) == NULL); *p = 1; heap.grants = -1; free(p);",
+      "",
+    ],
+    the_edge: ['char *p = at_the_edge("abc", 3); CHECK_MEM(p, "abc", 3); *(volatile char *)(p + 3);', "SIGSEGV"],
+  };
   try {
-    writeFileSync(join(dir, "t.c"), '#include "check.h"\n#include "heap.h"\n' + Object.entries(says).map(([k, [code]]) => `TEST(${k}) { ${code} }\n`).join("")); execFileSync("gcc", ["-std=gnu17", "-Wall", "-Wextra", "-Wno-unused-function", "-Wno-unused-value", "-Wno-use-after-free", "-Wno-free-nonheap-object", "-Werror", "-I" + join(root, "native/include"), "-o", join(dir, "t"), join(dir, "t.c"), "-lm"]);
-    try { execFileSync(join(dir, "t"), { env: { CHECK_OUT: join(dir, "out") }, stdio: "ignore" }); } catch {} const r = readFileSync(join(dir, "out"), "utf8").trim().split("\n").slice(1).map((l) => JSON.parse(l)); assert.equal(r.length, Object.keys(says).length);
-    for (const t of r) { const want = says[t.test][1]; if (!want) assert.ok(t.ok, `${t.test}: ${JSON.stringify(t.why)} ${t.out}`); else if (want === "SIGSEGV") assert.equal(t.signal, 11); else { assert.equal(t.signal, 6, t.test); assert.equal(t.out.trim(), want); } }
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+    writeFileSync(
+      join(dir, "t.c"),
+      '#include "check.h"\n#include "heap.h"\n' +
+        Object.entries(says)
+          .map(([k, [code]]) => `TEST(${k}) { ${code} }\n`)
+          .join(""),
+    );
+    execFileSync("gcc", [
+      "-std=gnu17",
+      "-Wall",
+      "-Wextra",
+      "-Wno-unused-function",
+      "-Wno-unused-value",
+      "-Wno-use-after-free",
+      "-Wno-free-nonheap-object",
+      "-Werror",
+      "-I" + join(root, "native/include"),
+      "-o",
+      join(dir, "t"),
+      join(dir, "t.c"),
+      "-lm",
+    ]);
+    try {
+      execFileSync(join(dir, "t"), { env: { CHECK_OUT: join(dir, "out") }, stdio: "ignore" });
+    } catch {}
+    const r = readFileSync(join(dir, "out"), "utf8")
+      .trim()
+      .split("\n")
+      .slice(1)
+      .map((l) => JSON.parse(l));
+    assert.equal(r.length, Object.keys(says).length);
+    for (const t of r) {
+      const want = says[t.test][1];
+      if (!want) assert.ok(t.ok, `${t.test}: ${JSON.stringify(t.why)} ${t.out}`);
+      else if (want === "SIGSEGV") assert.equal(t.signal, 11);
+      else {
+        assert.equal(t.signal, 6, t.test);
+        assert.equal(t.out.trim(), want);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-describe("each exercise", { concurrency: 4 }, () => { for (const dir of found) {
-  const ref = relative(all, dir); if (only && !ref.includes(only)) continue;
-  it(ref, async () => {
-    assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect"); for (const code of readFileSync(join(dir, "about.md"), "utf8").matchAll(/^```[\s\S]*?^```/gm)) for (const line of code[0].split("\n")) assert.ok(line.length <= 78, `about.md has a line that does not fit beside the editor: ${line}`);
-    const files = readdirSync(join(dir, "reference")), good = files.filter((f) => /^solution\.\w+$/.test(f)), beside = files.filter((f) => !/^(solution|wrong-)/.test(f)).map((f) => join(dir, "reference", f)); assert.ok(good.length, "a reference solution");
-    for (const f of good) {
-      const ext = extname(f), r = await check(ref, readFileSync(join(dir, "reference", f), "utf8"), ext, beside); assert.equal(told(r), "", `${f} passes`); assert.ok(r.total >= 3, `${r.total} tests are too few`); assert.ok(r.ms < 15_000, `it takes ${Math.round(r.ms)} ms`);
-      const wrong = files.filter((x) => x.startsWith("wrong-") && extname(x) === ext); assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
-      await Promise.all(wrong.map(async (w) => { const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside); assert.ok(!x.broken, `${w} builds: ${told(x)}`); assert.ok(x.passed < x.total, `${w} is caught`); }));
-      const start = join(dir, "start" + ext); if (existsSync(start)) { for (const line of readFileSync(start, "utf8").split("\n")) assert.ok(line.length <= 104, `the starter has a line that is too long: ${line}`); const s = await check(ref, readFileSync(start, "utf8"), ext, beside); assert.ok(!s.broken, `the starter builds: ${told(s)}`); assert.ok(s.passed < s.total, "the starter does not pass yet"); }
-    }
-  });
-} });
+describe("each exercise", { concurrency: 4 }, () => {
+  for (const dir of found) {
+    const ref = relative(all, dir);
+    if (only && !ref.includes(only)) continue;
+    it(ref, async () => {
+      assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect");
+      for (const code of readFileSync(join(dir, "about.md"), "utf8").matchAll(/^```[\s\S]*?^```/gm))
+        for (const line of code[0].split("\n"))
+          assert.ok(line.length <= 78, `about.md has a line that does not fit beside the editor: ${line}`);
+      const files = readdirSync(join(dir, "reference"));
+      const good = files.filter((f) => /^solution\.\w+$/.test(f));
+      const beside = files.filter((f) => !/^(solution|wrong-)/.test(f)).map((f) => join(dir, "reference", f));
+      assert.ok(good.length, "a reference solution");
+      for (const f of good) {
+        const ext = extname(f);
+        const r = await check(ref, readFileSync(join(dir, "reference", f), "utf8"), ext, beside);
+        assert.equal(told(r), "", `${f} passes`);
+        assert.ok(r.total >= 3, `${r.total} tests are too few`);
+        assert.ok(r.ms < 15_000, `it takes ${Math.round(r.ms)} ms`);
+        const wrong = files.filter((x) => x.startsWith("wrong-") && extname(x) === ext);
+        assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
+        await Promise.all(
+          wrong.map(async (w) => {
+            const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
+            assert.ok(!x.broken, `${w} builds: ${told(x)}`);
+            assert.ok(x.passed < x.total, `${w} is caught`);
+          }),
+        );
+        const start = join(dir, "start" + ext);
+        if (existsSync(start)) {
+          for (const line of readFileSync(start, "utf8").split("\n"))
+            assert.ok(line.length <= 104, `the starter has a line that is too long: ${line}`);
+          const s = await check(ref, readFileSync(start, "utf8"), ext, beside);
+          assert.ok(!s.broken, `the starter builds: ${told(s)}`);
+          assert.ok(s.passed < s.total, "the starter does not pass yet");
+        }
+      }
+    });
+  }
+});

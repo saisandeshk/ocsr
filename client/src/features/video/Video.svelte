@@ -1,7 +1,18 @@
 <script lang="ts">
   // A video, made for studying: its length as a line with the chapters on it, what is said beside it, and a hand on it
   // from everywhere. The picture and its own controls are the player's; everything around them is ours.
-  import { Copy, Ellipsis, ExternalLink, FastForward, Globe, Pause, Play, Rewind, Search, StickyNote } from "@lucide/svelte";
+  import {
+    Copy,
+    Ellipsis,
+    ExternalLink,
+    FastForward,
+    Globe,
+    Pause,
+    Play,
+    Rewind,
+    Search,
+    StickyNote,
+  } from "@lucide/svelte";
   import { onMount, untrack } from "svelte";
   import { on as listen } from "svelte/events";
   import type { FromHelper, Line } from "../../../../shared/helper";
@@ -26,132 +37,740 @@
   import { names, why } from "./words";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
-  const id = source.id, clip = clipOf(source.url!), begin = Number(source.at?.seconds) || 0;
-  let root: HTMLElement, frame = $state<HTMLIFrameElement>(), movie = $state<HTMLVideoElement>(), player: Player | null = null;
-  let ready = $state(false), phase = $state<Heard["phase"]>("idle"), error = $state(""), live = $state(false), again = $state(0), item = $state(clip?.id ?? ""), items = $state.raw<string[]>([]), own = $state.raw<Chapter[]>([]);
-  let facts = $state.raw<VideoFacts | null>(null), asked = $state(false), list = $state.raw<VideoFacts | null>(null), lines = $state.raw<Line[]>([]), q = $state("");
+  const id = source.id;
   // svelte-ignore state_referenced_locally
-  const reel: Reel = $state({ id, title: source.title, playing: false, held: false, at: begin, length: 0, play: () => player?.play(), pause: () => player?.pause(), seek, note });
-  const rate = $derived<number>(prefs.videoRate ?? 1), chapters = $derived(facts?.chapters.length ? facts.chapters : own), chapter = $derived(chapters[lineAt(chapters, reel.at)]), shape = $derived(facts?.shape ?? (clip?.tall ? 9 / 16 : 16 / 9));
-  const queue = $derived(items.length > 1 ? items.map((v, n) => list?.items?.find((x) => x.id === v) ?? { id: v, title: `Video ${n + 1}`, seconds: undefined }) : (list?.items ?? [])), trouble = $derived(!clip ? why("youtube", "2", false) : error && (error === "silent" || asked) ? why(clip.on, error, !!facts) : null);
-  const here = (at = 0) => clipUrl({ ...clip!, id: item, tall: clip!.tall && item === clip!.id }, at), mineStill = () => desk.sources.some((s) => s.id === id);
+  const clip = clipOf(source.url!);
+  // svelte-ignore state_referenced_locally
+  const begin = Number(source.at?.seconds) || 0;
+  let root: HTMLElement;
+  let frame = $state<HTMLIFrameElement>();
+  let movie = $state<HTMLVideoElement>();
+  let player: Player | null = null;
+  let ready = $state(false);
+  let phase = $state<Heard["phase"]>("idle");
+  let error = $state("");
+  let live = $state(false);
+  let again = $state(0);
+  let item = $state(clip?.id ?? "");
+  let items = $state.raw<string[]>([]);
+  let own = $state.raw<Chapter[]>([]);
+  let facts = $state.raw<VideoFacts | null>(null);
+  let asked = $state(false);
+  let list = $state.raw<VideoFacts | null>(null);
+  let lines = $state.raw<Line[]>([]);
+  let q = $state("");
+  // svelte-ignore state_referenced_locally
+  const reel: Reel = $state({
+    id,
+    title: source.title,
+    playing: false,
+    held: false,
+    at: begin,
+    length: 0,
+    play: () => player?.play(),
+    pause: () => player?.pause(),
+    seek,
+    note,
+  });
+  const rate = $derived<number>(prefs.videoRate ?? 1);
+  const chapters = $derived(facts?.chapters.length ? facts.chapters : own);
+  const chapter = $derived(chapters[lineAt(chapters, reel.at)]);
+  const shape = $derived(facts?.shape ?? (clip?.tall ? 9 / 16 : 16 / 9));
+  const queue = $derived(
+    items.length > 1
+      ? items.map(
+          (v, n) => list?.items?.find((x) => x.id === v) ?? { id: v, title: `Video ${n + 1}`, seconds: undefined },
+        )
+      : (list?.items ?? []),
+  );
+  const trouble = $derived(
+    !clip ? why("youtube", "2", false) : error && (error === "silent" || asked) ? why(clip.on, error, !!facts) : null,
+  );
+  const here = (at = 0) => clipUrl({ ...clip!, id: item, tall: clip!.tall && item === clip!.id }, at);
+  const mineStill = () => desk.sources.some((s) => s.id === id);
 
   /* ── The player speaks ── */
-  let sent = { at: 0, until: 0 }, stopped = 0;
+  let sent = { at: 0, until: 0 };
+  let stopped = 0;
   function hear(h: Heard) {
-    if (h.ready && !ready) { ready = true; if (rate !== 1) player!.rate(rate); if (later !== null) { player!.seek(later); later = null; } }
-    if (h.item && h.item !== item) moved(h.item); if (h.items) items = h.items; if (h.length) reel.length = h.length; if (h.live !== undefined) live = h.live; if (h.chapters) own = h.chapters;
+    if (h.ready && !ready) {
+      ready = true;
+      if (rate !== 1) player!.rate(rate);
+      if (later !== null) {
+        player!.seek(later);
+        later = null;
+      }
+    }
+    if (h.item && h.item !== item) moved(h.item);
+    if (h.items) items = h.items;
+    if (h.length) reel.length = h.length;
+    if (h.live !== undefined) live = h.live;
+    if (h.chapters) own = h.chapters;
     // Right after a jump the player still tells the old time for a moment.
-    if (h.at !== undefined && !(performance.now() < sent.until && Math.abs(h.at - sent.at) > 2)) { reel.at = h.at; if (Math.abs(h.at - marked) > 5) mark(); }
-    if (h.title) call(h.title); if (h.error) { error = h.error; phase = "idle"; reel.playing = reel.held = false; }
-    if (h.phase && h.phase !== phase) turn(h.phase); if (h.tracks) { const first = !tracks.length; tracks = h.tracks; if (!asking) worn = !!h.track; else if (first) choose(); }
+    if (h.at !== undefined && !(performance.now() < sent.until && Math.abs(h.at - sent.at) > 2)) {
+      reel.at = h.at;
+      if (Math.abs(h.at - marked) > 5) mark();
+    }
+    if (h.title) call(h.title);
+    if (h.error) {
+      error = h.error;
+      phase = "idle";
+      reel.playing = reel.held = false;
+    }
+    if (h.phase && h.phase !== phase) turn(h.phase);
+    if (h.tracks) {
+      const first = !tracks.length;
+      tracks = h.tracks;
+      if (!asking) worn = !!h.track;
+      else if (first) choose();
+    }
   }
   function turn(to: NonNullable<Heard["phase"]>) {
-    phase = to; const plays = to === "playing" || to === "waiting"; if (plays) { error = ""; void captions(); } if (plays === reel.playing) return; reel.playing = plays;
+    phase = to;
+    const plays = to === "playing" || to === "waiting";
+    if (plays) {
+      error = "";
+      void captions();
+    }
+    if (plays === reel.playing) return;
+    reel.playing = plays;
     // Started in the picture itself, while it was waiting for the typing to end: the reader's word counts.
-    if (plays) { if (reel.held && performance.now() - stopped > 400) mine(reel); started(reel); player!.rate(rate); } else { stopped = performance.now(); mark(); }
+    if (plays) {
+      if (reel.held && performance.now() - stopped > 400) mine(reel);
+      started(reel);
+      player!.rate(rate);
+    } else {
+      stopped = performance.now();
+      mark();
+    }
   }
-  function moved(v: string) { const was = item; item = v; own = []; tracks = []; asking = false; if (was) { reel.at = 0; mark(); } if (mineStill()) desk.patch(id, { url: here() }); void learn(v); }
-  let marked = begin, last = untrack(() => source.at);
-  function mark() { if (!mineStill()) return; marked = reel.at; desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) }); last = desk.sources.find((s) => s.id === id)?.at; }
+  function moved(v: string) {
+    const was = item;
+    item = v;
+    own = [];
+    tracks = [];
+    asking = false;
+    if (was) {
+      reel.at = 0;
+      mark();
+    }
+    if (mineStill()) desk.patch(id, { url: here() });
+    void learn(v);
+  }
+  let marked = begin;
+  let last = untrack(() => source.at);
+  function mark() {
+    if (!mineStill()) return;
+    marked = reel.at;
+    desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) });
+    last = desk.sources.find((s) => s.id === id)?.at;
+  }
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
-  function call(title: string, by?: string) { if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return; if (desk.sources.length === 1 && Object.values(names).includes(desk.ws!.name)) desk.set({ name: title }); reel.title = title; desk.patch(id, { title, ...(by ? { by } : {}) }); }
+  function call(title: string, by?: string) {
+    if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
+    if (desk.sources.length === 1 && Object.values(names).includes(desk.ws!.name)) desk.set({ name: title });
+    reel.title = title;
+    desk.patch(id, { title, ...(by ? { by } : {}) });
+  }
 
   /* ── And is spoken to ── */
   let later: number | null = null;
-  function seek(at: number) { const to = Math.max(0, reel.length ? Math.min(at, reel.length - 0.2) : at); reel.at = to; sent = { at: to, until: performance.now() + 1200 }; if (ready) player!.seek(to); else later = to; }
+  function seek(at: number) {
+    const to = Math.max(0, reel.length ? Math.min(at, reel.length - 0.2) : at);
+    reel.at = to;
+    sent = { at: to, until: performance.now() + 1200 };
+    if (ready) player!.seek(to);
+    else later = to;
+  }
   // A note, or a link with a second in it, points at another moment of a video that is already open.
-  const place = $derived(source.at); $effect(() => { const p = place; untrack(() => { if (p === last) return; last = p; if (typeof p?.seconds === "number") seek(p.seconds); }); });
-  function note() { emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) }); }
-  const speed = (r: number) => { setPref("videoRate", r); player?.rate(r); };
+  const place = $derived(source.at);
   $effect(() => {
-    void again; if (!clip || !(frame || movie)) return; const p = (player = clip.on === "file" ? file(movie!, hear) : clip.on === "vimeo" ? vimeo(frame!, hear) : youtube(frame!, hear));
-    const quiet = setTimeout(() => { if (!untrack(() => ready)) error = "silent"; }, 15000); return () => { clearTimeout(quiet); p.end(); };
+    const p = place;
+    untrack(() => {
+      if (p === last) return;
+      last = p;
+      if (typeof p?.seconds === "number") seek(p.seconds);
+    });
   });
-  function retry() { error = ""; ready = false; later = reel.at || null; again++; }
-  $effect(() => { if (error !== "silent") return; addEventListener("online", retry); return () => removeEventListener("online", retry); });
+  function note() {
+    emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) });
+  }
+  const speed = (r: number) => {
+    setPref("videoRate", r);
+    player?.rate(r);
+  };
+  $effect(() => {
+    void again;
+    if (!clip || !(frame || movie)) return;
+    const p = (player =
+      clip.on === "file" ? file(movie!, hear) : clip.on === "vimeo" ? vimeo(frame!, hear) : youtube(frame!, hear));
+    const quiet = setTimeout(() => {
+      if (!untrack(() => ready)) error = "silent";
+    }, 15000);
+    return () => {
+      clearTimeout(quiet);
+      p.end();
+    };
+  });
+  function retry() {
+    error = "";
+    ready = false;
+    later = reel.at || null;
+    again++;
+  }
+  $effect(() => {
+    if (error !== "silent") return;
+    addEventListener("online", retry);
+    return () => removeEventListener("online", retry);
+  });
 
   /* ── What is known about it ── */
   const look = (url: string) => api.get<VideoFacts>("/web/video?url=" + encodeURIComponent(url)).catch(() => null);
   async function learn(v: string) {
-    facts = null; asked = false; lines = []; if (!clip || !v) return; const [f, t] = await Promise.all([look(clipUrl({ ...clip, id: v, list: undefined })), clip.on === "youtube" ? api.get<Said | null>("/web/lines/" + v).catch(() => null) : null]); if (item !== v) return;
-    facts = f; asked = true; if (f?.title) call(f.title, f.by); if (t?.lines.length && !lines.length) lines = passages(t.lines);
+    facts = null;
+    asked = false;
+    lines = [];
+    if (!clip || !v) return;
+    const [f, t] = await Promise.all([
+      look(clipUrl({ ...clip, id: v, list: undefined })),
+      clip.on === "youtube" ? api.get<Said | null>("/web/lines/" + v).catch(() => null) : null,
+    ]);
+    if (item !== v) return;
+    facts = f;
+    asked = true;
+    if (f?.title) call(f.title, f.by);
+    if (t?.lines.length && !lines.length) lines = passages(t.lines);
   }
   // Nobody but YouTube's own player is given the captions. So it is asked to load them, the helper reads them along
   // (see helper/site.js), and they are taken off the picture again unless the reader had them on.
-  let tried = "", tracks: Subtitles[] = [], worn = false, asking = false;
-  async function captions() { const v = item; if (tried === v || !helper.ready || clip?.on !== "youtube") return; tried = v; await new Promise((r) => setTimeout(r, 600)); if (item !== v || lines.length || worn) return; asking = true; player!.captions!("load"); choose(); }
-  function choose() { if (!asking || !tracks.length) return; const en = tracks.filter((t) => t.languageCode.startsWith("en")); player!.captions!(en.find((t) => t.kind !== "asr") ?? en[0] ?? tracks.find((t) => t.kind === "asr") ?? tracks[0]); }
-  onMount(() => on("captions", (m: Extract<FromHelper, { on: "captions" }>) => { if (m.video !== item) return; if (!lines.length) { lines = passages(m.lines); void api.put("/web/lines/" + item, { lang: m.lang, lines: m.lines }).catch(() => {}); } if (asking) player?.captions?.(null); asking = false; }));
-  onMount(() => { const off = add(reel); void learn(item); if (clip?.list) void look(clipUrl({ on: "youtube", id: "", list: clip.list })).then((l) => { list = l; if (l && !item) call(l.title, l.by); }); return off; });
+  let tried = "";
+  let tracks: Subtitles[] = [];
+  let worn = false;
+  let asking = false;
+  async function captions() {
+    const v = item;
+    if (tried === v || !helper.ready || clip?.on !== "youtube") return;
+    tried = v;
+    await new Promise((r) => setTimeout(r, 600));
+    if (item !== v || lines.length || worn) return;
+    asking = true;
+    player!.captions!("load");
+    choose();
+  }
+  function choose() {
+    if (!asking || !tracks.length) return;
+    const en = tracks.filter((t) => t.languageCode.startsWith("en"));
+    player!.captions!(en.find((t) => t.kind !== "asr") ?? en[0] ?? tracks.find((t) => t.kind === "asr") ?? tracks[0]);
+  }
+  onMount(() =>
+    on("captions", (m: Extract<FromHelper, { on: "captions" }>) => {
+      if (m.video !== item) return;
+      if (!lines.length) {
+        lines = passages(m.lines);
+        void api.put("/web/lines/" + item, { lang: m.lang, lines: m.lines }).catch(() => {});
+      }
+      if (asking) player?.captions?.(null);
+      asking = false;
+    }),
+  );
+  onMount(() => {
+    const off = add(reel);
+    void learn(item);
+    if (clip?.list)
+      void look(clipUrl({ on: "youtube", id: "", list: clip.list })).then((l) => {
+        list = l;
+        if (l && !item) call(l.title, l.by);
+      });
+    return off;
+  });
 
   /* ── Beside it ── */
-  const parts = $derived([...(lines.length ? [["said", "Transcript"]] : []), ...(chapters.length ? [["chapters", "Chapters"]] : []), ...(queue.length ? [["list", "Playlist"]] : [])] as [string, string][]);
+  const parts = $derived([
+    ...(lines.length ? [["said", "Transcript"]] : []),
+    ...(chapters.length ? [["chapters", "Chapters"]] : []),
+    ...(queue.length ? [["list", "Playlist"]] : []),
+  ] as [string, string][]);
   // Nothing is left to do here but go elsewhere. While it may still play, or something else in the list does, the rest stays.
   const alone = $derived(!!trouble && !(trouble.retry ? parts.length : queue.length));
   // The one the reader looked at last, or else the playlist they came for, or else the words.
-  const has = (p: string) => parts.some(([x]) => x === p), part = $derived(has(prefs.videoPart) ? prefs.videoPart : clip?.list && has("list") ? "list" : parts[0]?.[0]);
-  const page = () => { const s = { ...$state.snapshot(source), id: crypto.randomUUID().slice(0, 8), kind: "site" as const, url: here(reel.at), at: {} }; desk.set({ sources: desk.sources.map((x) => (x.id === id ? s : x)), active: s.id }); }, tab = () => { player?.pause(); window.open(here(reel.at), "_blank", "noopener"); };
-  const speeds = (): Item[] => [0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => ({ label: r === 1 ? "Normal" : r + "×", checked: r === rate, run: () => speed(r) }));
-  const more = (): Item[] => [{ label: "Copy address at this moment", icon: Copy, note: clock(reel.at), run: () => navigator.clipboard.writeText(here(reel.at)).then(() => toast("Copied the address"), fail) }, "line", ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []), { label: "Open in a browser tab", icon: ExternalLink, run: tab }];
+  const has = (p: string) => parts.some(([x]) => x === p);
+  const part = $derived(has(prefs.videoPart) ? prefs.videoPart : clip?.list && has("list") ? "list" : parts[0]?.[0]);
+  const page = () => {
+    const s = {
+      ...$state.snapshot(source),
+      id: crypto.randomUUID().slice(0, 8),
+      kind: "site" as const,
+      url: here(reel.at),
+      at: {},
+    };
+    desk.set({ sources: desk.sources.map((x) => (x.id === id ? s : x)), active: s.id });
+  };
+  const tab = () => {
+    player?.pause();
+    window.open(here(reel.at), "_blank", "noopener");
+  };
+  const speeds = (): Item[] =>
+    [0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => ({
+      label: r === 1 ? "Normal" : r + "×",
+      checked: r === rate,
+      run: () => speed(r),
+    }));
+  const more = (): Item[] => [
+    {
+      label: "Copy address at this moment",
+      icon: Copy,
+      note: clock(reel.at),
+      run: () => navigator.clipboard.writeText(here(reel.at)).then(() => toast("Copied the address"), fail),
+    },
+    "line",
+    ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []),
+    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+  ];
   // The player takes the keyboard when it is clicked, and with it every shortcut. It gets the click; the keys come back.
-  const back = () => setTimeout(() => { if (frame && document.activeElement === frame) root.focus({ preventScroll: true }); });
-  const keys = (el: HTMLElement) => listen(el, "keydown", (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return; const t = e.target as HTMLElement; if (e.key === "Escape") { if (t.closest("input") && q) q = ""; else ide.editor?.focus(); return; } if (t.closest("input, button, [role=slider]")) return;
-    const f = { " ": () => toggle(reel), k: () => toggle(reel), ArrowLeft: () => seek(reel.at - 5), ArrowRight: () => seek(reel.at + 5) }[e.key]; if (f && !trouble) { e.preventDefault(); f(); }
-  });
+  const back = () =>
+    setTimeout(() => {
+      if (frame && document.activeElement === frame) root.focus({ preventScroll: true });
+    });
+  const keys = (el: HTMLElement) =>
+    listen(el, "keydown", (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target as HTMLElement;
+      if (e.key === "Escape") {
+        if (t.closest("input") && q) q = "";
+        else ide.editor?.focus();
+        return;
+      }
+      if (t.closest("input, button, [role=slider]")) return;
+      const f = {
+        " ": () => toggle(reel),
+        k: () => toggle(reel),
+        ArrowLeft: () => seek(reel.at - 5),
+        ArrowRight: () => seek(reel.at + 5),
+      }[e.key];
+      if (f && !trouble) {
+        e.preventDefault();
+        f();
+      }
+    });
 </script>
+
 <svelte:window onblur={back} />
 
-{#snippet notice(name?: string)}{#if trouble}<Notice {name} title={trouble.title} text={trouble.text}>{#if trouble.retry}<Button onclick={retry}>Try again</Button>{/if}{#if clip && clip.on !== "file" && helper.ready && !trouble.retry}<Button icon={Globe} onclick={page}>Open as a page</Button>{/if}<Button look={trouble.retry || helper.ready ? "quiet" : "line"} icon={ExternalLink} onclick={() => (clip ? tab() : window.open(source.url, "_blank", "noopener"))}>Open in a browser tab</Button></Notice>{/if}{/snippet}
+{#snippet notice(name?: string)}{#if trouble}<Notice {name} title={trouble.title} text={trouble.text}>
+      {#if trouble.retry}<Button onclick={retry}>
+          Try again
+        </Button>{/if}{#if clip && clip.on !== "file" && helper.ready && !trouble.retry}<Button
+          icon={Globe}
+          onclick={page}
+        >
+          Open as a page
+        </Button>{/if}<Button
+        look={trouble.retry || helper.ready ? "quiet" : "line"}
+        icon={ExternalLink}
+        onclick={() => (clip ? tab() : window.open(source.url, "_blank", "noopener"))}
+      >
+        Open in a browser tab
+      </Button>
+    </Notice>{/if}{/snippet}
 
 <div bind:this={root} class={["video", { split: parts.length > 0 }]} tabindex="-1" {@attach keys}>
   {#if alone}{@render notice(clip ? (source.by ?? names[clip.on]) : undefined)}{:else}
-  <div class="watch">
-    <div class="stage" style:--shape={shape}>
-      {#key again}{#if clip?.on === "file"}<!-- svelte-ignore a11y_media_has_caption --><video bind:this={movie} src={clip.id + (begin ? "#t=" + begin : "")} preload="metadata" playsinline controls></video>
-        {:else if clip}<iframe bind:this={frame} src={frameUrl(clip, begin)} title={source.title} allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>{/if}{/key}
-      {@render notice()}
-    </div>
-    {#if !live}<Track at={reel.at} length={reel.length || facts?.seconds || 0} {chapters} onseek={seek} />{/if}
-    <div class="row">
-      <Button look="path" size="s" icon={reel.playing ? Pause : Play} label={reel.playing ? "Pause" : "Play"} keys="Alt+K" onclick={() => toggle(reel)} />
-      {#if live}<span class="label">Live</span>{:else}<Button look="quiet" size="s" icon={Rewind} label="Back 5 seconds" keys="Alt+J" onclick={() => seek(reel.at - 5)} /><Button look="quiet" size="s" icon={FastForward} label="Forward 5 seconds" keys="Alt+L" onclick={() => seek(reel.at + 5)} />
-        <span class="time num"><b>{clock(reel.at)}</b><span class="of">/ {clock(reel.length || facts?.seconds || 0)}</span></span>{/if}
-      <span class="where cut">{reel.held ? "Waits while you type" : (chapter?.title ?? "")}</span>
-      <Menu items={speeds} align="end" width={132}>{#snippet button({ toggle: open })}<Button look="quiet" size="s" label="Speed" onclick={open}>{rate}×</Button>{/snippet}</Menu>
-      <Button look="quiet" size="s" icon={StickyNote} label="Note this moment" keys="Alt+S" onclick={note} />
-      <Menu items={more} align="end" width={264}>{#snippet button({ toggle: open })}<Button look="quiet" size="s" icon={Ellipsis} label="More" onclick={open} />{/snippet}</Menu>
-    </div>
-    <div class="name"><h2>{source.title}</h2>{#if source.by}<p>{source.by}</p>{/if}</div>
-  </div>
-  {#if parts.length}
-    <section class="beside">
-      <div class="heads"><div role="tablist" aria-label="About this video">{#each parts as [p, label]}<button role="tab" aria-selected={part === p} onclick={() => setPref("videoPart", p)}>{label}{#if p === "list"}<span class="num">{queue.length}</span>{/if}</button>{/each}</div>
-        {#if part === "said"}<label class="find"><Search size={13} strokeWidth={1.75} /><input bind:value={q} placeholder="Search" aria-label="Search the transcript" spellcheck="false" /></label>{/if}</div>
-      <div class="part">
-        {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={(t) => { seek(t); root.focus({ preventScroll: true }); }} />
-        {:else if part === "chapters"}<ol class="stops">{#each chapters as c, n (c.at)}<li><button class={{ on: c === chapter, past: c.at <= reel.at, end: n === chapters.length - 1 }} onclick={() => seek(c.at)}><i></i><span>{c.title}</span><span class="num">{clock(c.at)}</span></button></li>{/each}</ol>
-        {:else}<ol class="queue">{#each queue as v, n (n)}<li><button class={{ on: v.id === item }} aria-current={v.id === item || undefined} onclick={() => player?.pick?.(n)}><span class="num">{n + 1}</span><span>{v.title}</span>{#if v.seconds}<span class="num">{clock(v.seconds)}</span>{/if}</button></li>{/each}</ol>{/if}
+    <div class="watch">
+      <div class="stage" style:--shape={shape}>
+        {#key again}{#if clip?.on === "file"}<!-- svelte-ignore a11y_media_has_caption --><video
+              bind:this={movie}
+              src={clip.id + (begin ? "#t=" + begin : "")}
+              preload="metadata"
+              playsinline
+              controls
+            ></video>
+          {:else if clip}<iframe
+              bind:this={frame}
+              src={frameUrl(clip, begin)}
+              title={source.title}
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              referrerpolicy="strict-origin-when-cross-origin"
+            ></iframe>{/if}{/key}
+        {@render notice()}
       </div>
-    </section>
-  {/if}{/if}
+      {#if !live}<Track at={reel.at} length={reel.length || facts?.seconds || 0} {chapters} onseek={seek} />{/if}
+      <div class="row">
+        <Button
+          look="path"
+          size="s"
+          icon={reel.playing ? Pause : Play}
+          label={reel.playing ? "Pause" : "Play"}
+          keys="Alt+K"
+          onclick={() => toggle(reel)}
+        />
+        {#if live}<span class="label">Live</span>{:else}<Button
+            look="quiet"
+            size="s"
+            icon={Rewind}
+            label="Back 5 seconds"
+            keys="Alt+J"
+            onclick={() => seek(reel.at - 5)}
+          /><Button
+            look="quiet"
+            size="s"
+            icon={FastForward}
+            label="Forward 5 seconds"
+            keys="Alt+L"
+            onclick={() => seek(reel.at + 5)}
+          />
+          <span class="time num">
+            <b>{clock(reel.at)}</b><span class="of">/ {clock(reel.length || facts?.seconds || 0)}</span>
+          </span>{/if}
+        <span class="where cut">{reel.held ? "Waits while you type" : (chapter?.title ?? "")}</span>
+        <Menu items={speeds} align="end" width={132}>
+          {#snippet button({ toggle: open })}<Button look="quiet" size="s" label="Speed" onclick={open}>
+              {rate}×
+            </Button>{/snippet}
+        </Menu>
+        <Button look="quiet" size="s" icon={StickyNote} label="Note this moment" keys="Alt+S" onclick={note} />
+        <Menu items={more} align="end" width={264}>
+          {#snippet button({ toggle: open })}<Button
+              look="quiet"
+              size="s"
+              icon={Ellipsis}
+              label="More"
+              onclick={open}
+            />{/snippet}
+        </Menu>
+      </div>
+      <div class="name">
+        <h2>{source.title}</h2>
+        {#if source.by}<p>{source.by}</p>{/if}
+      </div>
+    </div>
+    {#if parts.length}
+      <section class="beside">
+        <div class="heads">
+          <div role="tablist" aria-label="About this video">
+            {#each parts as [p, label]}<button
+                role="tab"
+                aria-selected={part === p}
+                onclick={() => setPref("videoPart", p)}
+              >
+                {label}{#if p === "list"}<span class="num">{queue.length}</span>{/if}
+              </button>{/each}
+          </div>
+          {#if part === "said"}<label class="find">
+              <Search size={13} strokeWidth={1.75} /><input
+                bind:value={q}
+                placeholder="Search"
+                aria-label="Search the transcript"
+                spellcheck="false"
+              />
+            </label>{/if}
+        </div>
+        <div class="part">
+          {#if part === "said"}<Transcript
+              {lines}
+              at={reel.at}
+              {q}
+              onseek={(t) => {
+                seek(t);
+                root.focus({ preventScroll: true });
+              }}
+            />
+          {:else if part === "chapters"}<ol class="stops">
+              {#each chapters as c, n (c.at)}<li>
+                  <button
+                    class={{ on: c === chapter, past: c.at <= reel.at, end: n === chapters.length - 1 }}
+                    onclick={() => seek(c.at)}
+                  >
+                    <i></i><span>{c.title}</span><span class="num">{clock(c.at)}</span>
+                  </button>
+                </li>{/each}
+            </ol>
+          {:else}<ol class="queue">
+              {#each queue as v, n (n)}<li>
+                  <button
+                    class={{ on: v.id === item }}
+                    aria-current={v.id === item || undefined}
+                    onclick={() => player?.pick?.(n)}
+                  >
+                    <span class="num">{n + 1}</span><span>{v.title}</span>{#if v.seconds}<span class="num">
+                        {clock(v.seconds)}
+                      </span>{/if}
+                  </button>
+                </li>{/each}
+            </ol>{/if}
+        </div>
+      </section>
+    {/if}{/if}
 </div>
 
 <style>
-  .video { position: relative; container: video / size; display: flex; flex-direction: column; height: 100%; outline: none; overflow: auto; } .watch { flex: none; } .video:not(.split) .watch { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .video {
+    position: relative;
+    container: video / size;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    outline: none;
+    overflow: auto;
+  }
+  .watch {
+    flex: none;
+  }
+  .video:not(.split) .watch {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
   /* The picture is as wide as the pane, and gives way when there would be no room left to read under it. */
-  .stage { position: relative; flex: 0 1 auto; width: 100%; min-height: 200px; aspect-ratio: var(--shape); background: #000; } .split .stage { max-height: max(200px, 45cqh, 100cqh - 320px); } .stage:has(:global(.notice)) { min-height: 230px; } iframe, video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .row { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 9px 0 12px; } .time { display: flex; gap: 1ch; margin: 0 4px 0 8px; font-size: 12px; white-space: nowrap; color: var(--ink-4); } .time b { font-weight: 500; color: var(--ink); } .where { flex: 1; padding: 0 6px; color: var(--ink-3); font-size: 12.5px; } .row > .label { margin-left: 10px; }
-  .name { padding: 10px 16px 14px; } h2 { font: 600 16px/1.35 var(--sans); overflow-wrap: anywhere; } .name p { margin-top: 2px; color: var(--ink-3); }
-  .beside { position: relative; display: flex; flex-direction: column; flex: 1 0 180px; height: 0; min-width: 0; border-top: 1px solid var(--line); } .heads { display: flex; align-items: center; justify-content: space-between; flex: none; height: var(--h-tool); padding: 0 8px 0 6px; border-bottom: 1px solid var(--line); } [role="tablist"] { display: flex; height: 100%; } [role="tab"] { position: relative; display: flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--ink-3); font: var(--t-control); } [role="tab"]:hover { color: var(--ink); } [aria-selected="true"] { color: var(--ink); } [aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--path); }
-  .find { display: flex; align-items: center; gap: 6px; min-width: 0; width: 150px; height: 24px; padding: 0 8px; border-radius: var(--r-2); color: var(--ink-4); } .find:hover { background: var(--hover); } .find:focus-within { background: var(--bg); box-shadow: 0 0 0 1px var(--line-3); } input { flex: 1; min-width: 0; border: 0; background: none; outline: none; color: var(--ink); font: 400 12.5px/1 var(--sans); } input::placeholder { color: var(--ink-4); }
-  .part { position: relative; flex: 1; min-height: 0; } ol { height: 100%; overflow: auto; padding: 6px 0 24px; overscroll-behavior: contain; } li button { position: relative; display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 7px 16px; color: var(--ink-2); line-height: 1.45; } li button:hover { background: var(--hover); color: var(--ink); } li button > span:not(.num) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .on { color: var(--ink); font-weight: 550; }
+  .stage {
+    position: relative;
+    flex: 0 1 auto;
+    width: 100%;
+    min-height: 200px;
+    aspect-ratio: var(--shape);
+    background: #000;
+  }
+  .split .stage {
+    max-height: max(200px, 45cqh, 100cqh - 320px);
+  }
+  .stage:has(:global(.notice)) {
+    min-height: 230px;
+  }
+  iframe,
+  video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    padding: 0 9px 0 12px;
+  }
+  .time {
+    display: flex;
+    gap: 1ch;
+    margin: 0 4px 0 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--ink-4);
+  }
+  .time b {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .where {
+    flex: 1;
+    padding: 0 6px;
+    color: var(--ink-3);
+    font-size: 12.5px;
+  }
+  .row > .label {
+    margin-left: 10px;
+  }
+  .name {
+    padding: 10px 16px 14px;
+  }
+  h2 {
+    font: 600 16px/1.35 var(--sans);
+    overflow-wrap: anywhere;
+  }
+  .name p {
+    margin-top: 2px;
+    color: var(--ink-3);
+  }
+  .beside {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 180px;
+    height: 0;
+    min-width: 0;
+    border-top: 1px solid var(--line);
+  }
+  .heads {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: none;
+    height: var(--h-tool);
+    padding: 0 8px 0 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  [role="tablist"] {
+    display: flex;
+    height: 100%;
+  }
+  [role="tab"] {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    color: var(--ink-3);
+    font: var(--t-control);
+  }
+  [role="tab"]:hover {
+    color: var(--ink);
+  }
+  [aria-selected="true"] {
+    color: var(--ink);
+  }
+  [aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 2px;
+    background: var(--path);
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    width: 150px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: var(--r-2);
+    color: var(--ink-4);
+  }
+  .find:hover {
+    background: var(--hover);
+  }
+  .find:focus-within {
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line-3);
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    outline: none;
+    color: var(--ink);
+    font: 400 12.5px/1 var(--sans);
+  }
+  input::placeholder {
+    color: var(--ink-4);
+  }
+  .part {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  ol {
+    height: 100%;
+    overflow: auto;
+    padding: 6px 0 24px;
+    overscroll-behavior: contain;
+  }
+  li button {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 16px;
+    color: var(--ink-2);
+    line-height: 1.45;
+  }
+  li button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  li button > span:not(.num) {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .on {
+    color: var(--ink);
+    font-weight: 550;
+  }
   /* The same line as above, standing up. */
-  .stops button { padding-left: 38px; } .stops i { position: absolute; left: 17px; top: 11.5px; z-index: 1; width: 10px; height: 10px; border: 2px solid var(--line-3); border-radius: 50%; background: var(--surface); } .stops button::before { content: ""; position: absolute; left: 20.5px; top: 16px; height: 100%; width: 3px; background: var(--line-2); } .stops .end::before { display: none; } .stops .past i { border-color: var(--path); } .stops .past:not(.on)::before { background: var(--path); } .stops .on i { background: var(--path); }
-  .queue .num:first-child { width: 20px; text-align: right; } .queue .on .num:first-child { color: var(--path); }
+  .stops button {
+    padding-left: 38px;
+  }
+  .stops i {
+    position: absolute;
+    left: 17px;
+    top: 11.5px;
+    z-index: 1;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--line-3);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .stops button::before {
+    content: "";
+    position: absolute;
+    left: 20.5px;
+    top: 16px;
+    height: 100%;
+    width: 3px;
+    background: var(--line-2);
+  }
+  .stops .end::before {
+    display: none;
+  }
+  .stops .past i {
+    border-color: var(--path);
+  }
+  .stops .past:not(.on)::before {
+    background: var(--path);
+  }
+  .stops .on i {
+    background: var(--path);
+  }
+  .queue .num:first-child {
+    width: 20px;
+    text-align: right;
+  }
+  .queue .on .num:first-child {
+    color: var(--path);
+  }
   /* Room for both: the words stand beside the picture. */
-  @container video (width >= 960px) { .split .watch { position: absolute; inset: 0 380px 0 0; display: flex; flex-direction: column; overflow: auto; } .split .stage { max-height: none; } .beside { position: absolute; inset: 0 0 0 auto; width: 380px; height: auto; border-top: 0; border-left: 1px solid var(--line); } }
+  @container video (width >= 960px) {
+    .split .watch {
+      position: absolute;
+      inset: 0 380px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+    .split .stage {
+      max-height: none;
+    }
+    .beside {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 380px;
+      height: auto;
+      border-top: 0;
+      border-left: 1px solid var(--line);
+    }
+  }
 
-  @container video (width < 440px) { .where { visibility: hidden; padding: 0; } .of { display: none; } .find { width: 110px; } .name { padding: 8px 14px 12px; } }
+  @container video (width < 440px) {
+    .where {
+      visibility: hidden;
+      padding: 0;
+    }
+    .of {
+      display: none;
+    }
+    .find {
+      width: 110px;
+    }
+    .name {
+      padding: 8px 14px 12px;
+    }
+  }
 </style>

@@ -10,30 +10,247 @@
   import { search } from "../map/search";
   import Station from "../topic/Station.svelte";
   import { inside, match } from "./words";
-  let { list, big = false, onenter, ondown }: { list: WorkspaceCard[]; big?: boolean; /** Enter in the empty box. */ onenter?: () => void; /** Down in the empty box. */ ondown?: () => void } = $props();
-  type Row = { id: string; title: string; note: string; path?: string; sign?: string; station?: string; icon?: typeof Plus; run: () => unknown };
-  let q = $state(""), at = $state(0), open = $state(false), busy = $state(false), link = $state.raw<{ q: string; s: Omit<Source, "id"> } | null>(null), box: HTMLInputElement; const id = $props.id(), text = $derived(q.trim());
-  $effect(() => { const t = text; if (t) void identify(t).then((s) => { if (t === text) link = s && { q: t, s }; }, () => {}); });
+  let {
+    list,
+    big = false,
+    onenter,
+    ondown,
+  }: {
+    list: WorkspaceCard[];
+    big?: boolean;
+    /** Enter in the empty box. */ onenter?: () => void;
+    /** Down in the empty box. */ ondown?: () => void;
+  } = $props();
+  type Row = {
+    id: string;
+    title: string;
+    note: string;
+    path?: string;
+    sign?: string;
+    station?: string;
+    icon?: typeof Plus;
+    run: () => unknown;
+  };
+  let q = $state("");
+  let at = $state(0);
+  let open = $state(false);
+  let busy = $state(false);
+  let link = $state.raw<{ q: string; s: Omit<Source, "id"> } | null>(null);
+  let box: HTMLInputElement;
+  const id = $props.id();
+  const text = $derived(q.trim());
+  $effect(() => {
+    const t = text;
+    if (t)
+      void identify(t).then(
+        (s) => {
+          if (t === text) link = s && { q: t, s };
+        },
+        () => {},
+      );
+  });
   const begin = async () => go("/w/" + (await api.post("/workspaces", { name: text })).id);
   const rows = $derived.by((): Row[] => {
-    if (!text) return []; if (link?.q === text) return [{ id: "link", title: link.s.title, note: "Open in a new workspace", icon: ArrowUpRight, run: () => openLink(text) }];
-    const { named, other } = match(list, text), card = (w: WorkspaceCard): Row => ({ id: w.id, title: w.name, note: inside(w)[0] ?? "", path: w.path || "none", sign: roadmap.path(w.path)?.code, run: () => go("/w/" + w.id) });
-    const stations = roadmap.atlas ? search(roadmap.atlas, text, 4).map((m): Row => ({ id: "at:" + m.id, title: m.title, note: m.line ? "Line" : (roadmap.path(m.path)?.name ?? ""), path: m.path, ...(m.line ? { sign: roadmap.path(m.id)?.code } : { station: m.id }), run: () => go(m.line ? "/map/" + m.id : "/topic/" + m.id) })) : [];
-    return [...named.slice(0, 4).map(card), { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin }, ...other.slice(0, 4).map(card), ...stations];
+    if (!text) return [];
+    if (link?.q === text)
+      return [
+        {
+          id: "link",
+          title: link.s.title,
+          note: "Open in a new workspace",
+          icon: ArrowUpRight,
+          run: () => openLink(text),
+        },
+      ];
+    const { named, other } = match(list, text);
+    const card = (w: WorkspaceCard): Row => ({
+      id: w.id,
+      title: w.name,
+      note: inside(w)[0] ?? "",
+      path: w.path || "none",
+      sign: roadmap.path(w.path)?.code,
+      run: () => go("/w/" + w.id),
+    });
+    const stations = roadmap.atlas
+      ? search(roadmap.atlas, text, 4).map((m): Row => ({
+          id: "at:" + m.id,
+          title: m.title,
+          note: m.line ? "Line" : (roadmap.path(m.path)?.name ?? ""),
+          path: m.path,
+          ...(m.line ? { sign: roadmap.path(m.id)?.code } : { station: m.id }),
+          run: () => go(m.line ? "/map/" + m.id : "/topic/" + m.id),
+        }))
+      : [];
+    return [
+      ...named.slice(0, 4).map(card),
+      { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin },
+      ...other.slice(0, 4).map(card),
+      ...stations,
+    ];
   });
   export const focus = () => box.focus();
-  async function pick(r?: Row) { if (!r || busy) return; busy = true; try { await r.run(); } catch (e) { fail(e); } finally { busy = false; } }
+  async function pick(r?: Row) {
+    if (!r || busy) return;
+    busy = true;
+    try {
+      await r.run();
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy = false;
+    }
+  }
   function key(e: KeyboardEvent) {
-    if (e.isComposing) return; const n = rows.length || 1;
-    if (e.key === "Enter") { if (text) void pick(rows[at]); else onenter?.(); } else if (e.key === "ArrowDown") { if (text) { at = (at + 1) % n; open = true; } else ondown?.(); } else if (e.key === "ArrowUp" && text) at = (at - 1 + n) % n; else if (e.key === "Escape" && q) q = ""; else return; e.preventDefault(); e.stopPropagation();
+    if (e.isComposing) return;
+    const n = rows.length || 1;
+    if (e.key === "Enter") {
+      if (text) void pick(rows[at]);
+      else onenter?.();
+    } else if (e.key === "ArrowDown") {
+      if (text) {
+        at = (at + 1) % n;
+        open = true;
+      } else ondown?.();
+    } else if (e.key === "ArrowUp" && text) at = (at - 1 + n) % n;
+    else if (e.key === "Escape" && q) q = "";
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
   }
 </script>
+
 <div class={["start", { big }]}>
-  <label><Search size={big ? 18 : 16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input bind:this={box} bind:value={q} autofocus maxlength="4000" oninput={() => { at = 0; open = true; }} onfocus={() => (open = true)} onblur={() => (open = false)} onkeydown={key} placeholder="Paste a link, or name something new" aria-label="Paste a link, or name something new" spellcheck="false" autocomplete="off" role="combobox" aria-expanded={open && rows.length > 0} aria-controls="{id}-list" aria-activedescendant={rows.length ? `${id}-${at}` : undefined} /></label>
-  {#if open && rows.length}<ul id="{id}-list" class="sheet" role="listbox">{#each rows as r, i (r.id)}<li id="{id}-{i}" role="option" aria-selected={i === at} data-path={r.path} onpointermove={() => (at = i)} onpointerdown={(e) => { e.preventDefault(); if (e.button === 0) void pick(r); }}><span class="ic">{#if r.station}<Station state={standingOf(r.station).state} ground="var(--raised)" />{:else if r.sign}<span class="sign small">{r.sign}</span>{:else if r.icon}<r.icon size={15} strokeWidth={1.75} />{:else}<i></i>{/if}</span><span class="cut">{r.title}</span><small class="cut">{r.note}</small></li>{/each}</ul>{/if}
+  <label>
+    <Search size={big ? 18 : 16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
+      bind:this={box}
+      bind:value={q}
+      autofocus
+      maxlength="4000"
+      oninput={() => {
+        at = 0;
+        open = true;
+      }}
+      onfocus={() => (open = true)}
+      onblur={() => (open = false)}
+      onkeydown={key}
+      placeholder="Paste a link, or name something new"
+      aria-label="Paste a link, or name something new"
+      spellcheck="false"
+      autocomplete="off"
+      role="combobox"
+      aria-expanded={open && rows.length > 0}
+      aria-controls="{id}-list"
+      aria-activedescendant={rows.length ? `${id}-${at}` : undefined}
+    />
+  </label>
+  {#if open && rows.length}<ul id="{id}-list" class="sheet" role="listbox">
+      {#each rows as r, i (r.id)}<li
+          id="{id}-{i}"
+          role="option"
+          aria-selected={i === at}
+          data-path={r.path}
+          onpointermove={() => (at = i)}
+          onpointerdown={(e) => {
+            e.preventDefault();
+            if (e.button === 0) void pick(r);
+          }}
+        >
+          <span class="ic">
+            {#if r.station}<Station state={standingOf(r.station).state} ground="var(--raised)" />{:else if r.sign}<span
+                class="sign small"
+              >
+                {r.sign}
+              </span>{:else if r.icon}<r.icon size={15} strokeWidth={1.75} />{:else}<i></i>{/if}
+          </span><span class="cut">{r.title}</span><small class="cut">{r.note}</small>
+        </li>{/each}
+    </ul>{/if}
 </div>
+
 <style>
-  .start { position: relative; } label { display: flex; align-items: center; gap: 11px; height: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--r-4); background: var(--surface); color: var(--ink-4); transition: border-color var(--fast); } label:hover { border-color: var(--line-3); } label:focus-within { border-color: var(--path-mid); } input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; color: var(--ink); font: 400 14px/1 var(--sans); } input::placeholder { color: var(--ink-4); }
-  .big label { height: 56px; padding: 0 18px; gap: 13px; } .big input { font-size: 16px; }
-  ul { position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 6px); padding: 5px; } li { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--r-2); color: var(--ink-2); font-size: 13.5px; } li[aria-selected="true"] { background: var(--press); color: var(--ink); } .ic { display: grid; place-items: center; flex: none; width: 16px; color: var(--ink-4); } .ic i { width: 7px; height: 7px; border-radius: 2px; background: var(--line-3); } li > .cut:nth-child(2) { flex: 0 1 auto; } small { flex: 1 1 60px; font-size: 12.5px; color: var(--ink-4); text-align: right; }
+  .start {
+    position: relative;
+  }
+  label {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-4);
+    background: var(--surface);
+    color: var(--ink-4);
+    transition: border-color var(--fast);
+  }
+  label:hover {
+    border-color: var(--line-3);
+  }
+  label:focus-within {
+    border-color: var(--path-mid);
+  }
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: none;
+    outline: none;
+    color: var(--ink);
+    font: 400 14px/1 var(--sans);
+  }
+  input::placeholder {
+    color: var(--ink-4);
+  }
+  .big label {
+    height: 56px;
+    padding: 0 18px;
+    gap: 13px;
+  }
+  .big input {
+    font-size: 16px;
+  }
+  ul {
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    right: 0;
+    top: calc(100% + 6px);
+    padding: 5px;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font-size: 13.5px;
+  }
+  li[aria-selected="true"] {
+    background: var(--press);
+    color: var(--ink);
+  }
+  .ic {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 16px;
+    color: var(--ink-4);
+  }
+  .ic i {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--line-3);
+  }
+  li > .cut:nth-child(2) {
+    flex: 0 1 auto;
+  }
+  small {
+    flex: 1 1 60px;
+    font-size: 12.5px;
+    color: var(--ink-4);
+    text-align: right;
+  }
 </style>

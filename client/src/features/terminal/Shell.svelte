@@ -10,30 +10,151 @@
   import { Screen } from "./screen";
   import { terminals } from "./terminals.svelte";
   let { id, name, active }: { id: string; name: string; active: boolean } = $props();
-  let host: HTMLElement, screen = $state.raw<Screen>(), away = $state(false), cwd = "", over = $state(false);
+  let host: HTMLElement;
+  let screen = $state.raw<Screen>();
+  let away = $state(false);
+  let cwd = "";
+  let over = $state(false);
   onMount(() => {
-    const workspace = desk.ws!.id; let ws: WebSocket | null = null, tries = 0, timer = 0, look_ = 0, gone = false; const waiting: string[] = [];
-    const send = (m: object) => { const s = JSON.stringify(m); if (ws?.readyState === 1) ws.send(s); else if ("in" in m && waiting.length < 400) waiting.push(s); };
+    const workspace = desk.ws!.id;
+    let ws: WebSocket | null = null;
+    let tries = 0;
+    let timer = 0;
+    let look_ = 0;
+    let gone = false;
+    const waiting: string[] = [];
+    const send = (m: object) => {
+      const s = JSON.stringify(m);
+      if (ws?.readyState === 1) ws.send(s);
+      else if ("in" in m && waiting.length < 400) waiting.push(s);
+    };
     // Paths in the output are relative to where the shell stands, so that is asked again whenever it has said something.
-    const where = () => { clearTimeout(look_); look_ = window.setTimeout(() => void api.get<{ cwd: string }>(`/terminals/${workspace}/${id}`).then((r) => (cwd = r.cwd), () => {}), 400); };
-    const t = new Screen(host, { label: `Terminal ${name}`, onInput: (text) => send({ in: text }), onSize: (cols, rows) => send({ size: [cols, rows] }), onDrawn: (n) => send({ drawn: n }), find: (p) => fileAt(p, cwd), open: (at) => void ide.open(at.path, at), onSearch: () => (terminals.finding = true) }); screen = t; terminals.screens.set(id, t);
+    const where = () => {
+      clearTimeout(look_);
+      look_ = window.setTimeout(
+        () =>
+          void api.get<{ cwd: string }>(`/terminals/${workspace}/${id}`).then(
+            (r) => (cwd = r.cwd),
+            () => {},
+          ),
+        400,
+      );
+    };
+    const t = new Screen(host, {
+      label: `Terminal ${name}`,
+      onInput: (text) => send({ in: text }),
+      onSize: (cols, rows) => send({ size: [cols, rows] }),
+      onDrawn: (n) => send({ drawn: n }),
+      find: (p) => fileAt(p, cwd),
+      open: (at) => void ide.open(at.path, at),
+      onSearch: () => (terminals.finding = true),
+    });
+    screen = t;
+    terminals.screens.set(id, t);
     const connect = () => {
-      const w = (ws = socket(`/ws/terminal/${workspace}/${id}`)); w.binaryType = "arraybuffer";
-      w.onopen = () => { tries = 0; away = false; t.announce(); for (const s of waiting.splice(0)) w.send(s); const first = terminals.typed(id); if (first) setTimeout(() => send({ in: first }), 250); };
-      w.onmessage = (e) => { if (typeof e.data === "string" && e.data.startsWith('{"ended"')) { gone = true; return; } t.receive(e.data); where(); };
-      w.onclose = () => { if (gone || ws !== w) return; if (tries) away = true; timer = window.setTimeout(connect, Math.min(6000, 250 * 1.7 ** tries++)); };
-    }; connect(); if (terminals.wanted()) requestAnimationFrame(() => t.focus());
-    return () => { gone = true; clearTimeout(timer); clearTimeout(look_); ws?.close(); terminals.screens.delete(id); t.end(); };
+      const w = (ws = socket(`/ws/terminal/${workspace}/${id}`));
+      w.binaryType = "arraybuffer";
+      w.onopen = () => {
+        tries = 0;
+        away = false;
+        t.announce();
+        for (const s of waiting.splice(0)) w.send(s);
+        const first = terminals.typed(id);
+        if (first) setTimeout(() => send({ in: first }), 250);
+      };
+      w.onmessage = (e) => {
+        if (typeof e.data === "string" && e.data.startsWith('{"ended"')) {
+          gone = true;
+          return;
+        }
+        t.receive(e.data);
+        where();
+      };
+      w.onclose = () => {
+        if (gone || ws !== w) return;
+        if (tries) away = true;
+        timer = window.setTimeout(connect, Math.min(6000, 250 * 1.7 ** tries++));
+      };
+    };
+    connect();
+    if (terminals.wanted()) requestAnimationFrame(() => t.focus());
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      clearTimeout(look_);
+      ws?.close();
+      terminals.screens.delete(id);
+      t.end();
+    };
   });
-  $effect(() => screen?.front(active)); $effect(() => { look.dark; prefs.terminalSize; prefs.fontSize; desk.ws?.path; screen?.look(); });
+  $effect(() => screen?.front(active));
+  $effect(() => {
+    look.dark;
+    prefs.terminalSize;
+    prefs.fontSize;
+    desk.ws?.path;
+    screen?.look();
+  });
   const quote = (p: string) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replaceAll("'", `'\\''`)}'`);
-  function drop(e: DragEvent) { over = false; const p = e.dataTransfer?.getData("ocsr/path") || e.dataTransfer?.getData("text/plain"); if (!p) return; e.preventDefault(); screen?.term.paste(quote(cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : cwd ? "../".repeat(cwd.split("/").length) + p : p) + " "); screen?.focus(); }
+  function drop(e: DragEvent) {
+    over = false;
+    const p = e.dataTransfer?.getData("ocsr/path") || e.dataTransfer?.getData("text/plain");
+    if (!p) return;
+    e.preventDefault();
+    screen?.term.paste(
+      quote(
+        cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : cwd ? "../".repeat(cwd.split("/").length) + p : p,
+      ) + " ",
+    );
+    screen?.focus();
+  }
 </script>
-<div class={["shell", { over }]} hidden={!active} role="group" aria-label={name} ondragover={(e) => { if (e.dataTransfer?.types.some((t) => t === "ocsr/path" || t === "text/plain")) { e.preventDefault(); over = true; } }} ondragleave={() => (over = false)} ondrop={drop}>
+
+<div
+  class={["shell", { over }]}
+  hidden={!active}
+  role="group"
+  aria-label={name}
+  ondragover={(e) => {
+    if (e.dataTransfer?.types.some((t) => t === "ocsr/path" || t === "text/plain")) {
+      e.preventDefault();
+      over = true;
+    }
+  }}
+  ondragleave={() => (over = false)}
+  ondrop={drop}
+>
   {#if away}<p class="away">Connecting again. The shell goes on.</p>{/if}
-  {#if terminals.finding && active && screen}<Find {screen} onclose={() => { terminals.finding = false; screen?.focus(); }} />{/if}
+  {#if terminals.finding && active && screen}<Find
+      {screen}
+      onclose={() => {
+        terminals.finding = false;
+        screen?.focus();
+      }}
+    />{/if}
   <div class="term" bind:this={host}></div>
 </div>
+
 <style>
-  .shell { position: absolute; inset: 0; display: flex; flex-direction: column; } .term { flex: 1; min-height: 0; padding: 8px 0 2px 13px; } .over { box-shadow: inset 0 0 0 1px var(--path-mid); } .away { flex: none; padding: 6px 13px; border-bottom: 1px solid var(--line); color: var(--warn); font-size: 12px; }
+  .shell {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .term {
+    flex: 1;
+    min-height: 0;
+    padding: 8px 0 2px 13px;
+  }
+  .over {
+    box-shadow: inset 0 0 0 1px var(--path-mid);
+  }
+  .away {
+    flex: none;
+    padding: 6px 13px;
+    border-bottom: 1px solid var(--line);
+    color: var(--warn);
+    font-size: 12px;
+  }
 </style>

@@ -13,15 +13,55 @@ const pathOf = (u: M.Uri) => ide.pathOf(u) ?? u.path;
 export function teach(m: typeof M) {
   m.editor.registerEditorOpener({
     async openCodeEditor(_, uri, at) {
-      if (/^https?$/.test(uri.scheme)) return openLink(encodeURI(uri.toString(true))); if (uri.scheme !== "file") return false;
-      const p = at && ("lineNumber" in at ? { line: at.lineNumber, column: at.column } : { line: at.startLineNumber, column: at.startColumn }); await ide.open(pathOf(uri), { ...p }); return true;
+      if (/^https?$/.test(uri.scheme)) return openLink(encodeURI(uri.toString(true)));
+      if (uri.scheme !== "file") return false;
+      const p =
+        at &&
+        ("lineNumber" in at
+          ? { line: at.lineNumber, column: at.column }
+          : { line: at.startLineNumber, column: at.startColumn });
+      await ide.open(pathOf(uri), { ...p });
+      return true;
     },
   });
-  m.editor.registerLinkOpener({ async open(uri) { if (uri.scheme === "file") { await ide.open(pathOf(uri), { line: Number(/\d+/.exec(uri.fragment)?.[0]) || undefined }); return true; } return /^https?$/.test(uri.scheme) && openLink(encodeURI(uri.toString(true))); } });
+  m.editor.registerLinkOpener({
+    async open(uri) {
+      if (uri.scheme === "file") {
+        await ide.open(pathOf(uri), { line: Number(/\d+/.exec(uri.fragment)?.[0]) || undefined });
+        return true;
+      }
+      return /^https?$/.test(uri.scheme) && openLink(encodeURI(uri.toString(true)));
+    },
+  });
 
   // A peek shows files that are not open.
-  const models = StandaloneServices.get(ITextModelService), plain = models.createModelReference.bind(models);
-  models.createModelReference = async (uri: M.Uri) => { if (uri.scheme !== "file") return plain(uri); const b = await ide.hold(pathOf(uri)); try { const r = await plain(uri); return { object: r.object, dispose() { r.dispose(); b.done(); } }; } catch (e) { b.done(); throw e; } };
+  const models = StandaloneServices.get(ITextModelService);
+  const plain = models.createModelReference.bind(models);
+  models.createModelReference = async (uri: M.Uri) => {
+    if (uri.scheme !== "file") return plain(uri);
+    const b = await ide.hold(pathOf(uri));
+    try {
+      const r = await plain(uri);
+      return {
+        object: r.object,
+        dispose() {
+          r.dispose();
+          b.done();
+        },
+      };
+    } catch (e) {
+      b.done();
+      throw e;
+    }
+  };
   // A rename changes files that are not open.
-  StandaloneServices.get(IBulkEditService).apply = async (edits: any) => { try { const n = await apply(edits); return { ariaSummary: n === 1 ? "Changed 1 file" : `Changed ${n} files`, isApplied: n > 0 }; } catch (e) { fail(e); return { ariaSummary: "", isApplied: false }; } };
+  StandaloneServices.get(IBulkEditService).apply = async (edits: any) => {
+    try {
+      const n = await apply(edits);
+      return { ariaSummary: n === 1 ? "Changed 1 file" : `Changed ${n} files`, isApplied: n > 0 };
+    } catch (e) {
+      fail(e);
+      return { ariaSummary: "", isApplied: false };
+    }
+  };
 }

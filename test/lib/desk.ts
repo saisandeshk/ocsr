@@ -7,31 +7,115 @@ import { join, resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 
 export const root = resolve(import.meta.dirname, "../..");
-const free = () => new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); });
+const free = () =>
+  new Promise<number>((done) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const p = (s.address() as any).port;
+      s.close(() => done(p));
+    });
+  });
 
 /** A browser to test with: OCSR_BROWSER, Brave from the build cache, or Playwright's Chromium. */
 export function findBrowser() {
   if (process.env.OCSR_BROWSER) return process.env.OCSR_BROWSER;
-  const own = join(homedir(), ".cache/ocsr-work/brave/brave"); if (existsSync(own)) return own;
-  const pw = join(homedir(), ".cache/ms-playwright"); if (existsSync(pw)) for (const d of readdirSync(pw).sort().reverse()) for (const f of ["chrome-linux64/chrome", "chrome-linux/chrome"]) if (existsSync(join(pw, d, f))) return join(pw, d, f);
-  for (const f of ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/brave-browser"]) if (existsSync(f)) return f;
+  const own = join(homedir(), ".cache/ocsr-work/brave/brave");
+  if (existsSync(own)) return own;
+  const pw = join(homedir(), ".cache/ms-playwright");
+  if (existsSync(pw))
+    for (const d of readdirSync(pw).sort().reverse())
+      for (const f of ["chrome-linux64/chrome", "chrome-linux/chrome"])
+        if (existsSync(join(pw, d, f))) return join(pw, d, f);
+  for (const f of ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/brave-browser"])
+    if (existsSync(f)) return f;
   throw new Error("No browser found. Set OCSR_BROWSER to one.");
 }
 
 export async function startDesk(o: { env?: Record<string, string>; home?: string } = {}) {
-  const port = await free(), home = o.home || mkdtempSync(join(tmpdir(), "ocsr-test-")); let log = "";
-  const p = spawn(process.execPath, [join(root, "server/main.ts")], { env: { ...process.env, OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), ...o.env, OCSR_HOME: home, OCSR_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
-  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log += d)); process.once("exit", () => p.kill());
-  for (let i = 0; ; i++) { if ((await fetch(`http://127.0.0.1:${port}/health`).catch(() => null))?.ok) break; if (i > 150 || p.exitCode !== null) throw new Error("The server did not start:\n" + log); await new Promise((r) => setTimeout(r, 100)); }
-  const key: string = JSON.parse(readFileSync(join(home, "config.json"), "utf8")).key, base = `http://127.0.0.1:${port}`;
-  const api = async (method: string, path: string, body?: unknown) => { const r = await fetch(base + "/api" + path, { method, headers: { Authorization: "Bearer " + key }, body: body === undefined ? undefined : JSON.stringify(body) }), t = await r.text(); return { status: r.status, data: (() => { try { return JSON.parse(t); } catch { return t; } })() as any }; };
-  return { base, key, home, port, pid: p.pid!, api, log: () => log, stop: async () => { p.kill(); await new Promise((r) => (p.exitCode !== null || p.signalCode ? r(0) : p.once("exit", r))); if (!o.home) rmSync(home, { recursive: true, force: true }); } };
+  const port = await free();
+  const home = o.home || mkdtempSync(join(tmpdir(), "ocsr-test-"));
+  let log = "";
+  const p = spawn(process.execPath, [join(root, "server/main.ts")], {
+    env: {
+      ...process.env,
+      OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"),
+      ...o.env,
+      OCSR_HOME: home,
+      OCSR_PORT: String(port),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log += d));
+  process.once("exit", () => p.kill());
+  for (let i = 0; ; i++) {
+    if ((await fetch(`http://127.0.0.1:${port}/health`).catch(() => null))?.ok) break;
+    if (i > 150 || p.exitCode !== null) throw new Error("The server did not start:\n" + log);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const key: string = JSON.parse(readFileSync(join(home, "config.json"), "utf8")).key;
+  const base = `http://127.0.0.1:${port}`;
+  const api = async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(base + "/api" + path, {
+      method,
+      headers: { Authorization: "Bearer " + key },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const t = await r.text();
+    return {
+      status: r.status,
+      data: (() => {
+        try {
+          return JSON.parse(t);
+        } catch {
+          return t;
+        }
+      })() as any,
+    };
+  };
+  return {
+    base,
+    key,
+    home,
+    port,
+    pid: p.pid!,
+    api,
+    log: () => log,
+    stop: async () => {
+      p.kill();
+      await new Promise((r) => (p.exitCode !== null || p.signalCode ? r(0) : p.once("exit", r)));
+      if (!o.home) rmSync(home, { recursive: true, force: true });
+    },
+  };
 }
 export type Desk = Awaited<ReturnType<typeof startDesk>>;
 
 /** Opens the built app (run `npm run build` first). `errors` collects page errors and console errors. */
-export async function openApp(d: Desk, o: { width?: number; height?: number; theme?: "dark" | "light"; args?: string[] } = {}) {
-  const browser = await chromium.launch({ executablePath: findBrowser(), headless: false, args: ["--headless=new", "--no-sandbox", ...(o.args || [])] }), context = await browser.newContext({ viewport: { width: o.width || 1536, height: o.height || 864 } }), page: Page = await context.newPage(), errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e))); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  if (o.theme) await d.api("PATCH", "/prefs", { theme: o.theme }); await page.goto(`${d.base}/?key=${d.key}`); await page.waitForSelector("header"); return { browser, context, page, errors, go: (hash: string) => page.evaluate((h) => { location.hash = h; }, hash) };
+export async function openApp(
+  d: Desk,
+  o: { width?: number; height?: number; theme?: "dark" | "light"; args?: string[] } = {},
+) {
+  const browser = await chromium.launch({
+    executablePath: findBrowser(),
+    headless: false,
+    args: ["--headless=new", "--no-sandbox", ...(o.args || [])],
+  });
+  const context = await browser.newContext({ viewport: { width: o.width || 1536, height: o.height || 864 } });
+  const page: Page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  if (o.theme) await d.api("PATCH", "/prefs", { theme: o.theme });
+  await page.goto(`${d.base}/?key=${d.key}`);
+  await page.waitForSelector("header");
+  return {
+    browser,
+    context,
+    page,
+    errors,
+    go: (hash: string) =>
+      page.evaluate((h) => {
+        location.hash = h;
+      }, hash),
+  };
 }

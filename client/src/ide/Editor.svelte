@@ -8,42 +8,215 @@
   import Menu, { type Item } from "../ui/Menu.svelte";
   import { ide, type Group } from "./ide.svelte";
   let { group, hidden }: { group: Group; hidden: boolean } = $props();
-  let menu: Menu, spot = { line: 1, column: 1 }, host: HTMLElement, ed: M.editor.IStandaloneCodeEditor | undefined, ready = $state(false);
-  const act = (id: string, label: string, keys?: string): Item[] => { const a = ed!.getAction(id); return a?.isSupported() ? [{ label, keys, run: () => { ed!.focus(); void a.run(); } }] : []; };
+  let menu: Menu;
+  let spot = { line: 1, column: 1 };
+  let host: HTMLElement;
+  let ed: M.editor.IStandaloneCodeEditor | undefined;
+  let ready = $state(false);
+  const act = (id: string, label: string, keys?: string): Item[] => {
+    const a = ed!.getAction(id);
+    return a?.isSupported()
+      ? [
+          {
+            label,
+            keys,
+            run: () => {
+              ed!.focus();
+              void a.run();
+            },
+          },
+        ]
+      : [];
+  };
   const items = (): Item[] => {
-    const of = (id: string) => keysOf("edit:" + id).split(" ")[0], can = (id: string, label: string) => act(id, label, of(id)), parts = [[...can("editor.action.revealDefinition", "Go to the definition"), ...can("editor.action.goToReferences", "Show every use"), ...can("editor.action.rename", "Rename everywhere"), ...can("editor.action.quickFix", "Fix or improve here")], ide.menuAt(spot.line, spot.column), [...can("editor.action.formatDocument", "Format the file"), ...can("editor.action.commentLine", "Comment or uncomment"), ...can("editor.action.changeAll", "Change every occurrence")],
-      [...act("editor.action.clipboardCutAction", "Cut", "Mod+X"), ...act("editor.action.clipboardCopyAction", "Copy", "Mod+C"), ...act("editor.action.clipboardPasteAction", "Paste", "Mod+V")], [{ label: "All commands", keys: keysOf("palette.commands").split(" ")[0], run: () => run("palette.commands") }]] as Item[][];
+    const of = (id: string) => keysOf("edit:" + id).split(" ")[0];
+    const can = (id: string, label: string) => act(id, label, of(id));
+    const parts = [
+      [
+        ...can("editor.action.revealDefinition", "Go to the definition"),
+        ...can("editor.action.goToReferences", "Show every use"),
+        ...can("editor.action.rename", "Rename everywhere"),
+        ...can("editor.action.quickFix", "Fix or improve here"),
+      ],
+      ide.menuAt(spot.line, spot.column),
+      [
+        ...can("editor.action.formatDocument", "Format the file"),
+        ...can("editor.action.commentLine", "Comment or uncomment"),
+        ...can("editor.action.changeAll", "Change every occurrence"),
+      ],
+      [
+        ...act("editor.action.clipboardCutAction", "Cut", "Mod+X"),
+        ...act("editor.action.clipboardCopyAction", "Copy", "Mod+C"),
+        ...act("editor.action.clipboardPasteAction", "Paste", "Mod+V"),
+      ],
+      [{ label: "All commands", keys: keysOf("palette.commands").split(" ")[0], run: () => run("palette.commands") }],
+    ] as Item[][];
     return parts.filter((p) => p.length).flatMap((p, i) => (i ? ["line" as const, ...p] : p));
   };
   const options = (): M.editor.IStandaloneEditorConstructionOptions => ({
-    fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace', fontSize: prefs.fontSize, lineHeight: Math.round(prefs.fontSize * 1.62), fontLigatures: prefs.ligatures, letterSpacing: 0, wordWrap: prefs.wrap ? "on" : "off", minimap: { enabled: prefs.minimap, renderCharacters: false, maxColumn: 90 }, inlayHints: { enabled: prefs.inlay ? "on" : "off", fontSize: 11.5, padding: true },
-    lineNumbers: prefs.relative ? "relative" : "on", stickyScroll: { enabled: prefs.sticky, maxLineCount: 3 },
+    fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace',
+    fontSize: prefs.fontSize,
+    lineHeight: Math.round(prefs.fontSize * 1.62),
+    fontLigatures: prefs.ligatures,
+    letterSpacing: 0,
+    wordWrap: prefs.wrap ? "on" : "off",
+    minimap: { enabled: prefs.minimap, renderCharacters: false, maxColumn: 90 },
+    inlayHints: { enabled: prefs.inlay ? "on" : "off", fontSize: 11.5, padding: true },
+    lineNumbers: prefs.relative ? "relative" : "on",
+    stickyScroll: { enabled: prefs.sticky, maxLineCount: 3 },
   });
   onMount(() => {
-    let gone = false; const g = group;
+    let gone = false;
+    const g = group;
     (async () => {
-      const { monaco, repaint } = await import("./monaco"); await repaint(); if (gone) return;
-      ed = monaco.editor.create(host, { ...options(), model: null, automaticLayout: true, padding: { top: 10, bottom: 120 }, glyphMargin: true, lineNumbersMinChars: 3, lineDecorationsWidth: 8, folding: true, showFoldingControls: "mouseover", scrollBeyondLastLine: false, smoothScrolling: true, cursorSmoothCaretAnimation: "on", cursorBlinking: "smooth", cursorWidth: 2, renderLineHighlight: "all", renderLineHighlightOnlyWhenFocus: true, roundedSelection: true, bracketPairColorization: { enabled: true }, guides: { indentation: true, bracketPairs: false, highlightActiveIndentation: true }, fixedOverflowWidgets: true, overviewRulerLanes: 2, overviewRulerBorder: false, hideCursorInOverviewRuler: true, scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false }, quickSuggestions: { other: true, comments: false, strings: false }, suggest: { preview: true, localityBonus: true }, tabCompletion: "on", linkedEditing: true, formatOnPaste: false, occurrencesHighlight: "singleFile", unicodeHighlight: { ambiguousCharacters: false }, "semanticHighlighting.enabled": true, contextmenu: false, dragAndDrop: true, dropIntoEditor: { enabled: false }, renderWhitespace: "selection", multiCursorModifier: "alt", accessibilitySupport: "off" });
-      ed.onDidChangeCursorSelection(() => ide.moved(g)); ed.onDidFocusEditorWidget(() => ide.focus(g));
-      ed.onMouseDown((e) => { if ([2, 3].includes(e.target.type) && e.target.position && e.event.leftButton) ide.clickedGutter(e.target.position.lineNumber); else if (e.target.type === 4 && e.target.element?.classList.contains("git")) void run("git.compare", g.active, e.target.position!.lineNumber); });
+      const { monaco, repaint } = await import("./monaco");
+      await repaint();
+      if (gone) return;
+      ed = monaco.editor.create(host, {
+        ...options(),
+        model: null,
+        automaticLayout: true,
+        padding: { top: 10, bottom: 120 },
+        glyphMargin: true,
+        lineNumbersMinChars: 3,
+        lineDecorationsWidth: 8,
+        folding: true,
+        showFoldingControls: "mouseover",
+        scrollBeyondLastLine: false,
+        smoothScrolling: true,
+        cursorSmoothCaretAnimation: "on",
+        cursorBlinking: "smooth",
+        cursorWidth: 2,
+        renderLineHighlight: "all",
+        renderLineHighlightOnlyWhenFocus: true,
+        roundedSelection: true,
+        bracketPairColorization: { enabled: true },
+        guides: { indentation: true, bracketPairs: false, highlightActiveIndentation: true },
+        fixedOverflowWidgets: true,
+        overviewRulerLanes: 2,
+        overviewRulerBorder: false,
+        hideCursorInOverviewRuler: true,
+        scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+        quickSuggestions: { other: true, comments: false, strings: false },
+        suggest: { preview: true, localityBonus: true },
+        tabCompletion: "on",
+        linkedEditing: true,
+        formatOnPaste: false,
+        occurrencesHighlight: "singleFile",
+        unicodeHighlight: { ambiguousCharacters: false },
+        "semanticHighlighting.enabled": true,
+        contextmenu: false,
+        dragAndDrop: true,
+        dropIntoEditor: { enabled: false },
+        renderWhitespace: "selection",
+        multiCursorModifier: "alt",
+        accessibilitySupport: "off",
+      });
+      ed.onDidChangeCursorSelection(() => ide.moved(g));
+      ed.onDidFocusEditorWidget(() => ide.focus(g));
+      ed.onMouseDown((e) => {
+        if ([2, 3].includes(e.target.type) && e.target.position && e.event.leftButton)
+          ide.clickedGutter(e.target.position.lineNumber);
+        else if (e.target.type === 4 && e.target.element?.classList.contains("git"))
+          void run("git.compare", g.active, e.target.position!.lineNumber);
+      });
       // Our own menu, like every other one here. A click outside the selection moves the cursor first.
-      ed.onContextMenu((e) => { const p = e.target.position; if (e.target.type === 9 || !ed!.getModel()) return; if (p && !ed!.getSelections()!.some((s) => s.containsPosition(p))) ed!.setPosition(p); const at = ed!.getPosition()!; spot = { line: at.lineNumber, column: at.column }; menu.openAt(e.event.browserEvent.clientX, e.event.browserEvent.clientY); });
-      ide.attach(g, ed); ready = true; void import("./snippets").then((s) => s.install(monaco));
+      ed.onContextMenu((e) => {
+        const p = e.target.position;
+        if (e.target.type === 9 || !ed!.getModel()) return;
+        if (p && !ed!.getSelections()!.some((s) => s.containsPosition(p))) ed!.setPosition(p);
+        const at = ed!.getPosition()!;
+        spot = { line: at.lineNumber, column: at.column };
+        menu.openAt(e.event.browserEvent.clientX, e.event.browserEvent.clientY);
+      });
+      ide.attach(g, ed);
+      ready = true;
+      void import("./snippets").then((s) => s.install(monaco));
     })().catch(fail);
     // Ctrl and the wheel change the size of the code, not of the page.
-    const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); e.stopPropagation(); setPref("fontSize", Math.max(9, Math.min(28, prefs.fontSize + (e.deltaY < 0 ? 0.5 : -0.5)))); }; host.addEventListener("wheel", wheel, { passive: false, capture: true });
-    return () => { gone = true; ide.attach(g, null); ed?.dispose(); };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPref("fontSize", Math.max(9, Math.min(28, prefs.fontSize + (e.deltaY < 0 ? 0.5 : -0.5))));
+    };
+    host.addEventListener("wheel", wheel, { passive: false, capture: true });
+    return () => {
+      gone = true;
+      ide.attach(g, null);
+      ed?.dispose();
+    };
   });
-  $effect(() => { const o = options(); if (ready) ed!.updateOptions(o); });
-  $effect(() => { look.dark; if (ready) void import("./monaco").then((m) => m.repaint()); });
+  $effect(() => {
+    const o = options();
+    if (ready) ed!.updateOptions(o);
+  });
+  $effect(() => {
+    look.dark;
+    if (ready) void import("./monaco").then((m) => m.repaint());
+  });
   // Vim is loaded for those who use it. Its line for modes and commands sits in the status bar.
-  $effect(() => { if (!prefs.vim || !ready) return; let off: (() => void) | undefined, live = true; void import("./vim").then((v) => { if (live) off = v.attach(ed!, group); }, fail); return () => { live = false; off?.(); }; });
+  $effect(() => {
+    if (!prefs.vim || !ready) return;
+    let off: (() => void) | undefined;
+    let live = true;
+    void import("./vim").then((v) => {
+      if (live) off = v.attach(ed!, group);
+    }, fail);
+    return () => {
+      live = false;
+      off?.();
+    };
+  });
 </script>
-<div class={["editor", { hidden }]} bind:this={host} inert={hidden}></div><Menu bind:this={menu} {items} width={272} />
+
+<div class={["editor", { hidden }]} bind:this={host} inert={hidden}></div>
+<Menu bind:this={menu} {items} width={272} />
+
 <style>
-  .editor { position: absolute; inset: 0; } .hidden { visibility: hidden; }
-  .editor :global { .monaco-editor { outline: none !important; } .cursors-layer .cursor { background: var(--path) !important; border-color: var(--path) !important; } .monaco-editor .margin { border: 0; }
-    .codicon { color: inherit; } .suggest-widget, .monaco-hover, .parameter-hints-widget, .find-widget { border-radius: var(--r-3) !important; box-shadow: var(--shadow) !important; font-family: var(--sans); } .find-widget { top: 6px !important; }
-    .after { margin-left: 18px; color: var(--ink-4); font-style: italic; }
-    .vim-block .cursors-layer .cursor { color: var(--on-path) !important; } .sticky-widget { border-bottom: 1px solid var(--line); box-shadow: none !important; } }
+  .editor {
+    position: absolute;
+    inset: 0;
+  }
+  .hidden {
+    visibility: hidden;
+  }
+  .editor :global {
+    .monaco-editor {
+      outline: none !important;
+    }
+    .cursors-layer .cursor {
+      background: var(--path) !important;
+      border-color: var(--path) !important;
+    }
+    .monaco-editor .margin {
+      border: 0;
+    }
+    .codicon {
+      color: inherit;
+    }
+    .suggest-widget,
+    .monaco-hover,
+    .parameter-hints-widget,
+    .find-widget {
+      border-radius: var(--r-3) !important;
+      box-shadow: var(--shadow) !important;
+      font-family: var(--sans);
+    }
+    .find-widget {
+      top: 6px !important;
+    }
+    .after {
+      margin-left: 18px;
+      color: var(--ink-4);
+      font-style: italic;
+    }
+    .vim-block .cursors-layer .cursor {
+      color: var(--on-path) !important;
+    }
+    .sticky-widget {
+      border-bottom: 1px solid var(--line);
+      box-shadow: none !important;
+    }
+  }
 </style>

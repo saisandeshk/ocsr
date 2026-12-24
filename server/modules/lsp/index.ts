@@ -15,30 +15,89 @@ import { Session } from "./session.ts";
 const flat = (list: Entry[]): string[] => list.flatMap((e) => (e.dir ? flat(e.children || []) : [e.path]));
 
 export default function (app: App) {
-  const spaces = app.use<Workspaces>("workspaces"), tools = app.use<Tools>("tools"), sessions = new Map<string, Session>();
+  const spaces = app.use<Workspaces>("workspaces");
+  const tools = app.use<Tools>("tools");
+  const sessions = new Map<string, Session>();
   function session(workspace: string, name: string) {
-    const key = `${workspace}/${name}`, dir = spaces.dir(workspace), old = sessions.get(key); if (old) return old; if (!specs[name]) throw new Fail(404, "There is no such language server.");
-    const s = new Session({ name, dir, tools, files: () => flat(tree(dir)).map((p) => join(dir, p)), ended: () => sessions.get(key) === s && sessions.delete(key) }); sessions.set(key, s);
-    s.own["ocsr/docs"] = (path, p) => lookUp({ server: name, path, at: p.position, text: s.text(path) ?? "", dir, tools, ask: (method, params) => s.ask(method, params) });
+    const key = `${workspace}/${name}`;
+    const dir = spaces.dir(workspace);
+    const old = sessions.get(key);
+    if (old) return old;
+    if (!specs[name]) throw new Fail(404, "There is no such language server.");
+    const s = new Session({
+      name,
+      dir,
+      tools,
+      files: () => flat(tree(dir)).map((p) => join(dir, p)),
+      ended: () => sessions.get(key) === s && sessions.delete(key),
+    });
+    sessions.set(key, s);
+    s.own["ocsr/docs"] = (path, p) =>
+      lookUp({
+        server: name,
+        path,
+        at: p.position,
+        text: s.text(path) ?? "",
+        dir,
+        tools,
+        ask: (method, params) => s.ask(method, params),
+      });
     return s;
   }
   const sockets = new Set<{ alive: boolean; ws: import("ws").WebSocket }>();
   app.socket("/ws/lsp/:workspace/:server", (ws, c) => {
-    let s: Session; try { s = session(c.params.workspace, c.params.server); } catch (e: any) { return ws.close(4004, e.message.slice(0, 100)); }
-    const one = { alive: true, ws }; sockets.add(one); ws.on("pong", () => (one.alive = true)); ws.on("close", () => sockets.delete(one)); s.join(ws);
+    let s: Session;
+    try {
+      s = session(c.params.workspace, c.params.server);
+    } catch (e: any) {
+      return ws.close(4004, e.message.slice(0, 100));
+    }
+    const one = { alive: true, ws };
+    sockets.add(one);
+    ws.on("pong", () => (one.alive = true));
+    ws.on("close", () => sockets.delete(one));
+    s.join(ws);
   });
   // A laptop that went to sleep does not say goodbye.
-  const pulse = setInterval(() => { for (const s of sockets) { if (!s.alive) s.ws.terminate(); s.alive = false; s.ws.ping(); } }, 30_000).unref();
+  const pulse = setInterval(() => {
+    for (const s of sockets) {
+      if (!s.alive) s.ws.terminate();
+      s.alive = false;
+      s.ws.ping();
+    }
+  }, 30_000).unref();
 
-  app.on("files", (e) => { for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.files((e.paths as string[]).map((p) => join(s.dir, p))); });
-  const drop = (gone: (s: Session) => boolean) => Promise.all([...sessions].filter(([, s]) => gone(s)).map(([key, s]) => { sessions.delete(key); for (const w of s.windows) w.ws.close(4004, "The workspace is gone."); return s.stop(); }));
+  app.on("files", (e) => {
+    for (const [key, s] of sessions)
+      if (key.startsWith(e.workspace + "/")) s.files((e.paths as string[]).map((p) => join(s.dir, p)));
+  });
+  const drop = (gone: (s: Session) => boolean) =>
+    Promise.all(
+      [...sessions]
+        .filter(([, s]) => gone(s))
+        .map(([key, s]) => {
+          sessions.delete(key);
+          for (const w of s.windows) w.ws.close(4004, "The workspace is gone.");
+          return s.stop();
+        }),
+    );
   app.on("workspaces", () => void drop((s) => !existsSync(s.dir)));
-  app.onClose(async () => { clearInterval(pulse); await drop(() => true); });
+  app.onClose(async () => {
+    clearInterval(pulse);
+    await drop(() => true);
+  });
 
-  app.route("GET", "/api/lsp/:workspace/:server/log", (c) => ({ text: sessions.get(`${c.params.workspace}/${c.params.server}`)?.log.join("\n") || "Nothing has been written yet." }));
+  app.route("GET", "/api/lsp/:workspace/:server/log", (c) => ({
+    text: sessions.get(`${c.params.workspace}/${c.params.server}`)?.log.join("\n") || "Nothing has been written yet.",
+  }));
   // The source of a library, for reading. It lies outside the workspace, so the usual file routes do not reach it.
   app.route("GET", "/api/source", (c) => {
-    const path = c.query("path"); if (!isAbsolute(path) || !existsSync(path) || !statSync(path).isFile()) throw new Fail(404, "That file no longer exists."); if (statSync(path).size > 8 << 20) throw new Fail(413, "That file is too large to show.");
-    const b = readFileSync(path); if (b.subarray(0, 8000).includes(0)) throw new Fail(415, "That is not a text file."); return { text: b.toString("utf8") };
+    const path = c.query("path");
+    if (!isAbsolute(path) || !existsSync(path) || !statSync(path).isFile())
+      throw new Fail(404, "That file no longer exists.");
+    if (statSync(path).size > 8 << 20) throw new Fail(413, "That file is too large to show.");
+    const b = readFileSync(path);
+    if (b.subarray(0, 8000).includes(0)) throw new Fail(415, "That is not a text file.");
+    return { text: b.toString("utf8") };
   });
 }

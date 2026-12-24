@@ -3,6 +3,21 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { brotliCompress, constants } from "node:zlib";
 import { promisify } from "node:util";
-const br = promisify(brotliCompress), dist = join(import.meta.dirname, "dist"); let before = 0, after = 0;
-await Promise.all((readdirSync(dist, { recursive: true }) as string[]).filter((f) => /\.(js|css|html|svg|json|wasm|ttf|mjs)$/.test(f)).map(async (f) => { const p = join(dist, f), b = readFileSync(p); if (statSync(p).size < 1024) return; const c = await br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: b.length > 3e6 ? 6 : 9 } }); writeFileSync(p + ".br", c); before += b.length; after += c.length; }));
+const br = promisify(brotliCompress);
+const dist = join(import.meta.dirname, "dist");
+let before = 0;
+let after = 0;
+await Promise.all(
+  (readdirSync(dist, { recursive: true }) as string[])
+    .filter((f) => /\.(js|css|html|svg|json|wasm|ttf|mjs)$/.test(f))
+    .map(async (f) => {
+      const p = join(dist, f);
+      const b = readFileSync(p);
+      if (statSync(p).size < 1024) return;
+      const c = await br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: b.length > 3e6 ? 6 : 9 } });
+      writeFileSync(p + ".br", c);
+      before += b.length;
+      after += c.length;
+    }),
+);
 console.log(`Compressed ${(before / 1e6).toFixed(1)} MB to ${(after / 1e6).toFixed(1)} MB`);

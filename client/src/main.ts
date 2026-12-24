@@ -10,5 +10,8 @@ import { loadPrefs } from "./core/prefs.svelte";
 import { ide } from "./ide/ide.svelte";
 import "./features";
 
-connect(); ide.listen(); listen(); await loadPrefs().catch(() => {});
+connect();
+ide.listen();
+listen();
+await loadPrefs().catch(() => {});
 mount(App, { target: document.getElementById("app")! });

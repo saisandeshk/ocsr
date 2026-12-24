@@ -4,13 +4,46 @@ import type { Built } from "./build.ts";
 import type { Screen } from "./screen.ts";
 
 /** Why the program stopped, before it is put into words. */
-export type Why = { kind: "start" | "point" | "step" | "pause" | "signal" | "data" | "exception" | "jump"; thread?: number; points?: string[]; signal?: string; address?: string; old?: string; new?: string; name?: string; message?: string; gone?: boolean; /** The function that was stepped out of. */ out?: string };
+export type Why = {
+  kind: "start" | "point" | "step" | "pause" | "signal" | "data" | "exception" | "jump";
+  thread?: number;
+  points?: string[];
+  signal?: string;
+  address?: string;
+  old?: string;
+  new?: string;
+  name?: string;
+  message?: string;
+  gone?: boolean;
+  /** The function that was stepped out of. */ out?: string;
+};
 export type Ending = { code: number | null; signal?: string | null };
-export type Hooks = { stopped(why: Why): void; ended(e: Ending): void; log(text: string, kind: "log" | "note" | "bad", id?: string): void; points(list: PointState[]): void };
-export type Start = { built: Built; screen: Screen; first: boolean; /** A file to read standard input from, instead of the terminal. */ stdin?: string; dir: string; env: Record<string, string>; points: Point[]; library: boolean };
+export type Hooks = {
+  stopped(why: Why): void;
+  ended(e: Ending): void;
+  log(text: string, kind: "log" | "note" | "bad", id?: string): void;
+  points(list: PointState[]): void;
+};
+export type Start = {
+  built: Built;
+  screen: Screen;
+  first: boolean;
+  /** A file to read standard input from, instead of the terminal. */ stdin?: string;
+  dir: string;
+  env: Record<string, string>;
+  points: Point[];
+  library: boolean;
+};
 /** Which thread and frame, and what is unfolded there. Views are by function name; "*" is for all of them. */
 export type Spot = { thread?: number; frame?: number };
-export type Look = Spot & { views: Record<string, Record<string, View>>; watches: string[]; globals: boolean; registers: boolean; code: boolean; depth: number };
+export type Look = Spot & {
+  views: Record<string, Record<string, View>>;
+  watches: string[];
+  globals: boolean;
+  registers: boolean;
+  code: boolean;
+  depth: number;
+};
 /** A shot as the debugger gives it: absolute paths, no words, nothing marked as changed. `key` names the chosen frame for as long as it lives. */
 export type Seen = Omit<Shot, "n" | "title" | "detail" | "bad"> & { key: string; points?: PointState[] };
 

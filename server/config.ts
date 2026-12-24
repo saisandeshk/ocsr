@@ -9,7 +9,9 @@ import { join, resolve } from "node:path";
 
 export const root = resolve(import.meta.dirname, "..");
 export const home = resolve(process.env.OCSR_HOME || join(homedir(), "ocsr"));
-export const cache = resolve(process.env.OCSR_CACHE || join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "ocsr"));
+export const cache = resolve(
+  process.env.OCSR_CACHE || join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"), "ocsr"),
+);
 export const version: string = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 
 export type SourceRepo = { repo: string; ref?: string; path?: string };
@@ -31,9 +33,15 @@ export const expand = (p: string) => resolve(p.replace(/^~(?=\/|$)/, homedir()))
 const file = join(home, "config.json");
 
 export function loadConfig(): Config {
-  for (const d of [home, join(home, "workspaces"), join(home, "library"), cache]) mkdirSync(d, { recursive: true, mode: 0o700 });
+  for (const d of [home, join(home, "workspaces"), join(home, "library"), cache])
+    mkdirSync(d, { recursive: true, mode: 0o700 });
   let saved: Partial<Config> = {};
-  try { if (existsSync(file)) saved = JSON.parse(readFileSync(file, "utf8")); } catch (e: any) { console.error(`${file} is not valid JSON (${e.message}). Correct it, or delete it to start with a new key.`); process.exit(1); }
+  try {
+    if (existsSync(file)) saved = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e: any) {
+    console.error(`${file} is not valid JSON (${e.message}). Correct it, or delete it to start with a new key.`);
+    process.exit(1);
+  }
   const config: Config = { port: 4747, key: randomBytes(24).toString("base64url"), sources: {}, books: [], ...saved };
   if (process.env.OCSR_PORT) config.port = Number(process.env.OCSR_PORT);
   if (!saved.key) saveConfig(config);

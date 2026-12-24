@@ -3,4 +3,5 @@
   import { run } from "../../core/commands.svelte";
   import Button from "../../ui/Button.svelte";
 </script>
+
 <Button size="s" onclick={() => run("settings.open", "system")}>Update</Button>

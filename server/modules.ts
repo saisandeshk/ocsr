@@ -26,4 +26,29 @@ import system from "./modules/system.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, tools, history, files, git, find, content, progress, marks, notes, library, run, pythons, practice, terminal, lsp, debug, trace, learn, search, system, snippets, web };
+export const modules: Record<string, Module> = {
+  prefs,
+  workspaces,
+  tools,
+  history,
+  files,
+  git,
+  find,
+  content,
+  progress,
+  marks,
+  notes,
+  library,
+  run,
+  pythons,
+  practice,
+  terminal,
+  lsp,
+  debug,
+  trace,
+  learn,
+  search,
+  system,
+  snippets,
+  web,
+};

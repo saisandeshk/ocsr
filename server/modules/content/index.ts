@@ -13,8 +13,12 @@ import type { Workspaces } from "../workspaces.ts";
 export type Content = Library & { prepare(workspace: string, folder: string, ref: string, cell: string, fresh?: boolean): Promise<CellFiles & { folder: string }>; refresh(): Promise<boolean> };
 
 export default function (app: App) {
-  const lib = new Library(cache, app.config.sources), dir = join(cache, "content"), busy = new Map<string, number>(), stop = new AbortController();
-  let worker: Worker | undefined, next = 1; const waiting = new Map<number, { done: () => void; fail: (e: Error) => void }>();
+  const lib = new Library(cache, app.config.sources);
+const dir = join(cache, "content");
+const busy = new Map<string, number>();
+const stop = new AbortController();
+  let worker: Worker | undefined;
+let next = 1; const waiting = new Map<number, { done: () => void; fail: (e: Error) => void }>();
   lib.planner = async (course) => {
     if (existsSync(join(dir, `plans-${course}-${lib.stamp}.json`))) return lib.plan(course);
     if (!worker) { worker = new Worker(new URL("./planner.ts", import.meta.url), { workerData: { cache, sources: app.config.sources } }); worker.unref(); worker.on("message", ({ id, error }) => { const w = waiting.get(id); waiting.delete(id); if (error) w?.fail(new Error(error)); else w?.done(); }); worker.on("error", (e) => { for (const w of waiting.values()) w.fail(e as Error); waiting.clear(); worker = undefined; }); }
@@ -28,7 +32,8 @@ export default function (app: App) {
   const reload = () => { const changed = lib.load(); if (changed) { app.emit("content"); void warm(); } return changed; };
   /** Fetches what is not on this machine, and brings our own copies up to date. */
   async function bring(refresh: boolean) {
-    for (const s of lib.specs) { if (busy.has(s.id)) continue; const have = lib.trees[s.id], mine = have?.where.startsWith(dir); if (have && !(refresh && mine)) continue; const tell = (x: number) => { busy.set(s.id, x); app.emit("content", { source: s.id, progress: x }); };
+    for (const s of lib.specs) { if (busy.has(s.id)) continue; const have = lib.trees[s.id];
+const mine = have?.where.startsWith(dir); if (have && !(refresh && mine)) continue; const tell = (x: number) => { busy.set(s.id, x); app.emit("content", { source: s.id, progress: x }); };
       try { tell(0); await (have ? refreshSource : fetchSource)(s, dir, stop.signal, tell); } catch (e: any) { if (!stop.signal.aborted) app.emit("content", { source: s.id, error: `${s.title} could not be fetched. ${e.message}` }); app.log(s.id, e.message); } finally { busy.delete(s.id); } reload(); }
     return true;
   }
@@ -47,11 +52,15 @@ export default function (app: App) {
 
   /** Writes a block's folder into a workspace. What the reader already has there is kept, unless `fresh`. */
   const prepare: Content["prepare"] = async (workspace, folder, ref, cell, fresh = false) => {
-    const all = app.use<Workspaces>("workspaces"), to = inside(all.dir(workspace), folder), files = await lib.cell(ref, cell);
+    const all = app.use<Workspaces>("workspaces");
+const to = inside(all.dir(workspace), folder);
+const files = await lib.cell(ref, cell);
     // The first time, the lesson's files go over what was copied: a stage of the course's library, with this lesson's part of it on top.
     if (!existsSync(inside(to, files.main))) fresh = true;
-    for (const x of files.copy) { const f = lib.courseFile(x.from), at = inside(to, x.to); if (fresh || !existsSync(at)) cpSync(f.full, at, { recursive: true, filter: (p) => !/\/(__pycache__|\.git)(\/|$)|\.(o|a|so|pyc)$/.test(p) }); }
-    const { mkdirSync, writeFileSync } = await import("node:fs"), { dirname } = await import("node:path");
+    for (const x of files.copy) { const f = lib.courseFile(x.from);
+const at = inside(to, x.to); if (fresh || !existsSync(at)) cpSync(f.full, at, { recursive: true, filter: (p) => !/\/(__pycache__|\.git)(\/|$)|\.(o|a|so|pyc)$/.test(p) }); }
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+const { dirname } = await import("node:path");
     for (const f of files.files) { const at = inside(to, f.path); if (!fresh && existsSync(at)) continue; mkdirSync(dirname(at), { recursive: true }); writeFileSync(at, f.text); }
     return { ...files, folder };
   };

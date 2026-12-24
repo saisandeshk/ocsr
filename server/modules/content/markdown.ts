@@ -17,7 +17,8 @@ export type Node =
   | { t: "rule" };
 
 const escaped = (s: string, i: number) => { let n = 0; while (s[--i] === "\\") n++; return n % 2 === 1; };
-const digit = (c: string | undefined) => !!c && c >= "0" && c <= "9", space = (c: string | undefined) => !c || /\s/.test(c);
+const digit = (c: string | undefined) => !!c && c >= "0" && c <= "9";
+const space = (c: string | undefined) => !c || /\s/.test(c);
 
 // $…$ and $$…$$ inside a line: no space just inside the dollars and no digit just outside, so prices stay prices.
 function mathInline(state: StateInline, silent: boolean) {
@@ -59,14 +60,19 @@ const TAG = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>
 
 type Box = { kids: Node[]; node?: Node; tag?: string };
 export function parse(text: string, env: Record<string, unknown> = {}): Node[] {
-  const root: Box = { kids: [] }, stack = [root]; let gone = "", summary: string | null = null;
-  const top = () => stack.at(-1)!, put = (n: Node) => { top().kids.push(n); return n; };
+  const root: Box = { kids: [] };
+const stack = [root]; let gone = "";
+let summary: string | null = null;
+  const top = () => stack.at(-1)!;
+const put = (n: Node) => { top().kids.push(n); return n; };
   const words = (raw: string) => { if (raw.trim()) { const kids = inline(raw.trim(), env); put({ t: "text", raw: raw.trim(), kids }); } };
   function html(source: string) {
-    let at = 0, buffer = ""; const flush = () => { if (summary !== null) summary += buffer; else words(buffer); buffer = ""; };
+    let at = 0;
+let buffer = ""; const flush = () => { if (summary !== null) summary += buffer; else words(buffer); buffer = ""; };
     for (const m of source.matchAll(TAG)) {
       if (!gone) buffer += source.slice(at, m.index); at = m.index + m[0].length;
-      const tag = m[2]?.toLowerCase(), close = m[1] === "/";
+      const tag = m[2]?.toLowerCase();
+const close = m[1] === "/";
       if (!tag) continue;                                       // a comment
       if (gone) { if (close && tag === gone) gone = ""; continue; }
       if (GONE.has(tag)) { if (!close && tag !== "input" && tag !== "embed" && !m[3].endsWith("/")) gone = tag; continue; }
@@ -81,11 +87,13 @@ export function parse(text: string, env: Record<string, unknown> = {}): Node[] {
   }
   function pop() { const b = stack.pop()!; if (b.node?.t === "details") { b.node.kids = b.kids; put(b.node); } return b.kids; }
   // `char **"` in a bold line is a type in quotes, not the start of more bold.
-  const tokens = md.parse(text.replace(/\b(char|int|void) \*\*(?=")/g, "$1 \\*\\*"), env), marks: { box: Box; node: any }[] = [];
+  const tokens = md.parse(text.replace(/\b(char|int|void) \*\*(?=")/g, "$1 \\*\\*"), env);
+const marks: { box: Box; node: any }[] = [];
   const open = (node: any) => { const box: Box = { kids: [] }; stack.push(box); marks.push({ box, node }); };
   // Closing a list item, a quotation or the document also closes any <details> left open inside it.
   const close = () => { const { box, node } = marks.pop()!; while (top() !== box) pop(); stack.pop(); summary = null; gone = ""; return { kids: box.kids, node }; };
-  let table: { head: Cell[]; rows: Cell[][] } | null = null, row: Cell[] = [];
+  let table: { head: Cell[]; rows: Cell[][] } | null = null;
+let row: Cell[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const k = tokens[i];
     switch (k.type) {

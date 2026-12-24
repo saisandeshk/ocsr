@@ -8,13 +8,36 @@ const QUIET = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$|#(?!include).*$/g;
 
 /** Values for the lines from `from` to `line`: only names that stand on a line, and each name once, on the nearest line. A value
     that begins with an arrow is where a pointer leads; any other is what a variable equals. */
-export function atEnds(m: M.editor.ITextModel, from: number, line: number, values: Map<string, string>, className: (name: string) => string = () => "debug-value"): Mark[] {
-  const out: Mark[] = [], told = new Set<string>();
+export function atEnds(
+  m: M.editor.ITextModel,
+  from: number,
+  line: number,
+  values: Map<string, string>,
+  className: (name: string) => string = () => "debug-value",
+): Mark[] {
+  const out: Mark[] = [];
+  const told = new Set<string>();
   for (let l = Math.min(line, m.getLineCount()); l >= Math.max(1, from) && out.length < 40; l--) {
-    const names = [...new Set(m.getLineContent(l).replace(QUIET, "").match(/[A-Za-z_]\w*/g) ?? [])].filter((w) => values.has(w) && !told.has(w));
+    const names = [
+      ...new Set(
+        m
+          .getLineContent(l)
+          .replace(QUIET, "")
+          .match(/[A-Za-z_]\w*/g) ?? [],
+      ),
+    ].filter((w) => values.has(w) && !told.has(w));
     if (!names.length) continue;
     names.forEach((w) => told.add(w));
-    out.push({ line: l, after: names.map((w) => { const v = brief(values.get(w)!); return v.startsWith("→") ? `${w} ${v}` : `${w} = ${v}`; }).join("   "), afterClass: names.map(className).find((c) => c !== "debug-value") ?? "debug-value" });
+    out.push({
+      line: l,
+      after: names
+        .map((w) => {
+          const v = brief(values.get(w)!);
+          return v.startsWith("→") ? `${w} ${v}` : `${w} = ${v}`;
+        })
+        .join("   "),
+      afterClass: names.map(className).find((c) => c !== "debug-value") ?? "debug-value",
+    });
   }
   return out;
 }

@@ -1,6 +1,15 @@
 // The line to the helper: the browser extension whose page holds this app and, beside it, every open website.
 // The words are in shared/helper.ts. Nothing here runs in an ordinary browser window.
-import { HELPER_ORIGIN, PROTOCOL, type FromHelper, type Host, type Rect, type SiteAsk, type SiteSays, type ToHelper } from "../../../../shared/helper";
+import {
+  HELPER_ORIGIN,
+  PROTOCOL,
+  type FromHelper,
+  type Host,
+  type Rect,
+  type SiteAsk,
+  type SiteSays,
+  type ToHelper,
+} from "../../../../shared/helper";
 import { commands, keysOf, press, strong } from "../../core/commands.svelte";
 import { emit } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
@@ -8,12 +17,19 @@ import { go, route } from "../../core/router.svelte";
 import { toasts } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
-export const helper = $state({ here: parent !== window && location.ancestorOrigins?.[0] === HELPER_ORIGIN, ready: false, old: false });
+export const helper = $state({
+  here: parent !== window && location.ancestorOrigins?.[0] === HELPER_ORIGIN,
+  ready: false,
+  old: false,
+});
 /** Whether the keys belong to an editor just now. Shortcuts that an editor also knows (Ctrl+F) look here first. */
 export const writing = $state({ on: false });
 
 const waiting: ToHelper[] = [];
-function tell(m: ToHelper) { if (helper.ready || m.do === "hello") parent.postMessage({ ocsr: true, ...m }, HELPER_ORIGIN); else waiting.push(m); }
+function tell(m: ToHelper) {
+  if (helper.ready || m.do === "hello") parent.postMessage({ ocsr: true, ...m }, HELPER_ORIGIN);
+  else waiting.push(m);
+}
 
 /* ── Sites ───────────────────────────────────────────────────────────────── */
 
@@ -21,30 +37,89 @@ type Page = { hole: HTMLElement; shown: boolean; hear: (m: SiteSays) => void };
 const pages = new Map<string, Page>();
 export const site = {
   /** Opens a site in the room `hole` leaves for it. What it says comes to `hear`. */
-  open(id: string, url: string, hole: HTMLElement, hear: Page["hear"]) { pages.set(id, { hole, shown: false, hear }); tell({ do: "open", id, url }); size.observe(hole); return () => { size.unobserve(hole); pages.delete(id); tell({ do: "close", id }); measure(); }; },
-  show(id: string, shown: boolean) { const p = pages.get(id); if (p && p.shown !== shown) { p.shown = shown; measure(); } },
-  go: (id: string, url: string, replace = false) => tell({ do: "go", id, url, replace }), ask: (id: string, ask: SiteAsk) => tell({ do: "ask", id, ask }), focus: (id?: string) => tell({ do: "focus", id }),
+  open(id: string, url: string, hole: HTMLElement, hear: Page["hear"]) {
+    pages.set(id, { hole, shown: false, hear });
+    tell({ do: "open", id, url });
+    size.observe(hole);
+    return () => {
+      size.unobserve(hole);
+      pages.delete(id);
+      tell({ do: "close", id });
+      measure();
+    };
+  },
+  show(id: string, shown: boolean) {
+    const p = pages.get(id);
+    if (p && p.shown !== shown) {
+      p.shown = shown;
+      measure();
+    }
+  },
+  go: (id: string, url: string, replace = false) => tell({ do: "go", id, url, replace }),
+  ask: (id: string, ask: SiteAsk) => tell({ do: "ask", id, ask }),
+  focus: (id?: string) => tell({ do: "focus", id }),
 };
 export const hostPrefs = (host: string): Host => prefs.sites?.[host] || {};
-export function setHost(host: string, change: Host) { const { [host]: old, ...rest } = prefs.sites || {}, next = Object.fromEntries(Object.entries({ ...old, ...change }).filter(([k, v]) => v !== undefined && !(k === "zoom" && v === 1))); setPref("sites", Object.keys(next).length ? { ...rest, [host]: next } : rest); }
+export function setHost(host: string, change: Host) {
+  const { [host]: old, ...rest } = prefs.sites || {};
+  const next = Object.fromEntries(
+    Object.entries({ ...old, ...change }).filter(([k, v]) => v !== undefined && !(k === "zoom" && v === 1)),
+  );
+  setPref("sites", Object.keys(next).length ? { ...rest, [host]: next } : rest);
+}
 
 /* ── Where they lie, and what floats over them ───────────────────────────── */
 
 let last = "";
 function measure() {
-  if (!helper.here) return; const sites: Record<string, Rect> = {};
-  for (const [id, p] of pages) if (p.shown) { const r = p.hole.getBoundingClientRect(), x = Math.round(r.left), y = Math.round(r.top); if (r.width > 1 && r.height > 1) sites[id] = [x, y, Math.round(r.right) - x, Math.round(r.bottom) - y]; }
-  const m: ToHelper = { do: "lay", sites, over: floating(Object.values(sites)) }, now = JSON.stringify(m); if (now !== last) { last = now; tell(m); }
+  if (!helper.here) return;
+  const sites: Record<string, Rect> = {};
+  for (const [id, p] of pages)
+    if (p.shown) {
+      const r = p.hole.getBoundingClientRect();
+      const x = Math.round(r.left);
+      const y = Math.round(r.top);
+      if (r.width > 1 && r.height > 1) sites[id] = [x, y, Math.round(r.right) - x, Math.round(r.bottom) - y];
+    }
+  const m: ToHelper = { do: "lay", sites, over: floating(Object.values(sites)) };
+  const now = JSON.stringify(m);
+  if (now !== last) {
+    last = now;
+    tell(m);
+  }
 }
 const size = new ResizeObserver(measure);
 /** `true` while a menu, a dialog or a moving edge should have every click; otherwise the places of small things over a site. */
 function floating(sites: Rect[]): true | Rect[] {
-  if (document.documentElement.dataset.dragging || document.querySelector('dialog[open], [popover="auto"]:popover-open')) return true; const out: Rect[] = [];
-  for (const el of document.querySelectorAll<HTMLElement>('[popover="manual"]:popover-open, .toast, .overflowingContentWidgets > *, .overflowingOverlayWidgets > *, .context-view')) {
-    const r = el.getBoundingClientRect(); if (!r.width || !r.height || el.style.visibility === "hidden") continue; const room = 28; // for its shadow
+  if (
+    document.documentElement.dataset.dragging ||
+    document.querySelector('dialog[open], [popover="auto"]:popover-open')
+  )
+    return true;
+  const out: Rect[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>(
+    '[popover="manual"]:popover-open, .toast, .overflowingContentWidgets > *, .overflowingOverlayWidgets > *, .context-view',
+  )) {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || el.style.visibility === "hidden") continue;
+    const room = 28; // for its shadow
     for (const [x, y, w, h] of sites) {
-      let l = Math.max(x, Math.floor(r.left - room)), t = Math.max(y, Math.floor(r.top - room)), rr = Math.min(x + w, Math.ceil(r.right + room)), b = Math.min(y + h, Math.ceil(r.bottom + room)); if (rr <= l || b <= t || r.left >= x + w || r.right <= x || r.top >= y + h || r.bottom <= y) continue;
-      for (let i = out.length; i--; ) { const [a, c, d, e] = out[i]; if (a < rr && a + d > l && c < b && c + e > t) { l = Math.min(l, a); t = Math.min(t, c); rr = Math.max(rr, a + d); b = Math.max(b, c + e); out.splice(i, 1); } } out.push([l, t, rr - l, b - t]);
+      let l = Math.max(x, Math.floor(r.left - room));
+      let t = Math.max(y, Math.floor(r.top - room));
+      let rr = Math.min(x + w, Math.ceil(r.right + room));
+      let b = Math.min(y + h, Math.ceil(r.bottom + room));
+      if (rr <= l || b <= t || r.left >= x + w || r.right <= x || r.top >= y + h || r.bottom <= y) continue;
+      for (let i = out.length; i--;) {
+        const [a, c, d, e] = out[i];
+        if (a < rr && a + d > l && c < b && c + e > t) {
+          l = Math.min(l, a);
+          t = Math.min(t, c);
+          rr = Math.max(rr, a + d);
+          b = Math.max(b, c + e);
+          out.splice(i, 1);
+        }
+      }
+      out.push([l, t, rr - l, b - t]);
     }
   }
   return out;
@@ -54,47 +129,151 @@ function floating(sites: Rect[]): true | Rect[] {
 
 /** Gives the keyboard to the editor, or just to the app when none is open. What takes the focus brings it over from the page
     by itself; asking the helper too would take it from the editor again. */
-export function toEditor() { if (ide.editor) ide.editor.focus(); else site.focus(); }
+export function toEditor() {
+  if (ide.editor) ide.editor.focus();
+  else site.focus();
+}
 
 let from: { id: string; el: Element | null } | null = null;
 function key({ chord, id }: { chord: string; id?: string }) {
   if (chord === "Escape") return toEditor();
-  from = id ? { id, el: document.activeElement } : null; press(chord);
+  from = id ? { id, el: document.activeElement } : null;
+  press(chord);
   // A palette or a menu that opened wants the keyboard; anything else leaves it with the page.
-  setTimeout(() => { if (floating([]) !== true) from = null; else if (!document.hasFocus()) site.focus(); }, 60);
+  setTimeout(() => {
+    if (floating([]) !== true) from = null;
+    else if (!document.hasFocus()) site.focus();
+  }, 60);
 }
 /** The page in which the shortcut being run was pressed, if it was one. */
 export const pressedIn = () => from?.id;
 /** Esc in the palette goes back to the page the reader was on, unless something was chosen that took them elsewhere. */
-function closed() { measure(); if (!from || floating([]) === true) return; const { id, el } = from; from = null; requestAnimationFrame(() => { if (pages.get(id)?.shown && (document.activeElement === el || document.activeElement === document.body)) site.focus(id); }); }
+function closed() {
+  measure();
+  if (!from || floating([]) === true) return;
+  const { id, el } = from;
+  from = null;
+  requestAnimationFrame(() => {
+    if (pages.get(id)?.shown && (document.activeElement === el || document.activeElement === document.body))
+      site.focus(id);
+  });
+}
 
 /* ── Starting ────────────────────────────────────────────────────────────── */
 
-const shades = ["bg", "surface", "raised", "hover", "press", "line", "line-2", "ink", "ink-2", "ink-3", "ink-4", "path", "on-path"];
-function look() { const s = getComputedStyle(document.documentElement); tell({ do: "look", dark: document.documentElement.dataset.theme !== "light", colors: Object.fromEntries(shades.map((n) => [n, s.getPropertyValue("--" + n).trim()])), title: document.title }); }
+const shades = [
+  "bg",
+  "surface",
+  "raised",
+  "hover",
+  "press",
+  "line",
+  "line-2",
+  "ink",
+  "ink-2",
+  "ink-3",
+  "ink-4",
+  "path",
+  "on-path",
+];
+function look() {
+  const s = getComputedStyle(document.documentElement);
+  tell({
+    do: "look",
+    dark: document.documentElement.dataset.theme !== "light",
+    colors: Object.fromEntries(shades.map((n) => [n, s.getPropertyValue("--" + n).trim()])),
+    title: document.title,
+  });
+}
 
 export function start() {
   addEventListener("message", (e: MessageEvent<FromHelper & { ocsr?: boolean }>) => {
-    if (e.source !== parent || e.origin !== HELPER_ORIGIN || !e.data?.ocsr) return; const m = e.data;
-    if (m.on === "hello") { if (m.protocol < PROTOCOL) return void (helper.old = true); helper.ready = true; helper.old = false; document.body.style.background = "transparent"; waiting.splice(0).forEach(tell); }
-    else if (m.on === "site") pages.get(m.id)?.hear(m.say); else if (m.on === "key") key(m); else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true }); else if (m.on === "captions") emit("captions", m);
+    if (e.source !== parent || e.origin !== HELPER_ORIGIN || !e.data?.ocsr) return;
+    const m = e.data;
+    if (m.on === "hello") {
+      if (m.protocol < PROTOCOL) return void (helper.old = true);
+      helper.ready = true;
+      helper.old = false;
+      document.body.style.background = "transparent";
+      waiting.splice(0).forEach(tell);
+    } else if (m.on === "site") pages.get(m.id)?.hear(m.say);
+    else if (m.on === "key") key(m);
+    else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
+    else if (m.on === "captions") emit("captions", m);
   });
-  tell({ do: "hello" }); setTimeout(() => { if (!helper.ready) helper.old = true; }, 4000);
-  look(); new MutationObserver(() => { look(); measure(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-path", "data-dragging"] }); new MutationObserver(look).observe(document.querySelector("title")!, { childList: true });
+  tell({ do: "hello" });
+  setTimeout(() => {
+    if (!helper.ready) helper.old = true;
+  }, 4000);
+  look();
+  new MutationObserver(() => {
+    look();
+    measure();
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme", "data-path", "data-dragging"],
+  });
+  new MutationObserver(look).observe(document.querySelector("title")!, { childList: true });
   addEventListener("resize", measure);
   // Heard before it is drawn, so the page is already behind the app when a menu or a dialog appears.
-  document.addEventListener("beforetoggle", (e) => { const el = e.target as HTMLElement; if (e.newState === "open" && (el.localName === "dialog" || el.popover === "auto")) { const m = JSON.parse(last || '{"do":"lay","sites":{}}'); last = ""; tell({ ...m, over: true }); } }, true);
-  document.addEventListener("toggle", (e) => (e.newState === "open" ? measure() : closed()), true); document.addEventListener("close", closed, true);
+  document.addEventListener(
+    "beforetoggle",
+    (e) => {
+      const el = e.target as HTMLElement;
+      if (e.newState === "open" && (el.localName === "dialog" || el.popover === "auto")) {
+        const m = JSON.parse(last || '{"do":"lay","sites":{}}');
+        last = "";
+        tell({ ...m, over: true });
+      }
+    },
+    true,
+  );
+  document.addEventListener("toggle", (e) => (e.newState === "open" ? measure() : closed()), true);
+  document.addEventListener("close", closed, true);
   $effect.root(() => {
-    $effect(() => { void [route.view, route.id, route.rest, route.query]; tell({ do: "place", hash: location.hash }); });
+    $effect(() => {
+      void [route.view, route.id, route.rest, route.query];
+      tell({ do: "place", hash: location.hash });
+    });
     $effect(() => tell({ do: "hosts", hosts: $state.snapshot(prefs.sites || {}), dark: prefs.darkPages }));
-    $effect(() => tell({ do: "keys", chords: Object.values(commands).filter((c) => c.when?.() ?? true).flatMap((c) => keysOf(c.id).split(" ")).filter(strong), links: own }));
-    $effect(() => { void toasts.length; measure(); const t = setTimeout(measure, 220); return () => clearTimeout(t); });
+    $effect(() =>
+      tell({
+        do: "keys",
+        chords: Object.values(commands)
+          .filter((c) => c.when?.() ?? true)
+          .flatMap((c) => keysOf(c.id).split(" "))
+          .filter(strong),
+        links: own,
+      }),
+    );
+    $effect(() => {
+      void toasts.length;
+      measure();
+      const t = setTimeout(measure, 220);
+      return () => clearTimeout(t);
+    });
     // The editor's own hints and lists can reach over the page as well.
-    $effect(() => { const host = ide.editor?.getContainerDomNode(); if (!host) return; const o = new MutationObserver(measure); for (const w of host.querySelectorAll(".overflowingContentWidgets, .overflowingOverlayWidgets")) o.observe(w, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] }); return () => o.disconnect(); });
+    $effect(() => {
+      const host = ide.editor?.getContainerDomNode();
+      if (!host) return;
+      const o = new MutationObserver(measure);
+      for (const w of host.querySelectorAll(".overflowingContentWidgets, .overflowingOverlayWidgets"))
+        o.observe(w, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+      return () => o.disconnect();
+    });
   });
 }
-for (const n of ["focusin", "focusout", "focus", "blur"]) addEventListener(n, () => setTimeout(() => (writing.on = document.hasFocus() && !!document.activeElement?.closest(".monaco-editor, .xterm"))));
+for (const n of ["focusin", "focusout", "focus", "blur"])
+  addEventListener(n, () =>
+    setTimeout(() => (writing.on = document.hasFocus() && !!document.activeElement?.closest(".monaco-editor, .xterm"))),
+  );
 
 /** Links in a page that are not pages: a click on one opens it as what it is. */
-const own = ["^[^?#]+\\.pdf([?#]|$)", "^https?://(www\\.)?arxiv\\.org/pdf/", "^https?://(www\\.)?openreview\\.net/pdf", "^https?://((www|m)\\.)?youtube\\.com/(watch\\?|shorts/|live/|playlist\\?)", "^https?://youtu\\.be/\\w", "^https?://(www\\.)?vimeo\\.com/\\d+"];
+const own = [
+  "^[^?#]+\\.pdf([?#]|$)",
+  "^https?://(www\\.)?arxiv\\.org/pdf/",
+  "^https?://(www\\.)?openreview\\.net/pdf",
+  "^https?://((www|m)\\.)?youtube\\.com/(watch\\?|shorts/|live/|playlist\\?)",
+  "^https?://youtu\\.be/\\w",
+  "^https?://(www\\.)?vimeo\\.com/\\d+",
+];

@@ -2,32 +2,84 @@
 import type { Component } from "svelte";
 import { fail } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
-export type Command = { id: string; title: string; group?: string; keys?: string; icon?: Component<any>; /** Hidden and off when this says no. */ when?: () => boolean; /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean; /** Its keys work only while the code has the focus, and there they win. */ where?: "code"; /** Belongs to where the focus is (bold in the notes), so it wins over an app command on the same keys. Needs a `when`. */ here?: boolean; run: (...args: any[]) => unknown };
+export type Command = {
+  id: string;
+  title: string;
+  group?: string;
+  keys?: string;
+  icon?: Component<any>;
+  /** Hidden and off when this says no. */ when?: () => boolean;
+  /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean;
+  /** Its keys work only while the code has the focus, and there they win. */ where?: "code";
+  /** Belongs to where the focus is (bold in the notes), so it wins over an app command on the same keys. Needs a `when`. */ here?: boolean;
+  run: (...args: any[]) => unknown;
+};
 export const commands = $state<Record<string, Command>>({});
-export function command(...list: Command[]) { for (const c of list) commands[c.id] = c; return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]); }
+export function command(...list: Command[]) {
+  for (const c of list) commands[c.id] = c;
+  return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]);
+}
 export const can = (id: string) => !!commands[id] && (commands[id].when?.() ?? true);
-export async function run(id: string, ...args: any[]) { if (!can(id)) return; try { return await commands[id].run(...args); } catch (e) { fail(e); } }
+export async function run(id: string, ...args: any[]) {
+  if (!can(id)) return;
+  try {
+    return await commands[id].run(...args);
+  } catch (e) {
+    fail(e);
+  }
+}
 export const keysOf = (id: string) => prefs.keys[id] ?? commands[id]?.keys ?? "";
-const named: Record<string, string> = { BracketLeft: "[", BracketRight: "]", Slash: "/", Period: ".", Comma: ",", Backslash: "\\", Backquote: "Backquote", Space: "Space", Minus: "-", Equal: "=", Semicolon: ";", Quote: "'" };
+const named: Record<string, string> = {
+  BracketLeft: "[",
+  BracketRight: "]",
+  Slash: "/",
+  Period: ".",
+  Comma: ",",
+  Backslash: "\\",
+  Backquote: "Backquote",
+  Space: "Space",
+  Minus: "-",
+  Equal: "=",
+  Semicolon: ";",
+  Quote: "'",
+};
 /** Whoever returns true here keeps a key for itself before any command sees it: Vim, for the Ctrl keys it lives by. */
 export const claims = new Set<(chord: string, e: KeyboardEvent) => boolean>();
 export function chord(e: KeyboardEvent) {
-  const k = e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : (named[e.code] ?? e.key);
+  const k = e.code.startsWith("Key")
+    ? e.code.slice(3)
+    : e.code.startsWith("Digit")
+      ? e.code.slice(5)
+      : (named[e.code] ?? e.key);
   return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
 }
 /** Shortcuts that work while typing: with Ctrl or Alt, or a function key. */
 export const strong = (c: string) => /^(Mod|Alt)\+/.test(c) || /(^|\+)F\d+$/.test(c);
 /** Does what a shortcut stands for. Says whether there was anything to do. Where two commands share a key, the one made for where the focus is wins. */
 export function press(c: string, typing = false, code = false) {
-  const hits = Object.values(commands).filter((x) => (code || x.where !== "code") && (!typing || strong(c) || x.typing) && keysOf(x.id).split(" ").includes(c) && (x.when?.() ?? true)), hit = hits.find((x) => x.here || x.where === "code") ?? hits[0];
-  if (hit) run(hit.id); return !!hit;
+  const hits = Object.values(commands).filter(
+    (x) =>
+      (code || x.where !== "code") &&
+      (!typing || strong(c) || x.typing) &&
+      keysOf(x.id).split(" ").includes(c) &&
+      (x.when?.() ?? true),
+  );
+  const hit = hits.find((x) => x.here || x.where === "code") ?? hits[0];
+  if (hit) run(hit.id);
+  return !!hit;
 }
 /** Capture phase, so the app's own keys win over the editor's and the page's. */
 export function keyboard(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
-  const c = chord(e); for (const f of claims) if (f(c, e)) return;
-  const at = e.target as HTMLElement | null, code = !!at?.matches?.(".monaco-editor .inputarea, .monaco-editor .native-edit-context"), typing = !!at?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm");
+  const c = chord(e);
+  for (const f of claims) if (f(c, e)) return;
+  const at = e.target as HTMLElement | null;
+  const code = !!at?.matches?.(".monaco-editor .inputarea, .monaco-editor .native-edit-context");
+  const typing = !!at?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm");
   // In a text field Ctrl+Enter finishes the writing, and only the field knows what that means.
   if (c === "Mod+Enter" && at?.tagName === "TEXTAREA" && !at.closest(".monaco-editor, .xterm")) return;
-  if (press(c, typing, code)) { e.preventDefault(); e.stopPropagation(); }
+  if (press(c, typing, code)) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
 }

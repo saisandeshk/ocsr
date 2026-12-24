@@ -21,16 +21,41 @@ c:
 #     $0
 #     print(time.perf_counter() - start)
 `;
-export type Snippets = { text: string; list: Record<string, Record<string, string>>; problem?: { line: number; text: string } };
+export type Snippets = {
+  text: string;
+  list: Record<string, Record<string, string>>;
+  problem?: { line: number; text: string };
+};
 
 export function read(text: string): Snippets {
-  const d = parseDocument(text), e = d.errors[0], list: Snippets["list"] = {}; if (e) return { text, list, problem: { line: e.linePos?.[0].line ?? 1, text: e.message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, "") } };
-  const all = d.toJS() ?? {}; for (const [lang, of] of Object.entries(all)) if (of && typeof of === "object") for (const [word, body] of Object.entries(of)) if (["string", "number"].includes(typeof body)) (list[lang] ??= {})[word] = String(body).replace(/\n$/, "");
+  const d = parseDocument(text);
+  const e = d.errors[0];
+  const list: Snippets["list"] = {};
+  if (e)
+    return {
+      text,
+      list,
+      problem: {
+        line: e.linePos?.[0].line ?? 1,
+        text: e.message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, ""),
+      },
+    };
+  const all = d.toJS() ?? {};
+  for (const [lang, of] of Object.entries(all))
+    if (of && typeof of === "object")
+      for (const [word, body] of Object.entries(of))
+        if (["string", "number"].includes(typeof body)) (list[lang] ??= {})[word] = String(body).replace(/\n$/, "");
   return { text, list };
 }
 export default function (app: App) {
-  const file = join(home, "snippets.yaml"), text = () => (existsSync(file) ? readFileSync(file, "utf8") : start);
+  const file = join(home, "snippets.yaml");
+  const text = () => (existsSync(file) ? readFileSync(file, "utf8") : start);
   app.route("GET", "/api/snippets", () => read(text()));
   // Kept even while it does not parse: it is saved as it is typed.
-  app.route("PUT", "/api/snippets", async (c) => { const { text } = await c.json<{ text: string }>(); writeFileSync(file + ".part", String(text)); renameSync(file + ".part", file); return read(String(text)); });
+  app.route("PUT", "/api/snippets", async (c) => {
+    const { text } = await c.json<{ text: string }>();
+    writeFileSync(file + ".part", String(text));
+    renameSync(file + ".part", file);
+    return read(String(text));
+  });
 }

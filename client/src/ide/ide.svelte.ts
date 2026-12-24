@@ -18,240 +18,946 @@ import { bytesOf, viewOf } from "./views";
 
 type Ed = M.editor.IStandaloneCodeEditor;
 /** A line (or a stretch) other features draw on: the line being executed, a breakpoint, a value at the end of a line. */
-export type Mark = { line: number; endLine?: number; column?: number; endColumn?: number; whole?: boolean; class?: string; glyph?: string; margin?: string; hover?: string; after?: string; afterClass?: string; ruler?: string };
+export type Mark = {
+  line: number;
+  endLine?: number;
+  column?: number;
+  endColumn?: number;
+  whole?: boolean;
+  class?: string;
+  glyph?: string;
+  margin?: string;
+  hover?: string;
+  after?: string;
+  afterClass?: string;
+  ruler?: string;
+};
 /** A component that fills a tab instead of the text editor: a picture, a table, a comparison. */
-export type Shows = { load: () => Promise<{ default: Component<any> }>; props?: Record<string, any>; /** The file can be read as text too. */ text?: boolean };
+export type Shows = {
+  load: () => Promise<{ default: Component<any> }>;
+  props?: Record<string, any>;
+  /** The file can be read as text too. */ text?: boolean;
+};
 type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
 
 export class Tab {
-  path = $state(""); preview = $state(false); pinned = $state(false); doc = $state.raw<Doc | null>(null); shows = $state.raw<Shows | null>(null);
+  path = $state("");
+  preview = $state(false);
+  pinned = $state(false);
+  doc = $state.raw<Doc | null>(null);
+  shows = $state.raw<Shows | null>(null);
   /** When the file behind a picture or a table last changed. */
   at = $state(0);
   /** Not a file of the workspace: a library header, a comparison, assembly. */
   virtual?: { title: string; readonly: boolean };
-  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc">> = {}) { this.path = path; Object.assign(this, o); }
-  get title() { return this.virtual?.title ?? this.path.split("/").pop()!; } get dirty() { return !!this.doc?.dirty; } get gone() { return !!this.doc?.gone; }
+  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc">> = {}) {
+    this.path = path;
+    Object.assign(this, o);
+  }
+  get title() {
+    return this.virtual?.title ?? this.path.split("/").pop()!;
+  }
+  get dirty() {
+    return !!this.doc?.dirty;
+  }
+  get gone() {
+    return !!this.doc?.gone;
+  }
 }
 export class Group {
-  id = crypto.randomUUID().slice(0, 6); tabs = $state<Tab[]>([]); active = $state<string | null>(null); editor = $state.raw<Ed | null>(null);
+  id = crypto.randomUUID().slice(0, 6);
+  tabs = $state<Tab[]>([]);
+  active = $state<string | null>(null);
+  editor = $state.raw<Ed | null>(null);
   tab = $derived(this.tabs.find((t) => t.path === this.active) ?? null);
   /** Vim's line for its mode and commands, when Vim is on. */
   vim = $state.raw<HTMLElement | null>(null);
   /** Where the cursor and the scroll were in each text: exactly while the window lives, roughly (line, column, first line) after. */
-  views = new Map<string, M.editor.ICodeEditorViewState | null>(); places = new Map<string, number[]>(); recent: string[] = []; after: (() => void) | null = null;
-  has(path: string) { return this.tabs.some((t) => t.path === path); }
+  views = new Map<string, M.editor.ICodeEditorViewState | null>();
+  places = new Map<string, number[]>();
+  recent: string[] = [];
+  after: (() => void) | null = null;
+  has(path: string) {
+    return this.tabs.some((t) => t.path === path);
+  }
 }
 
 class Ide {
   docs = new Docs();
   groups = $state<Group[]>([new Group()]);
   /** Which group has the focus, and whether the second is below the first or beside it. */
-  at = $state(0); down = $state(false);
-  group = $derived(this.groups[this.at] ?? this.groups[0]); editor = $derived(this.group.editor); active = $derived(this.group.active); tab = $derived(this.group.tab);
+  at = $state(0);
+  down = $state(false);
+  group = $derived(this.groups[this.at] ?? this.groups[0]);
+  editor = $derived(this.group.editor);
+  active = $derived(this.group.active);
+  tab = $derived(this.group.tab);
   /** Every open tab. The same file may be in both groups. */
   tabs = $derived(this.groups.flatMap((g) => g.tabs));
   lang = $derived(this.tab?.doc?.lang ?? (this.active && !this.tab?.virtual ? langOf(this.active) : "text"));
-  tree = $state.raw<Entry[]>([]); known = new Map<string, Entry>();
+  tree = $state.raw<Entry[]>([]);
+  known = new Map<string, Entry>();
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
   /** The workspace the open texts belong to. */
-  private ws = ""; private dir = ""; private turns = 0; private loading = new Map<string, Promise<Doc | null>>(); private closed: { path: string; index: number; pinned: boolean; place?: number[] }[] = [];
-  private byOwner = new Map<string, Problem[]>(); private marks = new Map<string, Map<string, Mark[]>>(); private drawn = new WeakMap<Doc, string[]>();
-  private held = new Map<string, number>(); private gutter = new Set<(line: number, path: string) => boolean | void>(); private saving = new Set<(path: string) => unknown>(); private offers = new Set<(at: { path: string; line: number; column: number }) => Item[]>();
+  private ws = "";
+  private dir = "";
+  private turns = 0;
+  private loading = new Map<string, Promise<Doc | null>>();
+  private closed: { path: string; index: number; pinned: boolean; place?: number[] }[] = [];
+  private byOwner = new Map<string, Problem[]>();
+  private marks = new Map<string, Map<string, Mark[]>>();
+  private drawn = new WeakMap<Doc, string[]>();
+  private held = new Map<string, number>();
+  private gutter = new Set<(line: number, path: string) => boolean | void>();
+  private saving = new Set<(path: string) => unknown>();
+  private offers = new Set<(at: { path: string; line: number; column: number }) => Item[]>();
 
-  get monaco() { return this.docs.monaco; }
-  private async lib() { if (!this.docs.monaco) { const m = await import("./monaco"); this.docs.ensure = m.ensureLang; this.docs.monaco = m.monaco as any; } return this.docs.monaco!; }
+  get monaco() {
+    return this.docs.monaco;
+  }
+  private async lib() {
+    if (!this.docs.monaco) {
+      const m = await import("./monaco");
+      this.docs.ensure = m.ensureLang;
+      this.docs.monaco = m.monaco as any;
+    }
+    return this.docs.monaco!;
+  }
   constructor() {
     // Typing in a preview keeps it.
-    this.docs.onChange((path) => { for (const t of this.tabs) if (t.preview && t.path === path && t.dirty) t.preview = false; }); this.docs.shown = (path) => this.isOpen(path) || this.held.has(path); this.docs.uri = (path) => this.uri(path); this.docs.cursors = (d) => new Set(this.groups.flatMap((g) => (g.editor?.getModel() === d.model ? g.editor.getSelections()!.map((s) => s.positionLineNumber) : [])));
+    this.docs.onChange((path) => {
+      for (const t of this.tabs) if (t.preview && t.path === path && t.dirty) t.preview = false;
+    });
+    this.docs.shown = (path) => this.isOpen(path) || this.held.has(path);
+    this.docs.uri = (path) => this.uri(path);
+    this.docs.cursors = (d) =>
+      new Set(
+        this.groups.flatMap((g) =>
+          g.editor?.getModel() === d.model ? g.editor.getSelections()!.map((s) => s.positionLineNumber) : [],
+        ),
+      );
   }
   /** A full path ("/usr/include/stdio.h") is a file outside the workspace. It opens like any other, to read. */
-  uri(path: string) { return this.monaco!.Uri.file(path[0] === "/" ? path : this.dir + "/" + path); }
+  uri(path: string) {
+    return this.monaco!.Uri.file(path[0] === "/" ? path : this.dir + "/" + path);
+  }
   /** The workspace path of an address, or null when it lies outside (a system header, say). */
-  pathOf(uri: M.Uri | string) { const p = typeof uri === "string" ? decodeURIComponent(uri.replace(/^file:\/\//, "")) : uri.path; return this.dir && p.startsWith(this.dir + "/") ? p.slice(this.dir.length + 1) : null; }
-  isOpen(path: string) { return this.groups.some((g) => g.has(path)); }
+  pathOf(uri: M.Uri | string) {
+    const p = typeof uri === "string" ? decodeURIComponent(uri.replace(/^file:\/\//, "")) : uri.path;
+    return this.dir && p.startsWith(this.dir + "/") ? p.slice(this.dir.length + 1) : null;
+  }
+  isOpen(path: string) {
+    return this.groups.some((g) => g.has(path));
+  }
 
   /** Called when a workspace opens. Brings back its tabs, and whatever was typed and never arrived. */
   async load() {
-    const w = desk.ws; if (!w) return; if (this.ws === w.id) return void this.refresh(); await this.saveAll(); this.reset(); this.ws = this.docs.ws = w.id; this.dir = w.dir || ""; await this.lib(); await this.refresh(); if (this.ws !== w.id) return;
-    const s = w.ide, here = (p: string) => this.known.has(p), saved: any[] = (s.groups?.length ? s.groups : [{ tabs: s.tabs, active: s.active }]).slice(0, 2); this.panel = s.panel ?? null; this.down = !!s.down;
-    const groups = saved.map((x) => { const g = new Group(); g.tabs = (x.tabs || []).filter(here).map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p) })); for (const [p, at] of Object.entries<number[]>(x.places || {})) g.places.set(p, at); return { g, active: here(x.active) ? x.active : g.tabs[0]?.path }; }).filter((x, i) => !i || x.g.tabs.length);
-    if (groups.length > 1 && !groups[0].g.tabs.length) groups.shift(); this.groups = groups.map((x) => x.g); this.at = Math.min(s.at ?? 0, groups.length - 1);
-    await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true }))); if (this.ws === w.id) { await this.rescue(); emit("ide", { id: w.id }); }
+    const w = desk.ws;
+    if (!w) return;
+    if (this.ws === w.id) return void this.refresh();
+    await this.saveAll();
+    this.reset();
+    this.ws = this.docs.ws = w.id;
+    this.dir = w.dir || "";
+    await this.lib();
+    await this.refresh();
+    if (this.ws !== w.id) return;
+    const s = w.ide;
+    const here = (p: string) => this.known.has(p);
+    const saved: any[] = (s.groups?.length ? s.groups : [{ tabs: s.tabs, active: s.active }]).slice(0, 2);
+    this.panel = s.panel ?? null;
+    this.down = !!s.down;
+    const groups = saved
+      .map((x) => {
+        const g = new Group();
+        g.tabs = (x.tabs || []).filter(here).map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p) }));
+        for (const [p, at] of Object.entries<number[]>(x.places || {})) g.places.set(p, at);
+        return { g, active: here(x.active) ? x.active : g.tabs[0]?.path };
+      })
+      .filter((x, i) => !i || x.g.tabs.length);
+    if (groups.length > 1 && !groups[0].g.tabs.length) groups.shift();
+    this.groups = groups.map((x) => x.g);
+    this.at = Math.min(s.at ?? 0, groups.length - 1);
+    await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
+    if (this.ws === w.id) {
+      await this.rescue();
+      emit("ide", { id: w.id });
+    }
   }
-  private reset() { for (const d of this.docs.all.values()) this.docs.drop(d); this.byOwner.clear(); this.problems = []; this.marks.clear(); this.closed = []; this.turns++; this.groups = [new Group()]; this.at = 0; this.tree = []; this.known.clear(); this.loading.clear(); this.docs.late = false; this.trail = []; this.step = -1; }
+  private reset() {
+    for (const d of this.docs.all.values()) this.docs.drop(d);
+    this.byOwner.clear();
+    this.problems = [];
+    this.marks.clear();
+    this.closed = [];
+    this.turns++;
+    this.groups = [new Group()];
+    this.at = 0;
+    this.tree = [];
+    this.known.clear();
+    this.loading.clear();
+    this.docs.late = false;
+    this.trail = [];
+    this.step = -1;
+  }
   /** What was typed and never reached the server: a closed lid, a crash, a tunnel that did not come back. */
   private async rescue() {
-    const ws = this.ws, back: string[] = [];
+    const ws = this.ws;
+    const back: string[] = [];
     for (const d of await drafts.list(ws)) {
-      const old = await this.doc(d.path).catch(() => undefined); if (this.ws !== ws) return; if (old === undefined) continue; const doc = old ?? this.docs.make(d.path, ""), disk = { text: doc.text(), at: doc.at }; if (disk.text === d.text) { void drafts.drop(ws, d.path); if (!this.isOpen(d.path)) this.docs.drop(doc); continue; }
-      doc.base = d.base; this.docs.turn(doc, d.text); doc.saved = -1; doc.dirty = true; this.docs.meet(doc, disk); back.push(d.path); if (doc.clash) await this.open(d.path); else await this.docs.push(doc).catch(fail);
+      const old = await this.doc(d.path).catch(() => undefined);
+      if (this.ws !== ws) return;
+      if (old === undefined) continue;
+      const doc = old ?? this.docs.make(d.path, "");
+      const disk = { text: doc.text(), at: doc.at };
+      if (disk.text === d.text) {
+        void drafts.drop(ws, d.path);
+        if (!this.isOpen(d.path)) this.docs.drop(doc);
+        continue;
+      }
+      doc.base = d.base;
+      this.docs.turn(doc, d.text);
+      doc.saved = -1;
+      doc.dirty = true;
+      this.docs.meet(doc, disk);
+      back.push(d.path);
+      if (doc.clash) await this.open(d.path);
+      else await this.docs.push(doc).catch(fail);
     }
-    if (back.length) { await this.refresh(); toast(`Brought back what you typed in ${back.length > 2 ? back.length + " files" : back.join(" and ")} before the connection was lost`, { ms: 12_000, action: { label: "Show", run: () => void this.open(back[0]) } }); }
+    if (back.length) {
+      await this.refresh();
+      toast(
+        `Brought back what you typed in ${back.length > 2 ? back.length + " files" : back.join(" and ")} before the connection was lost`,
+        { ms: 12_000, action: { label: "Show", run: () => void this.open(back[0]) } },
+      );
+    }
   }
-  files(list = this.tree): Entry[] { return list.flatMap((e) => (e.dir ? this.files(e.children || []) : e.more ? [] : [e])); }
+  files(list = this.tree): Entry[] {
+    return list.flatMap((e) => (e.dir ? this.files(e.children || []) : e.more ? [] : [e]));
+  }
   async refresh() {
-    const ws = this.ws; if (!ws) return; const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null); if (!tree || ws !== this.ws) return;
-    const known = new Map<string, Entry>(), walk = (l: Entry[]) => { for (const e of l) { known.set(e.path, e); if (e.children) walk(e.children); } }; walk(tree); this.tree = tree; this.known = known;
+    const ws = this.ws;
+    if (!ws) return;
+    const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null);
+    if (!tree || ws !== this.ws) return;
+    const known = new Map<string, Entry>();
+    const walk = (l: Entry[]) => {
+      for (const e of l) {
+        known.set(e.path, e);
+        if (e.children) walk(e.children);
+      }
+    };
+    walk(tree);
+    this.tree = tree;
+    this.known = known;
     // The tree says when each file last changed: that is how a window that was away finds out what it missed.
-    for (const d of this.docs.all.values()) { const e = known.get(d.path); if (!d.virtual && !d.busy && (e ? e.at !== d.at : d.at && !d.dirty)) void this.docs.look(d.path, e?.at); } for (const t of this.tabs) if (t.shows) t.at = known.get(t.path)?.at ?? t.at;
+    for (const d of this.docs.all.values()) {
+      const e = known.get(d.path);
+      if (!d.virtual && !d.busy && (e ? e.at !== d.at : d.at && !d.dirty)) void this.docs.look(d.path, e?.at);
+    }
+    for (const t of this.tabs) if (t.shows) t.at = known.get(t.path)?.at ?? t.at;
   }
   /** Remembers the layout with the workspace. */
   keep() {
-    if (desk.ws?.id !== this.ws) return; const files = (g: Group) => g.tabs.filter((t) => !t.virtual && !t.preview), groups = this.groups.map((g) => { this.remember(g); return { tabs: files(g).map((t) => t.path), pinned: files(g).filter((t) => t.pinned).map((t) => t.path), active: g.tab?.virtual ? null : g.active, places: Object.fromEntries(files(g).flatMap((t) => (g.places.has(t.path) ? [[t.path, g.places.get(t.path)!]] : []))) }; });
-    desk.set({ ide: { ...desk.ws.ide, tabs: [...new Set(groups.flatMap((g) => g.tabs))], active: this.tab?.virtual ? desk.ws.ide.active : this.active, panel: this.panel, groups, at: this.at, down: this.down } });
+    if (desk.ws?.id !== this.ws) return;
+    const files = (g: Group) => g.tabs.filter((t) => !t.virtual && !t.preview);
+    const groups = this.groups.map((g) => {
+      this.remember(g);
+      return {
+        tabs: files(g).map((t) => t.path),
+        pinned: files(g)
+          .filter((t) => t.pinned)
+          .map((t) => t.path),
+        active: g.tab?.virtual ? null : g.active,
+        places: Object.fromEntries(
+          files(g).flatMap((t) => (g.places.has(t.path) ? [[t.path, g.places.get(t.path)!]] : [])),
+        ),
+      };
+    });
+    desk.set({
+      ide: {
+        ...desk.ws.ide,
+        tabs: [...new Set(groups.flatMap((g) => g.tabs))],
+        active: this.tab?.virtual ? desk.ws.ide.active : this.active,
+        panel: this.panel,
+        groups,
+        at: this.at,
+        down: this.down,
+      },
+    });
   }
-  private remember(g: Group) { const t = g.tab, e = g.editor; if (!t?.doc || !e || e.getModel() !== t.doc.model) return; g.views.set(t.path, e.saveViewState()); const p = e.getPosition(); if (p) g.places.set(t.path, [p.lineNumber, p.column, e.getVisibleRanges()[0]?.startLineNumber ?? 1]); }
+  private remember(g: Group) {
+    const t = g.tab;
+    const e = g.editor;
+    if (!t?.doc || !e || e.getModel() !== t.doc.model) return;
+    g.views.set(t.path, e.saveViewState());
+    const p = e.getPosition();
+    if (p) g.places.set(t.path, [p.lineNumber, p.column, e.getVisibleRanges()[0]?.startLineNumber ?? 1]);
+  }
 
   /** The text of a file, loaded once. Null when the file holds no text. */
   private doc(path: string, anyway = false): Promise<Doc | null> {
-    const old = this.docs.all.get(path); if (old) return Promise.resolve(old); const known = this.loading.get(path); if (known && !anyway) return known;
+    const old = this.docs.all.get(path);
+    if (old) return Promise.resolve(old);
+    const known = this.loading.get(path);
+    if (known && !anyway) return known;
     const job = (async () => {
-      const ws = this.ws, [f] = await Promise.all([api.get(this.docs.url(path) + (anyway ? "?text=1" : "")), this.lib()]); if (ws !== this.ws) throw new DOMException("", "AbortError"); if (typeof f.text !== "string") return null; const again = this.docs.all.get(path); if (again) return again;
-      const d = this.docs.make(path, f.text, { lang: desk.ws?.ide.langs?.[path], virtual: !!f.shown || path[0] === "/" }); d.at = f.at; d.encoding = f.encoding ?? "utf-8"; this.redraw(path); return d;
-    })().finally(() => { if (this.loading.get(path) === job) this.loading.delete(path); }); this.loading.set(path, job); return job;
+      const ws = this.ws;
+      const [f] = await Promise.all([api.get(this.docs.url(path) + (anyway ? "?text=1" : "")), this.lib()]);
+      if (ws !== this.ws) throw new DOMException("", "AbortError");
+      if (typeof f.text !== "string") return null;
+      const again = this.docs.all.get(path);
+      if (again) return again;
+      const d = this.docs.make(path, f.text, {
+        lang: desk.ws?.ide.langs?.[path],
+        virtual: !!f.shown || path[0] === "/",
+      });
+      d.at = f.at;
+      d.encoding = f.encoding ?? "utf-8";
+      this.redraw(path);
+      return d;
+    })().finally(() => {
+      if (this.loading.get(path) === job) this.loading.delete(path);
+    });
+    this.loading.set(path, job);
+    return job;
   }
   /** The text of a file as it is now, saved or not. */
-  async text(path = this.active || "") { const d = this.docs.all.get(path); return d ? d.model.getValue() : ((await api.get(this.docs.url(path))).text ?? ""); }
-  model(path = this.active || "") { return this.docs.all.get(path)?.model ?? null; }
+  async text(path = this.active || "") {
+    const d = this.docs.all.get(path);
+    return d ? d.model.getValue() : ((await api.get(this.docs.url(path))).text ?? "");
+  }
+  model(path = this.active || "") {
+    return this.docs.all.get(path)?.model ?? null;
+  }
 
   // Where a file opens: where it is open already, else where the focus is. A group that only shows things made from other files (assembly, a comparison) is left alone.
   private seat(path: string, beside?: boolean) {
-    const here = this.group, there = this.groups.find((g) => g !== here); if (!beside && here.has(path)) return here; if (there?.has(path)) return there; if (beside) return here.has(path) && here.tab?.virtual ? here : (there ?? this.grow());
+    const here = this.group;
+    const there = this.groups.find((g) => g !== here);
+    if (!beside && here.has(path)) return here;
+    if (there?.has(path)) return there;
+    if (beside) return here.has(path) && here.tab?.virtual ? here : (there ?? this.grow());
     return there && here.tabs.length && here.tabs.every((t) => t.virtual) ? there : here;
   }
-  private grow() { this.groups.push(new Group()); return this.groups[this.groups.length - 1]; }
-  focus(g: Group) { const i = this.groups.indexOf(g); if (i >= 0 && i !== this.at) { this.at = i; this.keep(); } }
+  private grow() {
+    this.groups.push(new Group());
+    return this.groups[this.groups.length - 1];
+  }
+  focus(g: Group) {
+    const i = this.groups.indexOf(g);
+    if (i >= 0 && i !== this.at) {
+      this.at = i;
+      this.keep();
+    }
+  }
 
-  async open(path: string, o: Place & { preview?: boolean; focus?: boolean; /** In the other group. */ beside?: boolean; /** As text, even when it has a view of its own or is not really text. */ as?: "text"; group?: Group; still?: boolean } = {}) {
-    const g = o.group ?? this.seat(path, o.beside), turn = ++this.turns; let t = g.tabs.find((x) => x.path === path); const was = g.active, fresh = !t;
-    if (!t) { t = new Tab(path, { preview: !!o.preview }); const i = g.tabs.findIndex((x) => x.preview); if (o.preview && i >= 0) { const [gone] = g.tabs.splice(i, 1, t); this.release(gone.doc); } else { const at = g.tabs.findIndex((x) => x.path === g.active); g.tabs.splice(at < 0 ? g.tabs.length : Math.max(at + 1, g.tabs.filter((x) => x.pinned).length), 0, t); } } else if (!o.preview) t.preview = false;
-    t = g.tabs.find((x) => x.path === path)!; if (o.focus !== false || !o.still) this.focus(g); this.front(g, path); if (desk.ws?.view === "read" && !o.still) desk.setView("both");
+  async open(
+    path: string,
+    o: Place & {
+      preview?: boolean;
+      focus?: boolean;
+      /** In the other group. */ beside?: boolean;
+      /** As text, even when it has a view of its own or is not really text. */ as?: "text";
+      group?: Group;
+      still?: boolean;
+    } = {},
+  ) {
+    const g = o.group ?? this.seat(path, o.beside);
+    const turn = ++this.turns;
+    let t = g.tabs.find((x) => x.path === path);
+    const was = g.active;
+    const fresh = !t;
+    if (!t) {
+      t = new Tab(path, { preview: !!o.preview });
+      const i = g.tabs.findIndex((x) => x.preview);
+      if (o.preview && i >= 0) {
+        const [gone] = g.tabs.splice(i, 1, t);
+        this.release(gone.doc);
+      } else {
+        const at = g.tabs.findIndex((x) => x.path === g.active);
+        g.tabs.splice(at < 0 ? g.tabs.length : Math.max(at + 1, g.tabs.filter((x) => x.pinned).length), 0, t);
+      }
+    } else if (!o.preview) t.preview = false;
+    t = g.tabs.find((x) => x.path === path)!;
+    if (o.focus !== false || !o.still) this.focus(g);
+    this.front(g, path);
+    if (desk.ws?.view === "read" && !o.still) desk.setView("both");
     try {
-      if (o.as || o.line) t.shows = null; else if (!t.doc) t.shows ??= viewOf(path);
-      if (!t.shows && !t.doc) { const d = await this.doc(path, o.as === "text"); if (!g.tabs.includes(t)) return this.release(d); if (d) { t.doc = d; if (d.virtual) t.virtual = { title: t.title, readonly: true }; } else t.shows = bytesOf(path); }
-      if (g.active !== path || (turn !== this.turns && !o.still)) { if (g.active === path) this.put(g); return this.keep(); }
-      this.put(g); if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor)); if (o.focus !== false) this.when(g, () => requestAnimationFrame(() => g.active === path && this.group === g && !t!.shows && g.editor?.focus())); this.keep();
-    } catch (e) { if (fresh) { const i = g.tabs.indexOf(t); if (i >= 0) g.tabs.splice(i, 1); if (g.active === path) { g.active = was && g.has(was) ? was : (g.tabs[0]?.path ?? null); this.put(g); } this.fold(g); } fail(e); }
+      if (o.as || o.line) t.shows = null;
+      else if (!t.doc) t.shows ??= viewOf(path);
+      if (!t.shows && !t.doc) {
+        const d = await this.doc(path, o.as === "text");
+        if (!g.tabs.includes(t)) return this.release(d);
+        if (d) {
+          t.doc = d;
+          if (d.virtual) t.virtual = { title: t.title, readonly: true };
+        } else t.shows = bytesOf(path);
+      }
+      if (g.active !== path || (turn !== this.turns && !o.still)) {
+        if (g.active === path) this.put(g);
+        return this.keep();
+      }
+      this.put(g);
+      if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor));
+      if (o.focus !== false)
+        this.when(g, () =>
+          requestAnimationFrame(() => g.active === path && this.group === g && !t!.shows && g.editor?.focus()),
+        );
+      this.keep();
+    } catch (e) {
+      if (fresh) {
+        const i = g.tabs.indexOf(t);
+        if (i >= 0) g.tabs.splice(i, 1);
+        if (g.active === path) {
+          g.active = was && g.has(was) ? was : (g.tabs[0]?.path ?? null);
+          this.put(g);
+        }
+        this.fold(g);
+      }
+      fail(e);
+    }
   }
   /** A tab that is not a file: `id` names it, and opening it again replaces its text. With `save` it can be edited. */
-  async openVirtual(id: string, o: { title: string; text: string; lang?: string; readonly?: boolean; line?: number; beside?: boolean; focus?: boolean; save?: (text: string) => Promise<unknown> }) {
-    const m = await this.lib(); let d = this.docs.all.get(id); if (d) { if (!d.dirty) this.docs.turn(d, o.text); } else { d = this.docs.make(id, o.text, { lang: o.lang || langOf(o.title), virtual: true, uri: m.Uri.parse("ocsr:/" + encodeURIComponent(id)) }); this.redraw(id); }
-    d.saved = d.dirty ? d.saved : d.model.getAlternativeVersionId(); d.write = o.save; const g = this.show_(id, { title: o.title, readonly: !o.save && o.readonly !== false }, o); g.tabs.find((t) => t.path === id)!.doc = d; this.put(g); if (o.line) this.when(g, () => this.reveal(o.line!, 1, undefined, undefined, g.editor));
+  async openVirtual(
+    id: string,
+    o: {
+      title: string;
+      text: string;
+      lang?: string;
+      readonly?: boolean;
+      line?: number;
+      beside?: boolean;
+      focus?: boolean;
+      save?: (text: string) => Promise<unknown>;
+    },
+  ) {
+    const m = await this.lib();
+    let d = this.docs.all.get(id);
+    if (d) {
+      if (!d.dirty) this.docs.turn(d, o.text);
+    } else {
+      d = this.docs.make(id, o.text, {
+        lang: o.lang || langOf(o.title),
+        virtual: true,
+        uri: m.Uri.parse("ocsr:/" + encodeURIComponent(id)),
+      });
+      this.redraw(id);
+    }
+    d.saved = d.dirty ? d.saved : d.model.getAlternativeVersionId();
+    d.write = o.save;
+    const g = this.show_(id, { title: o.title, readonly: !o.save && o.readonly !== false }, o);
+    g.tabs.find((t) => t.path === id)!.doc = d;
+    this.put(g);
+    if (o.line) this.when(g, () => this.reveal(o.line!, 1, undefined, undefined, g.editor));
     if (o.focus) this.when(g, () => requestAnimationFrame(() => g.editor?.focus()));
   }
   /** A tab filled by a component of yours. Opening the same `id` again gives it new props. */
-  openView(id: string, o: { title: string; beside?: boolean; focus?: boolean } & Shows) { const g = this.show_(id, { title: o.title, readonly: true }, o); g.tabs.find((t) => t.path === id)!.shows = { load: o.load, props: o.props }; this.put(g); }
-  private show_(id: string, virtual: Tab["virtual"], o: { beside?: boolean; focus?: boolean }) { const g = this.seat(id, o.beside), t = g.tabs.find((x) => x.path === id); if (t) t.virtual = virtual; else { const at = g.tabs.findIndex((x) => x.path === g.active); g.tabs.splice(at < 0 ? g.tabs.length : at + 1, 0, new Tab(id, { virtual })); } this.turns++; this.front(g, id); if (o.focus ?? !o.beside) this.focus(g); if (desk.ws?.view === "read") desk.setView("both"); return g; }
+  openView(id: string, o: { title: string; beside?: boolean; focus?: boolean } & Shows) {
+    const g = this.show_(id, { title: o.title, readonly: true }, o);
+    g.tabs.find((t) => t.path === id)!.shows = { load: o.load, props: o.props };
+    this.put(g);
+  }
+  private show_(id: string, virtual: Tab["virtual"], o: { beside?: boolean; focus?: boolean }) {
+    const g = this.seat(id, o.beside);
+    const t = g.tabs.find((x) => x.path === id);
+    if (t) t.virtual = virtual;
+    else {
+      const at = g.tabs.findIndex((x) => x.path === g.active);
+      g.tabs.splice(at < 0 ? g.tabs.length : at + 1, 0, new Tab(id, { virtual }));
+    }
+    this.turns++;
+    this.front(g, id);
+    if (o.focus ?? !o.beside) this.focus(g);
+    if (desk.ws?.view === "read") desk.setView("both");
+    return g;
+  }
 
   private front(g: Group, path: string) {
-    const from = g.tab; if (from?.path !== path) this.remember(g); g.active = path; g.recent = [path, ...g.recent.filter((p) => p !== path)].slice(0, 50);
-    if (from?.doc && from.path !== path) { const d = from.doc; queueMicrotask(() => { if (d.model.isDisposed()) return; if (d.changed) this.docs.tidy(d); d.changed = 0; void this.docs.push(d).catch(fail); }); }
+    const from = g.tab;
+    if (from?.path !== path) this.remember(g);
+    g.active = path;
+    g.recent = [path, ...g.recent.filter((p) => p !== path)].slice(0, 50);
+    if (from?.doc && from.path !== path) {
+      const d = from.doc;
+      queueMicrotask(() => {
+        if (d.model.isDisposed()) return;
+        if (d.changed) this.docs.tidy(d);
+        d.changed = 0;
+        void this.docs.push(d).catch(fail);
+      });
+    }
     // A text that takes a moment leaves the last one standing rather than flashing an empty page.
-    if (!g.tab?.doc && !g.tab?.shows) setTimeout(() => { if (g.active === path && g.tab && !g.tab.doc) g.editor?.setModel(null); }, 150);
+    if (!g.tab?.doc && !g.tab?.shows)
+      setTimeout(() => {
+        if (g.active === path && g.tab && !g.tab.doc) g.editor?.setModel(null);
+      }, 150);
   }
   /** Puts the active tab's text into the group's editor. */
   private put(g: Group) {
-    const e = g.editor, t = g.tab; if (!e || (t && !t.doc && !t.shows)) return; const m = t?.shows ? null : (t?.doc?.model ?? null);
-    if (e.getModel() !== m) { e.setModel(m); if (m) { const v = g.views.get(t!.path), at = g.places.get(t!.path); if (v) e.restoreViewState(v); else if (at && at[0] <= m.getLineCount()) { e.setPosition({ lineNumber: at[0], column: at[1] }); e.setScrollTop(e.getTopForLineNumber(at[2])); } } }
-    e.updateOptions({ readOnly: !!t?.virtual?.readonly }); if (g === this.group) this.moved(g);
-    const f = g.after; g.after = null; f?.();
+    const e = g.editor;
+    const t = g.tab;
+    if (!e || (t && !t.doc && !t.shows)) return;
+    const m = t?.shows ? null : (t?.doc?.model ?? null);
+    if (e.getModel() !== m) {
+      e.setModel(m);
+      if (m) {
+        const v = g.views.get(t!.path);
+        const at = g.places.get(t!.path);
+        if (v) e.restoreViewState(v);
+        else if (at && at[0] <= m.getLineCount()) {
+          e.setPosition({ lineNumber: at[0], column: at[1] });
+          e.setScrollTop(e.getTopForLineNumber(at[2]));
+        }
+      }
+    }
+    e.updateOptions({ readOnly: !!t?.virtual?.readonly });
+    if (g === this.group) this.moved(g);
+    const f = g.after;
+    g.after = null;
+    f?.();
   }
   // Runs now, or when the group has an editor.
-  private when(g: Group, f: () => void) { if (g.editor) f(); else { const old = g.after; g.after = () => { old?.(); f(); }; } }
-  reveal(line: number, column = 1, endLine?: number, endColumn?: number, e = this.editor) { if (!e?.getModel()) return; e.setSelection(endLine ? { startLineNumber: line, startColumn: column, endLineNumber: endLine, endColumn: endColumn ?? 1 } : { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column }); e.revealLineInCenterIfOutsideViewport(line); }
+  private when(g: Group, f: () => void) {
+    if (g.editor) f();
+    else {
+      const old = g.after;
+      g.after = () => {
+        old?.();
+        f();
+      };
+    }
+  }
+  reveal(line: number, column = 1, endLine?: number, endColumn?: number, e = this.editor) {
+    if (!e?.getModel()) return;
+    e.setSelection(
+      endLine
+        ? { startLineNumber: line, startColumn: column, endLineNumber: endLine, endColumn: endColumn ?? 1 }
+        : { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column },
+    );
+    e.revealLineInCenterIfOutsideViewport(line);
+  }
   /** The editor component of a group calls this when it is ready to show something, and with null when it goes. */
-  attach(g: Group, e: Ed | null) { if (!e) this.remember(g); g.editor = e; if (e) this.put(g); }
+  attach(g: Group, e: Ed | null) {
+    if (!e) this.remember(g);
+    g.editor = e;
+    if (e) this.put(g);
+  }
   /** The cursor moved in a group's editor. */
   moved(g: Group) {
-    if (g !== this.group) return; const e = g.editor, m = e?.getModel(), all = e?.getSelections(); if (!e || !m || !all?.length) return; const s = all[0];
-    Object.assign(this.cursor, { line: s.positionLineNumber, column: s.positionColumn, selected: all.reduce((n, x) => n + (x.isEmpty() ? 0 : m.getValueLengthInRange(x)), 0), lines: all.reduce((n, x) => n + x.endLineNumber - x.startLineNumber + 1, 0), cursors: all.length }); this.note(g.active!, s.positionLineNumber, s.positionColumn);
+    if (g !== this.group) return;
+    const e = g.editor;
+    const m = e?.getModel();
+    const all = e?.getSelections();
+    if (!e || !m || !all?.length) return;
+    const s = all[0];
+    Object.assign(this.cursor, {
+      line: s.positionLineNumber,
+      column: s.positionColumn,
+      selected: all.reduce((n, x) => n + (x.isEmpty() ? 0 : m.getValueLengthInRange(x)), 0),
+      lines: all.reduce((n, x) => n + x.endLineNumber - x.startLineNumber + 1, 0),
+      cursors: all.length,
+    });
+    this.note(g.active!, s.positionLineNumber, s.positionColumn);
   }
 
   /** Keeps a text loaded without a tab. Call `done` when you no longer need it. */
-  async hold(path: string) { this.held.set(path, (this.held.get(path) ?? 0) + 1); let open = true; const done = () => { if (!open) return; open = false; const n = this.held.get(path)! - 1; if (n) this.held.set(path, n); else this.held.delete(path); this.release(this.docs.all.get(path)); }; try { return { doc: await this.doc(path), done }; } catch (e) { done(); throw e; } }
-  private release(d?: Doc | null) { if (!d || this.docs.shown(d.path) || d.model.isDisposed()) return; if (d.changed) this.docs.tidy(d); if (d.dirty && (!d.virtual || d.write)) void this.docs.push(d).catch(fail); else if (!d.busy) this.docs.drop(d); }
+  async hold(path: string) {
+    this.held.set(path, (this.held.get(path) ?? 0) + 1);
+    let open = true;
+    const done = () => {
+      if (!open) return;
+      open = false;
+      const n = this.held.get(path)! - 1;
+      if (n) this.held.set(path, n);
+      else this.held.delete(path);
+      this.release(this.docs.all.get(path));
+    };
+    try {
+      return { doc: await this.doc(path), done };
+    } catch (e) {
+      done();
+      throw e;
+    }
+  }
+  private release(d?: Doc | null) {
+    if (!d || this.docs.shown(d.path) || d.model.isDisposed()) return;
+    if (d.changed) this.docs.tidy(d);
+    if (d.dirty && (!d.virtual || d.write)) void this.docs.push(d).catch(fail);
+    else if (!d.busy) this.docs.drop(d);
+  }
   // An empty group closes, unless it is the last one.
-  private fold(g: Group) { if (g.tabs.length || this.groups.length < 2) return; const i = this.groups.indexOf(g); if (i >= 0) { this.groups.splice(i, 1); this.at = 0; } }
+  private fold(g: Group) {
+    if (g.tabs.length || this.groups.length < 2) return;
+    const i = this.groups.indexOf(g);
+    if (i >= 0) {
+      this.groups.splice(i, 1);
+      this.at = 0;
+    }
+  }
   async close(path: string, group?: Group) {
-    const g = group ?? (this.group.has(path) ? this.group : this.groups.find((x) => x.has(path))), i = g?.tabs.findIndex((t) => t.path === path) ?? -1; if (!g || i < 0) return; const t = g.tabs[i]; this.remember(g);
-    if (!t.virtual) { this.closed.push({ path, index: i, pinned: t.pinned, place: g.places.get(path) }); if (this.closed.length > 50) this.closed.shift(); } g.recent = g.recent.filter((p) => p !== path); const active = g.active === path; g.tabs.splice(i, 1);
-    if (active) { const n = g.recent.find((p) => g.has(p)) ?? g.tabs[Math.min(i, g.tabs.length - 1)]?.path; g.active = null; if (n) await this.open(n, { group: g, focus: false, still: true }); else { this.put(g); this.fold(g); } } g.views.delete(path); this.release(t.doc); this.keep();
+    const g = group ?? (this.group.has(path) ? this.group : this.groups.find((x) => x.has(path)));
+    const i = g?.tabs.findIndex((t) => t.path === path) ?? -1;
+    if (!g || i < 0) return;
+    const t = g.tabs[i];
+    this.remember(g);
+    if (!t.virtual) {
+      this.closed.push({ path, index: i, pinned: t.pinned, place: g.places.get(path) });
+      if (this.closed.length > 50) this.closed.shift();
+    }
+    g.recent = g.recent.filter((p) => p !== path);
+    const active = g.active === path;
+    g.tabs.splice(i, 1);
+    if (active) {
+      const n = g.recent.find((p) => g.has(p)) ?? g.tabs[Math.min(i, g.tabs.length - 1)]?.path;
+      g.active = null;
+      if (n) await this.open(n, { group: g, focus: false, still: true });
+      else {
+        this.put(g);
+        this.fold(g);
+      }
+    }
+    g.views.delete(path);
+    this.release(t.doc);
+    this.keep();
   }
   /** Closes several at once. Pinned ones stay. */
-  closeMany(g: Group, which: (t: Tab, i: number) => boolean) { for (const t of g.tabs.filter((t, i) => !t.pinned && which(t, i))) void this.close(t.path, g); }
-  get canReopen() { return this.closed.length > 0; }
-  async reopen() { const c = this.closed.pop(); if (!c) return; const g = this.group; if (c.place) g.places.set(c.path, c.place); await this.open(c.path); const t = g.tabs.find((x) => x.path === c.path); if (t) { t.pinned = c.pinned; this.shift(g, c.path, c.index); } }
-  pin(g: Group, path: string) { const t = g.tabs.find((x) => x.path === path); if (!t) return; t.pinned = !t.pinned; t.preview = false; this.shift(g, path, g.tabs.filter((x) => x.pinned && x !== t).length); }
+  closeMany(g: Group, which: (t: Tab, i: number) => boolean) {
+    for (const t of g.tabs.filter((t, i) => !t.pinned && which(t, i))) void this.close(t.path, g);
+  }
+  get canReopen() {
+    return this.closed.length > 0;
+  }
+  async reopen() {
+    const c = this.closed.pop();
+    if (!c) return;
+    const g = this.group;
+    if (c.place) g.places.set(c.path, c.place);
+    await this.open(c.path);
+    const t = g.tabs.find((x) => x.path === c.path);
+    if (t) {
+      t.pinned = c.pinned;
+      this.shift(g, c.path, c.index);
+    }
+  }
+  pin(g: Group, path: string) {
+    const t = g.tabs.find((x) => x.path === path);
+    if (!t) return;
+    t.pinned = !t.pinned;
+    t.preview = false;
+    this.shift(g, path, g.tabs.filter((x) => x.pinned && x !== t).length);
+  }
   /** Moves a tab inside its group. Pinned tabs stay in front. */
-  shift(g: Group, path: string, to: number) { const i = g.tabs.findIndex((t) => t.path === path); if (i < 0) return; const [t] = g.tabs.splice(i, 1), pins = g.tabs.filter((x) => x.pinned).length; g.tabs.splice(t.pinned ? Math.min(to, pins) : Math.max(to, pins), 0, t); this.keep(); }
+  shift(g: Group, path: string, to: number) {
+    const i = g.tabs.findIndex((t) => t.path === path);
+    if (i < 0) return;
+    const [t] = g.tabs.splice(i, 1);
+    const pins = g.tabs.filter((x) => x.pinned).length;
+    g.tabs.splice(t.pinned ? Math.min(to, pins) : Math.max(to, pins), 0, t);
+    this.keep();
+  }
   /** Takes a tab to the other group, opening it when there is only one. `copy` leaves it here too. */
-  carry(from: Group, path: string, o: { to?: Group; index?: number; copy?: boolean; down?: boolean; first?: boolean } = {}) {
-    const t = from.tabs.find((x) => x.path === path); if (!t || (!o.to && this.groups.length < 2 && !o.copy && from.tabs.length < 2)) return; this.remember(from); if (o.down !== undefined && this.groups.length < 2) this.down = o.down;
-    let to = o.to ?? this.groups.find((g) => g !== from); if (!to) { to = new Group(); if (o.first) { this.groups.unshift(to); this.at++; } else this.groups.push(to); }
-    if (!to.has(path)) to.tabs.splice(o.index ?? to.tabs.length, 0, new Tab(path, { doc: t.doc, shows: t.shows, virtual: t.virtual })); const place = from.places.get(path), view = from.views.get(path); if (place) to.places.set(path, place); if (view) to.views.set(path, view);
-    if (!o.copy) { const i = from.tabs.indexOf(t); from.tabs.splice(i, 1); from.recent = from.recent.filter((p) => p !== path); if (from.active === path) { from.active = null; const n = from.recent.find((p) => from.has(p)) ?? from.tabs[0]?.path; if (n) void this.open(n, { group: from, focus: false, still: true }); } this.fold(from); }
-    this.front(to, path); this.put(to); this.focus(to); this.when(to, () => requestAnimationFrame(() => to.editor?.focus())); this.keep();
+  carry(
+    from: Group,
+    path: string,
+    o: { to?: Group; index?: number; copy?: boolean; down?: boolean; first?: boolean } = {},
+  ) {
+    const t = from.tabs.find((x) => x.path === path);
+    if (!t || (!o.to && this.groups.length < 2 && !o.copy && from.tabs.length < 2)) return;
+    this.remember(from);
+    if (o.down !== undefined && this.groups.length < 2) this.down = o.down;
+    let to = o.to ?? this.groups.find((g) => g !== from);
+    if (!to) {
+      to = new Group();
+      if (o.first) {
+        this.groups.unshift(to);
+        this.at++;
+      } else this.groups.push(to);
+    }
+    if (!to.has(path))
+      to.tabs.splice(o.index ?? to.tabs.length, 0, new Tab(path, { doc: t.doc, shows: t.shows, virtual: t.virtual }));
+    const place = from.places.get(path);
+    const view = from.views.get(path);
+    if (place) to.places.set(path, place);
+    if (view) to.views.set(path, view);
+    if (!o.copy) {
+      const i = from.tabs.indexOf(t);
+      from.tabs.splice(i, 1);
+      from.recent = from.recent.filter((p) => p !== path);
+      if (from.active === path) {
+        from.active = null;
+        const n = from.recent.find((p) => from.has(p)) ?? from.tabs[0]?.path;
+        if (n) void this.open(n, { group: from, focus: false, still: true });
+      }
+      this.fold(from);
+    }
+    this.front(to, path);
+    this.put(to);
+    this.focus(to);
+    this.when(to, () => requestAnimationFrame(() => to.editor?.focus()));
+    this.keep();
   }
 
   // Back and forward through the places the cursor has been, across files. Steps shorter than ten lines are one place.
-  private trail: { path: string; line: number; column: number }[] = []; private step = $state(-1); private going = false;
-  get canBack() { return this.step > 0; } get canForward() { return this.step >= 0 && this.step < this.trail.length - 1; }
-  private note(path: string, line: number, column: number) { if (this.going) return; const last = this.trail[this.step]; if (last?.path === path && Math.abs(last.line - line) < 10) { last.line = line; last.column = column; return; } this.trail = [...this.trail.slice(Math.max(0, this.step - 80), this.step + 1), { path, line, column }]; this.step = this.trail.length - 1; }
-  async travel(by: -1 | 1) { let i = this.step + by; while (this.trail[i] && !this.isOpen(this.trail[i].path) && !this.known.has(this.trail[i].path)) i += by; const p = this.trail[i]; if (!p) return; this.step = i; this.going = true; try { await this.open(p.path, p); } finally { this.going = false; } }
+  private trail: { path: string; line: number; column: number }[] = [];
+  private step = $state(-1);
+  private going = false;
+  get canBack() {
+    return this.step > 0;
+  }
+  get canForward() {
+    return this.step >= 0 && this.step < this.trail.length - 1;
+  }
+  private note(path: string, line: number, column: number) {
+    if (this.going) return;
+    const last = this.trail[this.step];
+    if (last?.path === path && Math.abs(last.line - line) < 10) {
+      last.line = line;
+      last.column = column;
+      return;
+    }
+    this.trail = [...this.trail.slice(Math.max(0, this.step - 80), this.step + 1), { path, line, column }];
+    this.step = this.trail.length - 1;
+  }
+  async travel(by: -1 | 1) {
+    let i = this.step + by;
+    while (this.trail[i] && !this.isOpen(this.trail[i].path) && !this.known.has(this.trail[i].path)) i += by;
+    const p = this.trail[i];
+    if (!p) return;
+    this.step = i;
+    this.going = true;
+    try {
+      await this.open(p.path, p);
+    } finally {
+      this.going = false;
+    }
+  }
 
   /** Saves a file now, tidied and formatted. (Files save themselves while you type; that only writes what is there.) */
-  async save(path = this.active || "", force = false): Promise<void> { const d = this.docs.all.get(path); if (!d || (d.virtual && !d.write)) return; for (const f of this.saving) await Promise.race([f(path), new Promise((r) => setTimeout(r, 1500))]); this.docs.tidy(d); await this.docs.push(d, force); }
-  async saveAll() { await Promise.all([...this.docs.all.values()].filter((d) => d.dirty).map((d) => this.docs.push(d).catch(fail))); }
+  async save(path = this.active || "", force = false): Promise<void> {
+    const d = this.docs.all.get(path);
+    if (!d || (d.virtual && !d.write)) return;
+    for (const f of this.saving) await Promise.race([f(path), new Promise((r) => setTimeout(r, 1500))]);
+    this.docs.tidy(d);
+    await this.docs.push(d, force);
+  }
+  async saveAll() {
+    await Promise.all([...this.docs.all.values()].filter((d) => d.dirty).map((d) => this.docs.push(d).catch(fail)));
+  }
   /** Runs before a file is saved on purpose: a formatter. */
   private moving = new Set<(from: string, to: string) => unknown>();
   /** Lets a feature act before a file moves: imports follow it. It has two seconds. */
-  beforeMove(f: (from: string, to: string) => unknown) { this.moving.add(f); return () => void this.moving.delete(f); }
-  beforeSave(f: (path: string) => unknown) { this.saving.add(f); return () => void this.saving.delete(f); }
+  beforeMove(f: (from: string, to: string) => unknown) {
+    this.moving.add(f);
+    return () => void this.moving.delete(f);
+  }
+  beforeSave(f: (path: string) => unknown) {
+    this.saving.add(f);
+    return () => void this.saving.delete(f);
+  }
   /** Creates files (existing ones are left alone unless `over`; what they held stays in the history under `why`), then opens the first. */
-  async write(files: Record<string, string>, o: { open?: boolean | string; over?: boolean; why?: string } = {}) { if (o.over) await this.saveAll(); await api.post(`/workspaces/${this.ws}/files`, { do: "write", path: "", files, keep: !o.over, why: o.why }); await this.refresh(); if (o.over) await Promise.all(Object.keys(files).map((p) => this.docs.look(p))); if (o.open !== false) await this.open(typeof o.open === "string" ? o.open : Object.keys(files)[0]); }
+  async write(files: Record<string, string>, o: { open?: boolean | string; over?: boolean; why?: string } = {}) {
+    if (o.over) await this.saveAll();
+    await api.post(`/workspaces/${this.ws}/files`, { do: "write", path: "", files, keep: !o.over, why: o.why });
+    await this.refresh();
+    if (o.over) await Promise.all(Object.keys(files).map((p) => this.docs.look(p)));
+    if (o.open !== false) await this.open(typeof o.open === "string" ? o.open : Object.keys(files)[0]);
+  }
   async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string }) {
-    const under = (p: string) => p === o.path || p.startsWith(o.path + "/"); if (o.do === "move" && o.to) for (const f of this.moving) await Promise.race([(async () => f(o.path, o.to!))().catch(fail), new Promise((r) => setTimeout(r, 2000))]); await this.saveAll(); await api.post(`/workspaces/${this.ws}/files`, o);
-    if (o.do === "delete") for (const g of [...this.groups]) for (const t of g.tabs.filter((t) => !t.virtual && under(t.path))) { if (t.doc) { t.doc.dirty = false; t.doc.changed = 0; t.doc.saved = t.doc.model.getAlternativeVersionId(); clearTimeout(t.doc.timer); } await this.close(t.path, g); }
+    const under = (p: string) => p === o.path || p.startsWith(o.path + "/");
+    if (o.do === "move" && o.to)
+      for (const f of this.moving)
+        await Promise.race([(async () => f(o.path, o.to!))().catch(fail), new Promise((r) => setTimeout(r, 2000))]);
+    await this.saveAll();
+    await api.post(`/workspaces/${this.ws}/files`, o);
+    if (o.do === "delete")
+      for (const g of [...this.groups])
+        for (const t of g.tabs.filter((t) => !t.virtual && under(t.path))) {
+          if (t.doc) {
+            t.doc.dirty = false;
+            t.doc.changed = 0;
+            t.doc.saved = t.doc.model.getAlternativeVersionId();
+            clearTimeout(t.doc.timer);
+          }
+          await this.close(t.path, g);
+        }
     if (o.do === "move") {
-      const to = (p: string) => o.to + p.slice(o.path.length); for (const g of this.groups) { this.remember(g); for (const [p, at] of [...g.places]) if (under(p)) g.places.set(to(p), at); for (const [p, v] of [...g.views]) if (under(p)) g.views.set(to(p), v); g.recent = g.recent.map((p) => (under(p) ? to(p) : p)); }
-      const old = [...this.docs.all.values()].filter((d) => !d.virtual && under(d.path)); for (const m of this.marks.values()) for (const [p, l] of [...m]) if (under(p)) { m.set(to(p), l); m.delete(p); }
-      for (const g of this.groups) { const active = g.active; for (const t of g.tabs) if (!t.virtual && under(t.path)) { t.doc = null; t.path = to(t.path); } if (active && under(active) && g.tab === null) { g.active = to(active); await this.open(g.active, { group: g, focus: false, still: true }); } } for (const d of old) this.docs.drop(d); emit("moved", { from: o.path, to: o.to });
+      const to = (p: string) => o.to + p.slice(o.path.length);
+      for (const g of this.groups) {
+        this.remember(g);
+        for (const [p, at] of [...g.places]) if (under(p)) g.places.set(to(p), at);
+        for (const [p, v] of [...g.views]) if (under(p)) g.views.set(to(p), v);
+        g.recent = g.recent.map((p) => (under(p) ? to(p) : p));
+      }
+      const old = [...this.docs.all.values()].filter((d) => !d.virtual && under(d.path));
+      for (const m of this.marks.values())
+        for (const [p, l] of [...m])
+          if (under(p)) {
+            m.set(to(p), l);
+            m.delete(p);
+          }
+      for (const g of this.groups) {
+        const active = g.active;
+        for (const t of g.tabs)
+          if (!t.virtual && under(t.path)) {
+            t.doc = null;
+            t.path = to(t.path);
+          }
+        if (active && under(active) && g.tab === null) {
+          g.active = to(active);
+          await this.open(g.active, { group: g, focus: false, still: true });
+        }
+      }
+      for (const d of old) this.docs.drop(d);
+      emit("moved", { from: o.path, to: o.to });
     }
-    await this.refresh(); this.keep();
+    await this.refresh();
+    this.keep();
   }
 
-  insert(text: string) { const e = this.editor; if (!e?.getModel()) return; e.executeEdits("ocsr", [{ range: e.getSelection()!, text, forceMoveMarkers: true }]); e.focus(); }
-  selection() { const e = this.editor, s = e?.getSelection(), m = e?.getModel(); return s && m ? { text: m.getValueInRange(s), startLine: s.startLineNumber, endLine: s.endLineNumber } : null; }
-  onChange(f: (path: string) => void) { return this.docs.onChange(f); }
+  insert(text: string) {
+    const e = this.editor;
+    if (!e?.getModel()) return;
+    e.executeEdits("ocsr", [{ range: e.getSelection()!, text, forceMoveMarkers: true }]);
+    e.focus();
+  }
+  selection() {
+    const e = this.editor;
+    const s = e?.getSelection();
+    const m = e?.getModel();
+    return s && m ? { text: m.getValueInRange(s), startLine: s.startLineNumber, endLine: s.endLineNumber } : null;
+  }
+  onChange(f: (path: string) => void) {
+    return this.docs.onChange(f);
+  }
   /** A click in the margin. Return true to say it was yours. */
-  onGutter(f: (line: number, path: string) => boolean | void) { this.gutter.add(f); return () => void this.gutter.delete(f); }
-  clickedGutter(line: number) { if (this.active) for (const f of this.gutter) if (f(line, this.active)) return; }
+  onGutter(f: (line: number, path: string) => boolean | void) {
+    this.gutter.add(f);
+    return () => void this.gutter.delete(f);
+  }
+  clickedGutter(line: number) {
+    if (this.active) for (const f of this.gutter) if (f(line, this.active)) return;
+  }
   /** Adds to the menu of a right-click in the text. */
-  onMenu(f: (at: { path: string; line: number; column: number }) => Item[]) { this.offers.add(f); return () => void this.offers.delete(f); }
-  menuAt(line: number, column: number) { return this.active ? [...this.offers].flatMap((f) => f({ path: this.active!, line, column })) : []; }
+  onMenu(f: (at: { path: string; line: number; column: number }) => Item[]) {
+    this.offers.add(f);
+    return () => void this.offers.delete(f);
+  }
+  menuAt(line: number, column: number) {
+    return this.active ? [...this.offers].flatMap((f) => f({ path: this.active!, line, column })) : [];
+  }
   /** Reads a file as another language from now on. */
-  setLang(lang: string) { const d = this.tab?.doc; if (!d) return; void this.docs.color(d, lang); if (!d.virtual && desk.ws) { const { [d.path]: _, ...rest } = desk.ws.ide.langs || {}; desk.set({ ide: { ...desk.ws.ide, langs: lang === langOf(d.path) ? rest : { ...rest, [d.path]: lang } } }); } }
+  setLang(lang: string) {
+    const d = this.tab?.doc;
+    if (!d) return;
+    void this.docs.color(d, lang);
+    if (!d.virtual && desk.ws) {
+      const { [d.path]: _, ...rest } = desk.ws.ide.langs || {};
+      desk.set({ ide: { ...desk.ws.ide, langs: lang === langOf(d.path) ? rest : { ...rest, [d.path]: lang } } });
+    }
+  }
 
   /** Problems from one source ("clangd", "gcc", …) replace the ones it gave before. `path` limits that to one file. */
-  setProblems(owner: string, list: Problem[], path?: string) { const rest = path ? (this.byOwner.get(owner) || []).filter((p) => p.path !== path) : []; this.byOwner.set(owner, [...rest, ...list]); const rank = { error: 0, warning: 1, info: 2, hint: 3 }; this.problems = [...this.byOwner.values()].flat().sort((a, b) => rank[a.severity] - rank[b.severity] || a.path.localeCompare(b.path) || a.line - b.line); }
+  setProblems(owner: string, list: Problem[], path?: string) {
+    const rest = path ? (this.byOwner.get(owner) || []).filter((p) => p.path !== path) : [];
+    this.byOwner.set(owner, [...rest, ...list]);
+    const rank = { error: 0, warning: 1, info: 2, hint: 3 };
+    this.problems = [...this.byOwner.values()]
+      .flat()
+      .sort((a, b) => rank[a.severity] - rank[b.severity] || a.path.localeCompare(b.path) || a.line - b.line);
+  }
   /** Drawings by one feature on one file. An empty list removes them. */
-  mark(owner: string, path: string, list: Mark[]) { if (!this.marks.has(owner)) this.marks.set(owner, new Map()); this.marks.get(owner)!.set(path, list); this.redraw(path); }
-  unmark(owner: string) { const m = this.marks.get(owner); if (!m) return; this.marks.delete(owner); for (const p of m.keys()) this.redraw(p); }
+  mark(owner: string, path: string, list: Mark[]) {
+    if (!this.marks.has(owner)) this.marks.set(owner, new Map());
+    this.marks.get(owner)!.set(path, list);
+    this.redraw(path);
+  }
+  unmark(owner: string) {
+    const m = this.marks.get(owner);
+    if (!m) return;
+    this.marks.delete(owner);
+    for (const p of m.keys()) this.redraw(p);
+  }
   private redraw(path: string) {
-    const d = this.docs.all.get(path), model = d?.model; if (!d || !model) return; const all = [...this.marks.values()].flatMap((m) => m.get(path) || []).filter((m) => m.line >= 1 && m.line <= model.getLineCount());
-    this.drawn.set(d, model.deltaDecorations(this.drawn.get(d) || [], all.map((m) => ({ range: { startLineNumber: m.line, startColumn: m.column ?? 1, endLineNumber: m.endLine ?? m.line, endColumn: m.endColumn ?? (m.after !== undefined || !m.column ? model.getLineMaxColumn(Math.min(m.endLine ?? m.line, model.getLineCount())) : m.column + 1) }, options: { isWholeLine: m.whole ?? (!m.column && m.after === undefined), className: m.after === undefined ? m.class : undefined, glyphMarginClassName: m.glyph, linesDecorationsClassName: m.margin, hoverMessage: m.hover ? { value: m.hover } : undefined, glyphMarginHoverMessage: m.hover && m.glyph ? { value: m.hover } : undefined, after: m.after !== undefined ? { content: m.after, inlineClassName: m.afterClass || "after", cursorStops: 3 as any } : undefined, showIfCollapsed: true, stickiness: 1, overviewRuler: m.ruler ? { color: m.ruler, position: 4 } : undefined } }))));
+    const d = this.docs.all.get(path);
+    const model = d?.model;
+    if (!d || !model) return;
+    const all = [...this.marks.values()]
+      .flatMap((m) => m.get(path) || [])
+      .filter((m) => m.line >= 1 && m.line <= model.getLineCount());
+    this.drawn.set(
+      d,
+      model.deltaDecorations(
+        this.drawn.get(d) || [],
+        all.map((m) => ({
+          range: {
+            startLineNumber: m.line,
+            startColumn: m.column ?? 1,
+            endLineNumber: m.endLine ?? m.line,
+            endColumn:
+              m.endColumn ??
+              (m.after !== undefined || !m.column
+                ? model.getLineMaxColumn(Math.min(m.endLine ?? m.line, model.getLineCount()))
+                : m.column + 1),
+          },
+          options: {
+            isWholeLine: m.whole ?? (!m.column && m.after === undefined),
+            className: m.after === undefined ? m.class : undefined,
+            glyphMarginClassName: m.glyph,
+            linesDecorationsClassName: m.margin,
+            hoverMessage: m.hover ? { value: m.hover } : undefined,
+            glyphMarginHoverMessage: m.hover && m.glyph ? { value: m.hover } : undefined,
+            after:
+              m.after !== undefined
+                ? { content: m.after, inlineClassName: m.afterClass || "after", cursorStops: 3 as any }
+                : undefined,
+            showIfCollapsed: true,
+            stickiness: 1,
+            overviewRuler: m.ruler ? { color: m.ruler, position: 4 } : undefined,
+          },
+        })),
+      ),
+    );
   }
 
-  show(panel: string) { this.panel = panel; if (desk.ws?.view === "read") desk.setView("both"); this.keep(); }
-  hide() { this.panel = null; this.keep(); }
-  toggle(panel?: string) { const p = panel || this.panel || panels.find((x) => x.when?.() ?? true)?.id; if (this.panel && (!panel || this.panel === panel)) this.hide(); else if (p) this.show(p); }
+  show(panel: string) {
+    this.panel = panel;
+    if (desk.ws?.view === "read") desk.setView("both");
+    this.keep();
+  }
+  hide() {
+    this.panel = null;
+    this.keep();
+  }
+  toggle(panel?: string) {
+    const p = panel || this.panel || panels.find((x) => x.when?.() ?? true)?.id;
+    if (this.panel && (!panel || this.panel === panel)) this.hide();
+    else if (p) this.show(p);
+  }
 
   listen() {
-    on("files", (e) => { if (e.workspace !== this.ws) return; if (e.tree) void this.refresh(); for (const p of e.paths as string[]) { void this.docs.look(p, e.at[p]); for (const t of this.tabs) if (t.shows && t.path === p && e.at[p]) t.at = e.at[p]; } });
-    on("reconnected", async () => { await this.refresh(); this.docs.again(0); }); on("desk", () => void this.load().catch(fail));
-    addEventListener("pagehide", () => { this.keep(); this.docs.leave(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) void this.saveAll(); });
+    on("files", (e) => {
+      if (e.workspace !== this.ws) return;
+      if (e.tree) void this.refresh();
+      for (const p of e.paths as string[]) {
+        void this.docs.look(p, e.at[p]);
+        for (const t of this.tabs) if (t.shows && t.path === p && e.at[p]) t.at = e.at[p];
+      }
+    });
+    on("reconnected", async () => {
+      await this.refresh();
+      this.docs.again(0);
+    });
+    on("desk", () => void this.load().catch(fail));
+    addEventListener("pagehide", () => {
+      this.keep();
+      this.docs.leave();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) void this.saveAll();
+    });
   }
 }
 export const ide = new Ide();

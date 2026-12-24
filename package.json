@@ -12,7 +12,8 @@
     "dev": "node server/main.ts --dev",
     "start": "node server/main.ts",
     "build": "vite build --config client/vite.config.ts && node client/compress.ts",
-    "check": "svelte-check --tsconfig client/tsconfig.json --threshold error && tsc -p server/tsconfig.json && tsc -p helper/tsconfig.json",
+    "check": "svelte-check --tsconfig client/tsconfig.json --threshold error && tsc -p server/tsconfig.json && tsc -p helper/tsconfig.json && prettier --check --log-level warn .",
+    "format": "prettier --write --log-level warn .",
     "test": "node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
@@ -57,6 +58,8 @@
     "monaco-vim": "^0.4.4",
     "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.1",
+    "prettier": "3.10.3",
+    "prettier-plugin-svelte": "4.2.0",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
     "typescript": "^6.0.3",

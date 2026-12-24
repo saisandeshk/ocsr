@@ -64,6 +64,7 @@ The desk listens only on the machine itself. The way in is SSH, with a key that 
 
 ```sh
 npm run build && npm run check && npm test
+npm run format   # before a commit
 ```
 
 Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](docs/DESIGN.md).

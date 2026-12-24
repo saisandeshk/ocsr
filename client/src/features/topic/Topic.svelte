@@ -14,72 +14,607 @@
   import { around, layers, links } from "../map/layout";
   import Junction from "./Junction.svelte";
   import Station from "./Station.svelte";
-  import { exercise, kinds, lesson, nextStep, openThing, openTopic, problem, resource, roles, said, type Thing } from "./topic";
+  import {
+    exercise,
+    kinds,
+    lesson,
+    nextStep,
+    openThing,
+    openTopic,
+    problem,
+    resource,
+    roles,
+    said,
+    type Thing,
+  } from "./topic";
   let { topic, line }: { topic: Topic; line: string } = $props();
-  type Row = { ref: string; no?: string; title: string; note?: string; thing: () => Thing }; type Group = { id: string; no?: string; title: string; note?: string; rows: Row[] };
-  const home = $derived(topic.paths.includes(line) ? line : topic.paths[0]), path = $derived(roadmap.path(home)), at = $derived(standingOf(topic.id)), known = $derived(at.state === "known" || at.state === "fading"), next = $derived(nextStep(topic, progress.marks)), mine = $derived(desk.ws?.topic === topic.id);
-  const stage = $derived.by(() => { const a = roadmap.atlas; if (!a) return 0; const { own, guests } = around(a, home), ids = [...guests, ...own]; return (layers(ids, links(a, ids, new Set(own))).get(topic.id) ?? -1) + 1; });
-  const sections = $derived<{ id: string; title: string; groups: Group[] }[]>([
-    { id: "learn", title: "Learn", groups: topic.parts.map((p) => ({ id: `${p.course}/${p.no}`, no: String(p.no), title: p.title, note: p.courseTitle, rows: p.lessons.map((l) => ({ ref: l.ref, no: l.no, title: l.title, thing: () => lesson(l) })) })) },
-    { id: "build", title: "Build", groups: topic.projects.map((p) => ({ id: p.ref, title: p.title, rows: p.steps.map((s) => ({ ref: s.ref, title: s.title, note: s.final ? "Final project" : "", thing: () => exercise(s) })) })) },
-    { id: "practice", title: "Practice", groups: topic.practice.map((s) => ({ id: s.ref, title: s.title, rows: s.problems.map((p) => ({ ref: p.ref, title: p.title, note: p.level, thing: () => problem(p) })) })) },
-  ].filter((s) => s.groups.length));
-  const ends = (section: string, ref: string) => (section === "learn" ? finished(progress.marks[ref]) : made(progress.marks[ref])), tally = (section: string, g: Group) => g.rows.filter((r) => ends(section, r.ref)).length;
+  type Row = { ref: string; no?: string; title: string; note?: string; thing: () => Thing };
+  type Group = { id: string; no?: string; title: string; note?: string; rows: Row[] };
+  const home = $derived(topic.paths.includes(line) ? line : topic.paths[0]);
+  const path = $derived(roadmap.path(home));
+  const at = $derived(standingOf(topic.id));
+  const known = $derived(at.state === "known" || at.state === "fading");
+  const next = $derived(nextStep(topic, progress.marks));
+  const mine = $derived(desk.ws?.topic === topic.id);
+  const stage = $derived.by(() => {
+    const a = roadmap.atlas;
+    if (!a) return 0;
+    const { own, guests } = around(a, home);
+    const ids = [...guests, ...own];
+    return (layers(ids, links(a, ids, new Set(own))).get(topic.id) ?? -1) + 1;
+  });
+  const sections = $derived<{ id: string; title: string; groups: Group[] }[]>(
+    [
+      {
+        id: "learn",
+        title: "Learn",
+        groups: topic.parts.map((p) => ({
+          id: `${p.course}/${p.no}`,
+          no: String(p.no),
+          title: p.title,
+          note: p.courseTitle,
+          rows: p.lessons.map((l) => ({ ref: l.ref, no: l.no, title: l.title, thing: () => lesson(l) })),
+        })),
+      },
+      {
+        id: "build",
+        title: "Build",
+        groups: topic.projects.map((p) => ({
+          id: p.ref,
+          title: p.title,
+          rows: p.steps.map((s) => ({
+            ref: s.ref,
+            title: s.title,
+            note: s.final ? "Final project" : "",
+            thing: () => exercise(s),
+          })),
+        })),
+      },
+      {
+        id: "practice",
+        title: "Practice",
+        groups: topic.practice.map((s) => ({
+          id: s.ref,
+          title: s.title,
+          rows: s.problems.map((p) => ({ ref: p.ref, title: p.title, note: p.level, thing: () => problem(p) })),
+        })),
+      },
+    ].filter((s) => s.groups.length),
+  );
+  const ends = (section: string, ref: string) =>
+    section === "learn" ? finished(progress.marks[ref]) : made(progress.marks[ref]);
+  const tally = (section: string, g: Group) => g.rows.filter((r) => ends(section, r.ref)).length;
   // The part you are in is open; you decide about the others.
-  let folds = $state<Record<string, boolean>>({}); const current = $derived.by(() => { for (const s of sections) for (const g of s.groups) if (g.rows.some((r) => !ends(s.id, r.ref)) && (s.id === "learn" ? tally(s.id, g) > 0 || g.rows.some((r) => progress.marks[r.ref]?.opened) : false)) return g.id; return sections[0]?.groups[0]?.id; });
+  let folds = $state<Record<string, boolean>>({});
+  const current = $derived.by(() => {
+    for (const s of sections)
+      for (const g of s.groups)
+        if (
+          g.rows.some((r) => !ends(s.id, r.ref)) &&
+          (s.id === "learn" ? tally(s.id, g) > 0 || g.rows.some((r) => progress.marks[r.ref]?.opened) : false)
+        )
+          return g.id;
+    return sections[0]?.groups[0]?.id;
+  });
   const digits = (rows: Row[]) => Math.max(...rows.map((r) => r.no?.length ?? 0));
   const isOpen = (id: string) => folds[id] ?? id === current;
-  const act = (t: Thing, e?: MouseEvent) => (desk.ws ? openThing(t, !!e && (e.ctrlKey || e.metaKey || e.button === 1)) : openTopic(topic, { path: home, thing: t }));
+  const act = (t: Thing, e?: MouseEvent) =>
+    desk.ws
+      ? openThing(t, !!e && (e.ctrlKey || e.metaKey || e.button === 1))
+      : openTopic(topic, { path: home, thing: t });
   // What the answers to its questions say. Asked each time the page opens, since reviews change it.
-  let recall = $state.raw<Knowledge | null>(null); $effect(() => { const id = topic.id; recall = null; void api.get<Knowledge>("/review/knowledge/" + id).then((k) => { if (topic.id === id) recall = k; }, () => {}); });
+  let recall = $state.raw<Knowledge | null>(null);
+  $effect(() => {
+    const id = topic.id;
+    recall = null;
+    void api.get<Knowledge>("/review/knowledge/" + id).then(
+      (k) => {
+        if (topic.id === id) recall = k;
+      },
+      () => {},
+    );
+  });
   const askable = $derived(topic.questions > 0);
-  const start = async () => { try { const t = next && (await next.open()); if (mine && t) openThing(t); else await openTopic(topic, { path: home, thing: t ?? undefined }); } catch (e) { fail(e); } };
-  const see = (id: string) => (desk.ws ? desk.add({ kind: "topic", ref: id, title: roadmap.topic(id)!.title }) : go("/topic/" + id));
-  function know() { const to = !known; mark(topic.id, { done: to }); said(to, topic.title, () => mark(topic.id, { done: !to })); }
-  const tick = (section: string, r: Row) => mark(r.ref, ends(section, r.ref) ? { read: false, done: false, passed: false } : { done: true });
-  const whole = (section: string, g: Group) => { const all = tally(section, g) === g.rows.length; markAll(Object.fromEntries(g.rows.map((r) => [r.ref, all ? { read: false, done: false, passed: false } : { done: true }]))); };
-  const icon = (r: Resource) => (/video/.test(r.type) ? Play : /book/.test(r.type) ? BookOpen : /paper|article/.test(r.type) ? FileText : Globe);
-  async function read(r: Resource, e: MouseEvent) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); try { await act(await resource(r)); } catch (x) { fail(x); } }
-  const shelves = $derived([{ title: "Read and watch", list: topic.resources.filter((r) => r.role.startsWith("primary")) }, { title: "More", list: topic.resources.filter((r) => !r.role.startsWith("primary")) }].filter((s) => s.list.length)); let wordy = $state<Record<string, boolean>>({});
+  const start = async () => {
+    try {
+      const t = next && (await next.open());
+      if (mine && t) openThing(t);
+      else await openTopic(topic, { path: home, thing: t ?? undefined });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const see = (id: string) =>
+    desk.ws ? desk.add({ kind: "topic", ref: id, title: roadmap.topic(id)!.title }) : go("/topic/" + id);
+  function know() {
+    const to = !known;
+    mark(topic.id, { done: to });
+    said(to, topic.title, () => mark(topic.id, { done: !to }));
+  }
+  const tick = (section: string, r: Row) =>
+    mark(r.ref, ends(section, r.ref) ? { read: false, done: false, passed: false } : { done: true });
+  const whole = (section: string, g: Group) => {
+    const all = tally(section, g) === g.rows.length;
+    markAll(
+      Object.fromEntries(
+        g.rows.map((r) => [r.ref, all ? { read: false, done: false, passed: false } : { done: true }]),
+      ),
+    );
+  };
+  const icon = (r: Resource) =>
+    /video/.test(r.type) ? Play : /book/.test(r.type) ? BookOpen : /paper|article/.test(r.type) ? FileText : Globe;
+  async function read(r: Resource, e: MouseEvent) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    try {
+      await act(await resource(r));
+    } catch (x) {
+      fail(x);
+    }
+  }
+  const shelves = $derived(
+    [
+      { title: "Read and watch", list: topic.resources.filter((r) => r.role.startsWith("primary")) },
+      { title: "More", list: topic.resources.filter((r) => !r.role.startsWith("primary")) },
+    ].filter((s) => s.list.length),
+  );
+  let wordy = $state<Record<string, boolean>>({});
 </script>
-<div class="page" data-path={home}><article class={{ two: sections.length > 0 }}>
-  <header>
-    <div class="where"><button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}><span class="sign small">{path?.code}</span>{path?.name}</button>{#if stage}<span class="num">Stage {stage}</span>{/if}</div>
-    <h1>{topic.title}</h1><p class="scope">{topic.scope}</p>
-    <div class="do">{#if next && !known}<Button look="path" size="l" class="next" onclick={start}><span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} /></Button>{:else if at.state === "fading"}<Button look="path" size="l" onclick={() => go("/review?topic=" + topic.id)}>Review it</Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>Open</Button>{/if}
-      <button class="state" aria-pressed={known} onclick={know}><Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>{#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}</em></button>
-      {#if askable}<button class="check" onclick={() => go(`/review?check=${topic.id}`)} {@attach tip("A few questions from all over it. Nothing is counted.")}>{#if recall?.asked}<span class="num">{recall.remembered} of {recall.asked}</span> answers remembered<i>·</i>{/if}<em>Check what I know</em></button>{/if}</div>
-  </header>
-  {#if topic.needs.length || topic.helps.length || topic.opens.length}<div class="sits"><Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} /></div>{/if}
-  {#if sections.length}<div class="main">
-    {#each sections as s (s.id)}<section aria-label={s.title}><h2>{s.title}</h2>
-      {#each s.groups as g (g.id)}{const open = $derived(isOpen(g.id)), n = $derived(tally(s.id, g))}
-        <div class={["group", { open }]}>
-          <button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}><span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">{g.title}</span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">{g.note}</small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span></button>
-          {#if open}<ol>{#each g.rows as r (r.ref)}{const done = $derived(ends(s.id, r.ref))}<li class={{ done }}><button class="row" onclick={(e) => act(r.thing(), e)} onauxclick={(e) => e.button === 1 && act(r.thing(), e)}>{#if r.no}<span class="num" style:min-width="{digits(g.rows)}ch">{r.no}</span>{/if}<span class="cut" {@attach tip(r.title.length > 60 ? r.title : "")}>{r.title}</span>{#if r.note}<small>{r.note}</small>{/if}</button><button class="tick" aria-pressed={done} aria-label={done ? `Not done: ${r.title}` : `Done: ${r.title}`} onclick={() => tick(s.id, r)}>{#if done}<Check size={14} strokeWidth={2.25} />{:else}<Circle size={13} strokeWidth={1.75} />{/if}</button></li>{/each}
-            <li class="all"><button onclick={() => whole(s.id, g)}>{n === g.rows.length ? "Mark none of these as done" : "Mark all as done"}</button></li></ol>{/if}
-        </div>{/each}</section>{/each}
-  </div>{/if}
-  <div class="shelf">
-    {#each shelves as s (s.title)}<section aria-label={s.title}><h2>{s.title}</h2><ul>{#each s.list as r (r.url + r.title)}{const Icon = $derived(icon(r)), key = $derived(r.url + r.title)}
-      <li><a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(r, e)}><Icon size={15} strokeWidth={1.75} /><b>{r.title}</b></a><p class="by">{[r.by, kinds[r.type] ?? "", r.free ? "" : "Paid"].filter(Boolean).join(" · ")}</p>
-        {#if r.use}<button class={["use", { full: wordy[key] }]} aria-expanded={!!wordy[key]} onclick={() => (wordy[key] = !wordy[key])}>{#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}. </em>{/if}{r.use}</button>{/if}</li>{/each}</ul></section>{/each}
-  </div>
-</article></div>
+
+<div class="page" data-path={home}>
+  <article class={{ two: sections.length > 0 }}>
+    <header>
+      <div class="where">
+        <button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}>
+          <span class="sign small">{path?.code}</span>{path?.name}
+        </button>{#if stage}<span class="num">Stage {stage}</span>{/if}
+      </div>
+      <h1>{topic.title}</h1>
+      <p class="scope">{topic.scope}</p>
+      <div class="do">
+        {#if next && !known}<Button look="path" size="l" class="next" onclick={start}>
+            <span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} />
+          </Button>{:else if at.state === "fading"}<Button
+            look="path"
+            size="l"
+            onclick={() => go("/review?topic=" + topic.id)}
+          >
+            Review it
+          </Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>
+            Open
+          </Button>{/if}
+        <button class="state" aria-pressed={known} onclick={know}>
+          <Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>
+            {#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}
+          </em>
+        </button>
+        {#if askable}<button
+            class="check"
+            onclick={() => go(`/review?check=${topic.id}`)}
+            {@attach tip("A few questions from all over it. Nothing is counted.")}
+          >
+            {#if recall?.asked}<span class="num">{recall.remembered} of {recall.asked}</span> answers remembered<i>
+                ·
+              </i>{/if}<em>Check what I know</em>
+          </button>{/if}
+      </div>
+    </header>
+    {#if topic.needs.length || topic.helps.length || topic.opens.length}<div class="sits">
+        <Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} />
+      </div>{/if}
+    {#if sections.length}<div class="main">
+        {#each sections as s (s.id)}<section aria-label={s.title}>
+            <h2>{s.title}</h2>
+            {#each s.groups as g (g.id)}{const open = $derived(isOpen(g.id)),
+                n = $derived(tally(s.id, g))}
+              <div class={["group", { open }]}>
+                <button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
+                  <span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">
+                    {g.title}
+                  </span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">
+                      {g.note}
+                    </small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span>
+                </button>
+                {#if open}<ol>
+                    {#each g.rows as r (r.ref)}{const done = $derived(ends(s.id, r.ref))}
+                      <li class={{ done }}>
+                        <button
+                          class="row"
+                          onclick={(e) => act(r.thing(), e)}
+                          onauxclick={(e) => e.button === 1 && act(r.thing(), e)}
+                        >
+                          {#if r.no}<span class="num" style:min-width="{digits(g.rows)}ch">{r.no}</span>{/if}<span
+                            class="cut"
+                            {@attach tip(r.title.length > 60 ? r.title : "")}
+                          >
+                            {r.title}
+                          </span>{#if r.note}<small>{r.note}</small>{/if}
+                        </button><button
+                          class="tick"
+                          aria-pressed={done}
+                          aria-label={done ? `Not done: ${r.title}` : `Done: ${r.title}`}
+                          onclick={() => tick(s.id, r)}
+                        >
+                          {#if done}<Check size={14} strokeWidth={2.25} />{:else}<Circle
+                              size={13}
+                              strokeWidth={1.75}
+                            />{/if}
+                        </button>
+                      </li>{/each}
+                    <li class="all">
+                      <button onclick={() => whole(s.id, g)}>
+                        {n === g.rows.length ? "Mark none of these as done" : "Mark all as done"}
+                      </button>
+                    </li>
+                  </ol>{/if}
+              </div>{/each}
+          </section>{/each}
+      </div>{/if}
+    <div class="shelf">
+      {#each shelves as s (s.title)}<section aria-label={s.title}>
+          <h2>{s.title}</h2>
+          <ul>
+            {#each s.list as r (r.url + r.title)}{const Icon = $derived(icon(r)),
+                key = $derived(r.url + r.title)}
+              <li>
+                <a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(r, e)}>
+                  <Icon size={15} strokeWidth={1.75} /><b>{r.title}</b>
+                </a>
+                <p class="by">{[r.by, kinds[r.type] ?? "", r.free ? "" : "Paid"].filter(Boolean).join(" · ")}</p>
+                {#if r.use}<button
+                    class={["use", { full: wordy[key] }]}
+                    aria-expanded={!!wordy[key]}
+                    onclick={() => (wordy[key] = !wordy[key])}
+                  >
+                    {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}. </em>{/if}{r.use}
+                  </button>{/if}
+              </li>{/each}
+          </ul>
+        </section>{/each}
+    </div>
+  </article>
+</div>
+
 <style>
-  .page { height: 100%; overflow: auto; background: var(--surface); container-type: inline-size; } article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 34px; max-width: 760px; margin: 0 auto; padding: 34px 36px 80px; }
-  .where { display: flex; align-items: center; gap: 12px; margin-left: -5px; } .where button { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px 0 5px; border-radius: var(--r-2); color: var(--ink-3); font: var(--t-control); } .where button:hover { background: var(--hover); color: var(--ink); }
-  h1 { margin-top: 10px; font: 650 30px/1.16 var(--sans); letter-spacing: -.026em; } .scope { max-width: 62ch; margin-top: 12px; font: var(--t-read); color: var(--ink-2); text-wrap: pretty; }
-  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 20px; } .do :global(.next) { max-width: 100%; min-width: 0; } .do :global(.next > svg) { flex: none; } small { font: 450 12.5px/1.3 var(--sans); letter-spacing: 0; opacity: .78; } .do :global(.next small) { min-width: 0; }
-  .state { display: flex; align-items: center; gap: 9px; min-width: 0; height: 38px; margin-left: -10px; padding: 0 10px; border-radius: var(--r-3); color: var(--ink-3); } .state em { display: flex; align-items: center; gap: 5px; margin-left: 4px; font: var(--t-control); color: var(--ink-2); white-space: nowrap; } .state:hover { background: var(--hover); } .state:hover em { color: var(--ink); }
-  .check { height: 38px; padding: 0 2px; color: var(--ink-3); } .check em { font: var(--t-control); color: var(--ink-2); } .check i { margin: 0 8px; font-style: normal; color: var(--ink-4); } .check:hover em { color: var(--ink); text-decoration: underline; text-decoration-color: var(--path); text-underline-offset: 4px; }
-  .sits { padding: 22px 0; border: solid var(--line); border-width: 1px 0; }
-  h2 { margin-bottom: 8px; font: 600 17px/1.3 var(--sans); letter-spacing: -.015em; } section + section { margin-top: 34px; }
-  .group { border-top: 1px solid var(--line); } .group:last-child { border-bottom: 1px solid var(--line); } .head { display: flex; align-items: center; gap: 8px; width: 100%; height: 42px; color: var(--ink); font: 500 14px/1.4 var(--sans); } .head small { flex: 0 1 auto; color: var(--ink-4); opacity: 1; } .head .num { margin-left: auto; padding-left: 8px; white-space: nowrap; } .head:hover .chev { color: var(--ink); } .chev { display: grid; place-items: center; width: 16px; margin-left: -2px; color: var(--ink-4); transition: rotate var(--fast); } .down { rotate: 90deg; }
-  ol { padding-bottom: 10px; } li { position: relative; } ol li { display: flex; align-items: center; margin: 0 -8px; border-radius: var(--r-2); } ol li:hover { background: var(--hover); } .row { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 32px; padding: 0 4px 0 30px; color: var(--ink-2); font: 400 14px/1.4 var(--sans); } .row .num { flex: none; } .row small { margin-left: auto; color: var(--ink-4); white-space: nowrap; opacity: 1; } li:hover .row { color: var(--ink); } .done .row { color: var(--ink-3); }
-  .tick { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-2); color: var(--ink-4); opacity: 0; } li:hover .tick, .tick:focus-visible, .done .tick { opacity: 1; } .done .tick { color: var(--path); } .tick:hover { color: var(--ink); } .all { opacity: 0; } ol:hover .all, .all:focus-within { opacity: 1; } .all button { height: 28px; padding: 0 30px; color: var(--ink-4); font-size: 12.5px; } .all button:hover { color: var(--ink); } ol .all:hover { background: none; }
-  .shelf li { padding: 11px 0 12px; border-top: 1px solid var(--line); } .shelf li:last-child { border-bottom: 1px solid var(--line); } a { display: flex; align-items: baseline; gap: 9px; color: var(--ink-4); text-decoration: none; } a > :global(svg) { flex: none; translate: 0 2px; } b { color: var(--ink); font: 550 14px/1.45 var(--sans); letter-spacing: -.005em; } a:hover b { text-decoration: underline; text-decoration-color: var(--path); text-underline-offset: 3px; text-decoration-thickness: 1.5px; } a:hover { color: var(--path); }
-  .by { margin: 1px 0 0 24px; color: var(--ink-4); font-size: 12.5px; } .use { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; margin: 5px 0 0 24px; color: var(--ink-3); font: 400 13px/1.55 var(--sans); text-align: left; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; } .use em { font-style: normal; color: var(--ink-2); } .use:hover { color: var(--ink-2); } .full { -webkit-line-clamp: none; line-clamp: none; }
-  @container (width < 560px) { article { gap: 26px; padding: 24px 18px 60px; } h1 { font-size: 24px; } .row { padding-left: 24px; gap: 9px; } .do :global(.next) { width: 100%; justify-content: flex-start; } .do :global(.next > svg) { margin-left: auto; } }
-  @container (width >= 1120px) { .two { grid-template-columns: minmax(0, 1fr) 400px; column-gap: 64px; max-width: 1180px; padding-top: 44px; } .two > header, .two > .sits { grid-column: 1 / -1; } }
+  .page {
+    height: 100%;
+    overflow: auto;
+    background: var(--surface);
+    container-type: inline-size;
+  }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 34px 36px 80px;
+  }
+  .where {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: -5px;
+  }
+  .where button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 26px;
+    padding: 0 8px 0 5px;
+    border-radius: var(--r-2);
+    color: var(--ink-3);
+    font: var(--t-control);
+  }
+  .where button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  h1 {
+    margin-top: 10px;
+    font: 650 30px/1.16 var(--sans);
+    letter-spacing: -0.026em;
+  }
+  .scope {
+    max-width: 62ch;
+    margin-top: 12px;
+    font: var(--t-read);
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 22px;
+    margin-top: 20px;
+  }
+  .do :global(.next) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .do :global(.next > svg) {
+    flex: none;
+  }
+  small {
+    font: 450 12.5px/1.3 var(--sans);
+    letter-spacing: 0;
+    opacity: 0.78;
+  }
+  .do :global(.next small) {
+    min-width: 0;
+  }
+  .state {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    height: 38px;
+    margin-left: -10px;
+    padding: 0 10px;
+    border-radius: var(--r-3);
+    color: var(--ink-3);
+  }
+  .state em {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 4px;
+    font: var(--t-control);
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .state:hover {
+    background: var(--hover);
+  }
+  .state:hover em {
+    color: var(--ink);
+  }
+  .check {
+    height: 38px;
+    padding: 0 2px;
+    color: var(--ink-3);
+  }
+  .check em {
+    font: var(--t-control);
+    color: var(--ink-2);
+  }
+  .check i {
+    margin: 0 8px;
+    font-style: normal;
+    color: var(--ink-4);
+  }
+  .check:hover em {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-underline-offset: 4px;
+  }
+  .sits {
+    padding: 22px 0;
+    border: solid var(--line);
+    border-width: 1px 0;
+  }
+  h2 {
+    margin-bottom: 8px;
+    font: 600 17px/1.3 var(--sans);
+    letter-spacing: -0.015em;
+  }
+  section + section {
+    margin-top: 34px;
+  }
+  .group {
+    border-top: 1px solid var(--line);
+  }
+  .group:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 42px;
+    color: var(--ink);
+    font: 500 14px/1.4 var(--sans);
+  }
+  .head small {
+    flex: 0 1 auto;
+    color: var(--ink-4);
+    opacity: 1;
+  }
+  .head .num {
+    margin-left: auto;
+    padding-left: 8px;
+    white-space: nowrap;
+  }
+  .head:hover .chev {
+    color: var(--ink);
+  }
+  .chev {
+    display: grid;
+    place-items: center;
+    width: 16px;
+    margin-left: -2px;
+    color: var(--ink-4);
+    transition: rotate var(--fast);
+  }
+  .down {
+    rotate: 90deg;
+  }
+  ol {
+    padding-bottom: 10px;
+  }
+  li {
+    position: relative;
+  }
+  ol li {
+    display: flex;
+    align-items: center;
+    margin: 0 -8px;
+    border-radius: var(--r-2);
+  }
+  ol li:hover {
+    background: var(--hover);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    padding: 0 4px 0 30px;
+    color: var(--ink-2);
+    font: 400 14px/1.4 var(--sans);
+  }
+  .row .num {
+    flex: none;
+  }
+  .row small {
+    margin-left: auto;
+    color: var(--ink-4);
+    white-space: nowrap;
+    opacity: 1;
+  }
+  li:hover .row {
+    color: var(--ink);
+  }
+  .done .row {
+    color: var(--ink-3);
+  }
+  .tick {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-2);
+    color: var(--ink-4);
+    opacity: 0;
+  }
+  li:hover .tick,
+  .tick:focus-visible,
+  .done .tick {
+    opacity: 1;
+  }
+  .done .tick {
+    color: var(--path);
+  }
+  .tick:hover {
+    color: var(--ink);
+  }
+  .all {
+    opacity: 0;
+  }
+  ol:hover .all,
+  .all:focus-within {
+    opacity: 1;
+  }
+  .all button {
+    height: 28px;
+    padding: 0 30px;
+    color: var(--ink-4);
+    font-size: 12.5px;
+  }
+  .all button:hover {
+    color: var(--ink);
+  }
+  ol .all:hover {
+    background: none;
+  }
+  .shelf li {
+    padding: 11px 0 12px;
+    border-top: 1px solid var(--line);
+  }
+  .shelf li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  a {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    color: var(--ink-4);
+    text-decoration: none;
+  }
+  a > :global(svg) {
+    flex: none;
+    translate: 0 2px;
+  }
+  b {
+    color: var(--ink);
+    font: 550 14px/1.45 var(--sans);
+    letter-spacing: -0.005em;
+  }
+  a:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+  }
+  a:hover {
+    color: var(--path);
+  }
+  .by {
+    margin: 1px 0 0 24px;
+    color: var(--ink-4);
+    font-size: 12.5px;
+  }
+  .use {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    margin: 5px 0 0 24px;
+    color: var(--ink-3);
+    font: 400 13px/1.55 var(--sans);
+    text-align: left;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .use em {
+    font-style: normal;
+    color: var(--ink-2);
+  }
+  .use:hover {
+    color: var(--ink-2);
+  }
+  .full {
+    -webkit-line-clamp: none;
+    line-clamp: none;
+  }
+  @container (width < 560px) {
+    article {
+      gap: 26px;
+      padding: 24px 18px 60px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    .row {
+      padding-left: 24px;
+      gap: 9px;
+    }
+    .do :global(.next) {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .do :global(.next > svg) {
+      margin-left: auto;
+    }
+  }
+  @container (width >= 1120px) {
+    .two {
+      grid-template-columns: minmax(0, 1fr) 400px;
+      column-gap: 64px;
+      max-width: 1180px;
+      padding-top: 44px;
+    }
+    .two > header,
+    .two > .sits {
+      grid-column: 1 / -1;
+    }
+  }
 </style>

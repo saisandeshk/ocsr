@@ -30,123 +30,866 @@
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
-  const ref = untrack(() => source.ref!), marks = new Marks(ref), words = new Words();
-  let d = $state.raw<Doc | null>(have(ref) ?? null), failed = $state(""), view = $state<HTMLElement>(), body = $state<HTMLElement>(), page = $state<HTMLElement>(), width = $state(0), share = $state(0), now = $state(""), lab = $state.raw<Lab>(), past = $state(false), wants = $state<boolean | null>(null);
-  const load = () => { failed = ""; void fetchDoc(ref).then((x) => (d = x), (e) => (failed = e.message)); }; if (!untrack(() => d)) load();
+  const ref = untrack(() => source.ref!);
+  const marks = new Marks(ref);
+  const words = new Words();
+  let d = $state.raw<Doc | null>(have(ref) ?? null);
+  let failed = $state("");
+  let view = $state<HTMLElement>();
+  let body = $state<HTMLElement>();
+  let page = $state<HTMLElement>();
+  let width = $state(0);
+  let share = $state(0);
+  let now = $state("");
+  let lab = $state.raw<Lab>();
+  let past = $state(false);
+  let wants = $state<boolean | null>(null);
+  const load = () => {
+    failed = "";
+    void fetchDoc(ref).then(
+      (x) => (d = x),
+      (e) => (failed = e.message),
+    );
+  };
+  if (!untrack(() => d)) load();
 
-  const mine = $derived(progress.marks[ref]), done = $derived(d?.kind === "lesson" ? finished(mine) : made(mine)), wide = $derived(width >= 1120), outline = $derived(wants ?? wide), gutter = $derived(width >= 620), section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now))), own = $derived(d ? begun(d) : null);
+  const mine = $derived(progress.marks[ref]);
+  const done = $derived(d?.kind === "lesson" ? finished(mine) : made(mine));
+  const wide = $derived(width >= 1120);
+  const outline = $derived(wants ?? wide);
+  const gutter = $derived(width >= 620);
+  const section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now)));
+  const own = $derived(d ? begun(d) : null);
   // Figures arrive in the colors of the page they will stand on.
-  const html = $derived(d ? (untrack(() => look.dark) ? d.html.replace(/(<figure class="fig"[^>]*data-themes[^>]*>\s*<img src="[^"?]+)"/g, '$1?theme=dark"') : d.html) : "");
-  $effect(() => { const dark = look.dark; body?.querySelectorAll<HTMLImageElement>(".fig[data-themes] img").forEach((i) => { const plain = i.src.replace(/\?theme=dark$/, ""), want = dark ? plain + "?theme=dark" : plain; if (i.src !== want) i.src = want; }); });
-
-  $effect(() => { // the page has been laid out: bring it to life, and go to where the reader was
-    if (!d || !body || !view) return; const doc = d, b = body, v = view; return untrack(() => {
-      const l = (lab = new Lab(doc)), stop = alive(b, doc, l), at = source.at, target = at && goTo(v, b, at); if (at?.flash) { flash(target || null); desk.mark(source.id, { flash: undefined }); } measure(); if (ide.tree.length) void l.recall();
-      const idle = requestIdleCallback(() => { marks.paint(b); words.read(b, marks.letters!); void marks.load().then(() => marks.paint(b), () => {}); for (const x of [doc.next, doc.prev]) if (x) void fetchDoc(x.ref).catch(() => {}); }, { timeout: 600 });
-      return () => { cancelIdleCallback(idle); stop(); l.close(); marks.clear(); words.clear(); };
+  const html = $derived(
+    d
+      ? untrack(() => look.dark)
+        ? d.html.replace(/(<figure class="fig"[^>]*data-themes[^>]*>\s*<img src="[^"?]+)"/g, '$1?theme=dark"')
+        : d.html
+      : "",
+  );
+  $effect(() => {
+    const dark = look.dark;
+    body?.querySelectorAll<HTMLImageElement>(".fig[data-themes] img").forEach((i) => {
+      const plain = i.src.replace(/\?theme=dark$/, "");
+      const want = dark ? plain + "?theme=dark" : plain;
+      if (i.src !== want) i.src = want;
     });
   });
-  $effect(() => { void marks.list; if (body && marks.letters) untrack(() => marks.paint(body!)); }); $effect(() => { void marks.picked; untrack(() => marks.point()); });
+
+  $effect(() => {
+    // the page has been laid out: bring it to life, and go to where the reader was
+    if (!d || !body || !view) return;
+    const doc = d;
+    const b = body;
+    const v = view;
+    return untrack(() => {
+      const l = (lab = new Lab(doc));
+      const stop = alive(b, doc, l);
+      const at = source.at;
+      const target = at && goTo(v, b, at);
+      if (at?.flash) {
+        flash(target || null);
+        desk.mark(source.id, { flash: undefined });
+      }
+      measure();
+      if (ide.tree.length) void l.recall();
+      const idle = requestIdleCallback(
+        () => {
+          marks.paint(b);
+          words.read(b, marks.letters!);
+          void marks.load().then(
+            () => marks.paint(b),
+            () => {},
+          );
+          for (const x of [doc.next, doc.prev]) if (x) void fetchDoc(x.ref).catch(() => {});
+        },
+        { timeout: 600 },
+      );
+      return () => {
+        cancelIdleCallback(idle);
+        stop();
+        l.close();
+        marks.clear();
+        words.clear();
+      };
+    });
+  });
+  $effect(() => {
+    void marks.list;
+    if (body && marks.letters) untrack(() => marks.paint(body!));
+  });
+  $effect(() => {
+    void marks.picked;
+    untrack(() => marks.point());
+  });
 
   /* ── Where you are ─────────────────────────────────────────────────────── */
-  let top = 90, heads: { id: string; y: number }[] = [], steps: { e: HTMLElement; y: number; end: number; at?: number }[] = [], timer = 0, queued = 0;
-  function measure() { if (!view || !body) return; const o = view.scrollTop - view.getBoundingClientRect().top; top = body.getBoundingClientRect().top + o - 24; heads = [...body.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({ id: h.id, y: h.getBoundingClientRect().top + o })); steps = [...body.querySelectorAll<HTMLElement>(".step")].map((e) => { const r = e.getBoundingClientRect(); return { e, y: r.top + o, end: r.bottom + o }; }); scrolled(); }
-  function scrolled() { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { if (!view) return; const y = view.scrollTop, room = view.scrollHeight - view.clientHeight; share = room > 40 ? Math.min(1, y / room) : 1; past = y > top; let at = ""; for (const h of heads) if (h.y <= y + 200) at = h.id; now = at || heads[0]?.id || ""; for (const s of steps) { const at = Math.max(0, Math.min(1, (y + 200 - s.y) / (s.end - s.y))); if (s.at === at) continue; s.at = at; s.e.classList.toggle("here", at > 0 && at < 1); s.e.classList.toggle("past", at === 1); s.e.style.setProperty("--in", at.toFixed(4)); } }); clearTimeout(timer); timer = window.setTimeout(keep, 350); }
-  const keep = () => { if (view && body && view.clientHeight && desk.sources.some((s) => s.id === source.id)) desk.mark(source.id, { ...placeOf(view, body), done: undefined }); };
-  onMount(() => { const seen = new ResizeObserver(() => measure()); if (page) seen.observe(page); return () => { seen.disconnect(); clearTimeout(timer); cancelAnimationFrame(queued); }; });
+  let top = 90;
+  let heads: { id: string; y: number }[] = [];
+  let steps: { e: HTMLElement; y: number; end: number; at?: number }[] = [];
+  let timer = 0;
+  let queued = 0;
+  function measure() {
+    if (!view || !body) return;
+    const o = view.scrollTop - view.getBoundingClientRect().top;
+    top = body.getBoundingClientRect().top + o - 24;
+    heads = [...body.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({
+      id: h.id,
+      y: h.getBoundingClientRect().top + o,
+    }));
+    steps = [...body.querySelectorAll<HTMLElement>(".step")].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { e, y: r.top + o, end: r.bottom + o };
+    });
+    scrolled();
+  }
+  function scrolled() {
+    cancelAnimationFrame(queued);
+    queued = requestAnimationFrame(() => {
+      if (!view) return;
+      const y = view.scrollTop;
+      const room = view.scrollHeight - view.clientHeight;
+      share = room > 40 ? Math.min(1, y / room) : 1;
+      past = y > top;
+      let at = "";
+      for (const h of heads) if (h.y <= y + 200) at = h.id;
+      now = at || heads[0]?.id || "";
+      for (const s of steps) {
+        const at = Math.max(0, Math.min(1, (y + 200 - s.y) / (s.end - s.y)));
+        if (s.at === at) continue;
+        s.at = at;
+        s.e.classList.toggle("here", at > 0 && at < 1);
+        s.e.classList.toggle("past", at === 1);
+        s.e.style.setProperty("--in", at.toFixed(4));
+      }
+    });
+    clearTimeout(timer);
+    timer = window.setTimeout(keep, 350);
+  }
+  const keep = () => {
+    if (view && body && view.clientHeight && desk.sources.some((s) => s.id === source.id))
+      desk.mark(source.id, { ...placeOf(view, body), done: undefined });
+  };
+  onMount(() => {
+    const seen = new ResizeObserver(() => measure());
+    if (page) seen.observe(page);
+    return () => {
+      seen.disconnect();
+      clearTimeout(timer);
+      cancelAnimationFrame(queued);
+    };
+  });
   // Another width or text size: stay on the same line.
-  let last = 0; $effect(() => { const w = width, s = prefs.readSize; void s; if (w && last && w !== last && view && body) { const at = untrack(() => desk.sources.find((x) => x.id === source.id)?.at); if (at) goTo(view, body, at); } last = w; });
-  const jump = (id: string) => { if (!view || !body) return; keep(); goTo(view, body, { a: id }, true); if (!wide) wants = null; };
-  $effect(() => { const at = source.at; if (at?.flash && d && view && body) untrack(() => { flash(goTo(view!, body!, at)); desk.mark(source.id, { flash: undefined }); }); });
+  let last = 0;
+  $effect(() => {
+    const w = width;
+    const s = prefs.readSize;
+    void s;
+    if (w && last && w !== last && view && body) {
+      const at = untrack(() => desk.sources.find((x) => x.id === source.id)?.at);
+      if (at) goTo(view, body, at);
+    }
+    last = w;
+  });
+  const jump = (id: string) => {
+    if (!view || !body) return;
+    keep();
+    goTo(view, body, { a: id }, true);
+    if (!wide) wants = null;
+  };
+  $effect(() => {
+    const at = source.at;
+    if (at?.flash && d && view && body)
+      untrack(() => {
+        flash(goTo(view!, body!, at));
+        desk.mark(source.id, { flash: undefined });
+      });
+  });
 
   /* ── Going somewhere ───────────────────────────────────────────────────── */
-  const go = (to: string, apart = false) => { if (to.split("#")[0] === ref) { const id = to.split("#")[1]; if (id) { jump(id); flash(body?.querySelector(`[id="${CSS.escape(id)}"]`) ?? null); } else view?.scrollTo({ top: 0, behavior: "smooth" }); return; } keep(); peek = null; void turnTo(source, to, { apart }).catch(fail); };
-  const back = () => { keep(); void turnBack(source).catch(fail); };
-  const on_ = () => { if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true }); if (d?.next) go(d.next.ref); };
+  const go = (to: string, apart = false) => {
+    if (to.split("#")[0] === ref) {
+      const id = to.split("#")[1];
+      if (id) {
+        jump(id);
+        flash(body?.querySelector(`[id="${CSS.escape(id)}"]`) ?? null);
+      } else view?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    keep();
+    peek = null;
+    void turnTo(source, to, { apart }).catch(fail);
+  };
+  const back = () => {
+    keep();
+    void turnBack(source).catch(fail);
+  };
+  const on_ = () => {
+    if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true });
+    if (d?.next) go(d.next.ref);
+  };
   let zoom = $state<{ src: string; alt: string; caption: string }>();
   async function clicked(e: MouseEvent) {
-    const t = e.target as HTMLElement, a = t.closest<HTMLElement>("a"), apart = e.ctrlKey || e.metaKey || e.button === 1;
-    if (a) { e.preventDefault(); if (a.dataset.ref) return go(a.dataset.ref, apart); if (a.dataset.file) return file(a.dataset.file); const url = (a as HTMLAnchorElement).href; if (/^https?:/.test(url)) return void openLink(url).catch(fail); return; }
-    if (e.button) return; const img = t.closest<HTMLImageElement>(".fig img"); if (img) { const f = img.closest(".fig")!; zoom = { src: img.currentSrc || img.src, alt: img.alt, caption: f.querySelector("figcaption")?.textContent ?? "" }; return; }
-    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]'); if (cite) { const at = cite.dataset.at ?? "", { openBook } = await import("../pdf"); return void openBook(cite.dataset.book!, { section: /§\s?([\d.]+)/.exec(at)?.[1], page: /pp?\.\s?(\w+)/.exec(at)?.[1] }).catch(fail); }
+    const t = e.target as HTMLElement;
+    const a = t.closest<HTMLElement>("a");
+    const apart = e.ctrlKey || e.metaKey || e.button === 1;
+    if (a) {
+      e.preventDefault();
+      if (a.dataset.ref) return go(a.dataset.ref, apart);
+      if (a.dataset.file) return file(a.dataset.file);
+      const url = (a as HTMLAnchorElement).href;
+      if (/^https?:/.test(url)) return void openLink(url).catch(fail);
+      return;
+    }
+    if (e.button) return;
+    const img = t.closest<HTMLImageElement>(".fig img");
+    if (img) {
+      const f = img.closest(".fig")!;
+      zoom = {
+        src: img.currentSrc || img.src,
+        alt: img.alt,
+        caption: f.querySelector("figcaption")?.textContent ?? "",
+      };
+      return;
+    }
+    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]');
+    if (cite) {
+      const at = cite.dataset.at ?? "";
+      const { openBook } = await import("../pdf");
+      return void openBook(cite.dataset.book!, {
+        section: /§\s?([\d.]+)/.exec(at)?.[1],
+        page: /pp?\.\s?(\w+)/.exec(at)?.[1],
+      }).catch(fail);
+    }
     if (getSelection()?.isCollapsed) marks.picked = marks.at(e.clientX, e.clientY);
   }
-  async function file(path: string) { try { const f = await api.get<string | { files: { name: string; dir: boolean }[] }>("/course-file/" + enc(path)), name = path.split("/").pop()!; await ide.openVirtual("course:" + path, { title: name, text: typeof f === "string" ? f : f.files.map((x) => x.name + (x.dir ? "/" : "")).join("\n") }); } catch (e) { fail(e); } }
+  async function file(path: string) {
+    try {
+      const f = await api.get<string | { files: { name: string; dir: boolean }[] }>("/course-file/" + enc(path));
+      const name = path.split("/").pop()!;
+      await ide.openVirtual("course:" + path, {
+        title: name,
+        text: typeof f === "string" ? f : f.files.map((x) => x.name + (x.dir ? "/" : "")).join("\n"),
+      });
+    } catch (e) {
+      fail(e);
+    }
+  }
 
   /* ── A look at a link or a word ────────────────────────────────────────── */
-  let peek = $state.raw<Look | null>(null), rest = 0, hold = false;
+  let peek = $state.raw<Look | null>(null);
+  let rest = 0;
+  let hold = false;
   function hover(e: PointerEvent) {
-    if (e.pointerType === "touch" || e.buttons) return; const a = (e.target as HTMLElement).closest<HTMLElement>("a.ref"); clearTimeout(rest); if (a) { const to = a.dataset.ref!; if (to.split("#")[0] === ref) return; void fetchDoc(to.split("#")[0]).catch(() => {}); const box = a.getClientRects()[0]; rest = window.setTimeout(() => (peek = { box, ref: to }), 320); return; }
-    const x = e.clientX, y = e.clientY; rest = window.setTimeout(() => { const w = words.under(x, y); if (w) peek = { box: w.box, word: w.w }; else if (!hold) peek = null; }, 260);
+    if (e.pointerType === "touch" || e.buttons) return;
+    const a = (e.target as HTMLElement).closest<HTMLElement>("a.ref");
+    clearTimeout(rest);
+    if (a) {
+      const to = a.dataset.ref!;
+      if (to.split("#")[0] === ref) return;
+      void fetchDoc(to.split("#")[0]).catch(() => {});
+      const box = a.getClientRects()[0];
+      rest = window.setTimeout(() => (peek = { box, ref: to }), 320);
+      return;
+    }
+    const x = e.clientX;
+    const y = e.clientY;
+    rest = window.setTimeout(() => {
+      const w = words.under(x, y);
+      if (w) peek = { box: w.box, word: w.w };
+      else if (!hold) peek = null;
+    }, 260);
   }
-  const leave = () => { clearTimeout(rest); rest = window.setTimeout(() => { if (!hold) peek = null; }, 160); };
+  const leave = () => {
+    clearTimeout(rest);
+    rest = window.setTimeout(() => {
+      if (!hold) peek = null;
+    }, 160);
+  };
 
   /* ── What is selected ──────────────────────────────────────────────────── */
-  let chosen = $state.raw<Range | null>(null), pick = $state<{ write: () => Promise<void> }>();
-  function choose() { const s = getSelection(), r = s?.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null; chosen = r && body?.contains(r.commonAncestorContainer) && r.toString().trim() && !(r.commonAncestorContainer as Element).closest?.("textarea") ? r.cloneRange() : null; if (chosen) marks.picked = ""; }
-  const under = (r: Range) => { let id = ""; for (const h of body!.querySelectorAll("h2[id], h3[id]")) if (h.compareDocumentPosition(r.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING) id = h.id; return id; };
-  async function put(kind: "mark" | "question") { if (!chosen || !marks.letters) return; const m = await marks.add(chosen, kind, under(chosen)); getSelection()?.removeAllRanges(); chosen = null; return m; }
-  const note = (text: string, more?: string) => { const m = marks.list.find((x) => x.id === marks.picked), a = m?.a ?? (chosen ? under(chosen) : now); emit("capture", { kind: source.kind, ref: a ? `${ref}#${a}` : ref, title: (d!.no ? d!.no + " " : "") + d!.title, section: d!.toc.find((t) => t.id === a)?.title, text: text.trim(), note: more }); };
+  let chosen = $state.raw<Range | null>(null);
+  let pick = $state<{ write: () => Promise<void> }>();
+  function choose() {
+    const s = getSelection();
+    const r = s?.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
+    chosen =
+      r &&
+      body?.contains(r.commonAncestorContainer) &&
+      r.toString().trim() &&
+      !(r.commonAncestorContainer as Element).closest?.("textarea")
+        ? r.cloneRange()
+        : null;
+    if (chosen) marks.picked = "";
+  }
+  const under = (r: Range) => {
+    let id = "";
+    for (const h of body!.querySelectorAll("h2[id], h3[id]"))
+      if (h.compareDocumentPosition(r.startContainer) & Node.DOCUMENT_POSITION_FOLLOWING) id = h.id;
+    return id;
+  };
+  async function put(kind: "mark" | "question") {
+    if (!chosen || !marks.letters) return;
+    const m = await marks.add(chosen, kind, under(chosen));
+    getSelection()?.removeAllRanges();
+    chosen = null;
+    return m;
+  }
+  const note = (text: string, more?: string) => {
+    const m = marks.list.find((x) => x.id === marks.picked);
+    const a = m?.a ?? (chosen ? under(chosen) : now);
+    emit("capture", {
+      kind: source.kind,
+      ref: a ? `${ref}#${a}` : ref,
+      title: (d!.no ? d!.no + " " : "") + d!.title,
+      section: d!.toc.find((t) => t.id === a)?.title,
+      text: text.trim(),
+      note: more,
+    });
+  };
 
   const here = () => active && !!d;
-  $effect(() => { if (!active) return; return untrack(() => command(
-    { id: "read.back", title: "Back to where you were", group: "Lesson", keys: "Alt+ArrowLeft", when: () => here() && !!source.trail?.length, run: back }, { id: "read.outline", title: "Outline of this lesson", group: "Lesson", keys: "Alt+O", icon: ListTree, when: here, run: () => (wants = !outline) },
-    { id: "read.next", title: "Next lesson", group: "Lesson", keys: "]", when: () => here() && !!d?.next, run: () => go(d!.next!.ref) }, { id: "read.previous", title: "Previous lesson", group: "Lesson", keys: "[", when: () => here() && !!d?.prev, run: () => go(d!.prev!.ref) },
-    { id: "read.done", title: "Mark as read, or not", group: "Lesson", when: here, run: () => mark(ref, d!.kind === "lesson" ? { read: !done } : { done: !done }) }, { id: "read.part", title: "Open the part this belongs to", group: "Lesson", when: () => here() && !!d?.part && kindOf(d.part) !== "problem", run: () => go(d!.part!) },
-    { id: "read.mark", title: "Highlight the selection", group: "Lesson", keys: "H", when: () => here() && !!chosen, run: () => put("mark") }, { id: "read.question", title: "Mark the selection as a question", group: "Lesson", keys: "Q", when: () => here() && !!chosen, run: () => put("question") }, { id: "read.note", title: "Write a note on the selection", group: "Lesson", keys: "N", when: () => here() && !!chosen, run: () => pick?.write() },
-    { id: "read.begin", title: "Start this exercise", group: "Lesson", when: () => here() && d!.kind !== "lesson", run: () => begin(d!) },
-  )); });
-  function key(e: KeyboardEvent) { if (e.key === "Escape") { if (marks.picked) marks.picked = ""; else if (peek) peek = null; else if (outline && !wide) wants = null; else return; e.preventDefault(); e.stopPropagation(); } const q = (e.target as HTMLElement).closest?.(".q[id]"); if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey) q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click(); }
-  $effect(() => { if (active && view && !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")) view.focus({ preventScroll: true }); });
+  $effect(() => {
+    if (!active) return;
+    return untrack(() =>
+      command(
+        {
+          id: "read.back",
+          title: "Back to where you were",
+          group: "Lesson",
+          keys: "Alt+ArrowLeft",
+          when: () => here() && !!source.trail?.length,
+          run: back,
+        },
+        {
+          id: "read.outline",
+          title: "Outline of this lesson",
+          group: "Lesson",
+          keys: "Alt+O",
+          icon: ListTree,
+          when: here,
+          run: () => (wants = !outline),
+        },
+        {
+          id: "read.next",
+          title: "Next lesson",
+          group: "Lesson",
+          keys: "]",
+          when: () => here() && !!d?.next,
+          run: () => go(d!.next!.ref),
+        },
+        {
+          id: "read.previous",
+          title: "Previous lesson",
+          group: "Lesson",
+          keys: "[",
+          when: () => here() && !!d?.prev,
+          run: () => go(d!.prev!.ref),
+        },
+        {
+          id: "read.done",
+          title: "Mark as read, or not",
+          group: "Lesson",
+          when: here,
+          run: () => mark(ref, d!.kind === "lesson" ? { read: !done } : { done: !done }),
+        },
+        {
+          id: "read.part",
+          title: "Open the part this belongs to",
+          group: "Lesson",
+          when: () => here() && !!d?.part && kindOf(d.part) !== "problem",
+          run: () => go(d!.part!),
+        },
+        {
+          id: "read.mark",
+          title: "Highlight the selection",
+          group: "Lesson",
+          keys: "H",
+          when: () => here() && !!chosen,
+          run: () => put("mark"),
+        },
+        {
+          id: "read.question",
+          title: "Mark the selection as a question",
+          group: "Lesson",
+          keys: "Q",
+          when: () => here() && !!chosen,
+          run: () => put("question"),
+        },
+        {
+          id: "read.note",
+          title: "Write a note on the selection",
+          group: "Lesson",
+          keys: "N",
+          when: () => here() && !!chosen,
+          run: () => pick?.write(),
+        },
+        {
+          id: "read.begin",
+          title: "Start this exercise",
+          group: "Lesson",
+          when: () => here() && d!.kind !== "lesson",
+          run: () => begin(d!),
+        },
+      ),
+    );
+  });
+  function key(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      if (marks.picked) marks.picked = "";
+      else if (peek) peek = null;
+      else if (outline && !wide) wants = null;
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const q = (e.target as HTMLElement).closest?.(".q[id]");
+    if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey)
+      q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
+  }
+  $effect(() => {
+    if (
+      active &&
+      view &&
+      !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")
+    )
+      view.focus({ preventScroll: true });
+  });
 </script>
+
 <svelte:document onselectionchange={choose} />
 <div class="reader" bind:clientWidth={width}>
   <div class="tools">
-    {#if source.trail?.length}<Button look="quiet" size="s" icon={ArrowLeft} label="Back to where you were" keys="Alt+ArrowLeft" onclick={back} />{/if}
-    <button class="where" aria-expanded={outline} onclick={() => (wants = !outline)}>{#if d && !past}<span class="cut name">{d.courseTitle}</span>{#if d.partTitle && d.partTitle !== d.title}<span class="over cut">{d.partTitle}</span>{/if}{:else if d}{#if d.no}<b class="num">{d.no}</b>{/if}<span class="cut name">{d.title}</span>{#if section}<span class="over cut">{section.title}</span>{/if}{:else}<span class="cut name">{source.title}</span>{/if}</button>
-    {#if done}<span class="done"><Check size={13} strokeWidth={2.25} />{d?.kind === "lesson" ? "Read" : "Done"}</span>{/if}
-    {#if d?.prev || d?.next}<Button look="quiet" size="s" icon={ChevronLeft} label={d.prev ? title(d.prev) : "Previous"} keys="[" disabled={!d.prev} onclick={() => go(d!.prev!.ref)} /><Button look="quiet" size="s" icon={ChevronRight} label={d.next ? title(d.next) : "Next"} keys="]" disabled={!d.next} onclick={() => go(d!.next!.ref)} />{/if}
-    <Button look="quiet" size="s" icon={ListTree} label="Outline" keys="Alt+O" pressed={outline || undefined} onclick={() => (wants = !outline)} />
+    {#if source.trail?.length}<Button
+        look="quiet"
+        size="s"
+        icon={ArrowLeft}
+        label="Back to where you were"
+        keys="Alt+ArrowLeft"
+        onclick={back}
+      />{/if}
+    <button class="where" aria-expanded={outline} onclick={() => (wants = !outline)}>
+      {#if d && !past}<span class="cut name">{d.courseTitle}</span>{#if d.partTitle && d.partTitle !== d.title}<span
+            class="over cut"
+          >
+            {d.partTitle}
+          </span>{/if}{:else if d}{#if d.no}<b class="num">{d.no}</b>{/if}<span class="cut name">
+          {d.title}
+        </span>{#if section}<span class="over cut">{section.title}</span>{/if}{:else}<span class="cut name">
+          {source.title}
+        </span>{/if}
+    </button>
+    {#if done}<span class="done">
+        <Check size={13} strokeWidth={2.25} />{d?.kind === "lesson" ? "Read" : "Done"}
+      </span>{/if}
+    {#if d?.prev || d?.next}<Button
+        look="quiet"
+        size="s"
+        icon={ChevronLeft}
+        label={d.prev ? title(d.prev) : "Previous"}
+        keys="["
+        disabled={!d.prev}
+        onclick={() => go(d!.prev!.ref)}
+      /><Button
+        look="quiet"
+        size="s"
+        icon={ChevronRight}
+        label={d.next ? title(d.next) : "Next"}
+        keys="]"
+        disabled={!d.next}
+        onclick={() => go(d!.next!.ref)}
+      />{/if}
+    <Button
+      look="quiet"
+      size="s"
+      icon={ListTree}
+      label="Outline"
+      keys="Alt+O"
+      pressed={outline || undefined}
+      onclick={() => (wants = !outline)}
+    />
     <i class="line" style:scale="{share} 1"></i>
   </div>
   <div class="stage">
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div bind:this={view} class={["view", { gutter, wide: wide && outline }]} style:--read="{prefs.readSize}px" tabindex="0" role="document" aria-label={d?.title ?? source.title} onscroll={() => { scrolled(); if (peek) peek = null; }} onkeydown={key}>
+    <div
+      bind:this={view}
+      class={["view", { gutter, wide: wide && outline }]}
+      style:--read="{prefs.readSize}px"
+      tabindex="0"
+      role="document"
+      aria-label={d?.title ?? source.title}
+      onscroll={() => {
+        scrolled();
+        if (peek) peek = null;
+      }}
+      onkeydown={key}
+    >
       <div bind:this={page} class="page">
         {#if d}
           <header>
-            <p class="from"><Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if said(d)}<b>{said(d)}</b>{/if}{#if d.level}<span>{d.level}</span>{/if}{#if d.part && d.part !== d.ref}{#if d.kind === "problem"}<span class="cut">{d.partTitle}</span>{:else}<button class="cut" onclick={() => go(d!.part!)}>{d.partTitle}</button>{/if}{:else if d.courseTitle}<span class="cut">{d.courseTitle}</span>{/if}</p>
+            <p class="from">
+              <Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if said(d)}<b>
+                  {said(d)}
+                </b>{/if}{#if d.level}<span>
+                  {d.level}
+                </span>{/if}{#if d.part && d.part !== d.ref}{#if d.kind === "problem"}<span class="cut">
+                    {d.partTitle}
+                  </span>{:else}<button class="cut" onclick={() => go(d!.part!)}>
+                    {d.partTitle}
+                  </button>{/if}{:else if d.courseTitle}<span class="cut">{d.courseTitle}</span>{/if}
+            </p>
             <h1>{d.title}</h1>
             {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
-              {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>Go on</Button>{:else if d.kind === "problem"}<Button look="path" size="l" icon={Play} onclick={() => begin(d!).catch(fail)}>Start</Button>{:else}{const langs = $derived(langsOf(d!))}<Button look="path" size="l" icon={Play} onclick={() => begin(d!).catch(fail)}>Start in {langName[langs[0]]}</Button><Menu items={langs.slice(1).map((l) => ({ label: langName[l], run: () => void begin(d!, l).catch(fail) }))} width={180}>{#snippet button({ toggle })}<Button look="quiet" size="l" onclick={toggle}>Another language</Button>{/snippet}</Menu>{/if}
-              {#if own && can("check")}<Button size="l" icon={Check} onclick={async () => { await begin(d!); await run("check"); }}>Check</Button>{/if}
-            </div>{/if}
+                {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
+                    Go on
+                  </Button>{:else if d.kind === "problem"}<Button
+                    look="path"
+                    size="l"
+                    icon={Play}
+                    onclick={() => begin(d!).catch(fail)}
+                  >
+                    Start
+                  </Button>{:else}{const langs = $derived(langsOf(d!))}<Button
+                    look="path"
+                    size="l"
+                    icon={Play}
+                    onclick={() => begin(d!).catch(fail)}
+                  >
+                    Start in {langName[langs[0]]}
+                  </Button><Menu
+                    items={langs
+                      .slice(1)
+                      .map((l) => ({ label: langName[l], run: () => void begin(d!, l).catch(fail) }))}
+                    width={180}
+                  >
+                    {#snippet button({ toggle })}<Button look="quiet" size="l" onclick={toggle}>
+                        Another language
+                      </Button>{/snippet}
+                  </Menu>{/if}
+                {#if own && can("check")}<Button
+                    size="l"
+                    icon={Check}
+                    onclick={async () => {
+                      await begin(d!);
+                      await run("check");
+                    }}
+                  >
+                    Check
+                  </Button>{/if}
+              </div>{/if}
           </header>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <article bind:this={body} class="lesson" onclick={clicked} onauxclick={(e) => e.button === 1 && clicked(e)} onpointermove={hover} onpointerleave={leave} oncopy={copied}>{@html html}</article>
+          <article
+            bind:this={body}
+            class="lesson"
+            onclick={clicked}
+            onauxclick={(e) => e.button === 1 && clicked(e)}
+            onpointermove={hover}
+            onpointerleave={leave}
+            oncopy={copied}
+          >
+            {@html html}
+          </article>
           <footer>
-            {#if d.kind === "lesson"}<div class="end"><Button look={done ? "line" : "path"} size="l" icon={done ? undefined : Check} onclick={on_}>{d.next ? (done ? "Go on" : "Done, go on") : done ? "Read" : "Done"}</Button><Button look="quiet" size="l" onclick={() => mark(ref, { read: !done })}>{done ? "Mark as not read" : "Only mark as read"}</Button></div>{:else if !(d.kind === "exercise" && !d.no)}<div class="end"><Button look={done ? "line" : "path"} size="l" icon={done ? undefined : Check} onclick={() => mark(ref, { done: !done })}>{done ? "Mark as not done" : "Mark as done"}</Button></div>{/if}
-            <nav aria-label="Before and after">{#if d.next}<button class="next" onclick={() => go(d!.next!.ref)}><small>Next</small><span>{title(d.next)}</span></button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}><small>Before this</small><span>{title(d.prev)}</span></button>{/if}</nav>
-            {#if d.credit}<p class="credit">From <button onclick={() => void openLink(d!.credit!.url).catch(fail)}>{d.credit.text}</button></p>{/if}
+            {#if d.kind === "lesson"}<div class="end">
+                <Button look={done ? "line" : "path"} size="l" icon={done ? undefined : Check} onclick={on_}>
+                  {d.next ? (done ? "Go on" : "Done, go on") : done ? "Read" : "Done"}
+                </Button><Button look="quiet" size="l" onclick={() => mark(ref, { read: !done })}>
+                  {done ? "Mark as not read" : "Only mark as read"}
+                </Button>
+              </div>{:else if !(d.kind === "exercise" && !d.no)}<div class="end">
+                <Button
+                  look={done ? "line" : "path"}
+                  size="l"
+                  icon={done ? undefined : Check}
+                  onclick={() => mark(ref, { done: !done })}
+                >
+                  {done ? "Mark as not done" : "Mark as done"}
+                </Button>
+              </div>{/if}
+            <nav aria-label="Before and after">
+              {#if d.next}<button class="next" onclick={() => go(d!.next!.ref)}>
+                  <small>Next</small><span>{title(d.next)}</span>
+                </button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}>
+                  <small>Before this</small><span>{title(d.prev)}</span>
+                </button>{/if}
+            </nav>
+            {#if d.credit}<p class="credit">
+                From <button onclick={() => void openLink(d!.credit!.url).catch(fail)}>{d.credit.text}</button>
+              </p>{/if}
           </footer>
-          <Pick bind:this={pick} {marks} range={chosen} box={page!} view={view!} onmark={put} onnote={note} oncard={() => { const a = chosen ? under(chosen) : now; return a ? `${ref}#${a}` : ref; }} ondone={() => { getSelection()?.removeAllRanges(); chosen = null; }} />
-        {:else if failed}<div class="say"><h3>{failed}</h3><Button onclick={load}>Try again</Button></div>{/if}
+          <Pick
+            bind:this={pick}
+            {marks}
+            range={chosen}
+            box={page!}
+            view={view!}
+            onmark={put}
+            onnote={note}
+            oncard={() => {
+              const a = chosen ? under(chosen) : now;
+              return a ? `${ref}#${a}` : ref;
+            }}
+            ondone={() => {
+              getSelection()?.removeAllRanges();
+              chosen = null;
+            }}
+          />
+        {:else if failed}<div class="say">
+            <h3>{failed}</h3>
+            <Button onclick={load}>Try again</Button>
+          </div>{/if}
       </div>
     </div>
-    {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}><Outline toc={d.toc} {now} marks={marks.sorted()} onpick={jump} onmark={(m) => { marks.picked = m.id; const r = marks.range(m.id); r?.startContainer.parentElement?.scrollIntoView({ block: "center" }); if (!wide) wants = null; void tick(); }} /></aside>{/if}
+    {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}>
+        <Outline
+          toc={d.toc}
+          {now}
+          marks={marks.sorted()}
+          onpick={jump}
+          onmark={(m) => {
+            marks.picked = m.id;
+            const r = marks.range(m.id);
+            r?.startContainer.parentElement?.scrollIntoView({ block: "center" });
+            if (!wide) wants = null;
+            void tick();
+          }}
+        />
+      </aside>{/if}
   </div>
 </div>
-<Peek look={peek} onenter={() => { hold = true; clearTimeout(rest); }} onleave={() => { hold = false; leave(); }} />
+<Peek
+  look={peek}
+  onenter={() => {
+    hold = true;
+    clearTimeout(rest);
+  }}
+  onleave={() => {
+    hold = false;
+    leave();
+  }}
+/>
 {#if zoom}<Zoom {...zoom} dark={look.dark && zoom.src.includes("theme=dark")} onclose={() => (zoom = undefined)} />{/if}
+
 <style>
-  .reader { display: flex; flex-direction: column; height: 100%; min-width: 0; background: var(--surface); }
-  .tools { position: relative; display: flex; align-items: center; gap: 2px; flex: none; height: var(--h-tool); padding: 0 5px; border-bottom: 1px solid var(--line); min-width: 0; } .line { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--path); transform-origin: left; pointer-events: none; }
-  .where { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; height: 26px; padding: 0 7px; border-radius: var(--r-2); color: var(--ink-2); font: 450 12.5px/26px var(--sans); } .where:hover { background: var(--hover); color: var(--ink); } .num { font-weight: 500; color: var(--path); } .name { flex: 0 1 auto; } .over { flex: 0 2 auto; color: var(--ink-4); } .over::before { content: "/"; margin-right: 8px; color: var(--line-3); } .done { display: flex; align-items: center; gap: 5px; margin: 0 6px; color: var(--ink-4); font: 500 11px/1 var(--mono); } .done :global(svg) { color: var(--path); }
-  .stage { position: relative; display: flex; flex: 1; min-height: 0; } .view { flex: 1; min-width: 0; overflow: hidden auto; overflow-anchor: none; outline: none; container-type: inline-size; font-size: var(--read); } .page { position: relative; max-width: calc(43em + 108px); margin: 0 auto; padding: 38px 40px 90px; } .gutter .page { padding-left: 58px; padding-right: 50px; }
-  h1 { margin: .36em 0 .62em; font: 660 1.94em/1.15 var(--sans); letter-spacing: -.028em; } .from { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--ink-3); font: 500 12px/1.4 var(--mono); letter-spacing: -.01em; } .from b { color: var(--ink); font-weight: 600; white-space: nowrap; } .from button:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--path); text-underline-offset: 4px; }
-  .do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 2em; } .lesson { min-height: 40vh; }
-  footer { max-width: 36.5em; margin-top: 3.6em; } .end { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 1.7em; } nav { display: grid; border-top: 1px solid var(--line-2); } nav button { display: grid; gap: 2px; padding: 13px 0 14px; border-bottom: 1px solid var(--line); color: var(--ink-2); font: 500 1em/1.4 var(--sans); } nav button:hover span { text-decoration: underline; text-decoration-color: var(--path); text-underline-offset: .24em; } nav .next { color: var(--ink); font-weight: 600; } small { color: var(--ink-4); font: var(--t-label); letter-spacing: .07em; text-transform: uppercase; } .credit { margin-top: 1.4em; color: var(--ink-4); font-size: 12.5px; } .credit button { text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; } .credit button:hover { color: var(--ink-2); }
-  .contents { overflow: auto; scrollbar-width: none; } .contents.sheet { position: absolute; z-index: 6; top: 6px; right: 6px; width: min(304px, calc(100% - 12px)); max-height: calc(100% - 40px); padding: 8px; } .contents.beside { --ground: var(--surface); flex: none; width: 268px; padding: 34px 14px 40px 0; }
-  .say { display: grid; justify-items: center; gap: 14px; padding: 18vh 0; text-align: center; } .say h3 { font: 500 15px/1.5 var(--sans); }
-  @container (width < 620px) { .page { padding: 26px 20px 70px; } h1 { font-size: 1.62em; } }
+  .reader {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    background: var(--surface);
+  }
+  .tools {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    height: var(--h-tool);
+    padding: 0 5px;
+    border-bottom: 1px solid var(--line);
+    min-width: 0;
+  }
+  .line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--path);
+    transform-origin: left;
+    pointer-events: none;
+  }
+  .where {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font: 450 12.5px/26px var(--sans);
+  }
+  .where:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .num {
+    font-weight: 500;
+    color: var(--path);
+  }
+  .name {
+    flex: 0 1 auto;
+  }
+  .over {
+    flex: 0 2 auto;
+    color: var(--ink-4);
+  }
+  .over::before {
+    content: "/";
+    margin-right: 8px;
+    color: var(--line-3);
+  }
+  .done {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 6px;
+    color: var(--ink-4);
+    font: 500 11px/1 var(--mono);
+  }
+  .done :global(svg) {
+    color: var(--path);
+  }
+  .stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .view {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden auto;
+    overflow-anchor: none;
+    outline: none;
+    container-type: inline-size;
+    font-size: var(--read);
+  }
+  .page {
+    position: relative;
+    max-width: calc(43em + 108px);
+    margin: 0 auto;
+    padding: 38px 40px 90px;
+  }
+  .gutter .page {
+    padding-left: 58px;
+    padding-right: 50px;
+  }
+  h1 {
+    margin: 0.36em 0 0.62em;
+    font: 660 1.94em/1.15 var(--sans);
+    letter-spacing: -0.028em;
+  }
+  .from {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    color: var(--ink-3);
+    font: 500 12px/1.4 var(--mono);
+    letter-spacing: -0.01em;
+  }
+  .from b {
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .from button:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-underline-offset: 4px;
+  }
+  .do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 2em;
+  }
+  .lesson {
+    min-height: 40vh;
+  }
+  footer {
+    max-width: 36.5em;
+    margin-top: 3.6em;
+  }
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 1.7em;
+  }
+  nav {
+    display: grid;
+    border-top: 1px solid var(--line-2);
+  }
+  nav button {
+    display: grid;
+    gap: 2px;
+    padding: 13px 0 14px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink-2);
+    font: 500 1em/1.4 var(--sans);
+  }
+  nav button:hover span {
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-underline-offset: 0.24em;
+  }
+  nav .next {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  small {
+    color: var(--ink-4);
+    font: var(--t-label);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .credit {
+    margin-top: 1.4em;
+    color: var(--ink-4);
+    font-size: 12.5px;
+  }
+  .credit button {
+    text-decoration: underline;
+    text-decoration-color: var(--line-3);
+    text-underline-offset: 3px;
+  }
+  .credit button:hover {
+    color: var(--ink-2);
+  }
+  .contents {
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .contents.sheet {
+    position: absolute;
+    z-index: 6;
+    top: 6px;
+    right: 6px;
+    width: min(304px, calc(100% - 12px));
+    max-height: calc(100% - 40px);
+    padding: 8px;
+  }
+  .contents.beside {
+    --ground: var(--surface);
+    flex: none;
+    width: 268px;
+    padding: 34px 14px 40px 0;
+  }
+  .say {
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    padding: 18vh 0;
+    text-align: center;
+  }
+  .say h3 {
+    font: 500 15px/1.5 var(--sans);
+  }
+  @container (width < 620px) {
+    .page {
+      padding: 26px 20px 70px;
+    }
+    h1 {
+      font-size: 1.62em;
+    }
+  }
 </style>

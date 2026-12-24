@@ -1,0 +1,10 @@
+# Not ours, made by a program, or laid out by hand on purpose.
+client/dist
+helper/darkreader.js
+content
+native
+laptop
+test/fixtures
+test/trace
+package-lock.json
+*.md

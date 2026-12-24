@@ -1,1 +1,18 @@
-{ "compilerOptions": { "target": "es2024", "module": "esnext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "allowJs": true, "checkJs": false, "isolatedModules": true, "verbatimModuleSyntax": true, "skipLibCheck": true, "allowImportingTsExtensions": true, "types": ["vite/client", "svelte"], "lib": ["es2024", "dom", "dom.iterable", "esnext"] }, "include": ["src/**/*.ts", "src/**/*.svelte", "../shared/**/*.ts"] }
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "svelte"],
+    "lib": ["es2024", "dom", "dom.iterable", "esnext"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "../shared/**/*.ts"]
+}

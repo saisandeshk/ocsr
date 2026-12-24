@@ -14,7 +14,8 @@ export const label = (lang: string) => NAMES[lang]?.[1] ?? langName[NAMES[lang]?
 /** The language as the desk names it (`Lang`), where it has one. */
 export const langId = (lang: string) => (NAMES[lang]?.[0] && langName[NAMES[lang][0]] ? NAMES[lang][0] : ["", "txt", "plaintext"].includes(lang) ? "text" : lang);
 
-let core: Promise<HighlighterCore> | undefined, now: HighlighterCore | undefined; const got = new Map<string, Promise<void>>();
+let core: Promise<HighlighterCore> | undefined;
+let now: HighlighterCore | undefined; const got = new Map<string, Promise<void>>();
 const theme = syntaxTheme("ocsr", "dark", Object.fromEntries(tokenNames.map((n) => [n, `var(--s-${n})`])) as Colors);
 /** Loads the grammars a document needs. After this, `paint` answers at once. */
 export async function ready(langs: Iterable<string>) {
@@ -25,11 +26,14 @@ export async function ready(langs: Iterable<string>) {
 /** The code as HTML. Colors are `var(--s-…)`, so they follow the theme. */
 export function paint(code: string, lang: string): string {
   const g = NAMES[lang]?.[0]; if (!g || !now || !now.getLoadedLanguages().includes(g)) return esc(code);
-  let html = "", style = "", text = ""; const flush = () => { if (text) html += style ? `<span style="${style}">${esc(text)}</span>` : esc(text); text = ""; };
+  let html = "";
+let style = "";
+let text = ""; const flush = () => { if (text) html += style ? `<span style="${style}">${esc(text)}</span>` : esc(text); text = ""; };
   now.codeToTokensBase(code, { lang: g, theme: "ocsr" }).forEach((line, i) => {
     if (i) text += "\n";
     for (const t of line) {
-      const f = t.fontStyle || 0, next = [t.color && t.color !== "var(--s-text)" ? `color:${t.color}` : "", f > 0 && f & 1 ? "font-style:italic" : "", f > 0 && f & 2 ? "font-weight:600" : ""].filter(Boolean).join(";");
+      const f = t.fontStyle || 0;
+const next = [t.color && t.color !== "var(--s-text)" ? `color:${t.color}` : "", f > 0 && f & 1 ? "font-style:italic" : "", f > 0 && f & 2 ? "font-weight:600" : ""].filter(Boolean).join(";");
       if (next !== style && t.content.trim()) { const gap = /\s*$/.exec(text)![0]; if (style) text = text.slice(0, text.length - gap.length); flush(); if (style) html += gap; style = next; }
       text += t.content;
     }

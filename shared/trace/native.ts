@@ -13,389 +13,1647 @@
 //   128…  step   flags (1 the frame changed, 2 memory changed), point, [frame], [runs: distance from the run before, length, bytes]
 // Everything before a step happened on the way to it.
 import type { Fn, Loc, Program, Type, Var } from "./program.ts";
-import { atMost, Column, Timeline, type Frame, type Obj, type State, type Target, type Value, type Write } from "./timeline.ts";
+import {
+  atMost,
+  Column,
+  Timeline,
+  type Frame,
+  type Obj,
+  type State,
+  type Target,
+  type Value,
+  type Write,
+} from "./timeline.ts";
 
-const PAGE = 4096, GRAIN = 8, REGISTERS = 256, SCRATCH = 2 ** 50, LIST = 200, DEEP = 60;
-const signals: Record<number, [string, string]> = { 1: ["SIGHUP", "a hangup"], 2: ["SIGINT", "an interrupt"], 3: ["SIGQUIT", "a quit"], 4: ["SIGILL", "an illegal instruction"], 5: ["SIGTRAP", "a trap"], 6: ["SIGABRT", "abort"], 7: ["SIGBUS", "a bus error"], 8: ["SIGFPE", "an arithmetic error, such as dividing by zero"], 9: ["SIGKILL", "a kill"], 10: ["SIGUSR1", "SIGUSR1"], 11: ["SIGSEGV", "a segmentation fault"], 12: ["SIGUSR2", "SIGUSR2"], 13: ["SIGPIPE", "a broken pipe"], 14: ["SIGALRM", "an alarm"], 15: ["SIGTERM", "a request to end"], 24: ["SIGXCPU", "its time limit"], 25: ["SIGXFSZ", "its file size limit"], 31: ["SIGSYS", "a forbidden system call"] };
+const PAGE = 4096;
+const GRAIN = 8;
+const REGISTERS = 256;
+const SCRATCH = 2 ** 50;
+const LIST = 200;
+const DEEP = 60;
+const signals: Record<number, [string, string]> = {
+  1: ["SIGHUP", "a hangup"],
+  2: ["SIGINT", "an interrupt"],
+  3: ["SIGQUIT", "a quit"],
+  4: ["SIGILL", "an illegal instruction"],
+  5: ["SIGTRAP", "a trap"],
+  6: ["SIGABRT", "abort"],
+  7: ["SIGBUS", "a bus error"],
+  8: ["SIGFPE", "an arithmetic error, such as dividing by zero"],
+  9: ["SIGKILL", "a kill"],
+  10: ["SIGUSR1", "SIGUSR1"],
+  11: ["SIGSEGV", "a segmentation fault"],
+  12: ["SIGUSR2", "SIGUSR2"],
+  13: ["SIGPIPE", "a broken pipe"],
+  14: ["SIGALRM", "an alarm"],
+  15: ["SIGTERM", "a request to end"],
+  24: ["SIGXCPU", "its time limit"],
+  25: ["SIGXFSZ", "its file size limit"],
+  31: ["SIGSYS", "a forbidden system call"],
+};
 export const signalName = (n: number) => signals[n]?.[0] ?? `signal ${n}`;
 
 /** Memory as a set of pages; what was never written reads as zero. */
 class Memory {
-  pages = new Map<number, Uint8Array>(); private lastKey = -1; private last: Uint8Array = new Uint8Array();
-  page(key: number) { if (key === this.lastKey) return this.last; let p = this.pages.get(key); if (!p) this.pages.set(key, (p = new Uint8Array(PAGE))); this.lastKey = key; return (this.last = p); }
+  pages = new Map<number, Uint8Array>();
+  private lastKey = -1;
+  private last: Uint8Array = new Uint8Array();
+  page(key: number) {
+    if (key === this.lastKey) return this.last;
+    let p = this.pages.get(key);
+    if (!p) this.pages.set(key, (p = new Uint8Array(PAGE)));
+    this.lastKey = key;
+    return (this.last = p);
+  }
   /** Puts `n` bytes at an address, keeping the ones they replace in `old`. */
-  swap(at: number, from: Uint8Array, fromAt: number, n: number, old: Uint8Array | null) { for (let i = 0; i < n; ) { const a = at + i, key = Math.floor(a / PAGE), off = a - key * PAGE, k = Math.min(n - i, PAGE - off), p = this.page(key); if (old) for (let j = 0; j < k; j++) old[fromAt + i + j] = p[off + j]; for (let j = 0; j < k; j++) p[off + j] = from[fromAt + i + j]; i += k; } }
-  read(at: number, n: number) { const out = new Uint8Array(n); for (let i = 0; i < n; ) { const a = at + i, key = Math.floor(a / PAGE), off = a - key * PAGE, k = Math.min(n - i, PAGE - off), p = this.pages.get(key); if (p) out.set(p.subarray(off, off + k), i); i += k; } return out; }
-  byte(at: number) { const key = Math.floor(at / PAGE); return this.pages.get(key)?.[at - key * PAGE] ?? 0; }
+  swap(at: number, from: Uint8Array, fromAt: number, n: number, old: Uint8Array | null) {
+    for (let i = 0; i < n;) {
+      const a = at + i;
+      const key = Math.floor(a / PAGE);
+      const off = a - key * PAGE;
+      const k = Math.min(n - i, PAGE - off);
+      const p = this.page(key);
+      if (old) for (let j = 0; j < k; j++) old[fromAt + i + j] = p[off + j];
+      for (let j = 0; j < k; j++) p[off + j] = from[fromAt + i + j];
+      i += k;
+    }
+  }
+  read(at: number, n: number) {
+    const out = new Uint8Array(n);
+    for (let i = 0; i < n;) {
+      const a = at + i;
+      const key = Math.floor(a / PAGE);
+      const off = a - key * PAGE;
+      const k = Math.min(n - i, PAGE - off);
+      const p = this.pages.get(key);
+      if (p) out.set(p.subarray(off, off + k), i);
+      i += k;
+    }
+    return out;
+  }
+  byte(at: number) {
+    const key = Math.floor(at / PAGE);
+    return this.pages.get(key)?.[at - key * PAGE] ?? 0;
+  }
 }
 
-type Block = { at: number; size: number; born: number; died: number; library: boolean; /** The block it was moved from. */ was: number; mapped: boolean; /** What argv points to. */ args?: boolean };
+type Block = {
+  at: number;
+  size: number;
+  born: number;
+  died: number;
+  library: boolean;
+  /** The block it was moved from. */ was: number;
+  mapped: boolean;
+  /** What argv points to. */ args?: boolean;
+};
 /** A variable, block or global that holds an address. `since` is when it came to be. */
 type Owner = { id: string; at: number; size: number; type: number; since: number; name: string; frame: number };
 type Slot = { fn: Fn; frame: number };
 
 export class NativeTimeline extends Timeline {
-  program: Program; private types: Type[]; private bias = 0; private tls = 0; private memory = new Memory(); private cursor = -1;
-  private pointOf = new Column(Int32Array); private frameTop = new Column(Float64Array); private runEnd = new Column(Int32Array); private wroteEnd = new Column(Int32Array);
-  private runAt = new Column(Float64Array); private runSize = new Column(Int32Array); private runFrom = new Column(Float64Array); private now = new Column(Uint8Array, 65536); private old = new Uint8Array(65536);
-  private wroteAt = new Column(Float64Array); private wroteSize = new Column(Float64Array);
-  private grains = new Map<number, number[]>(); private large: number[] = [];
-  private blocks: Block[] = []; private blockPages = new Map<number, number[]>(); private largeBlocks: number[] = [];
-  private slots: Slot[] = []; private results = new Map<number, Uint8Array>(); private fresh = true; private lastStop = { line: -1, call: -1 }; private ends = [new TextDecoder(), new TextDecoder()]; private last = false; private failed = false; private highest = 0;
-  private callEnds: number[] = []; private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
+  program: Program;
+  private types: Type[];
+  private bias = 0;
+  private tls = 0;
+  private memory = new Memory();
+  private cursor = -1;
+  private pointOf = new Column(Int32Array);
+  private frameTop = new Column(Float64Array);
+  private runEnd = new Column(Int32Array);
+  private wroteEnd = new Column(Int32Array);
+  private runAt = new Column(Float64Array);
+  private runSize = new Column(Int32Array);
+  private runFrom = new Column(Float64Array);
+  private now = new Column(Uint8Array, 65536);
+  private old = new Uint8Array(65536);
+  private wroteAt = new Column(Float64Array);
+  private wroteSize = new Column(Float64Array);
+  private grains = new Map<number, number[]>();
+  private large: number[] = [];
+  private blocks: Block[] = [];
+  private blockPages = new Map<number, number[]>();
+  private largeBlocks: number[] = [];
+  private slots: Slot[] = [];
+  private results = new Map<number, Uint8Array>();
+  private fresh = true;
+  private lastStop = { line: -1, call: -1 };
+  private ends = [new TextDecoder(), new TextDecoder()];
+  private last = false;
+  private failed = false;
+  private highest = 0;
+  private callEnds: number[] = [];
+  private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
 
-  constructor(program: Program, sources: Record<string, string>) { super(); this.program = { ...program, points: { ...program.points, at: [...program.points.at], line: [...program.points.line], file: [...program.points.file], fn: [...program.points.fn], quiet: [...program.points.quiet] } }; this.types = program.types; this.files = program.files; this.sources = sources;
+  constructor(program: Program, sources: Record<string, string>) {
+    super();
+    this.program = {
+      ...program,
+      points: {
+        ...program.points,
+        at: [...program.points.at],
+        line: [...program.points.line],
+        file: [...program.points.file],
+        fn: [...program.points.fn],
+        quiet: [...program.points.quiet],
+      },
+    };
+    this.types = program.types;
+    this.files = program.files;
+    this.sources = sources;
     // `for x in xs` makes an iterator of that name in Rust, which nobody has written.
-    if (program.files.some((f) => f.endsWith(".rs")) && !Object.values(sources).some((s) => /\blet\s+(?:mut\s+)?iter\b/.test(s))) this.hidden.add("iter");
+    if (
+      program.files.some((f) => f.endsWith(".rs")) &&
+      !Object.values(sources).some((s) => /\blet\s+(?:mut\s+)?iter\b/.test(s))
+    )
+      this.hidden.add("iter");
   }
 
   /* ── Reading the stream ── */
 
   add(d: Uint8Array) {
-    let i = 0; const number = () => { let r = 0, m = 1, b; do { b = d[i++]; r += (b & 127) * m; m *= 128; } while (b & 128); return r; }, signed = () => { const n = number(); return n % 2 ? -(n + 1) / 2 : n / 2; }, wrote: [number, number][] = [];
+    let i = 0;
+    const number = () => {
+      let r = 0;
+      let m = 1;
+      let b;
+      do {
+        b = d[i++];
+        r += (b & 127) * m;
+        m *= 128;
+      } while (b & 128);
+      return r;
+    };
+    const signed = () => {
+      const n = number();
+      return n % 2 ? -(n + 1) / 2 : n / 2;
+    };
+    const wrote: [number, number][] = [];
     while (i < d.length) {
       const tag = d[i++];
       if (tag & 128) {
-        const p = number(), top = tag & 1 ? (this.frameTop.n ? this.frameTop.data[this.frameTop.n - 1] : 0) + signed() : this.frameTop.data[this.frameTop.n - 1], n = this.length, runs = tag & 2 ? number() : 0; let at = top;
-        for (let k = 0; k < runs; k++) { at += signed(); const size = number(); this.runAt.push(at); this.runSize.push(size); this.runFrom.push(this.now.n); this.now.room(size); this.now.data.set(d.subarray(i, i + size), this.now.n); this.now.n += size; i += size; this.index(at, size, n); at += size; }
-        const quiet = !runs && !wrote.length; for (const [a, size] of wrote) { this.wroteAt.push(a + top); this.wroteSize.push(size); this.index(a + top, size, n); } wrote.length = 0;
+        const p = number();
+        const top =
+          tag & 1
+            ? (this.frameTop.n ? this.frameTop.data[this.frameTop.n - 1] : 0) + signed()
+            : this.frameTop.data[this.frameTop.n - 1];
+        const n = this.length;
+        const runs = tag & 2 ? number() : 0;
+        let at = top;
+        for (let k = 0; k < runs; k++) {
+          at += signed();
+          const size = number();
+          this.runAt.push(at);
+          this.runSize.push(size);
+          this.runFrom.push(this.now.n);
+          this.now.room(size);
+          this.now.data.set(d.subarray(i, i + size), this.now.n);
+          this.now.n += size;
+          i += size;
+          this.index(at, size, n);
+          at += size;
+        }
+        const quiet = !runs && !wrote.length;
+        for (const [a, size] of wrote) {
+          this.wroteAt.push(a + top);
+          this.wroteSize.push(size);
+          this.index(a + top, size, n);
+        }
+        wrote.length = 0;
         this.step(p, top, quiet);
-      } else if (tag === 1) { this.bias = number(); this.tls = number(); const at = number(), count = number(); if (count) { this.heap(5, at, 8 * (count + 1), 0, true); this.blocks[0].args = true; } }
-      else if (tag === 2) { const n = number(), at = number(), p = this.program.points, near = atMost(p.at, at, this.program.points.quiet.length > n ? n : p.at.length); this.after(n, at, near); }
-      else if (tag === 3) { const e = d[i++] === 2, size = number(); this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true })); i += size; }
-      else if (tag === 4) { const what = d[i++], op = what & 15, at = number(), size = op === 2 ? 0 : number(), was = op === 3 ? number() : 0; this.heap(op, at, size, was, !!(what & 16)); }
-      else if (tag === 5) wrote.push([signed(), number()]);
-      else if (tag === 6) { const size = d[i++]; if (this.top >= 0) { this.results.set(this.top, d.slice(i, i + size)); this.leaving(); } i += size; }
-      else if (tag === 7) { const n = d[i++], flags = d[i++], at = number(), [name, words] = signals[n] ?? [`signal ${n}`, `signal ${n}`]; if (flags & 1) this.failed = true; if (flags & 1) this.event("crash", (flags & 2 ? "Another thread was stopped" : "Stopped") + ` by ${words}` + (flags & 4 ? (at < 65536 ? `: it used the address ${at ? "0x" + at.toString(16) + ", close to NULL" : "NULL"}` : `: it used the address 0x${at.toString(16)}, which is not its own`) : ""), this.length); else this.event("signal", `${name} arrived`, this.length); }
-      else if (tag === 8) { const what = d[i++], n = number(); if (what === 1) this.event("thread", `Thread ${n + 1} began. Only the main thread is followed; what others change appears at its next line.`); else if (what === 2) this.event("fork", `A child process began (${n}). Only this process is followed.`); else if (what === 3) this.event("exec", "The program became another program here."); else this.event("cut", "It printed too much. The rest of the output was not kept."); }
-      else if (tag === 9) this.paused = true; else if (tag === 10) this.last = true;
-      else if (tag === 11) { const signal = d[i++], n = number(); this.paused = false; this.ending = signal ? { ok: false, code: null, signal: signalName(n), text: `Stopped by ${signals[n]?.[1] ?? "signal " + n}` } : { ok: n === 0, code: n, text: n ? `Ended with exit code ${n}` : "Ended normally" }; if (!this.events.some((e) => e.kind === "crash")) this.event("end", this.ending.text); }
-      else throw new Error("The recording is damaged.");
+      } else if (tag === 1) {
+        this.bias = number();
+        this.tls = number();
+        const at = number();
+        const count = number();
+        if (count) {
+          this.heap(5, at, 8 * (count + 1), 0, true);
+          this.blocks[0].args = true;
+        }
+      } else if (tag === 2) {
+        const n = number();
+        const at = number();
+        const p = this.program.points;
+        const near = atMost(p.at, at, this.program.points.quiet.length > n ? n : p.at.length);
+        this.after(n, at, near);
+      } else if (tag === 3) {
+        const e = d[i++] === 2;
+        const size = number();
+        this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true }));
+        i += size;
+      } else if (tag === 4) {
+        const what = d[i++];
+        const op = what & 15;
+        const at = number();
+        const size = op === 2 ? 0 : number();
+        const was = op === 3 ? number() : 0;
+        this.heap(op, at, size, was, !!(what & 16));
+      } else if (tag === 5) wrote.push([signed(), number()]);
+      else if (tag === 6) {
+        const size = d[i++];
+        if (this.top >= 0) {
+          this.results.set(this.top, d.slice(i, i + size));
+          this.leaving();
+        }
+        i += size;
+      } else if (tag === 7) {
+        const n = d[i++];
+        const flags = d[i++];
+        const at = number();
+        const [name, words] = signals[n] ?? [`signal ${n}`, `signal ${n}`];
+        if (flags & 1) this.failed = true;
+        if (flags & 1)
+          this.event(
+            "crash",
+            (flags & 2 ? "Another thread was stopped" : "Stopped") +
+              ` by ${words}` +
+              (flags & 4
+                ? at < 65536
+                  ? `: it used the address ${at ? "0x" + at.toString(16) + ", close to NULL" : "NULL"}`
+                  : `: it used the address 0x${at.toString(16)}, which is not its own`
+                : ""),
+            this.length,
+          );
+        else this.event("signal", `${name} arrived`, this.length);
+      } else if (tag === 8) {
+        const what = d[i++];
+        const n = number();
+        if (what === 1)
+          this.event(
+            "thread",
+            `Thread ${n + 1} began. Only the main thread is followed; what others change appears at its next line.`,
+          );
+        else if (what === 2) this.event("fork", `A child process began (${n}). Only this process is followed.`);
+        else if (what === 3) this.event("exec", "The program became another program here.");
+        else this.event("cut", "It printed too much. The rest of the output was not kept.");
+      } else if (tag === 9) this.paused = true;
+      else if (tag === 10) this.last = true;
+      else if (tag === 11) {
+        const signal = d[i++];
+        const n = number();
+        this.paused = false;
+        this.ending = signal
+          ? { ok: false, code: null, signal: signalName(n), text: `Stopped by ${signals[n]?.[1] ?? "signal " + n}` }
+          : { ok: n === 0, code: n, text: n ? `Ended with exit code ${n}` : "Ended normally" };
+        if (!this.events.some((e) => e.kind === "crash")) this.event("end", this.ending.text);
+      } else throw new Error("The recording is damaged.");
     }
   }
-  private after(n: number, at: number, near: number) { const p = this.program.points; p.at[n] = at; p.line[n] = p.line[near]; p.file[n] = p.file[near]; p.fn[n] = p.fn[near]; p.quiet[n] = 0; }
-  private index(at: number, size: number, step: number) { if (size > PAGE) return void this.large.push(step); for (let g = Math.floor(at / GRAIN), e = Math.floor((at + size - 1) / GRAIN); g <= e; g++) { const l = this.grains.get(g); if (!l) this.grains.set(g, [step]); else if (l[l.length - 1] !== step) l.push(step); } }
+  private after(n: number, at: number, near: number) {
+    const p = this.program.points;
+    p.at[n] = at;
+    p.line[n] = p.line[near];
+    p.file[n] = p.file[near];
+    p.fn[n] = p.fn[near];
+    p.quiet[n] = 0;
+  }
+  private index(at: number, size: number, step: number) {
+    if (size > PAGE) return void this.large.push(step);
+    for (let g = Math.floor(at / GRAIN), e = Math.floor((at + size - 1) / GRAIN); g <= e; g++) {
+      const l = this.grains.get(g);
+      if (!l) this.grains.set(g, [step]);
+      else if (l[l.length - 1] !== step) l.push(step);
+    }
+  }
   private heap(op: number, at: number, size: number, was: number, library: boolean) {
     const n = this.length;
-    if (op === 1 || op === 5) { const b = this.blocks.push({ at, size, born: n, died: Infinity, library, was: -1, mapped: op === 5 }) - 1; if (size > PAGE * 16) this.largeBlocks.push(b); else for (let p = Math.floor(at / PAGE); p <= Math.floor((at + Math.max(size, 1) - 1) / PAGE); p++) { const l = this.blockPages.get(p); if (l) l.push(b); else this.blockPages.set(p, [b]); } }
-    else if (op === 2 || op === 6) { const b = this.blockAt(at, n); if (b >= 0) this.blocks[b].died = Math.min(this.blocks[b].died, n); }
-    else if (op === 3) { const b = this.blocks.length - 1; let old = -1; for (let i = b - 1; i >= 0 && old < 0; i--) if (this.blocks[i].at === was && this.blocks[i].died === Infinity) old = i; if (old >= 0) { this.blocks[old].died = n; this.blocks[b].was = old; } }
+    if (op === 1 || op === 5) {
+      const b = this.blocks.push({ at, size, born: n, died: Infinity, library, was: -1, mapped: op === 5 }) - 1;
+      if (size > PAGE * 16) this.largeBlocks.push(b);
+      else
+        for (let p = Math.floor(at / PAGE); p <= Math.floor((at + Math.max(size, 1) - 1) / PAGE); p++) {
+          const l = this.blockPages.get(p);
+          if (l) l.push(b);
+          else this.blockPages.set(p, [b]);
+        }
+    } else if (op === 2 || op === 6) {
+      const b = this.blockAt(at, n);
+      if (b >= 0) this.blocks[b].died = Math.min(this.blocks[b].died, n);
+    } else if (op === 3) {
+      const b = this.blocks.length - 1;
+      let old = -1;
+      for (let i = b - 1; i >= 0 && old < 0; i--)
+        if (this.blocks[i].at === was && this.blocks[i].died === Infinity) old = i;
+      if (old >= 0) {
+        this.blocks[old].died = n;
+        this.blocks[b].was = old;
+      }
+    }
   }
-  private leaving() { this.callEnds.push(this.top); }
+  private leaving() {
+    this.callEnds.push(this.top);
+  }
   private step(p: number, top: number, quiet: boolean) {
-    const points = this.program.points, f = points.fn[p], fn = this.program.functions[f], at = points.at[p], entry = at === fn.low; let slot = this.slots[this.top];
-    if (this.last) { this.fresh = true; }
-    else if (entry) { while (slot && slot.frame <= top && this.near(slot.frame, top)) { this.leave(); slot = this.slots[this.top]; } this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top }; }
-    else {
-      let c = this.top; while (c >= 0 && (this.slots[c].frame !== top || this.slots[c].fn !== fn)) c = this.calls[c].parent;
-      if (c < 0) { while (slot && slot.frame <= top && this.near(slot.frame, top)) { this.leave(); slot = this.slots[this.top]; } this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top }; } else while (this.top !== c) this.leave();
+    const points = this.program.points;
+    const f = points.fn[p];
+    const fn = this.program.functions[f];
+    const at = points.at[p];
+    const entry = at === fn.low;
+    let slot = this.slots[this.top];
+    if (this.last) {
+      this.fresh = true;
+    } else if (entry) {
+      while (slot && slot.frame <= top && this.near(slot.frame, top)) {
+        this.leave();
+        slot = this.slots[this.top];
+      }
+      this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+    } else {
+      let c = this.top;
+      while (c >= 0 && (this.slots[c].frame !== top || this.slots[c].fn !== fn)) c = this.calls[c].parent;
+      if (c < 0) {
+        while (slot && slot.frame <= top && this.near(slot.frame, top)) {
+          this.leave();
+          slot = this.slots[this.top];
+        }
+        this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+      } else while (this.top !== c) this.leave();
     }
     if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
-    this.pointOf.push(p); this.frameTop.push(top); this.runEnd.push(this.runAt.n); this.wroteEnd.push(this.wroteAt.n);
-    const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last ? (!quiet && this.failed) || line !== this.lastStop.line || this.top !== this.lastStop.call : (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
-    if (stop) this.lastStop = { line, call: this.top }; this.addStep(line, points.file[p], this.top, stop);
+    this.pointOf.push(p);
+    this.frameTop.push(top);
+    this.runEnd.push(this.runAt.n);
+    this.wroteEnd.push(this.wroteAt.n);
+    const n = this.length;
+    const line = points.line[p];
+    const prev = n - 1;
+    const again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at;
+    const stop = this.last
+      ? (!quiet && this.failed) || line !== this.lastStop.line || this.top !== this.lastStop.call
+      : !points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again);
+    if (stop) this.lastStop = { line, call: this.top };
+    this.addStep(line, points.file[p], this.top, stop);
   }
   /** Two frames on the same stack. A coroutine or a signal handler may run on another. */
-  private near(a: number, b: number) { return Math.abs(a - b) < 2 ** 30; }
+  private near(a: number, b: number) {
+    return Math.abs(a - b) < 2 ** 30;
+  }
 
   /* ── Moving ── */
 
   private seek(n: number) {
-    const end = (k: number) => (k < 0 ? 0 : this.runEnd.data[Math.min(k, this.runEnd.n - 1)]), target = end(n); let at = end(this.cursor); this.cursor = n;
-    if (this.old.length < this.now.data.length) { const o = new Uint8Array(this.now.data.length); o.set(this.old); this.old = o; }
-    while (at > target) { at--; this.memory.swap(this.runAt.data[at], this.old, this.runFrom.data[at], this.runSize.data[at], null); }
-    while (at < target) { this.memory.swap(this.runAt.data[at], this.now.data, this.runFrom.data[at], this.runSize.data[at], this.old); at++; }
+    const end = (k: number) => (k < 0 ? 0 : this.runEnd.data[Math.min(k, this.runEnd.n - 1)]);
+    const target = end(n);
+    let at = end(this.cursor);
+    this.cursor = n;
+    if (this.old.length < this.now.data.length) {
+      const o = new Uint8Array(this.now.data.length);
+      o.set(this.old);
+      this.old = o;
+    }
+    while (at > target) {
+      at--;
+      this.memory.swap(this.runAt.data[at], this.old, this.runFrom.data[at], this.runSize.data[at], null);
+    }
+    while (at < target) {
+      this.memory.swap(this.runAt.data[at], this.now.data, this.runFrom.data[at], this.runSize.data[at], this.old);
+      at++;
+    }
   }
 
   /* ── Who wrote it ── */
 
   private hits(step: number, at: number, size: number) {
-    for (let i = step ? this.runEnd.data[step - 1] : 0; i < this.runEnd.data[step]; i++) if (this.runAt.data[i] < at + size && this.runAt.data[i] + this.runSize.data[i] > at) return true;
-    for (let i = step ? this.wroteEnd.data[step - 1] : 0; i < this.wroteEnd.data[step]; i++) if (this.wroteAt.data[i] < at + size && this.wroteAt.data[i] + this.wroteSize.data[i] > at) return true;
+    for (let i = step ? this.runEnd.data[step - 1] : 0; i < this.runEnd.data[step]; i++)
+      if (this.runAt.data[i] < at + size && this.runAt.data[i] + this.runSize.data[i] > at) return true;
+    for (let i = step ? this.wroteEnd.data[step - 1] : 0; i < this.wroteEnd.data[step]; i++)
+      if (this.wroteAt.data[i] < at + size && this.wroteAt.data[i] + this.wroteSize.data[i] > at) return true;
     return false;
   }
   /** The last step in (since, n] whose memory shows a store to these bytes, or -1. */
   private written(at: number, size: number, since: number, n: number): number {
     let best = -1;
-    const look = (l: number[]) => { for (let i = atMost(l, n); i >= 0 && l[i] > since && l[i] > best; i--) if (this.hits(l[i], at, size)) { best = l[i]; return; } };
-    if (size > PAGE) { for (let k = n; k > since; k--) if (this.hits(k, at, size)) return k; return -1; }
-    for (let g = Math.floor(at / GRAIN), e = Math.floor((at + Math.max(size, 1) - 1) / GRAIN); g <= e; g++) { const l = this.grains.get(g); if (l) look(l); } look(this.large); return best;
+    const look = (l: number[]) => {
+      for (let i = atMost(l, n); i >= 0 && l[i] > since && l[i] > best; i--)
+        if (this.hits(l[i], at, size)) {
+          best = l[i];
+          return;
+        }
+    };
+    if (size > PAGE) {
+      for (let k = n; k > since; k--) if (this.hits(k, at, size)) return k;
+      return -1;
+    }
+    for (let g = Math.floor(at / GRAIN), e = Math.floor((at + Math.max(size, 1) - 1) / GRAIN); g <= e; g++) {
+      const l = this.grains.get(g);
+      if (l) look(l);
+    }
+    look(this.large);
+    return best;
   }
   /** Whether anything was stored here since its owner came to be. A moved block keeps what it held. */
   private isSet(at: number, size: number, o: Owner, n: number): boolean {
-    if (this.written(at, size, o.since, n) >= 0) return true; if (o.id[0] !== "b") return o.id[0] === "g" || o.id[0] === "s";
-    const b = this.blocks[Number(o.id.slice(1))]; if (b.mapped) return true; const was = this.blocks[b.was]; return !!was && at - b.at < was.size && this.isSet(was.at + at - b.at, size, { ...o, id: "b" + b.was, at: was.at, size: was.size, since: was.born - 1 }, b.born);
+    if (this.written(at, size, o.since, n) >= 0) return true;
+    if (o.id[0] !== "b") return o.id[0] === "g" || o.id[0] === "s";
+    const b = this.blocks[Number(o.id.slice(1))];
+    if (b.mapped) return true;
+    const was = this.blocks[b.was];
+    return (
+      !!was &&
+      at - b.at < was.size &&
+      this.isSet(
+        was.at + at - b.at,
+        size,
+        { ...o, id: "b" + b.was, at: was.at, size: was.size, since: was.born - 1 },
+        b.born,
+      )
+    );
   }
 
   /* ── Where things are ── */
 
   private blockAt(at: number, n: number): number {
-    const l = this.blockPages.get(Math.floor(at / PAGE)); let best = -1; const inside = (b: Block) => b.born <= n && at >= b.at && at < b.at + Math.max(b.size, 1);
-    if (l) { let i = l.length - 1; if (l.length > 32) { let lo = 0; while (lo < i) { const m = (lo + i + 1) >> 1; if (this.blocks[l[m]].born <= n) lo = m; else i = m - 1; } } for (let k = 0; i >= 0 && k < 4096; i--, k++) if (inside(this.blocks[l[i]])) { best = l[i]; break; } }
-    for (let i = this.largeBlocks.length - 1; i >= 0; i--) if (this.largeBlocks[i] > best && inside(this.blocks[this.largeBlocks[i]])) return this.largeBlocks[i];
+    const l = this.blockPages.get(Math.floor(at / PAGE));
+    let best = -1;
+    const inside = (b: Block) => b.born <= n && at >= b.at && at < b.at + Math.max(b.size, 1);
+    if (l) {
+      let i = l.length - 1;
+      if (l.length > 32) {
+        let lo = 0;
+        while (lo < i) {
+          const m = (lo + i + 1) >> 1;
+          if (this.blocks[l[m]].born <= n) lo = m;
+          else i = m - 1;
+        }
+      }
+      for (let k = 0; i >= 0 && k < 4096; i--, k++)
+        if (inside(this.blocks[l[i]])) {
+          best = l[i];
+          break;
+        }
+    }
+    for (let i = this.largeBlocks.length - 1; i >= 0; i--)
+      if (this.largeBlocks[i] > best && inside(this.blocks[this.largeBlocks[i]])) return this.largeBlocks[i];
     return best;
   }
-  private type(i: number): Type | undefined { let t = this.types[i]; while (t?.k === "alias") t = this.types[t.to]; return t; }
-  private resolve(l: Loc, frame: number, saved?: Map<number, number>): number {
-    let at = l.in === "frame" ? l.at + frame : l.in === "fixed" ? l.at + this.bias : l.in === "thread" ? l.at + this.tls : saved?.get(l.at) ?? REGISTERS + l.at * 8;
-    for (const t of l.then || []) at = t === "*" ? this.word(at) : at + t; return at;
+  private type(i: number): Type | undefined {
+    let t = this.types[i];
+    while (t?.k === "alias") t = this.types[t.to];
+    return t;
   }
-  private word(at: number) { let v = 0; for (let i = 7; i >= 0; i--) v = v * 256 + this.memory.byte(at + i); return v; }
-  private counts(t: Type & { k: "array" }, frame: number) { return t.counts.map((c) => (typeof c === "number" ? c : this.countAt(c, frame))); }
+  private resolve(l: Loc, frame: number, saved?: Map<number, number>): number {
+    let at =
+      l.in === "frame"
+        ? l.at + frame
+        : l.in === "fixed"
+          ? l.at + this.bias
+          : l.in === "thread"
+            ? l.at + this.tls
+            : (saved?.get(l.at) ?? REGISTERS + l.at * 8);
+    for (const t of l.then || []) at = t === "*" ? this.word(at) : at + t;
+    return at;
+  }
+  private word(at: number) {
+    let v = 0;
+    for (let i = 7; i >= 0; i--) v = v * 256 + this.memory.byte(at + i);
+    return v;
+  }
+  private counts(t: Type & { k: "array" }, frame: number) {
+    return t.counts.map((c) => (typeof c === "number" ? c : this.countAt(c, frame)));
+  }
   // The bound of a variable-length array is a number kept in the frame; its location ends in the one to add.
-  private countAt(l: Loc, frame: number) { const then = l.then || [], more = then.at(-1); const at = this.resolve({ ...l, then: then.slice(0, -1) }, frame); return Math.max(0, Math.min(2 ** 31, (then.length > 1 ? at : this.word(at)) + (typeof more === "number" ? more : 0))); }
-  private sizeOf(i: number, frame = 0): number { const t = this.type(i); return !t ? 1 : t.k === "array" ? this.counts(t, frame).reduce((n, c) => n * Math.max(c, 0), this.sizeOf(t.of, frame)) : t.size || 1; }
+  private countAt(l: Loc, frame: number) {
+    const then = l.then || [];
+    const more = then.at(-1);
+    const at = this.resolve({ ...l, then: then.slice(0, -1) }, frame);
+    return Math.max(
+      0,
+      Math.min(2 ** 31, (then.length > 1 ? at : this.word(at)) + (typeof more === "number" ? more : 0)),
+    );
+  }
+  private sizeOf(i: number, frame = 0): number {
+    const t = this.type(i);
+    return !t
+      ? 1
+      : t.k === "array"
+        ? this.counts(t, frame).reduce((n, c) => n * Math.max(c, 0), this.sizeOf(t.of, frame))
+        : t.size || 1;
+  }
 
   /* ── Values ── */
 
-  private place(o: Owner, at: number, size: number, type: number, bits?: [number, number]) { return `${o.id}/${at.toString(36)}/${size}/${type}/${o.frame.toString(36)}${bits ? `/${bits[0]}/${bits[1]}` : ""}`; }
-  private owner(id: string): Owner { const base = { id, size: 0, type: -1, name: "", at: 0, frame: 0 }; return id[0] === "b" ? { ...base, since: this.blocks[Number(id.slice(1))].born - 1 } : id[0] === "c" ? { ...base, since: this.calls[Number(id.slice(1).split(".")[0])].start } : { ...base, since: 0 }; }
-  private parse(place: string) { const [id, at, size, type, frame, bit, width] = place.split("/"), o = this.owner(id); return { o: { ...o, frame: parseInt(frame, 36) }, at: parseInt(at, 36), size: Number(size), type: Number(type), bits: bit === undefined ? undefined : ([Number(bit), Number(width)] as [number, number]) }; }
+  private place(o: Owner, at: number, size: number, type: number, bits?: [number, number]) {
+    return `${o.id}/${at.toString(36)}/${size}/${type}/${o.frame.toString(36)}${bits ? `/${bits[0]}/${bits[1]}` : ""}`;
+  }
+  private owner(id: string): Owner {
+    const base = { id, size: 0, type: -1, name: "", at: 0, frame: 0 };
+    return id[0] === "b"
+      ? { ...base, since: this.blocks[Number(id.slice(1))].born - 1 }
+      : id[0] === "c"
+        ? { ...base, since: this.calls[Number(id.slice(1).split(".")[0])].start }
+        : { ...base, since: 0 };
+  }
+  private parse(place: string) {
+    const [id, at, size, type, frame, bit, width] = place.split("/");
+    const o = this.owner(id);
+    return {
+      o: { ...o, frame: parseInt(frame, 36) },
+      at: parseInt(at, 36),
+      size: Number(size),
+      type: Number(type),
+      bits: bit === undefined ? undefined : ([Number(bit), Number(width)] as [number, number]),
+    };
+  }
 
-  private value(name: string, type: number, at: number, o: Owner, n: number, depth = 0, bits?: [number, number]): Value {
-    const t = this.type(type), label = this.types[type]?.name ?? "void", size = this.sizeOf(type, o.frame), place = this.place(o, at, size, type, bits), set = this.isSet(at, size, o, n), v = (kind: Value["kind"], text: string, more: Partial<Value> = {}): Value => ({ name, type: label, kind, text, place, set, ...more });
+  private value(
+    name: string,
+    type: number,
+    at: number,
+    o: Owner,
+    n: number,
+    depth = 0,
+    bits?: [number, number],
+  ): Value {
+    const t = this.type(type);
+    const label = this.types[type]?.name ?? "void";
+    const size = this.sizeOf(type, o.frame);
+    const place = this.place(o, at, size, type, bits);
+    const set = this.isSet(at, size, o, n);
+    const v = (kind: Value["kind"], text: string, more: Partial<Value> = {}): Value => ({
+      name,
+      type: label,
+      kind,
+      text,
+      place,
+      set,
+      ...more,
+    });
     if (!t) return v("opaque", "?");
     switch (t.k) {
-      case "int": case "char": case "bool": case "enum": {
-        const raw = this.integer(at, t.size, t.k === "bool" ? false : !!t.signed, bits), num = typeof raw === "bigint" ? undefined : raw;
-        if (t.k === "bool") return v("bool", raw ? "true" : "false", { num }); if (t.k === "char") return v("char", quoted(Number(raw)), { num });
-        if (t.k === "enum") { const one = t.names.find((x) => x[1] === num); if (one) return v("enum", one[0], { num }); const flags = typeof num === "number" && num > 0 ? t.names.filter((x) => x[1] && (num & x[1]) === x[1]) : [], sum = flags.reduce((a, x) => a | x[1], 0); return v("enum", flags.length && sum === num ? flags.map((x) => x[0]).join(" | ") : String(raw), { num }); }
+      case "int":
+      case "char":
+      case "bool":
+      case "enum": {
+        const raw = this.integer(at, t.size, t.k === "bool" ? false : !!t.signed, bits);
+        const num = typeof raw === "bigint" ? undefined : raw;
+        if (t.k === "bool") return v("bool", raw ? "true" : "false", { num });
+        if (t.k === "char") return v("char", quoted(Number(raw)), { num });
+        if (t.k === "enum") {
+          const one = t.names.find((x) => x[1] === num);
+          if (one) return v("enum", one[0], { num });
+          const flags = typeof num === "number" && num > 0 ? t.names.filter((x) => x[1] && (num & x[1]) === x[1]) : [];
+          const sum = flags.reduce((a, x) => a | x[1], 0);
+          return v("enum", flags.length && sum === num ? flags.map((x) => x[0]).join(" | ") : String(raw), { num });
+        }
         return v("number", String(raw), { num });
       }
-      case "float": { const [text, num] = float(this.memory.read(at, t.size)); return v("number", text, { num }); }
-      case "complex": { const half = t.size / 2, [a] = float(this.memory.read(at, half)), [b] = float(this.memory.read(at + half, half)); return v("number", `${a} ${b.startsWith("-") ? "-" : "+"} ${b.replace("-", "")}i`); }
-      case "pointer": return this.pointer(name, label, t, at, place, set, n);
-      case "array": return this.array(v, this.counts(t, o.frame), t.of, at, o, n, depth);
-      case "struct": return this.struct(v, t, type, at, o, n, depth);
-      default: return v("opaque", t.k === "function" ? t.name : "…");
+      case "float": {
+        const [text, num] = float(this.memory.read(at, t.size));
+        return v("number", text, { num });
+      }
+      case "complex": {
+        const half = t.size / 2;
+        const [a] = float(this.memory.read(at, half));
+        const [b] = float(this.memory.read(at + half, half));
+        return v("number", `${a} ${b.startsWith("-") ? "-" : "+"} ${b.replace("-", "")}i`);
+      }
+      case "pointer":
+        return this.pointer(name, label, t, at, place, set, n);
+      case "array":
+        return this.array(v, this.counts(t, o.frame), t.of, at, o, n, depth);
+      case "struct":
+        return this.struct(v, t, type, at, o, n, depth);
+      default:
+        return v("opaque", t.k === "function" ? t.name : "…");
     }
   }
   private integer(at: number, size: number, signed: boolean, bits?: [number, number]): number | bigint {
-    if (bits) { let x = 0n; for (let i = size - 1; i >= 0; i--) x = (x << 8n) | BigInt(this.memory.byte(at + i)); x = (x >> BigInt(bits[0])) & ((1n << BigInt(bits[1])) - 1n); if (signed && x >> BigInt(bits[1] - 1)) x -= 1n << BigInt(bits[1]); return Number.isSafeInteger(Number(x)) ? Number(x) : x; }
-    if (size <= 4) { let x = 0; for (let i = size - 1; i >= 0; i--) x = x * 256 + this.memory.byte(at + i); return signed && x >= 2 ** (size * 8 - 1) ? x - 2 ** (size * 8) : x; }
-    let x = 0n; for (let i = size - 1; i >= 0; i--) x = (x << 8n) | BigInt(this.memory.byte(at + i)); if (signed && x >> BigInt(size * 8 - 1)) x -= 1n << BigInt(size * 8); const small = Number(x); return Number.isSafeInteger(small) ? small : x;
+    if (bits) {
+      let x = 0n;
+      for (let i = size - 1; i >= 0; i--) x = (x << 8n) | BigInt(this.memory.byte(at + i));
+      x = (x >> BigInt(bits[0])) & ((1n << BigInt(bits[1])) - 1n);
+      if (signed && x >> BigInt(bits[1] - 1)) x -= 1n << BigInt(bits[1]);
+      return Number.isSafeInteger(Number(x)) ? Number(x) : x;
+    }
+    if (size <= 4) {
+      let x = 0;
+      for (let i = size - 1; i >= 0; i--) x = x * 256 + this.memory.byte(at + i);
+      return signed && x >= 2 ** (size * 8 - 1) ? x - 2 ** (size * 8) : x;
+    }
+    let x = 0n;
+    for (let i = size - 1; i >= 0; i--) x = (x << 8n) | BigInt(this.memory.byte(at + i));
+    if (signed && x >> BigInt(size * 8 - 1)) x -= 1n << BigInt(size * 8);
+    const small = Number(x);
+    return Number.isSafeInteger(small) ? small : x;
   }
   /** Text at an address, up to its end, `max` bytes, or the first zero. */
-  private chars(at: number, max: number, zero = true) { const b = this.memory.read(at, Math.min(max, 400)); let e = zero ? b.indexOf(0) : -1; const whole = e >= 0 || max <= 400; if (e < 0) e = b.length; return { text: new TextDecoder().decode(b.subarray(0, e)), whole, ended: zero && b.indexOf(0) >= 0 }; }
+  private chars(at: number, max: number, zero = true) {
+    const b = this.memory.read(at, Math.min(max, 400));
+    let e = zero ? b.indexOf(0) : -1;
+    const whole = e >= 0 || max <= 400;
+    if (e < 0) e = b.length;
+    return { text: new TextDecoder().decode(b.subarray(0, e)), whole, ended: zero && b.indexOf(0) >= 0 };
+  }
 
-  private pointer(name: string, label: string, t: Type & { k: "pointer" }, at: number, place: string, set: boolean, n: number): Value {
-    const address = this.word(at), to = this.target(address, t.to, n), v: Value = { name, type: label, kind: "pointer", text: "", place, set, to }, target = this.type(t.to);
-    if (t.reference && to.state === "ok") { // another name for the same thing: show the thing
-      const o = this.ownerAt(address, n) ?? { id: "g", at: address, size: 0, type: t.to, since: 0, name: "", frame: 0 }, it = this.value(name, t.to, address, o, n, 5); if (it.kind !== "opaque") return { ...v, text: it.text, num: it.num, ...(it.items || it.kind === "pointer" ? {} : { kind: it.kind }) };
+  private pointer(
+    name: string,
+    label: string,
+    t: Type & { k: "pointer" },
+    at: number,
+    place: string,
+    set: boolean,
+    n: number,
+  ): Value {
+    const address = this.word(at);
+    const to = this.target(address, t.to, n);
+    const v: Value = { name, type: label, kind: "pointer", text: "", place, set, to };
+    const target = this.type(t.to);
+    if (t.reference && to.state === "ok") {
+      // another name for the same thing: show the thing
+      const o = this.ownerAt(address, n) ?? { id: "g", at: address, size: 0, type: t.to, since: 0, name: "", frame: 0 };
+      const it = this.value(name, t.to, address, o, n, 5);
+      if (it.kind !== "opaque")
+        return { ...v, text: it.text, num: it.num, ...(it.items || it.kind === "pointer" ? {} : { kind: it.kind }) };
     }
-    if (to.state === "null") v.text = "NULL"; else if (to.state === "function") v.text = "&" + this.functionAt(address);
-    else if ((to.state === "ok" || to.state === "freed") && target?.k === "char" && target.size === 1 && this.readable(address, n)) v.text = JSON.stringify(this.chars(address, 400).text); else v.text = "0x" + address.toString(16);
+    if (to.state === "null") v.text = "NULL";
+    else if (to.state === "function") v.text = "&" + this.functionAt(address);
+    else if (
+      (to.state === "ok" || to.state === "freed") &&
+      target?.k === "char" &&
+      target.size === 1 &&
+      this.readable(address, n)
+    )
+      v.text = JSON.stringify(this.chars(address, 400).text);
+    else v.text = "0x" + address.toString(16);
     return v;
   }
-  private functionAt(address: number) { const f = this.program.functions.find((x) => x.low === address - this.bias); return f?.name; }
-  private readable(at: number, n: number) { return this.memory.pages.has(Math.floor(at / PAGE)) || this.blockAt(at, n) >= 0; }
+  private functionAt(address: number) {
+    const f = this.program.functions.find((x) => x.low === address - this.bias);
+    return f?.name;
+  }
+  private readable(at: number, n: number) {
+    return this.memory.pages.has(Math.floor(at / PAGE)) || this.blockAt(at, n) >= 0;
+  }
   private target(address: number, type: number, n: number): Target {
-    if (!address) return { state: "null" }; if (this.functionAt(address)) return { state: "function" };
-    const size = this.sizeOf(type), find = (a: number) => { const o = this.ownerAt(a, n); return o && { o, state: (o.id[0] === "b" && this.blocks[Number(o.id.slice(1))].died <= n ? "freed" : "ok") as Target["state"] }; };
-    const here = find(address); if (here && here.state === "ok") { const into = this.partAt(here.o, address, type, size); if (into !== null) return { state: "ok", id: here.o.id, into }; }
+    if (!address) return { state: "null" };
+    if (this.functionAt(address)) return { state: "function" };
+    const size = this.sizeOf(type);
+    const find = (a: number) => {
+      const o = this.ownerAt(a, n);
+      return (
+        o && {
+          o,
+          state: (o.id[0] === "b" && this.blocks[Number(o.id.slice(1))].died <= n ? "freed" : "ok") as Target["state"],
+        }
+      );
+    };
+    const here = find(address);
+    if (here && here.state === "ok") {
+      const into = this.partAt(here.o, address, type, size);
+      if (into !== null) return { state: "ok", id: here.o.id, into };
+    }
     // One past the end of an array is a place programs like to point at.
-    const before = find(address - 1); if (before && before.state === "ok" && before.o.at + before.o.size === address && (before.o.id[0] === "b" || this.type(before.o.type)?.k === "array")) return { state: "end", id: before.o.id };
-    if (here) return { state: here.state, id: here.o.id }; if (this.memory.pages.has(Math.floor(address / PAGE)) && !this.onStack(address)) return { state: "ok" }; return { state: this.onStack(address) ? "gone" : "wild" };
+    const before = find(address - 1);
+    if (
+      before &&
+      before.state === "ok" &&
+      before.o.at + before.o.size === address &&
+      (before.o.id[0] === "b" || this.type(before.o.type)?.k === "array")
+    )
+      return { state: "end", id: before.o.id };
+    if (here) return { state: here.state, id: here.o.id };
+    if (this.memory.pages.has(Math.floor(address / PAGE)) && !this.onStack(address)) return { state: "ok" };
+    return { state: this.onStack(address) ? "gone" : "wild" };
   }
   /** Below the first frame. Above it lie the arguments and the surroundings the program was started with. */
-  private onStack(at: number) { return at < this.highest && at > this.highest - 2 ** 30; }
+  private onStack(at: number) {
+    return at < this.highest && at > this.highest - 2 ** 30;
+  }
 
-  private live: Owner[] = []; private liveAt = -1;
+  private live: Owner[] = [];
+  private liveAt = -1;
   /** What holds an address at step n: a block of the heap, a variable of an active call, or a global. */
   private ownerAt(at: number, n: number): Owner | undefined {
-    const v = this.live.find((o) => at >= o.at && at < o.at + o.size); if (v) return v;
-    const b = this.blockAt(at, n); if (b >= 0) { const x = this.blocks[b]; return { id: "b" + b, at: x.at, size: x.size, type: -1, since: x.born - 1, name: "", frame: 0 }; }
+    const v = this.live.find((o) => at >= o.at && at < o.at + o.size);
+    if (v) return v;
+    const b = this.blockAt(at, n);
+    if (b >= 0) {
+      const x = this.blocks[b];
+      return { id: "b" + b, at: x.at, size: x.size, type: -1, since: x.born - 1, name: "", frame: 0 };
+    }
   }
   /** The part of an object that starts at an address and has the size a pointer expects: "" for the whole, null when there is none. */
   private partAt(o: Owner, address: number, type: number, size: number): string | null {
-    if (o.id[0] === "b") { const each = size || 1; return address === o.at && o.size < each * 2 ? "" : this.place(o, address, each, type); }
-    let at = o.at, i = o.type; for (let d = 0; d < 12; d++) {
-      const t = this.type(i); if (at === address && (this.sizeOf(i, o.frame) === size || !t || (t.k !== "array" && t.k !== "struct"))) return at === o.at && i === o.type ? "" : this.place(o, at, this.sizeOf(i, o.frame), i);
-      if (t?.k === "array") { const inner = this.counts(t, o.frame), each = inner.slice(1).reduce((a, c) => a * c, this.sizeOf(t.of, o.frame)); if (inner.length > 1 || !each) { const el = this.sizeOf(t.of, o.frame) || 1; at += Math.floor((address - at) / el) * el; } else at += Math.floor((address - at) / each) * each; i = t.of; }
-      else if (t?.k === "struct") { const m = t.members.findLast((x) => at + x.at <= address && address < at + x.at + Math.max(1, this.sizeOf(x.type))); if (!m) break; at += m.at; i = m.type; } else break;
+    if (o.id[0] === "b") {
+      const each = size || 1;
+      return address === o.at && o.size < each * 2 ? "" : this.place(o, address, each, type);
+    }
+    let at = o.at;
+    let i = o.type;
+    for (let d = 0; d < 12; d++) {
+      const t = this.type(i);
+      if (at === address && (this.sizeOf(i, o.frame) === size || !t || (t.k !== "array" && t.k !== "struct")))
+        return at === o.at && i === o.type ? "" : this.place(o, at, this.sizeOf(i, o.frame), i);
+      if (t?.k === "array") {
+        const inner = this.counts(t, o.frame);
+        const each = inner.slice(1).reduce((a, c) => a * c, this.sizeOf(t.of, o.frame));
+        if (inner.length > 1 || !each) {
+          const el = this.sizeOf(t.of, o.frame) || 1;
+          at += Math.floor((address - at) / el) * el;
+        } else at += Math.floor((address - at) / each) * each;
+        i = t.of;
+      } else if (t?.k === "struct") {
+        const m = t.members.findLast(
+          (x) => at + x.at <= address && address < at + x.at + Math.max(1, this.sizeOf(x.type)),
+        );
+        if (!m) break;
+        at += m.at;
+        i = m.type;
+      } else break;
     }
     return "";
   }
 
-  private array(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, counts: number[], of: number, at: number, o: Owner, n: number, depth: number, from = 0, limit = LIST): Value {
-    const count = Math.max(0, counts[0] < 0 ? Math.floor(Math.max(0, o.at + o.size - at) / this.sizeOf(of, o.frame)) : counts[0]), inner = counts.slice(1), each = inner.reduce((a, c) => a * c, this.sizeOf(of, o.frame)), t = this.type(of);
-    if (t?.k === "char" && !inner.length) { const s = this.chars(at, count), items = depth < 4 ? Array.from({ length: Math.min(count, LIST) }, (_, i) => this.value(String(i), of, at + i, o, n, depth + 1)) : undefined; return v("text", JSON.stringify(s.text) + (s.ended || !s.text ? "" : ""), { items, total: count }); }
-    const shown = depth > 5 ? 0 : Math.min(count - from, inner.length ? 64 : limit), items = Array.from({ length: Math.max(0, shown) }, (_, i) => { const a = at + (from + i) * each; return inner.length ? this.array((k, text, more) => ({ name: String(from + i), type: "", kind: k, text, place: this.place(o, a, each, of), set: true, ...more }), inner, of, a, o, n, depth + 1) : this.value(String(from + i), of, a, o, n, depth + 1); });
-    return v("array", brief(items, count, "[", "]"), { items, total: count, shape: inner.length ? [count, ...inner] : undefined });
-  }
-  private struct(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, t: Type & { k: "struct" }, type: number, at: number, o: Owner, n: number, depth: number): Value {
-    if (t.view) { const seen = this.view(v, t, at, o, n, depth); if (seen) return seen; }
-    if (depth > 6) return v("struct", "{…}");
-    if (t.cases && t.name.startsWith("Option<")) { // Option<Box<Node>> is a pointer that may be empty, and reads like one
-      const some = t.cases.of.find((x) => x.member.name === "Some")?.member, held = some && this.type(some.type), it = held?.k === "struct" ? held.members[0] : undefined, inner = it && this.type(it.type);
-      if (some && it && (inner?.k === "pointer" || (inner?.k === "struct" && inner.view?.as === "pointer"))) { const own = v("pointer", "None", { to: { state: "null" } }), x = this.value(own.name, it.type, at + some.at + it.at, o, n, depth); return x.to?.state === "null" || !x.to ? own : { ...x, type: own.type }; }
+  private array(
+    v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value,
+    counts: number[],
+    of: number,
+    at: number,
+    o: Owner,
+    n: number,
+    depth: number,
+    from = 0,
+    limit = LIST,
+  ): Value {
+    const count = Math.max(
+      0,
+      counts[0] < 0 ? Math.floor(Math.max(0, o.at + o.size - at) / this.sizeOf(of, o.frame)) : counts[0],
+    );
+    const inner = counts.slice(1);
+    const each = inner.reduce((a, c) => a * c, this.sizeOf(of, o.frame));
+    const t = this.type(of);
+    if (t?.k === "char" && !inner.length) {
+      const s = this.chars(at, count);
+      const items =
+        depth < 4
+          ? Array.from({ length: Math.min(count, LIST) }, (_, i) => this.value(String(i), of, at + i, o, n, depth + 1))
+          : undefined;
+      return v("text", JSON.stringify(s.text) + (s.ended || !s.text ? "" : ""), { items, total: count });
     }
-    if (t.cases) { const c = t.cases, which = c.size ? BigInt(this.integer(at + c.at, c.size, false)) : 0n, wide = c.size * 8 || 64, hit = c.of.find((x) => x.is !== null && BigInt.asUintN(wide, BigInt(x.is)) === which) ?? c.of.find((x) => x.is === null) ?? c.of[0]; if (hit) { const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1), empty = !inner.items?.length; const bare = inner.items?.every((x) => /^\d+$/.test(x.name)), said = empty ? "" : bare ? `(${inner.items!.map(short).join(", ")})` : ` ${inner.text}`; return v(empty ? "enum" : "struct", hit.member.name + said, empty ? {} : { items: inner.items }); } }
-    const items: Value[] = []; for (const m of t.members) { if (m.name.startsWith("_vptr")) continue; const x = this.value(m.name, m.type, at + m.at, o, n, depth + 1, m.bits); if (m.base || (!m.name && x.items)) items.push(...(x.items ?? [])); else items.push(x); }
-    if (items.length && items.every((x, i) => x.name === String(i))) return v("struct", `(${items.map(short).join(", ")}${items.length === 1 ? "," : ""})`, { items }); // a tuple
-    return v("struct", `{${items.slice(0, 6).map((x) => `${x.name}: ${short(x)}`).join(", ")}${items.length > 6 ? ", …" : ""}}`, { items });
+    const shown = depth > 5 ? 0 : Math.min(count - from, inner.length ? 64 : limit);
+    const items = Array.from({ length: Math.max(0, shown) }, (_, i) => {
+      const a = at + (from + i) * each;
+      return inner.length
+        ? this.array(
+            (k, text, more) => ({
+              name: String(from + i),
+              type: "",
+              kind: k,
+              text,
+              place: this.place(o, a, each, of),
+              set: true,
+              ...more,
+            }),
+            inner,
+            of,
+            a,
+            o,
+            n,
+            depth + 1,
+          )
+        : this.value(String(from + i), of, a, o, n, depth + 1);
+    });
+    return v("array", brief(items, count, "[", "]"), {
+      items,
+      total: count,
+      shape: inner.length ? [count, ...inner] : undefined,
+    });
+  }
+  private struct(
+    v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value,
+    t: Type & { k: "struct" },
+    type: number,
+    at: number,
+    o: Owner,
+    n: number,
+    depth: number,
+  ): Value {
+    if (t.view) {
+      const seen = this.view(v, t, at, o, n, depth);
+      if (seen) return seen;
+    }
+    if (depth > 6) return v("struct", "{…}");
+    if (t.cases && t.name.startsWith("Option<")) {
+      // Option<Box<Node>> is a pointer that may be empty, and reads like one
+      const some = t.cases.of.find((x) => x.member.name === "Some")?.member;
+      const held = some && this.type(some.type);
+      const it = held?.k === "struct" ? held.members[0] : undefined;
+      const inner = it && this.type(it.type);
+      if (some && it && (inner?.k === "pointer" || (inner?.k === "struct" && inner.view?.as === "pointer"))) {
+        const own = v("pointer", "None", { to: { state: "null" } });
+        const x = this.value(own.name, it.type, at + some.at + it.at, o, n, depth);
+        return x.to?.state === "null" || !x.to ? own : { ...x, type: own.type };
+      }
+    }
+    if (t.cases) {
+      const c = t.cases;
+      const which = c.size ? BigInt(this.integer(at + c.at, c.size, false)) : 0n;
+      const wide = c.size * 8 || 64;
+      const hit =
+        c.of.find((x) => x.is !== null && BigInt.asUintN(wide, BigInt(x.is)) === which) ??
+        c.of.find((x) => x.is === null) ??
+        c.of[0];
+      if (hit) {
+        const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1);
+        const empty = !inner.items?.length;
+        const bare = inner.items?.every((x) => /^\d+$/.test(x.name));
+        const said = empty ? "" : bare ? `(${inner.items!.map(short).join(", ")})` : ` ${inner.text}`;
+        return v(empty ? "enum" : "struct", hit.member.name + said, empty ? {} : { items: inner.items });
+      }
+    }
+    const items: Value[] = [];
+    for (const m of t.members) {
+      if (m.name.startsWith("_vptr")) continue;
+      const x = this.value(m.name, m.type, at + m.at, o, n, depth + 1, m.bits);
+      if (m.base || (!m.name && x.items)) items.push(...(x.items ?? []));
+      else items.push(x);
+    }
+    if (items.length && items.every((x, i) => x.name === String(i)))
+      return v("struct", `(${items.map(short).join(", ")}${items.length === 1 ? "," : ""})`, { items }); // a tuple
+    return v(
+      "struct",
+      `{${items
+        .slice(0, 6)
+        .map((x) => `${x.name}: ${short(x)}`)
+        .join(", ")}${items.length > 6 ? ", …" : ""}}`,
+      { items },
+    );
   }
 
   /** The library's containers, shown as what they hold. */
-  private view(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, t: Type & { k: "struct" }, at: number, o: Owner, n: number, depth: number): Value | undefined {
-    const w = t.view!; let gone = false; const held = (address: number, size: number): Owner | null => { const x = this.ownerAt(address, n); if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) { gone = true; return null; } return x && x.at + x.size >= address + size ? x : null; };
+  private view(
+    v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value,
+    t: Type & { k: "struct" },
+    at: number,
+    o: Owner,
+    n: number,
+    depth: number,
+  ): Value | undefined {
+    const w = t.view!;
+    let gone = false;
+    const held = (address: number, size: number): Owner | null => {
+      const x = this.ownerAt(address, n);
+      if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) {
+        gone = true;
+        return null;
+      }
+      return x && x.at + x.size >= address + size ? x : null;
+    };
     // Memory that was given back holds leftovers. Showing them as the contents would be a lie.
     const nothing = () => (gone ? v("opaque", "freed", { set: true }) : v("opaque", "not made yet", { set: false }));
     // What a container counts as its own has been stored, also when it was a zero that nobody could see arrive.
-    const kept = (x: Value): Value => { x.set = true; return x; };
-    const list = (kind: Value["kind"], places: { at: number; o: Owner }[], of: number, total: number, map = false): Value => {
-      const items = places.map((p, i) => kept(this.value(String(i), of, p.at, p.o, n, depth + 1))); if (map) for (const x of items) x.items?.forEach(kept); if (map) for (const x of items) { const [k, y] = x.items ?? []; if (k && y) { x.kind = "table"; x.text = `${short(k)}: ${short(y)}`; } }
-      return v(kind, map ? `{${items.slice(0, 5).map((x) => x.text).join(", ")}${total > 5 ? ", …" : ""}}` : brief(items, total, kind === "table" ? "{" : "[", kind === "table" ? "}" : "]"), { items, total });
+    const kept = (x: Value): Value => {
+      x.set = true;
+      return x;
+    };
+    const list = (
+      kind: Value["kind"],
+      places: { at: number; o: Owner }[],
+      of: number,
+      total: number,
+      map = false,
+    ): Value => {
+      const items = places.map((p, i) => kept(this.value(String(i), of, p.at, p.o, n, depth + 1)));
+      if (map) for (const x of items) x.items?.forEach(kept);
+      if (map)
+        for (const x of items) {
+          const [k, y] = x.items ?? [];
+          if (k && y) {
+            x.kind = "table";
+            x.text = `${short(k)}: ${short(y)}`;
+          }
+        }
+      return v(
+        kind,
+        map
+          ? `{${items
+              .slice(0, 5)
+              .map((x) => x.text)
+              .join(", ")}${total > 5 ? ", …" : ""}}`
+          : brief(items, total, kind === "table" ? "{" : "[", kind === "table" ? "}" : "]"),
+        { items, total },
+      );
     };
     switch (w.as) {
-      case "string": { const data = this.word(at + w.data), size = this.word(at + w.length); const x = this.ownerAt(data, n); if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) gone = true; if (gone || size > 2 ** 32 || (size && !this.readable(data, n))) return nothing(); const s = this.chars(data, size, false); return v("text", JSON.stringify(s.text) + (s.whole ? "" : "…"), { total: size }); }
-      case "sequence": {
-        const from = this.word(at + w.from), each = this.sizeOf(w.of), count = w.count !== undefined ? this.word(at + w.count) : each ? (this.word(at + w.to!) - from) / each : 0; if (count < 0 || count > 2 ** 32 || !Number.isInteger(count)) return nothing(); if (!count) return v("array", "[]", { items: [], total: 0 });
-        const x = held(from, count * each); if (!x) return nothing(); return list("array", Array.from({ length: depth > 5 ? 0 : Math.min(count, LIST) }, (_, i) => ({ at: from + i * each, o: x })), w.of, count);
+      case "string": {
+        const data = this.word(at + w.data);
+        const size = this.word(at + w.length);
+        const x = this.ownerAt(data, n);
+        if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) gone = true;
+        if (gone || size > 2 ** 32 || (size && !this.readable(data, n))) return nothing();
+        const s = this.chars(data, size, false);
+        return v("text", JSON.stringify(s.text) + (s.whole ? "" : "…"), { total: size });
       }
-      case "same": { const inner = this.value("", w.of, at + w.at, o, n, depth); return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, shape: inner.shape, to: inner.to, set: inner.set }; }
+      case "sequence": {
+        const from = this.word(at + w.from);
+        const each = this.sizeOf(w.of);
+        const count =
+          w.count !== undefined ? this.word(at + w.count) : each ? (this.word(at + w.to!) - from) / each : 0;
+        if (count < 0 || count > 2 ** 32 || !Number.isInteger(count)) return nothing();
+        if (!count) return v("array", "[]", { items: [], total: 0 });
+        const x = held(from, count * each);
+        if (!x) return nothing();
+        return list(
+          "array",
+          Array.from({ length: depth > 5 ? 0 : Math.min(count, LIST) }, (_, i) => ({ at: from + i * each, o: x })),
+          w.of,
+          count,
+        );
+      }
+      case "same": {
+        const inner = this.value("", w.of, at + w.at, o, n, depth);
+        return {
+          ...v(inner.kind, inner.text),
+          num: inner.num,
+          items: inner.items,
+          total: inner.total,
+          shape: inner.shape,
+          to: inner.to,
+          set: inner.set,
+        };
+      }
       case "chain": {
-        const count = w.count === undefined ? -1 : this.word(at + w.count), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return nothing(); let node = this.word(at + w.first), total = 0; const end = w.ring ? at + w.first : 0;
-        for (; node && node !== end && total < 10000 && (count < 0 || total < count); total++) { const x = held(node, w.at); if (!x) { if (!total) return nothing(); break; } if (places.length < LIST) places.push({ at: node + w.at, o: x }); node = this.word(node); }
-        return list(w.map || !w.ring ? (w.ring ? "array" : count < 0 ? "array" : "table") : "array", places, w.of, count < 0 ? total : count, w.map);
+        const count = w.count === undefined ? -1 : this.word(at + w.count);
+        const places: { at: number; o: Owner }[] = [];
+        if (count > 2 ** 32) return nothing();
+        let node = this.word(at + w.first);
+        let total = 0;
+        const end = w.ring ? at + w.first : 0;
+        for (; node && node !== end && total < 10000 && (count < 0 || total < count); total++) {
+          const x = held(node, w.at);
+          if (!x) {
+            if (!total) return nothing();
+            break;
+          }
+          if (places.length < LIST) places.push({ at: node + w.at, o: x });
+          node = this.word(node);
+        }
+        return list(
+          w.map || !w.ring ? (w.ring ? "array" : count < 0 ? "array" : "table") : "array",
+          places,
+          w.of,
+          count < 0 ? total : count,
+          w.map,
+        );
       }
       case "tree": {
-        const count = this.word(at + w.count), head = at + w.head, places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return nothing();
+        const count = this.word(at + w.count);
+        const head = at + w.head;
+        const places: { at: number; o: Owner }[] = [];
+        if (count > 2 ** 32) return nothing();
         // The library's own walk: go right once and left to the end, or else climb.
-        let node = this.word(head + 16); for (let i = 0; i < count && i < LIST; i++) { const x = held(node, w.at); if (!x) { if (!i) return nothing(); break; } places.push({ at: node + w.at, o: x }); let right = this.word(node + 24); if (right) { for (let k = 0, l; k < 64 && (l = this.word(right + 16)); k++) right = l; node = right; } else { let up = this.word(node + 8); for (let k = 0; k < 64 && node === this.word(up + 24); k++) { node = up; up = this.word(up + 8); } if (this.word(node + 24) !== up) node = up; } }
+        let node = this.word(head + 16);
+        for (let i = 0; i < count && i < LIST; i++) {
+          const x = held(node, w.at);
+          if (!x) {
+            if (!i) return nothing();
+            break;
+          }
+          places.push({ at: node + w.at, o: x });
+          let right = this.word(node + 24);
+          if (right) {
+            for (let k = 0, l; k < 64 && (l = this.word(right + 16)); k++) right = l;
+            node = right;
+          } else {
+            let up = this.word(node + 8);
+            for (let k = 0; k < 64 && node === this.word(up + 24); k++) {
+              node = up;
+              up = this.word(up + 8);
+            }
+            if (this.word(node + 24) !== up) node = up;
+          }
+        }
         return list("table", places, w.of, count, w.map);
       }
       case "deque": {
-        const each = this.sizeOf(w.of), per = each < 512 ? Math.floor(512 / each) : 1, cur = this.word(at + w.start), last = this.word(at + w.start + 16); let map = this.word(at + w.start + 24); const endCur = this.word(at + w.finish), endFirst = this.word(at + w.finish + 8), endMap = this.word(at + w.finish + 24);
-        const count = (endMap - map) / 8 * per - (cur - (last - per * each)) / each + (endCur - endFirst) / each; if (!(count >= 0) || count > 2 ** 32 || !Number.isInteger(count)) return nothing(); const places: { at: number; o: Owner }[] = [];
-        let p = cur, stop = last; for (let i = 0; i < count && i < LIST; i++) { if (p === stop) { map += 8; p = this.word(map); stop = p + per * each; } const x = held(p, each); if (!x) break; places.push({ at: p, o: x }); p += each; } return list("array", places, w.of, count);
+        const each = this.sizeOf(w.of);
+        const per = each < 512 ? Math.floor(512 / each) : 1;
+        const cur = this.word(at + w.start);
+        const last = this.word(at + w.start + 16);
+        let map = this.word(at + w.start + 24);
+        const endCur = this.word(at + w.finish);
+        const endFirst = this.word(at + w.finish + 8);
+        const endMap = this.word(at + w.finish + 24);
+        const count = ((endMap - map) / 8) * per - (cur - (last - per * each)) / each + (endCur - endFirst) / each;
+        if (!(count >= 0) || count > 2 ** 32 || !Number.isInteger(count)) return nothing();
+        const places: { at: number; o: Owner }[] = [];
+        let p = cur;
+        let stop = last;
+        for (let i = 0; i < count && i < LIST; i++) {
+          if (p === stop) {
+            map += 8;
+            p = this.word(map);
+            stop = p + per * each;
+          }
+          const x = held(p, each);
+          if (!x) break;
+          places.push({ at: p, o: x });
+          p += each;
+        }
+        return list("array", places, w.of, count);
       }
       case "ring": {
-        const data = this.word(at + w.data), first = this.word(at + w.head), count = this.word(at + w.count), room = this.word(at + w.room), each = this.sizeOf(w.of); if (!count) return v("array", "[]", { items: [], total: 0 }); const x = count <= room && room < 2 ** 32 ? held(data, room * each) : null; if (!x) return nothing();
-        return list("array", Array.from({ length: Math.min(count, LIST) }, (_, i) => ({ at: data + ((first + i) % room) * each, o: x })), w.of, count);
+        const data = this.word(at + w.data);
+        const first = this.word(at + w.head);
+        const count = this.word(at + w.count);
+        const room = this.word(at + w.room);
+        const each = this.sizeOf(w.of);
+        if (!count) return v("array", "[]", { items: [], total: 0 });
+        const x = count <= room && room < 2 ** 32 ? held(data, room * each) : null;
+        if (!x) return nothing();
+        return list(
+          "array",
+          Array.from({ length: Math.min(count, LIST) }, (_, i) => ({ at: data + ((first + i) % room) * each, o: x })),
+          w.of,
+          count,
+        );
       }
-      case "swiss": { // a byte for each place says whether it is taken; the entries lie in front of those bytes, backwards
-        const control = this.word(at + w.control), mask = this.word(at + w.mask), count = this.word(at + w.count), each = this.sizeOf(w.of), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32 || mask > 2 ** 32) return nothing();
-        for (let i = 0; i <= mask && places.length < Math.min(count, LIST); i++) { if (this.memory.byte(control + i) & 0x80) continue; const a = control - (i + 1) * each, x = held(a, each); if (!x) break; places.push({ at: a, o: x }); }
-        if (!w.map) { const items = places.map((p, i) => { const pair = this.value("", w.of, p.at, p.o, n, depth + 1); return kept({ ...(pair.items?.[0] ?? pair), name: String(i) }); }); return v("table", brief(items, count, "{", "}"), { items, total: count }); }
+      case "swiss": {
+        // a byte for each place says whether it is taken; the entries lie in front of those bytes, backwards
+        const control = this.word(at + w.control);
+        const mask = this.word(at + w.mask);
+        const count = this.word(at + w.count);
+        const each = this.sizeOf(w.of);
+        const places: { at: number; o: Owner }[] = [];
+        if (count > 2 ** 32 || mask > 2 ** 32) return nothing();
+        for (let i = 0; i <= mask && places.length < Math.min(count, LIST); i++) {
+          if (this.memory.byte(control + i) & 0x80) continue;
+          const a = control - (i + 1) * each;
+          const x = held(a, each);
+          if (!x) break;
+          places.push({ at: a, o: x });
+        }
+        if (!w.map) {
+          const items = places.map((p, i) => {
+            const pair = this.value("", w.of, p.at, p.o, n, depth + 1);
+            return kept({ ...(pair.items?.[0] ?? pair), name: String(i) });
+          });
+          return v("table", brief(items, count, "{", "}"), { items, total: count });
+        }
         return list("table", places, w.of, count, true);
       }
       case "btree": {
-        const count = this.word(at + w.count), items: Value[] = []; if (!count) return v("table", "{}", { items: [], total: 0 }); if (count > 2 ** 32) return nothing(); const kSize = this.sizeOf(w.key), vSize = this.sizeOf(w.value);
+        const count = this.word(at + w.count);
+        const items: Value[] = [];
+        if (!count) return v("table", "{}", { items: [], total: 0 });
+        if (count > 2 ** 32) return nothing();
+        const kSize = this.sizeOf(w.key);
+        const vSize = this.sizeOf(w.value);
         const walk = (node: number, height: number) => {
-          const x = height < 20 ? held(node, w.edges) : null; if (!x) return; const length = Number(this.integer(node + w.length, 2, false));
+          const x = height < 20 ? held(node, w.edges) : null;
+          if (!x) return;
+          const length = Number(this.integer(node + w.length, 2, false));
           for (let i = 0; i <= length && i <= 11; i++) {
-            if (height) walk(this.word(node + w.edges + i * 8), height - 1); if (i === length || items.length >= LIST) continue;
-            const key = kept(this.value("key", w.key, node + w.keys + i * kSize, x, n, depth + 1)), name = String(items.length); if (!w.map) { items.push({ ...key, name }); continue; }
-            const value = kept(this.value("value", w.value, node + w.values + i * vSize, x, n, depth + 1)); items.push({ name: short(key), type: "", kind: "table", text: `${short(key)}: ${short(value)}`, place: value.place, set: true, items: [key, value] });
+            if (height) walk(this.word(node + w.edges + i * 8), height - 1);
+            if (i === length || items.length >= LIST) continue;
+            const key = kept(this.value("key", w.key, node + w.keys + i * kSize, x, n, depth + 1));
+            const name = String(items.length);
+            if (!w.map) {
+              items.push({ ...key, name });
+              continue;
+            }
+            const value = kept(this.value("value", w.value, node + w.values + i * vSize, x, n, depth + 1));
+            items.push({
+              name: short(key),
+              type: "",
+              kind: "table",
+              text: `${short(key)}: ${short(value)}`,
+              place: value.place,
+              set: true,
+              items: [key, value],
+            });
           }
         };
-        walk(this.word(at + w.root), this.word(at + w.height)); return v("table", w.map ? `{${items.slice(0, 5).map((x) => x.text).join(", ")}${count > 5 ? ", …" : ""}}` : brief(items, count, "{", "}"), { items, total: count });
+        walk(this.word(at + w.root), this.word(at + w.height));
+        return v(
+          "table",
+          w.map
+            ? `{${items
+                .slice(0, 5)
+                .map((x) => x.text)
+                .join(", ")}${count > 5 ? ", …" : ""}}`
+            : brief(items, count, "{", "}"),
+          { items, total: count },
+        );
       }
-      case "optional": { const has = this.memory.byte(at + w.has); if (!has) return v("none", "empty"); const inner = this.value("", w.of, at + w.at, o, n, depth + 1); return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to }; }
-      case "pointer": { const p = this.pointer("", "", { k: "pointer", to: w.to, size: 8, name: "" }, at + w.at, "", true, n), control = w.count !== undefined ? this.word(at + w.count) : 0, uses = control && this.readable(control, n) ? Number(this.integer(control + 8, 4, true)) : 0; return v("pointer", p.text === "NULL" ? "empty" : p.text, { to: p.to, ...(uses ? { num: uses } : {}) }); }
-      case "parts": { const items = w.parts.map((m) => this.value(m.name, m.type, at + m.at, o, n, depth + 1)); return v("struct", `(${items.map(short).join(", ")})`, { items }); }
-      case "variant": { const which = this.memory.byte(at + w.which), of = w.options[which]; if (of === undefined) return v("none", "valueless"); const inner = this.value("", of, at, o, n, depth + 1); return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to }; }
+      case "optional": {
+        const has = this.memory.byte(at + w.has);
+        if (!has) return v("none", "empty");
+        const inner = this.value("", w.of, at + w.at, o, n, depth + 1);
+        return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to };
+      }
+      case "pointer": {
+        const p = this.pointer("", "", { k: "pointer", to: w.to, size: 8, name: "" }, at + w.at, "", true, n);
+        const control = w.count !== undefined ? this.word(at + w.count) : 0;
+        const uses = control && this.readable(control, n) ? Number(this.integer(control + 8, 4, true)) : 0;
+        return v("pointer", p.text === "NULL" ? "empty" : p.text, { to: p.to, ...(uses ? { num: uses } : {}) });
+      }
+      case "parts": {
+        const items = w.parts.map((m) => this.value(m.name, m.type, at + m.at, o, n, depth + 1));
+        return v("struct", `(${items.map(short).join(", ")})`, { items });
+      }
+      case "variant": {
+        const which = this.memory.byte(at + w.which);
+        const of = w.options[which];
+        if (of === undefined) return v("none", "valueless");
+        const inner = this.value("", of, at, o, n, depth + 1);
+        return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to };
+      }
     }
   }
 
   /* ── The whole state ── */
 
   /** Entering a block again starts its variables' lives again: the last step at which this call came in from outside. */
-  private enteredScope(call: number, scope: [number, number][], n: number) { const at = this.program.points.at; for (let k = n; k > this.calls[call].start; k--) { if (n - k > 20000) break; if (this.callOf.data[k] !== call) { const c = this.calls[this.callOf.data[k]]; if (c && c.depth > this.calls[call].depth) { k = Math.min(k, Math.max(c.start, this.outer(c.id, call).start)); } continue; } const a = at[this.pointOf.data[k]]; if (!within(scope, a)) return k; } return this.calls[call].start; }
+  private enteredScope(call: number, scope: [number, number][], n: number) {
+    const at = this.program.points.at;
+    for (let k = n; k > this.calls[call].start; k--) {
+      if (n - k > 20000) break;
+      if (this.callOf.data[k] !== call) {
+        const c = this.calls[this.callOf.data[k]];
+        if (c && c.depth > this.calls[call].depth) {
+          k = Math.min(k, Math.max(c.start, this.outer(c.id, call).start));
+        }
+        continue;
+      }
+      const a = at[this.pointOf.data[k]];
+      if (!within(scope, a)) return k;
+    }
+    return this.calls[call].start;
+  }
   /** The call that `call` made, on the way to one somewhere below it. */
-  private outer(id: number, call: number) { let c = this.calls[id]; while (c.parent !== call && c.parent >= 0) c = this.calls[c.parent]; return c; }
-  private begun = new Map<string, number>(); private hidden = new Set<string>();
+  private outer(id: number, call: number) {
+    let c = this.calls[id];
+    while (c.parent !== call && c.parent >= 0) c = this.calls[c.parent];
+    return c;
+  }
+  private begun = new Map<string, number>();
+  private hidden = new Set<string>();
   /** A variable begins where its line is first reached. Until then the compiler may have lent its place to something else. */
   private begins(call: number, i: number, v: Var, from: number, n: number): number {
-    const key = `${call}.${i}.${from}`, known = this.begun.get(key), quiet = this.program.points.quiet; if (known !== undefined) return known <= n ? known : Infinity;
-    for (let k = from; k <= n; k++) { const c = this.callOf.data[k]; if (c !== call) { const o = this.calls[c].depth > this.calls[call].depth ? this.outer(c, call) : undefined; if (o && o.end > k) k = o.end; continue; } if (!quiet[this.pointOf.data[k]] && this.lines.data[k] >= v.line) { this.begun.set(key, k); return k; } }
+    const key = `${call}.${i}.${from}`;
+    const known = this.begun.get(key);
+    const quiet = this.program.points.quiet;
+    if (known !== undefined) return known <= n ? known : Infinity;
+    for (let k = from; k <= n; k++) {
+      const c = this.callOf.data[k];
+      if (c !== call) {
+        const o = this.calls[c].depth > this.calls[call].depth ? this.outer(c, call) : undefined;
+        if (o && o.end > k) k = o.end;
+        continue;
+      }
+      if (!quiet[this.pointOf.data[k]] && this.lines.data[k] >= v.line) {
+        this.begun.set(key, k);
+        return k;
+      }
+    }
     return Infinity;
   }
 
-  private variables(n: number, stack = this.stack(n)): { call: number; at: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
+  private variables(
+    n: number,
+    stack = this.stack(n),
+  ): { call: number; at: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
     const points = this.program.points;
     return stack.map(({ call, at }) => {
-      const slot = this.slots[call.id], fn = slot.fn, p = this.pointOf.data[at], pc = points.at[p], line = points.line[p], begun = !points.quiet[p] || at > call.start, saved = this.savedBy(call.id, n), vars: { v: Var; o: Owner; seen: boolean }[] = [];
+      const slot = this.slots[call.id];
+      const fn = slot.fn;
+      const p = this.pointOf.data[at];
+      const pc = points.at[p];
+      const line = points.line[p];
+      const begun = !points.quiet[p] || at > call.start;
+      const saved = this.savedBy(call.id, n);
+      const vars: { v: Var; o: Owner; seen: boolean }[] = [];
       fn.vars.forEach((v, i) => {
-        if ((v.scope && !within(v.scope, pc)) || this.hidden.has(v.name)) return; const where = this.resolve(v.loc, slot.frame, saved), size = this.sizeOf(v.type, slot.frame), since = v.fixed ? 0 : v.param ? call.start : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at), o: Owner = { id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`, at: where, size, type: v.type, since, name: v.name, frame: slot.frame };
-        const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0; vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
+        if ((v.scope && !within(v.scope, pc)) || this.hidden.has(v.name)) return;
+        const where = this.resolve(v.loc, slot.frame, saved);
+        const size = this.sizeOf(v.type, slot.frame);
+        const since = v.fixed
+          ? 0
+          : v.param
+            ? call.start
+            : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at);
+        const o: Owner = {
+          id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`,
+          at: where,
+          size,
+          type: v.type,
+          since,
+          name: v.name,
+          frame: slot.frame,
+        };
+        const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0;
+        vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
       });
       // An inner variable hides an outer one of the same name.
-      return { call: call.id, at, vars: vars.filter((x, i) => !vars.some((y, j) => j > i && y.v.name === x.v.name && y.v.scope && y.seen)) };
+      return {
+        call: call.id,
+        at,
+        vars: vars.filter((x, i) => !vars.some((y, j) => j > i && y.v.name === x.v.name && y.v.scope && y.seen)),
+      };
     });
   }
   /** Where the calls below this one have put the registers they borrowed. */
-  private savedBy(call: number, n: number) { const out = new Map<number, number>(); let c = this.call(n); for (; c && c.id !== call; c = this.calls[c.parent]) { const s = this.slots[c.id]; for (const [reg, off] of s.fn.saved) out.set(reg, s.frame + off); } return out; }
+  private savedBy(call: number, n: number) {
+    const out = new Map<number, number>();
+    let c = this.call(n);
+    for (; c && c.id !== call; c = this.calls[c.parent]) {
+      const s = this.slots[c.id];
+      for (const [reg, off] of s.fn.saved) out.set(reg, s.frame + off);
+    }
+    return out;
+  }
 
   state(n: number): State {
-    n = Math.max(0, Math.min(n, this.length - 1)); this.seek(n); const frames: Frame[] = [], all = this.stack(n), deep = all.length > DEEP + 40, stack = this.variables(n, deep ? [...all.slice(0, DEEP), ...all.slice(-8)] : all), objects = new Map<string, Obj>(); this.live = [];
-    this.program.globals.forEach((g, i) => { const at = this.resolve(g.loc, 0); this.live.push({ id: "g" + i, at, size: this.sizeOf(g.type), type: g.type, since: 0, name: g.name, frame: 0 }); }); for (const f of stack) for (const x of f.vars) if (x.seen) this.live.push(x.o);
-    for (const f of stack) { const c = this.calls[f.call]; frames.push({ call: f.call, name: c.name, path: this.path(f.at), line: this.line(f.at), vars: f.vars.filter((x) => x.seen).map((x) => this.value(x.v.name, x.v.type, x.o.at, x.o, n)), ...(c.end === n && !c.open && this.results.has(c.id) ? { result: this.resultOf(c.id, n) } : {}) }); }
+    n = Math.max(0, Math.min(n, this.length - 1));
+    this.seek(n);
+    const frames: Frame[] = [];
+    const all = this.stack(n);
+    const deep = all.length > DEEP + 40;
+    const stack = this.variables(n, deep ? [...all.slice(0, DEEP), ...all.slice(-8)] : all);
+    const objects = new Map<string, Obj>();
+    this.live = [];
+    this.program.globals.forEach((g, i) => {
+      const at = this.resolve(g.loc, 0);
+      this.live.push({ id: "g" + i, at, size: this.sizeOf(g.type), type: g.type, since: 0, name: g.name, frame: 0 });
+    });
+    for (const f of stack) for (const x of f.vars) if (x.seen) this.live.push(x.o);
+    for (const f of stack) {
+      const c = this.calls[f.call];
+      frames.push({
+        call: f.call,
+        name: c.name,
+        path: this.path(f.at),
+        line: this.line(f.at),
+        vars: f.vars.filter((x) => x.seen).map((x) => this.value(x.v.name, x.v.type, x.o.at, x.o, n)),
+        ...(c.end === n && !c.open && this.results.has(c.id) ? { result: this.resultOf(c.id, n) } : {}),
+      });
+    }
     const globals = this.program.globals.map((g, i) => this.value(g.name, g.type, this.live[i].at, this.live[i], n));
     // Objects are found by following pointers. The pointer that knows most about its target says what is there.
-    const queue: { v: Value; type: number }[] = [], claims = new Map<string, { type: number; size: number }>(), walk = (v: Value) => { if (v.to?.id && v.place) queue.push({ v, type: this.pointedType(v) }); v.items?.forEach(walk); };
-    for (const f of frames) f.vars.forEach(walk); globals.forEach(walk);
+    const queue: { v: Value; type: number }[] = [];
+    const claims = new Map<string, { type: number; size: number }>();
+    const walk = (v: Value) => {
+      if (v.to?.id && v.place) queue.push({ v, type: this.pointedType(v) });
+      v.items?.forEach(walk);
+    };
+    for (const f of frames) f.vars.forEach(walk);
+    globals.forEach(walk);
     for (let q = 0; q < queue.length && objects.size < 400; q++) {
-      const { v, type } = queue[q], id = v.to!.id!; if (id[0] !== "b") { if (!objects.has(id)) { const o = this.live.find((x) => x.id === id); if (o) objects.set(id, { id, where: id[0] === "c" ? "stack" : "global", type: this.types[o.type]?.name ?? "", name: o.name, value: this.value(o.name, o.type, o.at, o, n), size: o.size, address: hex(o.at) }); } continue; }
-      const b = this.blocks[Number(id.slice(1))], t = this.type(type), size = this.sizeOf(type), known = claims.get(id), rank = !t || t.k === "opaque" ? 0 : size; if (known && known.size >= rank) continue; if (t && rank > b.size && known) continue; claims.set(id, { type, size: rank });
+      const { v, type } = queue[q];
+      const id = v.to!.id!;
+      if (id[0] !== "b") {
+        if (!objects.has(id)) {
+          const o = this.live.find((x) => x.id === id);
+          if (o)
+            objects.set(id, {
+              id,
+              where: id[0] === "c" ? "stack" : "global",
+              type: this.types[o.type]?.name ?? "",
+              name: o.name,
+              value: this.value(o.name, o.type, o.at, o, n),
+              size: o.size,
+              address: hex(o.at),
+            });
+        }
+        continue;
+      }
+      const b = this.blocks[Number(id.slice(1))];
+      const t = this.type(type);
+      const size = this.sizeOf(type);
+      const known = claims.get(id);
+      const rank = !t || t.k === "opaque" ? 0 : size;
+      if (known && known.size >= rank) continue;
+      if (t && rank > b.size && known) continue;
+      claims.set(id, { type, size: rank });
       // A library may keep notes of its own in front of what it was asked to make: make_shared does.
-      const address = this.address(v), into = address - b.at, one = this.counted(v), start = into > 0 && into < b.size && (one || (size && into % size)) ? into : 0, o: Owner = { id, at: b.at, size: b.size, type, since: b.born - 1, name: "", frame: 0 }, value = this.blockValue(o, type, n, start, one); objects.set(id, { id, where: b.args ? "stack" : "heap", type: value.type, value, size: b.size, address: hex(b.at), freed: b.died <= n || undefined }); walk(value);
+      const address = this.address(v);
+      const into = address - b.at;
+      const one = this.counted(v);
+      const start = into > 0 && into < b.size && (one || (size && into % size)) ? into : 0;
+      const o: Owner = { id, at: b.at, size: b.size, type, since: b.born - 1, name: "", frame: 0 };
+      const value = this.blockValue(o, type, n, start, one);
+      objects.set(id, {
+        id,
+        where: b.args ? "stack" : "heap",
+        type: value.type,
+        value,
+        size: b.size,
+        address: hex(b.at),
+        freed: b.died <= n || undefined,
+      });
+      walk(value);
     }
-    const before = n > 0 && this.callOf.data[n - 1] !== this.callOf.data[n] ? this.calls[this.callOf.data[n - 1]] : undefined, ended = before && !before.open && before.end === n - 1 && before.parent === this.callOf.data[n] && this.results.has(before.id);
-    return { step: n, path: this.path(n), line: this.line(n), frames, ...(deep ? { gap: { after: DEEP, count: all.length - DEEP - 8 } } : {}), globals, objects: [...objects.values()], ...(ended ? { returned: { name: before.name, text: this.resultOf(before.id, n) } } : {}) };
+    const before =
+      n > 0 && this.callOf.data[n - 1] !== this.callOf.data[n] ? this.calls[this.callOf.data[n - 1]] : undefined;
+    const ended =
+      before &&
+      !before.open &&
+      before.end === n - 1 &&
+      before.parent === this.callOf.data[n] &&
+      this.results.has(before.id);
+    return {
+      step: n,
+      path: this.path(n),
+      line: this.line(n),
+      frames,
+      ...(deep ? { gap: { after: DEEP, count: all.length - DEEP - 8 } } : {}),
+      globals,
+      objects: [...objects.values()],
+      ...(ended ? { returned: { name: before.name, text: this.resultOf(before.id, n) } } : {}),
+    };
   }
   /** The address a pointer value holds, and whether the library counts how often the thing is in use. */
-  private address(v: Value) { const { at, type } = this.parse(v.place), t = this.type(type); return this.word(t?.k === "struct" && t.view?.as === "pointer" ? at + t.view.at : at); }
-  private counted(v: Value) { const t = this.type(this.parse(v.place).type); return t?.k === "struct" && t.view?.as === "pointer" && t.view.count !== undefined; }
-  private pointedType(v: Value): number { const { type } = this.parse(v.place), t = this.type(type); if (t?.k === "pointer") return t.to; if (t?.k === "struct" && t.view?.as === "pointer") return t.view.to; if (t?.k === "struct" && t.view?.as === "same") { const s = this.type(t.view.of); return s?.k === "pointer" ? s.to : -1; } return -1; }
+  private address(v: Value) {
+    const { at, type } = this.parse(v.place);
+    const t = this.type(type);
+    return this.word(t?.k === "struct" && t.view?.as === "pointer" ? at + t.view.at : at);
+  }
+  private counted(v: Value) {
+    const t = this.type(this.parse(v.place).type);
+    return t?.k === "struct" && t.view?.as === "pointer" && t.view.count !== undefined;
+  }
+  private pointedType(v: Value): number {
+    const { type } = this.parse(v.place);
+    const t = this.type(type);
+    if (t?.k === "pointer") return t.to;
+    if (t?.k === "struct" && t.view?.as === "pointer") return t.view.to;
+    if (t?.k === "struct" && t.view?.as === "same") {
+      const s = this.type(t.view.of);
+      return s?.k === "pointer" ? s.to : -1;
+    }
+    return -1;
+  }
   /** What a block holds, seen through a pointer's type: one thing, or as many as fit. */
   private blockValue(o: Owner, type: number, n: number, start = 0, one = false): Value {
-    const t = this.type(type), size = this.sizeOf(type), label = this.types[type]?.name ?? "", v = (kind: Value["kind"], text: string, more: Partial<Value> = {}): Value => ({ name: "", type: label, kind, text, place: this.place(o, o.at, o.size, type), set: this.isSet(o.at, o.size, o, n), ...more });
-    if (!t || t.k === "opaque" || t.k === "function") return v("opaque", `${o.size} bytes`, { type: `${o.size} bytes` }); const from = o.at + start, count = one ? 1 : Math.floor((o.size - start) / size), tail = t.k === "struct" ? this.type(t.members.at(-1)?.type ?? -1) : undefined, open = tail?.k === "array" && Number(tail.counts[0]) <= 0;
-    if (count < 1) return v("opaque", `${o.size} bytes, too few for ${label}`, { type: `${o.size} bytes` }); if (count === 1 || open) return this.value("", type, from, o, n, 1);
-    const inner = t.k === "array" ? { counts: [count, ...this.counts(t, 0)], of: t.of } : { counts: [count], of: type }; return this.array((k, text, more) => v(k, text, { type: `${label}[${count}]`, ...more }), inner.counts, inner.of, from, o, n, 1);
+    const t = this.type(type);
+    const size = this.sizeOf(type);
+    const label = this.types[type]?.name ?? "";
+    const v = (kind: Value["kind"], text: string, more: Partial<Value> = {}): Value => ({
+      name: "",
+      type: label,
+      kind,
+      text,
+      place: this.place(o, o.at, o.size, type),
+      set: this.isSet(o.at, o.size, o, n),
+      ...more,
+    });
+    if (!t || t.k === "opaque" || t.k === "function")
+      return v("opaque", `${o.size} bytes`, { type: `${o.size} bytes` });
+    const from = o.at + start;
+    const count = one ? 1 : Math.floor((o.size - start) / size);
+    const tail = t.k === "struct" ? this.type(t.members.at(-1)?.type ?? -1) : undefined;
+    const open = tail?.k === "array" && Number(tail.counts[0]) <= 0;
+    if (count < 1) return v("opaque", `${o.size} bytes, too few for ${label}`, { type: `${o.size} bytes` });
+    if (count === 1 || open) return this.value("", type, from, o, n, 1);
+    const inner = t.k === "array" ? { counts: [count, ...this.counts(t, 0)], of: t.of } : { counts: [count], of: type };
+    return this.array(
+      (k, text, more) => v(k, text, { type: `${label}[${count}]`, ...more }),
+      inner.counts,
+      inner.of,
+      from,
+      o,
+      n,
+      1,
+    );
   }
   private resultOf(call: number, n: number) {
-    const fn = this.slots[call].fn, raw = this.results.get(call)!, size = this.sizeOf(fn.returns), t = this.type(fn.returns); if (!t) return "";
-    const scalars: { at: number; float: boolean; wide: boolean }[] = [], flat = (i: number, at: number) => { const x = this.type(i); if (x?.k === "struct") x.members.forEach((m) => flat(m.type, at + m.at)); else if (x?.k === "array") for (let k = 0; k < Math.min(4, x.counts[0] as number); k++) flat(x.of, at + k * this.sizeOf(x.of)); else if (x) scalars.push({ at, float: x.k === "float" || x.k === "complex", wide: x.k === "float" && x.size === 16 }); }; flat(fn.returns, 0);
-    const o: Owner = { id: "g", at: SCRATCH, size, type: fn.returns, since: 0, name: "", frame: 0 }; let at = SCRATCH;
-    if ((t.k === "struct" && (size > 16 || t.byReference)) ) at = Number(new DataView(raw.buffer, raw.byteOffset).getBigUint64(0, true));
-    else { const out = new Uint8Array(16); let ints = 0, floats = 0; if (scalars.some((s) => s.wide)) out.set(raw.subarray(48, 58)); else for (let part = 0; part * 8 < size; part++) { const own = scalars.filter((s) => s.at >= part * 8 && s.at < part * 8 + 8), sse = own.length > 0 && own.every((s) => s.float), wide = part && t.k === "complex" && size === 16; void wide; out.set(sse ? raw.subarray(16 + floats * 16, 24 + floats++ * 16) : raw.subarray(ints * 8, ++ints * 8), part * 8); } this.memory.swap(SCRATCH, out, 0, 16, null); }
+    const fn = this.slots[call].fn;
+    const raw = this.results.get(call)!;
+    const size = this.sizeOf(fn.returns);
+    const t = this.type(fn.returns);
+    if (!t) return "";
+    const scalars: { at: number; float: boolean; wide: boolean }[] = [];
+    const flat = (i: number, at: number) => {
+      const x = this.type(i);
+      if (x?.k === "struct") x.members.forEach((m) => flat(m.type, at + m.at));
+      else if (x?.k === "array")
+        for (let k = 0; k < Math.min(4, x.counts[0] as number); k++) flat(x.of, at + k * this.sizeOf(x.of));
+      else if (x)
+        scalars.push({ at, float: x.k === "float" || x.k === "complex", wide: x.k === "float" && x.size === 16 });
+    };
+    flat(fn.returns, 0);
+    const o: Owner = { id: "g", at: SCRATCH, size, type: fn.returns, since: 0, name: "", frame: 0 };
+    let at = SCRATCH;
+    if (t.k === "struct" && (size > 16 || t.byReference))
+      at = Number(new DataView(raw.buffer, raw.byteOffset).getBigUint64(0, true));
+    else {
+      const out = new Uint8Array(16);
+      let ints = 0;
+      let floats = 0;
+      if (scalars.some((s) => s.wide)) out.set(raw.subarray(48, 58));
+      else
+        for (let part = 0; part * 8 < size; part++) {
+          const own = scalars.filter((s) => s.at >= part * 8 && s.at < part * 8 + 8);
+          const sse = own.length > 0 && own.every((s) => s.float);
+          const wide = part && t.k === "complex" && size === 16;
+          void wide;
+          out.set(
+            sse ? raw.subarray(16 + floats * 16, 24 + floats++ * 16) : raw.subarray(ints * 8, ++ints * 8),
+            part * 8,
+          );
+        }
+      this.memory.swap(SCRATCH, out, 0, 16, null);
+    }
     return short(this.value("", fn.returns, at, o, n, 2));
   }
 
-  lastWrite(place: string, n: number): number | null { const { o, at, size } = this.parse(place), k = this.written(at, size, o.since, n); if (k > 0) return k - 1; if (o.id[0] === "b") { const b = this.blocks[Number(o.id.slice(1))]; if (b.was >= 0) { const was = this.blocks[b.was]; if (at - b.at < was.size) { const w = this.written(was.at + at - b.at, size, was.born - 1, b.born); return w > 0 ? w - 1 : null; } } } return null; }
-  writes(place: string): Write[] {
-    const { o, at, size, type, bits } = this.parse(place), back = this.cursor, steps = new Set<number>(), out: Write[] = [], until = o.id[0] === "b" ? this.blocks[Number(o.id.slice(1))].died : o.id[0] === "c" ? this.calls[Number(o.id.slice(1).split(".")[0])].end + 1 : Infinity;
-    if (size > PAGE) { for (let k = Math.max(1, o.since + 1); k < this.length; k++) if (this.hits(k, at, size)) steps.add(k); } else for (let g = Math.floor(at / GRAIN), e = Math.floor((at + size - 1) / GRAIN); g <= e; g++) for (const k of this.grains.get(g) ?? []) if (k > o.since && k <= until && this.hits(k, at, size)) steps.add(k); for (const k of this.large) if (k > o.since && k <= until && this.hits(k, at, size)) steps.add(k);
-    let before = ""; for (const k of [...steps].sort((a, b) => a - b).slice(-5000)) { this.seek(k); const v = this.value("", type, at, o, k, 1, bits), text = short(v); if (text !== before || !out.length) out.push({ step: k - 1, text, num: v.num }); before = text; }
-    this.seek(back); return out;
+  lastWrite(place: string, n: number): number | null {
+    const { o, at, size } = this.parse(place);
+    const k = this.written(at, size, o.since, n);
+    if (k > 0) return k - 1;
+    if (o.id[0] === "b") {
+      const b = this.blocks[Number(o.id.slice(1))];
+      if (b.was >= 0) {
+        const was = this.blocks[b.was];
+        if (at - b.at < was.size) {
+          const w = this.written(was.at + at - b.at, size, was.born - 1, b.born);
+          return w > 0 ? w - 1 : null;
+        }
+      }
+    }
+    return null;
   }
-  part(place: string, from: number, count: number): Value[] { const { o, at, size, type } = this.parse(place), t = this.type(type); void size; const inner = t?.k === "array" ? { counts: this.counts(t, o.frame), of: t.of } : null; if (o.id[0] === "b") { const b = this.blocks[Number(o.id.slice(1))]; o.at = b.at; o.size = b.size; } if (!inner) { const each = this.sizeOf(type), n = Math.floor(o.size / each); return this.array((k, text, more) => ({ name: "", type: "", kind: k, text, place, set: true, ...more }), [n], type, o.at, o, this.cursor, 1, from, count).items ?? []; } return this.array((k, text, more) => ({ name: "", type: "", kind: k, text, place, set: true, ...more }), inner.counts, inner.of, at, o, this.cursor, 1, from, count).items ?? []; }
+  writes(place: string): Write[] {
+    const { o, at, size, type, bits } = this.parse(place);
+    const back = this.cursor;
+    const steps = new Set<number>();
+    const out: Write[] = [];
+    const until =
+      o.id[0] === "b"
+        ? this.blocks[Number(o.id.slice(1))].died
+        : o.id[0] === "c"
+          ? this.calls[Number(o.id.slice(1).split(".")[0])].end + 1
+          : Infinity;
+    if (size > PAGE) {
+      for (let k = Math.max(1, o.since + 1); k < this.length; k++) if (this.hits(k, at, size)) steps.add(k);
+    } else
+      for (let g = Math.floor(at / GRAIN), e = Math.floor((at + size - 1) / GRAIN); g <= e; g++)
+        for (const k of this.grains.get(g) ?? []) if (k > o.since && k <= until && this.hits(k, at, size)) steps.add(k);
+    for (const k of this.large) if (k > o.since && k <= until && this.hits(k, at, size)) steps.add(k);
+    let before = "";
+    for (const k of [...steps].sort((a, b) => a - b).slice(-5000)) {
+      this.seek(k);
+      const v = this.value("", type, at, o, k, 1, bits);
+      const text = short(v);
+      if (text !== before || !out.length) out.push({ step: k - 1, text, num: v.num });
+      before = text;
+    }
+    this.seek(back);
+    return out;
+  }
+  part(place: string, from: number, count: number): Value[] {
+    const { o, at, size, type } = this.parse(place);
+    const t = this.type(type);
+    void size;
+    const inner = t?.k === "array" ? { counts: this.counts(t, o.frame), of: t.of } : null;
+    if (o.id[0] === "b") {
+      const b = this.blocks[Number(o.id.slice(1))];
+      o.at = b.at;
+      o.size = b.size;
+    }
+    if (!inner) {
+      const each = this.sizeOf(type);
+      const n = Math.floor(o.size / each);
+      return (
+        this.array(
+          (k, text, more) => ({ name: "", type: "", kind: k, text, place, set: true, ...more }),
+          [n],
+          type,
+          o.at,
+          o,
+          this.cursor,
+          1,
+          from,
+          count,
+        ).items ?? []
+      );
+    }
+    return (
+      this.array(
+        (k, text, more) => ({ name: "", type: "", kind: k, text, place, set: true, ...more }),
+        inner.counts,
+        inner.of,
+        at,
+        o,
+        this.cursor,
+        1,
+        from,
+        count,
+      ).items ?? []
+    );
+  }
   /** Blocks nobody freed, once the program has ended. */
-  leaks() { return this.ending ? this.blocks.filter((b) => b.died === Infinity && !b.library && !b.mapped) : []; }
+  leaks() {
+    return this.ending ? this.blocks.filter((b) => b.died === Infinity && !b.library && !b.mapped) : [];
+  }
 }
 
 /* ── Writing values down ─────────────────────────────────────────────────── */
 
 const within = (scope: [number, number][], at: number) => scope.some(([lo, hi]) => at >= lo && at < hi);
 const hex = (n: number) => "0x" + n.toString(16);
-const escapes: Record<number, string> = { 0: "\\0", 7: "\\a", 8: "\\b", 9: "\\t", 10: "\\n", 11: "\\v", 12: "\\f", 13: "\\r", 27: "\\e", 39: "\\'", 92: "\\\\" };
-const quoted = (n: number) => `'${escapes[n] ?? (n >= 32 && n < 127 ? String.fromCharCode(n) : n > 159 && n < 0x110000 ? String.fromCodePoint(n) : "\\x" + (n & 255).toString(16).padStart(2, "0"))}'`;
+const escapes: Record<number, string> = {
+  0: "\\0",
+  7: "\\a",
+  8: "\\b",
+  9: "\\t",
+  10: "\\n",
+  11: "\\v",
+  12: "\\f",
+  13: "\\r",
+  27: "\\e",
+  39: "\\'",
+  92: "\\\\",
+};
+const quoted = (n: number) =>
+  `'${escapes[n] ?? (n >= 32 && n < 127 ? String.fromCharCode(n) : n > 159 && n < 0x110000 ? String.fromCodePoint(n) : "\\x" + (n & 255).toString(16).padStart(2, "0"))}'`;
 /** Inside another value an address says nothing: that it leads somewhere is enough. */
-const short = (v: Value) => (v.set === false && !v.items ? "?" : v.kind === "pointer" && v.text.startsWith("0x") ? "→" : v.text.length > 48 ? v.text.slice(0, 46) + "…" : v.text);
-const brief = (items: Value[], total: number, open: string, close: string) => open + items.slice(0, 12).map(short).join(", ") + (total > 12 ? ", …" : "") + close;
+const short = (v: Value) =>
+  v.set === false && !v.items
+    ? "?"
+    : v.kind === "pointer" && v.text.startsWith("0x")
+      ? "→"
+      : v.text.length > 48
+        ? v.text.slice(0, 46) + "…"
+        : v.text;
+const brief = (items: Value[], total: number, open: string, close: string) =>
+  open + items.slice(0, 12).map(short).join(", ") + (total > 12 ? ", …" : "") + close;
 
 /** A floating number in the fewest digits that name it exactly, and as a double. */
 function float(b: Uint8Array): [string, number] {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), say = (x: number, digits: string): [string, number] => [Number.isNaN(x) ? "nan" : digits && /^-?\d/.test(digits) && Math.abs(x) === Infinity ? digits : x === Infinity ? "inf" : x === -Infinity ? "-inf" : Object.is(x, -0) ? "-0" : digits, x];
-  if (b.length === 4) { const x = v.getFloat32(0, true); for (let p = 6; p < 10; p++) { const s = Number(x.toPrecision(p)); if (Math.fround(s) === x) return say(x, String(s)); } return say(x, String(x)); }
-  if (b.length === 8) { const x = v.getFloat64(0, true); return say(x, String(x)); }
-  if (b.length === 2) { const h = v.getUint16(0, true), e = h >> 10 & 31, m = h & 1023, x = (h >> 15 ? -1 : 1) * (e === 31 ? (m ? NaN : Infinity) : e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24); return say(x, String(Number(x.toPrecision(5)))); }
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const say = (x: number, digits: string): [string, number] => [
+    Number.isNaN(x)
+      ? "nan"
+      : digits && /^-?\d/.test(digits) && Math.abs(x) === Infinity
+        ? digits
+        : x === Infinity
+          ? "inf"
+          : x === -Infinity
+            ? "-inf"
+            : Object.is(x, -0)
+              ? "-0"
+              : digits,
+    x,
+  ];
+  if (b.length === 4) {
+    const x = v.getFloat32(0, true);
+    for (let p = 6; p < 10; p++) {
+      const s = Number(x.toPrecision(p));
+      if (Math.fround(s) === x) return say(x, String(s));
+    }
+    return say(x, String(x));
+  }
+  if (b.length === 8) {
+    const x = v.getFloat64(0, true);
+    return say(x, String(x));
+  }
+  if (b.length === 2) {
+    const h = v.getUint16(0, true);
+    const e = (h >> 10) & 31;
+    const m = h & 1023;
+    const x =
+      (h >> 15 ? -1 : 1) * (e === 31 ? (m ? NaN : Infinity) : e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24);
+    return say(x, String(Number(x.toPrecision(5))));
+  }
   // The x87 format: 64 bits of mantissa with its leading one written out, 15 of exponent, a sign.
-  const m = v.getBigUint64(0, true), se = v.getUint16(8, true), e = (se & 0x7fff) - 16383 - 63, sign = se >> 15 ? -1 : 1; if ((se & 0x7fff) === 0x7fff) return say(m << 1n & 0xffffffffffffffffn ? NaN : sign * Infinity, ""); if (!m) return say(sign * 0, "0");
-  const scaled = (digits: number) => { let ten = 0, num = m, den = 1n; if (e > 0) num <<= BigInt(e); else den <<= BigInt(-e); const size = num.toString().length - den.toString().length; ten = size - digits; if (ten > 0) den *= 10n ** BigInt(ten); else num *= 10n ** BigInt(-ten); let q = (num * 2n + den) / (den * 2n), s = q.toString(); if (s.length > digits + 1) { ten += 1; q = (q + 5n) / 10n; s = q.toString(); } return { s, ten }; };
-  const { s, ten } = scaled(18), cut = s.replace(/0+$/, ""), power = ten + s.length - 1, near = Number(m) * 2 ** e, body = power < -5 || power > 20 ? `${cut[0]}${cut.length > 1 ? "." + cut.slice(1) : ""}e${power < 0 ? "-" : "+"}${Math.abs(power)}` : power < 0 ? "0." + "0".repeat(-power - 1) + cut : cut.length <= power + 1 ? cut + "0".repeat(power + 1 - cut.length) : cut.slice(0, power + 1) + "." + cut.slice(power + 1);
+  const m = v.getBigUint64(0, true);
+  const se = v.getUint16(8, true);
+  const e = (se & 0x7fff) - 16383 - 63;
+  const sign = se >> 15 ? -1 : 1;
+  if ((se & 0x7fff) === 0x7fff) return say((m << 1n) & 0xffffffffffffffffn ? NaN : sign * Infinity, "");
+  if (!m) return say(sign * 0, "0");
+  const scaled = (digits: number) => {
+    let ten = 0;
+    let num = m;
+    let den = 1n;
+    if (e > 0) num <<= BigInt(e);
+    else den <<= BigInt(-e);
+    const size = num.toString().length - den.toString().length;
+    ten = size - digits;
+    if (ten > 0) den *= 10n ** BigInt(ten);
+    else num *= 10n ** BigInt(-ten);
+    let q = (num * 2n + den) / (den * 2n);
+    let s = q.toString();
+    if (s.length > digits + 1) {
+      ten += 1;
+      q = (q + 5n) / 10n;
+      s = q.toString();
+    }
+    return { s, ten };
+  };
+  const { s, ten } = scaled(18);
+  const cut = s.replace(/0+$/, "");
+  const power = ten + s.length - 1;
+  const near = Number(m) * 2 ** e;
+  const body =
+    power < -5 || power > 20
+      ? `${cut[0]}${cut.length > 1 ? "." + cut.slice(1) : ""}e${power < 0 ? "-" : "+"}${Math.abs(power)}`
+      : power < 0
+        ? "0." + "0".repeat(-power - 1) + cut
+        : cut.length <= power + 1
+          ? cut + "0".repeat(power + 1 - cut.length)
+          : cut.slice(0, power + 1) + "." + cut.slice(power + 1);
   return say(sign * near, (sign < 0 ? "-" : "") + body);
 }

@@ -19,18 +19,36 @@ export function watchTree(root: string, heard: (path: string) => void, o: Option
   let closed = false;
 
   const leave = (folder: string) => {
-    for (const [f, w] of folders) if (f === folder || f.startsWith(folder + "/")) { w.close(); folders.delete(f); }
+    for (const [f, w] of folders)
+      if (f === folder || f.startsWith(folder + "/")) {
+        w.close();
+        folders.delete(f);
+      }
   };
   /** Watches a folder and those in it. `news`: it has just appeared, so what is in it may have come before the watch did. */
   const enter = (folder: string, news: boolean) => {
     if (closed || folders.has(folder) || folders.size >= MOST) return;
     const at = folder ? join(root, folder) : root;
     let w: FSWatcher;
-    try { w = watch(at, (event, name) => { if (name) changed(folder ? `${folder}/${name}` : String(name), event === "rename"); }); }
-    catch (e) { if (!folder) throw e; return; }
-    w.on("error", () => { leave(folder); if (!folder) o.gone?.(); });
+    try {
+      w = watch(at, (event, name) => {
+        if (name) changed(folder ? `${folder}/${name}` : String(name), event === "rename");
+      });
+    } catch (e) {
+      if (!folder) throw e;
+      return;
+    }
+    w.on("error", () => {
+      leave(folder);
+      if (!folder) o.gone?.();
+    });
     folders.set(folder, w);
-    let inside; try { inside = readdirSync(at, { withFileTypes: true }); } catch { return; }
+    let inside;
+    try {
+      inside = readdirSync(at, { withFileTypes: true });
+    } catch {
+      return;
+    }
     for (const e of inside) {
       const path = folder ? `${folder}/${e.name}` : e.name;
       if (o.skip(path)) continue;
@@ -48,5 +66,14 @@ export function watchTree(root: string, heard: (path: string) => void, o: Option
   };
 
   enter("", false);
-  return { close() { closed = true; for (const w of folders.values()) w.close(); folders.clear(); }, get size() { return folders.size; } };
+  return {
+    close() {
+      closed = true;
+      for (const w of folders.values()) w.close();
+      folders.clear();
+    },
+    get size() {
+      return folders.size;
+    },
+  };
 }

@@ -35,7 +35,9 @@ const SKETCH = /^\s*(?:for|while|if|def|elif|else)\b.*:\s*(?:#.*)?$|^\s*[|v]\s*$
 type Mode = "nb" | "script" | "file" | "sql" | "c" | "sh" | "out" | "show";
 type Block = { ref: string; l: number; n: number; lang: string; mode: Mode; code: string; attrs: Record<string, string>; names: (Omit<Names, "defines" | "needs"> & { defines: Set<string>; needs: Set<string> }) | null; before: Block[]; work: [string, Block | null][]; db: "" | "bookshop" | "empty"; why: string; note: string; key: string; no: number; out?: Block };
 
-const TWO_SESSIONS = /\bsession\s+(?:B|2|two)\b/i, PSQL_ONLY = /^(?:\\\w+|--[^\n]*|\s)*$/, MODULE = /^(?:#\s*|""")([a-z]\w*):\s/;
+const TWO_SESSIONS = /\bsession\s+(?:B|2|two)\b/i;
+const PSQL_ONLY = /^(?:\\\w+|--[^\n]*|\s)*$/;
+const MODULE = /^(?:#\s*|""")([a-z]\w*):\s/;
 /** Packages in a course's code/ folder that its plain blocks import. */
 const LAB: Record<string, string[]> = { databases: ["bookshopdb"] };
 /** Packages from PyPI that the courses use. A module that is neither here nor in the standard library is a file the lesson has the reader write. */
@@ -76,7 +78,8 @@ export async function planCourse(course: string, lessons: { ref: string; fences:
   const id = (b: Block, from: Block) => (b.ref === from.ref ? "" : `${b.ref}#`) + `c${b.n + 1}`;
   return Object.fromEntries(all.map((l, i) => [lessons[i].ref, l.map((b): Plan | null => {
     if (b.mode === "out" || (b.mode === "show" && ["text", ""].includes(b.lang))) return null;
-    const { run: _, file, ...attrs } = b.attrs, plan: Plan = { id: `c${b.n + 1}`, no: b.no, lang: langId(b.lang), mode: b.mode === "file" ? "file" : "show", attrs };
+    const { run: _, file, ...attrs } = b.attrs;
+const plan: Plan = { id: `c${b.n + 1}`, no: b.no, lang: langId(b.lang), mode: b.mode === "file" ? "file" : "show", attrs };
     if (file) plan.file = file;
     if (b.out) plan.out = b.out.n;
     if (b.note) plan.note = b.note;
@@ -99,13 +102,15 @@ export async function planCourse(course: string, lessons: { ref: string; fences:
 function mentions(code: string): Set<string> { const out = new Set<string>(); for (const [w] of code.matchAll(/[\w.@+-]+(?:\/[\w.@+-]+)*\/?/g)) { const p = w.replace(/^(?:\.\/)+|\/$/g, "").split("/"); for (let i = 1; i <= p.length; i++) out.add(p.slice(0, i).join("/")); out.add(p.at(-1)!); } return out; }
 /** What a block leaves behind in the folder. */
 function makes(b: Block): string[] {
-  if (b.mode === "c") return ["prog"]; const out: string[] = [], add = (s?: string) => { for (const w of s?.split(/\s+/) ?? []) { const p = w.replace(/^["']|["';,)]+$/g, "").replace(/^(?:\.\/)+|\/$/g, ""); if (p && !/^[-$<>&|(]/.test(p) && p !== "/dev/null") out.push(p, p.split("/").at(-1)!); } };
+  if (b.mode === "c") return ["prog"]; const out: string[] = [];
+const add = (s?: string) => { for (const w of s?.split(/\s+/) ?? []) { const p = w.replace(/^["']|["';,)]+$/g, "").replace(/^(?:\.\/)+|\/$/g, ""); if (p && !/^[-$<>&|(]/.test(p) && p !== "/dev/null") out.push(p, p.split("/").at(-1)!); } };
   for (const line of b.code.replace(/\\\n/g, " ").split("\n")) {
     const l = line.replace(/(^|\s)#.*$/, ""); for (const m of l.matchAll(/(?:^|\s)-o\s*(\S+)/g)) add(m[1]); for (const m of l.matchAll(/(?<![0-9&])>>?\s*(?![&(])(\S+)/g)) add(m[1]); for (const m of l.matchAll(/\b(?:mkdir|touch|tee|mkfifo|truncate)\s+((?:-\S+\s+(?:\d+\S*\s+)?)*)([^;&|<>]+)/g)) add(m[2]);
     for (const m of l.matchAll(/\b(?:cp|mv|ln|install|objcopy)\s+([^;&|<>]+)/g)) { const w = m[1].trim().split(/\s+/); add(w.at(-1)); if (/\/$/.test(w.at(-1)!)) add(w.slice(0, -1).map((x) => x.split("/").at(-1)).join(" ")); } for (const m of l.matchAll(/\bar\s+\w+\s+(\S+)/g)) add(m[1]);
     for (const m of l.matchAll(/\b(?:gcc|cc|clang|as)\b([^;&|<>]*)/g)) { const src = [...m[1].matchAll(/([\w./-]+)\.(?:c|s|S|i)\b/g)].map((x) => x[1].split("/").at(-1)!); if (/\s-c\b/.test(m[1])) add(src.map((x) => x + ".o").join(" ")); else if (/\s-S\b/.test(m[1])) add(src.map((x) => x + ".s").join(" ")); else if (!/\s-o/.test(m[1])) add("a.out"); if (/-save-temps/.test(m[1])) add(src.flatMap((x) => [x + ".i", x + ".s", x + ".o"]).join(" ")); }
     // What a Makefile builds is not said here: the names of its folder, and the usual ones.
-    for (const m of l.matchAll(/\bmake\b([^;&|<>]*)/g)) { const w = m[1].trim().split(/\s+/).filter((x) => x && !/^-j|=|^-[^C]/.test(x)), dir = w.indexOf("-C"); add(dir >= 0 ? w[dir + 1] : ""); add(w.filter((x, i) => x !== "-C" && i !== dir + 1).join(" ")); const cd = /\bcd\s+(\S+)/.exec(l)?.[1]; add(cd); if (!cd && dir < 0) add(b.work.flatMap(([p]) => [p]).join(" ")); } for (const m of l.matchAll(/\bgit\s+(?:init|clone)\b([^;&|<>]*)/g)) add(m[1].trim().split(/\s+/).at(-1));
+    for (const m of l.matchAll(/\bmake\b([^;&|<>]*)/g)) { const w = m[1].trim().split(/\s+/).filter((x) => x && !/^-j|=|^-[^C]/.test(x));
+const dir = w.indexOf("-C"); add(dir >= 0 ? w[dir + 1] : ""); add(w.filter((x, i) => x !== "-C" && i !== dir + 1).join(" ")); const cd = /\bcd\s+(\S+)/.exec(l)?.[1]; add(cd); if (!cd && dir < 0) add(b.work.flatMap(([p]) => [p]).join(" ")); } for (const m of l.matchAll(/\bgit\s+(?:init|clone)\b([^;&|<>]*)/g)) add(m[1].trim().split(/\s+/).at(-1));
   }
   return [...new Set(out)].filter((p) => p.length > 1);
 }
@@ -141,24 +146,31 @@ class Planner {
 
   /* ── shell: which commands above made the files this one uses ── */
   private shell(b: Block, l: Block[]) {
-    const ran = l.filter((x) => x.n < b.n && (x.mode === "sh" || x.mode === "c") && !("host" in x.attrs)), taken = new Set<Block>(), todo = [b];
-    while (todo.length) { const x = todo.pop()!, uses = mentions(x.mode === "c" ? "" : x.code); for (const [p, f] of x.work) if (f && (uses.has(p) || (/makefile$/i.test(p) && uses.has("make")))) for (const w of mentions(f.code)) uses.add(w); for (const y of ran.filter((y) => y.n < x.n && !taken.has(y))) if (makes(y).some((m) => uses.has(m)) || (/\bgit\b/.test(x.code) && y.mode === "sh" && /\bgit (?:init|add|commit|switch|checkout|branch|merge|rebase|clone|tag|stash|reset|restore|config)\b/.test(y.code))) { taken.add(y); todo.push(y); } }
+    const ran = l.filter((x) => x.n < b.n && (x.mode === "sh" || x.mode === "c") && !("host" in x.attrs));
+const taken = new Set<Block>();
+const todo = [b];
+    while (todo.length) { const x = todo.pop()!;
+const uses = mentions(x.mode === "c" ? "" : x.code); for (const [p, f] of x.work) if (f && (uses.has(p) || (/makefile$/i.test(p) && uses.has("make")))) for (const w of mentions(f.code)) uses.add(w); for (const y of ran.filter((y) => y.n < x.n && !taken.has(y))) if (makes(y).some((m) => uses.has(m)) || (/\bgit\b/.test(x.code) && y.mode === "sh" && /\bgit (?:init|add|commit|switch|checkout|branch|merge|rebase|clone|tag|stash|reset|restore|config)\b/.test(y.code))) { taken.add(y); todo.push(y); } }
     // A file nobody above names outright (made in a loop, or by a program) may come from any of the commands above.
-    const vague = /\$\{?\w+\}?\.\w|\$\{?\w+\}?\//.test(b.code), known = new Set([...b.work.flatMap(([p]) => [p, p.split("/").at(-1)!, p.split("/")[0]]), ...ran.flatMap(makes), ...makes(b)]); if (vague || [...b.code.matchAll(/(?:^|[\s<="'(])((?:\.\/)?[\w-]+(?:\/[\w.-]+)*\.(?:txt|bin|dat|data|trace|log|out|csv|o|so|a|gdb)|\.\/[\w-]+)(?=$|[\s;|)"'])/gm)].some(([, f]) => { const p = f.replace(/^\.\//, ""); return !known.has(p) && !known.has(p.split("/")[0]) && !known.has(p.split("/").at(-1)!); })) for (const x of ran) taken.add(x);
+    const vague = /\$\{?\w+\}?\.\w|\$\{?\w+\}?\//.test(b.code);
+const known = new Set([...b.work.flatMap(([p]) => [p, p.split("/").at(-1)!, p.split("/")[0]]), ...ran.flatMap(makes), ...makes(b)]); if (vague || [...b.code.matchAll(/(?:^|[\s<="'(])((?:\.\/)?[\w-]+(?:\/[\w.-]+)*\.(?:txt|bin|dat|data|trace|log|out|csv|o|so|a|gdb)|\.\/[\w-]+)(?=$|[\s;|)"'])/gm)].some(([, f]) => { const p = f.replace(/^\.\//, ""); return !known.has(p) && !known.has(p.split("/")[0]) && !known.has(p.split("/").at(-1)!); })) for (const x of ran) taken.add(x);
     // Of the C programs above, only the last one is ./prog.
     const c = [...taken].filter((x) => x.mode === "c").sort((a, z) => a.n - z.n).at(-1); b.before = [...taken].filter((x) => x.mode === "sh" || x === c).sort((a, z) => a.n - z.n);
   }
 
   /* ── plain Python: which blocks give the names this one uses ── */
   private providers(b: Block, name: string): Block[] {
-    const here = this.nb[b.l].filter((x) => x !== b && x.names!.defines.has(name)), p = here.filter((x) => x.n < b.n).at(-1);
+    const here = this.nb[b.l].filter((x) => x !== b && x.names!.defines.has(name));
+const p = here.filter((x) => x.n < b.n).at(-1);
     // Between a value and its use, other blocks may have changed it in place.
     if (p) return p.names!.data.includes(name) ? [p, ...this.nb[b.l].filter((x) => x.n > p.n && x.n < b.n && x.names!.touched.includes(name))] : [p];
     if (here.length) return [here[0], ...here.slice(1).filter((x) => x.names!.cls)];     // shown before it is built
     const older = this.shared.get(name)?.findLast((x) => x.l < b.l); return older ? [older] : [];
   }
   private closure(b: Block): [Block[], Set<string>] {
-    const needs = new Map<Block, Set<Block>>(), missing = new Set<string>(), todo = [b];
+    const needs = new Map<Block, Set<Block>>();
+const missing = new Set<string>();
+const todo = [b];
     while (todo.length) {
       const x = todo.pop()!; if (needs.has(x)) continue; const own = new Set<Block>(); needs.set(x, own);
       for (const name of x.names!.needs) { const found = this.providers(x, name); if (!found.length) missing.add(name); for (const f of found) if (f !== x) own.add(f); }
@@ -171,7 +183,8 @@ class Planner {
     let missing; [b.before, missing] = this.closure(b);
     const used = [b, ...b.before];
     for (let i = 0; i < used.length; i++) for (const m of used[i].names!.modules) { const f = this.modules.get(m); if (f && f !== b && !b.work.some(([, x]) => x === f)) { b.work.push([`${m}.py`, f]); if (!used.includes(f)) used.push(f); } }
-    const lab = [...new Set(used.flatMap((x) => x.names!.modules))].filter((m) => LAB[this.course]?.includes(m)).sort(), local = new Set([...lab, ...b.work.map(([p]) => p.replace(/\.py$/, ""))]);
+    const lab = [...new Set(used.flatMap((x) => x.names!.modules))].filter((m) => LAB[this.course]?.includes(m)).sort();
+const local = new Set([...lab, ...b.work.map(([p]) => p.replace(/\.py$/, ""))]);
     for (const m of lab) b.work.push([m, null]);
     b.key = keyOf(b);
     if (missing.size) { b.why = `is an excerpt: it uses ${[...missing].sort(byCode).slice(0, 3).join(", ")}, which no block of the course defines`; return; }
@@ -182,7 +195,8 @@ class Planner {
     this.python(b, new Set(work.map(([p, f]) => (f ? p.split("/")[0] : p.replace(/\/+$/, "").split("/").pop()!).replace(/\.py$/, ""))));
   }
   private python(b: Block, local: Set<string>) {
-    const known = this.record.get(b.key) ?? "", odd = [...new Set([b, ...b.before].flatMap((x) => x.names?.modules ?? []))].filter((m) => !local.has(m) && !this.std.has(m) && !PYPI.has(m)).sort(byCode)[0];
+    const known = this.record.get(b.key) ?? "";
+const odd = [...new Set([b, ...b.before].flatMap((x) => x.names?.modules ?? []))].filter((m) => !local.has(m) && !this.std.has(m) && !PYPI.has(m)).sort(byCode)[0];
     const lacks = odd ? `imports ${odd}, a file that is not on this page` : HERE.has(known) ? known.replace("dataset", "data set") : "";
     // A program in the lesson's folder may find there what a command above it made; a plain block has only the page.
     if (lacks && b.mode === "nb") b.why = lacks; else if (lacks) b.note = `It ${lacks}.`;
@@ -192,7 +206,8 @@ class Planner {
 
   /* ── SQL: the session so far, and what earlier lessons made ── */
   private sql(l: Block[]) {
-    const own = l.filter((b) => b.mode === "sql"), session = this.earlier(own);
+    const own = l.filter((b) => b.mode === "sql");
+const session = this.earlier(own);
     for (const b of own) {
       b.db = this.course === "databases" ? "bookshop" : "empty"; b.before = [...session]; b.key = keyOf(b);
       const known = this.record.get(b.key) ?? "";
@@ -203,9 +218,13 @@ class Planner {
     }
   }
   private earlier(own: Block[]): Block[] {
-    const found = new Set<Block>(), todo = [...own];
+    const found = new Set<Block>();
+const todo = [...own];
     while (todo.length) {
-      const b = todo.pop()!, before = this.all[b.l].filter((x) => x.mode === "sql" && x.n <= b.n), here = new Set(before.flatMap((x) => [...this.creates.get(x)!])), used = names(b.code);
+      const b = todo.pop()!;
+const before = this.all[b.l].filter((x) => x.mode === "sql" && x.n <= b.n);
+const here = new Set(before.flatMap((x) => [...this.creates.get(x)!]));
+const used = names(b.code);
       for (const name of used) {
         if (here.has(name) || BOOKSHOP.has(name)) continue;
         const made = this.tables.get(name)?.findLast((x) => x.l < b.l) ?? (own.includes(b) ? undefined : this.tables.get(name)?.findLast((x) => x.l === b.l && x.n < b.n));
@@ -221,23 +240,27 @@ const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The order of the page, except that a block always follows the ones it needs. */
 function order(needs: Map<Block, Set<Block>>, last: Block): Block[] {
-  const waiting = new Map([...needs].filter(([x]) => x !== last).map(([x, s]) => [x, new Set([...s].filter((y) => y !== last))] as const)), out: Block[] = [];
+  const waiting = new Map([...needs].filter(([x]) => x !== last).map(([x, s]) => [x, new Set([...s].filter((y) => y !== last))] as const));
+const out: Block[] = [];
   while (waiting.size) {
-    const ready = [...waiting].filter(([, s]) => !s.size).map(([x]) => x), x = (ready.length ? ready : [...waiting.keys()]).sort(rank)[0];   // two that need each other: the page's order
+    const ready = [...waiting].filter(([, s]) => !s.size).map(([x]) => x);
+const x = (ready.length ? ready : [...waiting.keys()]).sort(rank)[0];   // two that need each other: the page's order
     waiting.delete(x); out.push(x); for (const s of waiting.values()) s.delete(x);
   }
   return out;
 }
 /** A cell together with everything that runs before it. Must stay as cells.py has it: the record is kept by this. */
 function keyOf(b: Block): string {
-  const h = createHash("sha1"), mode = b.mode;
+  const h = createHash("sha1");
+const mode = b.mode;
   for (const part of [mode, b.db, b.names?.cls ?? "", b.code, ...b.before.map((x) => (x.names?.cls ?? "") + x.code), "|work|", ...b.work.map(([path, x]) => `${path}\n${x ? x.code : ""}`)]) h.update(part).update("\0");
   return h.digest("hex").slice(0, 12);
 }
 
 /* ── names in SQL ── */
 const BOOKSHOP = new Set("bookshop bookshop. authors genres books customers wallets orders order_items reviews staff".split(" "));
-const COMMENT = /--[^\n]*|\/\*[\s\S]*?\*\//g, EXTENSION = /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)/gi;
+const COMMENT = /--[^\n]*|\/\*[\s\S]*?\*\//g;
+const EXTENSION = /\bCREATE\s+EXTENSION\s+(?:IF\s+NOT\s+EXISTS\s+)?(\w+)/gi;
 const CREATE = /\bCREATE\s+(?:OR\s+REPLACE\s+)?(TEMP(?:ORARY)?\s+)?(?:UNLOGGED\s+|UNIQUE\s+|MATERIALIZED\s+|RECURSIVE\s+)*(TABLE|VIEW|FUNCTION|PROCEDURE|TYPE|DOMAIN|INDEX|SCHEMA|SEQUENCE)\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(\w+(?:\.\w+)?)/gi;
 const ADDS: Record<string, string[]> = { pageinspect: ["get_raw_page", "page_header", "heap_page_items", "heap_page_item_attrs", "bt_metap", "bt_page_stats", "bt_page_items"], pg_buffercache: ["pg_buffercache"], pg_visibility: ["pg_visibility", "pg_visibility_map"], pg_walinspect: ["pg_get_wal_records_info", "pg_get_wal_record_info", "pg_get_wal_stats"], pg_freespacemap: ["pg_freespace"], pg_stat_statements: ["pg_stat_statements"] };
 /** The lasting things a block creates: not temporary ones, nor what it rolls back. A schema has a dot after its name. */
@@ -256,7 +279,8 @@ function creates(code: string): Set<string> {
 }
 /** Every name a block mentions, also in strings: bt_metap('orders_date_idx') needs that index. */
 function names(code: string): Set<string> {
-  const text = code.replace(COMMENT, " ").toLowerCase(), out = new Set(text.match(/\w+/g));
+  const text = code.replace(COMMENT, " ").toLowerCase();
+const out = new Set(text.match(/\w+/g));
   for (const m of text.matchAll(/\b(\w+)\s*\./g)) out.add(m[1] + ".");
   for (const m of text.matchAll(/search_path\s*(?:=|to)([^;]*)/g)) for (const w of m[1].match(/\w+/g) ?? []) out.add(w + ".");
   return out;

@@ -9,11 +9,37 @@ import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
 /** How a file is run, remembered with the workspace. `box`: its input comes from `stdin`, not from typing. */
-export type Kept = { args?: string; stdin?: string; box?: boolean; options?: RunOptions; /** The course a lesson's program came from, also when it is not run the lesson's way. */ lesson?: string };
-export const runs = new Set(["c", "cpp", "python", "rust", "zig", "go", "javascript", "typescript", "java", "bash", "sql", "asm", "make"]);
-const compiled = new Set(["c", "cpp", "rust", "zig", "go", "asm"]), header = /\.(h|hh|hpp|hxx)$/;
+export type Kept = {
+  args?: string;
+  stdin?: string;
+  box?: boolean;
+  options?: RunOptions;
+  /** The course a lesson's program came from, also when it is not run the lesson's way. */ lesson?: string;
+};
+export const runs = new Set([
+  "c",
+  "cpp",
+  "python",
+  "rust",
+  "zig",
+  "go",
+  "javascript",
+  "typescript",
+  "java",
+  "bash",
+  "sql",
+  "asm",
+  "make",
+]);
+const compiled = new Set(["c", "cpp", "rust", "zig", "go", "asm"]);
+const header = /\.(h|hh|hpp|hxx)$/;
 /** The panel that draws the output. */
-type Sink = { receive: (data: string | ArrayBuffer) => void; size: () => [number, number]; focus: () => void; clear: () => void };
+type Sink = {
+  receive: (data: string | ArrayBuffer) => void;
+  size: () => [number, number];
+  focus: () => void;
+  clear: () => void;
+};
 
 class Runner {
   state = $state.raw<RunState | null>(null);
@@ -24,97 +50,329 @@ class Runner {
   busy = $derived(this.state?.phase === "building" || this.state?.phase === "running");
   private last = $state<string | null>(null);
   /** The file Run means now: the one in front, or the last one that ran when that is not a program. */
-  path = $derived.by(() => { const p = ide.active; return p && ide.tab && !ide.tab.virtual && (runs.has(langOf(p)) || header.test(p)) ? p : this.last; });
+  path = $derived.by(() => {
+    const p = ide.active;
+    return p && ide.tab && !ide.tab.virtual && (runs.has(langOf(p)) || header.test(p)) ? p : this.last;
+  });
   problems = $state.raw<Problem[]>([]);
-  private ws: WebSocket | null = null; private id = ""; private tries = 0; private timer = 0; private waiting: object[] = []; private sink: Sink | null = null; private early: (string | ArrayBuffer)[] = [];
-  private pressed = 0; private touched = 0; private lent = false; private later = 0;
+  private ws: WebSocket | null = null;
+  private id = "";
+  private tries = 0;
+  private timer = 0;
+  private waiting: object[] = [];
+  private sink: Sink | null = null;
+  private early: (string | ArrayBuffer)[] = [];
+  private pressed = 0;
+  private touched = 0;
+  private lent = false;
+  private later = 0;
 
   /* ── How a file is run ─────────────────────────────────────────────────── */
-  kept(path = this.path): Kept { return (path && desk.ws?.ide.run?.[path]) || {}; }
-  keep(change: Partial<Kept>, path = this.path) { if (path && desk.ws) desk.set({ ide: { ...desk.ws.ide, run: { ...desk.ws.ide.run, [path]: { ...this.kept(path), ...change } } } }); }
-  option(change: Partial<RunOptions>, path = this.path) { this.keep({ options: Object.fromEntries(Object.entries({ ...this.kept(path).options, ...change }).filter(([, v]) => v)) }, path); }
+  kept(path = this.path): Kept {
+    return (path && desk.ws?.ide.run?.[path]) || {};
+  }
+  keep(change: Partial<Kept>, path = this.path) {
+    if (path && desk.ws)
+      desk.set({ ide: { ...desk.ws.ide, run: { ...desk.ws.ide.run, [path]: { ...this.kept(path), ...change } } } });
+  }
+  option(change: Partial<RunOptions>, path = this.path) {
+    this.keep(
+      { options: Object.fromEntries(Object.entries({ ...this.kept(path).options, ...change }).filter(([, v]) => v)) },
+      path,
+    );
+  }
 
   /* ── The connection ────────────────────────────────────────────────────── */
   private connect() {
-    const id = desk.ws?.id; if (!id) return; clearTimeout(this.timer); this.id = id; const ws = (this.ws = socket(`/ws/run/${id}`)); ws.binaryType = "arraybuffer";
-    ws.onopen = () => { this.tries = 0; this.away = false; for (const m of this.waiting.splice(0)) ws.send(JSON.stringify(m)); };
-    ws.onmessage = (e) => {
-      if (this.ws !== ws) return; if (typeof e.data !== "string" || e.data.startsWith('{"replay"')) return this.pass(e.data); const m = JSON.parse(e.data);
-      if (m.state) this.hear(m.state); else if (m.built) { if (!this.busy) this.report(m.built.problems); } else if (m.error) { this.state = null; toast(m.error, { kind: "bad" }); }
+    const id = desk.ws?.id;
+    if (!id) return;
+    clearTimeout(this.timer);
+    this.id = id;
+    const ws = (this.ws = socket(`/ws/run/${id}`));
+    ws.binaryType = "arraybuffer";
+    ws.onopen = () => {
+      this.tries = 0;
+      this.away = false;
+      for (const m of this.waiting.splice(0)) ws.send(JSON.stringify(m));
     };
-    ws.onclose = () => { if (this.ws !== ws || desk.ws?.id !== id) return; this.away = this.busy; this.timer = window.setTimeout(() => this.connect(), Math.min(8000, 300 * 1.7 ** this.tries++)); };
+    ws.onmessage = (e) => {
+      if (this.ws !== ws) return;
+      if (typeof e.data !== "string" || e.data.startsWith('{"replay"')) return this.pass(e.data);
+      const m = JSON.parse(e.data);
+      if (m.state) this.hear(m.state);
+      else if (m.built) {
+        if (!this.busy) this.report(m.built.problems);
+      } else if (m.error) {
+        this.state = null;
+        toast(m.error, { kind: "bad" });
+      }
+    };
+    ws.onclose = () => {
+      if (this.ws !== ws || desk.ws?.id !== id) return;
+      this.away = this.busy;
+      this.timer = window.setTimeout(() => this.connect(), Math.min(8000, 300 * 1.7 ** this.tries++));
+    };
   }
-  private leave() { const ws = this.ws; this.ws = null; this.id = ""; ws?.close(); clearTimeout(this.timer); this.state = null; this.problems = []; this.last = null; this.early = []; this.waiting = []; this.away = false; this.sink?.clear(); }
-  private pass(data: string | ArrayBuffer) { if (this.sink) return this.sink.receive(data); if (typeof data === "string") this.early = []; this.early.push(data); }
+  private leave() {
+    const ws = this.ws;
+    this.ws = null;
+    this.id = "";
+    ws?.close();
+    clearTimeout(this.timer);
+    this.state = null;
+    this.problems = [];
+    this.last = null;
+    this.early = [];
+    this.waiting = [];
+    this.away = false;
+    this.sink?.clear();
+  }
+  private pass(data: string | ArrayBuffer) {
+    if (this.sink) return this.sink.receive(data);
+    if (typeof data === "string") this.early = [];
+    this.early.push(data);
+  }
   /** The output panel takes what the program prints. What came before it was ready is handed over. */
   attach(s: Sink) {
-    this.sink = s; if (this.early.length) for (const d of this.early.splice(0)) s.receive(d); else if (this.state?.id && this.ws) { const ws = this.ws; this.connect(); ws.close(); }
-    return () => { if (this.sink === s) this.sink = null; };
+    this.sink = s;
+    if (this.early.length) for (const d of this.early.splice(0)) s.receive(d);
+    else if (this.state?.id && this.ws) {
+      const ws = this.ws;
+      this.connect();
+      ws.close();
+    }
+    return () => {
+      if (this.sink === s) this.sink = null;
+    };
   }
-  send(m: object) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); else if ("do" in m) this.waiting.push(m); }
+  send(m: object) {
+    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
+    else if ("do" in m) this.waiting.push(m);
+  }
 
   /** What was typed into each program the last time it ran, so that recording it does not ask again. */
   typed = new Map<string, string>();
   type(text: string) {
-    const path = this.state?.path; if (!path || !this.busy) return; let s = this.typed.get(path) ?? "";
-    for (const c of text.replace(/\x1b\[[\d;]*[~A-Za-z]/g, "")) if (c === "\x7f" || c === "\b") { if (s && !s.endsWith("\n")) s = s.slice(0, -1); } else if (c === "\r" || c === "\n") s += "\n"; else if (c >= " " || c === "\t") s += c;
+    const path = this.state?.path;
+    if (!path || !this.busy) return;
+    let s = this.typed.get(path) ?? "";
+    for (const c of text.replace(/\x1b\[[\d;]*[~A-Za-z]/g, ""))
+      if (c === "\x7f" || c === "\b") {
+        if (s && !s.endsWith("\n")) s = s.slice(0, -1);
+      } else if (c === "\r" || c === "\n") s += "\n";
+      else if (c >= " " || c === "\t") s += c;
     this.typed.set(path, s.slice(-100_000));
   }
 
   /* ── Doing ─────────────────────────────────────────────────────────────── */
   async run(path = this.path) {
-    if (!desk.ws) return; if (!path) return void toast(ide.active ? `${ide.active.split("/").pop()} is not something that runs. Open a program first.` : "Open a program to run it.");
-    const lang = langOf(path), k = this.kept(path), e = ide.editor, s = lang === "sql" && path === ide.active ? e?.getSelection() : null, m = e?.getModel(), only = s && m && !s.isEmpty() ? [m.getOffsetAt(s.getStartPosition()), m.getOffsetAt(s.getEndPosition())] : undefined;
-    this.pressed = performance.now(); this.last = path; this.typed.delete(path); this.state = { id: "", path, lang, phase: "building" }; ide.unmark("run"); if (ide.panel !== "output") ide.show("output");
-    await ide.saveAll(); const [cols, rows] = this.sink?.size() ?? [80, 24];
-    this.send({ do: "run", request: { path, args: k.args, stdin: k.box ? (k.stdin ?? "") : undefined, options: k.options && $state.snapshot(k.options) }, cols, rows, only });
+    if (!desk.ws) return;
+    if (!path)
+      return void toast(
+        ide.active
+          ? `${ide.active.split("/").pop()} is not something that runs. Open a program first.`
+          : "Open a program to run it.",
+      );
+    const lang = langOf(path);
+    const k = this.kept(path);
+    const e = ide.editor;
+    const s = lang === "sql" && path === ide.active ? e?.getSelection() : null;
+    const m = e?.getModel();
+    const only =
+      s && m && !s.isEmpty() ? [m.getOffsetAt(s.getStartPosition()), m.getOffsetAt(s.getEndPosition())] : undefined;
+    this.pressed = performance.now();
+    this.last = path;
+    this.typed.delete(path);
+    this.state = { id: "", path, lang, phase: "building" };
+    ide.unmark("run");
+    if (ide.panel !== "output") ide.show("output");
+    await ide.saveAll();
+    const [cols, rows] = this.sink?.size() ?? [80, 24];
+    this.send({
+      do: "run",
+      request: {
+        path,
+        args: k.args,
+        stdin: k.box ? (k.stdin ?? "") : undefined,
+        options: k.options && $state.snapshot(k.options),
+      },
+      cols,
+      rows,
+      only,
+    });
   }
-  stop() { this.send({ do: "stop" }); }
+  stop() {
+    this.send({ do: "stop" });
+  }
   installing = $state(false);
   /** Adds a package to the desk's Python, then runs the program again. */
-  async install(module: string) { this.installing = true; try { await api.post("/python/add", { modules: [module] }); await this.run(this.state?.path); } catch (e) { fail(e); } finally { this.installing = false; } }
+  async install(module: string) {
+    this.installing = true;
+    try {
+      await api.post("/python/add", { modules: [module] });
+      await this.run(this.state?.path);
+    } catch (e) {
+      fail(e);
+    } finally {
+      this.installing = false;
+    }
+  }
   /** Puts the example database in, or takes everything out. */
-  database(what: "bookshop" | "empty") { if (ide.panel !== "output") ide.show("output"); this.send({ do: what, path: this.path, cols: this.sink?.size()[0] ?? 80 }); }
+  database(what: "bookshop" | "empty") {
+    if (ide.panel !== "output") ide.show("output");
+    this.send({ do: what, path: this.path, cols: this.sink?.size()[0] ?? 80 });
+  }
 
   private hear(s: RunState) {
-    const was = this.state, fresh = was?.id !== s.id; this.state = s; this.last ??= s.path;
-    if (s.phase === "running" && (fresh || was?.phase !== "running")) this.began = performance.now(); if (fresh) { ide.unmark("run"); this.lent = false; }
-    if (s.phase !== "building" && (fresh || s.problems !== was?.problems || s.phase !== was?.phase)) this.report(s.problems ?? [], s.phase === "done" ? s : undefined);
+    const was = this.state;
+    const fresh = was?.id !== s.id;
+    this.state = s;
+    this.last ??= s.path;
+    if (s.phase === "running" && (fresh || was?.phase !== "running")) this.began = performance.now();
+    if (fresh) {
+      ide.unmark("run");
+      this.lent = false;
+    }
+    if (s.phase !== "building" && (fresh || s.problems !== was?.problems || s.phase !== was?.phase))
+      this.report(s.problems ?? [], s.phase === "done" ? s : undefined);
     // A program that asks for input gets the keyboard, unless you have gone on typing somewhere else. Afterwards you have it back.
-    if (s.waiting && !was?.waiting && !this.lent && performance.now() - this.pressed < 4000 && this.touched < this.pressed + 60) { this.lent = true; this.sink?.focus(); }
+    if (
+      s.waiting &&
+      !was?.waiting &&
+      !this.lent &&
+      performance.now() - this.pressed < 4000 &&
+      this.touched < this.pressed + 60
+    ) {
+      this.lent = true;
+      this.sink?.focus();
+    }
     if (s.phase === "done" && (fresh || was?.phase !== "done")) emit("ran", s);
-    if (s.phase === "done" && this.lent) { this.lent = false; if (document.activeElement?.closest(".xterm")) ide.editor?.focus(); }
+    if (s.phase === "done" && this.lent) {
+      this.lent = false;
+      if (document.activeElement?.closest(".xterm")) ide.editor?.focus();
+    }
   }
 
   /* ── In the editor ─────────────────────────────────────────────────────── */
   private report(list: Problem[], s?: RunState) {
-    this.problems = list; ide.setProblems("build", list); const c = s?.crash; if (!c?.path || !c.line) return;
-    ide.mark("run", c.path, [{ line: c.line, whole: true, class: "crash" }, { line: c.line, after: `${c.what}. ${c.why || ""}`.trim().slice(0, 180), afterClass: "crash-says" }]);
+    this.problems = list;
+    ide.setProblems("build", list);
+    const c = s?.crash;
+    if (!c?.path || !c.line) return;
+    ide.mark("run", c.path, [
+      { line: c.line, whole: true, class: "crash" },
+      { line: c.line, after: `${c.what}. ${c.why || ""}`.trim().slice(0, 180), afterClass: "crash-says" },
+    ]);
   }
   /** Squiggles for what the compiler said. When a language server says the same, it is left to say it. */
   squiggle() {
-    const m = ide.monaco; if (!m) return; const own = new Set(this.problems), others = ide.problems.filter((p) => !own.has(p)), level = { error: 8, warning: 4, info: 2, hint: 1 };
+    const m = ide.monaco;
+    if (!m) return;
+    const own = new Set(this.problems);
+    const others = ide.problems.filter((p) => !own.has(p));
+    const level = { error: 8, warning: 4, info: 2, hint: 1 };
     for (const model of m.editor.getModels()) {
-      const path = ide.pathOf(model.uri); if (!path) continue; const lines = model.getLineCount();
-      m.editor.setModelMarkers(model, "build", this.problems.filter((p) => p.path === path && p.line <= lines && !others.some((o) => echo(o, p))).map((p) => ({ severity: level[p.severity], message: p.message, source: p.source, code: p.code, startLineNumber: p.line, startColumn: p.column, endLineNumber: Math.min(p.endLine ?? p.line, lines), endColumn: p.endColumn ?? model.getLineMaxColumn(p.line), relatedInformation: p.notes?.filter((n) => n.path && n.line).map((n) => ({ resource: ide.uri(n.path!), message: n.message, startLineNumber: n.line!, startColumn: n.column ?? 1, endLineNumber: n.line!, endColumn: (n.column ?? 1) + 1 })) })));
+      const path = ide.pathOf(model.uri);
+      if (!path) continue;
+      const lines = model.getLineCount();
+      m.editor.setModelMarkers(
+        model,
+        "build",
+        this.problems
+          .filter((p) => p.path === path && p.line <= lines && !others.some((o) => echo(o, p)))
+          .map((p) => ({
+            severity: level[p.severity],
+            message: p.message,
+            source: p.source,
+            code: p.code,
+            startLineNumber: p.line,
+            startColumn: p.column,
+            endLineNumber: Math.min(p.endLine ?? p.line, lines),
+            endColumn: p.endColumn ?? model.getLineMaxColumn(p.line),
+            relatedInformation: p.notes
+              ?.filter((n) => n.path && n.line)
+              .map((n) => ({
+                resource: ide.uri(n.path!),
+                message: n.message,
+                startLineNumber: n.line!,
+                startColumn: n.column ?? 1,
+                endLineNumber: n.line!,
+                endColumn: (n.column ?? 1) + 1,
+              })),
+          })),
+      );
     }
   }
   async fix(f: Fix) {
-    const paths = [...new Set(f.edits.map((e) => e.path))], first = f.edits[0]; if (!first) return; await ide.open(first.path, { line: first.line, column: first.column }); for (const p of paths) if (!ide.model(p)) await ide.open(p, { focus: false });
-    for (const p of paths) ide.model(p)?.pushEditOperations([], f.edits.filter((e) => e.path === p).map((e) => ({ range: { startLineNumber: e.line, startColumn: e.column, endLineNumber: e.endLine, endColumn: e.endColumn }, text: e.text })), () => null);
+    const paths = [...new Set(f.edits.map((e) => e.path))];
+    const first = f.edits[0];
+    if (!first) return;
+    await ide.open(first.path, { line: first.line, column: first.column });
+    for (const p of paths) if (!ide.model(p)) await ide.open(p, { focus: false });
+    for (const p of paths)
+      ide.model(p)?.pushEditOperations(
+        [],
+        f.edits
+          .filter((e) => e.path === p)
+          .map((e) => ({
+            range: { startLineNumber: e.line, startColumn: e.column, endLineNumber: e.endLine, endColumn: e.endColumn },
+            text: e.text,
+          })),
+        () => null,
+      );
   }
 
   listen() {
-    addEventListener("pointerdown", () => (this.touched = performance.now()), true); addEventListener("keydown", (e) => { if (!["Control", "Shift", "Alt", "Meta"].includes(e.key) && !(e.key === "Enter" && (e.ctrlKey || e.metaKey))) this.touched = performance.now(); }, true);
-    on("ide", () => { if (this.id !== desk.ws?.id) { this.leave(); this.connect(); } }); ide.onChange((path) => { if (this.state?.crash?.path === path) ide.unmark("run"); });
+    addEventListener("pointerdown", () => (this.touched = performance.now()), true);
+    addEventListener(
+      "keydown",
+      (e) => {
+        if (!["Control", "Shift", "Alt", "Meta"].includes(e.key) && !(e.key === "Enter" && (e.ctrlKey || e.metaKey)))
+          this.touched = performance.now();
+      },
+      true,
+    );
+    on("ide", () => {
+      if (this.id !== desk.ws?.id) {
+        this.leave();
+        this.connect();
+      }
+    });
+    ide.onChange((path) => {
+      if (this.state?.crash?.path === path) ide.unmark("run");
+    });
     // Once a program has run, saving any of its files builds it again: its problems stay true, and the next Run has nothing to wait for.
     on("saved", ({ path }) => {
-      const s = this.state; if (!s?.id || this.busy || !compiled.has(s.lang) || !(path === s.path || s.files?.includes(path) || header.test(path)) || (s.buildMs ?? 0) > 4000) return; clearTimeout(this.later);
-      this.later = window.setTimeout(() => { const o = this.kept(s.path).options; if (!this.busy) this.send({ do: "build", request: { path: s.path, options: o && $state.snapshot(o) } }); }, 120);
+      const s = this.state;
+      if (
+        !s?.id ||
+        this.busy ||
+        !compiled.has(s.lang) ||
+        !(path === s.path || s.files?.includes(path) || header.test(path)) ||
+        (s.buildMs ?? 0) > 4000
+      )
+        return;
+      clearTimeout(this.later);
+      this.later = window.setTimeout(() => {
+        const o = this.kept(s.path).options;
+        if (!this.busy) this.send({ do: "build", request: { path: s.path, options: o && $state.snapshot(o) } });
+      }, 120);
     });
-    $effect.root(() => { $effect(() => { if (!desk.ws && this.id) this.leave(); }); $effect(() => { void this.problems; void ide.problems; void ide.tabs.length; void ide.active; this.squiggle(); }); });
+    $effect.root(() => {
+      $effect(() => {
+        if (!desk.ws && this.id) this.leave();
+      });
+      $effect(() => {
+        void this.problems;
+        void ide.problems;
+        void ide.tabs.length;
+        void ide.active;
+        this.squiggle();
+      });
+    });
   }
 }
 /** Whether two sources mean the same thing: clangd and gcc often do. */
-export const echo = (a: Problem, b: Problem) => a.path === b.path && a.line === b.line && a.severity === b.severity && Math.abs(a.column - b.column) < 24;
+export const echo = (a: Problem, b: Problem) =>
+  a.path === b.path && a.line === b.line && a.severity === b.severity && Math.abs(a.column - b.column) < 24;
 export const runner = new Runner();

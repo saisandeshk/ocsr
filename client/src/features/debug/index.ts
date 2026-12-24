@@ -8,13 +8,98 @@ import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
 import { dbg, debugs } from "./debugger.svelte";
 
-const here = () => !!desk.ws, mine = () => here() && !!ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active));
-registerPanel({ id: "debug", title: "Debug", icon: Bug, order: 60, share: 0.55, load: () => import("./Debug.svelte"), when: () => dbg.live || ide.panel === "debug" || mine() });
-registerSlot({ place: "bar", id: "debug-edit", order: 0, load: () => import("./PointEdit.svelte"), when: () => !!dbg.edit });
+const here = () => !!desk.ws;
+const mine = () => here() && !!ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active));
+registerPanel({
+  id: "debug",
+  title: "Debug",
+  icon: Bug,
+  order: 60,
+  share: 0.55,
+  load: () => import("./Debug.svelte"),
+  when: () => dbg.live || ide.panel === "debug" || mine(),
+});
+registerSlot({
+  place: "bar",
+  id: "debug-edit",
+  order: 0,
+  load: () => import("./PointEdit.svelte"),
+  when: () => !!dbg.edit,
+});
 command(
-  { id: "debug.start", title: "Debug this file, or go on", group: "Debug", keys: "F5", icon: Bug, when: () => mine() || (here() && (dbg.live || !!dbg.state.path)), run: (o?: { path?: string; first?: boolean }) => (dbg.stopped && !o ? dbg.go("continue") : dbg.live && !o ? undefined : dbg.launch(o?.first, o?.path)) },
-  { id: "debug.pause", title: "Pause the program", group: "Debug", keys: "F6", when: () => dbg.state.phase === "running", run: () => dbg.pause() }, { id: "debug.stop", title: "Stop debugging", group: "Debug", keys: "Shift+F5", when: () => dbg.live, run: () => dbg.stop() }, { id: "debug.restart", title: "Debug from the beginning again", group: "Debug", keys: "Mod+Shift+F5", when: () => dbg.live || dbg.state.phase === "ended", run: () => dbg.restart() },
-  { id: "debug.over", title: "Next line, over any call", group: "Debug", keys: "F10", when: () => dbg.stopped, run: () => dbg.go("over") }, { id: "debug.into", title: "Into the call", group: "Debug", keys: "F11", when: () => dbg.stopped, run: () => dbg.go("into") }, { id: "debug.out", title: "Out of this function", group: "Debug", keys: "Shift+F11", when: () => dbg.stopped, run: () => dbg.go("out") },
-  { id: "debug.point", title: "Stop at this line, or not any more", group: "Debug", keys: "F9", when: mine, run: () => dbg.toggle(ide.active!, ide.cursor.line) }, { id: "debug.to", title: "Run to this line", group: "Debug", keys: "Mod+F10", when: () => dbg.stopped && mine(), run: () => dbg.to(ide.active!, ide.cursor.line) },
+  {
+    id: "debug.start",
+    title: "Debug this file, or go on",
+    group: "Debug",
+    keys: "F5",
+    icon: Bug,
+    when: () => mine() || (here() && (dbg.live || !!dbg.state.path)),
+    run: (o?: { path?: string; first?: boolean }) =>
+      dbg.stopped && !o ? dbg.go("continue") : dbg.live && !o ? undefined : dbg.launch(o?.first, o?.path),
+  },
+  {
+    id: "debug.pause",
+    title: "Pause the program",
+    group: "Debug",
+    keys: "F6",
+    when: () => dbg.state.phase === "running",
+    run: () => dbg.pause(),
+  },
+  {
+    id: "debug.stop",
+    title: "Stop debugging",
+    group: "Debug",
+    keys: "Shift+F5",
+    when: () => dbg.live,
+    run: () => dbg.stop(),
+  },
+  {
+    id: "debug.restart",
+    title: "Debug from the beginning again",
+    group: "Debug",
+    keys: "Mod+Shift+F5",
+    when: () => dbg.live || dbg.state.phase === "ended",
+    run: () => dbg.restart(),
+  },
+  {
+    id: "debug.over",
+    title: "Next line, over any call",
+    group: "Debug",
+    keys: "F10",
+    when: () => dbg.stopped,
+    run: () => dbg.go("over"),
+  },
+  {
+    id: "debug.into",
+    title: "Into the call",
+    group: "Debug",
+    keys: "F11",
+    when: () => dbg.stopped,
+    run: () => dbg.go("into"),
+  },
+  {
+    id: "debug.out",
+    title: "Out of this function",
+    group: "Debug",
+    keys: "Shift+F11",
+    when: () => dbg.stopped,
+    run: () => dbg.go("out"),
+  },
+  {
+    id: "debug.point",
+    title: "Stop at this line, or not any more",
+    group: "Debug",
+    keys: "F9",
+    when: mine,
+    run: () => dbg.toggle(ide.active!, ide.cursor.line),
+  },
+  {
+    id: "debug.to",
+    title: "Run to this line",
+    group: "Debug",
+    keys: "Mod+F10",
+    when: () => dbg.stopped && mine(),
+    run: () => dbg.to(ide.active!, ide.cursor.line),
+  },
 );
 dbg.listen();

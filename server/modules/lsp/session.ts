@@ -13,168 +13,578 @@ import { searchPath, type Tools } from "../../tools.ts";
 import { capabilities } from "./capabilities.ts";
 import { signatures, specs, type Place, type Spec } from "./servers.ts";
 
-export type Message = { id?: number | string; method?: string; params?: any; result?: any; error?: { code: number; message: string } };
-type Doc = { text: string; version: number; lang: string; tail: string; /** Found by the compiler after the last save. */ checked?: any[] };
+export type Message = {
+  id?: number | string;
+  method?: string;
+  params?: any;
+  result?: any;
+  error?: { code: number; message: string };
+};
+type Doc = {
+  text: string;
+  version: number;
+  lang: string;
+  tail: string;
+  /** Found by the compiler after the last save. */ checked?: any[];
+};
 export type Window = { ws: WebSocket; texts: Map<string, string>; asked: Map<number | string, number> };
-const link = (path: string) => pathToFileURL(path).href, place = (uri: string) => { try { return fileURLToPath(uri); } catch { return null; } };
+const link = (path: string) => pathToFileURL(path).href;
+const place = (uri: string) => {
+  try {
+    return fileURLToPath(uri);
+  } catch {
+    return null;
+  }
+};
 
-function offset(text: string, at: { line: number; character: number }) { let i = 0; for (let n = at.line; n > 0; n--) { const e = text.indexOf("\n", i); if (e < 0) return text.length; i = e + 1; } const e = text.indexOf("\n", i); return Math.min(i + at.character, e < 0 ? text.length : e); }
+function offset(text: string, at: { line: number; character: number }) {
+  let i = 0;
+  for (let n = at.line; n > 0; n--) {
+    const e = text.indexOf("\n", i);
+    if (e < 0) return text.length;
+    i = e + 1;
+  }
+  const e = text.indexOf("\n", i);
+  return Math.min(i + at.character, e < 0 ? text.length : e);
+}
 /** A text after the editor's changes, which come in order, each on top of the one before. */
-export function applied(text: string, changes: { range?: any; text: string }[]) { for (const c of changes) text = c.range ? text.slice(0, offset(text, c.range.start)) + c.text + text.slice(offset(text, c.range.end)) : c.text; return text; }
+export function applied(text: string, changes: { range?: any; text: string }[]) {
+  for (const c of changes)
+    text = c.range
+      ? text.slice(0, offset(text, c.range.start)) + c.text + text.slice(offset(text, c.range.end))
+      : c.text;
+  return text;
+}
 
 /** Takes messages out of a stream. Large ones arrive in many pieces, which are joined once. */
 function frames(stream: Readable, take: (m: Message) => void) {
-  let parts: Buffer[] = [], size = 0, need = 0;
+  let parts: Buffer[] = [];
+  let size = 0;
+  let need = 0;
   stream.on("data", (d: Buffer) => {
-    parts.push(d); size += d.length; if (size < need) return; let b = parts.length > 1 ? Buffer.concat(parts) : parts[0]; need = 0;
-    for (let h; (h = b.indexOf("\r\n\r\n")) >= 0; ) { const end = h + 4 + Number(/content-length: *(\d+)/i.exec(b.toString("latin1", 0, h))?.[1] || 0); if (b.length < end) { need = end; break; } const body = b.toString("utf8", h + 4, end); b = b.subarray(end); if (body) try { take(JSON.parse(body)); } catch (e) { console.error("A language server's message was not understood:", e); } }
-    parts = b.length ? [b] : []; size = b.length;
+    parts.push(d);
+    size += d.length;
+    if (size < need) return;
+    let b = parts.length > 1 ? Buffer.concat(parts) : parts[0];
+    need = 0;
+    for (let h; (h = b.indexOf("\r\n\r\n")) >= 0;) {
+      const end = h + 4 + Number(/content-length: *(\d+)/i.exec(b.toString("latin1", 0, h))?.[1] || 0);
+      if (b.length < end) {
+        need = end;
+        break;
+      }
+      const body = b.toString("utf8", h + 4, end);
+      b = b.subarray(end);
+      if (body)
+        try {
+          take(JSON.parse(body));
+        } catch (e) {
+          console.error("A language server's message was not understood:", e);
+        }
+    }
+    parts = b.length ? [b] : [];
+    size = b.length;
   });
 }
 
 export class Session {
-  readonly name: string; readonly dir: string; state: ServerState = { phase: "starting" }; windows = new Set<Window>(); place: Place; log: string[] = [];
-  private spec: Spec; private tools: Tools; private docs = new Map<string, Doc>(); private problems = new Map<string, any[]>(); private list?: string[];
-  private child?: ChildProcess; private live = false; private launching = false; private turn = 0; private next = 1; private waiting = new Map<number, (m: Message) => void>(); private asking = new Map<string, (m: Message) => void>(); private actor?: Window;
-  private crashes = 0; private since = 0; private told = ""; private work = new Map<string, string>(); private timers = new Map<string, NodeJS.Timeout>(); private ended?: () => void;
+  readonly name: string;
+  readonly dir: string;
+  state: ServerState = { phase: "starting" };
+  windows = new Set<Window>();
+  place: Place;
+  log: string[] = [];
+  private spec: Spec;
+  private tools: Tools;
+  private docs = new Map<string, Doc>();
+  private problems = new Map<string, any[]>();
+  private list?: string[];
+  private child?: ChildProcess;
+  private live = false;
+  private launching = false;
+  private turn = 0;
+  private next = 1;
+  private waiting = new Map<number, (m: Message) => void>();
+  private asking = new Map<string, (m: Message) => void>();
+  private actor?: Window;
+  private crashes = 0;
+  private since = 0;
+  private told = "";
+  private work = new Map<string, string>();
+  private timers = new Map<string, NodeJS.Timeout>();
+  private ended?: () => void;
 
   constructor(o: { name: string; dir: string; tools: Tools; files: () => string[]; ended?: () => void }) {
-    this.name = o.name; this.dir = o.dir; this.tools = o.tools; this.spec = specs[o.name]; this.ended = o.ended;
-    this.place = { dir: o.dir, tools: o.tools, memo: {}, files: () => (this.list ??= o.files()), open: () => [...this.docs.keys()] };
+    this.name = o.name;
+    this.dir = o.dir;
+    this.tools = o.tools;
+    this.spec = specs[o.name];
+    this.ended = o.ended;
+    this.place = {
+      dir: o.dir,
+      tools: o.tools,
+      memo: {},
+      files: () => (this.list ??= o.files()),
+      open: () => [...this.docs.keys()],
+    };
   }
   /** One timer per purpose; setting it again moves it. */
-  private soon(what: string, ms: number, f: () => unknown) { clearTimeout(this.timers.get(what)); this.timers.set(what, setTimeout(() => { this.timers.delete(what); void f(); }, ms)); }
-  note(line: string) { this.log.push(`${new Date().toTimeString().slice(0, 8)}  ${line.trimEnd()}`); if (this.log.length > 800) this.log.splice(0, 200); }
+  private soon(what: string, ms: number, f: () => unknown) {
+    clearTimeout(this.timers.get(what));
+    this.timers.set(
+      what,
+      setTimeout(() => {
+        this.timers.delete(what);
+        void f();
+      }, ms),
+    );
+  }
+  note(line: string) {
+    this.log.push(`${new Date().toTimeString().slice(0, 8)}  ${line.trimEnd()}`);
+    if (this.log.length > 800) this.log.splice(0, 200);
+  }
 
   /* ── The server's life ───────────────────────────────────────────────── */
 
   async start() {
-    const turn = ++this.turn; clearTimeout(this.timers.get("again")); this.timers.delete("again"); this.launching = true;
+    const turn = ++this.turn;
+    clearTimeout(this.timers.get("again"));
+    this.timers.delete("again");
+    this.launching = true;
     try {
-      this.tell({ phase: "starting", message: this.state.message }); const l = await this.spec.launch(this.place); if (turn !== this.turn) return;
-      const p = spawn(l.cmd, l.args, { cwd: this.dir, env: { ...process.env, PATH: searchPath.join(":"), ...l.env }, detached: true, stdio: ["pipe", "pipe", "pipe"] }); this.child = p; this.launching = false; this.note(`Started ${l.cmd}`);
-      const over = (why: string) => { if (this.child === p && turn === this.turn) this.fell(why); }; p.on("error", (e) => over(e.message)); p.on("exit", (code, signal) => over(signal ? `ended by ${signal}` : `ended with ${code}`)); p.stdin.on("error", () => {});
-      p.stderr.on("data", (d) => String(d).split("\n").filter((x) => x.trim()).forEach((x) => this.note(x))); frames(p.stdout, (m) => this.child === p && this.heard(m));
-      const r = await Promise.race([this.ask("initialize", { processId: process.pid, clientInfo: { name: "ocsr" }, rootPath: this.dir, rootUri: link(this.dir), workspaceFolders: [{ uri: link(this.dir), name: this.dir.split("/").pop() }], capabilities: capabilities(!!this.spec.pull), initializationOptions: l.init }), sleep(60_000, null, { ref: false })]);
-      if (turn !== this.turn || this.child !== p) return; if (!r?.result) { this.note(r?.error?.message || "It did not answer within a minute."); return this.kill(p); }
-      this.say("initialized", {}); this.live = true; this.since = Date.now(); this.told = ""; this.follow();
+      this.tell({ phase: "starting", message: this.state.message });
+      const l = await this.spec.launch(this.place);
+      if (turn !== this.turn) return;
+      const p = spawn(l.cmd, l.args, {
+        cwd: this.dir,
+        env: { ...process.env, PATH: searchPath.join(":"), ...l.env },
+        detached: true,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      this.child = p;
+      this.launching = false;
+      this.note(`Started ${l.cmd}`);
+      const over = (why: string) => {
+        if (this.child === p && turn === this.turn) this.fell(why);
+      };
+      p.on("error", (e) => over(e.message));
+      p.on("exit", (code, signal) => over(signal ? `ended by ${signal}` : `ended with ${code}`));
+      p.stdin.on("error", () => {});
+      p.stderr.on("data", (d) =>
+        String(d)
+          .split("\n")
+          .filter((x) => x.trim())
+          .forEach((x) => this.note(x)),
+      );
+      frames(p.stdout, (m) => this.child === p && this.heard(m));
+      const r = await Promise.race([
+        this.ask("initialize", {
+          processId: process.pid,
+          clientInfo: { name: "ocsr" },
+          rootPath: this.dir,
+          rootUri: link(this.dir),
+          workspaceFolders: [{ uri: link(this.dir), name: this.dir.split("/").pop() }],
+          capabilities: capabilities(!!this.spec.pull),
+          initializationOptions: l.init,
+        }),
+        sleep(60_000, null, { ref: false }),
+      ]);
+      if (turn !== this.turn || this.child !== p) return;
+      if (!r?.result) {
+        this.note(r?.error?.message || "It did not answer within a minute.");
+        return this.kill(p);
+      }
+      this.say("initialized", {});
+      this.live = true;
+      this.since = Date.now();
+      this.told = "";
+      this.follow();
       for (const [path, d] of this.docs) this.open(path, d);
-      this.tell({ phase: "ready", version: (await this.tools.ensure(this.spec.tool)).version, caps: r.result.capabilities });
-      if (this.spec.later) void this.spec.later(this.place).then(() => turn === this.turn && this.follow(), (e) => this.note(e.message));
+      this.tell({
+        phase: "ready",
+        version: (await this.tools.ensure(this.spec.tool)).version,
+        caps: r.result.capabilities,
+      });
+      if (this.spec.later)
+        void this.spec.later(this.place).then(
+          () => turn === this.turn && this.follow(),
+          (e) => this.note(e.message),
+        );
     } catch (e: any) {
-      if (turn !== this.turn) return; this.launching = false; this.note(e.message); this.tell({ phase: "failed", message: e.message });
+      if (turn !== this.turn) return;
+      this.launching = false;
+      this.note(e.message);
+      this.tell({ phase: "failed", message: e.message });
       this.soon("again", 60_000, () => this.windows.size && this.start()); // the network may be back
     }
   }
   /** It ended without being asked to. Starts again, waiting longer each time it happens quickly. */
   private fell(why: string) {
-    const p = this.child; this.down(); if (p) this.kill(p); this.note(`${this.name} ${why}`); if (Date.now() - this.since > 120_000) this.crashes = 0; const wait = [300, 1500, 5000, 15_000, 30_000][this.crashes++];
-    if (wait === undefined) return this.tell({ phase: "failed", message: `${this.name} keeps stopping. Its log may say why.` });
-    this.tell({ phase: "starting", message: `${this.name} stopped and is starting again` }); if (this.windows.size) this.soon("again", wait, () => this.start());
+    const p = this.child;
+    this.down();
+    if (p) this.kill(p);
+    this.note(`${this.name} ${why}`);
+    if (Date.now() - this.since > 120_000) this.crashes = 0;
+    const wait = [300, 1500, 5000, 15_000, 30_000][this.crashes++];
+    if (wait === undefined)
+      return this.tell({ phase: "failed", message: `${this.name} keeps stopping. Its log may say why.` });
+    this.tell({ phase: "starting", message: `${this.name} stopped and is starting again` });
+    if (this.windows.size) this.soon("again", wait, () => this.start());
   }
-  private down() { this.live = false; this.child = undefined; this.work.clear(); for (const f of this.waiting.values()) f({ result: null }); this.waiting.clear(); for (const d of this.docs.values()) d.checked = undefined; }
-  private kill(p: ChildProcess) { try { process.kill(-p.pid!, "SIGKILL"); } catch { /* already gone */ } }
+  private down() {
+    this.live = false;
+    this.child = undefined;
+    this.work.clear();
+    for (const f of this.waiting.values()) f({ result: null });
+    this.waiting.clear();
+    for (const d of this.docs.values()) d.checked = undefined;
+  }
+  private kill(p: ChildProcess) {
+    try {
+      process.kill(-p.pid!, "SIGKILL");
+    } catch {
+      /* already gone */
+    }
+  }
   async stop() {
-    this.turn++; this.launching = false; for (const t of this.timers.values()) clearTimeout(t); this.timers.clear(); const p = this.child, polite = this.live; if (!p) return; this.live = false;
-    if (polite) { const gone = new Promise((r) => p.once("exit", r)); await Promise.race([this.ask("shutdown"), gone, sleep(700, null, { ref: false })]); this.write(p, { method: "exit" }); await Promise.race([gone, sleep(400, null, { ref: false })]); }
-    if (this.child === p) this.down(); this.kill(p);
+    this.turn++;
+    this.launching = false;
+    for (const t of this.timers.values()) clearTimeout(t);
+    this.timers.clear();
+    const p = this.child;
+    const polite = this.live;
+    if (!p) return;
+    this.live = false;
+    if (polite) {
+      const gone = new Promise((r) => p.once("exit", r));
+      await Promise.race([this.ask("shutdown"), gone, sleep(700, null, { ref: false })]);
+      this.write(p, { method: "exit" });
+      await Promise.race([gone, sleep(400, null, { ref: false })]);
+    }
+    if (this.child === p) this.down();
+    this.kill(p);
   }
-  async restart() { this.crashes = 0; await this.stop(); this.note("Restarted by you"); this.state = { phase: "starting" }; await this.start(); }
+  async restart() {
+    this.crashes = 0;
+    await this.stop();
+    this.note("Restarted by you");
+    this.state = { phase: "starting" };
+    await this.start();
+  }
 
   /* ── Talking to it ───────────────────────────────────────────────────── */
 
-  private write(p: ChildProcess | undefined, m: Message) { if (!p?.stdin?.writable) return; const s = JSON.stringify({ jsonrpc: "2.0", ...m }); p.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`); }
-  private say(method: string, params?: any) { this.write(this.child, { method, params }); }
+  private write(p: ChildProcess | undefined, m: Message) {
+    if (!p?.stdin?.writable) return;
+    const s = JSON.stringify({ jsonrpc: "2.0", ...m });
+    p.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`);
+  }
+  private say(method: string, params?: any) {
+    this.write(this.child, { method, params });
+  }
   /** Asks the server. The answer is a message with `result` or `error`; when the server dies, an empty result. */
-  ask(method: string, params?: any, onId?: (id: number) => void) { return new Promise<Message>((done) => { const id = this.next++; onId?.(id); if (!this.child) return done({ result: null }); this.waiting.set(id, done); this.write(this.child, { id, method, params }); }); }
+  ask(method: string, params?: any, onId?: (id: number) => void) {
+    return new Promise<Message>((done) => {
+      const id = this.next++;
+      onId?.(id);
+      if (!this.child) return done({ result: null });
+      this.waiting.set(id, done);
+      this.write(this.child, { id, method, params });
+    });
+  }
 
   private heard(m: Message) {
     const p = m.params;
-    if (m.method === undefined) { const f = this.waiting.get(m.id as number); this.waiting.delete(m.id as number); return f?.(m); }
-    if (m.id !== undefined) return void this.answer(m).then((result) => this.write(this.child, { id: m.id, result: result ?? null }));
-    if (m.method === "textDocument/publishDiagnostics") { const path = place(p.uri); if (path) this.found(path, p.diagnostics); }
-    else if (m.method === "$/progress") {
-      const v = p.value || {}, title = v.title || this.work.get(p.token)?.split("\t")[0] || "", more = v.percentage !== undefined ? `${Math.round(v.percentage)}%` : /^\d+\/\d+/.exec(v.message || "")?.[0] || "";
-      if (v.kind === "end") this.work.delete(p.token); else this.work.set(p.token, `${title}\t${more}`); if (!this.timers.has("work")) this.soon("work", 300, () => this.every({ method: "ocsr/work", params: { message: this.busy } }));
-    } else if (m.method === "window/logMessage" || m.method === "window/showMessage") { if (p.type <= 2) this.note(p.message); }
+    if (m.method === undefined) {
+      const f = this.waiting.get(m.id as number);
+      this.waiting.delete(m.id as number);
+      return f?.(m);
+    }
+    if (m.id !== undefined)
+      return void this.answer(m).then((result) => this.write(this.child, { id: m.id, result: result ?? null }));
+    if (m.method === "textDocument/publishDiagnostics") {
+      const path = place(p.uri);
+      if (path) this.found(path, p.diagnostics);
+    } else if (m.method === "$/progress") {
+      const v = p.value || {};
+      const title = v.title || this.work.get(p.token)?.split("\t")[0] || "";
+      const more =
+        v.percentage !== undefined ? `${Math.round(v.percentage)}%` : /^\d+\/\d+/.exec(v.message || "")?.[0] || "";
+      if (v.kind === "end") this.work.delete(p.token);
+      else this.work.set(p.token, `${title}\t${more}`);
+      if (!this.timers.has("work"))
+        this.soon("work", 300, () => this.every({ method: "ocsr/work", params: { message: this.busy } }));
+    } else if (m.method === "window/logMessage" || m.method === "window/showMessage") {
+      if (p.type <= 2) this.note(p.message);
+    }
   }
-  get busy() { return [...this.work.values()].at(-1)?.replace("\t", " ").trim() || ""; }
+  get busy() {
+    return [...this.work.values()].at(-1)?.replace("\t", " ").trim() || "";
+  }
   private async answer(m: Message): Promise<any> {
     const p = m.params;
-    if (m.method === "workspace/configuration") { const all = this.spec.settings?.(this.place) || {}; return p.items.map((i: any) => (i.section ? (all[i.section] ?? i.section.split(".").reduce((o: any, k: string) => o?.[k], all) ?? null) : all)); }
+    if (m.method === "workspace/configuration") {
+      const all = this.spec.settings?.(this.place) || {};
+      return p.items.map((i: any) =>
+        i.section ? (all[i.section] ?? i.section.split(".").reduce((o: any, k: string) => o?.[k], all) ?? null) : all,
+      );
+    }
     if (m.method === "workspace/workspaceFolders") return [{ uri: link(this.dir), name: this.dir.split("/").pop() }];
-    if (m.method === "workspace/diagnostic/refresh") { for (const path of this.docs.keys()) this.pull(path, 50); return null; }
-    if (/^workspace\/\w+\/refresh$/.test(m.method!)) { this.every({ method: m.method }); return null; }
+    if (m.method === "workspace/diagnostic/refresh") {
+      for (const path of this.docs.keys()) this.pull(path, 50);
+      return null;
+    }
+    if (/^workspace\/\w+\/refresh$/.test(m.method!)) {
+      this.every({ method: m.method });
+      return null;
+    }
     if (m.method === "window/showDocument") return { success: false };
     // An edit the server wants to make goes to the window that asked for it.
-    if (m.method === "workspace/applyEdit" && this.actor && this.windows.has(this.actor)) { const id = "s" + this.next++, w = this.actor; const r = await Promise.race([new Promise<Message>((done) => { this.asking.set(id, done); this.send(w, { id, method: m.method, params: p }); }), sleep(20_000, null, { ref: false })]); this.asking.delete(id); return r?.result ?? { applied: false }; }
+    if (m.method === "workspace/applyEdit" && this.actor && this.windows.has(this.actor)) {
+      const id = "s" + this.next++;
+      const w = this.actor;
+      const r = await Promise.race([
+        new Promise<Message>((done) => {
+          this.asking.set(id, done);
+          this.send(w, { id, method: m.method, params: p });
+        }),
+        sleep(20_000, null, { ref: false }),
+      ]);
+      this.asking.delete(id);
+      return r?.result ?? { applied: false };
+    }
     return m.method === "workspace/applyEdit" ? { applied: false } : null;
   }
 
   /* ── Documents ───────────────────────────────────────────────────────── */
 
-  private tail(text: string) { return this.spec.tail?.(this.place, text) || ""; }
-  private open(path: string, d: Doc) { d.version = 1; d.tail = this.tail(d.text); this.say("textDocument/didOpen", { textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.text + d.tail } }); this.pull(path, 20); if (this.name === "rust-analyzer") this.soon("first" + path, 1500, () => this.live && this.docs.has(path) && this.say("textDocument/didSave", { textDocument: { uri: link(path) } })); else this.check(path); }
+  private tail(text: string) {
+    return this.spec.tail?.(this.place, text) || "";
+  }
+  private open(path: string, d: Doc) {
+    d.version = 1;
+    d.tail = this.tail(d.text);
+    this.say("textDocument/didOpen", {
+      textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.text + d.tail },
+    });
+    this.pull(path, 20);
+    if (this.name === "rust-analyzer")
+      this.soon(
+        "first" + path,
+        1500,
+        () =>
+          this.live && this.docs.has(path) && this.say("textDocument/didSave", { textDocument: { uri: link(path) } }),
+      );
+    else this.check(path);
+  }
   /** Gives the server one window's text, unless it has it already. */
-  private front(w: Window, path: string) { const mine = w.texts.get(path), d = this.docs.get(path); if (!d || mine === undefined || d.text === mine) return; this.changed(path, d, mine, [{ text: mine }]); }
-  private changed(path: string, d: Doc, text: string, contentChanges: any[]) { d.text = text; d.version++; d.checked = undefined; if (!this.live) return; const tail = this.tail(text); if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }]; this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges }); if (this.spec.pull) for (const other of this.docs.keys()) this.pull(other, other === path ? 120 : 500); }
-  private leave(path: string) { if ([...this.windows].some((w) => w.texts.has(path))) return; if (this.spec.pull) this.found(path, []); this.docs.delete(path); this.problems.delete(path); if (this.live) { this.say("textDocument/didClose", { textDocument: { uri: link(path) } }); this.follow(); } }
-  private pull(path: string, ms: number) { if (this.spec.pull) this.soon("pull" + path, ms, async () => { const r = this.live && this.docs.has(path) && (await this.ask("textDocument/diagnostic", { textDocument: { uri: link(path) } })); if (r && r.result?.items) this.found(path, r.result.items); }); }
-  private check(path: string) { if (this.spec.check && path.startsWith(this.dir + "/")) this.soon("check" + path, 50, async () => { const d = this.docs.get(path), v = d?.version, all = d && (await this.spec.check!(this.place, path).catch(() => [])); if (!all || this.docs.get(path)?.version !== v) return; for (const [p, doc] of this.docs) { const mine = all.filter((x) => x.path === p); if (mine.length || doc.checked?.length || p === path) { doc.checked = mine; this.publish(p); } } }); }
-  private found(path: string, list: any[]) { this.problems.set(path, this.spec.diagnose ? list.map(this.spec.diagnose).filter(Boolean) : list); this.publish(path); }
+  private front(w: Window, path: string) {
+    const mine = w.texts.get(path);
+    const d = this.docs.get(path);
+    if (!d || mine === undefined || d.text === mine) return;
+    this.changed(path, d, mine, [{ text: mine }]);
+  }
+  private changed(path: string, d: Doc, text: string, contentChanges: any[]) {
+    d.text = text;
+    d.version++;
+    d.checked = undefined;
+    if (!this.live) return;
+    const tail = this.tail(text);
+    if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }];
+    this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges });
+    if (this.spec.pull) for (const other of this.docs.keys()) this.pull(other, other === path ? 120 : 500);
+  }
+  private leave(path: string) {
+    if ([...this.windows].some((w) => w.texts.has(path))) return;
+    if (this.spec.pull) this.found(path, []);
+    this.docs.delete(path);
+    this.problems.delete(path);
+    if (this.live) {
+      this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+      this.follow();
+    }
+  }
+  private pull(path: string, ms: number) {
+    if (this.spec.pull)
+      this.soon("pull" + path, ms, async () => {
+        const r =
+          this.live &&
+          this.docs.has(path) &&
+          (await this.ask("textDocument/diagnostic", { textDocument: { uri: link(path) } }));
+        if (r && r.result?.items) this.found(path, r.result.items);
+      });
+  }
+  private check(path: string) {
+    if (this.spec.check && path.startsWith(this.dir + "/"))
+      this.soon("check" + path, 50, async () => {
+        const d = this.docs.get(path);
+        const v = d?.version;
+        const all = d && (await this.spec.check!(this.place, path).catch(() => []));
+        if (!all || this.docs.get(path)?.version !== v) return;
+        for (const [p, doc] of this.docs) {
+          const mine = all.filter((x) => x.path === p);
+          if (mine.length || doc.checked?.length || p === path) {
+            doc.checked = mine;
+            this.publish(p);
+          }
+        }
+      });
+  }
+  private found(path: string, list: any[]) {
+    this.problems.set(path, this.spec.diagnose ? list.map(this.spec.diagnose).filter(Boolean) : list);
+    this.publish(path);
+  }
   private publish(path: string, only?: Window) {
-    const d = this.docs.get(path), seen = new Set<string>(), diagnostics = [...(d?.checked || []), ...(this.problems.get(path) || [])].filter((x) => { const k = `${x.range.start.line} ${x.message}`; return seen.has(k) ? false : seen.add(k); });
-    for (const w of only ? [only] : this.windows) if (!d || w.texts.get(path) === d.text) this.send(w, { method: "textDocument/publishDiagnostics", params: { uri: link(path), diagnostics } });
+    const d = this.docs.get(path);
+    const seen = new Set<string>();
+    const diagnostics = [...(d?.checked || []), ...(this.problems.get(path) || [])].filter((x) => {
+      const k = `${x.range.start.line} ${x.message}`;
+      return seen.has(k) ? false : seen.add(k);
+    });
+    for (const w of only ? [only] : this.windows)
+      if (!d || w.texts.get(path) === d.text)
+        this.send(w, { method: "textDocument/publishDiagnostics", params: { uri: link(path), diagnostics } });
   }
   /** Settings that depend on the files, sent when they are different from last time. */
-  private follow() { const s = this.live && this.spec.settings?.(this.place), now = JSON.stringify(s); if (s && now !== this.told) { this.told = now; this.say("workspace/didChangeConfiguration", { settings: s }); } }
+  private follow() {
+    const s = this.live && this.spec.settings?.(this.place);
+    const now = JSON.stringify(s);
+    if (s && now !== this.told) {
+      this.told = now;
+      this.say("workspace/didChangeConfiguration", { settings: s });
+    }
+  }
   /** Files changed on disk, by us or by anything else. */
   files(paths: string[]) {
-    const known = new Set(this.list || []); this.list = undefined; if (!this.live) return; const now = new Set(this.place.files());
-    const changes = paths.filter((p) => now.has(p) || known.has(p)).map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 })); if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
-    this.follow(); if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
+    const known = new Set(this.list || []);
+    this.list = undefined;
+    if (!this.live) return;
+    const now = new Set(this.place.files());
+    const changes = paths
+      .filter((p) => now.has(p) || known.has(p))
+      .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
+    if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
+    this.follow();
+    if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
 
-  private send(w: Window, m: Message) { if (w.ws.readyState === 1) w.ws.send(JSON.stringify(m)); }
-  private every(m: Message) { for (const w of this.windows) this.send(w, m); }
-  private tell(s: ServerState) { this.state = s; this.every({ method: "ocsr/state", params: s }); }
+  private send(w: Window, m: Message) {
+    if (w.ws.readyState === 1) w.ws.send(JSON.stringify(m));
+  }
+  private every(m: Message) {
+    for (const w of this.windows) this.send(w, m);
+  }
+  private tell(s: ServerState) {
+    this.state = s;
+    this.every({ method: "ocsr/state", params: s });
+  }
 
   join(ws: WebSocket) {
-    const w: Window = { ws, texts: new Map(), asked: new Map() }; this.windows.add(w); clearTimeout(this.timers.get("idle")); this.send(w, { method: "ocsr/state", params: this.state }); if (this.busy) this.send(w, { method: "ocsr/work", params: { message: this.busy } });
-    for (const path of this.problems.keys()) if (!this.docs.has(path)) this.publish(path, w); if (!this.child && !this.launching && !this.timers.has("again")) void this.start();
-    ws.on("message", (d) => { let m: Message; try { m = JSON.parse(String(d)); } catch { return; } this.receive(w, m); });
+    const w: Window = { ws, texts: new Map(), asked: new Map() };
+    this.windows.add(w);
+    clearTimeout(this.timers.get("idle"));
+    this.send(w, { method: "ocsr/state", params: this.state });
+    if (this.busy) this.send(w, { method: "ocsr/work", params: { message: this.busy } });
+    for (const path of this.problems.keys()) if (!this.docs.has(path)) this.publish(path, w);
+    if (!this.child && !this.launching && !this.timers.has("again")) void this.start();
+    ws.on("message", (d) => {
+      let m: Message;
+      try {
+        m = JSON.parse(String(d));
+      } catch {
+        return;
+      }
+      this.receive(w, m);
+    });
     ws.on("close", () => {
-      this.windows.delete(w); for (const id of w.asked.values()) this.say("$/cancelRequest", { id });
+      this.windows.delete(w);
+      for (const id of w.asked.values()) this.say("$/cancelRequest", { id });
       // A reload or a dropped tunnel comes back within seconds and finds everything as it was.
-      this.soon("tidy", 20_000, () => { for (const p of [...this.docs.keys()]) this.leave(p); }); if (!this.windows.size) this.soon("idle", 3 * 60_000, () => this.end());
+      this.soon("tidy", 20_000, () => {
+        for (const p of [...this.docs.keys()]) this.leave(p);
+      });
+      if (!this.windows.size) this.soon("idle", 3 * 60_000, () => this.end());
     });
     return w;
   }
-  private async end() { await this.stop(); this.ended?.(); }
+  private async end() {
+    await this.stop();
+    this.ended?.();
+  }
 
   /** Requests other parts of the server answer themselves, e.g. "ocsr/docs". */
   own: Record<string, (path: string, params: any) => Promise<any>> = {};
   private receive(w: Window, m: Message) {
-    const p = m.params, path = p?.textDocument?.uri ? place(p.textDocument.uri) : null; if (path) p.textDocument.uri = link(path);
+    const p = m.params;
+    const path = p?.textDocument?.uri ? place(p.textDocument.uri) : null;
+    if (path) p.textDocument.uri = link(path);
     if (m.method === undefined) return this.asking.get(String(m.id))?.(m);
     if (m.method === "ocsr/restart") return void this.restart();
-    if (m.method === "$/cancelRequest") { const id = w.asked.get(p.id); if (id !== undefined) this.say("$/cancelRequest", { id }); return; }
-    if (m.id === undefined) {
-      if (!path) return; const d = this.docs.get(path), old = w.texts.get(path);
-      if (m.method === "textDocument/didOpen") {
-        const { text, languageId } = p.textDocument, alone = ![...this.windows].some((o) => o !== w && o.texts.has(path)); w.texts.set(path, text);
-        if (!d) { const n: Doc = { text, lang: languageId, version: 1, tail: "" }; this.docs.set(path, n); if (this.live) { this.follow(); this.open(path, n); } } else { if (alone) this.front(w, path); if (d.text === text) this.publish(path, w); }
-      } else if (m.method === "textDocument/didChange" && d && old !== undefined) { const text = applied(old, p.contentChanges); w.texts.set(path, text); this.changed(path, d, text, d.text === old ? p.contentChanges : [{ text }]); }
-      else if (m.method === "textDocument/didClose") { w.texts.delete(path); this.leave(path); }
-      else if (m.method === "textDocument/didSave" && d) { this.front(w, path); if (this.live) this.say(m.method, { textDocument: { uri: link(path) } }); this.check(path); }
+    if (m.method === "$/cancelRequest") {
+      const id = w.asked.get(p.id);
+      if (id !== undefined) this.say("$/cancelRequest", { id });
       return;
     }
-    if (path) this.front(w, path); this.actor = w; const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method], own = this.own[m.method], reply = (r: Message) => { w.asked.delete(m.id!); this.send(w, r.error ? { id: m.id, error: r.error } : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null }); };
-    if (own) return void own(path!, p).then((result) => reply({ result }), (e) => { this.note(e.message); reply({ result: null }); });
+    if (m.id === undefined) {
+      if (!path) return;
+      const d = this.docs.get(path);
+      const old = w.texts.get(path);
+      if (m.method === "textDocument/didOpen") {
+        const { text, languageId } = p.textDocument;
+        const alone = ![...this.windows].some((o) => o !== w && o.texts.has(path));
+        w.texts.set(path, text);
+        if (!d) {
+          const n: Doc = { text, lang: languageId, version: 1, tail: "" };
+          this.docs.set(path, n);
+          if (this.live) {
+            this.follow();
+            this.open(path, n);
+          }
+        } else {
+          if (alone) this.front(w, path);
+          if (d.text === text) this.publish(path, w);
+        }
+      } else if (m.method === "textDocument/didChange" && d && old !== undefined) {
+        const text = applied(old, p.contentChanges);
+        w.texts.set(path, text);
+        this.changed(path, d, text, d.text === old ? p.contentChanges : [{ text }]);
+      } else if (m.method === "textDocument/didClose") {
+        w.texts.delete(path);
+        this.leave(path);
+      } else if (m.method === "textDocument/didSave" && d) {
+        this.front(w, path);
+        if (this.live) this.say(m.method, { textDocument: { uri: link(path) } });
+        this.check(path);
+      }
+      return;
+    }
+    if (path) this.front(w, path);
+    this.actor = w;
+    const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method];
+    const own = this.own[m.method];
+    const reply = (r: Message) => {
+      w.asked.delete(m.id!);
+      this.send(
+        w,
+        r.error
+          ? { id: m.id, error: r.error }
+          : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null },
+      );
+    };
+    if (own)
+      return void own(path!, p).then(
+        (result) => reply({ result }),
+        (e) => {
+          this.note(e.message);
+          reply({ result: null });
+        },
+      );
     void this.ask(m.method, p, (id) => w.asked.set(m.id!, id)).then(reply);
   }
   /** The text the server holds for a document. */
-  text(path: string) { return this.docs.get(path)?.text; }
+  text(path: string) {
+    return this.docs.get(path)?.text;
+  }
 }

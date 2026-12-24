@@ -14,7 +14,19 @@ export type View =
   | { as: "deque"; of: number; start: number; finish: number }
   | { as: "ring"; of: number; data: number; head: number; count: number; room: number }
   /** A B-tree: the offsets of its root, height and count, and inside a node those of its length, keys, values and children. */
-  | { as: "btree"; key: number; value: number; root: number; height: number; count: number; length: number; keys: number; values: number; edges: number; map: boolean }
+  | {
+      as: "btree";
+      key: number;
+      value: number;
+      root: number;
+      height: number;
+      count: number;
+      length: number;
+      keys: number;
+      values: number;
+      edges: number;
+      map: boolean;
+    }
   | { as: "swiss"; of: number; control: number; mask: number; count: number; map: boolean }
   | { as: "optional"; of: number; has: number; at: number }
   | { as: "pointer"; to: number; at: number; count?: number }
@@ -26,12 +38,45 @@ export type Type = { name: string; size: number } & (
   | { k: "enum"; signed: boolean; names: [string, number][] }
   | { k: "pointer"; to: number; reference?: boolean }
   | { k: "array"; of: number; counts: (number | Loc)[] }
-  | { k: "struct"; members: Member[]; union?: boolean; view?: View; byReference?: boolean; cases?: { at: number; size: number; of: { is: number | null; member: Member }[] } }
+  | {
+      k: "struct";
+      members: Member[];
+      union?: boolean;
+      view?: View;
+      byReference?: boolean;
+      cases?: { at: number; size: number; of: { is: number | null; member: Member }[] };
+    }
   | { k: "alias"; to: number }
-  | { k: "function" | "opaque" });
+  | { k: "function" | "opaque" }
+);
 
-export type Var = { name: string; type: number; loc: Loc; line: number; param?: boolean; fixed?: boolean; /** The addresses where it exists, when not the whole function. */ scope?: [number, number][] };
-export type Fn = { name: string; file: number; line: number; low: number; high: number; vars: Var[]; returns: number; /** Registers this function saves, and where in its frame. */ saved: [number, number][]; /** What the frame's registers were, from its top: [register, distance]. */ frame: [number, number][] };
+export type Var = {
+  name: string;
+  type: number;
+  loc: Loc;
+  line: number;
+  param?: boolean;
+  fixed?: boolean;
+  /** The addresses where it exists, when not the whole function. */ scope?: [number, number][];
+};
+export type Fn = {
+  name: string;
+  file: number;
+  line: number;
+  low: number;
+  high: number;
+  vars: Var[];
+  returns: number;
+  /** Registers this function saves, and where in its frame. */ saved: [number, number][];
+  /** What the frame's registers were, from its top: [register, distance]. */ frame: [number, number][];
+};
 /** Points are the places where the program can stop, as columns. `quiet` ones only open a function. */
 export type Points = { at: number[]; line: number[]; file: number[]; fn: number[]; quiet: number[] };
-export type Program = { files: string[]; points: Points; functions: Fn[]; globals: Var[]; types: Type[]; /** Classes with virtual functions, by the address of their table. */ classes: [number, number][] };
+export type Program = {
+  files: string[];
+  points: Points;
+  functions: Fn[];
+  globals: Var[];
+  types: Type[];
+  /** Classes with virtual functions, by the address of their table. */ classes: [number, number][];
+};

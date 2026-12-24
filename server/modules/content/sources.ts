@@ -21,7 +21,8 @@ export interface Tree {
   stamp(): string;
 }
 
-const TEXT = /\.(md|ya?ml|json|js|py)$/, ASIDE = new Set(["assets", "code", "plan", "node_modules", ".git"]);
+const TEXT = /\.(md|ya?ml|json|js|py)$/;
+const ASIDE = new Set(["assets", "code", "plan", "node_modules", ".git"]);
 
 export class Folder implements Tree {
   where: string;
@@ -36,8 +37,10 @@ export class Folder implements Tree {
   read(path: string) { return readFileSync(join(this.where, path), "utf8"); }
   many(paths: string[]) { return new Map(paths.filter((p) => this.has(p)).map((p) => [p, this.read(p)])); }
   stamp() {
-    const h = createHash("sha1"), visit = (path: string) => {
-      const full = join(this.where, path), s = statSync(full, { throwIfNoEntry: false }); if (!s) return;
+    const h = createHash("sha1");
+const visit = (path: string) => {
+      const full = join(this.where, path);
+const s = statSync(full, { throwIfNoEntry: false }); if (!s) return;
       if (s.isFile()) h.update(`${path}\0${s.size}\0${s.mtimeMs}\n`);
       else for (const e of readdirSync(full, { withFileTypes: true })) if (e.isDirectory() ? !ASIDE.has(e.name) : TEXT.test(e.name)) visit(join(path, e.name));
     };
@@ -60,7 +63,8 @@ export class Branch implements Tree {
   /** The files of the commit, unpacked once: starting git for each of them would take ten times as long as reading it. */
   private unpacked() {
     if (this.copy) return this.copy;
-    const dir = join(this.aside, this.at.slice(0, 16)), tmp = `${dir}.${process.pid}.${threadId}`;
+    const dir = join(this.aside, this.at.slice(0, 16));
+const tmp = `${dir}.${process.pid}.${threadId}`;
     if (!existsSync(dir)) {
       mkdirSync(tmp, { recursive: true });
       const have = this.keep.filter((k) => [...this.files].some((f) => f === k || f.startsWith(k.replace(/\/?$/, "/"))));
@@ -109,7 +113,9 @@ const address = (s: Spec, ssh = false) => (/^[\w.-]+\/[\w.-]+$/.test(s.repo) ? (
 
 /** Clones the folders we need, without history. The copy appears only when it is complete. */
 export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
-  const dest = join(cache, s.id), tmp = `${dest}.new`, own = !/:|^\//.test(s.repo);
+  const dest = join(cache, s.id);
+const tmp = `${dest}.new`;
+const own = !/:|^\//.test(s.repo);
   mkdirSync(cache, { recursive: true });
   // The owner's own repositories may be private; over ssh their key opens them.
   for (const url of own ? [address(s), address(s, true)] : [address(s)]) try {
@@ -125,7 +131,10 @@ export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, p
 
 /** Brings our own clone up to date. A checkout that belongs to the reader is theirs to update. */
 export async function refreshSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
-  const dir = join(cache, s.id), exec = promisify(execFile), head = () => run(dir, ["rev-parse", "HEAD"]), before = head();
+  const dir = join(cache, s.id);
+const exec = promisify(execFile);
+const head = () => run(dir, ["rev-parse", "HEAD"]);
+const before = head();
   await git(["-C", dir, "fetch", "--progress", "--depth", "1", "origin", s.ref || "HEAD"], signal, progress);
   await exec("git", ["-C", dir, "reset", "-q", "--hard", "FETCH_HEAD"], { env: quiet, signal });
   return head() !== before;

@@ -3,24 +3,129 @@ import { after, before, test } from "node:test";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
 // The real language servers. The first time on a machine they are fetched, which these tests do not wait for: then they skip.
-let d: Desk, w = "", dir = ""; before(async () => { d = await startDesk(); w = (await d.api("POST", "/workspaces", { name: "Code" })).data.id; dir = (await d.api("GET", "/workspaces/" + w)).data.dir; }); after(() => d.stop());
+let d: Desk;
+let w = "";
+let dir = "";
+before(async () => {
+  d = await startDesk();
+  w = (await d.api("POST", "/workspaces", { name: "Code" })).data.id;
+  dir = (await d.api("GET", "/workspaces/" + w)).data.dir;
+});
+after(() => d.stop());
 async function server(name: string, path: string, languageId: string, text: string) {
-  await d.api("PUT", `/workspaces/${w}/file/${path}`, { text }); const uri = `file://${dir}/${path}`, ws = new WebSocket(`${d.base.replace("http", "ws")}/ws/lsp/${w}/${name}`, { headers: { Authorization: "Bearer " + d.key } } as any), wait = new Map<number, (r: any) => void>(), said: any[] = []; let next = 1, phase = ""; const hear = new Set<() => void>();
-  ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.method === "ocsr/state") phase = m.params.phase; else if (m.method === undefined) { wait.get(m.id)?.(m); wait.delete(m.id); } else if (m.id !== undefined) ws.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: null })); if (m.method) said.push(m); hear.forEach((f) => f()); };
-  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }); const send = (m: object) => ws.send(JSON.stringify({ jsonrpc: "2.0", ...m })), until = <T>(f: () => T | undefined | false, ms = 20000) => new Promise<T | null>((ok) => { const look = () => { const r = f(); if (r) { clearTimeout(t); hear.delete(look); ok(r as T); } }, t = setTimeout(() => { hear.delete(look); ok(null); }, ms); hear.add(look); look(); });
-  const ready = await until(() => phase === "ready", 12000); if (!ready) { ws.close(); return null; } send({ method: "textDocument/didOpen", params: { textDocument: { uri, languageId, version: 1, text } } });
-  return { uri, ask: (method: string, line: number, character: number, more = {}) => new Promise<any>((ok) => { wait.set(next, (r) => ok(r.result)); send({ id: next++, method: "textDocument/" + method, params: { textDocument: { uri }, position: { line, character }, ...more } }); }), problems: () => until(() => said.findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length)?.params.diagnostics), close: () => ws.close() };
+  await d.api("PUT", `/workspaces/${w}/file/${path}`, { text });
+  const uri = `file://${dir}/${path}`;
+  const ws = new WebSocket(`${d.base.replace("http", "ws")}/ws/lsp/${w}/${name}`, {
+    headers: { Authorization: "Bearer " + d.key },
+  } as any);
+  const wait = new Map<number, (r: any) => void>();
+  const said: any[] = [];
+  let next = 1;
+  let phase = "";
+  const hear = new Set<() => void>();
+  ws.onmessage = (e) => {
+    const m = JSON.parse(String(e.data));
+    if (m.method === "ocsr/state") phase = m.params.phase;
+    else if (m.method === undefined) {
+      wait.get(m.id)?.(m);
+      wait.delete(m.id);
+    } else if (m.id !== undefined) ws.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: null }));
+    if (m.method) said.push(m);
+    hear.forEach((f) => f());
+  };
+  await new Promise((ok, no) => {
+    ws.onopen = ok;
+    ws.onerror = no;
+  });
+  const send = (m: object) => ws.send(JSON.stringify({ jsonrpc: "2.0", ...m }));
+  const until = <T>(f: () => T | undefined | false, ms = 20000) =>
+    new Promise<T | null>((ok) => {
+      const look = () => {
+        const r = f();
+        if (r) {
+          clearTimeout(t);
+          hear.delete(look);
+          ok(r as T);
+        }
+      };
+      const t = setTimeout(() => {
+        hear.delete(look);
+        ok(null);
+      }, ms);
+      hear.add(look);
+      look();
+    });
+  const ready = await until(() => phase === "ready", 12000);
+  if (!ready) {
+    ws.close();
+    return null;
+  }
+  send({ method: "textDocument/didOpen", params: { textDocument: { uri, languageId, version: 1, text } } });
+  return {
+    uri,
+    ask: (method: string, line: number, character: number, more = {}) =>
+      new Promise<any>((ok) => {
+        wait.set(next, (r) => ok(r.result));
+        send({
+          id: next++,
+          method: "textDocument/" + method,
+          params: { textDocument: { uri }, position: { line, character }, ...more },
+        });
+      }),
+    problems: () =>
+      until(
+        () =>
+          said.findLast(
+            (m) =>
+              m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length,
+          )?.params.diagnostics,
+      ),
+    close: () => ws.close(),
+  };
 }
 const labels = (r: any) => (r?.items ?? r ?? []).map((x: any) => x.label.trim().replace(/[(…].*$/, ""));
 
 test("C: members complete, a hover reads like a manual, mistakes are found", async (t) => {
-  const s = await server("clangd", "a.c", "c", '#include <stdio.h>\nstruct node { int value; struct node *next; };\nint main(void)\n{\n    struct node n = { 1, 0 };\n    printf("%d\\n", n.valeu);\n    n.\n}\n'); if (!s) return t.skip("clangd is not here yet");
-  let l: string[] = []; for (let i = 0; i < 30 && (!l.includes("value") || l.length > 5); i++) { l = labels(await s.ask("completion", 6, 6)); if (l.length > 5 || !l.length) await new Promise((r) => setTimeout(r, 250)); } assert.ok(l.includes("value") && l.includes("next") && l.length < 6, l.slice(0, 12).join()); const h = (await s.ask("hover", 5, 7)).contents.value; assert.match(h, /#include <stdio\.h>/); assert.match(h, /int printf/); const p = await s.problems(); assert.ok(p?.some((x: any) => /valeu/.test(x.message))); s.close();
+  const s = await server(
+    "clangd",
+    "a.c",
+    "c",
+    '#include <stdio.h>\nstruct node { int value; struct node *next; };\nint main(void)\n{\n    struct node n = { 1, 0 };\n    printf("%d\\n", n.valeu);\n    n.\n}\n',
+  );
+  if (!s) return t.skip("clangd is not here yet");
+  let l: string[] = [];
+  for (let i = 0; i < 30 && (!l.includes("value") || l.length > 5); i++) {
+    l = labels(await s.ask("completion", 6, 6));
+    if (l.length > 5 || !l.length) await new Promise((r) => setTimeout(r, 250));
+  }
+  assert.ok(l.includes("value") && l.includes("next") && l.length < 6, l.slice(0, 12).join());
+  const h = (await s.ask("hover", 5, 7)).contents.value;
+  assert.match(h, /#include <stdio\.h>/);
+  assert.match(h, /int printf/);
+  const p = await s.problems();
+  assert.ok(p?.some((x: any) => /valeu/.test(x.message)));
+  s.close();
 });
 test("Python: numpy completes, and a wrong name is found", async (t) => {
-  const s = await server("basedpyright", "a.py", "python", "import numpy as np\nx = np.linsp\nprint(undefined_name)\n"); if (!s) return t.skip("basedpyright is not here yet"); assert.ok(labels(await s.ask("completion", 1, 12)).includes("linspace")); assert.ok((await s.problems())?.some((x: any) => /undefined_name/.test(x.message))); s.close();
+  const s = await server("basedpyright", "a.py", "python", "import numpy as np\nx = np.linsp\nprint(undefined_name)\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  assert.ok(labels(await s.ask("completion", 1, 12)).includes("linspace"));
+  assert.ok((await s.problems())?.some((x: any) => /undefined_name/.test(x.message)));
+  s.close();
 });
 test("Rust: the method you mean is in the list", async (t) => {
-  const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n"); if (!s) return t.skip("rust-analyzer is not here yet"); let l: string[] = []; for (let i = 0; i < 30 && !l.includes("sort"); i++) { l = labels(await s.ask("completion", 2, 8)); if (!l.includes("sort")) await new Promise((r) => setTimeout(r, 500)); } assert.ok(l.includes("sort"), l.slice(0, 10).join()); s.close();
+  const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n");
+  if (!s) return t.skip("rust-analyzer is not here yet");
+  let l: string[] = [];
+  for (let i = 0; i < 30 && !l.includes("sort"); i++) {
+    l = labels(await s.ask("completion", 2, 8));
+    if (!l.includes("sort")) await new Promise((r) => setTimeout(r, 500));
+  }
+  assert.ok(l.includes("sort"), l.slice(0, 10).join());
+  s.close();
 });
-test("a file of a library opens to read, and nothing else does", async () => { assert.match((await d.api("GET", "/source?path=/usr/include/stdio.h")).data.text ?? "#", /#/); assert.ok((await d.api("GET", "/source?path=relative.h")).status >= 400); assert.ok((await d.api("GET", "/source?path=/no/such/file.h")).status >= 400); });
+test("a file of a library opens to read, and nothing else does", async () => {
+  assert.match((await d.api("GET", "/source?path=/usr/include/stdio.h")).data.text ?? "#", /#/);
+  assert.ok((await d.api("GET", "/source?path=relative.h")).status >= 400);
+  assert.ok((await d.api("GET", "/source?path=/no/such/file.h")).status >= 400);
+});

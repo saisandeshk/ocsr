@@ -12,7 +12,8 @@ export function partOf(o: Obj, into: string | undefined): string {
     for (const x of v.items ?? []) {
       const at = v.kind === "array" || v.kind === "text" ? `${path}[${x.name}]` : path ? `${path}.${x.name}` : x.name;
       if (x.place === into) return at;
-      const inner = depth < 3 ? seek(x, at, depth + 1) : null; if (inner) return inner;
+      const inner = depth < 3 ? seek(x, at, depth + 1) : null;
+      if (inner) return inner;
     }
     return null;
   };

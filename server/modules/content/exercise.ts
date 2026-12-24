@@ -11,15 +11,21 @@ import type { Tree } from "./sources.ts";
 
 export type ExerciseAt = { ref: string; title: string; file: string; project?: string; no?: number; final?: boolean };
 export type Oser = { /** curriculum file → exercise or project */ files: Record<string, ExerciseAt>; refs: Record<string, ExerciseAt>; projects: { ref: string; title: string; folder: string; steps: string[] }[] };
-const base = "curriculum/", site = "https://github.com/sampsn/oser/blob/main/curriculum/", titleOf = (text: string) => plain(parse(/^# (.+)$/m.exec(text)?.[1] ?? "").flatMap((n) => (n.t === "text" ? n.kids : [])));
+const base = "curriculum/";
+const site = "https://github.com/sampsn/oser/blob/main/curriculum/";
+const titleOf = (text: string) => plain(parse(/^# (.+)$/m.exec(text)?.[1] ?? "").flatMap((n) => (n.t === "text" ? n.kids : [])));
 
 export function readOser(tree: Tree): Oser {
   const routes = Object.fromEntries(Object.entries(JSON.parse(tree.read("site/paths.json")) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]));
-  const all = tree.list(base).filter((f) => /^curriculum\/[^/]+\/[^/]+\.md$/.test(f)), texts = tree.many(all), out: Oser = { files: {}, refs: {}, projects: [] };
-  const route = (folder: string, name: string) => { const no = folder.split("-")[0].toLowerCase(), stem = name.replace(/\.md$/, "").toLowerCase(); return stem === "readme" ? routes[no] ?? folder : routes[stem] ?? `${routes[no] ?? folder}/${stem}`; };
+  const all = tree.list(base).filter((f) => /^curriculum\/[^/]+\/[^/]+\.md$/.test(f));
+const texts = tree.many(all);
+const out: Oser = { files: {}, refs: {}, projects: [] };
+  const route = (folder: string, name: string) => { const no = folder.split("-")[0].toLowerCase();
+const stem = name.replace(/\.md$/, "").toLowerCase(); return stem === "readme" ? routes[no] ?? folder : routes[stem] ?? `${routes[no] ?? folder}/${stem}`; };
   for (const [f, text] of texts) { const [folder, name] = f.slice(base.length).split("/"); out.files[`${folder}/${name}`] = out.refs[`oser/${route(folder, name)}`] = { ref: `oser/${route(folder, name)}`, title: titleOf(text), file: f }; }
   // The order of the curriculum's own index.
-  const index = tree.read(base + "README.md"), folders = [...new Set([...index.matchAll(/\]\(([\w-]+)\/README\.md\)/g)].map((m) => m[1]))];
+  const index = tree.read(base + "README.md");
+const folders = [...new Set([...index.matchAll(/\]\(([\w-]+)\/README\.md\)/g)].map((m) => m[1]))];
   for (const folder of [...folders, ...Object.keys(out.files).map((f) => f.split("/")[0])]) {
     const page = out.files[`${folder}/README.md`]; if (!page || out.projects.some((p) => p.folder === folder)) continue;
     const steps: string[] = [];
@@ -30,7 +36,9 @@ export function readOser(tree: Tree): Oser {
 }
 export function resolveOser(o: Oser, from: string, href: string): Target {
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
-  const [path, id] = href.split("#"), full = path ? posix.normalize(posix.join(posix.dirname(from), path)).slice(base.length) : from.slice(base.length), hit = o.files[full];
+  const [path, id] = href.split("#");
+const full = path ? posix.normalize(posix.join(posix.dirname(from), path)).slice(base.length) : from.slice(base.length);
+const hit = o.files[full];
   return hit ? { kind: "doc", ref: hit.ref, title: hit.title } : { kind: "web", url: site + full + (id ? "#" + id : "") };
 }
 
@@ -42,7 +50,9 @@ function labeled(kids: Token[]): { label: string; rest: Token[] }[] {
 }
 /** "*CS:APP* · §9.3.4, p. 808 · [*xv6* · §5.1, p. 51][…]" → one item for each reading. */
 function cites(show: Show, kids: Token[], isBook: boolean): string {
-  const items: { book: string; at: string; href: string; text: Token[] }[] = []; let href = "", em = false, open = false;
+  const items: { book: string; at: string; href: string; text: Token[] }[] = []; let href = "";
+let em = false;
+let open = false;
   const start = (book = "") => { items.push({ book, at: "", href, text: [] }); open = true; };
   for (const k of kids) {
     if (k.type === "link_open") { href = String(k.attrGet("href") ?? ""); start(); }
@@ -56,7 +66,9 @@ function cites(show: Show, kids: Token[], isBook: boolean): string {
   return items.map((c, i) => {
     let at = plain(c.text).replace(/^[\s·—,]+|[\s·—,]+$/g, "");
     if (isBook && !c.book && /^(§|Ch\.|p\.|pp\.)/.test(at)) c.book = items[i - 1]?.book ?? "";       // another place in the same book
-    const to = c.href ? show.anchor(c.href)[0] : "", shut = to ? "</a>" : "", book = c.book.trim();
+    const to = c.href ? show.anchor(c.href)[0] : "";
+const shut = to ? "</a>" : "";
+const book = c.book.trim();
     if (!book) return `<li class="cite" data-kind="link">${to}${show.line(c.text)}${shut}</li>`;
     return `<li class="cite" data-kind="book" data-book="${esc(book)}"${at ? ` data-at="${esc(at)}"` : ""}>${to}<cite>${esc(book)}</cite>${at ? ` ${esc(at)}` : ""}${shut}</li>`;
   }).join("\n");
@@ -71,14 +83,23 @@ function review(show: Show, nodes: Node[]): string {
 const isReview = (n: Node) => n.t === "details" && /^Review questions/.test(plain(n.summary));
 
 function concept(show: Show, item: Node[]): string {
-  const [name, ...rest] = item, kids = (name as Text).kids, key = kids.map((k) => /<!--\s*use\s+([\w-]+)/.exec(k.content)?.[1]).find(Boolean), l = lead(kids);
-  const title = (l?.bold ?? kids).map((k, i) => (i === 0 && k.type === "text" ? { ...k, content: k.content.replace(/^Optional · /, "") } as Token : k)), optional = /^Optional\b/.test(l?.text ?? ""), text = plain(title), id = `concept-${key ?? text.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+  const [name, ...rest] = item;
+const kids = (name as Text).kids;
+const key = kids.map((k) => /<!--\s*use\s+([\w-]+)/.exec(k.content)?.[1]).find(Boolean);
+const l = lead(kids);
+  const title = (l?.bold ?? kids).map((k, i) => (i === 0 && k.type === "text" ? { ...k, content: k.content.replace(/^Optional · /, "") } as Token : k));
+const optional = /^Optional\b/.test(l?.text ?? "");
+const text = plain(title);
+const id = `concept-${key ?? text.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   show.toc.push({ id, title: text[0].toUpperCase() + text.slice(1), depth: 2 });
-  let body = "", read = "", asks = "";
+  let body = "";
+let read = "";
+let asks = "";
   for (const n of rest) {
     if (isReview(n)) asks += review(show, (n as Extract<Node, { t: "details" }>).kids);
     else if (n.t === "text") {
-      const lines = labeled(n.kids), words = lines.filter((x) => !CITES.test(x.label)).flatMap((x) => x.rest);
+      const lines = labeled(n.kids);
+const words = lines.filter((x) => !CITES.test(x.label)).flatMap((x) => x.rest);
       body += show.blocks([{ t: "text", raw: n.raw, kids: words }]); read += lines.filter((x) => CITES.test(x.label)).map((x) => cites(show, x.rest, x.label.startsWith("Book"))).join("\n");
     } else body += show.blocks([n]);
   }
@@ -93,12 +114,19 @@ const here = (s: string) => s.replace(/ · Workshop or a local compiler/g, "").r
 export type Extras = { about?: string; starters: { path: string; text: string }[] };
 
 export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Record<string, Case[]>, topics: string[], extras: Extras = { starters: [] }): Promise<Doc> {
-  const nodes = parse(here(tree.read(at.file))).filter((n) => !(n.t === "head" && n.level === 1)), show = new Show({ link: (h) => resolveOser(o, at.file, h) }); await ready(fences(nodes).map((f) => parseInfo(f.info).lang));
-  const own: Record<string, Node[]> = {}, project = o.projects.find((p) => p.ref === at.project), about = project && o.refs[project.ref]; let now = "task", behavior = "Expected behavior", platform = "", table: Case[] = [];
+  const nodes = parse(here(tree.read(at.file))).filter((n) => !(n.t === "head" && n.level === 1));
+const show = new Show({ link: (h) => resolveOser(o, at.file, h) }); await ready(fences(nodes).map((f) => parseInfo(f.info).lang));
+  const own: Record<string, Node[]> = {};
+const project = o.projects.find((p) => p.ref === at.project);
+const about = project && o.refs[project.ref]; let now = "task";
+let behavior = "Expected behavior";
+let platform = "";
+let table: Case[] = [];
   const put = (k: string, n: Node) => (own[k] ??= []).push(n);
   for (const n of nodes) {
     if (n.t === "head") { const h = plain(n.kids); now = /^Description/.test(h) ? "task" : /^(Expected|Example)/.test(h) ? "behavior" : /^Concepts/.test(h) ? "concepts" : /tests$/i.test(h) ? "tests" : now; if (now === "behavior") behavior = h; continue; }
-    const l = n.t === "text" ? labeled(n.kids)[0] : null, strip = () => ({ ...n, kids: l!.rest }) as Node;
+    const l = n.t === "text" ? labeled(n.kids)[0] : null;
+const strip = () => ({ ...n, kids: l!.rest }) as Node;
     if (l?.label === "Platform") platform = `<p class="platform">${show.line(l.rest)}</p>\n`; else if (l?.label === "Try first") put("try", strip()); else if (l?.label === "Scope") put("scope", strip()); else put(now, n);
   }
   let html = section("task", "What to build", platform + show.blocks(own.task ?? []));
@@ -115,7 +143,9 @@ export async function exerciseDoc(o: Oser, at: ExerciseAt, tree: Tree, cases: Re
   const ready_ = cases[at.ref.slice(5)] ?? [];
   if (ready_.length) add("tests", "Tests", () => `<div class="table"><table class="cases">\n<thead><tr><th scope="col">Case</th><th scope="col">Arguments</th><th scope="col">Input</th><th scope="col">Expected</th></tr></thead>\n<tbody>\n${ready_.map((c) => `<tr>${[esc(c.name), quote(c.args), quote(c.stdin || Object.entries(c.files ?? {}).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdin), quote(c.stdout || c.lines?.join("\n") || Object.entries(c.expect ?? {}).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join("\n"), !c.stdout)].map((x) => `<td>${x}</td>`).join("")}</tr>\n`).join("")}</tbody></table></div>\n`);
   if (own.scope) add("scope", "Scope", () => show.blocks(own.scope));
-  const steps = project?.steps ?? [], k = steps.indexOf(at.ref), step = (r?: string): LessonRef | undefined => { const s = r && o.refs[r]; return s ? { ref: s.ref, no: s.final ? "Final" : String(s.no), title: s.title } : undefined; };
+  const steps = project?.steps ?? [];
+const k = steps.indexOf(at.ref);
+const step = (r?: string): LessonRef | undefined => { const s = r && o.refs[r]; return s ? { ref: s.ref, no: s.final ? "Final" : String(s.no), title: s.title } : undefined; };
   return { ref: at.ref, kind: "exercise", title: at.title, no: at.final ? "Final" : at.no ? String(at.no) : undefined, by: "OSER", course: "oser", courseTitle: "OSER", part: project?.ref, partTitle: about?.title, summary: first(own.task), html, toc: show.toc, cells: show.cells, questions: show.questions, needs: [], prev: step(steps[k - 1]) ?? (project && { ref: project.ref, no: "", title: project.title }), next: step(steps[k + 1]), topics, ...(ready_.length || table.length ? { cases: ready_.length ? ready_ : table } : {}), ...(extras.starters.length ? { files: extras.starters.map((f) => ({ ...f, role: "starter" as const })) } : {}), ...faults(show) };
 }
 const first = (nodes?: Node[]) => { const n = nodes?.find((n) => n.t === "text") as Text | undefined; return n && plain(n.kids).slice(0, 320); };
@@ -123,8 +153,14 @@ const first = (nodes?: Node[]) => { const n = nodes?.find((n) => n.t === "text")
 const quote = (s = "", asIs = false) => (s ? `<code class="long">${esc(asIs ? s : JSON.stringify(s).slice(1, -1).replaceAll('\\"', '"').replaceAll("\\u0000", "\\0"))}</code>` : "—");
 
 export async function projectDoc(o: Oser, at: ExerciseAt, tree: Tree, topics: string[]): Promise<Doc> {
-  const nodes = parse(here(tree.read(at.file))).filter((n) => !(n.t === "head" && n.level === 1)), show = new Show({ link: (h) => resolveOser(o, at.file, h) }), project = o.projects.find((p) => p.ref === at.ref)!; await ready(fences(nodes).map((f) => parseInfo(f.info).lang));
-  const task: Node[] = [], attempt: Node[] = [], read: Node[] = []; let platform = "", needs: Doc["needs"] = [], after = "";
+  const nodes = parse(here(tree.read(at.file))).filter((n) => !(n.t === "head" && n.level === 1));
+const show = new Show({ link: (h) => resolveOser(o, at.file, h) });
+const project = o.projects.find((p) => p.ref === at.ref)!; await ready(fences(nodes).map((f) => parseInfo(f.info).lang));
+  const task: Node[] = [];
+const attempt: Node[] = [];
+const read: Node[] = []; let platform = "";
+let needs: Doc["needs"] = [];
+let after = "";
   for (const n of nodes) {
     if (n.t === "head" && /^(Project steps|Practice projects)$/.test(plain(n.kids))) continue;
     if (n.t !== "text") { if (n.t === "list" && n.ordered) continue; task.push(n); continue; }

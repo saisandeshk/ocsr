@@ -7,20 +7,92 @@ import { chromium, type Frame } from "playwright-core";
 import { HELPER_ORIGIN } from "../../shared/helper.ts";
 import { findBrowser, root, type Desk } from "./desk.ts";
 
-export async function openHelped(d: Pick<Desk, "base" | "key">, o: { width?: number; height?: number; hash?: string; args?: string[]; change?: (dir: string) => void } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-helper-")), ext = join(dir, "helper"); cpSync(join(root, "helper"), ext, { recursive: true });
-  const setup = (c: object, file = "config.json") => writeFileSync(join(ext, file), JSON.stringify(c)); setup({ origin: d.base, key: d.key }); o.change?.(ext);
-  const context = await chromium.launchPersistentContext(join(dir, "profile"), { executablePath: findBrowser(), headless: false, viewport: { width: o.width || 1536, height: o.height || 864 }, args: ["--headless=new", "--no-sandbox", "--disable-features=DisableLoadExtensionCommandLineSwitch", `--disable-extensions-except=${ext}`, `--load-extension=${ext}`, ...(o.args || [])] });
-  context.setDefaultTimeout(8000); const page = context.pages()[0] || (await context.newPage()), errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e))); page.on("console", (m) => { if (m.type() === "error" && m.location().url.startsWith(d.base) && !m.text().startsWith("Blocked autofocusing")) errors.push(m.text()); });
+export async function openHelped(
+  d: Pick<Desk, "base" | "key">,
+  o: { width?: number; height?: number; hash?: string; args?: string[]; change?: (dir: string) => void } = {},
+) {
+  const dir = mkdtempSync(join(tmpdir(), "ocsr-helper-"));
+  const ext = join(dir, "helper");
+  cpSync(join(root, "helper"), ext, { recursive: true });
+  const setup = (c: object, file = "config.json") => writeFileSync(join(ext, file), JSON.stringify(c));
+  setup({ origin: d.base, key: d.key });
+  o.change?.(ext);
+  const context = await chromium.launchPersistentContext(join(dir, "profile"), {
+    executablePath: findBrowser(),
+    headless: false,
+    viewport: { width: o.width || 1536, height: o.height || 864 },
+    args: [
+      "--headless=new",
+      "--no-sandbox",
+      "--disable-features=DisableLoadExtensionCommandLineSwitch",
+      `--disable-extensions-except=${ext}`,
+      `--load-extension=${ext}`,
+      ...(o.args || []),
+    ],
+  });
+  context.setDefaultTimeout(8000);
+  const page = context.pages()[0] || (await context.newPage());
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => {
+    if (m.type() === "error" && m.location().url.startsWith(d.base) && !m.text().startsWith("Blocked autofocusing"))
+      errors.push(m.text());
+  });
   await page.goto(`${HELPER_ORIGIN}/desk.html${o.hash || ""}`);
-  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000): Promise<NonNullable<T>> => { for (const end = Date.now() + ms; ; ) { const v = await Promise.resolve().then(f).catch(() => null); if (v) return v as NonNullable<T>; if (Date.now() > end) throw new Error("Waited in vain for " + what); await new Promise((r) => setTimeout(r, 40)); } };
+  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000): Promise<NonNullable<T>> => {
+    for (const end = Date.now() + ms; ;) {
+      const v = await Promise.resolve()
+        .then(f)
+        .catch(() => null);
+      if (v) return v as NonNullable<T>;
+      if (Date.now() > end) throw new Error("Waited in vain for " + what);
+      await new Promise((r) => setTimeout(r, 40));
+    }
+  };
   /** The app's own frame, and the frame showing a site whose address contains `part`. */
-  const app = () => page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame, site = (part: string) => until(() => page.frames().find((f) => f.parentFrame() === page.mainFrame() && !f.url().startsWith(d.base) && f.url().includes(part)), "a site at " + part);
-  return { context, page, errors, app, site, until, setup, /** Playwright tells every frame that it has the focus, and keys then stay with the outer page until something is clicked. */
-    ready: async () => { await until(() => app()?.$("header"), "the app", 15000); await app().locator("header").click({ position: { x: 4, y: 40 } }); }, close: async () => { await context.close(); rmSync(dir, { recursive: true, force: true }); } };
+  const app = () =>
+    page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
+  const site = (part: string) =>
+    until(
+      () =>
+        page
+          .frames()
+          .find((f) => f.parentFrame() === page.mainFrame() && !f.url().startsWith(d.base) && f.url().includes(part)),
+      "a site at " + part,
+    );
+  return {
+    context,
+    page,
+    errors,
+    app,
+    site,
+    until,
+    setup /** Playwright tells every frame that it has the focus, and keys then stay with the outer page until something is clicked. */,
+    ready: async () => {
+      await until(() => app()?.$("header"), "the app", 15000);
+      await app()
+        .locator("header")
+        .click({ position: { x: 4, y: 40 } });
+    },
+    close: async () => {
+      await context.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
 }
 export type Helped = Awaited<ReturnType<typeof openHelped>>;
 
 /** A small website of our own. */
-export async function website(handle: RequestListener) { const s = createServer(handle); await new Promise<void>((done) => s.listen(0, "127.0.0.1", done)); const port = (s.address() as any).port; return { port, url: `http://localhost:${port}`, close: () => { s.closeAllConnections(); s.close(); } }; }
+export async function website(handle: RequestListener) {
+  const s = createServer(handle);
+  await new Promise<void>((done) => s.listen(0, "127.0.0.1", done));
+  const port = (s.address() as any).port;
+  return {
+    port,
+    url: `http://localhost:${port}`,
+    close: () => {
+      s.closeAllConnections();
+      s.close();
+    },
+  };
+}

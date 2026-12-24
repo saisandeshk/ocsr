@@ -6,11 +6,51 @@ import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import { checker } from "./checker.svelte";
 
-registerPanel({ id: "tests", title: "Tests", icon: CircleCheck, order: 30, load: () => import("./Tests.svelte"), when: () => !!checker.path && (checker.has || ide.panel === "tests"), badge: () => { const r = checker.now; return r && r.total && r.passed < r.total ? r.total - r.passed : null; } });
-registerSlot({ place: "run", id: "check", order: 5, load: () => import("./CheckButton.svelte"), when: () => checker.has });
+registerPanel({
+  id: "tests",
+  title: "Tests",
+  icon: CircleCheck,
+  order: 30,
+  load: () => import("./Tests.svelte"),
+  when: () => !!checker.path && (checker.has || ide.panel === "tests"),
+  badge: () => {
+    const r = checker.now;
+    return r && r.total && r.passed < r.total ? r.total - r.passed : null;
+  },
+});
+registerSlot({
+  place: "run",
+  id: "check",
+  order: 5,
+  load: () => import("./CheckButton.svelte"),
+  when: () => checker.has,
+});
 command(
-  { id: "check", title: "Check against the tests", group: "Practice", keys: "Alt+T", icon: CircleCheck, when: () => !!desk.ws && !!checker.path, run: () => (checker.has ? checker.check() : ide.show("tests")) },
-  { id: "check.watch", title: "Check again whenever I save", group: "Practice", when: () => checker.has, run: () => { checker.watch = !checker.watch; if (checker.watch) void checker.check(); } },
-  { id: "check.solution", title: "Compare with the reference solution", group: "Practice", when: () => !!checker.what?.solution, run: () => checker.solution() },
+  {
+    id: "check",
+    title: "Check against the tests",
+    group: "Practice",
+    keys: "Alt+T",
+    icon: CircleCheck,
+    when: () => !!desk.ws && !!checker.path,
+    run: () => (checker.has ? checker.check() : ide.show("tests")),
+  },
+  {
+    id: "check.watch",
+    title: "Check again whenever I save",
+    group: "Practice",
+    when: () => checker.has,
+    run: () => {
+      checker.watch = !checker.watch;
+      if (checker.watch) void checker.check();
+    },
+  },
+  {
+    id: "check.solution",
+    title: "Compare with the reference solution",
+    group: "Practice",
+    when: () => !!checker.what?.solution,
+    run: () => checker.solution(),
+  },
 );
 checker.listen();

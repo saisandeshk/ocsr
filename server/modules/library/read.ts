@@ -5,82 +5,253 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { destTop, fullOutline, goodAuthor, goodTitle, linesOf, nameFrom, pageText, plain, printedNumbers, splitHeading, type Heading, type Line, type TextItem } from "../../../shared/pdf.ts";
+import {
+  destTop,
+  fullOutline,
+  goodAuthor,
+  goodTitle,
+  linesOf,
+  nameFrom,
+  pageText,
+  plain,
+  printedNumbers,
+  splitHeading,
+  type Heading,
+  type Line,
+  type TextItem,
+} from "../../../shared/pdf.ts";
 
 const lib = join(dirname(import.meta.resolve("pdfjs-dist/package.json").slice(7)), "/");
 let held: { key: string; doc: pdfjs.PDFDocumentProxy } | undefined;
 async function open(path: string, password?: string) {
-  const key = path + "\0" + (password || ""); if (held?.key === key) return held.doc; await held?.doc.loadingTask.destroy(); held = undefined;
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(path)), password, verbosity: 0, cMapUrl: lib + "cmaps/", standardFontDataUrl: lib + "standard_fonts/", wasmUrl: lib + "wasm/", iccUrl: lib + "iccs/" }).promise; held = { key, doc }; return doc;
+  const key = path + "\0" + (password || "");
+  if (held?.key === key) return held.doc;
+  await held?.doc.loadingTask.destroy();
+  held = undefined;
+  const doc = await pdfjs.getDocument({
+    data: new Uint8Array(readFileSync(path)),
+    password,
+    verbosity: 0,
+    cMapUrl: lib + "cmaps/",
+    standardFontDataUrl: lib + "standard_fonts/",
+    wasmUrl: lib + "wasm/",
+    iccUrl: lib + "iccs/",
+  }).promise;
+  held = { key, doc };
+  return doc;
 }
-const save = (file: string, data: string | Uint8Array) => { writeFileSync(file + ".new", data); renameSync(file + ".new", file); };
+const save = (file: string, data: string | Uint8Array) => {
+  writeFileSync(file + ".new", data);
+  renameSync(file + ".new", file);
+};
 
 async function outlineOf(doc: pdfjs.PDFDocumentProxy) {
-  const out: Heading[] = [], tree = await doc.getOutline().catch(() => null), whole = new RegExp("^\\s*$");
+  const out: Heading[] = [];
+  const tree = await doc.getOutline().catch(() => null);
+  const whole = new RegExp("^\\s*$");
   const walk = async (items: any[], depth: number) => {
     for (const i of items) {
-      const dest = typeof i.dest === "string" ? await doc.getDestination(i.dest).catch(() => null) : i.dest, title = String(i.title || "").replace(/[\s\u0000-\u001f]+/g, " ").replace(/^[\s–—-]{2,}/, "").trim(); let page = 0, y = 0;
-      if (dest) try { page = (typeof dest[0] === "object" ? await doc.getPageIndex(dest[0]) : dest[0]) + 1; const top = destTop(dest); if (top !== null) y = await down(doc, page, top); } catch { page = 0; }
-      if (page && !whole.test(title)) out.push({ ...splitHeading(title), page, y, depth }); await walk(i.items || [], depth + (page ? 1 : 0));
+      const dest = typeof i.dest === "string" ? await doc.getDestination(i.dest).catch(() => null) : i.dest;
+      const title = String(i.title || "")
+        .replace(/[\s\u0000-\u001f]+/g, " ")
+        .replace(/^[\s–—-]{2,}/, "")
+        .trim();
+      let page = 0;
+      let y = 0;
+      if (dest)
+        try {
+          page = (typeof dest[0] === "object" ? await doc.getPageIndex(dest[0]) : dest[0]) + 1;
+          const top = destTop(dest);
+          if (top !== null) y = await down(doc, page, top);
+        } catch {
+          page = 0;
+        }
+      if (page && !whole.test(title)) out.push({ ...splitHeading(title), page, y, depth });
+      await walk(i.items || [], depth + (page ? 1 : 0));
     }
   };
-  await walk(tree || [], 0); return out;
+  await walk(tree || [], 0);
+  return out;
 }
-async function down(doc: pdfjs.PDFDocumentProxy, page: number, y: number) { const v = (await doc.getPage(page)).getViewport({ scale: 1 }), [, top] = v.convertToViewportPoint(0, y); return +Math.max(0, Math.min(1, top / v.height)).toFixed(4); }
+async function down(doc: pdfjs.PDFDocumentProxy, page: number, y: number) {
+  const v = (await doc.getPage(page)).getViewport({ scale: 1 });
+  const [, top] = v.convertToViewportPoint(0, y);
+  return +Math.max(0, Math.min(1, top / v.height)).toFixed(4);
+}
 
 /** The largest words on the first pages, and the names under them, for a file that does not say what it is called. */
 async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string; by?: string }> {
   for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
-    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter((l) => /\p{L}{2}/u.test(l.text)); if (!lines.length) continue;
-    const big = Math.max(...lines.map((l) => l.size)), at = lines.findIndex((l) => l.size === big), head = [lines[at]]; if (big < 14) continue;
-    for (const l of lines.slice(at + 1, at + 4)) if (l.size > big * 0.65 && head.at(-1)!.y - l.y < head.at(-1)!.size * 1.6) head.push(l); else break;
-    const title = head.map((l) => l.text.replace(/\s+/g, " ").trim()).reduce((a, b, i) => a + (head[i].size < head[i - 1].size * 0.9 && !/[:,–—-]$/.test(a) ? ": " : " ") + b), under = lines.slice(at + head.length, at + head.length + 9), names = under.filter((l) => /^\p{Lu}[\p{L}.’'-]*( \p{Lu}[\p{L}.’'-]*){1,3}$/u.test(l.text.trim()) && !/universi|institut|college|press|edition|department|version|school|draft/i.test(l.text));
-    if (goodTitle(title) && title.length < 140) return { title, by: names.filter((l) => Math.abs(l.size - names[0].size) < 0.3).slice(0, 4).map((l) => l.text.trim()).join(", ") || undefined };
+    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter((l) =>
+      /\p{L}{2}/u.test(l.text),
+    );
+    if (!lines.length) continue;
+    const big = Math.max(...lines.map((l) => l.size));
+    const at = lines.findIndex((l) => l.size === big);
+    const head = [lines[at]];
+    if (big < 14) continue;
+    for (const l of lines.slice(at + 1, at + 4))
+      if (l.size > big * 0.65 && head.at(-1)!.y - l.y < head.at(-1)!.size * 1.6) head.push(l);
+      else break;
+    const title = head
+      .map((l) => l.text.replace(/\s+/g, " ").trim())
+      .reduce((a, b, i) => a + (head[i].size < head[i - 1].size * 0.9 && !/[:,–—-]$/.test(a) ? ": " : " ") + b);
+    const under = lines.slice(at + head.length, at + head.length + 9);
+    const names = under.filter(
+      (l) =>
+        /^\p{Lu}[\p{L}.’'-]*( \p{Lu}[\p{L}.’'-]*){1,3}$/u.test(l.text.trim()) &&
+        !/universi|institut|college|press|edition|department|version|school|draft/i.test(l.text),
+    );
+    if (goodTitle(title) && title.length < 140)
+      return {
+        title,
+        by:
+          names
+            .filter((l) => Math.abs(l.size - names[0].size) < 0.3)
+            .slice(0, 4)
+            .map((l) => l.text.trim())
+            .join(", ") || undefined,
+      };
   }
   return {};
 }
 
 const jobs: Record<string, (o: any) => Promise<unknown>> = {
-  async hash({ path }) { const b = readFileSync(path); if (!b.subarray(0, 1024).includes("%PDF-")) throw new Error("This file is not a PDF."); return createHash("sha256").update(b).digest("hex").slice(0, 32); },
+  async hash({ path }) {
+    const b = readFileSync(path);
+    if (!b.subarray(0, 1024).includes("%PDF-")) throw new Error("This file is not a PDF.");
+    return createHash("sha256").update(b).digest("hex").slice(0, 32);
+  },
 
   /** What the library shows, and what the reader needs before the first page: names, sizes, page numbers, outline, cover. */
   async card({ path, password, cover }) {
-    const doc = await open(path, password), info: any = (await doc.getMetadata().catch(() => null))?.info || {}, file = nameFrom(path), said = goodTitle(info.Title), sizes: [number, number, number][] = [];
-    for (let n = 1; n <= doc.numPages; n++) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }), w = +v.width.toFixed(2), h = +v.height.toFixed(2), last = sizes.at(-1); if (last && last[1] === w && last[2] === h) last[0]++; else sizes.push([1, w, h]); }
-    const labels = await doc.getPageLabels().catch(() => null), page = said ? {} : await titlePage(doc).catch(() => ({}) as { title?: string; by?: string }), bare = (s = "") => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const doc = await open(path, password);
+    const info: any = (await doc.getMetadata().catch(() => null))?.info || {};
+    const file = nameFrom(path);
+    const said = goodTitle(info.Title);
+    const sizes: [number, number, number][] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const v = (await doc.getPage(n)).getViewport({ scale: 1 });
+      const w = +v.width.toFixed(2);
+      const h = +v.height.toFixed(2);
+      const last = sizes.at(-1);
+      if (last && last[1] === w && last[2] === h) last[0]++;
+      else sizes.push([1, w, h]);
+    }
+    const labels = await doc.getPageLabels().catch(() => null);
+    const page = said ? {} : await titlePage(doc).catch(() => ({}) as { title?: string; by?: string });
+    const bare = (s = "") => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     // The name of a file has lost its punctuation; the title page still has it.
-    const title = said || (file.title.split(" ").length < 3 || bare(page.title).includes(bare(file.title)) ? page.title : "") || file.title;
+    const title =
+      said ||
+      (file.title.split(" ").length < 3 || bare(page.title).includes(bare(file.title)) ? page.title : "") ||
+      file.title;
     // "Algorithms_Erickson.pdf", whose first page says only "Algorithms": the rest is the author.
-    const by = goodAuthor(info.Author) || file.by || page.by || (page.title && file.title.startsWith(page.title + " ") ? file.title.slice(page.title.length + 1) : undefined);
+    const by =
+      goodAuthor(info.Author) ||
+      file.by ||
+      page.by ||
+      (page.title && file.title.startsWith(page.title + " ") ? file.title.slice(page.title.length + 1) : undefined);
     await picture(doc, 1, 360, cover).catch(() => {});
-    return { title: title.replace(/^([^-–:]{4,40}) [-–] (?=\p{Lu})/u, (all, who) => (by && who.toLowerCase().includes(by.toLowerCase().split(" ").pop()!) ? "" : all)), by, aka: file.aka, pages: doc.numPages, sizes, labels: labels?.some((l, i) => l !== String(i + 1)) ? labels.map((l) => (l.length > 8 ? "" : l)) : undefined, outline: await outlineOf(doc) };
+    return {
+      title: title.replace(/^([^-–:]{4,40}) [-–] (?=\p{Lu})/u, (all, who) =>
+        by && who.toLowerCase().includes(by.toLowerCase().split(" ").pop()!) ? "" : all,
+      ),
+      by,
+      aka: file.aka,
+      pages: doc.numPages,
+      sizes,
+      labels: labels?.some((l, i) => l !== String(i + 1)) ? labels.map((l) => (l.length > 8 ? "" : l)) : undefined,
+      outline: await outlineOf(doc),
+    };
   },
 
   /** The words of every page, into the index, and what only the words can tell. */
   async text({ path, password, id, db, card }) {
-    const doc = await open(path, password), texts: string[] = [], pages: Line[][] = [], sides: [number, number][][] = [[], []], views: pdfjs.PageViewport[] = [];
+    const doc = await open(path, password);
+    const texts: string[] = [];
+    const pages: Line[][] = [];
+    const sides: [number, number][][] = [[], []];
+    const views: pdfjs.PageViewport[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n), v = page.getViewport({ scale: 1 }), said = pageText((await page.getTextContent().catch(() => ({ items: [] }))).items as TextItem[]), lines = linesOf(said); views.push(v); texts.push(plain(said.text)); pages.push(lines); page.cleanup();
-      if (lines.length > 12 && !v.rotation) { const xs = lines.flatMap((l) => [v.convertToViewportPoint(l.x, 0)[0] / v.width, v.convertToViewportPoint(l.x2, 0)[0] / v.width]).filter((x) => x > 0 && x < 1).sort((a, b) => a - b); sides[(n - 1) % 2].push([xs[0], xs.at(-1)!]); }
+      const page = await doc.getPage(n);
+      const v = page.getViewport({ scale: 1 });
+      const said = pageText((await page.getTextContent().catch(() => ({ items: [] }))).items as TextItem[]);
+      const lines = linesOf(said);
+      views.push(v);
+      texts.push(plain(said.text));
+      pages.push(lines);
+      page.cleanup();
+      if (lines.length > 12 && !v.rotation) {
+        const xs = lines
+          .flatMap((l) => [
+            v.convertToViewportPoint(l.x, 0)[0] / v.width,
+            v.convertToViewportPoint(l.x2, 0)[0] / v.width,
+          ])
+          .filter((x) => x > 0 && x < 1)
+          .sort((a, b) => a - b);
+        sides[(n - 1) % 2].push([xs[0], xs.at(-1)!]);
+      }
     }
-    const edge = (l: [number, number][]): [number, number] => { const at = (k: 0 | 1, q: number) => +l.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(l.length * q)].toFixed(4); return [at(0, 0.08), at(1, 0.92)]; }, wide = sides[0].length && sides[1].length ? ([edge(sides[0]), edge(sides[1])] as const) : undefined;
-    const base = new DatabaseSync(db); base.exec("pragma busy_timeout=20000; pragma synchronous=off; begin immediate"); const put = base.prepare("insert into pages (book, page, text) values (?,?,?)");
-    base.prepare("delete from pages where book=?").run(id); texts.forEach((t, i) => t.trim() && put.run(id, i + 1, t)); base.exec("commit"); base.close();
-    return { labels: card.labels || printedNumbers(pages), outline: fullOutline(card.outline, pages, (n, y) => { const v = views[n - 1]; return +Math.max(0, Math.min(1, v.convertToViewportPoint(0, y)[1] / v.height)).toFixed(4); }), column: wide?.every(([a, b]) => b - a > 0.3) ? wide : undefined, blank: !texts.some((t) => t.trim()) };
+    const edge = (l: [number, number][]): [number, number] => {
+      const at = (k: 0 | 1, q: number) =>
+        +l
+          .map((x) => x[k])
+          .sort((a, b) => a - b)
+          [Math.floor(l.length * q)].toFixed(4);
+      return [at(0, 0.08), at(1, 0.92)];
+    };
+    const wide = sides[0].length && sides[1].length ? ([edge(sides[0]), edge(sides[1])] as const) : undefined;
+    const base = new DatabaseSync(db);
+    base.exec("pragma busy_timeout=20000; pragma synchronous=off; begin immediate");
+    const put = base.prepare("insert into pages (book, page, text) values (?,?,?)");
+    base.prepare("delete from pages where book=?").run(id);
+    texts.forEach((t, i) => t.trim() && put.run(id, i + 1, t));
+    base.exec("commit");
+    base.close();
+    return {
+      labels: card.labels || printedNumbers(pages),
+      outline: fullOutline(card.outline, pages, (n, y) => {
+        const v = views[n - 1];
+        return +Math.max(0, Math.min(1, v.convertToViewportPoint(0, y)[1] / v.height)).toFixed(4);
+      }),
+      column: wide?.every(([a, b]) => b - a > 0.3) ? wide : undefined,
+      blank: !texts.some((t) => t.trim()),
+    };
   },
 
-  async picture({ path, password, page, width, file }) { return picture(await open(path, password), page, width, file); },
+  async picture({ path, password, page, width, file }) {
+    return picture(await open(path, password), page, width, file);
+  },
 };
 
 /** A small picture of a page, and where its photographs are, so the reader can darken the paper and leave them alone. */
 async function picture(doc: pdfjs.PDFDocumentProxy, n: number, width: number, file: string) {
-  const page = await doc.getPage(n), one = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: width / Math.max(one.width, one.height * 0.6) }), canvas = createCanvas(Math.round(v.width), Math.round(v.height));
-  await page.render({ canvas: canvas as any, viewport: v, recordImages: true }).promise; const images = Array.from((page as any).imageCoordinates || [], (x: number) => +x.toFixed(4)); page.cleanup();
-  save(file, await canvas.encode("webp", 82)); save(file + ".json", JSON.stringify(images)); return true;
+  const page = await doc.getPage(n);
+  const one = page.getViewport({ scale: 1 });
+  const v = page.getViewport({ scale: width / Math.max(one.width, one.height * 0.6) });
+  const canvas = createCanvas(Math.round(v.width), Math.round(v.height));
+  await page.render({ canvas: canvas as any, viewport: v, recordImages: true }).promise;
+  const images = Array.from((page as any).imageCoordinates || [], (x: number) => +x.toFixed(4));
+  page.cleanup();
+  save(file, await canvas.encode("webp", 82));
+  save(file + ".json", JSON.stringify(images));
+  return true;
 }
 
 process.on("message", async ({ job, ...o }: any) => {
-  try { process.send!({ value: await jobs[job](o) }); }
-  catch (e: any) { const locked = e?.name === "PasswordException"; process.send!({ locked, error: locked ? "This PDF is locked with a password." : /^(InvalidPDF|UnknownError|FormatError|MissingPDF|XRef)/.test(e?.name || "") ? "This file is damaged and cannot be read." : e?.message || String(e) }); }
+  try {
+    process.send!({ value: await jobs[job](o) });
+  } catch (e: any) {
+    const locked = e?.name === "PasswordException";
+    process.send!({
+      locked,
+      error: locked
+        ? "This PDF is locked with a password."
+        : /^(InvalidPDF|UnknownError|FormatError|MissingPDF|XRef)/.test(e?.name || "")
+          ? "This file is damaged and cannot be read."
+          : e?.message || String(e),
+    });
+  }
 });
 process.on("disconnect", () => process.exit(0));

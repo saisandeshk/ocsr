@@ -45,49 +45,156 @@ export type Workspace = {
   sizes: Record<string, number>;
 };
 /** A workspace in a list: enough to show what is in it, what was being read and which file was open. */
-export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path" | "active"> & { sources: Source[]; files: string[]; file: string | null };
+export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path" | "active"> & {
+  sources: Source[];
+  files: string[];
+  file: string | null;
+};
 
-export type Entry = { name: string; path: string; dir: boolean; size: number; at: number; children?: Entry[]; /** Stands for this many entries that are not listed. */ more?: number };
+export type Entry = {
+  name: string;
+  path: string;
+  dir: boolean;
+  size: number;
+  at: number;
+  children?: Entry[];
+  /** Stands for this many entries that are not listed. */ more?: number;
+};
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
-export type Version = { id: number; path: string; at: number; size: number; added: number; removed: number; why?: string; name?: string; gone?: boolean };
+export type Version = {
+  id: number;
+  path: string;
+  at: number;
+  size: number;
+  added: number;
+  removed: number;
+  why?: string;
+  name?: string;
+  gone?: boolean;
+};
 
 /** Find in files. `to` asks for what each match would become. */
-export type Query = { text: string; to?: string; case?: boolean; word?: boolean; regex?: boolean; include?: string; exclude?: string };
+export type Query = {
+  text: string;
+  to?: string;
+  case?: boolean;
+  word?: boolean;
+  regex?: boolean;
+  include?: string;
+  exclude?: string;
+};
 /** `text` starts at column `from` of the line; spans count columns from the start of the line, from 0. */
-export type FoundLine = { line: number; from: number; text: string; spans: { start: number; end: number; to?: string }[] };
-export type Findings = { files: { path: string; lines: FoundLine[] }[]; count: number; /** There were more than are listed. */ cut: boolean };
+export type FoundLine = {
+  line: number;
+  from: number;
+  text: string;
+  spans: { start: number; end: number; to?: string }[];
+};
+export type Findings = {
+  files: { path: string; lines: FoundLine[] }[];
+  count: number;
+  /** There were more than are listed. */ cut: boolean;
+};
 
 export type Severity = "error" | "warning" | "info" | "hint";
 /** `notes` are the places a message refers to ("declared here"); `fixes` are changes that would settle it. */
-export type Problem = { path: string; line: number; column: number; endLine?: number; endColumn?: number; severity: Severity; message: string; source: string; code?: string; notes?: { message: string; path?: string; line?: number; column?: number }[]; fixes?: Fix[] };
-export type Fix = { title: string; edits: { path: string; line: number; column: number; endLine: number; endColumn: number; text: string }[] };
+export type Problem = {
+  path: string;
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+  severity: Severity;
+  message: string;
+  source: string;
+  code?: string;
+  notes?: { message: string; path?: string; line?: number; column?: number }[];
+  fixes?: Fix[];
+};
+export type Fix = {
+  title: string;
+  edits: { path: string; line: number; column: number; endLine: number; endColumn: number; text: string }[];
+};
 
-export type Lang = "c" | "cpp" | "python" | "rust" | "zig" | "go" | "javascript" | "typescript" | "java" | "bash" | "sql" | "markdown" | "asm" | "make" | "json" | "text";
+export type Lang =
+  | "c"
+  | "cpp"
+  | "python"
+  | "rust"
+  | "zig"
+  | "go"
+  | "javascript"
+  | "typescript"
+  | "java"
+  | "bash"
+  | "sql"
+  | "markdown"
+  | "asm"
+  | "make"
+  | "json"
+  | "text";
 
 /* ── The roadmap ─────────────────────────────────────────────────────────── */
 
-export type Path = { id: string; name: string; short: string; code: string; family: string; tagline: string; destination: string; topics: string[] };
+export type Path = {
+  id: string;
+  name: string;
+  short: string;
+  code: string;
+  family: string;
+  tagline: string;
+  destination: string;
+  topics: string[];
+};
 export type LessonRef = { ref: string; no: string; title: string };
 export type Part = { course: string; courseTitle: string; no: number; title: string; lessons: LessonRef[] };
 export type Step = { ref: string; title: string; final?: boolean };
 export type Project = { ref: string; title: string; steps: Step[] };
 export type ProblemSet = { ref: string; title: string; problems: { ref: string; title: string; level: string }[] };
-export type Resource = { title: string; by?: string; use?: string; role: string; type: string; free: boolean; url: string };
-export type Topic = {
-  id: string; title: string; scope: string; level: string; paths: string[];
-  /** Topics you need first, topics that help, and the ones this opens up. */
-  needs: string[]; helps: string[]; opens: string[];
-  parts: Part[]; projects: Project[]; practice: ProblemSet[]; resources: Resource[]; questions: number;
+export type Resource = {
+  title: string;
+  by?: string;
+  use?: string;
+  role: string;
+  type: string;
+  free: boolean;
+  url: string;
 };
-export type Atlas = { built: number; families: { id: string; title: string }[]; paths: Path[]; topics: Record<string, Topic> };
+export type Topic = {
+  id: string;
+  title: string;
+  scope: string;
+  level: string;
+  paths: string[];
+  /** Topics you need first, topics that help, and the ones this opens up. */
+  needs: string[];
+  helps: string[];
+  opens: string[];
+  parts: Part[];
+  projects: Project[];
+  practice: ProblemSet[];
+  resources: Resource[];
+  questions: number;
+};
+export type Atlas = {
+  built: number;
+  families: { id: string; title: string }[];
+  paths: Path[];
+  topics: Record<string, Topic>;
+};
 
 /* ── Lessons, exercises and problems, ready to show ──────────────────────── */
 
 export type Cell = {
-  id: string; no: number; lang: string;
+  id: string;
+  no: number;
+  lang: string;
   /** "run": runs as written. "part": runs after the cells it needs. "file": a file for later cells. "show": not runnable. */
   mode: "run" | "part" | "file" | "show";
-  code: string; file?: string; output?: string; attrs: Record<string, string>;
+  code: string;
+  file?: string;
+  output?: string;
+  attrs: Record<string, string>;
   /** Ids of the cells that must be in place first, in order. */
   needs?: string[];
   /** Why it cannot run here, when it cannot. */
@@ -97,14 +204,45 @@ export type TocItem = { id: string; title: string; depth: number };
 /** `id` is unique everywhere and opens the question: a document's ref, # and the anchor. `q` and `a` are HTML, like `Doc.html`. */
 export type Question = { id: string; q: string; a: string };
 /** One run of a program and what it must do: `files` before it (null: must not exist), `expect` after it. What is left out is not checked. */
-export type Case = { name: string; args?: string; stdin?: string; files?: Record<string, string | null>; stdout?: string; /** These lines and no others, in any order. */ lines?: string[]; stderr?: string; code?: number; expect?: Record<string, string> };
+export type Case = {
+  name: string;
+  args?: string;
+  stdin?: string;
+  files?: Record<string, string | null>;
+  stdout?: string;
+  /** These lines and no others, in any order. */ lines?: string[];
+  stderr?: string;
+  code?: number;
+  expect?: Record<string, string>;
+};
 /** Self-test for a topic, from the owner's AI Atlas. All HTML, except the title. */
-export type Unit = { id: string; title: string; why: string; questions: Question[]; reproduce: string; traps: string[] };
+export type Unit = {
+  id: string;
+  title: string;
+  why: string;
+  questions: Question[];
+  reproduce: string;
+  traps: string[];
+};
 export type Doc = {
-  ref: string; kind: "lesson" | "exercise" | "problem"; title: string; no?: string; by?: string;
-  course?: string; courseTitle?: string; part?: string; partTitle?: string; summary?: string;
-  html: string; toc: TocItem[]; cells: Cell[]; questions: Question[];
-  needs: { ref: string; title: string; why?: string }[]; prev?: LessonRef; next?: LessonRef; topics: string[];
+  ref: string;
+  kind: "lesson" | "exercise" | "problem";
+  title: string;
+  no?: string;
+  by?: string;
+  course?: string;
+  courseTitle?: string;
+  part?: string;
+  partTitle?: string;
+  summary?: string;
+  html: string;
+  toc: TocItem[];
+  cells: Cell[];
+  questions: Question[];
+  needs: { ref: string; title: string; why?: string }[];
+  prev?: LessonRef;
+  next?: LessonRef;
+  topics: string[];
   /** Whose work it is and under which licence, when it is not the owner's own. */
   credit?: { text: string; url: string };
   /** Problems: Beginner, Intermediate, Advanced or Mastery. */
@@ -126,20 +264,46 @@ export type RunRequest = {
   options?: RunOptions;
 };
 /** `fixed`: the same addresses in every run. `db`: SQL runs in a database of its folder, begun from an example ("bookshop") or empty, instead of the workspace's own. */
-export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean; db?: "bookshop" | "empty"; /** SQL files of the same folder that go first, without a word. */ setup?: string[]; /** A course: run it exactly as its lessons were recorded. The course's Python and environment, the same addresses, no terminal. */ lesson?: string; /** What the compiler said goes before what the program prints. */ warnings?: boolean };
+export type RunOptions = {
+  std?: string;
+  opt?: string;
+  sanitize?: "" | "address" | "thread";
+  flags?: string;
+  fixed?: boolean;
+  db?: "bookshop" | "empty";
+  /** SQL files of the same folder that go first, without a word. */ setup?: string[];
+  /** A course: run it exactly as its lessons were recorded. The course's Python and environment, the same addresses, no terminal. */ lesson?: string;
+  /** What the compiler said goes before what the program prints. */ warnings?: boolean;
+};
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
-export type Frame = { name: string; path?: string; line?: number; column?: number; values?: { name: string; text: string; null?: boolean }[] };
+export type Frame = {
+  name: string;
+  path?: string;
+  line?: number;
+  column?: number;
+  values?: { name: string; text: string; null?: boolean }[];
+};
 /** Why a program stopped: "Segmentation fault", "`n` is null.", and where, innermost call first. */
 export type Crash = { what: string; why?: string; path?: string; line?: number; frames: Frame[] };
 export type RunState = {
-  id: string; path: string; lang: string; phase: "building" | "running" | "done";
+  id: string;
+  path: string;
+  lang: string;
+  phase: "building" | "running" | "done";
   /** True when it ran to its end and said all went well (status 0). */
-  ok?: boolean; code?: number | null; signal?: string | null;
+  ok?: boolean;
+  code?: number | null;
+  signal?: string | null;
   /** What happened, in words: "Finished", "Did not build", "Stopped by a segmentation fault". */
   message?: string;
-  crash?: Crash; problems?: Problem[];
+  crash?: Crash;
+  problems?: Problem[];
   /** When it began to run, how long it took, and the most memory it held. `cached`: nothing had to be built. */
-  began?: number; buildMs?: number; cached?: boolean; runMs?: number; peakKb?: number;
+  began?: number;
+  buildMs?: number;
+  cached?: boolean;
+  runMs?: number;
+  peakKb?: number;
   /** It stands still until something is typed. */
   waiting?: boolean;
   /** Set while it prints faster than anyone can read: how much so far. */

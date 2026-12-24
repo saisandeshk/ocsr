@@ -15,75 +15,177 @@ import { packets, recordNative, TraceError } from "./native.ts";
 import { lines, recordPython, textOf } from "./python.ts";
 
 type Recorder = { process: ChildProcess; more: () => void; stop: () => void };
-const STEPS = 50_000, PYTHON_STEPS = 20_000;
+const STEPS = 50_000;
+const PYTHON_STEPS = 20_000;
 /** Splits arguments the way a shell does, without its magic. */
 const words = (s = "") => (s.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((w) => w.replace(/["']/g, ""));
 
 export default function (app: App) {
-  const spaces = app.use<Workspaces>("workspaces"), running = new Set<Recorder>();
-  const tools = { python: async () => "", zig: async () => which("zig") ?? (await app.use("tools").ensure?.("zig"))?.path ?? Promise.reject(new Fail(400, "Zig is not installed on this machine.")) };
+  const spaces = app.use<Workspaces>("workspaces");
+  const running = new Set<Recorder>();
+  const tools = {
+    python: async () => "",
+    zig: async () =>
+      which("zig") ??
+      (await app.use("tools").ensure?.("zig"))?.path ??
+      Promise.reject(new Fail(400, "Zig is not installed on this machine.")),
+  };
 
-  async function record(ws: WebSocket, id: string, m: Ask & { do: "record" }, current: () => boolean): Promise<Recorder | undefined> {
-    const r = m.request, dir = spaces.dir(id), lang = langOf(r.path);
-    const say = (m: Tell) => { if (current() && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  async function record(
+    ws: WebSocket,
+    id: string,
+    m: Ask & { do: "record" },
+    current: () => boolean,
+  ): Promise<Recorder | undefined> {
+    const r = m.request;
+    const dir = spaces.dir(id);
+    const lang = langOf(r.path);
+    const say = (m: Tell) => {
+      if (current() && ws.readyState === 1) ws.send(JSON.stringify(m));
+    };
     if (!traced.has(lang)) throw new Fail(400, "The time machine records C, C++, Rust, Zig and Python.");
     say({ say: "building", path: r.path });
     // One of its tests: the same program, with the input, the folder or the call that the test gives it.
-    const t: Trial | undefined = m.test && (await app.use("practice").trial(id, r.path, m.test.id, m.test.cases)), args = words(t?.kind === "program" ? t.args : r.args), stdin = (t?.kind === "program" ? t.stdin : r.stdin) ?? "", place = t?.kind === "program" ? t.cwd : undefined;
+    const t: Trial | undefined = m.test && (await app.use("practice").trial(id, r.path, m.test.id, m.test.cases));
+    const args = words(t?.kind === "program" ? t.args : r.args);
+    const stdin = (t?.kind === "program" ? t.stdin : r.stdin) ?? "";
+    const place = t?.kind === "program" ? t.cwd : undefined;
     if (!current()) return void t?.end();
     let begun = false;
     try {
-      let recorder: Recorder, source: NodeJS.ReadableStream, problem = () => "";
+      let recorder: Recorder;
+      let source: NodeJS.ReadableStream;
+      let problem = () => "";
       const send = (d: string | Buffer) => {
         if (!current() || ws.readyState !== 1) return;
         ws.send(d);
         // A slow line must not fill the memory: the program waits until the window has caught up.
-        if (ws.bufferedAmount > 8 << 20) { source.pause(); const t = setInterval(() => { if (ws.bufferedAmount > 1 << 20 && ws.readyState === 1) return; clearInterval(t); source.resume(); }, 30); }
+        if (ws.bufferedAmount > 8 << 20) {
+          source.pause();
+          const t = setInterval(() => {
+            if (ws.bufferedAmount > 1 << 20 && ws.readyState === 1) return;
+            clearInterval(t);
+            source.resume();
+          }, 30);
+        }
       };
       if (lang === "python") {
-        const file = join(dir, r.path), python = t?.kind === "pytest" ? t.python : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
+        const file = join(dir, r.path);
+        const python =
+          t?.kind === "pytest"
+            ? t.python
+            : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
         if (!current()) return;
-        const p = recordPython({ python, dir, path: r.path, args, stdin, limit: PYTHON_STEPS, cwd: place, test: t?.kind === "pytest" ? t : undefined });
+        const p = recordPython({
+          python,
+          dir,
+          path: r.path,
+          args,
+          stdin,
+          limit: PYTHON_STEPS,
+          cwd: place,
+          test: t?.kind === "pytest" ? t : undefined,
+        });
         say({ say: "python", path: r.path, sources: { [r.path]: readFileSync(file, "utf8") } });
-        let said = ""; p.process.stderr?.on("data", (d) => (said = (said + d).slice(-2000))); problem = () => said.trim();
-        const state = { rest: "" }; p.data.setEncoding("utf8"); p.data.on("data", (d: string) => { for (const text of lines(state, d)) send(JSON.stringify({ say: "lines", text } satisfies Tell)); });
-        recorder = p; source = p.data;
+        let said = "";
+        p.process.stderr?.on("data", (d) => (said = (said + d).slice(-2000)));
+        problem = () => said.trim();
+        const state = { rest: "" };
+        p.data.setEncoding("utf8");
+        p.data.on("data", (d: string) => {
+          for (const text of lines(state, d)) send(JSON.stringify({ say: "lines", text } satisfies Tell));
+        });
+        recorder = p;
+        source = p.data;
       } else {
-        const { sanitize: _, opt: __, ...options } = r.options ?? {}; if (lang === "zig") options.flags = `${options.flags ?? ""} -fllvm`; // its own backend describes programs in a dialect of its own
-      const built: Built = t?.kind === "built" ? { kind: "native", lang, program: t.exe, args: "", cwd: t.cwd, files: [], env: t.env } : await build(id, dir, { ...r, args: "", options }, tools);
+        const { sanitize: _, opt: __, ...options } = r.options ?? {};
+        if (lang === "zig") options.flags = `${options.flags ?? ""} -fllvm`; // its own backend describes programs in a dialect of its own
+        const built: Built =
+          t?.kind === "built"
+            ? { kind: "native", lang, program: t.exe, args: "", cwd: t.cwd, files: [], env: t.env }
+            : await build(id, dir, { ...r, args: "", options }, tools);
         if (!current()) return;
         if (built.kind !== "native") throw new Fail(400, "This program cannot be recorded.");
-        const p = await recordNative({ exe: built.program, dir, cwd: place ?? built.cwd, args: [...words(built.args), ...args], stdin, limit: STEPS, env: built.env }); problem = p.problem;
-        if (!current()) { p.stop(); return; }
+        const p = await recordNative({
+          exe: built.program,
+          dir,
+          cwd: place ?? built.cwd,
+          args: [...words(built.args), ...args],
+          stdin,
+          limit: STEPS,
+          env: built.env,
+        });
+        problem = p.problem;
+        if (!current()) {
+          p.stop();
+          return;
+        }
         say({ say: "native", path: r.path, program: p.program, sources: textOf(dir, p.program.files) });
-        const state = { rest: Buffer.alloc(0) }; p.process.stdout!.on("data", (d: Buffer) => { const all = [...packets(state, d)]; if (all.length) send(all.length === 1 ? all[0] : Buffer.concat(all)); });
-        recorder = p; source = p.process.stdout!;
+        const state = { rest: Buffer.alloc(0) };
+        p.process.stdout!.on("data", (d: Buffer) => {
+          const all = [...packets(state, d)];
+          if (all.length) send(all.length === 1 ? all[0] : Buffer.concat(all));
+        });
+        recorder = p;
+        source = p.process.stdout!;
       }
       running.add(recorder);
       recorder.process.on("error", (e) => say({ say: "failed", message: e.message }));
-      recorder.process.on("close", (code, signal) => { running.delete(recorder); t?.end(); say({ say: "end", code, signal, problem: problem() || undefined }); });
+      recorder.process.on("close", (code, signal) => {
+        running.delete(recorder);
+        t?.end();
+        say({ say: "end", code, signal, problem: problem() || undefined });
+      });
       begun = true;
       return recorder;
-    } finally { if (!begun) t?.end(); }
+    } finally {
+      if (!begun) t?.end();
+    }
   }
 
   app.socket("/ws/trace/:workspace", (ws, c) => {
-    const id = c.params.workspace; let turn = 0, now: Recorder | undefined;
-    const stop = () => { now?.stop(); now = undefined; };
+    const id = c.params.workspace;
+    let turn = 0;
+    let now: Recorder | undefined;
+    const stop = () => {
+      now?.stop();
+      now = undefined;
+    };
     ws.on("message", async (d) => {
-      let m: Ask; try { m = JSON.parse(String(d)); } catch { return; }
+      let m: Ask;
+      try {
+        m = JSON.parse(String(d));
+      } catch {
+        return;
+      }
       if (m.do === "more") return now?.more();
-      stop(); const mine = ++turn;
+      stop();
+      const mine = ++turn;
       if (m.do !== "record") return;
-      try { const r = await record(ws, id, m, () => mine === turn && ws.readyState === 1); if (mine === turn) now = r; else r?.stop(); }
-      catch (e: any) {
+      try {
+        const r = await record(ws, id, m, () => mine === turn && ws.readyState === 1);
+        if (mine === turn) now = r;
+        else r?.stop();
+      } catch (e: any) {
         if (mine !== turn || ws.readyState !== 1) return;
         if (!(e instanceof Fail || e instanceof NotBuilt || e instanceof TraceError)) console.error(e);
-        const log = e instanceof NotBuilt ? e.output.replaceAll(spaces.dir(id) + "/", "") : e instanceof TraceError ? e.log : undefined;
-        ws.send(JSON.stringify({ say: "failed", message: e.message || "It could not be recorded.", log } satisfies Tell));
+        const log =
+          e instanceof NotBuilt
+            ? e.output.replaceAll(spaces.dir(id) + "/", "")
+            : e instanceof TraceError
+              ? e.log
+              : undefined;
+        ws.send(
+          JSON.stringify({ say: "failed", message: e.message || "It could not be recorded.", log } satisfies Tell),
+        );
       }
     });
-    ws.on("close", () => { turn++; stop(); });
+    ws.on("close", () => {
+      turn++;
+      stop();
+    });
   });
-  app.onClose(() => { for (const r of running) r.stop(); });
+  app.onClose(() => {
+    for (const r of running) r.stop();
+  });
 }

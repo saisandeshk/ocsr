@@ -20,94 +20,490 @@ import { alone, unit } from "./unit.ts";
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
 class Warm {
-  private p: ChildProcess | null = null; private jobs = new Map<string, (m: any) => void>(); private rest = ""; private python: string; missing = false;
-  constructor(python: string) { this.python = python; }
+  private p: ChildProcess | null = null;
+  private jobs = new Map<string, (m: any) => void>();
+  private rest = "";
+  private python: string;
+  missing = false;
+  constructor(python: string) {
+    this.python = python;
+  }
   private start() {
-    if (this.p) return this.p; const p = (this.p = spawn(this.python, ["-u", join(import.meta.dirname, "pytester.py")], { stdio: ["pipe", "pipe", "ignore"], detached: true, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", MPLBACKEND: "Agg", OMP_NUM_THREADS: "2" } }));
-    p.stdout!.on("data", (d) => { const l = (this.rest + d).split("\n"); this.rest = l.pop()!; for (const x of l) { let m: any; try { m = JSON.parse(x); } catch { continue; } if (m.missing) { this.missing = true; continue; } this.jobs.get(m.id)?.(m); } });
-    p.on("exit", () => { if (this.p === p) this.p = null; for (const f of this.jobs.values()) f({ done: -1, gone: true }); this.jobs.clear(); }); p.on("error", () => {}); p.stdin!.on("error", () => {}); return p;
+    if (this.p) return this.p;
+    const p = (this.p = spawn(this.python, ["-u", join(import.meta.dirname, "pytester.py")], {
+      stdio: ["pipe", "pipe", "ignore"],
+      detached: true,
+      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", MPLBACKEND: "Agg", OMP_NUM_THREADS: "2" },
+    }));
+    p.stdout!.on("data", (d) => {
+      const l = (this.rest + d).split("\n");
+      this.rest = l.pop()!;
+      for (const x of l) {
+        let m: any;
+        try {
+          m = JSON.parse(x);
+        } catch {
+          continue;
+        }
+        if (m.missing) {
+          this.missing = true;
+          continue;
+        }
+        this.jobs.get(m.id)?.(m);
+      }
+    });
+    p.on("exit", () => {
+      if (this.p === p) this.p = null;
+      for (const f of this.jobs.values()) f({ done: -1, gone: true });
+      this.jobs.clear();
+    });
+    p.on("error", () => {});
+    p.stdin!.on("error", () => {});
+    return p;
   }
-  warm() { this.start(); }
-  run(o: { dir: string; files: string[]; own: string[]; limit?: number; env?: Record<string, string> }, on: (m: any) => void, signal?: AbortSignal): Promise<any> {
-    const id = randomUUID().slice(0, 8), p = this.start(); return new Promise((done) => { this.jobs.set(id, (m) => { if (m.done !== undefined) { this.jobs.delete(id); done(m); } else on(m); }); p.stdin!.write(JSON.stringify({ id, ...o }) + "\n"); signal?.addEventListener("abort", () => p.stdin!.write(JSON.stringify({ stop: id }) + "\n")); });
+  warm() {
+    this.start();
   }
-  end() { if (this.p) try { process.kill(-this.p.pid!, "SIGTERM"); } catch {} this.p = null; }
+  run(
+    o: { dir: string; files: string[]; own: string[]; limit?: number; env?: Record<string, string> },
+    on: (m: any) => void,
+    signal?: AbortSignal,
+  ): Promise<any> {
+    const id = randomUUID().slice(0, 8);
+    const p = this.start();
+    return new Promise((done) => {
+      this.jobs.set(id, (m) => {
+        if (m.done !== undefined) {
+          this.jobs.delete(id);
+          done(m);
+        } else on(m);
+      });
+      p.stdin!.write(JSON.stringify({ id, ...o }) + "\n");
+      signal?.addEventListener("abort", () => p.stdin!.write(JSON.stringify({ stop: id }) + "\n"));
+    });
+  }
+  end() {
+    if (this.p)
+      try {
+        process.kill(-this.p.pid!, "SIGTERM");
+      } catch {}
+    this.p = null;
+  }
 }
 
 /** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
-export type Trial = { end: () => void } & ({ kind: "program"; args?: string; stdin: string; cwd?: string } | { kind: "pytest"; python: string; folder: string; id: string } | { kind: "built"; exe: string; cwd: string; env: Record<string, string> });
+export type Trial = { end: () => void } & (
+  | { kind: "program"; args?: string; stdin: string; cwd?: string }
+  | { kind: "pytest"; python: string; folder: string; id: string }
+  | { kind: "built"; exe: string; cwd: string; env: Record<string, string> }
+);
 
 export default function (app: App) {
-  const spaces = app.use<Workspaces>("workspaces"), lib = app.use<Content>("content"), runs = app.use<Run>("run"), pythons = app.use<Pythons>("pythons"), warm = new Map<string, Warm>(), of = (python: string) => { let w = warm.get(python); if (!w) warm.set(python, (w = new Warm(python))); return w; }; app.onClose(() => { for (const w of warm.values()) w.end(); });
+  const spaces = app.use<Workspaces>("workspaces");
+  const lib = app.use<Content>("content");
+  const runs = app.use<Run>("run");
+  const pythons = app.use<Pythons>("pythons");
+  const warm = new Map<string, Warm>();
+  const of = (python: string) => {
+    let w = warm.get(python);
+    if (!w) warm.set(python, (w = new Warm(python)));
+    return w;
+  };
+  app.onClose(() => {
+    for (const w of warm.values()) w.end();
+  });
 
   /** The exercise or problem a file is the answer to, by the folder it was started in. */
   function refOf(path: string): string | null {
-    const [top, name, file] = path.split("/"); if (top === "practice" && name) return ["", "problem-"].map((p) => `trentorch/${p}${name}`).find((r) => lib.index.trentorch?.problems[r]) ?? null;
-    if (top !== "projects" || !file) return null; const step = file.replace(/\.\w+$/, ""), refs = lib.index.oser?.refs ?? {}; return step === "main" ? (refs[`oser/${name}`] ? `oser/${name}` : null) : (Object.keys(refs).find((r) => r.startsWith("oser/") && r.endsWith(`/${name}/${step}`)) ?? null);
+    const [top, name, file] = path.split("/");
+    if (top === "practice" && name)
+      return ["", "problem-"].map((p) => `trentorch/${p}${name}`).find((r) => lib.index.trentorch?.problems[r]) ?? null;
+    if (top !== "projects" || !file) return null;
+    const step = file.replace(/\.\w+$/, "");
+    const refs = lib.index.oser?.refs ?? {};
+    return step === "main"
+      ? refs[`oser/${name}`]
+        ? `oser/${name}`
+        : null
+      : (Object.keys(refs).find((r) => r.startsWith("oser/") && r.endsWith(`/${name}/${step}`)) ?? null);
   }
   /** Tests we wrote for exercises that came without: content/tests/<exercise>/. */
-  const ours = (ref: string) => { const d = join(root, "content/tests", ref); return existsSync(d) ? d : null; };
-  const python = (f: string) => /\.py$/.test(f), isTest = (f: string) => /^test_.*\.py$|_test\.py$/.test(f);
+  const ours = (ref: string) => {
+    const d = join(root, "content/tests", ref);
+    return existsSync(d) ? d : null;
+  };
+  const python = (f: string) => /\.py$/.test(f);
+  const isTest = (f: string) => /^test_.*\.py$|_test\.py$/.test(f);
 
-  async function what(dir: string, path: string): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[] }) | null> {
-    const folder = dirname(inside(dir, path)), name = basename(path), ref = refOf(path), doc = ref ? await lib.doc(ref).catch(() => null) : null, about = doc ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" } : {};
-    if (existsSync(join(folder, "tests.py")) && (name === "tests.py" || /^solution\./.test(name))) return { kind: "tests", ...about, files: ["tests.py"] };
+  async function what(
+    dir: string,
+    path: string,
+  ): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[] }) | null> {
+    const folder = dirname(inside(dir, path));
+    const name = basename(path);
+    const ref = refOf(path);
+    const doc = ref ? await lib.doc(ref).catch(() => null) : null;
+    const about = doc ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" } : {};
+    if (existsSync(join(folder, "tests.py")) && (name === "tests.py" || /^solution\./.test(name)))
+      return { kind: "tests", ...about, files: ["tests.py"] };
     if (isTest(name)) return { kind: "tests", files: [name] };
-    const own = ref && ours(ref); if (own) { const files = readdirSync(own).filter((f) => /^tests\.\w+$/.test(f)).sort().map((f) => join(own, f)); const more = existsSync(join(own, "cases.json")) ? { doc: { ...doc!, cases: JSON.parse(readFileSync(join(own, "cases.json"), "utf8")) as Case[] } } : {}; if (files.length) return { kind: "tests", ...about, unit: files, ...more }; if (more.doc) return { kind: "cases", ...about, ...more }; }
+    const own = ref && ours(ref);
+    if (own) {
+      const files = readdirSync(own)
+        .filter((f) => /^tests\.\w+$/.test(f))
+        .sort()
+        .map((f) => join(own, f));
+      const more = existsSync(join(own, "cases.json"))
+        ? { doc: { ...doc!, cases: JSON.parse(readFileSync(join(own, "cases.json"), "utf8")) as Case[] } }
+        : {};
+      if (files.length) return { kind: "tests", ...about, unit: files, ...more };
+      if (more.doc) return { kind: "cases", ...about, ...more };
+    }
     if (doc?.cases?.length) return { kind: "cases", ...about, doc };
-    if (python(name) && existsSync(folder)) { const stem = name.slice(0, -3), files = readdirSync(folder).filter((f) => isTest(f) && imports(readFileSync(join(folder, f), "utf8")).includes(stem)); if (files.length) return { kind: "tests", files }; }
+    if (python(name) && existsSync(folder)) {
+      const stem = name.slice(0, -3);
+      const files = readdirSync(folder).filter(
+        (f) => isTest(f) && imports(readFileSync(join(folder, f), "utf8")).includes(stem),
+      );
+      if (files.length) return { kind: "tests", files };
+    }
     return null;
   }
 
-  async function pytest(dir: string, path: string, files: string[], base: Partial<Checked>, signal: AbortSignal, env?: Record<string, string>): Promise<Checked> {
-    const folder = dirname(inside(dir, path)), here = readdirSync(folder), mods = [...new Set([...files, ...here.filter((f) => python(f) && !isTest(f))].flatMap((f) => importsOf(join(folder, f))))], { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...mods])]), out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
-    if (missing.length) return { ...out, missing, broken: `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.` };
-    const place = (p?: { path: string; line: number }) => p && { path: posix.join(posix.dirname(path), p.path), line: p.line }, end = await of(py).run({ dir: folder, files, own: here.filter((f) => python(f) && !files.includes(f) && !/^(_load|conftest|cases_runtime|sql_runtime)\.py$/.test(f)), limit: 60, env }, (m) => { if (m.count !== undefined) out.total = m.count; if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) }); if (m.broken) out.broken = m.broken; }, signal);
-    out.ms = end.ms ?? 0; out.passed = out.results.filter((r) => r.ok).length; out.total = Math.max(out.total, out.results.length);
-    if (end.done === -1 && !signal.aborted) { const n = out.results.length; out.results.push({ name: n < out.total ? "The next test" : "Your code", id: "end", ok: false, message: end.late ? "It did not come to an end within a minute." : end.signal ? `Python itself was stopped by signal ${end.signal}.` : "Python stopped before the tests were done." }); } return out;
+  async function pytest(
+    dir: string,
+    path: string,
+    files: string[],
+    base: Partial<Checked>,
+    signal: AbortSignal,
+    env?: Record<string, string>,
+  ): Promise<Checked> {
+    const folder = dirname(inside(dir, path));
+    const here = readdirSync(folder);
+    const mods = [
+      ...new Set([...files, ...here.filter((f) => python(f) && !isTest(f))].flatMap((f) => importsOf(join(folder, f)))),
+    ];
+    const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...mods])]);
+    const out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
+    if (missing.length)
+      return {
+        ...out,
+        missing,
+        broken: `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`,
+      };
+    const place = (p?: { path: string; line: number }) =>
+      p && { path: posix.join(posix.dirname(path), p.path), line: p.line };
+    const end = await of(py).run(
+      {
+        dir: folder,
+        files,
+        own: here.filter(
+          (f) => python(f) && !files.includes(f) && !/^(_load|conftest|cases_runtime|sql_runtime)\.py$/.test(f),
+        ),
+        limit: 60,
+        env,
+      },
+      (m) => {
+        if (m.count !== undefined) out.total = m.count;
+        if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+        if (m.broken) out.broken = m.broken;
+      },
+      signal,
+    );
+    out.ms = end.ms ?? 0;
+    out.passed = out.results.filter((r) => r.ok).length;
+    out.total = Math.max(out.total, out.results.length);
+    if (end.done === -1 && !signal.aborted) {
+      const n = out.results.length;
+      out.results.push({
+        name: n < out.total ? "The next test" : "Your code",
+        id: "end",
+        ok: false,
+        message: end.late
+          ? "It did not come to an end within a minute."
+          : end.signal
+            ? `Python itself was stopped by signal ${end.signal}.`
+            : "Python stopped before the tests were done.",
+      });
+    }
+    return out;
   }
 
   /** Programs that read and print: built once, run for every case in a folder of its own. */
-  async function cases(workspace: string, dir: string, path: string, list: (Case | OwnCase)[], base: Partial<Checked>, signal: AbortSignal): Promise<Checked> {
-    const t0 = performance.now(), b = await runs.build(workspace, { path }, signal), out: Checked = { kind: "cases", path, ...base, results: [], passed: 0, total: list.length, ms: 0, problems: b.problems }; if (!b.ok) return { ...out, broken: b.message || "It does not build yet. The Problems panel says why." };
-    const args = b.args.map((a) => (!isAbsolute(a) && existsSync(join(b.cwd, a)) ? join(b.cwd, a) : a)), one = async (c: Case & OwnCase, i: number): Promise<Result> => {
-      const at = mkdtempSync(join(tmpdir(), "ocsr-case-")); try {
-        for (const [f, text] of Object.entries(c.files ?? {})) if (text !== null) { const p = inside(at, f); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
-        const t = performance.now(), r = await new Promise<{ code: number | null; signal: string | null; out: Buffer; err: Buffer; late?: boolean }>((done) => {
-          const p = spawn(b.file, [...args, ...words(c.args)], { cwd: at, detached: true, env: { ...process.env, ...b.env, PYTHONDONTWRITEBYTECODE: "1", NO_COLOR: "1" }, stdio: ["pipe", "pipe", "pipe"], argv0: b.exe ? "./" + basename(path).replace(/\.\w+$/, "") : undefined }), o: Buffer[] = [], e: Buffer[] = []; let size = 0, late = false; const kill = () => { try { process.kill(-p.pid!, "SIGKILL"); } catch {} }, timer = setTimeout(() => { late = true; kill(); }, 10_000), stop = () => kill(); signal.addEventListener("abort", stop);
-          for (const [s, l] of [[p.stdout, o], [p.stderr, e]] as const) s!.on("data", (d) => { l.push(d); size += d.length; if (size > 8 << 20) kill(); }); p.stdin!.on("error", () => {}); p.stdin!.end(c.stdin ?? ""); p.on("error", () => done({ code: 127, signal: null, out: Buffer.concat(o), err: Buffer.concat(e) })); p.on("close", (code, sig) => { clearTimeout(timer); signal.removeEventListener("abort", stop); done({ code, signal: sig, out: Buffer.concat(o), err: Buffer.concat(e), late }); });
-        }), said = r.out.toString(), res: Result = { name: c.name || `Case ${i + 1}`, id: String(i), ok: true, ms: performance.now() - t, args: c.args, stdin: c.stdin, out: r.err.toString().slice(-3000) || undefined };
-        const bad = (o: Partial<Result>) => Object.assign(res, { ok: false }, o); if (r.late) return bad({ message: "It did not come to an end within ten seconds.", got: said.slice(0, 4000) }) as Result;
-        if (r.signal && c.code === undefined) return bad({ error: r.signal, message: `Stopped by ${r.signal}.`, got: said.slice(0, 4000), want: c.stdout }) as Result;
-        if (c.stdout !== undefined && said !== c.stdout) return bad({ op: "prints", got: said.slice(0, 20_000), want: c.stdout, message: said.trimEnd() === c.stdout.trimEnd() ? (said.length < c.stdout.length ? "Only the line break at the end is missing." : "Only the end of the output differs, in blanks or line breaks.") : undefined }) as Result;
-        if (c.lines) { const sorted = (l: string[]) => [...l].sort().join("\n"), got = said.replace(/\n$/, "").split("\n"); if (sorted(got) !== sorted(c.lines)) return bad({ op: "prints, in any order", got: said.slice(0, 20_000), want: c.lines.join("\n") + "\n" }) as Result; }
-        if (c.stderr !== undefined && r.err.toString() !== c.stderr) return bad({ op: "says on standard error", got: r.err.toString().slice(0, 8000), want: c.stderr, out: undefined }) as Result;
-        if (c.code !== undefined && r.code !== c.code) return bad({ op: "ends with status", got: String(r.code ?? r.signal), want: String(c.code) }) as Result;
-        for (const [f, text] of Object.entries(c.expect ?? {})) { const p = inside(at, f), now = existsSync(p) ? readFileSync(p, "utf8") : null; if (now !== text) return bad({ op: `leaves in ${f}`, got: now === null ? "(no such file)" : now.slice(0, 8000), want: text }) as Result; } return res;
-      } finally { rmSync(at, { recursive: true, force: true }); } };
-    const queue = list.map((c, i) => [c, i] as const), results: Result[] = []; await Promise.all(Array.from({ length: Math.min(6, queue.length) }, async () => { for (let x = queue.shift(); x && !signal.aborted; x = queue.shift()) results[x[1]] = await one(x[0] as Case, x[1]); })); out.results = results.filter(Boolean); out.passed = out.results.filter((r) => r.ok).length; out.ms = performance.now() - t0; return out;
+  async function cases(
+    workspace: string,
+    dir: string,
+    path: string,
+    list: (Case | OwnCase)[],
+    base: Partial<Checked>,
+    signal: AbortSignal,
+  ): Promise<Checked> {
+    const t0 = performance.now();
+    const b = await runs.build(workspace, { path }, signal);
+    const out: Checked = {
+      kind: "cases",
+      path,
+      ...base,
+      results: [],
+      passed: 0,
+      total: list.length,
+      ms: 0,
+      problems: b.problems,
+    };
+    if (!b.ok) return { ...out, broken: b.message || "It does not build yet. The Problems panel says why." };
+    const args = b.args.map((a) => (!isAbsolute(a) && existsSync(join(b.cwd, a)) ? join(b.cwd, a) : a));
+    const one = async (c: Case & OwnCase, i: number): Promise<Result> => {
+      const at = mkdtempSync(join(tmpdir(), "ocsr-case-"));
+      try {
+        for (const [f, text] of Object.entries(c.files ?? {}))
+          if (text !== null) {
+            const p = inside(at, f);
+            mkdirSync(dirname(p), { recursive: true });
+            writeFileSync(p, text);
+          }
+        const t = performance.now();
+        const r = await new Promise<{
+          code: number | null;
+          signal: string | null;
+          out: Buffer;
+          err: Buffer;
+          late?: boolean;
+        }>((done) => {
+          const p = spawn(b.file, [...args, ...words(c.args)], {
+            cwd: at,
+            detached: true,
+            env: { ...process.env, ...b.env, PYTHONDONTWRITEBYTECODE: "1", NO_COLOR: "1" },
+            stdio: ["pipe", "pipe", "pipe"],
+            argv0: b.exe ? "./" + basename(path).replace(/\.\w+$/, "") : undefined,
+          });
+          const o: Buffer[] = [];
+          const e: Buffer[] = [];
+          let size = 0;
+          let late = false;
+          const kill = () => {
+            try {
+              process.kill(-p.pid!, "SIGKILL");
+            } catch {}
+          };
+          const timer = setTimeout(() => {
+            late = true;
+            kill();
+          }, 10_000);
+          const stop = () => kill();
+          signal.addEventListener("abort", stop);
+          for (const [s, l] of [
+            [p.stdout, o],
+            [p.stderr, e],
+          ] as const)
+            s!.on("data", (d) => {
+              l.push(d);
+              size += d.length;
+              if (size > 8 << 20) kill();
+            });
+          p.stdin!.on("error", () => {});
+          p.stdin!.end(c.stdin ?? "");
+          p.on("error", () => done({ code: 127, signal: null, out: Buffer.concat(o), err: Buffer.concat(e) }));
+          p.on("close", (code, sig) => {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", stop);
+            done({ code, signal: sig, out: Buffer.concat(o), err: Buffer.concat(e), late });
+          });
+        });
+        const said = r.out.toString();
+        const res: Result = {
+          name: c.name || `Case ${i + 1}`,
+          id: String(i),
+          ok: true,
+          ms: performance.now() - t,
+          args: c.args,
+          stdin: c.stdin,
+          out: r.err.toString().slice(-3000) || undefined,
+        };
+        const bad = (o: Partial<Result>) => Object.assign(res, { ok: false }, o);
+        if (r.late)
+          return bad({ message: "It did not come to an end within ten seconds.", got: said.slice(0, 4000) }) as Result;
+        if (r.signal && c.code === undefined)
+          return bad({
+            error: r.signal,
+            message: `Stopped by ${r.signal}.`,
+            got: said.slice(0, 4000),
+            want: c.stdout,
+          }) as Result;
+        if (c.stdout !== undefined && said !== c.stdout)
+          return bad({
+            op: "prints",
+            got: said.slice(0, 20_000),
+            want: c.stdout,
+            message:
+              said.trimEnd() === c.stdout.trimEnd()
+                ? said.length < c.stdout.length
+                  ? "Only the line break at the end is missing."
+                  : "Only the end of the output differs, in blanks or line breaks."
+                : undefined,
+          }) as Result;
+        if (c.lines) {
+          const sorted = (l: string[]) => [...l].sort().join("\n");
+          const got = said.replace(/\n$/, "").split("\n");
+          if (sorted(got) !== sorted(c.lines))
+            return bad({
+              op: "prints, in any order",
+              got: said.slice(0, 20_000),
+              want: c.lines.join("\n") + "\n",
+            }) as Result;
+        }
+        if (c.stderr !== undefined && r.err.toString() !== c.stderr)
+          return bad({
+            op: "says on standard error",
+            got: r.err.toString().slice(0, 8000),
+            want: c.stderr,
+            out: undefined,
+          }) as Result;
+        if (c.code !== undefined && r.code !== c.code)
+          return bad({ op: "ends with status", got: String(r.code ?? r.signal), want: String(c.code) }) as Result;
+        for (const [f, text] of Object.entries(c.expect ?? {})) {
+          const p = inside(at, f);
+          const now = existsSync(p) ? readFileSync(p, "utf8") : null;
+          if (now !== text)
+            return bad({
+              op: `leaves in ${f}`,
+              got: now === null ? "(no such file)" : now.slice(0, 8000),
+              want: text,
+            }) as Result;
+        }
+        return res;
+      } finally {
+        rmSync(at, { recursive: true, force: true });
+      }
+    };
+    const queue = list.map((c, i) => [c, i] as const);
+    const results: Result[] = [];
+    await Promise.all(
+      Array.from({ length: Math.min(6, queue.length) }, async () => {
+        for (let x = queue.shift(); x && !signal.aborted; x = queue.shift())
+          results[x[1]] = await one(x[0] as Case, x[1]);
+      }),
+    );
+    out.results = results.filter(Boolean);
+    out.passed = out.results.filter((r) => r.ok).length;
+    out.ms = performance.now() - t0;
+    return out;
   }
 
   async function check(workspace: string, path: string, own: OwnCase[] = [], signal: AbortSignal): Promise<Checked> {
-    const dir = spaces.dir(workspace), w = await what(dir, path), base = w ? { ref: w.ref, title: w.title } : {}; let r: Checked;
+    const dir = spaces.dir(workspace);
+    const w = await what(dir, path);
+    const base = w ? { ref: w.ref, title: w.title } : {};
+    let r: Checked;
     if (w?.unit) {
       // Functions are tested first (tests.c), then the program they make (tests.py, cases.json). A case's id is its number, so that it can be watched like any other.
-      const parts = [...w.unit.map((file) => () => unit(file, { workspace, dir, path, base, runs, pythons, pytest: (d, p, files, env) => pytest(d, p, files, base, signal, env).then((x) => ({ ...x, path, results: x.results.map(({ at: _, own: __, ...t }) => t) })), signal })), ...(w.doc?.cases?.length ? [() => cases(workspace, dir, path, w.doc!.cases!, base, signal)] : [])];
-      r = await parts[0](); for (const part of parts.slice(1)) { if (r.broken) break; const x = await part(); r = { ...r, results: [...r.results, ...x.results], passed: r.passed + x.passed, total: r.total + x.total, ms: r.ms + x.ms, broken: x.broken, problems: x.problems, missing: x.missing }; }
+      const parts = [
+        ...w.unit.map(
+          (file) => () =>
+            unit(file, {
+              workspace,
+              dir,
+              path,
+              base,
+              runs,
+              pythons,
+              pytest: (d, p, files, env) =>
+                pytest(d, p, files, base, signal, env).then((x) => ({
+                  ...x,
+                  path,
+                  results: x.results.map(({ at: _, own: __, ...t }) => t),
+                })),
+              signal,
+            }),
+        ),
+        ...(w.doc?.cases?.length ? [() => cases(workspace, dir, path, w.doc!.cases!, base, signal)] : []),
+      ];
+      r = await parts[0]();
+      for (const part of parts.slice(1)) {
+        if (r.broken) break;
+        const x = await part();
+        r = {
+          ...r,
+          results: [...r.results, ...x.results],
+          passed: r.passed + x.passed,
+          total: r.total + x.total,
+          ms: r.ms + x.ms,
+          broken: x.broken,
+          problems: x.problems,
+          missing: x.missing,
+        };
+      }
     } else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
-    else { const list = [...(w?.doc?.cases ?? []), ...own]; if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own."); r = await cases(workspace, dir, path, list, base, signal); }
-    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed"); return r;
+    else {
+      const list = [...(w?.doc?.cases ?? []), ...own];
+      if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
+      r = await cases(workspace, dir, path, list, base, signal);
+    }
+    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed");
+    return r;
   }
   async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
-    const dir = spaces.dir(workspace), w = await what(dir, path), folder = dirname(inside(dir, path));
-    if (w?.unit && !/^\d+$/.test(id)) { const file = w.unit.find((f) => /\.(c|cpp)$/.test(f)); if (!file || id.includes("::")) throw new Fail(400, "This test starts your program by itself. Record the program instead."); const t = await alone(file, id, { dir, path, signal: new AbortController().signal }); if ("broken" in t) throw new Fail(400, t.broken!); return { kind: "built", ...t }; }
-    if (w?.kind === "tests" && !w.unit) { const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...w.files!.flatMap((f) => importsOf(join(folder, f))), ...importsOf(join(folder, basename(path)))])].filter((m) => !existsSync(join(folder, m + ".py")))); if (missing.length) throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`); return { kind: "pytest", python: py, folder, id, end: () => {} }; }
-    const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined; if (!c) throw new Fail(404, "This case no longer exists.");
-    if (!Object.keys(c.files ?? {}).length) return { kind: "program", args: c.args, stdin: c.stdin ?? "", end: () => {} };
-    const at = mkdtempSync(join(tmpdir(), "ocsr-case-")); for (const [f, text] of Object.entries(c.files ?? {})) if (text !== null) { const p = inside(at, f); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
-    return { kind: "program", args: c.args, stdin: c.stdin ?? "", cwd: at, end: () => rmSync(at, { recursive: true, force: true }) };
+    const dir = spaces.dir(workspace);
+    const w = await what(dir, path);
+    const folder = dirname(inside(dir, path));
+    if (w?.unit && !/^\d+$/.test(id)) {
+      const file = w.unit.find((f) => /\.(c|cpp)$/.test(f));
+      if (!file || id.includes("::"))
+        throw new Fail(400, "This test starts your program by itself. Record the program instead.");
+      const t = await alone(file, id, { dir, path, signal: new AbortController().signal });
+      if ("broken" in t) throw new Fail(400, t.broken!);
+      return { kind: "built", ...t };
+    }
+    if (w?.kind === "tests" && !w.unit) {
+      const { python: py, missing } = await pythons.pick(
+        folder,
+        [
+          ...new Set([
+            "pytest",
+            ...w.files!.flatMap((f) => importsOf(join(folder, f))),
+            ...importsOf(join(folder, basename(path))),
+          ]),
+        ].filter((m) => !existsSync(join(folder, m + ".py"))),
+      );
+      if (missing.length)
+        throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`);
+      return { kind: "pytest", python: py, folder, id, end: () => {} };
+    }
+    const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined;
+    if (!c) throw new Fail(404, "This case no longer exists.");
+    if (!Object.keys(c.files ?? {}).length)
+      return { kind: "program", args: c.args, stdin: c.stdin ?? "", end: () => {} };
+    const at = mkdtempSync(join(tmpdir(), "ocsr-case-"));
+    for (const [f, text] of Object.entries(c.files ?? {}))
+      if (text !== null) {
+        const p = inside(at, f);
+        mkdirSync(dirname(p), { recursive: true });
+        writeFileSync(p, text);
+      }
+    return {
+      kind: "program",
+      args: c.args,
+      stdin: c.stdin ?? "",
+      cwd: at,
+      end: () => rmSync(at, { recursive: true, force: true }),
+    };
   }
   app.offer("practice", { check, what, trial });
-  app.route("GET", "/api/check/:workspace", async (c) => { const p = c.query("path"); if (!p) return null; const w = await what(spaces.dir(c.params.workspace), p).catch(() => null); if (w?.kind === "tests" && !w.unit) void pythons.pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"]).then((x) => !x.missing.length && of(x.python).warm()).catch(() => {}); return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution } : null; });
-  app.route("POST", "/api/check/:workspace", async (c) => { const { path, cases: own } = await c.json(), stop = new AbortController(); c.req.on("close", () => !c.res.writableEnded && stop.abort()); c.res.on("close", () => !c.res.writableEnded && stop.abort()); return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], stop.signal); });
+  app.route("GET", "/api/check/:workspace", async (c) => {
+    const p = c.query("path");
+    if (!p) return null;
+    const w = await what(spaces.dir(c.params.workspace), p).catch(() => null);
+    if (w?.kind === "tests" && !w.unit)
+      void pythons
+        .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
+        .then((x) => !x.missing.length && of(x.python).warm())
+        .catch(() => {});
+    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution } : null;
+  });
+  app.route("POST", "/api/check/:workspace", async (c) => {
+    const { path, cases: own } = await c.json();
+    const stop = new AbortController();
+    c.req.on("close", () => !c.res.writableEnded && stop.abort());
+    c.res.on("close", () => !c.res.writableEnded && stop.abort());
+    return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], stop.signal);
+  });
 }

@@ -9,4 +9,9 @@ const kinds: [RegExp, Shows][] = [
 export const viewOf = (path: string): Shows | null => kinds.find(([test]) => test.test(path))?.[1] ?? null;
 /** For everything that turns out not to be text. */
 export const bytesOf = (_path: string): Shows => ({ load: () => import("./views/Bytes.svelte") });
-export const size = (n: number) => (n < 1024 ? `${n} bytes` : n < 1 << 20 ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB` : `${(n / (1 << 20)).toFixed(n < 10 << 20 ? 1 : 0)} MB`);
+export const size = (n: number) =>
+  n < 1024
+    ? `${n} bytes`
+    : n < 1 << 20
+      ? `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`
+      : `${(n / (1 << 20)).toFixed(n < 10 << 20 ? 1 : 0)} MB`;

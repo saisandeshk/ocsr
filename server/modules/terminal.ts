@@ -14,35 +14,146 @@ const KEEP = { head: 0, headLines: 0, tail: 4 << 20, tailLines: 20_000 };
 type Shell = { id: string; workspace: string; name: string; named: boolean; tty: Tty; began: number };
 
 export default function (app: App) {
-  const spaces = app.use<Workspaces>("workspaces"), shells = new Map<string, Shell>(); let last = 0;
-  const of = (workspace: string) => [...shells.values()].filter((s) => s.workspace === workspace), one = (workspace: string, id: string) => { const s = shells.get(id); if (!s || s.workspace !== workspace) throw new Fail(404, "That terminal has ended."); return s; };
-  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: s.name, began: s.began }), tell = (workspace: string) => app.emit("terminals", { workspace, list: of(workspace).map(info) });
+  const spaces = app.use<Workspaces>("workspaces");
+  const shells = new Map<string, Shell>();
+  let last = 0;
+  const of = (workspace: string) => [...shells.values()].filter((s) => s.workspace === workspace);
+  const one = (workspace: string, id: string) => {
+    const s = shells.get(id);
+    if (!s || s.workspace !== workspace) throw new Fail(404, "That terminal has ended.");
+    return s;
+  };
+  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: s.name, began: s.began });
+  const tell = (workspace: string) => app.emit("terminals", { workspace, list: of(workspace).map(info) });
 
   function open(workspace: string, cols?: number, rows?: number): Shell {
-    const cwd = spaces.dir(workspace), user = userInfo(), shell = [process.env.SHELL, user.shell].find((s) => s && existsSync(s)) || "/bin/sh", taken = new Set(of(workspace).map((s) => s.name)); let name = basename(shell); for (let n = 2; taken.has(name); n++) name = `${basename(shell)} ${n}`;
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), PATH, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "ocsr", OCSR_WORKSPACE: workspace }; for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "NODE_OPTIONS", "TMUX", "TMUX_PANE", "STY"]) delete env[k];
-    const id = (++last).toString(36) + Math.random().toString(36).slice(2, 8), s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined! };
-    s.tty = new Tty({ file: shell, args: ["-l"], cwd, env, cols, rows, show: { tape: new Tape(KEEP) }, onExit: () => { shells.delete(id); tell(workspace); } }); shells.set(id, s); tell(workspace); return s;
+    const cwd = spaces.dir(workspace);
+    const user = userInfo();
+    const shell = [process.env.SHELL, user.shell].find((s) => s && existsSync(s)) || "/bin/sh";
+    const taken = new Set(of(workspace).map((s) => s.name));
+    let name = basename(shell);
+    for (let n = 2; taken.has(name); n++) name = `${basename(shell)} ${n}`;
+    const env: Record<string, string> = {
+      ...(process.env as Record<string, string>),
+      PATH,
+      TERM: "xterm-256color",
+      COLORTERM: "truecolor",
+      TERM_PROGRAM: "ocsr",
+      OCSR_WORKSPACE: workspace,
+    };
+    for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "NODE_OPTIONS", "TMUX", "TMUX_PANE", "STY"]) delete env[k];
+    const id = (++last).toString(36) + Math.random().toString(36).slice(2, 8);
+    const s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined! };
+    s.tty = new Tty({
+      file: shell,
+      args: ["-l"],
+      cwd,
+      env,
+      cols,
+      rows,
+      show: { tape: new Tape(KEEP) },
+      onExit: () => {
+        shells.delete(id);
+        tell(workspace);
+      },
+    });
+    shells.set(id, s);
+    tell(workspace);
+    return s;
   }
   // A shell answers SIGHUP by ending what it started. One that does not answer is killed.
-  function end(s: Shell) { if (!s.tty.alive) return; const { pid } = s.tty; try { process.kill(-pid, "SIGHUP"); } catch {} s.tty.kill("SIGHUP"); setTimeout(() => { if (s.tty.alive) s.tty.kill("SIGKILL"); }, 800).unref(); }
+  function end(s: Shell) {
+    if (!s.tty.alive) return;
+    const { pid } = s.tty;
+    try {
+      process.kill(-pid, "SIGHUP");
+    } catch {}
+    s.tty.kill("SIGHUP");
+    setTimeout(() => {
+      if (s.tty.alive) s.tty.kill("SIGKILL");
+    }, 800).unref();
+  }
 
-  app.route("GET", "/api/terminals/:workspace", (c) => (spaces.dir(c.params.workspace), of(c.params.workspace).map(info)));
-  app.route("POST", "/api/terminals/:workspace", async (c) => { const { cols, rows } = await c.json(); if (of(c.params.workspace).length >= 24) throw new Fail(400, "There are 24 terminals open here. Close one first."); return info(open(c.params.workspace, cols, rows)); });
-  app.route("PATCH", "/api/terminals/:workspace/:id", async (c) => { const s = one(c.params.workspace, c.params.id), { name } = await c.json(); s.name = String(name || "").trim().slice(0, 40) || s.name; s.named = true; tell(s.workspace); return info(s); });
-  app.route("DELETE", "/api/terminals/:workspace/:id", (c) => { end(one(c.params.workspace, c.params.id)); return { ok: true }; });
+  app.route(
+    "GET",
+    "/api/terminals/:workspace",
+    (c) => (spaces.dir(c.params.workspace), of(c.params.workspace).map(info)),
+  );
+  app.route("POST", "/api/terminals/:workspace", async (c) => {
+    const { cols, rows } = await c.json();
+    if (of(c.params.workspace).length >= 24) throw new Fail(400, "There are 24 terminals open here. Close one first.");
+    return info(open(c.params.workspace, cols, rows));
+  });
+  app.route("PATCH", "/api/terminals/:workspace/:id", async (c) => {
+    const s = one(c.params.workspace, c.params.id);
+    const { name } = await c.json();
+    s.name =
+      String(name || "")
+        .trim()
+        .slice(0, 40) || s.name;
+    s.named = true;
+    tell(s.workspace);
+    return info(s);
+  });
+  app.route("DELETE", "/api/terminals/:workspace/:id", (c) => {
+    end(one(c.params.workspace, c.params.id));
+    return { ok: true };
+  });
   // Where the shell is now, inside the workspace, and what runs in it: for paths it prints, and before it is closed.
   app.route("GET", "/api/terminals/:workspace/:id", (c) => {
-    const s = one(c.params.workspace, c.params.id), root = spaces.dir(s.workspace); let cwd = "", busy = ""; try { const at = relative(root, readlinkSync(`/proc/${s.tty.pid}/cwd`)); cwd = at.startsWith("..") ? "" : at; } catch {}
-    try { const stat = readFileSync(`/proc/${s.tty.pid}/stat`, "utf8"), f = stat.slice(stat.lastIndexOf(")") + 2).split(" "), front = +f[5]; if (front > 0 && front !== s.tty.pid) busy = readFileSync(`/proc/${front}/comm`, "utf8").trim(); } catch {} return { ...info(s), cwd, busy };
+    const s = one(c.params.workspace, c.params.id);
+    const root = spaces.dir(s.workspace);
+    let cwd = "";
+    let busy = "";
+    try {
+      const at = relative(root, readlinkSync(`/proc/${s.tty.pid}/cwd`));
+      cwd = at.startsWith("..") ? "" : at;
+    } catch {}
+    try {
+      const stat = readFileSync(`/proc/${s.tty.pid}/stat`, "utf8");
+      const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+      const front = +f[5];
+      if (front > 0 && front !== s.tty.pid) busy = readFileSync(`/proc/${front}/comm`, "utf8").trim();
+    } catch {}
+    return { ...info(s), cwd, busy };
   });
   // A path as a terminal prints it, relative to where the shell stands. Answers with the file inside the workspace, if it is one.
-  app.route("GET", "/api/terminals/:workspace/:id/path", (c) => { const s = one(c.params.workspace, c.params.id), root = spaces.dir(s.workspace), p = c.query("p"); let cwd = root; try { cwd = readlinkSync(`/proc/${s.tty.pid}/cwd`); } catch {} for (const base of [cwd, root]) { const full = resolve(base, p.replace(/^~(?=\/)/, userInfo().homedir)); if (full.startsWith(root + "/") && existsSync(full)) return { path: relative(root, full) }; } return { path: null }; });
+  app.route("GET", "/api/terminals/:workspace/:id/path", (c) => {
+    const s = one(c.params.workspace, c.params.id);
+    const root = spaces.dir(s.workspace);
+    const p = c.query("p");
+    let cwd = root;
+    try {
+      cwd = readlinkSync(`/proc/${s.tty.pid}/cwd`);
+    } catch {}
+    for (const base of [cwd, root]) {
+      const full = resolve(base, p.replace(/^~(?=\/)/, userInfo().homedir));
+      if (full.startsWith(root + "/") && existsSync(full)) return { path: relative(root, full) };
+    }
+    return { path: null };
+  });
 
   app.socket("/ws/terminal/:workspace/:id", (ws, c) => {
-    const s = shells.get(c.params.id); if (!s || s.workspace !== c.params.workspace) { ws.send('{"ended":true}'); return ws.close(); } const seat = s.tty.show.watch(ws);
-    ws.on("message", (raw) => { let m: any; try { m = JSON.parse(String(raw)); } catch { return; } if (m.in !== undefined) s.tty.write(String(m.in)); else if (m.drawn) seat.drawn(m.drawn); else if (m.size) s.tty.resize(m.size[0], m.size[1]); });
+    const s = shells.get(c.params.id);
+    if (!s || s.workspace !== c.params.workspace) {
+      ws.send('{"ended":true}');
+      return ws.close();
+    }
+    const seat = s.tty.show.watch(ws);
+    ws.on("message", (raw) => {
+      let m: any;
+      try {
+        m = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (m.in !== undefined) s.tty.write(String(m.in));
+      else if (m.drawn) seat.drawn(m.drawn);
+      else if (m.size) s.tty.resize(m.size[0], m.size[1]);
+    });
     ws.on("close", seat.leave);
   });
-  app.onClose(() => { for (const s of shells.values()) end(s); });
+  app.onClose(() => {
+    for (const s of shells.values()) end(s);
+  });
 }

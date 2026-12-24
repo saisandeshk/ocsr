@@ -16,39 +16,134 @@ export { monaco };
 /** Languages with colors, for the menu that changes a file's language. */
 export const languages = Object.keys(grammars);
 
-const value = (name: string) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v; };
+const value = (name: string) => {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v;
+};
 function theme() {
-  const c = Object.fromEntries(tokenNames.map((n) => [n, value("--s-" + n)])) as Colors, v = value, dark = look.dark;
+  const c = Object.fromEntries(tokenNames.map((n) => [n, value("--s-" + n)])) as Colors;
+  const v = value;
+  const dark = look.dark;
   return syntaxTheme(dark ? "ocsr-dark" : "ocsr-light", dark ? "dark" : "light", c, {
-    "editor.background": v("--bg"), "editorGutter.background": v("--bg"), "editorLineNumber.foreground": v("--ink-4"), "editorLineNumber.activeForeground": v("--ink-2"), "editor.lineHighlightBackground": v("--surface"), "editor.lineHighlightBorder": "#00000000",
-    "editor.selectionBackground": v("--press"), "editor.inactiveSelectionBackground": v("--hover"), "editor.wordHighlightBackground": v("--hover"), "editor.wordHighlightStrongBackground": v("--press"), "editor.findMatchBackground": dark ? "#7a5b1f" : "#ffdf8a", "editor.findMatchHighlightBackground": dark ? "#4a3a1a" : "#fff0c2",
-    "editorIndentGuide.background1": v("--line"), "editorIndentGuide.activeBackground1": v("--line-3"), "editorBracketMatch.background": v("--press"), "editorBracketMatch.border": "#00000000", "editorWhitespace.foreground": v("--line-2"), "editorRuler.foreground": v("--line"),
-    "editorBracketHighlight.foreground1": c.punct, "editorBracketHighlight.foreground2": c.type, "editorBracketHighlight.foreground3": c.meta, "editorBracketHighlight.foreground4": c.number, "editorBracketHighlight.unexpectedBracket.foreground": v("--bad"),
-    "editorInlayHint.foreground": v("--ink-4"), "editorInlayHint.background": "#00000000", "editorError.foreground": v("--bad"), "editorWarning.foreground": v("--warn"), "editorInfo.foreground": v("--info"), "editorHint.foreground": v("--ink-4"),
-    "editorWidget.background": v("--raised"), "editorWidget.border": v("--line-2"), "editorWidget.foreground": v("--ink-2"), "editorHoverWidget.background": v("--raised"), "editorHoverWidget.border": v("--line-2"), "editorSuggestWidget.background": v("--raised"), "editorSuggestWidget.border": v("--line-2"), "editorSuggestWidget.foreground": v("--ink-2"), "editorSuggestWidget.selectedBackground": v("--press"), "editorSuggestWidget.selectedForeground": v("--ink"), "editorSuggestWidget.highlightForeground": v("--ink"), "editorSuggestWidget.focusHighlightForeground": v("--ink"),
-    "list.hoverBackground": v("--hover"), "list.focusBackground": v("--press"), "list.activeSelectionBackground": v("--press"), "list.activeSelectionForeground": v("--ink"), "input.background": v("--bg"), "input.border": v("--line-2"), "input.foreground": v("--ink"), "focusBorder": v("--line-3"), "widget.shadow": dark ? "#000000aa" : "#00000022",
-    "scrollbar.shadow": "#00000000", "scrollbarSlider.background": v("--line-2") + "88", "scrollbarSlider.hoverBackground": v("--line-3") + "aa", "scrollbarSlider.activeBackground": v("--line-3"), "editorOverviewRuler.border": "#00000000", "minimap.background": v("--bg"), "editorStickyScroll.background": v("--bg"), "editorStickyScrollHover.background": v("--surface"), "editorStickyScroll.border": v("--line"), "editorStickyScroll.shadow": "#00000000",
-    "peekViewEditor.background": v("--surface"), "peekViewResult.background": v("--raised"), "peekViewTitle.background": v("--raised"), "peekView.border": v("--line-3"), "peekViewEditorGutter.background": v("--surface"), "diffEditor.insertedTextBackground": dark ? "#34d39922" : "#05966922", "diffEditor.removedTextBackground": dark ? "#f8717122" : "#dc262622", "diffEditor.insertedLineBackground": dark ? "#34d39912" : "#05966912", "diffEditor.removedLineBackground": dark ? "#f8717112" : "#dc262612",
-    "diffEditor.diagonalFill": v("--line"), "diffEditor.border": v("--line"), "diffEditor.unchangedRegionBackground": v("--surface"), "diffEditor.unchangedRegionForeground": v("--ink-4"), "diffEditor.unchangedRegionShadow": "#00000000", "diffEditorOverview.insertedForeground": v("--ok") + "88", "diffEditorOverview.removedForeground": v("--bad") + "88",
-    "menu.background": v("--raised"), "menu.foreground": v("--ink-2"), "menu.selectionBackground": v("--press"), "menu.border": v("--line-2"),
+    "editor.background": v("--bg"),
+    "editorGutter.background": v("--bg"),
+    "editorLineNumber.foreground": v("--ink-4"),
+    "editorLineNumber.activeForeground": v("--ink-2"),
+    "editor.lineHighlightBackground": v("--surface"),
+    "editor.lineHighlightBorder": "#00000000",
+    "editor.selectionBackground": v("--press"),
+    "editor.inactiveSelectionBackground": v("--hover"),
+    "editor.wordHighlightBackground": v("--hover"),
+    "editor.wordHighlightStrongBackground": v("--press"),
+    "editor.findMatchBackground": dark ? "#7a5b1f" : "#ffdf8a",
+    "editor.findMatchHighlightBackground": dark ? "#4a3a1a" : "#fff0c2",
+    "editorIndentGuide.background1": v("--line"),
+    "editorIndentGuide.activeBackground1": v("--line-3"),
+    "editorBracketMatch.background": v("--press"),
+    "editorBracketMatch.border": "#00000000",
+    "editorWhitespace.foreground": v("--line-2"),
+    "editorRuler.foreground": v("--line"),
+    "editorBracketHighlight.foreground1": c.punct,
+    "editorBracketHighlight.foreground2": c.type,
+    "editorBracketHighlight.foreground3": c.meta,
+    "editorBracketHighlight.foreground4": c.number,
+    "editorBracketHighlight.unexpectedBracket.foreground": v("--bad"),
+    "editorInlayHint.foreground": v("--ink-4"),
+    "editorInlayHint.background": "#00000000",
+    "editorError.foreground": v("--bad"),
+    "editorWarning.foreground": v("--warn"),
+    "editorInfo.foreground": v("--info"),
+    "editorHint.foreground": v("--ink-4"),
+    "editorWidget.background": v("--raised"),
+    "editorWidget.border": v("--line-2"),
+    "editorWidget.foreground": v("--ink-2"),
+    "editorHoverWidget.background": v("--raised"),
+    "editorHoverWidget.border": v("--line-2"),
+    "editorSuggestWidget.background": v("--raised"),
+    "editorSuggestWidget.border": v("--line-2"),
+    "editorSuggestWidget.foreground": v("--ink-2"),
+    "editorSuggestWidget.selectedBackground": v("--press"),
+    "editorSuggestWidget.selectedForeground": v("--ink"),
+    "editorSuggestWidget.highlightForeground": v("--ink"),
+    "editorSuggestWidget.focusHighlightForeground": v("--ink"),
+    "list.hoverBackground": v("--hover"),
+    "list.focusBackground": v("--press"),
+    "list.activeSelectionBackground": v("--press"),
+    "list.activeSelectionForeground": v("--ink"),
+    "input.background": v("--bg"),
+    "input.border": v("--line-2"),
+    "input.foreground": v("--ink"),
+    focusBorder: v("--line-3"),
+    "widget.shadow": dark ? "#000000aa" : "#00000022",
+    "scrollbar.shadow": "#00000000",
+    "scrollbarSlider.background": v("--line-2") + "88",
+    "scrollbarSlider.hoverBackground": v("--line-3") + "aa",
+    "scrollbarSlider.activeBackground": v("--line-3"),
+    "editorOverviewRuler.border": "#00000000",
+    "minimap.background": v("--bg"),
+    "editorStickyScroll.background": v("--bg"),
+    "editorStickyScrollHover.background": v("--surface"),
+    "editorStickyScroll.border": v("--line"),
+    "editorStickyScroll.shadow": "#00000000",
+    "peekViewEditor.background": v("--surface"),
+    "peekViewResult.background": v("--raised"),
+    "peekViewTitle.background": v("--raised"),
+    "peekView.border": v("--line-3"),
+    "peekViewEditorGutter.background": v("--surface"),
+    "diffEditor.insertedTextBackground": dark ? "#34d39922" : "#05966922",
+    "diffEditor.removedTextBackground": dark ? "#f8717122" : "#dc262622",
+    "diffEditor.insertedLineBackground": dark ? "#34d39912" : "#05966912",
+    "diffEditor.removedLineBackground": dark ? "#f8717112" : "#dc262612",
+    "diffEditor.diagonalFill": v("--line"),
+    "diffEditor.border": v("--line"),
+    "diffEditor.unchangedRegionBackground": v("--surface"),
+    "diffEditor.unchangedRegionForeground": v("--ink-4"),
+    "diffEditor.unchangedRegionShadow": "#00000000",
+    "diffEditorOverview.insertedForeground": v("--ok") + "88",
+    "diffEditorOverview.removedForeground": v("--bad") + "88",
+    "menu.background": v("--raised"),
+    "menu.foreground": v("--ink-2"),
+    "menu.selectionBackground": v("--press"),
+    "menu.border": v("--line-2"),
   });
 }
 
-let shiki: HighlighterCore | undefined; const ready = new Map<string, Promise<void>>();
-const boot = (async () => { shiki = await createHighlighterCore({ themes: [], langs: [], engine: createJavaScriptRegexEngine({ forgiving: true }) }); })();
+let shiki: HighlighterCore | undefined;
+const ready = new Map<string, Promise<void>>();
+const boot = (async () => {
+  shiki = await createHighlighterCore({
+    themes: [],
+    langs: [],
+    engine: createJavaScriptRegexEngine({ forgiving: true }),
+  });
+})();
 
 // Grammars name colors by their place in the grammar engine's list, Monaco by the place in its own: `seat` translates.
 // Handing Monaco finished tokens, with states it can compare, lets it stop coloring where an edit stops mattering.
 let seat = new Uint16Array(512).fill(1);
-class State { stack: StateStack; constructor(stack: StateStack) { this.stack = stack; } clone() { return this; } equals(o: State) { return this.stack === o.stack || this.stack.equals(o.stack); } }
+class State {
+  stack: StateStack;
+  constructor(stack: StateStack) {
+    this.stack = stack;
+  }
+  clone() {
+    return this;
+  }
+  equals(o: State) {
+    return this.stack === o.stack || this.stack.equals(o.stack);
+  }
+}
 function color(lang: string) {
-  const grammar = shiki!.getLanguage(lang), id = monaco.languages.getEncodedLanguageId(lang), paper = 2 << 24;
+  const grammar = shiki!.getLanguage(lang);
+  const id = monaco.languages.getEncodedLanguageId(lang);
+  const paper = 2 << 24;
   monaco.languages.setTokensProvider(lang, {
     getInitialState: () => new State(INITIAL),
     tokenizeEncoded(line: string, state: any) {
       if (line.length > 20000) return { tokens: new Uint32Array([0, id | (1 << 15) | paper]), endState: state };
       const { tokens, ruleStack } = grammar.tokenizeLine2(line, state.stack, 500);
-      for (let i = 1; i < tokens.length; i += 2) tokens[i] = (tokens[i] & 0x7f00) | id | (seat[(tokens[i] >>> 15) & 0x1ff] << 15) | paper;
+      for (let i = 1; i < tokens.length; i += 2)
+        tokens[i] = (tokens[i] & 0x7f00) | id | (seat[(tokens[i] >>> 15) & 0x1ff] << 15) | paper;
       return { tokens, endState: new State(ruleStack) };
     },
   });
@@ -56,27 +151,119 @@ function color(lang: string) {
 let painted = "";
 /** Call after the theme changed. */
 export async function repaint() {
-  await boot; const t = theme(), now = JSON.stringify(t); if (now === painted) return; await shiki!.loadTheme(t as any); painted = now; const { colorMap } = shiki!.setTheme(t.name);
-  const rules = t.settings.flatMap((r: any) => (r.scope ?? [""]).map((token: string) => ({ token, foreground: r.settings.foreground?.slice(1), fontStyle: r.settings.fontStyle })));
-  monaco.editor.defineTheme(t.name, { base: t.type === "dark" ? "vs-dark" : "vs", inherit: false, rules, colors: t.colors }); monaco.editor.setTheme(t.name);
-  const hex = (c: unknown) => String(c).slice(0, 7).toLowerCase(), at = new Map([...TokenizationRegistry.getColorMap()!].map((c, i) => [hex(c), i] as const)); seat.fill(1); colorMap.forEach((c, i) => { if (c) seat[i] = at.get(hex(c)) ?? 1; });
+  await boot;
+  const t = theme();
+  const now = JSON.stringify(t);
+  if (now === painted) return;
+  await shiki!.loadTheme(t as any);
+  painted = now;
+  const { colorMap } = shiki!.setTheme(t.name);
+  const rules = t.settings.flatMap((r: any) =>
+    (r.scope ?? [""]).map((token: string) => ({
+      token,
+      foreground: r.settings.foreground?.slice(1),
+      fontStyle: r.settings.fontStyle,
+    })),
+  );
+  monaco.editor.defineTheme(t.name, {
+    base: t.type === "dark" ? "vs-dark" : "vs",
+    inherit: false,
+    rules,
+    colors: t.colors,
+  });
+  monaco.editor.setTheme(t.name);
+  const hex = (c: unknown) => String(c).slice(0, 7).toLowerCase();
+  const at = new Map([...TokenizationRegistry.getColorMap()!].map((c, i) => [hex(c), i] as const));
+  seat.fill(1);
+  colorMap.forEach((c, i) => {
+    if (c) seat[i] = at.get(hex(c)) ?? 1;
+  });
 }
 /** Makes a language's colors ready. Safe to call often. */
 export function ensureLang(lang: string) {
   if (!grammars[lang]) return Promise.resolve();
-  if (!ready.has(lang)) ready.set(lang, (async () => { await repaint(); if (!monaco.languages.getLanguages().some((l) => l.id === lang)) monaco.languages.register({ id: lang }); await shiki!.loadLanguage(await grammars[lang]()); configure(lang); color(lang); })());
+  if (!ready.has(lang))
+    ready.set(
+      lang,
+      (async () => {
+        await repaint();
+        if (!monaco.languages.getLanguages().some((l) => l.id === lang)) monaco.languages.register({ id: lang });
+        await shiki!.loadLanguage(await grammars[lang]());
+        configure(lang);
+        color(lang);
+      })(),
+    );
   return ready.get(lang)!;
 }
 
 // Comments, brackets and indentation, which grammars do not describe.
 function configure(lang: string) {
-  const hash = ["python", "bash", "yaml", "toml", "make", "docker"].includes(lang), sql = lang === "sql", asm = lang === "asm";
+  const hash = ["python", "bash", "yaml", "toml", "make", "docker"].includes(lang);
+  const sql = lang === "sql";
+  const asm = lang === "asm";
   monaco.languages.setLanguageConfiguration(lang, {
-    comments: hash || asm ? { lineComment: "#" } : sql ? { lineComment: "--", blockComment: ["/*", "*/"] } : ["html", "xml", "markdown"].includes(lang) ? { blockComment: ["<!--", "-->"] } : lang === "css" ? { blockComment: ["/*", "*/"] } : { lineComment: "//", blockComment: ["/*", "*/"] },
-    brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"', notIn: ["string", "comment"] }, ...(["rust", "markdown"].includes(lang) ? [] : [{ open: "'", close: "'", notIn: ["string", "comment"] }]), ...(["javascript", "typescript", "jsx", "tsx", "markdown", "bash", "go"].includes(lang) ? [{ open: "`", close: "`", notIn: ["string", "comment"] }] : [])],
-    surroundingPairs: [["{", "}"], ["[", "]"], ["(", ")"], ['"', '"'], ["'", "'"], ["`", "`"], ["*", "*"]].map(([open, close]) => ({ open, close })),
-    indentationRules: lang === "python" ? undefined : { increaseIndentPattern: /^.*(\{[^}"']*|\([^)"']*|\[[^\]"']*)$/, decreaseIndentPattern: /^\s*[}\])].*$/ },
-    onEnterRules: lang === "python" ? [{ beforeText: /^\s*(?:def|class|for|if|elif|else|while|try|with|finally|except|async|match|case)\b.*:\s*(#.*)?$/, action: { indentAction: monaco.languages.IndentAction.Indent } }, { beforeText: /^\s*(?:return|pass|break|continue|raise)\b.*$/, action: { indentAction: monaco.languages.IndentAction.Outdent } }] : [{ beforeText: /^\s*\/\*\*(?!\/)([^*]|\*(?!\/))*$/, afterText: /^\s*\*\/$/, action: { indentAction: monaco.languages.IndentAction.IndentOutdent, appendText: " * " } }, { beforeText: /^(\t|[ ])*[ ]\*([ ]([^*]|\*(?!\/))*)?$/, action: { indentAction: monaco.languages.IndentAction.None, appendText: "* " } }],
+    comments:
+      hash || asm
+        ? { lineComment: "#" }
+        : sql
+          ? { lineComment: "--", blockComment: ["/*", "*/"] }
+          : ["html", "xml", "markdown"].includes(lang)
+            ? { blockComment: ["<!--", "-->"] }
+            : lang === "css"
+              ? { blockComment: ["/*", "*/"] }
+              : { lineComment: "//", blockComment: ["/*", "*/"] },
+    brackets: [
+      ["{", "}"],
+      ["[", "]"],
+      ["(", ")"],
+    ],
+    autoClosingPairs: [
+      { open: "{", close: "}" },
+      { open: "[", close: "]" },
+      { open: "(", close: ")" },
+      { open: '"', close: '"', notIn: ["string", "comment"] },
+      ...(["rust", "markdown"].includes(lang) ? [] : [{ open: "'", close: "'", notIn: ["string", "comment"] }]),
+      ...(["javascript", "typescript", "jsx", "tsx", "markdown", "bash", "go"].includes(lang)
+        ? [{ open: "`", close: "`", notIn: ["string", "comment"] }]
+        : []),
+    ],
+    surroundingPairs: [
+      ["{", "}"],
+      ["[", "]"],
+      ["(", ")"],
+      ['"', '"'],
+      ["'", "'"],
+      ["`", "`"],
+      ["*", "*"],
+    ].map(([open, close]) => ({ open, close })),
+    indentationRules:
+      lang === "python"
+        ? undefined
+        : { increaseIndentPattern: /^.*(\{[^}"']*|\([^)"']*|\[[^\]"']*)$/, decreaseIndentPattern: /^\s*[}\])].*$/ },
+    onEnterRules:
+      lang === "python"
+        ? [
+            {
+              beforeText:
+                /^\s*(?:def|class|for|if|elif|else|while|try|with|finally|except|async|match|case)\b.*:\s*(#.*)?$/,
+              action: { indentAction: monaco.languages.IndentAction.Indent },
+            },
+            {
+              beforeText: /^\s*(?:return|pass|break|continue|raise)\b.*$/,
+              action: { indentAction: monaco.languages.IndentAction.Outdent },
+            },
+          ]
+        : [
+            {
+              beforeText: /^\s*\/\*\*(?!\/)([^*]|\*(?!\/))*$/,
+              afterText: /^\s*\*\/$/,
+              action: { indentAction: monaco.languages.IndentAction.IndentOutdent, appendText: " * " },
+            },
+            {
+              beforeText: /^(\t|[ ])*[ ]\*([ ]([^*]|\*(?!\/))*)?$/,
+              action: { indentAction: monaco.languages.IndentAction.None, appendText: "* " },
+            },
+          ],
     folding: lang === "python" ? { offSide: true } : undefined,
   });
 }
