@@ -7,5 +7,6 @@ import history from "./modules/history.ts";
 import files from "./modules/files.ts";
 import git from "./modules/git.ts";
 import find from "./modules/find.ts";
+import snippets from "./modules/snippets.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, history, files, git, find };
+export const modules: Record<string, Module> = { prefs, workspaces, history, files, git, find, snippets };

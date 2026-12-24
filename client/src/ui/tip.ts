@@ -8,8 +8,9 @@ const show = (at: HTMLElement, text: string, keys: string) => {
 };
 const hide = () => { clearTimeout(timer); if (el?.matches(":popover-open")) { el.hidePopover(); warm = Date.now(); } };
 const mac = /Mac/.test(navigator.platform);
+const signs: Record<string, string> = { Mod: mac ? "⌘" : "Ctrl", ...(mac ? { Alt: "⌥", Shift: "⇧" } : {}), Enter: "↵", Backquote: "`", ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Backspace: "⌫", PageUp: "PgUp", PageDown: "PgDn", Escape: "Esc", Delete: "Del" };
 /** "Mod+Shift+K" → "Ctrl Shift K", or the signs a Mac uses. */
-export const pretty = (keys: string) => keys.split("+").map((k) => (k === "Mod" ? (mac ? "⌘" : "Ctrl") : k === "Alt" && mac ? "⌥" : k === "Shift" && mac ? "⇧" : k === "Enter" ? "↵" : k === "Backquote" ? "`" : k === "ArrowLeft" ? "←" : k === "ArrowRight" ? "→" : k)).join(mac ? "" : " ");
+export const pretty = (keys: string) => keys.split("+").map((k) => signs[k] ?? k).join(mac ? "" : " ");
 /** Attach with {@attach tip("Text", "Mod+K")}. Nothing is shown when both are empty. */
 export const tip = (what: string | [string, string], more = "") => (node: HTMLElement) => {
   const [text, keys] = Array.isArray(what) ? what : [what, more]; if (!text && !keys) return;
