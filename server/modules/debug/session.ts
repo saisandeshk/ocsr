@@ -20,7 +20,7 @@ export class Session {
   state: DebugState = { phase: "idle" };
   private tell: (m: Tell) => void; private workspace: string; private dir: string; private tools: Tools; private busy: () => boolean;
   private engine?: Engine; private screen?: Screen; private built?: Built; private mark = ""; private run = 0; private stopping = false; private size?: [number, number]; private request?: RunRequest; private points: Point[] = []; private poll?: NodeJS.Timeout;
-  private shot?: Shot; private n = 0; private reason?: Why; private last?: number; private once?: Point; private libraries = false; private stepping?: Go;
+  private shot?: Shot; private n = 0; private reason?: Why; private last?: number; private once?: Point; private libraries = false; private stepping?: Go; private leaving?: string;
   private want = { views: {} as Look["views"], watches: [] as string[], globals: false, registers: false, code: false };
   /** The text of every value at the stop it was last seen, by frame: that is what "changed" compares with. */
   private seen = new Map<string, { text: string; n: number; was?: string }>();
@@ -83,10 +83,10 @@ export class Session {
     // Once it has been quiet for a moment, find out why: it may be waiting for its reader.
     this.poll = setInterval(() => { const pid = this.engine?.pid(), now = pid && this.state.phase === "running" ? waiting(pid, this.screen!.path) : undefined; same = now === was ? same + 1 : 0; was = now; const say = now === "input" ? (same >= 1 ? now : undefined) : now === "threads" && same > 8 ? now : undefined; if (say !== this.state.waiting) this.set({ phase: "running", waiting: say }); }, 150);
   }
-  private async go(f: () => Promise<unknown>, how: Go) { this.last = this.shot?.thread; this.stepping = how; this.running(); try { await f(); } catch (e) { if (this.state.phase === "running") { clearInterval(this.poll); this.set({ phase: "stopped" }); this.tell({ say: "shot", shot: this.shot! }); } throw e; } }
+  private async go(f: () => Promise<unknown>, how: Go) { const rows = this.shot?.frames; this.last = this.shot?.thread; this.stepping = how; this.leaving = (rows?.find((x) => x.mine) ?? rows?.[0])?.name; this.running(); try { await f(); } catch (e) { if (this.state.phase === "running") { clearInterval(this.poll); this.set({ phase: "stopped" }); this.tell({ say: "shot", shot: this.shot! }); } throw e; } }
 
   private async stopped(w: Why) {
-    clearInterval(this.poll); this.screen?.flush(); this.reason = w; this.n++; const run = this.run, e = this.engine!, panic = this.points.find((p) => p.kind === "exception" && p.name === "panic"), how = this.stepping; this.stepping = undefined; if (w.kind === "step") w.out = how === "out";
+    clearInterval(this.poll); this.screen?.flush(); this.reason = w; this.n++; const run = this.run, e = this.engine!, panic = this.points.find((p) => p.kind === "exception" && p.name === "panic"), how = this.stepping; this.stepping = undefined; if (w.kind === "step" && how === "out") w.out = this.leaving;
     if (this.once) { this.once = undefined; if (w.kind === "point" && w.points?.every((p) => p === "once")) this.reason = { ...w, kind: "step" }; void this.sync().catch(() => {}); }
     if (panic && w.points?.includes(panic.id)) w.message = [...(this.screen?.kept ?? "").matchAll(/panicked at [^\r\n]*:\r?\n([^\r\n]+)/g)].at(-1)?.[1]; // Rust has just printed why
     const seen = await e.look({ ...this.want, thread: w.thread, depth: 40 }); if (run !== this.run || this.engine !== e) return;
@@ -104,13 +104,13 @@ export class Session {
     compare(rest.locals, key + "|"); compare(rest.watches, ""); if (Array.isArray(rest.globals)) compare(rest.globals, ""); if (rest.registers) compare(rest.registers, rest.frame ? key : "");
     const own = (p?: string) => (p?.startsWith(this.dir + "/") ? relative(this.dir, p) : undefined);
     const frames = rest.frames.map((f) => { const path = own(f.path); return { ...f, mine: f.mine && !!path, path, file: path ? undefined : f.path }; }), threads = rest.threads.map((t) => ({ ...t, path: own(t.path) }));
-    this.shot = { ...rest, n, frames, threads, ...(rest.code ? { code: { ...rest.code, path: own(rest.code.path ?? undefined) } } : {}), ...why(this.reason ?? { kind: "pause" }, seen, this.points, this.last) };
+    this.shot = { ...rest, n, frames, threads, ...(rest.code ? { code: { ...rest.code, path: own(rest.code.path ?? undefined) } } : {}), ...why(this.reason ?? { kind: "pause" }, seen, this.points, this.last, this.screen?.kept) };
     this.tell({ say: "state", state: this.state }); this.tell({ say: "shot", shot: this.shot }); if (points) this.tell({ say: "points", list: points });
   }
   private async sync() { if (!this.engine || !["running", "stopped"].includes(this.state.phase)) return []; const list = await this.engine.points(this.once ? [...this.points, this.once] : this.points, this.state.phase === "stopped" ? this.spot() : {}); this.tell({ say: "points", list: list.filter((p) => p.id !== "once") }); return list; }
   private note(text: string, kind: "note" | "bad") { this.tell({ say: "log", text, kind }); }
 
-  private ended(e: { code: number | null; signal?: string | null }) { const stopped = this.stopping; this.finish(); this.set({ phase: "ended", ...ending(e, stopped) }); }
+  private ended(e: { code: number | null; signal?: string | null }) { const stopped = this.stopping; this.finish(); this.set({ phase: "ended", ...ending(e, stopped, this.screen?.kept) }); }
   private stop() { if (this.state.phase === "idle" || this.state.phase === "ended") return; this.stopping = true; const building = !this.engine; this.close(); if (building) this.run++; this.set({ phase: "ended", title: "Stopped" }); }
   private finish() { clearInterval(this.poll); const e = this.engine, m = this.mark; this.engine = undefined; this.screen?.flush(); e?.end(); if (m) { sweep(m); setTimeout(() => sweep(m), 300).unref(); } const s = this.screen; setTimeout(() => s?.close(), 50); }
   /** Ends everything that belongs to the program: the debugger, the program, its children. */
