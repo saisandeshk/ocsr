@@ -1,0 +1,70 @@
+<script lang="ts">
+  // Where there is nothing yet, or something did not come: what goes here, in a sentence, and the first step.
+  import type { Snippet } from "svelte";
+  let {
+    title,
+    children,
+    action,
+    page = false,
+    alert = false,
+  }: {
+    title?: string;
+    children?: Snippet;
+    action?: Snippet;
+    /** The whole screen is empty, not a part of it. */ page?: boolean;
+    /** Something went wrong: it is read out. */ alert?: boolean;
+  } = $props();
+</script>
+
+<div class={["blank", { page }]} role={alert ? "alert" : undefined}>
+  {#if title}<h2>{title}</h2>{/if}
+  {#if children}<p>{@render children()}</p>{/if}
+  {#if action}<div class="act">{@render action()}</div>{/if}
+</div>
+
+<style>
+  /* A little above the middle, where the eye takes it for the middle. */
+  .blank {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 0;
+    padding: 20px 24px 7%;
+    text-align: center;
+  }
+  h2 {
+    font: 600 14px/1.45 var(--sans);
+  }
+  p {
+    max-width: 400px;
+    color: var(--ink-3);
+    font: var(--t-ui);
+    text-wrap: balance;
+  }
+  h2 + p {
+    margin-top: 4px;
+  }
+  .act {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .page h2 {
+    font: 650 28px/1.2 var(--sans);
+    letter-spacing: -0.026em;
+  }
+  .page p {
+    max-width: 440px;
+    font: var(--t-read);
+  }
+  .page h2 + p {
+    margin-top: 8px;
+  }
+  .page .act {
+    margin-top: 22px;
+  }
+</style>

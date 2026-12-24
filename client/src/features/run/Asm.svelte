@@ -11,6 +11,7 @@
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
+  import Choice from "../../ui/Choice.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
   import { runner } from "./run.svelte";
@@ -322,15 +323,13 @@
 
 <div class="asm">
   <div class="tools">
-    <div class="seg" role="group" aria-label="Optimization">
-      {#each levels as [v, about]}<button
-          aria-pressed={level === v}
-          {@attach tip(about)}
-          onclick={() => set({ opt: v })}
-        >
-          {v.slice(1)}
-        </button>{/each}
-    </div>
+    <Choice
+      size="s"
+      label="Optimization"
+      value={level}
+      options={levels.map(([v, about]) => ({ value: v, label: v.slice(1), about }))}
+      onpick={(opt) => set({ opt })}
+    />
     <span class={["num cut", { busy }]}>
       {busy && !got ? "Compiling" : got ? `${count.toLocaleString("en")} instructions` : ""}
     </span>
@@ -464,25 +463,6 @@
   }
   .busy {
     opacity: 0.5;
-  }
-  .seg {
-    display: flex;
-    gap: 1px;
-  }
-  .seg button {
-    height: 23px;
-    padding: 0 7px;
-    border-radius: 5px;
-    font: 500 11.5px/1 var(--mono);
-    color: var(--ink-3);
-  }
-  .seg button:hover {
-    color: var(--ink);
-    background: var(--hover);
-  }
-  .seg [aria-pressed="true"] {
-    background: var(--press);
-    color: var(--ink);
   }
   .bad {
     display: flex;
@@ -706,9 +686,6 @@
     }
     .tools > :global(:last-child) {
       margin-left: auto;
-    }
-    .seg button {
-      padding: 0 5px;
     }
   }
 </style>
