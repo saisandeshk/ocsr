@@ -69,7 +69,7 @@
     blank
       ? ide
           .files()
-          .filter((f) => !f.name.startsWith("."))
+          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md") // the notes have a place of their own
           .sort((a, b) => b.at - a.at)
           .slice(0, 4)
       : [],

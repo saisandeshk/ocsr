@@ -201,7 +201,10 @@ export default function (app: App) {
     const late = !end || Date.now() - end.at > (end.state === "updated" ? 24 * 3_600_000 : 10 * 60_000);
     const changes =
       !late && end.state === "updated"
-        ? (await git("log", "--format=%s", end.text.replace(" ", ".."))).split("\n").filter(Boolean).slice(0, 40)
+        ? (await git("log", "--no-merges", "--format=%s", end.text.replace(" ", "..")))
+            .split("\n")
+            .filter(Boolean)
+            .slice(0, 40)
         : [];
     return {
       name,
@@ -301,7 +304,7 @@ export default function (app: App) {
     const ok = await new Promise<boolean>((done) =>
       execFile("git", ["-C", root, "fetch", "--quiet"], { env, timeout: 30_000 }, (e) => done(!e)),
     );
-    const changes = (await git("log", "--format=%s", "HEAD..@{upstream}")).split("\n").filter(Boolean);
+    const changes = (await git("log", "--no-merges", "--format=%s", "HEAD..@{upstream}")).split("\n").filter(Boolean);
     return {
       behind: changes.length,
       changes: changes.slice(0, 40),
