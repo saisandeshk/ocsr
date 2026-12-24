@@ -81,13 +81,16 @@ const libraries: [RegExp, string[]][] = [
   [/^openssl\//, ["-lssl", "-lcrypto"]],
   [/^curl\//, ["-lcurl"]],
 ];
+/** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
-  c: { std: "c17", opt: "-O0" },
-  cpp: { std: "c++23", opt: "-O0" },
+  c: { std: "gnu17", opt: "-O0" },
+  cpp: { std: "gnu++23", opt: "-O0" },
   rust: { std: "2024", opt: "-O0" },
   zig: { opt: "-O0" },
   asm: { opt: "-O0" },
 };
+/** What the lessons were recorded with. */
+const plain: Record<string, string> = { c: "c17", cpp: "c++23" };
 export const sanitizers = {
   address: ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"],
   thread: ["-fsanitize=thread", "-fno-omit-frame-pointer"],
@@ -169,7 +172,11 @@ export class Builder {
     const lang = langOf(path);
     const out = join(cache, "build", id);
     mkdirSync(out, { recursive: true });
-    const o = { ...defaults[lang], ...Object.fromEntries(Object.entries(request.options || {}).filter(([, v]) => v)) };
+    const o: RunOptions = {
+      ...defaults[lang],
+      ...(request.options?.lesson && plain[lang] ? { std: plain[lang] } : {}),
+      ...Object.fromEntries(Object.entries(request.options || {}).filter(([, v]) => v)),
+    };
     const j: Job = {
       dir,
       id,
@@ -307,7 +314,7 @@ export class Builder {
     const cc = await this.find(cpp ? "g++" : "gcc", cpp ? "cpp" : "c");
     const name = basename(j.entry);
     const args = [
-      `-std=${j.o.std || defaults[cpp ? "cpp" : "c"].std}`,
+      `-std=${j.o.std}`,
       j.o.opt || "-O0",
       "-g",
       "-Wall",

@@ -156,6 +156,19 @@ test("a mistake is found where it is, and a crash says why", async () => {
   assert.match(asan.crash!.what, /Heap buffer overflow/);
   assert.equal(asan.crash!.line, 5);
 });
+test("a program of several files uses all of the C library, as with make; the plain standard is there when chosen", async () => {
+  await write("shop/lib/item.h", "#pragma once\nchar *twin(const char *name);\n");
+  await write(
+    "shop/lib/item.c",
+    '#include "item.h"\n#include <string.h>\nchar *twin(const char *s) { return strdup(s); }\n',
+  );
+  const main = '#include <stdio.h>\n#include "lib/item.h"\nint main(void) { puts(twin("pear")); }\n';
+  const s = await run("shop/main.c", main);
+  assert.equal(s.ok, true, s.text);
+  assert.match(s.text, /^pear/);
+  assert.deepEqual(s.files, ["shop/main.c", "shop/lib/item.c"]);
+  assert.equal((await run("shop/main.c", undefined, { options: { std: "c17" } })).ok, false);
+});
 test("input: typed when asked, or from a box; arguments and exit codes", async () => {
   await write(
     "ask.c",
