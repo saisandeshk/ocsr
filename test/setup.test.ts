@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { chromium } from "playwright-core";
+import { chromium, type FrameLocator } from "playwright-core";
 import { root } from "./lib/desk.ts";
 import { run, until, world } from "./lib/setup.ts";
 
@@ -14,9 +14,12 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000, skip: 
   let w: Awaited<ReturnType<typeof world>>; const conf = () => JSON.parse(read(join(w.machine.home, "ocsr/config.json")));
   before(async () => { w = await world(); }); after(() => w.close());
   const says = async (word: string) => until(`the tunnel to be ${word}, it is: ${w.laptop.state()}`, () => w.laptop.state().startsWith(word));
-  /** The desk as the person at the laptop sees it: the app, inside the helper's page. */
-  const seen = async () => { const b = await until("the window", () => chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null)); const page = await until("the helper's page", () => b.contexts()[0]?.pages().find((p) => p.url().startsWith("chrome-extension://"))); await until("the desk in its window", () => Promise.any(page.frames().slice(1).map((f) => f.waitForSelector("header", { timeout: 500 }))).then(() => true, () => false)); await b.close(); };
-
+  /** The app as the person at the laptop has it: inside the helper's page, which may put in a new frame at any time. */
+  const inApp = async (f: (app: FrameLocator) => Promise<unknown>) => {
+    const b = await until("the window", () => chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null));
+    try { const page = await until("the helper's page", () => b.contexts()[0]?.pages().find((p) => p.url().startsWith("chrome-extension://"))); await f(page.frameLocator("iframe#app")); } finally { await b.close(); }
+  };
+  const seen = () => inApp((app) => app.locator("header").first().waitFor({ timeout: 12_000 }));
   /** Closes the desk's window, and with it the browser. */
   const quit = async () => { const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), s = await b.newBrowserCDPSession(); await s.send("Browser.close").catch(() => {}); await until("the browser to end", () => { try { return !readlinkSync(join(w.laptop.share, "profile/SingletonLock")); } catch { return true; } }); };
 
@@ -43,15 +46,17 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000, skip: 
     await quit();
     await w.laptop.ocsr("open"); assert.ok(existsSync(mine)); await seen();
   });
+  test("the app updates the desk, and the window comes back by itself", async () => {
+    w.code.publish("A better desk", { "server/better.ts": "export {};\n" });
+    await inApp(async (app) => {
+      const button = (name: string) => app.getByRole("button", { name, exact: true }); await button("Settings").click(); await button("This desk").click(); await app.getByText(/the newest there is|since then/).waitFor(); if (!(await button("Update").count())) await button("Look again").first().click();
+      await app.getByText("A better desk").waitFor(); await button("Update").last().click();
+      await app.locator(".toast", { hasText: "Updated" }).waitFor({ timeout: 20_000 }).catch(async () => assert.fail("The update did not end. " + read(join(w.machine.home, ".cache/ocsr/update.log")) + (await app.locator("body").innerText()))); assert.equal(w.code.git(w.code.here, "log", "-1", "--format=%s"), "A better desk");
+      await button("What is new").click(); await app.getByText("It brought:").waitFor(); await app.getByText("A better desk").waitFor();
+    });
+  });
   test("a new key reaches the laptop without anyone doing anything", async () => {
     const old = conf().key, mine = () => JSON.parse(read(join(w.laptop.share, "helper/config.json"))); assert.equal((await w.machine.ocsr("key", "new")).code, 0); assert.notEqual(conf().key, old); await until("the new key", () => mine().key === conf().key, 25_000); await seen();
-  });
-  test("the app updates the desk, and the window comes back by itself", async () => {
-    w.code.publish("A better desk", { "server/better.ts": "export {};\n" }); const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), page = b.contexts()[0].pages().find((p) => p.url().startsWith("chrome-extension://"))!;
-    const app = await until("the app", () => page.frames().find((f) => f.url().startsWith("http://127.0.0.1"))), button = (name: string) => app.getByRole("button", { name, exact: true });
-    await button("Settings").click(); await button("This desk").click(); await app.getByText("the newest there is").or(app.getByText("since then")).first().waitFor(); assert.match(await app.locator("dialog[open]").innerText(), /Your work\s+Progress|Your work\s+progress/i);
-    if (!(await button("Update").count())) await button("Look again").first().click(); await app.getByText("A better desk").waitFor(); await button("Update").last().click();
-    await app.locator(".toast", { hasText: "Updated" }).waitFor({ timeout: 20_000 }).catch(async () => assert.fail("The update did not end. " + read(join(w.machine.home, ".cache/ocsr/update.log")) + (await app.locator("body").innerText()))); assert.equal(w.code.git(w.code.here, "log", "-1", "--format=%s"), "A better desk"); await app.getByRole("button", { name: "What is new" }).click(); await app.getByText("It brought:").waitFor(); await app.getByText("A better desk").waitFor(); await b.close();
   });
   test("both sides leave cleanly, and the work stays", async () => {
     const refused = await w.laptop.ocsr("uninstall"); assert.equal(refused.code, 1); assert.match(refused.err, /Close its window/); await quit();

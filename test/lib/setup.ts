@@ -8,7 +8,7 @@ import { findBrowser, root } from "./desk.ts";
 
 export const free = () => new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); });
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { const end = Date.now() + ms, late = () => Math.max(0, end - Date.now()) + 1000; for (; ; await wait(100)) { const v = await Promise.race([ask(), wait(late()).then(() => undefined)]); if (v) return v; if (Date.now() > end) throw new Error(`Waited in vain: ${what}`); } }
+export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { const end = Date.now() + ms, late = new Promise<undefined>((r) => setTimeout(r, ms).unref()); for (; ; await wait(100)) { const v = await Promise.race([ask(), late]); if (v) return v; if (Date.now() >= end) throw new Error(`Waited in vain: ${what}`); } }
 const at = (tool: string) => { try { return execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH + ":/usr/sbin" } }).trim(); } catch { return ""; } };
 
 /** Ends every process whose command line contains all of these. */
