@@ -9,6 +9,8 @@ export type Comparison = {
   left: { label: string; text: string };
   right?: { label: string; text: string };
   line?: number;
+  /** The file waits for the owner to choose between the two. */
+  settle?: boolean;
 };
 export const compareWith = (id: string, title: string, props: Comparison) =>
   ide.openView(id, { title, load: () => import("./views/Compare.svelte"), props });
@@ -17,6 +19,7 @@ export const compareDisk = (d: Doc) =>
     path: d.path,
     left: { label: "On disk", text: d.clash!.text },
     line: 1,
+    settle: true,
   });
 export async function compareHead(path: string, line?: number) {
   const text = await git.committed(path);
