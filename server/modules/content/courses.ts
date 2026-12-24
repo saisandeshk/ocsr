@@ -1,0 +1,95 @@
+// The shape of the courses, read from their files: parts, lessons, appendices, and where every heading ends up.
+// The rules are those of the course repository's own tools (AGENTS.md, tools/fpa), so an anchor means the same here.
+import { posix } from "node:path";
+import type { Tree } from "./sources.ts";
+
+export type Lesson = { ref: string; no: string; title: string; start: number; end: number };
+export type Page = { ref: string; file: string; title: string; no?: string; letter?: string };
+export type CoursePart = Page & { number: number; lessons: Lesson[] };
+export type Course = {
+  id: string; title: string; hidden: boolean; parts: CoursePart[]; pages: Page[];
+  /** file → heading slug → [ref of the document it is in, id there]. */
+  anchors: Record<string, Record<string, [string, string?]>>;
+};
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/, HEADING = /^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
+/** The generated italic line under a heading, and the generated line of links that ends a lesson. */
+export const META = /^\*(?:Lesson|Chapter|Milestone|Capstone|Appendix|Part|Unit|Glossary|Reference)\b[^*]*\*\s*$/, NAV = /^\s*<sub>.*<\/sub>\s*$/;
+
+/** GitHub's rule for heading anchors, as VS Code and the course tools apply it. */
+export const slug = (text: string) => text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "").replaceAll("`", "").trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replaceAll(" ", "-");
+export class Slugger {
+  private seen = new Map<string, number>();
+  slug(text: string) {
+    const base = slug(text); let out = base;
+    while (this.seen.has(out)) { const n = this.seen.get(base)! + 1; this.seen.set(base, n); out = `${base}-${n}`; }
+    this.seen.set(out, 0); return out;
+  }
+}
+
+export type Heading = { line: number; level: number; text: string };
+export function headings(lines: string[]): Heading[] {
+  const out: Heading[] = []; let fence = "";
+  lines.forEach((line, i) => {
+    const f = FENCE.exec(line)?.[1];
+    if (fence) { if (f && f[0] === fence[0] && f.length >= fence.length && line.trim() === f[0].repeat(line.trim().length)) fence = ""; }
+    else if (f) fence = f;
+    else if (line[0] === "#") { const m = HEADING.exec(line); if (m) out.push({ line: i, level: m[1].length, text: m[2].trim() }); }
+  });
+  return out;
+}
+
+export function readCourse(tree: Tree, id: string, hidden: boolean): Course {
+  const base = `courses/${id}/`, files = tree.list(base).map((f) => f.slice(base.length)).filter((f) => !f.includes("/") && f.endsWith(".md"));
+  const texts = tree.many(files.map((f) => base + f)), lines = (f: string) => texts.get(base + f)!.split("\n");
+  const course: Course = { id, title: id, hidden, parts: [], pages: [], anchors: {} };
+  for (const f of files.filter((f) => /^(?:part|module)-\d+-[a-z0-9-]+\.md$/.test(f)).sort((a, b) => parseInt(a.split("-")[1]) - parseInt(b.split("-")[1]))) {
+    const text = lines(f), heads = headings(text), h1 = heads.find((h) => h.level === 1), m = /^(?:Part|Module) (\d+): (.+)$/.exec(h1?.text || "");
+    const number = Number(m?.[1] ?? f.split("-")[1]), two = heads.filter((h) => h.level === 2), contents = two.findIndex((h) => h.text === "Contents"), starts = two.slice(contents + 1);
+    const part: CoursePart = { ref: `${id}/part-${String(number).padStart(2, "0")}`, file: f, number, no: `Part ${number}`, title: m?.[2] ?? h1?.text ?? f, lessons: [] };
+    const all = new Slugger(), at: Course["anchors"][string] = (course.anchors[f] = {}); let here: Lesson | null = null, local = new Slugger();
+    for (const h of heads) {
+      const s = all.slug(h.text), k = starts.indexOf(h);
+      if (h.level === 1) { local.slug(h.text); at[s] = [part.ref]; }
+      else if (k >= 0) { here = { ref: `${id}/${s}`, no: `${number}.${k + 1}`, title: h.text, start: h.line, end: starts[k + 1]?.line ?? text.length }; part.lessons.push(here); local = new Slugger(); at[s] = [here.ref]; }
+      else if (!here && h.text === "Contents") at[s] = [part.ref, "lessons"];
+      else at[s] = [here ? here.ref : part.ref, local.slug(h.text)];
+    }
+    course.parts.push(part);
+  }
+  // Two lessons of a course may share a title. The last keeps the plain ref, as on the course website; the others add their number.
+  const last = new Map(course.parts.flatMap((p) => p.lessons.map((l) => [l.ref, l.no])));
+  for (const p of course.parts) for (const l of p.lessons) if (last.get(l.ref) !== l.no) { const old = l.ref; l.ref += `~${l.no}`; for (const a of Object.values(course.anchors[p.file])) if (a[0] === old) a[0] = l.ref; }
+  for (const f of files.filter((f) => f === "README.md" || /^appendix-[a-z0-9-]+\.md$/.test(f))) {
+    const about = f === "README.md", heads = headings(lines(f)), h1 = heads.find((h) => h.level === 1)?.text ?? f, m = /^Appendix ([A-Z]): (.+)$/.exec(h1), all = new Slugger();
+    if (about) course.title = h1;
+    const page: Page = { ref: `${id}/${about ? "about" : f.slice(0, -3)}`, file: f, title: about ? "About this course" : m?.[2] ?? h1, letter: m?.[1] };
+    course.pages.push(page); course.anchors[f] = {};
+    for (const h of heads) { const s = all.slug(h.text); course.anchors[f][s] = h.level === 1 || (about && h.text === "Course Contents") ? [page.ref] : [page.ref, s]; }
+  }
+  course.pages.sort((a, b) => (a.letter ?? "~").localeCompare(b.letter ?? "~") || a.file.localeCompare(b.file));
+  return course;
+}
+
+export type Target = { kind: "doc"; ref: string; id?: string } | { kind: "file"; path: string } | { kind: "figure"; path: string } | { kind: "web"; url: string } | { kind: "dead"; why: string };
+/** Where a link written in a course file leads. */
+export function resolve(courses: Map<string, Course>, tree: Tree, from: { course: string; file: string }, href: string): Target {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
+  const [path, frag] = [href.split("#")[0], href.includes("#") ? decodeURIComponent(href.slice(href.indexOf("#") + 1)) : ""];
+  const full = path ? posix.normalize(posix.join(`courses/${from.course}`, posix.dirname(from.file), decodeURIComponent(path))) : `courses/${from.course}/${from.file}`;
+  const [top, id, ...more] = full.split("/"), file = more.join("/"), course = courses.get(id);
+  if (top !== "courses" || !course) return { kind: "dead", why: "This page does not exist." };
+  if (course.hidden && id !== from.course) return { kind: "dead", why: `${course.title} is not on this desk yet.` };
+  if (!file) return { kind: "doc", ref: `${id}/about` };
+  if (file === "code" || file.startsWith("code/")) {
+    // An AI fixture's project is its request's workspace with final/ laid over it, so what final/ names may be there.
+    const alt = /^code\/fixtures\/ai\/([^/]+)\/final\/(.+)$/.exec(file), rest = [file, ...(alt ? [`code/fixtures/ai/requests/${alt[1]}/workspace/${alt[2]}`] : [])].map((f) => f.replace(/\/$/, "")).find((f) => tree.has(`courses/${id}/${f}`));
+    return rest !== undefined ? { kind: "file", path: `${id}/${rest.slice(5)}`.replace(/\/$/, "") } : { kind: "dead", why: "This file does not exist." };
+  }
+  if (file.startsWith("assets/")) return tree.has(full) ? { kind: "figure", path: `${id}/${file.slice(7)}` } : { kind: "dead", why: "This figure does not exist." };
+  const page = course.parts.find((p) => p.file === file) || course.pages.find((p) => p.file === file);
+  if (!page) return { kind: "dead", why: "This page does not exist." };
+  if (!frag) return { kind: "doc", ref: page.ref };
+  const hit = Object.hasOwn(course.anchors[file], frag) ? course.anchors[file][frag] : null;
+  return hit ? { kind: "doc", ref: hit[0], id: hit[1] } : "lessons" in page ? { kind: "dead", why: "This section does not exist." } : { kind: "doc", ref: page.ref };
+}
