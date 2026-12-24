@@ -131,6 +131,8 @@ start() { # and wait until it answers; fails as soon as it has clearly given up
 }
 ensure() { # everything up to a desk that answers; only says what it had to do
   local tool; for tool in curl git tar gzip sha256sum; do [ "$(command -v $tool)" ] || die "ocsr needs $tool, which is not installed." "$(how "$tool")"; done
+  # A plain `git clone` in your home folder puts the code exactly where your work goes. Whoever deletes one would lose the other.
+  if [[ $root/ == "$(realpath -m "$home")"/* || $(realpath -m "$home")/ == "$root"/* ]]; then die "$(tilde "$home") is where your work goes, so ocsr's own code cannot be there too." "Move the code, then start it from there:" "mv $(tilde "$root") ~/ocsr-code && ~/ocsr-code/ocsr"; fi
   mkdir -p "$cache" "$home" "${link%/*}" || die "Cannot create $home and $cache."
   chmod 700 "$home" "$cache"; [ -e "$cache/CACHEDIR.TAG" ] || printf 'Signature: 8a477f597d28d172789f06886806bc55\n# Made by ocsr. This folder can be deleted.\n' >"$cache/CACHEDIR.TAG"
   if [ "$(command -v flock)" ]; then exec 9>"$cache/lock"; flock -n 9 || { line "Another ./ocsr is at work. Waiting for it."; flock 9; }; fi

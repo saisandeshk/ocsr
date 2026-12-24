@@ -48,6 +48,10 @@ describe("a machine by itself", { concurrency: false, timeout: 60_000 }, () => {
     const bad = join(dir, "bad.tar.gz"); for (const args of [["-czf", bad, "-C", code.here, "docs"], ["-czf", bad, "-C", code.here, "--transform=s,docs,ocsr/../..,", "docs"]]) { execFileSync("tar", args, { stdio: "ignore" }); const r = await ocsr("restore", bad); assert.equal(r.code, 1); assert.match(r.err, /not a backup/); }
     writeFileSync(bad, "nonsense"); assert.equal((await ocsr("restore", bad)).code, 1); assert.ok(await answers(port));
   });
+  test("its code and your work are never in one folder", async () => {
+    for (const home of [code.here, join(code.here, "work"), dir]) { const r = await run({ ...m.env, OCSR_HOME: home }, join(code.here, "ocsr"), []); assert.equal(r.code, 1, home); assert.match(r.err, /where your work goes[^]*mv .* ~\/ocsr-code && ~\/ocsr-code\/ocsr/); }
+    assert.doesNotMatch(code.git(code.here, "status", "--porcelain"), /^\?\?/m, "and it left nothing there");
+  });
   test("it says what is wrong, in words", async () => {
     assert.equal((await ocsr("doctor")).code, 0); await ocsr("down"); assert.equal((await ocsr("status")).code, 3); const f = join(m.home, "ocsr/config.json"), good = read(f);
     writeFileSync(f, good.replace("{", "{,")); const r = await ocsr(); assert.equal(r.code, 1); assert.match(r.all, /config\.json is not valid JSON/); assert.match((await ocsr("doctor")).out, /Settings +damaged/); writeFileSync(f, good); assert.equal((await ocsr()).code, 0); assert.equal((await ocsr("nonsense")).code, 1);

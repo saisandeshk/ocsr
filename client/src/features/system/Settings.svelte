@@ -1,18 +1,25 @@
 <script lang="ts">
-  // This desk: the machine behind it, its version, its laptops, its disk and its tools.
+  // This desk: the machine behind it, its version, its laptops, its disk, its courses and its tools.
   import { Check, Copy } from "@lucide/svelte";
   import type { Disk, Tools } from "../../../../shared/system";
   import { api } from "../../core/api";
+  import { on } from "../../core/events.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { here } from "./here.svelte";
+  /** `own`: a copy that ocsr fetched, and not a folder of the reader's. */
+  type Course = { id: string; title: string; here: boolean; own: boolean; progress?: number };
   let disk = $state.raw<Disk | null>(null), tools = $state.raw<Tools | null>(null), wrong = $state(""), copied = $state(""), all = $state(false), sure = $state(false), checking = $state(false);
+  let courses = $state.raw<Course[]>([]), faults = $state.raw<Record<string, string>>({}), fetching = $state(false), newest = $state(false);
   const s = $derived(here.about), u = $derived(here.update), missing = $derived(tools?.tools.filter((t) => t.get) ?? []);
   const linger = $derived(s?.runs === "service" && !s.boot), none = "\u00a0"; // a line that is on its way keeps its height
   const fresh = $derived(s?.updated?.state === "updated" && !u?.behind ? s.updated.changes : []), news = $derived(u?.behind ? u.changes : fresh);
   const note = $derived(u?.behind ? `. ${u.behind} ${u.behind === 1 ? "change" : "changes"} since then:` : u?.why ? `. ${u.why}` : here.looking && !u ? ". Looking for a newer one" : fresh.length ? ", the newest there is. It brought:" : u ? ", the newest there is" : "");
-  const load = () => { wrong = ""; const bad = (e: any) => { wrong = e.message; }; here.load().catch(bad); if (!here.doing) void here.look(); api.get<Disk>("/system/disk").then((d) => (disk = d), bad); api.get<Tools>("/system/tools").then((t) => (tools = t), bad); };
+  const load = () => { wrong = ""; const bad = (e: any) => { wrong = e.message; }; here.load().catch(bad); if (!here.doing) void here.look(); api.get<Disk>("/system/disk").then((d) => (disk = d), bad); api.get<Tools>("/system/tools").then((t) => (tools = t), bad); material(); };
+  const material = () => api.get<{ sources: Course[] }>("/content").then((c) => (courses = c.sources), () => {}); // when the desk is away, the others say so
   load();
+  $effect(() => on("content", (e) => { if (e.error) faults = { ...faults, [e.source]: e.error }; if (e.progress === undefined) void material(); else courses = courses.map((c) => (c.id === e.source ? { ...c, progress: e.progress } : c)); }));
+  async function renew() { if (fetching) return; fetching = true; newest = false; faults = {}; try { courses = (await api.post<{ sources: Course[] }>("/content/refresh")).sources; newest = true; } catch (e) { fail(e); } finally { fetching = false; } }
   const size = (n: number) => (n < 1 << 20 ? `${Math.ceil(n / 1024)} KB` : n < 1 << 30 ? `${(n / (1 << 20)).toFixed(n < 10 << 20 ? 1 : 0)} MB` : `${(n / (1 << 30)).toFixed(n < 100 * (1 << 30) ? 1 : 0)} GB`);
   const date = (t: string | number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), sum = (d: Disk) => d.work.workspaces + d.work.library + d.work.progress;
   const parts = (d: Disk) => ([["Workspaces", d.work.workspaces], ["library", d.work.library], ["progress", d.work.progress]] as const).filter((p) => p[1]).map(([k, n]) => `${k} ${size(n)}`).join(", ");
@@ -41,6 +48,10 @@
 <div class="row"><span>Fetched and prepared<small>In {s?.cache ?? "~/.cache/ocsr"}. It can be deleted, and comes back when it is needed</small></span><span class="num">{disk ? size(disk.cache) : ""}</span></div>
 <div class="row"><span>Free{#if disk && disk.free < 3 * 2 ** 30}<small class="warn">Compilers and language servers need about 3 GB</small>{/if}</span><span class="num">{disk ? size(disk.free) : ""}</span></div>
 
+{#if courses.length}<div class="head"><h3 class="label">Courses</h3>{#if courses.some((c) => c.own || !c.here)}<Button look="quiet" size="s" busy={fetching} onclick={renew}>Fetch the newest</Button>{/if}</div>
+<ul class="tools">{#each courses as c (c.id)}<li><span class="cut">{c.title}</span>{#if c.progress !== undefined}<span class="num">{Math.round(c.progress * 100)}%</span>{:else}<span class="later">{!c.here ? "not here yet" : c.own ? (newest && !faults[c.id] ? "the newest there is" : "fetched by ocsr") : "in your folder"}</span>{/if}</li>{/each}</ul>
+{#each Object.values(faults) as f (f)}<p class="fault">{f}</p>{/each}{/if}
+
 <div class="head"><h3 class="label">Tools</h3><Button look="quiet" size="s" busy={checking} onclick={again}>Look again</Button></div>
 <ul class="tools">{#each tools?.tools.filter((t) => !t.get) ?? [] as t (t.name)}<li><span class="sign lang">{t.sign}</span><span class="cut">{t.name}</span>{#if t.version}<span class="num">{t.version}</span>{:else}<span class="later">when first needed</span>{/if}</li>{/each}</ul>
 {#each missing as t (t.name)}<div class="gone"><span class="sign lang">{t.sign}</span><span>{t.name} is missing</span>{@render line("", t.get)}</div>{/each}
@@ -53,6 +64,6 @@
   .more { padding: 0 0 10px; border-bottom: 1px solid var(--line); } .more button { padding-left: 14px; color: var(--ink-3); } .more button:hover { color: var(--ink); }
   .paste { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 6px; margin: 0 0 6px; } .paste .faint { grid-column: 1 / -1; font-size: 12px; } .paste code { height: 30px; padding: 0 10px; border-radius: var(--r-2); background: var(--bg); color: var(--ink-2); font: 11.5px/30px var(--mono); font-variant-ligatures: none; white-space: nowrap; overflow-x: auto; scrollbar-width: none; user-select: all; }
   .news li { position: relative; padding: 2px 0 2px 14px; font-size: 12.5px; color: var(--ink-2); } .news li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: var(--line-3); }
-  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 26px; min-height: 30px; } .tools li { display: flex; align-items: center; gap: 9px; min-width: 0; height: 30px; color: var(--ink); } .tools .num { margin-left: auto; color: var(--ink-3); white-space: nowrap; } .later { margin-left: auto; color: var(--ink-4); font-size: 12px; } .own { margin-top: 6px; } .fetched { margin-top: 12px; font-size: 12px; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 26px; min-height: 30px; } .tools li { display: flex; align-items: center; gap: 9px; min-width: 0; height: 30px; color: var(--ink); } .tools .num { margin-left: auto; color: var(--ink-3); white-space: nowrap; } .later { margin-left: auto; color: var(--ink-4); font-size: 12px; } .own { margin-top: 6px; } .fetched { margin-top: 12px; font-size: 12px; } .fault { margin-top: 4px; color: var(--bad); font-size: 12.5px; }
   .gone { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 9px; padding: 6px 0 0; color: var(--ink); } .gone > :global(.paste) { grid-column: 2; margin: 0; }
 </style>
