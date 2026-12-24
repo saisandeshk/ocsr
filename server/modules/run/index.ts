@@ -48,13 +48,14 @@ export default function (app: App) {
       const exit = await new Promise<{ code: number; signal: number }>((done) => {
         if (o.plain) { const p = pipes(how, b.cwd, { out: (x) => out(x), err: (x) => out(x, true), exit: (code) => done({ code, signal: 0 }) }); l.stop = () => { l.stopped = true; p.kill("SIGTERM"); }; return; }
         l.tty = new Tty({ file: how.file, args: how.args, cwd: b.cwd, env: how.env, cols: o.cols, rows: o.rows, show: l.show, onExit: (code, signal) => done({ code, signal }) }); l.stop = () => { l.stopped = true; l.tty!.kill("SIGTERM"); };
+        if (request.stdin === undefined) { const look = (after: number) => setTimeout(() => { if (!l.tty!.alive || l.state.phase !== "running") return; const waiting = l.tty!.asks(); if (waiting !== !!l.state.waiting) set({ waiting }); look(250); }, after).unref(); look(60); }
       });
       const text = l.show.tape.text().toString(), end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped }), more = lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       if (types) void types.then((p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] })); return { ...end, problems: [...b.problems, ...end.problems, ...more] };
     };
     on({ state: l.state });
     l.done = run().catch((e): Partial<RunState> => { if (e?.name === "AbortError") return { ok: false, code: null, message: "Stopped" }; if (!(e instanceof Fail)) console.error(e); out(says((e instanceof Fail ? e.message : `ocsr could not run this: ${e?.message || e}`) + "\n")); return { ok: false, code: null, message: "Could not run" }; })
-      .then((end) => { l.show.end(); set({ ...end, phase: "done", flood: undefined }); live.delete(id); return l.state; });
+      .then((end) => { l.show.end(); set({ ...end, phase: "done", flood: undefined, waiting: undefined }); live.delete(id); return l.state; });
     live.set(id, l); return l;
   }
 

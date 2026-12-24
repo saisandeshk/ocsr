@@ -7,3 +7,5 @@ import "./lesson";
 import "./rail";
 import "./notes";
 import "./pdf";
+import "./run";
+import "./terminal";

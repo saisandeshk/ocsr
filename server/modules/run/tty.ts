@@ -1,5 +1,6 @@
 // A program in a terminal, and the windows that watch it. What it printed is kept within bounds and replayed to a
 // window that opens later; a window that cannot keep up slows the program down instead of filling memory.
+import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import pty from "@lydell/node-pty";
 import type { WebSocket } from "ws";
@@ -88,5 +89,10 @@ export class Tty {
   hold(held: boolean) { this.held = held; if (held && this.alive) this.pty.pause(); else this.go(); }
   write(text: string) { if (this.alive) this.pty.write(text); }
   resize(cols: number, rows: number) { cols = Math.max(2, Math.min(1000, cols | 0)); rows = Math.max(1, Math.min(500, rows | 0)); if (!this.alive || (cols === this.cols && rows === this.rows)) return; this.cols = cols; this.rows = rows; try { this.pty.resize(cols, rows); } catch {} }
+  /** Whether a program in front is waiting for something to be typed: it stands in a read of standard input. */
+  asks() {
+    if (!this.alive || performance.now() - this.heard < 30) return false; const [read, ...select] = process.arch === "arm64" ? [63, 72] : [0, 270, 23];
+    try { const stat = readFileSync(`/proc/${this.pid}/stat`, "utf8"), look = (pid: number, depth = 0): boolean => { const c = readFileSync(`/proc/${pid}/syscall`, "utf8").split(" "); if ((+c[0] === read && +c[1] === 0) || (select.includes(+c[0]) && +c[1] === 1)) return true; return depth < 6 && readFileSync(`/proc/${pid}/task/${pid}/children`, "utf8").split(" ").some((k) => +k > 0 && look(+k, depth + 1)); }; return look(+stat.slice(stat.lastIndexOf(")") + 2).split(" ")[5]); } catch { return false; }
+  }
   kill(signal: NodeJS.Signals) { if (this.alive) try { process.kill(this.pid, signal); } catch {} }
 }

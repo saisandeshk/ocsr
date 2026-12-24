@@ -1,0 +1,37 @@
+// Running code: the Run button, the output, the problems, and the assembly beside the code.
+import { CircleAlert, SquareTerminal } from "@lucide/svelte";
+import { langOf } from "../../../../shared/syntax";
+import { command } from "../../core/commands.svelte";
+import { desk } from "../../core/desk.svelte";
+import { on } from "../../core/events.svelte";
+import { registerPanel, registerSlot } from "../../core/registry";
+import { ide } from "../../ide/ide.svelte";
+import "./marks.css";
+import { problems } from "./problems.svelte";
+import { runner } from "./run.svelte";
+
+const output = () => import("./Output.svelte"), asm = () => import("./Asm.svelte"), shows = new Set(["c", "cpp", "rust", "zig"]), source = () => { const p = ide.active; return p && !ide.tab?.virtual && shows.has(langOf(p)) ? p : null; };
+registerPanel({ id: "output", title: "Output", icon: SquareTerminal, order: 10, load: output });
+registerPanel({ id: "problems", title: "Problems", icon: CircleAlert, order: 40, load: () => import("./Problems.svelte"), badge: () => problems.errors + problems.warnings || null });
+registerSlot({ place: "run", id: "run", order: 10, load: () => import("./RunButton.svelte") });
+registerSlot({ place: "status", id: "problems", order: 10, load: () => import("./Count.svelte"), when: () => problems.list.length > 0 });
+
+const here = () => !!desk.ws, sql = () => !!runner.path && langOf(runner.path) === "sql";
+command(
+  { id: "run.go", title: "Run this file", group: "Run", keys: "Mod+Enter", when: here, run: () => runner.run() },
+  { id: "run.stop", title: "Stop the program", group: "Run", keys: "Shift+F5", when: () => here() && runner.busy, run: () => runner.stop() },
+  { id: "run.box", title: "Give the input in a box, or type it", group: "Run", when: () => here() && !!runner.path && !sql(), run: () => { runner.keep({ box: !runner.kept().box }); ide.show("output"); } },
+  { id: "run.asm", title: "Show the assembly", group: "Run", keys: "Alt+A", when: () => here() && (!!source() || ide.isOpen("asm")), run: () => { if (ide.isOpen("asm") && !source()) return ide.close("asm"); const path = source()!; ide.openView("asm", { title: "Assembly", beside: true, focus: false, load: asm, props: { path } }); } },
+  { id: "run.bookshop", title: "Load the Bookshop into this workspace's database", group: "Run", when: () => here() && sql(), run: () => runner.database("bookshop") },
+  { id: "run.empty", title: "Empty this workspace's database", group: "Run", when: () => here() && sql(), run: () => runner.database("empty") },
+  { id: "problems.next", title: "Next problem", group: "Run", keys: "F8", when: here, run: () => problems.step(1) },
+  { id: "problems.previous", title: "Previous problem", group: "Run", keys: "Shift+F8", when: here, run: () => problems.step(-1) },
+);
+runner.listen();
+
+// The first run should not wait for the terminal's code.
+let ready = false;
+on("ide", () => {
+  requestIdleCallback(() => { void output(); void import("../terminal/screen"); }, { timeout: 3000 }); if (ready || !ide.monaco) return; ready = true;
+  void import("./editor").then((m) => m.teach(ide.monaco!));
+});

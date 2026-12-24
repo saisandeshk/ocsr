@@ -1,0 +1,6 @@
+/* What a run draws in the editor: the line it stopped at, and the source lines tied to the assembly. */
+.monaco-editor .crash { background: color-mix(in srgb, var(--bad) 13%, transparent); box-shadow: inset 2px 0 var(--bad); }
+.monaco-editor .crash-says { margin-left: 26px; color: var(--bad); font-style: normal; font-size: .92em; opacity: .9; }
+/* Eight tints, taken in turn, so neighbors differ. The one under the pointer is drawn stronger on both sides. */
+.tint-0 { --tint: var(--p-core); } .tint-1 { --tint: var(--p-rl); } .tint-2 { --tint: var(--p-mlsys); } .tint-3 { --tint: var(--p-llm); } .tint-4 { --tint: var(--p-safety); } .tint-5 { --tint: var(--p-ml-foundations); } .tint-6 { --tint: var(--p-vision); } .tint-7 { --tint: var(--p-os-perf); }
+.monaco-editor [class*="tint-"] { background: color-mix(in srgb, var(--tint) 9%, transparent); } .monaco-editor .tint-on { background: color-mix(in srgb, var(--tint) 24%, transparent); }
