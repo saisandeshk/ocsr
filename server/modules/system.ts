@@ -9,7 +9,9 @@ import type { App } from "../app.ts";
 import { cache, home, root, version } from "../config.ts";
 import { Fail } from "../http.ts";
 
-const env = { ...process.env, OCSR_HOME: home, OCSR_CACHE: cache, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C.UTF-8" };
+// A service starts with a short PATH. The folders after it are where people's own compilers usually are.
+const path = [process.env.PATH || "/usr/bin:/bin", ...[".local/bin", ".cargo/bin", "go/bin"].map((d) => join(homedir(), d)), "/usr/local/go/bin", "/usr/local/bin"].join(":");
+const env = { ...process.env, PATH: path, OCSR_HOME: home, OCSR_CACHE: cache, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes", LC_ALL: "C.UTF-8" };
 /** What a command prints, or "" when it is missing, fails or takes too long. */
 const say = (cmd: string, args: string[], timeout = 5000) => new Promise<string>((done) => execFile(cmd, args, { env, timeout, maxBuffer: 1 << 26 }, (e, out) => done(e ? "" : out.trim())));
 const launcher = (...args: string[]) => say("bash", [join(root, "ocsr"), ...args], 20_000);
@@ -19,10 +21,10 @@ function kept<T>(ms: number, ask: () => Promise<T>) { let at = 0, value: Promise
 
 /* ── Tools ───────────────────────────────────────────────────────────────── */
 
-const manager = (["apt", "dnf", "pacman", "apk"] as const).find((m) => (process.env.PATH || "").split(":").some((d) => d && existsSync(join(d, m))));
+const manager = (["apt", "dnf", "pacman", "apk"] as const).find((m) => path.split(":").some((d) => d && existsSync(join(d, m))));
 const install = { apt: "sudo apt install", dnf: "sudo dnf install", pacman: "sudo pacman -S", apk: "sudo apk add" };
-// `get`: what it is called for apt, dnf, pacman and apk. `own`: ocsr fetches it when it is first needed, under this name, and
-// then uses that copy. Otherwise the first command that answers counts.
+// The first command that answers counts. `get`: what it is called for apt, dnf, pacman and apk. `own`: when this machine has none,
+// ocsr fetches it when it is first needed, under this name. Python is the exception: once ocsr made one, with numpy, that one runs.
 const wanted: { name: string; sign: string; ask: [string, ...string[]][]; get?: [string, string, string, string]; own?: string }[] = [
   { name: "C", sign: "C", ask: [["gcc", "--version"], ["clang", "--version"]], get: ["gcc", "gcc", "gcc", "build-base"] },
   { name: "C++", sign: "C+", ask: [["g++", "--version"], ["clang++", "--version"]], get: ["g++", "gcc-c++", "gcc", "g++"] },
@@ -39,9 +41,9 @@ export async function tools(): Promise<Tools> {
   const dir = join(cache, "tools"), list = (d: string) => { try { return readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch { return []; } };
   const fetched = new Map(list(dir).flatMap((name) => { const v = list(join(dir, name)).filter((v) => /^\d/.test(v)).sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1); return v ? [[name, v]] : []; }));
   const find = async (w: (typeof wanted)[number]): Promise<Tool> => {
-    const own = w.own && fetched.get(w.own); if (own) return { name: w.name, sign: w.sign, version: own, get: "" };
+    const own = (w.own && fetched.get(w.own)) || ""; if (own && w.own === "python") return { name: w.name, sign: w.sign, version: own, get: "" };
     for (const [cmd, ...args] of w.ask) { const out = await say(cmd, args); if (out) return { name: w.name, sign: w.sign, version: cmd === "man" ? "installed" : `${cmd} ${/\d+(\.\d+)+/.exec(out.split("\n")[0].replace(/\([^)]*\)/g, ""))?.[0] || ""}`.trim(), get: "" }; }
-    return { name: w.name, sign: w.sign, version: "", get: !w.get ? "" : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
+    return { name: w.name, sign: w.sign, version: own, get: !w.get ? "" : manager ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}` : `Install ${w.get[0]} with this system's package manager` };
   };
   return { tools: await Promise.all(wanted.map(find)), own: [...fetched].filter(([name]) => !wanted.some((w) => w.own === name)).map(([name, version]) => ({ name, version })) };
 }
