@@ -25,7 +25,7 @@ class Terminals {
   }
   /** Taken once, by the shell that has just been drawn. */
   typed(id: string) { const t = this.first.get(id); this.first.delete(id); return t; }
-  wanted() { const f = this.focusNext; this.focusNext = false; return f; }
+  wanted() { const f = this.focusNext && this.asked; this.focusNext = false; return f; }
   pick(id: string) { this.front = id; this.finding = false; if (desk.ws && desk.ws.ide.terminal !== id) desk.set({ ide: { ...desk.ws.ide, terminal: id } }); requestAnimationFrame(() => this.screens.get(id)?.focus()); }
   step(d: number) { const i = this.list.findIndex((t) => t.id === this.shown?.id), n = this.list[(i + d + this.list.length) % this.list.length]; if (n) this.pick(n.id); }
   async rename(id: string, name: string) { this.renaming = ""; if (!name.trim() || name === this.list.find((t) => t.id === id)?.name) return; try { await api.patch(`/terminals/${desk.ws!.id}/${id}`, { name }); } catch (e) { fail(e); } }
@@ -38,11 +38,14 @@ class Terminals {
   }
   get screen() { return this.shown ? this.screens.get(this.shown.id) : undefined; }
   get focused() { return !!this.screen?.focused; }
+  /** The keyboard goes to a terminal when someone goes there, not when a workspace opens with one in it. */
+  private touched = 0; get asked() { return performance.now() - this.touched < 700; }
   listen() {
+    for (const e of ["pointerdown", "keydown"] as const) addEventListener(e, () => (this.touched = performance.now()), true);
     on("desk", () => { this.list = []; this.ws = ""; this.front = ""; void this.load(); });
     on("terminals", (e: { workspace: string; list: TerminalInfo[] }) => { if (e.workspace !== desk.ws?.id) return; const had = this.list.length; this.list = e.list; if (had && !e.list.length && ide.panel === "terminal") { ide.toggle("terminal"); ide.editor?.focus(); } });
     // The keys a shell lives by go to the shell. A program that fills the screen (vim, htop) gets the function keys as well.
-    claims.add((c, e) => { const s = this.screen; if (!s || !(e.target as HTMLElement)?.closest?.(".shell .xterm")) return false; if (/^Mod\+Backquote$|^Mod\+Shift\+|^Mod\+(Enter|,|Tab|PageUp|PageDown)$|^Alt\+\d$/.test(c)) return false; return /^(Mod|Alt)\+[^+]+$/.test(c) || /^(Mod\+)?(Alt\+)?Arrow/.test(c) || (s.full && /^(Shift\+)?F\d+$/.test(c)); });
+    claims.add((c, e) => { const s = this.screen; if (!s || !(e.target as HTMLElement)?.closest?.(".shell .xterm")) return false; if (/^Mod\+Backquote$|^Mod\+Shift\+|^Mod\+(K|Enter|,|Tab|PageUp|PageDown)$|^Alt\+\d$/.test(c)) return false; return /^(Mod|Alt)\+[^+]+$/.test(c) || /^(Mod\+)?(Alt\+)?Arrow/.test(c) || (s.full && /^(Shift\+)?F\d+$/.test(c)); });
   }
 }
 export const terminals = new Terminals();

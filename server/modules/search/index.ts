@@ -13,6 +13,8 @@ import { FORMAT } from "./indexer.ts";
 const STOP = new Set("a an and are as at be by can do does for from how i in into is it its of on or that the then this to was what when where which who why will with you your vs".split(" "));
 /** Signs that mean something in code, as words the index knows. */
 const SIGNS: [RegExp, string][] = [[/->/g, " member pointer "], [/\bc\+\+/gi, " cpp c++ "], [/&&/g, " logical and "], [/\|\|/g, " logical or "]];
+/** What people say, and what the lessons write. */
+const SAME: Record<string, string> = Object.fromEntries("segfault segmentation fault|sigsegv segmentation fault|ptr pointer|oom out of memory|regex regular expression|dp dynamic programming|bst binary search tree|gd gradient descent|sgd stochastic gradient descent|mle maximum likelihood|pdf probability density|cdf cumulative distribution|clt central limit theorem|svd singular value decomposition|pca principal component|os operating system|db database|ds data structure|ddp distributed data parallel|rnn recurrent|cnn convolutional|nn neural network|nlp natural language|rl reinforcement learning|rag retrieval augmented|ot operational transformation|cas compare and swap|tlb translation lookaside buffer|vm virtual memory|fs file system|dfs depth first|bfs breadth first|gc garbage collection|asm assembly|ub undefined behavior|repl read eval print|fp floating point|sync synchronization|async asynchronous|mutex mutual exclusion|softirq software interrupt".split("|").map((s) => [s.slice(0, s.indexOf(" ")), s.slice(s.indexOf(" ") + 1)]));
 const quote = (s: string) => `"${s.replaceAll('"', '""')}"`;
 type Row = { id: number; ref: string; anchor: string; kind: string; title: string; head: string; rank: number; bit: string };
 
@@ -32,7 +34,7 @@ export class Search {
   close() { this.db?.close(); this.db = null; }
   stamp() { return this.db ? ((this.db.prepare("select value from meta where key='stamp'").get() as any)?.value ?? "") : ""; }
 
-  private match(tokens: string[], joiner: string, open: boolean) { return tokens.map((t, i) => { const w = t.split(/[^\p{L}\p{N}_]+/u).filter(Boolean); return !w.length ? "" : `${quote(w.join(" "))}${open && i === tokens.length - 1 && w.at(-1)!.length > 1 ? "*" : ""}`; }).filter(Boolean).join(joiner); }
+  private match(tokens: string[], joiner: string, open: boolean) { return tokens.map((t, i) => { const w = t.split(/[^\p{L}\p{N}_]+/u).filter(Boolean); const other = SAME[w.join(" ").toLowerCase()], own = `${quote(w.join(" "))}${open && i === tokens.length - 1 && w.at(-1)!.length > 1 ? "*" : ""}`; return !w.length ? "" : other ? `(${own} OR ${quote(other)})` : own; }).filter(Boolean).join(joiner); }
   /** The nearest word the lessons use, when they never use this one. */
   private near(word: string): string | null {
     const w = word.toLowerCase(); if (w.length < 4 || /\d/.test(w)) return null; this.words ??= (this.db!.prepare("select word, n from vocabulary").all() as { word: string; n: number }[]).map((r) => [r.word, r.n]);
@@ -55,19 +57,21 @@ export class Search {
       if (old) { if (hit.score > old.score) { old.more.unshift({ anchor: old.anchor, head: old.head, text: old.text, score: old.score }); Object.assign(old, hit); } else old.more.push(hit); if (old.more.length > 6) old.more.length = 6; } else by.set(key, { kind: (r.kind === "topic" && r.anchor ? "resource" : r.kind) as Found["kind"], ref: r.kind === "topic" ? r.ref.slice(6) : r.ref, title: r.kind === "word" || (r.kind === "topic" && r.anchor) ? r.head : d.title, of: r.kind === "word" || r.kind === "topic" ? d.title : undefined, no: d.no || undefined, course: d.course || undefined, part: d.part || undefined, topics: d.topics, more: [], ...hit });
     }
     // The same word is explained in several lessons: the best explanation stands for all.
-    const words = new Set<string>(), hits = [...by.values()].sort((a, b) => b.score - a.score).filter((h) => { if (h.kind !== "word") return true; const k = h.title.toLowerCase(); if (words.has(k)) return false; words.add(k); return true; });
+    const words = new Set<string>(), urls = new Set<string>(), hits = [...by.values()].sort((a, b) => b.score - a.score).filter((h) => { if (h.kind === "resource") { if (urls.has(h.anchor)) return false; urls.add(h.anchor); return true; } if (h.kind !== "word") return true; const k = h.title.toLowerCase(); if (words.has(k)) return false; words.add(k); return true; });
     const counts: Record<string, number> = {}; for (const h of hits) counts[h.kind] = (counts[h.kind] || 0) + 1; return { hits: hits.slice(0, limit), counts, instead, ms: Math.round((performance.now() - t0) * 10) / 10 };
   }
 }
 
 export default function (app: App) {
-  const lib = app.use<Content>("content"), search = new Search(join(cache, "search.db")); let worker: Worker | undefined, again = false; search.open(); app.offer("search", search);
+  const lib = app.use<Content>("content"), search = new Search(join(cache, "search.db")); let worker: Worker | undefined, again = false; app.offer("search", search);
   const build = () => {
     if (worker) { again = true; return; } if (search.stamp() === lib.stamp || !lib.known().length) return; search.busy = true;
     worker = new Worker(new URL("./indexer.ts", import.meta.url), { workerData: { file: join(cache, "search.db"), stamp: lib.stamp, refs: lib.known().map((k) => k.ref), atlas: lib.atlas, cache, sources: app.config.sources } }); worker.unref();
     worker.on("message", (m: { done: number; total: number; ready?: boolean }) => { search.done = m.done; search.total = m.total; if (!search.db) search.open(); if (m.ready) search.open(); app.emit("search", { done: m.done, total: m.total, ready: !!m.ready }); });
     worker.on("error", (e) => app.log("The search index could not be made:", (e as Error).message)); worker.on("exit", () => { worker = undefined; search.busy = false; if (again) { again = false; build(); } });
   };
+  // The first question should not wait for the disk: the index is touched while nobody is asking.
+  const warm = () => { if (search.open()) for (const q of ["pointer", "the gradient of a function", "memroy"]) search.query(q); }; setTimeout(warm, 60).unref();
   setTimeout(build, 2500).unref(); app.on("content", (e) => { if (!e?.source) build(); }); app.onClose(() => { search.close(); return worker?.terminate(); });
   app.route("GET", "/api/search", (c) => ({ ...search.query(c.query("q").slice(0, 200), { topic: c.query("topic"), course: c.query("course"), kind: c.query("kind"), limit: Math.min(200, Number(c.query("limit")) || 40) }), ...(search.busy ? { building: { done: search.done, total: search.total } } : {}) }));
 }

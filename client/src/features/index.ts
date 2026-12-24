@@ -4,6 +4,7 @@ import "./home";
 import "./map";
 import "./topic";
 import "./lesson";
+import "./search";
 import "./rail";
 import "./notes";
 import "./pdf";

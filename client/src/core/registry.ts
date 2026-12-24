@@ -27,7 +27,7 @@ export const slots: Slot[] = [];
 export const registerSlot = (s: Slot) => { slots.push(s); slots.sort((a, b) => a.order - b.order); };
 
 /** Results for the palette. `q` is trimmed and never empty. Return the best few, quickly. */
-export type Found = { title: string; note?: string; icon?: Component<any>; path?: string; score?: number; /** `beside`: chosen with Ctrl, to open in the other group. */ run: (beside?: boolean) => unknown; /** How far to indent the title. */ depth?: number; /** Two letters in place of the icon: a language. */ sign?: string; keys?: string; /** Letters of the title that matched. */ marks?: number[]; /** Starts a new heading in a lookup. */ group?: string; /** Called when the row is highlighted, to show it in place. */ peek?: () => void };
+export type Found = { title: string; note?: string; /** A passage under the title, up to two lines. What matched stands between \\x02 and \\x03. */ text?: string; icon?: Component<any>; path?: string; score?: number; /** `beside`: chosen with Ctrl, to open in the other group. */ run: (beside?: boolean) => unknown; /** How far to indent the title. */ depth?: number; /** Two letters in place of the icon: a language. */ sign?: string; keys?: string; /** Letters of the title that matched. */ marks?: number[]; /** Starts a new heading in a lookup. */ group?: string; /** Called when the row is highlighted, to show it in place. */ peek?: () => void };
 export type Finder = { id: string; heading: string; order: number; find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]> };
 export const finders: Finder[] = [];
 export const registerFinder = (f: Finder) => { finders.push(f); finders.sort((a, b) => a.order - b.order); };

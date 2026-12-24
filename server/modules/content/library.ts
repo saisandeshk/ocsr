@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { join, posix } from "node:path";
 import { parse as yaml } from "yaml";
 import type { Atlas, Case, Doc, Question, Unit } from "../../../shared/types.ts";
+import { readable } from "../../../shared/tex.ts";
 import { root, type SourceRepo } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { compile, readUnits, topicUnits, type Links, type UnitAt } from "./atlas.ts";
@@ -137,11 +138,17 @@ export class Library {
 
   /** A document as plain text, section by section, for search. */
   async sections(ref: string): Promise<{ id: string; title: string; text: string }[]> {
-    const d = await this.doc(ref), out: { id: string; title: string; text: string }[] = [], html = d.html.replace(/<span class="math"[^>]*data-tex="([^"]*)"[^>]*>[\s\S]*?<\/math>[\s\S]*?<\/span><\/span><\/span>/g, " $1 ").replace(/<svg[\s\S]*?<\/svg>/g, " ");
+    const d = await this.doc(ref), out: { id: string; title: string; text: string }[] = [], html = worded(d.html).replace(/<svg[\s\S]*?<\/svg>/g, " ");
     let id = "", title = d.title, from = 0; const push = (to: number) => { const text = strip(html.slice(from, to)); if (text) out.push({ id, title, text }); };
     for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) { push(m.index); id = m[2]; title = strip(m[3]); from = m.index + m[0].length; } push(html.length); return out;
   }
 }
 /** Methods shown on their own belong to the class the blocks above began. */
 const joined = ({ x, p }: { x: { code: string }; p: Plan }) => (p.cls && /^\s/.test(x.code) ? `class ${p.cls}(${p.cls}):\n${x.code}` : x.code);
+/** Formulas as plain text. A drawn formula is a tree of spans, so its end is found by counting. */
+export function worded(html: string): string {
+  let out = "", from = 0; const open = /<(span|div) class="math(?:-block)?"[^>]*data-tex="([^"]*)"[^>]*>/g;
+  for (let m = open.exec(html); m; m = open.exec(html)) { const tag = new RegExp(`<(/?)${m[1]}\\b`, "g"); tag.lastIndex = m.index + m[0].length; let deep = 1, t; while (deep && (t = tag.exec(html))) deep += t[1] ? -1 : 1; out += html.slice(from, m.index) + " " + readable(m[2].replace(/&(lt|gt|amp|quot);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"' })[e as "lt"]!)).replace(/&/g, "&amp;").replace(/</g, "&lt;") + " "; from = open.lastIndex = html.indexOf(">", tag.lastIndex) + 1; if (!from) return out; }
+  return out + html.slice(from);
+}
 const strip = (html: string) => html.replace(/<(?:annotation|script|style)[^>]*>[\s\S]*?<\/(?:annotation|script|style)>/g, " ").replace(/<[^>]+>/g, " ").replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"', "#39": "'", nbsp: " " })[e as "lt"]!).replace(/\s+/g, " ").trim();

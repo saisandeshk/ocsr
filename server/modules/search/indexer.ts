@@ -9,7 +9,7 @@ import type { Rendered } from "./render.ts";
 type Work = { file: string; stamp: string; refs: string[]; atlas: Atlas; cache: string; sources: unknown };
 
 /** Raise when the tables change. */
-export const FORMAT = 3;
+export const FORMAT = 4;
 export const schema = `
   create table if not exists meta (key text primary key, value text) without rowid;
   create table if not exists docs (ref text primary key, hash text, kind text, title text, no text, course text, part text, topics text) without rowid;

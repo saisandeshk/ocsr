@@ -108,7 +108,7 @@
 /* where the pointer or a search points */
 .lesson .flash { animation: flash 1.6s var(--ease); border-radius: 4px; } @keyframes flash { 0%, 30% { background: var(--path-soft); box-shadow: 0 0 0 6px var(--path-soft); } 100% { background: transparent; box-shadow: 0 0 0 6px transparent; } }
 ::highlight(lesson-mark) { background-color: color-mix(in srgb, var(--warn) 30%, transparent); } ::highlight(lesson-question) { background-color: color-mix(in srgb, var(--info) 28%, transparent); } ::highlight(lesson-picked) { background-color: color-mix(in srgb, var(--path) 40%, transparent); }
-::highlight(lesson-word) { text-decoration: underline dotted var(--ink-4) 1px; text-underline-offset: 3px; }
+::highlight(lesson-found) { background-color: color-mix(in srgb, var(--warn) 26%, transparent); } ::highlight(lesson-word) { text-decoration: underline dotted var(--ink-4) 1px; text-underline-offset: 3px; }
 
 @container (width < 600px) {
   .lesson .words thead { display: none; } .lesson .words, .lesson .words tbody, .lesson .words tr { display: block; } .lesson .words tr { padding: .6em 0; border-bottom: 1px solid var(--line); } .lesson .words :is(th, td) { display: inline; padding: 0; border: 0; } .lesson .words th::after { content: "  "; white-space: pre; } .lesson .words td:nth-child(3) { display: block; margin-top: .15em; font-size: .94em; }
