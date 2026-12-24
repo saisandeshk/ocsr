@@ -223,16 +223,23 @@ export class NativeTimeline extends Timeline {
   private struct(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, t: Type & { k: "struct" }, type: number, at: number, o: Owner, n: number, depth: number): Value {
     if (t.view) { const seen = this.view(v, t, at, o, n, depth); if (seen) return seen; }
     if (depth > 6) return v("struct", "{…}");
-    if (t.cases) { const c = t.cases, which = c.size ? Number(this.integer(at + c.at, c.size, false)) : 0, hit = c.of.find((x) => x.is === which) ?? c.of.find((x) => x.is === null) ?? c.of[0]; if (hit) { const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1), empty = !inner.items?.length; return v(empty ? "enum" : "struct", hit.member.name + (empty ? "" : inner.text.replace(/^\{/, "(").replace(/\}$/, ")")), empty ? {} : { items: inner.items }); } }
+    if (t.cases && t.name.startsWith("Option<")) { // Option<Box<Node>> is a pointer that may be empty, and reads like one
+      const some = t.cases.of.find((x) => x.member.name === "Some")?.member, held = some && this.type(some.type), it = held?.k === "struct" ? held.members[0] : undefined, inner = it && this.type(it.type);
+      if (some && it && (inner?.k === "pointer" || (inner?.k === "struct" && inner.view?.as === "pointer"))) { const own = v("pointer", "None", { to: { state: "null" } }), x = this.value(own.name, it.type, at + some.at + it.at, o, n, depth); return x.to?.state === "null" || !x.to ? own : { ...x, type: own.type }; }
+    }
+    if (t.cases) { const c = t.cases, which = c.size ? BigInt(this.integer(at + c.at, c.size, false)) : 0n, wide = c.size * 8 || 64, hit = c.of.find((x) => x.is !== null && BigInt.asUintN(wide, BigInt(x.is)) === which) ?? c.of.find((x) => x.is === null) ?? c.of[0]; if (hit) { const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1), empty = !inner.items?.length; const bare = inner.items?.every((x) => /^\d+$/.test(x.name)), said = empty ? "" : bare ? `(${inner.items!.map(short).join(", ")})` : ` ${inner.text}`; return v(empty ? "enum" : "struct", hit.member.name + said, empty ? {} : { items: inner.items }); } }
     const items: Value[] = []; for (const m of t.members) { if (m.name.startsWith("_vptr")) continue; const x = this.value(m.name, m.type, at + m.at, o, n, depth + 1, m.bits); if (m.base || (!m.name && x.items)) items.push(...(x.items ?? [])); else items.push(x); }
+    if (items.length && items.every((x, i) => x.name === String(i))) return v("struct", `(${items.map(short).join(", ")}${items.length === 1 ? "," : ""})`, { items }); // a tuple
     return v("struct", `{${items.slice(0, 6).map((x) => `${x.name}: ${short(x)}`).join(", ")}${items.length > 6 ? ", …" : ""}}`, { items });
   }
 
   /** The library's containers, shown as what they hold. */
   private view(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, t: Type & { k: "struct" }, at: number, o: Owner, n: number, depth: number): Value | undefined {
     const w = t.view!, held = (address: number, size: number): Owner | null => { const x = this.ownerAt(address, n); return x && x.at + x.size >= address + size ? x : null; };
+    // What a container counts as its own has been stored, also when it was a zero that nobody could see arrive.
+    const kept = (x: Value): Value => { x.set = true; return x; };
     const list = (kind: Value["kind"], places: { at: number; o: Owner }[], of: number, total: number, map = false): Value => {
-      const items = places.map((p, i) => this.value(String(i), of, p.at, p.o, n, depth + 1)); if (map) for (const x of items) { const [k, y] = x.items ?? []; if (k && y) { x.kind = "table"; x.text = `${short(k)}: ${short(y)}`; } }
+      const items = places.map((p, i) => kept(this.value(String(i), of, p.at, p.o, n, depth + 1))); if (map) for (const x of items) x.items?.forEach(kept); if (map) for (const x of items) { const [k, y] = x.items ?? []; if (k && y) { x.kind = "table"; x.text = `${short(k)}: ${short(y)}`; } }
       return v(kind, map ? `{${items.slice(0, 5).map((x) => x.text).join(", ")}${total > 5 ? ", …" : ""}}` : brief(items, total, kind === "table" ? "{" : "[", kind === "table" ? "}" : "]"), { items, total });
     };
     switch (w.as) {
@@ -257,6 +264,28 @@ export class NativeTimeline extends Timeline {
         const each = this.sizeOf(w.of), per = each < 512 ? Math.floor(512 / each) : 1, cur = this.word(at + w.start), last = this.word(at + w.start + 16); let map = this.word(at + w.start + 24); const endCur = this.word(at + w.finish), endFirst = this.word(at + w.finish + 8), endMap = this.word(at + w.finish + 24);
         const count = (endMap - map) / 8 * per - (cur - (last - per * each)) / each + (endCur - endFirst) / each; if (!(count >= 0) || count > 2 ** 32 || !Number.isInteger(count)) return v("opaque", "not made yet", { set: false }); const places: { at: number; o: Owner }[] = [];
         let p = cur, stop = last; for (let i = 0; i < count && i < LIST; i++) { if (p === stop) { map += 8; p = this.word(map); stop = p + per * each; } const x = held(p, each); if (!x) break; places.push({ at: p, o: x }); p += each; } return list("array", places, w.of, count);
+      }
+      case "ring": {
+        const data = this.word(at + w.data), first = this.word(at + w.head), count = this.word(at + w.count), room = this.word(at + w.room), each = this.sizeOf(w.of); if (!count) return v("array", "[]", { items: [], total: 0 }); const x = count <= room && room < 2 ** 32 ? held(data, room * each) : null; if (!x) return v("opaque", "not made yet", { set: false });
+        return list("array", Array.from({ length: Math.min(count, LIST) }, (_, i) => ({ at: data + ((first + i) % room) * each, o: x })), w.of, count);
+      }
+      case "swiss": { // a byte for each place says whether it is taken; the entries lie in front of those bytes, backwards
+        const control = this.word(at + w.control), mask = this.word(at + w.mask), count = this.word(at + w.count), each = this.sizeOf(w.of), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32 || mask > 2 ** 32) return v("opaque", "not made yet", { set: false });
+        for (let i = 0; i <= mask && places.length < Math.min(count, LIST); i++) { if (this.memory.byte(control + i) & 0x80) continue; const a = control - (i + 1) * each, x = held(a, each); if (!x) break; places.push({ at: a, o: x }); }
+        if (!w.map) { const items = places.map((p, i) => { const pair = this.value("", w.of, p.at, p.o, n, depth + 1); return kept({ ...(pair.items?.[0] ?? pair), name: String(i) }); }); return v("table", brief(items, count, "{", "}"), { items, total: count }); }
+        return list("table", places, w.of, count, true);
+      }
+      case "btree": {
+        const count = this.word(at + w.count), items: Value[] = []; if (!count) return v("table", "{}", { items: [], total: 0 }); if (count > 2 ** 32) return v("opaque", "not made yet", { set: false }); const kSize = this.sizeOf(w.key), vSize = this.sizeOf(w.value);
+        const walk = (node: number, height: number) => {
+          const x = height < 20 ? held(node, w.edges) : null; if (!x) return; const length = Number(this.integer(node + w.length, 2, false));
+          for (let i = 0; i <= length && i <= 11; i++) {
+            if (height) walk(this.word(node + w.edges + i * 8), height - 1); if (i === length || items.length >= LIST) continue;
+            const key = kept(this.value("key", w.key, node + w.keys + i * kSize, x, n, depth + 1)), name = String(items.length); if (!w.map) { items.push({ ...key, name }); continue; }
+            const value = kept(this.value("value", w.value, node + w.values + i * vSize, x, n, depth + 1)); items.push({ name: short(key), type: "", kind: "table", text: `${short(key)}: ${short(value)}`, place: value.place, set: true, items: [key, value] });
+          }
+        };
+        walk(this.word(at + w.root), this.word(at + w.height)); return v("table", w.map ? `{${items.slice(0, 5).map((x) => x.text).join(", ")}${count > 5 ? ", …" : ""}}` : brief(items, count, "{", "}"), { items, total: count });
       }
       case "optional": { const has = this.memory.byte(at + w.has); if (!has) return v("none", "empty"); const inner = this.value("", w.of, at + w.at, o, n, depth + 1); return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to }; }
       case "pointer": { const p = this.pointer("", "", { k: "pointer", to: w.to, size: 8, name: "" }, at + w.at, "", true, n), control = w.count !== undefined ? this.word(at + w.count) : 0, uses = control && this.readable(control, n) ? Number(this.integer(control + 8, 4, true)) : 0; return v("pointer", p.text === "NULL" ? "empty" : p.text, { to: p.to, ...(uses ? { num: uses } : {}) }); }

@@ -12,6 +12,10 @@ export type View =
   | { as: "tree"; of: number; head: number; count: number; at: number; map: boolean }
   | { as: "chain"; of: number; first: number; count?: number; at: number; map: boolean; ring: boolean }
   | { as: "deque"; of: number; start: number; finish: number }
+  | { as: "ring"; of: number; data: number; head: number; count: number; room: number }
+  /** A B-tree: the offsets of its root, height and count, and inside a node those of its length, keys, values and children. */
+  | { as: "btree"; key: number; value: number; root: number; height: number; count: number; length: number; keys: number; values: number; edges: number; map: boolean }
+  | { as: "swiss"; of: number; control: number; mask: number; count: number; map: boolean }
   | { as: "optional"; of: number; has: number; at: number }
   | { as: "pointer"; to: number; at: number; count?: number }
   | { as: "same"; of: number; at: number }

@@ -22,7 +22,7 @@ export function said(v: Value, s: State, most = 60): Said {
   if (!v.set && !v.items) return { text: "not set yet", tone: "faint" };
   if (v.kind !== "pointer") return { text: short(v.text, most), tone: v.kind === "none" ? "none" : undefined };
   const to = v.to;
-  if (!to || to.state === "null") return { text: v.text === "empty" ? "empty" : "NULL", tone: "none" };
+  if (!to || to.state === "null") return { text: /^(empty|None)$/.test(v.text) ? v.text : "NULL", tone: "none" };
   if (to.state === "function" || v.text.startsWith('"')) return { text: short(v.text, most) };
   if (to.state === "freed") return { text: "freed memory", tone: "bad" };
   if (to.state === "gone") return { text: "a variable that is gone", tone: "bad" };

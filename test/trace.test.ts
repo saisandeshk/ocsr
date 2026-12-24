@@ -20,6 +20,13 @@ test("C++: containers, smart pointers, references, lambdas and templates too", a
   const { t } = await record({ "types.cpp": text("types.cpp") }), c = check(t);
   assert.deepEqual(c.different, []); assert.ok(c.equal > 40, `${c.equal} values`);
 });
+test("Rust: ownership, enums and the collections read the way Rust writes them", async (t_) => {
+  const source = text("types.rs"); let t; try { ({ t } = await record({ "types.rs": source })); } catch (e: any) { if (/not installed/.test(e.message)) return t_.skip("Rust is not here"); throw e; }
+  const at = source.split("\n").findIndex((l) => l.includes("println!")) + 1, s = t.state(t.stops.find((k) => t.line(k) === at)!), is = (name: string, text: string) => assert.equal(find(s, name, s.frames.length - 1)?.text, text, name);
+  assert.equal(s.frames.at(-1)!.name, "main", "without the name of the crate"); is("v", "[1, 2, 3]"); is("name", '"ada"'); is("part", '"da"'); is("slice", "[2, 3]"); is("shapes", "[Dot, Circle(2), Rect {w: 2, h: 5}]"); is("ages", '{"bob": 7}'); is("seen", "{4}"); is("queue", "[1, 2, 3]"); is("maybe", "Some(4)"); is("nothing", "None"); is("fine", "Ok(3)"); is("pair", "(1, 'z', true)"); is("nested", "[[1], [2, 3]]");
+  const sorted = find(s, "sorted", s.frames.length - 1)!; assert.equal(sorted.total, 40); assert.deepEqual(sorted.items!.slice(0, 3).map((x) => x.text), ["0: 'a'", "1: 'b'", "2: 'c'"]); assert.equal(sorted.items!.at(-1)!.text, "39: 'n'");
+  const list = find(s, "list", s.frames.length - 1)!; assert.equal(list.kind, "pointer"); assert.equal(list.to?.state, "ok"); assert.equal(find(s, "shared", s.frames.length - 1)?.to?.id, find(s, "again", s.frames.length - 1)?.to?.id);
+});
 test("who wrote it: the line that stored a value, not the one before or after", async () => {
   const source = text("who.c"), lines = source.split("\n"), { t } = await record({ "who.c": source }), last = t.state(t.length - 1), wrong: string[] = [];
   lines.forEach((l, i) => { const m = /\/\/ last: (.+)$/.exec(l); if (!m) return; for (const name of m[1].split(",").map((s) => s.trim())) { const v = find(last, name, last.frames.length - 1), w = v && t.lastWrite(v.place, t.length - 1); if (w === null || w === undefined || t.line(w) !== i + 1) wrong.push(`${name}: line ${i + 1}, said ${w === null || w === undefined ? "nothing" : t.line(w)}`); } });
