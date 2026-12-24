@@ -228,7 +228,8 @@
   };
 </script>
 
-<main>
+<div class="library">
+  <h1 class="sr">Library</h1>
   <div class="in">
     <header>
       <form class="field big" onsubmit={bring}>
@@ -364,7 +365,7 @@
         </ul>{/if}
     {/if}
   </div>
-</main>
+</div>
 <Menu bind:this={menu} {items} width={230} />
 <Dialog bind:open={naming} title="Title and author" width={440}>
   <form class="fields" onsubmit={rename}>
@@ -411,7 +412,7 @@
 </Dialog>
 
 <style>
-  main {
+  .library {
     height: 100%;
     overflow: auto;
   }

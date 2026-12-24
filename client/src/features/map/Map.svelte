@@ -168,7 +168,7 @@
             ontopic={(t) => to(atlas.topics[t].paths.includes(path!.id) ? path!.id : roadmap.home(t), t, "", true)}
           />{/key}
       </div>{/if}
-  {:else if roadmap.error}<Blank page alert title="The map did not load">
+  {:else if roadmap.error}<Blank page alert title="The map is not here yet">
       {roadmap.error}{#snippet action()}<Button onclick={() => void roadmap.load()}>Try again</Button>{/snippet}
     </Blank>{/if}
 </div>

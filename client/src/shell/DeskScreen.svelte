@@ -82,6 +82,7 @@
 </script>
 
 {#if desk.ws}
+  <h1 class="sr">{desk.ws.name}</h1>
   <div class={["desk", { wide }]}>
     {#if wide}<nav class="rail" aria-label="Outline">
         {#each rail as s (s.id)}<Lazy load={s.load} />{/each}

@@ -177,8 +177,9 @@
   };
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<main bind:this={main} onkeydown={key}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="all" bind:this={main} onkeydown={key}>
+  <h1 class="sr">Your notes</h1>
   <div class="page">
     <div class="top">
       <label class="field big">
@@ -254,7 +255,6 @@
             data-stop
             role="link"
             tabindex="-1"
-            aria-label="Open in {g.name}"
             onclick={(e) => click(e, g, b.line)}
             onkeydown={(e) => {
               if (e.key === "Enter" && e.target === e.currentTarget) void openNote(g.id, b.line);
@@ -268,10 +268,10 @@
     {/each}
     {#if groups && groups.length > show}<div {@attach sentinel}></div>{/if}
   </div>
-</main>
+</div>
 
 <style>
-  main {
+  .all {
     height: 100%;
     overflow: auto;
     scrollbar-gutter: stable;

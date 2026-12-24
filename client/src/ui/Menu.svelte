@@ -33,6 +33,11 @@
   } = $props();
   let el: HTMLElement;
   let open = $state(false);
+  $effect(() => {
+    if (!button) return;
+    el.previousElementSibling!.ariaHasPopup = "menu";
+    el.previousElementSibling!.ariaExpanded = `${open}`;
+  });
   let anchor: HTMLElement | undefined;
   let from: HTMLElement | undefined; // what had the focus, and gets it back
   let list = $state<Item[]>([]);
@@ -109,7 +114,8 @@
     {#if i === "line"}<hr />{:else if "heading" in i}<p class="label">{i.heading}</p>
     {:else}<button
         class={[{ danger: i.danger }]}
-        role="menuitem"
+        role={i.checked === undefined ? "menuitem" : "menuitemradio"}
+        aria-checked={i.checked}
         disabled={i.disabled}
         data-on={i.checked || undefined}
         onclick={() => {

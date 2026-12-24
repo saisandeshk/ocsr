@@ -117,6 +117,7 @@
   {#if s.now}{const c = $derived(s.now)}
     <div class="scroll" bind:this={box}>
       <article>
+        <h1 class="sr">Review</h1>
         <p class="eyebrow">
           {#if placed(c)}<button class="cut" onclick={lesson} {@attach tip("Open it in its lesson", "E")}>
               {c.no ? `${c.no} ` : ""}{c.title}

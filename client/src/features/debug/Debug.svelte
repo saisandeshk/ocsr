@@ -18,6 +18,7 @@
   import { desk } from "../../core/desk.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/arrows";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
@@ -389,9 +390,17 @@
         </div>{:else}<p class="none">Click beside a line number, or press F9.</p>{/each}
     </div>
     <div class={["col out", { hidden: s.phase === "idle" }]}>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected={side === "program"} onclick={() => (side = "program")}>Program</button><button
+      <div class="tabs" role="tablist" aria-label="Output" {@attach arrows}>
+        <button
           role="tab"
+          tabindex={side === "program" ? 0 : -1}
+          aria-selected={side === "program"}
+          onclick={() => (side = "program")}
+        >
+          Program
+        </button><button
+          role="tab"
+          tabindex={side === "ask" ? 0 : -1}
           aria-selected={side === "ask"}
           onclick={() => {
             side = "ask";

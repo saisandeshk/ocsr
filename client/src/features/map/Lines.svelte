@@ -299,7 +299,7 @@
     bind:this={pulse}
     data-path={here ? (view.kind === "line" ? view.path : atlas.topics[here]?.paths[0]) : undefined}
   ></i>
-  <ul class="sr">
+  <ul class="sr" role="none">
     {#each names as t (t)}<li id="{id}-{t}" role="option" aria-selected={t === selected}>
         {atlas.topics[t].title}, {standingOf(t).why.toLowerCase()}
       </li>{/each}

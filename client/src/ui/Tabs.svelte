@@ -109,6 +109,7 @@
         role="tab"
         tabindex={t.id === active ? 0 : -1}
         aria-selected={t.id === active}
+        aria-keyshortcuts={onclose && !fixed(t) ? "Delete" : undefined}
         draggable={!!onmove}
         onpointerdown={(e) => {
           if (e.button === 0) onpick(t.id);
@@ -142,7 +143,7 @@
       >
         {@render tab(t)}{#if onclose && !fixed(t)}<button
             tabindex="-1"
-            aria-label="Close"
+            aria-hidden="true"
             onpointerdown={(e) => e.stopPropagation()}
             onclick={(e) => {
               e.stopPropagation();

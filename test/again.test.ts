@@ -71,7 +71,7 @@ test("in the window: from the front page to the comparison", { timeout: 60_000 *
   const p = a.page;
   p.setDefaultTimeout(12_000 * patience);
   try {
-    await p.getByRole("button", { name: /Build .*[Hh]ash.* again solved on \d+ \w+/ }).click();
+    await p.getByRole("button", { name: /Build .*[Hh]ash.* again Solved on \d+ \w+/ }).click();
     await p.waitForFunction((id) => location.hash === "#/w/" + id, w);
     await p.locator(".monaco-editor .view-line").first().waitFor();
     const text = async () => (await d.api("GET", `/workspaces/${w}/file/${path}`)).data.text as string;

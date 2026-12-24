@@ -7,6 +7,7 @@
   import { ChevronRight, Copy, Trash2, X } from "@lucide/svelte";
   import type { Highlight } from "../../../../shared/pdf";
   import { toast } from "../../core/toast.svelte";
+  import { arrows } from "../../ui/arrows";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import type { Reading } from "./reading.svelte";
@@ -87,10 +88,18 @@
 </script>
 
 <aside aria-label="About this book">
-  <header role="tablist">
-    {#each tabs as [id, name]}<button role="tab" aria-selected={shelf === id} onclick={() => (shelf = id)}>
-        {name}{#if id === "marks" && r.marks.length}<span class="num">{r.marks.length}</span>{/if}
-      </button>{/each}<span class="gap"></span><Button look="quiet" size="s" icon={X} label="Close" onclick={onclose} />
+  <header>
+    <div class="shelves" role="tablist" aria-label="About this book" {@attach arrows}>
+      {#each tabs as [id, name]}<button
+          role="tab"
+          tabindex={shelf === id ? 0 : -1}
+          aria-selected={shelf === id}
+          onclick={() => (shelf = id)}
+        >
+          {name}{#if id === "marks" && r.marks.length}<span class="num">{r.marks.length}</span>{/if}
+        </button>{/each}
+    </div>
+    <span class="gap"></span><Button look="quiet" size="s" icon={X} label="Close" onclick={onclose} />
   </header>
   {#if shelf === "contents"}
     {#if outline.length}
@@ -223,6 +232,10 @@
     height: var(--h-tool);
     padding: 0 4px 0 6px;
     border-bottom: 1px solid var(--line);
+  }
+  .shelves {
+    display: flex;
+    height: 100%;
   }
   .gap {
     flex: 1;

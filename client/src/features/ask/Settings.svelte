@@ -25,7 +25,7 @@
     width={200}
     items={who.map(([v, l]) => ({ label: l, checked: asking.using === v, run: () => asking.choose({ using: v }) }))}
   >
-    {#snippet button({ toggle, open })}<Button onclick={toggle} pressed={open} aria-haspopup="menu">
+    {#snippet button({ toggle, open })}<Button onclick={toggle} pressed={open}>
         {who.find(([v]) => v === asking.using)?.[1] ?? asking.using}<ChevronDown size={13} strokeWidth={1.75} />
       </Button>{/snippet}
   </Menu>

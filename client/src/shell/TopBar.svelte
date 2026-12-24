@@ -86,7 +86,7 @@
         pressed={desk.ws.sizes.rail !== 0}
         onclick={() => run("rail.toggle")}
       />{/if}
-    <button class="home" onclick={() => go("/")} aria-label="Home">
+    <button class="home" onclick={() => go("/")} aria-label="ocsr, go to the desk">
       <Mark />{#if !desk.ws}<b>ocsr</b>{/if}
     </button>
     {#if desk.ws}<Menu {items} width={270}>
@@ -94,7 +94,7 @@
             <span class="cut">{desk.ws!.name}</span><ChevronDown size={13} class="chev" />
           </button>{/snippet}
       </Menu>
-    {:else}<nav>
+    {:else}<nav aria-label="Screens">
         {#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button
             aria-current={route.view === v ? "page" : undefined}
             onclick={() => go(to)}

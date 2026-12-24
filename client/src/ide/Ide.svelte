@@ -15,6 +15,7 @@
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
+  import { arrows } from "../ui/arrows";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu from "../ui/Menu.svelte";
@@ -376,10 +377,11 @@
 {#snippet panel()}
   <div class="panel">
     <div class="bar">
-      <div class="picks fades" role="tablist" aria-label="Panel">
+      <div class="picks fades" role="tablist" aria-label="Panel" {@attach arrows}>
         {#each list as p (p.id)}{const n = $derived(p.badge?.())}{const on = $derived(p.id === ide.panel)}<button
             role="tab"
             class="pick"
+            tabindex={on ? 0 : -1}
             aria-selected={on}
             onclick={() => ide.show(p.id)}
             {@attach (node) => {

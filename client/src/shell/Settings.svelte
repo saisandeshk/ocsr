@@ -58,7 +58,7 @@
   </div>{/snippet}
 <Dialog bind:open title="Settings" width={680}>
   <div class="cols">
-    <nav>
+    <nav aria-label="Settings">
       {#each pages as [id, label]}<button aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
           {label}
         </button>{/each}
