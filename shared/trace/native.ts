@@ -41,10 +41,13 @@ export class NativeTimeline extends Timeline {
   private wroteAt = new Column(Float64Array); private wroteSize = new Column(Float64Array);
   private grains = new Map<number, number[]>(); private large: number[] = [];
   private blocks: Block[] = []; private blockPages = new Map<number, number[]>(); private largeBlocks: number[] = [];
-  private slots: Slot[] = []; private results = new Map<number, Uint8Array>(); private fresh = true; private lastStop = { line: -1, call: -1 }; private ends = [new TextDecoder(), new TextDecoder()]; private last = false; private highest = 0;
+  private slots: Slot[] = []; private results = new Map<number, Uint8Array>(); private fresh = true; private lastStop = { line: -1, call: -1 }; private ends = [new TextDecoder(), new TextDecoder()]; private last = false; private failed = false; private highest = 0;
   private callEnds: number[] = []; private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
 
-  constructor(program: Program, sources: Record<string, string>) { super(); this.program = { ...program, points: { ...program.points, at: [...program.points.at], line: [...program.points.line], file: [...program.points.file], fn: [...program.points.fn], quiet: [...program.points.quiet] } }; this.types = program.types; this.files = program.files; this.sources = sources; }
+  constructor(program: Program, sources: Record<string, string>) { super(); this.program = { ...program, points: { ...program.points, at: [...program.points.at], line: [...program.points.line], file: [...program.points.file], fn: [...program.points.fn], quiet: [...program.points.quiet] } }; this.types = program.types; this.files = program.files; this.sources = sources;
+    // `for x in xs` makes an iterator of that name in Rust, which nobody has written.
+    if (program.files.some((f) => f.endsWith(".rs")) && !Object.values(sources).some((s) => /\blet\s+(?:mut\s+)?iter\b/.test(s))) this.hidden.add("iter");
+  }
 
   /* ── Reading the stream ── */
 
@@ -63,7 +66,7 @@ export class NativeTimeline extends Timeline {
       else if (tag === 4) { const what = d[i++], op = what & 15, at = number(), size = op === 2 ? 0 : number(), was = op === 3 ? number() : 0; this.heap(op, at, size, was, !!(what & 16)); }
       else if (tag === 5) wrote.push([signed(), number()]);
       else if (tag === 6) { const size = d[i++]; if (this.top >= 0) { this.results.set(this.top, d.slice(i, i + size)); this.leaving(); } i += size; }
-      else if (tag === 7) { const n = d[i++], flags = d[i++], at = number(), [name, words] = signals[n] ?? [`signal ${n}`, `signal ${n}`]; if (flags & 1) this.event("crash", (flags & 2 ? "Another thread was stopped" : "Stopped") + ` by ${words}` + (flags & 4 ? (at < 65536 ? `: it used the address ${at ? "0x" + at.toString(16) + ", close to NULL" : "NULL"}` : `: it used the address 0x${at.toString(16)}, which is not its own`) : ""), this.length); else this.event("signal", `${name} arrived`, this.length); }
+      else if (tag === 7) { const n = d[i++], flags = d[i++], at = number(), [name, words] = signals[n] ?? [`signal ${n}`, `signal ${n}`]; if (flags & 1) this.failed = true; if (flags & 1) this.event("crash", (flags & 2 ? "Another thread was stopped" : "Stopped") + ` by ${words}` + (flags & 4 ? (at < 65536 ? `: it used the address ${at ? "0x" + at.toString(16) + ", close to NULL" : "NULL"}` : `: it used the address 0x${at.toString(16)}, which is not its own`) : ""), this.length); else this.event("signal", `${name} arrived`, this.length); }
       else if (tag === 8) { const what = d[i++], n = number(); if (what === 1) this.event("thread", `Thread ${n + 1} began. Only the main thread is followed; what others change appears at its next line.`); else if (what === 2) this.event("fork", `A child process began (${n}). Only this process is followed.`); else if (what === 3) this.event("exec", "The program became another program here."); else this.event("cut", "It printed too much. The rest of the output was not kept."); }
       else if (tag === 9) this.paused = true; else if (tag === 10) this.last = true;
       else if (tag === 11) { const signal = d[i++], n = number(); this.paused = false; this.ending = signal ? { ok: false, code: null, signal: signalName(n), text: `Stopped by ${signals[n]?.[1] ?? "signal " + n}` } : { ok: n === 0, code: n, text: n ? `Ended with exit code ${n}` : "Ended normally" }; if (!this.events.some((e) => e.kind === "crash")) this.event("end", this.ending.text); }
@@ -89,7 +92,7 @@ export class NativeTimeline extends Timeline {
     }
     if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
     this.pointOf.push(p); this.frameTop.push(top); this.runEnd.push(this.runAt.n); this.wroteEnd.push(this.wroteAt.n);
-    const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last ? !quiet || line !== this.lastStop.line || this.top !== this.lastStop.call : (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
+    const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last ? (!quiet && this.failed) || line !== this.lastStop.line || this.top !== this.lastStop.call : (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
     if (stop) this.lastStop = { line, call: this.top }; this.addStep(line, points.file[p], this.top, stop);
   }
   /** Two frames on the same stack. A coroutine or a signal handler may run on another. */
@@ -235,7 +238,9 @@ export class NativeTimeline extends Timeline {
 
   /** The library's containers, shown as what they hold. */
   private view(v: (k: Value["kind"], text: string, more?: Partial<Value>) => Value, t: Type & { k: "struct" }, at: number, o: Owner, n: number, depth: number): Value | undefined {
-    const w = t.view!, held = (address: number, size: number): Owner | null => { const x = this.ownerAt(address, n); return x && x.at + x.size >= address + size ? x : null; };
+    const w = t.view!; let gone = false; const held = (address: number, size: number): Owner | null => { const x = this.ownerAt(address, n); if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) { gone = true; return null; } return x && x.at + x.size >= address + size ? x : null; };
+    // Memory that was given back holds leftovers. Showing them as the contents would be a lie.
+    const nothing = () => (gone ? v("opaque", "freed", { set: true }) : v("opaque", "not made yet", { set: false }));
     // What a container counts as its own has been stored, also when it was a zero that nobody could see arrive.
     const kept = (x: Value): Value => { x.set = true; return x; };
     const list = (kind: Value["kind"], places: { at: number; o: Owner }[], of: number, total: number, map = false): Value => {
@@ -243,40 +248,40 @@ export class NativeTimeline extends Timeline {
       return v(kind, map ? `{${items.slice(0, 5).map((x) => x.text).join(", ")}${total > 5 ? ", …" : ""}}` : brief(items, total, kind === "table" ? "{" : "[", kind === "table" ? "}" : "]"), { items, total });
     };
     switch (w.as) {
-      case "string": { const data = this.word(at + w.data), size = this.word(at + w.length); if (size > 2 ** 32 || (size && !this.readable(data, n))) return v("opaque", "not made yet", { set: false }); const s = this.chars(data, size, false); return v("text", JSON.stringify(s.text) + (s.whole ? "" : "…"), { total: size }); }
+      case "string": { const data = this.word(at + w.data), size = this.word(at + w.length); const x = this.ownerAt(data, n); if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) gone = true; if (gone || size > 2 ** 32 || (size && !this.readable(data, n))) return nothing(); const s = this.chars(data, size, false); return v("text", JSON.stringify(s.text) + (s.whole ? "" : "…"), { total: size }); }
       case "sequence": {
-        const from = this.word(at + w.from), each = this.sizeOf(w.of), count = w.count !== undefined ? this.word(at + w.count) : each ? (this.word(at + w.to!) - from) / each : 0; if (count < 0 || count > 2 ** 32 || !Number.isInteger(count)) return v("opaque", "not made yet", { set: false }); if (!count) return v("array", "[]", { items: [], total: 0 });
-        const x = held(from, count * each); if (!x) return v("opaque", "not made yet", { set: false }); return list("array", Array.from({ length: depth > 5 ? 0 : Math.min(count, LIST) }, (_, i) => ({ at: from + i * each, o: x })), w.of, count);
+        const from = this.word(at + w.from), each = this.sizeOf(w.of), count = w.count !== undefined ? this.word(at + w.count) : each ? (this.word(at + w.to!) - from) / each : 0; if (count < 0 || count > 2 ** 32 || !Number.isInteger(count)) return nothing(); if (!count) return v("array", "[]", { items: [], total: 0 });
+        const x = held(from, count * each); if (!x) return nothing(); return list("array", Array.from({ length: depth > 5 ? 0 : Math.min(count, LIST) }, (_, i) => ({ at: from + i * each, o: x })), w.of, count);
       }
       case "same": { const inner = this.value("", w.of, at + w.at, o, n, depth); return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, shape: inner.shape, to: inner.to, set: inner.set }; }
       case "chain": {
-        const count = w.count === undefined ? -1 : this.word(at + w.count), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return v("opaque", "not made yet", { set: false }); let node = this.word(at + w.first), total = 0; const end = w.ring ? at + w.first : 0;
-        for (; node && node !== end && total < 10000 && (count < 0 || total < count); total++) { const x = held(node, w.at); if (!x) { if (!total) return v("opaque", "not made yet", { set: false }); break; } if (places.length < LIST) places.push({ at: node + w.at, o: x }); node = this.word(node); }
+        const count = w.count === undefined ? -1 : this.word(at + w.count), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return nothing(); let node = this.word(at + w.first), total = 0; const end = w.ring ? at + w.first : 0;
+        for (; node && node !== end && total < 10000 && (count < 0 || total < count); total++) { const x = held(node, w.at); if (!x) { if (!total) return nothing(); break; } if (places.length < LIST) places.push({ at: node + w.at, o: x }); node = this.word(node); }
         return list(w.map || !w.ring ? (w.ring ? "array" : count < 0 ? "array" : "table") : "array", places, w.of, count < 0 ? total : count, w.map);
       }
       case "tree": {
-        const count = this.word(at + w.count), head = at + w.head, places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return v("opaque", "not made yet", { set: false });
+        const count = this.word(at + w.count), head = at + w.head, places: { at: number; o: Owner }[] = []; if (count > 2 ** 32) return nothing();
         // The library's own walk: go right once and left to the end, or else climb.
-        let node = this.word(head + 16); for (let i = 0; i < count && i < LIST; i++) { const x = held(node, w.at); if (!x) { if (!i) return v("opaque", "not made yet", { set: false }); break; } places.push({ at: node + w.at, o: x }); let right = this.word(node + 24); if (right) { for (let k = 0, l; k < 64 && (l = this.word(right + 16)); k++) right = l; node = right; } else { let up = this.word(node + 8); for (let k = 0; k < 64 && node === this.word(up + 24); k++) { node = up; up = this.word(up + 8); } if (this.word(node + 24) !== up) node = up; } }
+        let node = this.word(head + 16); for (let i = 0; i < count && i < LIST; i++) { const x = held(node, w.at); if (!x) { if (!i) return nothing(); break; } places.push({ at: node + w.at, o: x }); let right = this.word(node + 24); if (right) { for (let k = 0, l; k < 64 && (l = this.word(right + 16)); k++) right = l; node = right; } else { let up = this.word(node + 8); for (let k = 0; k < 64 && node === this.word(up + 24); k++) { node = up; up = this.word(up + 8); } if (this.word(node + 24) !== up) node = up; } }
         return list("table", places, w.of, count, w.map);
       }
       case "deque": {
         const each = this.sizeOf(w.of), per = each < 512 ? Math.floor(512 / each) : 1, cur = this.word(at + w.start), last = this.word(at + w.start + 16); let map = this.word(at + w.start + 24); const endCur = this.word(at + w.finish), endFirst = this.word(at + w.finish + 8), endMap = this.word(at + w.finish + 24);
-        const count = (endMap - map) / 8 * per - (cur - (last - per * each)) / each + (endCur - endFirst) / each; if (!(count >= 0) || count > 2 ** 32 || !Number.isInteger(count)) return v("opaque", "not made yet", { set: false }); const places: { at: number; o: Owner }[] = [];
+        const count = (endMap - map) / 8 * per - (cur - (last - per * each)) / each + (endCur - endFirst) / each; if (!(count >= 0) || count > 2 ** 32 || !Number.isInteger(count)) return nothing(); const places: { at: number; o: Owner }[] = [];
         let p = cur, stop = last; for (let i = 0; i < count && i < LIST; i++) { if (p === stop) { map += 8; p = this.word(map); stop = p + per * each; } const x = held(p, each); if (!x) break; places.push({ at: p, o: x }); p += each; } return list("array", places, w.of, count);
       }
       case "ring": {
-        const data = this.word(at + w.data), first = this.word(at + w.head), count = this.word(at + w.count), room = this.word(at + w.room), each = this.sizeOf(w.of); if (!count) return v("array", "[]", { items: [], total: 0 }); const x = count <= room && room < 2 ** 32 ? held(data, room * each) : null; if (!x) return v("opaque", "not made yet", { set: false });
+        const data = this.word(at + w.data), first = this.word(at + w.head), count = this.word(at + w.count), room = this.word(at + w.room), each = this.sizeOf(w.of); if (!count) return v("array", "[]", { items: [], total: 0 }); const x = count <= room && room < 2 ** 32 ? held(data, room * each) : null; if (!x) return nothing();
         return list("array", Array.from({ length: Math.min(count, LIST) }, (_, i) => ({ at: data + ((first + i) % room) * each, o: x })), w.of, count);
       }
       case "swiss": { // a byte for each place says whether it is taken; the entries lie in front of those bytes, backwards
-        const control = this.word(at + w.control), mask = this.word(at + w.mask), count = this.word(at + w.count), each = this.sizeOf(w.of), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32 || mask > 2 ** 32) return v("opaque", "not made yet", { set: false });
+        const control = this.word(at + w.control), mask = this.word(at + w.mask), count = this.word(at + w.count), each = this.sizeOf(w.of), places: { at: number; o: Owner }[] = []; if (count > 2 ** 32 || mask > 2 ** 32) return nothing();
         for (let i = 0; i <= mask && places.length < Math.min(count, LIST); i++) { if (this.memory.byte(control + i) & 0x80) continue; const a = control - (i + 1) * each, x = held(a, each); if (!x) break; places.push({ at: a, o: x }); }
         if (!w.map) { const items = places.map((p, i) => { const pair = this.value("", w.of, p.at, p.o, n, depth + 1); return kept({ ...(pair.items?.[0] ?? pair), name: String(i) }); }); return v("table", brief(items, count, "{", "}"), { items, total: count }); }
         return list("table", places, w.of, count, true);
       }
       case "btree": {
-        const count = this.word(at + w.count), items: Value[] = []; if (!count) return v("table", "{}", { items: [], total: 0 }); if (count > 2 ** 32) return v("opaque", "not made yet", { set: false }); const kSize = this.sizeOf(w.key), vSize = this.sizeOf(w.value);
+        const count = this.word(at + w.count), items: Value[] = []; if (!count) return v("table", "{}", { items: [], total: 0 }); if (count > 2 ** 32) return nothing(); const kSize = this.sizeOf(w.key), vSize = this.sizeOf(w.value);
         const walk = (node: number, height: number) => {
           const x = height < 20 ? held(node, w.edges) : null; if (!x) return; const length = Number(this.integer(node + w.length, 2, false));
           for (let i = 0; i <= length && i <= 11; i++) {
@@ -297,10 +302,10 @@ export class NativeTimeline extends Timeline {
   /* ── The whole state ── */
 
   /** Entering a block again starts its variables' lives again: the last step at which this call came in from outside. */
-  private enteredScope(call: number, scope: [number, number], n: number) { const at = this.program.points.at; for (let k = n; k > this.calls[call].start; k--) { if (n - k > 20000) break; if (this.callOf.data[k] !== call) { const c = this.calls[this.callOf.data[k]]; if (c && c.depth > this.calls[call].depth) { k = Math.min(k, Math.max(c.start, this.outer(c.id, call).start)); } continue; } const a = at[this.pointOf.data[k]]; if (a < scope[0] || a >= scope[1]) return k; } return this.calls[call].start; }
+  private enteredScope(call: number, scope: [number, number][], n: number) { const at = this.program.points.at; for (let k = n; k > this.calls[call].start; k--) { if (n - k > 20000) break; if (this.callOf.data[k] !== call) { const c = this.calls[this.callOf.data[k]]; if (c && c.depth > this.calls[call].depth) { k = Math.min(k, Math.max(c.start, this.outer(c.id, call).start)); } continue; } const a = at[this.pointOf.data[k]]; if (!within(scope, a)) return k; } return this.calls[call].start; }
   /** The call that `call` made, on the way to one somewhere below it. */
   private outer(id: number, call: number) { let c = this.calls[id]; while (c.parent !== call && c.parent >= 0) c = this.calls[c.parent]; return c; }
-  private begun = new Map<string, number>();
+  private begun = new Map<string, number>(); private hidden = new Set<string>();
   /** A variable begins where its line is first reached. Until then the compiler may have lent its place to something else. */
   private begins(call: number, i: number, v: Var, from: number, n: number): number {
     const key = `${call}.${i}.${from}`, known = this.begun.get(key), quiet = this.program.points.quiet; if (known !== undefined) return known <= n ? known : Infinity;
@@ -313,7 +318,7 @@ export class NativeTimeline extends Timeline {
     return stack.map(({ call, at }) => {
       const slot = this.slots[call.id], fn = slot.fn, p = this.pointOf.data[at], pc = points.at[p], line = points.line[p], begun = !points.quiet[p] || at > call.start, saved = this.savedBy(call.id, n), vars: { v: Var; o: Owner; seen: boolean }[] = [];
       fn.vars.forEach((v, i) => {
-        if (v.scope && (pc < v.scope[0] || pc >= v.scope[1])) return; const where = this.resolve(v.loc, slot.frame, saved), size = this.sizeOf(v.type, slot.frame), since = v.fixed ? 0 : v.param ? call.start : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at), o: Owner = { id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`, at: where, size, type: v.type, since, name: v.name, frame: slot.frame };
+        if ((v.scope && !within(v.scope, pc)) || this.hidden.has(v.name)) return; const where = this.resolve(v.loc, slot.frame, saved), size = this.sizeOf(v.type, slot.frame), since = v.fixed ? 0 : v.param ? call.start : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at), o: Owner = { id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`, at: where, size, type: v.type, since, name: v.name, frame: slot.frame };
         const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0; vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
       });
       // An inner variable hides an outer one of the same name.
@@ -374,6 +379,7 @@ export class NativeTimeline extends Timeline {
 
 /* ── Writing values down ─────────────────────────────────────────────────── */
 
+const within = (scope: [number, number][], at: number) => scope.some(([lo, hi]) => at >= lo && at < hi);
 const hex = (n: number) => "0x" + n.toString(16);
 const escapes: Record<number, string> = { 0: "\\0", 7: "\\a", 8: "\\b", 9: "\\t", 10: "\\n", 11: "\\v", 12: "\\f", 13: "\\r", 27: "\\e", 39: "\\'", 92: "\\\\" };
 const quoted = (n: number) => `'${escapes[n] ?? (n >= 32 && n < 127 ? String.fromCharCode(n) : n > 159 && n < 0x110000 ? String.fromCodePoint(n) : "\\x" + (n & 255).toString(16).padStart(2, "0"))}'`;

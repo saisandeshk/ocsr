@@ -70,7 +70,8 @@ function read(text: string): Uses {
 
 /** Fields that lead on to another of the same kind, and those that lead back. */
 const ONWARD = /^(next|nxt|link|succ|rest|tail|cdr|flink|forward|sibling)$|next$/i, BACK = /^(prev|previous|pred|parent|up|back|blink|owner|p)$|prev$|parent$/i, SIDE = /^(left|right|l|r|lo|hi|lchild|rchild|low|high|less|more|lt|gt|yes|no|first|second)$|left$|right$|child$/i, RIGHT = /^(right|r|hi|rchild|high|more|gt|yes|second)$|right$/i;
-const kindOf = (type: string) => type.replace(/\b(struct|class|const|volatile|enum)\b/g, "").replace(/[*&\s]+$/, "").trim();
+/** "node" of "struct node *", "list.Node" and "a::Node". */
+const kindOf = (type: string) => type.replace(/\b(struct|class|const|volatile|enum)\b/g, "").replace(/[*&\s]+$/, "").trim().split(/::|\./).pop()!;
 
 type Row = { name: string; v: Value };
 
@@ -181,7 +182,7 @@ class Builder {
   /** Whether a field leads to another of its own kind. */
   private links(own: string, x: Value) {
     if (x.kind === "pointer" || x.to) { const o = x.to?.id && this.objs.get(x.to.id); if (o && x.to!.state !== "null") return o.value.kind === "struct" && kindOf(o.value.type) === own; }
-    if (x.kind === "pointer") return kindOf(x.type) === own && !/\*\s*\*/.test(x.type);
+    if (x.kind === "pointer") return x.type.split(/\W+/).includes(own) && !/\*\s*\*/.test(x.type);
     return x.kind === "none" && (ONWARD.test(x.name) || BACK.test(x.name) || SIDE.test(x.name));
   }
   private struct(b: Box, v: Value) {

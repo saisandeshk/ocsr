@@ -49,7 +49,8 @@ export default function (app: App) {
         const state = { rest: "" }; p.data.setEncoding("utf8"); p.data.on("data", (d: string) => { for (const text of lines(state, d)) send(JSON.stringify({ say: "lines", text } satisfies Tell)); });
         recorder = p; source = p.data;
       } else {
-        const { sanitize: _, opt: __, ...options } = r.options ?? {}, built: Built = t?.kind === "built" ? { kind: "native", lang, program: t.exe, args: "", cwd: t.cwd, files: [], env: t.env } : await build(id, dir, { ...r, args: "", options }, tools);
+        const { sanitize: _, opt: __, ...options } = r.options ?? {}; if (lang === "zig") options.flags = `${options.flags ?? ""} -fllvm`; // its own backend describes programs in a dialect of its own
+      const built: Built = t?.kind === "built" ? { kind: "native", lang, program: t.exe, args: "", cwd: t.cwd, files: [], env: t.env } : await build(id, dir, { ...r, args: "", options }, tools);
         if (!current()) return;
         if (built.kind !== "native") throw new Fail(400, "This program cannot be recorded.");
         const p = await recordNative({ exe: built.program, dir, cwd: place ?? built.cwd, args: [...words(built.args), ...args], stdin, limit: STEPS, env: built.env }); problem = p.problem;

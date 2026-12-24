@@ -98,7 +98,8 @@ class Entries {
 
 type Row = { at: number; file: string; line: number; end: boolean };
 const joined = (dir: string, name: string) => { const parts: string[] = []; for (const p of (name.startsWith("/") ? name : dir + "/" + name).split("/")) if (p === "..") parts.pop(); else if (p && p !== ".") parts.push(p); return "/" + parts.join("/"); };
-function readLines(elf: Elf, offset: number, home: string): Row[] {
+/** `files`: the numbers other parts of the debug information call them by. */
+function readLines(elf: Elf, offset: number, home: string): { rows: Row[]; files: string[] } {
   const r = new Reader(elf.sections.get(".debug_line")!.body, offset), string = (section: string, at: number) => new Reader(elf.sections.get(section)!.body, at).str(), rows: Row[] = [];
   const end = r.u32() + r.i, version = r.u16(); if (version >= 5) r.i += 2; const program = r.u32() + r.i, step = r.u8(); if (version >= 4) r.u8(); r.u8(); const base = r.s8(), range = r.u8(), first = r.u8(), lengths = r.take(first - 1), files: string[] = [];
   if (version >= 5) {
@@ -115,7 +116,7 @@ function readLines(elf: Elf, offset: number, home: string): Row[] {
     else if (op === 1) row(); else if (op === 2) at += r.leb() * step; else if (op === 3) line += r.sleb(); else if (op === 4) file = r.leb(); else if (op === 8) at += Math.floor((255 - first) / range) * step; else if (op === 9) at += r.u16();
     else for (let n = lengths[op - 1]; n > 0; n--) r.leb();
   }
-  return rows;
+  return { rows, files };
 }
 
 /* ── Where frames begin ──────────────────────────────────────────────────── */
@@ -208,7 +209,7 @@ class Types {
     }
     // rustc numbers the fields of a tuple __0, __1.
     if (t.members.length && t.members.every((m) => /^__\d+$/.test(m.name))) t.members.forEach((m) => (m.name = m.name.slice(2)));
-    const std = this.qualified(d); if (/^(std|__gnu_cxx|alloc|core)::/.test(std) || name === "&str" || name.startsWith("&[") || name.startsWith("&mut [")) this.waiting.push({ d, t, full: std });
+    const std = this.qualified(d); if (/^(std|__gnu_cxx|alloc|core)::/.test(std) || name === "&str" || name.startsWith("&[") || name.startsWith("&mut [") || name.startsWith("[]") || name.startsWith("[:")) this.waiting.push({ d, t, full: std });
     return t;
   }
   private waiting: { d: Die; t: Type & { k: "struct" }; full: string }[] = [];
@@ -268,6 +269,7 @@ class Types {
       }
       case "Vec": { const b = p("buf"), at = b && this.firstPointer(b.type), n = p("len"); return at && n && { as: "sequence", of: arg(0), from: b.at + at.at, count: n.at }; }
     }
+    if (/^\[(\]|:)/.test(t.name)) { const a = p("ptr"), n = p("len"), of = a && this.pointee(a.type), one = of !== undefined ? this.strip(of) : undefined; if (!a || !n || of === undefined) return; return /\bu8$/.test(t.name) || one?.k === "char" ? { as: "string", data: a.at, length: n.at } : { as: "sequence", of, from: a.at, count: n.at }; } // a slice in Zig
     if (t.name === "&str") { const a = p("data_ptr"), n = p("length"); return a && n && { as: "string", data: a.at, length: n.at }; }
     if (t.name.startsWith("&")) { const a = p("data_ptr"), n = p("length"); return a && n && { as: "sequence", of: this.pointee(a.type), from: a.at, count: n.at }; }
   }
@@ -297,7 +299,7 @@ export function describe(file: Uint8Array, own: (path: string) => string | null,
   const types = new Types(e, (x) => locate(x)), functions: Fn[] = [], globals: Var[] = [], rows: Row[] = [], bases: { fn: Fn; base: Uint8Array | undefined; die: Die }[] = [], seen = new Set<string>();
   // Only the units with lines of the user's are read in full: a program in Rust carries megabytes about its library.
   for (const u of e.units) {
-    const root = e.read(u, true); if (root.tag !== T.unit || root.lines === undefined) continue; const home = String(e.get(root, "dir") ?? "/"), all = readLines(elf, root.lines, home); if (!all.some((x) => !x.end && fileOf(x.file) >= 0)) continue;
+    const root = e.read(u, true); if (root.tag !== T.unit || root.lines === undefined) continue; const home = String(e.get(root, "dir") ?? "/"), { rows: all, files: table } = readLines(elf, root.lines, home); if (!all.some((x) => !x.end && fileOf(x.file) >= 0)) continue;
     rows.push(...all); const full = e.read(u), scopeName = (d: Die) => { let s = String(e.get(d, "name") ?? "?"); const o = d.specification ? e.find(d.specification) : d.origin ? e.find(d.origin) : d; for (let p = (o?.specification ? e.find(o.specification) : o)?.parent; p; p = p.parent) if ((p.tag === T.namespace || p.tag === T.struct || p.tag === T.class) && e.get(p, "name")) s = tidy(String(e.get(p, "name"))) + "::" + s; return tidy(s); };
     const fixed = (d: Die, name = String(e.get(d, "name") ?? "")): Var | undefined => { const loc = locate(d.location); if (!name || !loc || (loc.in !== "fixed" && loc.in !== "thread") || /^(__ioinit|_ZG|__)/.test(name)) return; if (loc.in === "thread" && !tls) return; return { name, type: types.of(e.get(d, "type")), loc, line: Number(e.get(d, "line") ?? 0), fixed: true }; };
     const visit = (d: Die) => {
@@ -305,7 +307,7 @@ export function describe(file: Uint8Array, own: (path: string) => string | null,
         if (k.tag === T.function && k.low !== undefined && k.high > k.low) {
           const line = Number(e.get(k, "line") ?? 0), fn: Fn = { name: scopeName(k), file: -1, line, low: k.low, high: k.high, vars: [], returns: types.of(e.get(k, "type")), saved: [], frame: [] };
           bases.push({ fn, base: k.frame, die: k }); functions.push(fn); if (k.kids.some((x) => x.tag === T.function || x.tag === T.struct || x.tag === T.class)) visit(k);
-        } else if (k.tag === T.variable) { const v = fixed(k); if (v && !seen.has(v.loc.in + v.loc.at)) { seen.add(v.loc.in + v.loc.at); if (k.file === undefined && !k.specification) continue; globals.push(v); } }
+        } else if (k.tag === T.variable) { const v = fixed(k), from = table[Number(k.file ?? k.specification ? (k.file ?? e.get(k, "file")) : NaN)]; if (from !== undefined && fileOf(from) < 0) continue; if (v && !seen.has(v.loc.in + v.loc.at)) { seen.add(v.loc.in + v.loc.at); if (k.file === undefined && !k.specification) continue; globals.push(v); } }
         else if (k.tag === T.namespace || ((k.tag === T.struct || k.tag === T.class || k.tag === T.block) && k.kids.some((x) => x.tag === T.function || x.tag === T.variable || x.tag === T.struct || x.tag === T.class))) visit(k);
       }
     };
@@ -327,9 +329,9 @@ export function describe(file: Uint8Array, own: (path: string) => string | null,
     f.saved = settled.saved.filter((x) => x[0] !== 6 && x[0] !== 16); f.frame = settled.reg >= 0 ? [[settled.reg, settled.off]] : [];
     // Where the frame base is a register, its value is the frame's top less a constant once the function has begun.
     const op = base?.[0], frameBase: Loc | undefined = op === 0x9c ? { in: "frame", at: 0 } : op !== undefined && op >= 0x50 && op <= 0x6f ? (op - 0x50 === settled.reg ? { in: "frame", at: -settled.off } : { in: "register", at: op - 0x50 }) : undefined;
-    const walk = (d: Die, scope?: [number, number]) => { for (const k of d.kids) {
+    const walk = (d: Die, scope?: [number, number][]) => { for (const k of d.kids) {
       if (k.tag === T.param || k.tag === T.variable) { const name = String(e.get(k, "name") ?? ""), l = locate(k.location, frameBase); if (!name || (!l && k.location === undefined)) continue; if (!l || Number.isNaN(l.at)) continue; if (l.in === "register") registers |= 1 << l.at; if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg)/.test(name)) continue; f.vars.push({ name, type: types.of(e.get(k, "type")), loc: l, line: Number(e.get(k, "line") ?? 0), ...(k.tag === T.param ? { param: true } : {}), ...(l.in === "fixed" || l.in === "thread" ? { fixed: true } : {}), ...(scope ? { scope } : {}) }); }
-      else if (k.tag === T.block) { const r = e.ranges(k); walk(k, r.length ? [Math.min(...r.map((x) => x[0])), Math.max(...r.map((x) => x[1]))] : scope); }
+      else if (k.tag === T.block) { const r = e.ranges(k); walk(k, r.length ? r : scope); }
     } };
     walk(die);
     const back = f.returns < 0 ? 0 : 1 | (flat(types, f.returns).some((x) => x.float) ? 2 : 0) | (flat(types, f.returns).some((x) => x.wide) ? 4 : 0), fp = list.find((x) => x.reg === 6)?.off ?? 0; plan.push(`fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${settled.reg === 7 ? settled.off : 0} ${back}`);

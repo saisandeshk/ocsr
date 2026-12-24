@@ -30,7 +30,7 @@ export type Type = { name: string; size: number } & (
   | { k: "alias"; to: number }
   | { k: "function" | "opaque" });
 
-export type Var = { name: string; type: number; loc: Loc; line: number; param?: boolean; fixed?: boolean; /** The addresses where it exists, when not the whole function. */ scope?: [number, number] };
+export type Var = { name: string; type: number; loc: Loc; line: number; param?: boolean; fixed?: boolean; /** The addresses where it exists, when not the whole function. */ scope?: [number, number][] };
 export type Fn = { name: string; file: number; line: number; low: number; high: number; vars: Var[]; returns: number; /** Registers this function saves, and where in its frame. */ saved: [number, number][]; /** What the frame's registers were, from its top: [register, distance]. */ frame: [number, number][] };
 /** Points are the places where the program can stop, as columns. `quiet` ones only open a function. */
 export type Points = { at: number[]; line: number[]; file: number[]; fn: number[]; quiet: number[] };

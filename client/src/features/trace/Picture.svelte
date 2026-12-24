@@ -24,7 +24,7 @@
     for (const t of s.tags) {
       const b = s.boxes.get(t.box)!, p = l.at.get(t.box)!;
       if (t.cell?.startsWith("^")) { const c = b.cells.find((x) => x.key === `0,${t.cell!.slice(1)}`)!; side(t, { x: p.x + c.x + c.w / 2, y: p.y - 3, anchor: "middle", mark: "" }); continue; }
-      if (t.cell?.startsWith("~")) { const c = b.cells.find((x) => x.key === t.cell)!; side(t, { x: p.x - 4, y: p.y + c.y + c.h / 2 + 4, anchor: "end", mark: "" }); continue; }
+      if (t.cell?.startsWith("~")) { const c = b.cells.find((x) => x.key === t.cell)!; const left = p.x + PAD > t.name.length * TAG + 6; side(t, { x: left ? p.x - 4 : p.x + b.w + 6, y: p.y + c.y + c.h / 2 + 4, anchor: left ? "end" : "start", mark: "" }); continue; }
       if (t.under && t.cell) { const k = `${t.box} ${t.cell}`; under.set(k, [...(under.get(k) ?? []), t]); continue; }
       const x = above.get(t.box) ?? 0, own = t.id.split("/")[0] === t.box || s.calls; above.set(t.box, x + t.name.length * TAG + 10); out.push({ ...t, x: p.x + x + 1, y: p.y - 5, anchor: "start", mark: own ? "" : "down" });
     }

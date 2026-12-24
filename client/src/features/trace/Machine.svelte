@@ -21,10 +21,11 @@
   const s = $derived(machine.now), t = $derived(machine.timeline), busy = $derived(machine.phase === "building" || machine.phase === "recording"), file = $derived(machine.path?.split("/").pop() ?? ""), kept = $derived(runner.kept(machine.path));
   const next = $derived(machine.can(ide.active) && !ide.tab?.virtual ? ide.active : machine.path), printed = $derived((void machine.version, !!t?.printed.length));
   const crash = $derived(machine.events.find((e) => e.kind === "crash")), note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
+  const address = (text: string) => text === "→" || text.startsWith("0x");
   /** In words: what went wrong, what a call gave back, what the last line changed. */
   const says = $derived.by(() => {
     if (!s || !t) return null; if (crash) return { text: crash.text, tone: "bad" }; if (note) return { text: note.kind === "error" ? `raised ${note.text}` : note.text, tone: note.kind === "error" ? "warn" : "" };
-    const r = s.returned; if (r && r.text && !(r.text === "None" && /__init__$/.test(r.name))) return { text: /^0x/.test(r.text) ? `${r.name} returned an address` : `${r.name} ${r.gave ? "gave" : "returned"} ${r.text}`, tone: "" };
+    const r = s.returned; if (r && r.text && !(r.text === "None" && /__init__$/.test(r.name))) return { text: address(r.text) ? `${r.name} returned an address` : `${r.name} ${r.gave ? "gave" : "returned"} ${r.text}`, tone: "" };
     const c = t.call(s.step), first = machine.at === 0 || t.call(t.stops[machine.at - 1]) !== c; if (first && c.parent >= 0 && t.stops[machine.at - 1] < c.start) return { text: `${c.name} begins`, tone: "" };
     return { text: news(s, machine.changed, /^(c|cpp|rust|zig)$/.test(langOf(s.path))), tone: "" };
   });
@@ -62,7 +63,7 @@
         {#each s.frames as f, i (f.call)}{const open = $derived(more[f.call] ?? (i < 2 || s.frames.length < 5 || i === s.frames.length - 1))}
           {#if s.gap && i === s.gap.after}<p class="gap">{s.gap.count} more calls in between</p>{/if}
           {#if s.frames.length > 1 || f.name !== "main"}<div class={["call", { top: i === 0 }]}><button class="fold" aria-expanded={open} aria-label={open ? "Fold" : "Unfold"} onclick={() => (more[f.call] = !open)}><ChevronDown size={12} /></button><button class="name cut" onclick={() => ide.open(f.path, { line: f.line })}>{f.name}</button>{#if !open}<span class="brief cut">{f.vars.slice(0, 4).map((v) => `${v.name}=${v.text}`).join("  ")}</span>{/if}<small>{f.line}</small></div>{/if}
-          {#if open}<Values rows={f.vars} way={f.name} />{#if f.result && f.result !== "None"}<p class="gives">returns <b>{f.result.startsWith("0x") ? "an address" : f.result}</b></p>{/if}{/if}
+          {#if open}<Values rows={f.vars} way={f.name} />{#if f.result && f.result !== "None"}<p class="gives">returns <b>{address(f.result) ? "an address" : f.result}</b></p>{/if}{/if}
         {/each}
         {#if s.globals.length}<div class="call"><span class="fold"></span><span class="name">Global</span></div><Values rows={s.globals} way="global" />{/if}
       </div>
