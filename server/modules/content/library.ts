@@ -1,0 +1,136 @@
+// Everything there is to learn from, in one object: found on disk, indexed once, rendered when asked.
+// It has no web server in it, so worker threads (plans, search, the audit) can hold one of their own.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { parse as yaml } from "yaml";
+import type { Atlas, Case, Doc, Question, Unit } from "../../../shared/types.ts";
+import { root, type SourceRepo } from "../../config.ts";
+import { Fail } from "../../http.ts";
+import { compile, readUnits, topicUnits, type Links, type UnitAt } from "./atlas.ts";
+import { planCourse, recordOf, type CellFiles, type Plan } from "./cells.ts";
+import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
+import { exerciseDoc, projectDoc, readOser, type Oser } from "./exercise.ts";
+import { darken, measure, type Figure } from "./figure.ts";
+import { fences, lessonDoc, nodesOf, pageDoc, type Faults } from "./lesson.ts";
+import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { find, specs, type Spec, type Tree } from "./sources.ts";
+
+/** Raise when what is saved between runs changes shape. */
+const FORMAT = 3;
+type Index = { courses: Course[]; oser: Oser | null; trentorch: TrenTorch | null; units: Record<string, UnitAt[]>; atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] };
+type Place = { page: Page | CoursePart; lesson?: Lesson; course: Course };
+export type Known = { ref: string; kind: Doc["kind"]; title: string; no?: string; under: string; topics: string[] };
+type Plans = Record<string, (Plan | null)[]>;
+
+export class Library {
+  specs: Spec[]; trees: Record<string, Tree | null> = {}; index!: Index; courses = new Map<string, Course>(); links: Links; stamp = "";
+  private dir: string; private places = new Map<string, Place>(); private docs = new Map<string, Promise<Doc & Faults>>(); private plans = new Map<string, Promise<Plans>>(); private lines = new Map<string, string[]>(); private figures = new Map<string, Figure | null>(); private cases: Record<string, Case[]>;
+  /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
+  planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
+
+  constructor(cache: string, own: Record<string, Partial<SourceRepo>> = {}) {
+    this.dir = join(cache, "content"); this.specs = specs(own); mkdirSync(this.dir, { recursive: true });
+    this.links = yaml(readFileSync(join(root, "content/links.yaml"), "utf8")); this.cases = JSON.parse(readFileSync(join(root, "content/cases.json"), "utf8")); this.load();
+  }
+  private saved<T>(name: string, make: () => T): T {
+    const f = join(this.dir, name); if (existsSync(f)) try { return JSON.parse(readFileSync(f, "utf8")); } catch { /* written again below */ }
+    const v = make(); writeFileSync(f + ".new", JSON.stringify(v)); renameSync(f + ".new", f); return v;
+  }
+  /** Finds the sources and reads their shape. Quick when nothing changed since last time. Returns whether anything did. */
+  load(): boolean {
+    for (const s of this.specs) this.trees[s.id] = find(s, this.dir);
+    const h = createHash("sha1").update(String(FORMAT)); for (const s of this.specs) h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`); for (const f of ["content/links.yaml", "content/sources.json"]) h.update(readFileSync(join(root, f)));
+    const stamp = h.digest("hex").slice(0, 16); if (stamp === this.stamp) return false; this.stamp = stamp;
+    this.index = this.saved(`index-${stamp}.json`, () => this.read()); this.courses = new Map(this.index.courses.map((c) => [c.id, c]));
+    this.places.clear(); this.docs.clear(); this.plans.clear(); this.lines.clear(); this.figures.clear();
+    for (const course of this.index.courses) if (!course.hidden) { for (const p of course.pages) this.places.set(p.ref, { page: p, course }); for (const p of course.parts) { this.places.set(p.ref, { page: p, course }); for (const l of p.lessons) this.places.set(l.ref, { page: p, lesson: l, course }); } }
+    return true;
+  }
+  private read(): Index {
+    const { roadmap, courses: c, oser: o, trentorch: t, atlas: a } = this.trees, hidden = new Set(this.specs.find((s) => s.id === "courses")?.hidden);
+    const ids = c ? [...new Set(c.list("courses").map((f) => f.split("/")).filter((p) => p.length === 3 && p[2] === "README.md").map((p) => p[1]))].sort() : [], courses = ids.map((id) => readCourse(c!, id, hidden.has(id)));
+    const oser = o ? readOser(o) : null, trentorch = t ? readTrenTorch(t) : null, units = a ? readUnits(a) : {}, made = compile({ roadmap, courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units }, this.links);
+    return { courses, oser, trentorch, units, ...made };
+  }
+  get atlas() { return this.index.atlas; }
+  topics(ref: string) { return this.index.topicsOf[ref] ?? []; }
+
+  /** Every document, with enough to list or search it. */
+  known(): Known[] {
+    const out: Known[] = [];
+    for (const c of this.index.courses) if (!c.hidden) for (const p of c.parts) for (const l of p.lessons) out.push({ ref: l.ref, kind: "lesson", title: l.title, no: l.no, under: `${c.title} · ${p.title}`, topics: this.topics(l.ref) });
+    for (const p of this.index.oser?.projects ?? []) { out.push({ ref: p.ref, kind: "exercise", title: p.title, under: "OSER", topics: this.topics(p.ref) }); for (const r of p.steps) { const s = this.index.oser!.refs[r]; out.push({ ref: r, kind: "exercise", title: s.title, no: s.final ? "Final" : String(s.no), under: p.title, topics: this.topics(r) }); } }
+    for (const s of Object.values(this.index.trentorch?.sections ?? {})) s.problems.forEach((r, i) => out.push({ ref: r, kind: "problem", title: this.index.trentorch!.problems[r].title, no: String(i + 1), under: [...s.under, s.title].join(" · "), topics: this.topics(r) }));
+    return out;
+  }
+
+  private text(course: Course, file: string) { const k = `${course.id}/${file}`; let l = this.lines.get(k); if (!l) { l = this.trees.courses!.read(`courses/${k}`).split("\n"); this.lines.set(k, l); if (this.lines.size > 24) this.lines.delete(this.lines.keys().next().value!); } return l; }
+  figure(path: string): Figure | null { let f = this.figures.get(path); if (f === undefined) { const [c, ...r] = path.split("/"), at = `courses/${c}/assets/${r.join("/")}`; f = path.endsWith(".svg") && this.trees.courses?.has(at) ? measure(this.trees.courses.read(at)) : null; this.figures.set(path, f); } return f; }
+  drawing(path: string, dark: boolean): string { const [c, ...r] = path.split("/"), at = posix.normalize(`courses/${c}/assets/${r.join("/")}`); if (!at.startsWith(`courses/${c}/assets/`) || !this.trees.courses?.has(at)) throw new Fail(404, "This figure does not exist."); const svg = this.trees.courses.read(at); return dark ? darken(svg) : svg; }
+
+  /** What each block of a course needs before it can run: worked out once per version of the course. */
+  coursePlans(id: string) { let p = this.plans.get(id); if (!p) { p = this.planner(id); this.plans.set(id, p); p.catch(() => this.plans.delete(id)); } return p; }
+  async plan(id: string): Promise<Plans> {
+    const course = this.courses.get(id)!, name = `plans-${id}-${this.stamp}.json`, f = join(this.dir, name); if (existsSync(f)) try { return JSON.parse(readFileSync(f, "utf8")); } catch { /* made again */ }
+    const tree = this.trees.courses!, record = recordOf(tree.has("tools/site/cells.json") ? tree.read("tools/site/cells.json") : null), text = new Map(course.parts.map((p) => [p.file, tree.read(`courses/${id}/${p.file}`).split("\n")]));
+    const plans = await planCourse(id, course.parts.flatMap((p) => p.lessons.map((l) => ({ ref: l.ref, fences: fences(nodesOf(text.get(p.file)!, l)) }))), record); writeFileSync(f + ".new", JSON.stringify(plans)); renameSync(f + ".new", f); return plans;
+  }
+
+  doc(ref: string): Promise<Doc & Faults> {
+    const old = this.docs.get(ref); if (old) { this.docs.delete(ref); this.docs.set(ref, old); return old; }
+    // Anchors are only unique inside a document; everything that keeps a question (reviews, notes) needs its full name.
+    const full = (l: Question[] = []) => l.map((q) => (q.id.includes("#") ? q : { ...q, id: `${ref}#${q.id}` }));
+    const p = this.render(ref).then((d) => ({ ...d, questions: full(d.questions), ...(d.faults ? { faults: { ...d.faults, predictions: full(d.faults.predictions) } } : {}) })); this.docs.set(ref, p); p.catch(() => this.docs.delete(ref)); if (this.docs.size > 400) this.docs.delete(this.docs.keys().next().value!); return p;
+  }
+  private async render(ref: string): Promise<Doc & Faults> {
+    const at = this.places.get(ref), topics = this.topics(ref), credit = (id: string) => { const s = this.specs.find((x) => x.id === id)!; return s.credit && s.home ? { credit: { text: s.credit, url: s.home } } : {}; };
+    if (at) {
+      const { course, page, lesson } = at, lines = this.text(course, page.file), where = { course, link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h), figure: (p: string) => this.figure(p), topics };
+      return lesson ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? []) : pageDoc(where, page, lines);
+    }
+    const o = this.index.oser, e = o?.refs[ref]; if (e) return { ...(o!.projects.some((p) => p.ref === ref) ? await projectDoc(o!, e, this.trees.oser!, topics) : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics)), ...credit("oser") };
+    const t = this.index.trentorch, q = t?.problems[ref]; if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
+    const id = ref.split("/")[0], lost = this.specs.find((s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "trentorch"].includes(id)))); throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
+  }
+  async solution(ref: string) { const t = this.index.trentorch, q = t?.problems[ref]; if (!q) throw new Fail(404, "There is no reference solution here."); const { files, html } = await solutionOf(t!, q, this.trees.trentorch!); return { files, html }; }
+  units(topic: string): Unit[] { if (!this.atlas.topics[topic]) throw new Fail(404, "No such topic."); return topicUnits(this.index, this.links, topic); }
+  /** Any question by its id, "<ref>#<anchor>" or "atlas/<unit>#<n>", with where it comes from. */
+  async question(id: string): Promise<Question & { ref: string; title: string }> {
+    const [ref, anchor] = id.split("#");
+    if (ref.startsWith("atlas/")) { const unit = ref.slice(6), topic = Object.keys(this.links.topics).find((t) => this.units(t).some((u) => u.id === unit)), u = topic && this.units(topic).find((x) => x.id === unit), q = u && u.questions.find((x) => x.id === id); if (q) return { ...q, ref: topic!, title: u!.title }; throw new Fail(404, "This question no longer exists."); }
+    const d = await this.doc(ref), full = `${ref}#${anchor}`, q = [...d.questions, ...(d.faults?.predictions ?? [])].find((x) => x.id === full); if (!q) throw new Fail(404, "This question no longer exists."); return { ...q, ref, title: d.title };
+  }
+
+  /** Everything needed to run a cell in an empty folder. */
+  async cell(ref: string, id: string): Promise<CellFiles> {
+    const at = this.places.get(ref); if (!at?.lesson) return this.plainCell(ref, id);
+    const plans = await this.coursePlans(at.course.id), code = async (cell: string, from: string) => { const [r, c] = cell.includes("#") ? cell.split("#") : [from, cell], d = await this.doc(r), x = d.cells.find((k) => k.id === c), p = plans[r]?.find((k) => k?.id === c); if (!x || !p) throw new Fail(404, "A block this one needs no longer exists."); return { x, p }; };
+    const { x, p } = await code(id, ref), files = new Map<string, string>(), copy: CellFiles["copy"] = [], put = (path: string, text: string) => files.set(path, text.endsWith("\n") || !text ? text : text + "\n");
+    for (const w of p.work ?? []) if ("copy" in w) copy.push({ from: posix.join(at.course.id, w.copy), to: posix.basename(w.copy) }); else put(w.path, joined(await code(w.cell, ref)));
+    const run: CellFiles["run"] = {}, a = x.attrs, out: CellFiles = { files: [], copy, main: "", run, ...(p.packages ? { packages: p.packages } : {}), ...(p.note ? { note: p.note } : {}) }, earlier = await Promise.all((p.uses ?? []).map((u) => code(u, ref)));
+    if (a.args) run.args = a.args; if (a.stdin && files.has(a.stdin)) run.stdin = files.get(a.stdin);
+    if (x.mode === "file") { out.main = x.file!; put(x.file!, x.code); }
+    else if (x.lang === "c" || x.lang === "cpp") { out.main = x.lang === "c" ? "prog.c" : "prog.cpp"; run.options = { std: x.lang === "c" ? "c17" : "c++23", flags: a.cflags || "" }; put(out.main, x.code); }
+    else if (x.lang === "bash") { out.main = "run.sh"; put(out.main, x.code); }
+    else if (x.lang === "sql") { out.main = "query.sql"; put(out.main, x.code); run.options = { db: p.db ?? "empty" }; if (earlier.length) { put("earlier.sql", earlier.map((e) => e.x.code.trimEnd()).join("\n\n")); out.setup = ["earlier.sql"]; } }
+    else if (x.lang === "python") {
+      out.main = "main.py"; const own = joined({ x, p });
+      if (earlier.length) { put("earlier.py", `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${earlier.map((e) => joined(e).trimEnd()).join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`); const future = /^(?:from __future__ import .*\n)+/.exec(own)?.[0] ?? ""; put(out.main, `${future}from earlier import *  # what the lesson defined before\n\n${own.slice(future.length)}`); } else put(out.main, own);
+    } else { out.main = `block.${x.lang}`; put(out.main, x.code); }
+    out.files = [...files].map(([path, text]) => ({ path, text })); return out;
+  }
+  private async plainCell(ref: string, id: string): Promise<CellFiles> { const d = await this.doc(ref), x = d.cells.find((c) => c.id === id); if (!x) throw new Fail(404, "This block no longer exists."); const main = x.file || `main.${({ python: "py", bash: "sh", cpp: "cpp", rust: "rs", sql: "sql" } as Record<string, string>)[x.lang] || x.lang}`; return { files: [{ path: main, text: x.code + "\n" }], copy: [], main, run: {} }; }
+  /** A file or folder of a course's code, on disk. */
+  courseFile(path: string) { const [c, ...r] = path.split("/"), at = posix.normalize(`courses/${c}/code/${r.join("/")}`), tree = this.trees.courses; if (!at.startsWith(`courses/${c}/code`) || !tree) throw new Fail(404, "This file does not exist."); const full = join(tree.where, at), s = statSync(full, { throwIfNoEntry: false }); if (!s) throw new Fail(404, "This file does not exist."); return { full, dir: s.isDirectory(), size: s.size }; }
+
+  /** A document as plain text, section by section, for search. */
+  async sections(ref: string): Promise<{ id: string; title: string; text: string }[]> {
+    const d = await this.doc(ref), out: { id: string; title: string; text: string }[] = [], html = d.html.replace(/<span class="math"[^>]*data-tex="([^"]*)"[^>]*>[\s\S]*?<\/math>[\s\S]*?<\/span><\/span><\/span>/g, " $1 ").replace(/<svg[\s\S]*?<\/svg>/g, " ");
+    let id = "", title = d.title, from = 0; const push = (to: number) => { const text = strip(html.slice(from, to)); if (text) out.push({ id, title, text }); };
+    for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) { push(m.index); id = m[2]; title = strip(m[3]); from = m.index + m[0].length; } push(html.length); return out;
+  }
+}
+/** Methods shown on their own belong to the class the blocks above began. */
+const joined = ({ x, p }: { x: { code: string }; p: Plan }) => (p.cls && /^\s/.test(x.code) ? `class ${p.cls}(${p.cls}):\n${x.code}` : x.code);
+const strip = (html: string) => html.replace(/<(?:annotation|script|style)[^>]*>[\s\S]*?<\/(?:annotation|script|style)>/g, " ").replace(/<[^>]+>/g, " ").replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"', "#39": "'", nbsp: " " })[e as "lt"]!).replace(/\s+/g, " ").trim();

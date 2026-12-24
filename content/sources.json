@@ -1,0 +1,25 @@
+[
+  {
+    "id": "roadmap", "title": "The roadmap", "repo": "saisandeshk/cs-roadmap", "local": ["~/Resources/cs-roadmap"],
+    "keep": ["research/skeleton.yaml", "research/nodes/", "site/content/"], "gives": "topics, paths and what to read"
+  },
+  {
+    "id": "courses", "title": "First Principles", "repo": "saisandeshk/learn", "local": ["~/Resources/FPA-courses"],
+    "keep": ["index.json", "courses/", "tools/site/cells.json"], "gives": "lessons",
+    "hidden": ["rust", "ui-ux-design"]
+  },
+  {
+    "id": "oser", "title": "OSER", "repo": "sampsn/oser", "local": ["~/Resources/oser"],
+    "keep": ["curriculum/", "site/paths.json"], "gives": "exercises",
+    "licence": "CC BY 4.0", "credit": "OSER, by Gabriel Sampson and OSER contributors, CC BY 4.0", "home": "https://oser.cc/"
+  },
+  {
+    "id": "trentorch", "title": "TrenTorch", "repo": "TrenTorch/TrenTorch", "ref": "TrenTorch-Web-Dev", "local": ["~/Resources/TrenTorch"],
+    "keep": ["TrenTorch_Web/data/app_data/", "TrenTorch_Web/processes/curriculum-build/cases-runtime.py", "TrenTorch_Web/processes/code-execution/sql-runtime.py"], "gives": "problems",
+    "licence": "Apache-2.0", "credit": "TrenTorch, Apache-2.0", "home": "https://github.com/TrenTorch/TrenTorch"
+  },
+  {
+    "id": "atlas", "title": "AI Atlas", "repo": "saisandeshk/ai-atlas", "local": ["~/Resources/ai-atlas"],
+    "keep": ["content/units/"], "gives": "self-tests"
+  }
+]
