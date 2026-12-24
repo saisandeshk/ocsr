@@ -49,7 +49,8 @@
         () => {},
       );
   });
-  const begin = async () => go("/w/" + (await api.post("/workspaces", { name: text })).id);
+  /** Enter can come before a pasted link has been recognised as one. */
+  const begin = async () => (await openLink(text)) || go("/w/" + (await api.post("/workspaces", { name: text })).id);
   const rows = $derived.by((): Row[] => {
     if (!text) return [];
     if (link?.q === text)
@@ -117,8 +118,14 @@
     e.preventDefault();
     e.stopPropagation();
   }
+  /** This page has one field, so what is typed or pasted while nothing has the keys is meant for it. */
+  function stray(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.altKey || document.activeElement !== document.body) return;
+    if (e.ctrlKey || e.metaKey ? e.key === "v" : /^\S$/.test(e.key)) box.focus();
+  }
 </script>
 
+<svelte:window onkeydown={stray} />
 <div class={["start", { big }]}>
   <label>
     <Search size={big ? 18 : 16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input

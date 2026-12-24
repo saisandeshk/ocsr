@@ -2,6 +2,7 @@
 import type { Source, View, Workspace } from "../../../shared/types";
 import { api, ApiError } from "./api";
 import { emit } from "./events.svelte";
+import { address } from "./link";
 import { sourceViews } from "./registry";
 import { go, moves } from "./router.svelte";
 import { fail, toast } from "./toast.svelte";
@@ -177,14 +178,8 @@ export const desk = new Desk();
 
 /** Works out what a pasted address is. */
 export async function identify(text: string): Promise<Omit<Source, "id"> | null> {
-  const t = text.trim();
-  let url: URL;
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : "https://" + t);
-  } catch {
-    return null;
-  }
-  if (!/^https?:$/.test(url.protocol) || !/\.|^localhost$/.test(url.hostname) || /\s/.test(t)) return null;
+  const url = address(text);
+  if (!url) return null;
   for (const v of [...sourceViews.values()].filter((v) => v.claim).sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0))) {
     const s = await v.claim!(url);
     if (s) return { title: url.hostname.replace(/^www\./, ""), url: url.href, ...s, kind: v.kind };

@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { isPrivate, mayFrame } from "../server/modules/web.ts";
 import { clipOf } from "../shared/web.ts";
-import { split, titleOf, typed } from "../client/src/features/site/address.ts";
+import { gate, nameOf, split, titleOf, typed, walled } from "../client/src/features/site/address.ts";
+import { address as addressIn } from "../client/src/core/link.ts";
 import { guessLang, toFile } from "../client/src/features/site/code.ts";
+import { walkable, type Trail } from "../client/src/features/site/trail.ts";
 import { openHelped, type Helped } from "./lib/helper.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { town } from "./lib/town.ts";
@@ -38,6 +40,37 @@ test("an address says what it is before the page does", () => {
   assert.equal(typed("example.com/a"), "https://example.com/a");
   assert.match(typed("how does malloc work")!, /malloc/);
   assert.equal(typed("  "), null);
+  for (const [text, href] of [
+    ["cs61c.org/fa25", "https://cs61c.org/fa25"],
+    ["docs.rs", "https://docs.rs/"],
+    ["localhost:3000/a", "http://localhost:3000/a"],
+    ["192.168.1.5:8000", "http://192.168.1.5:8000/"],
+    ["https://a.org/x y", undefined],
+    ["Node.js", undefined],
+    ["main.c", undefined],
+    ["3.12", undefined],
+    ["C++", undefined],
+  ])
+    assert.equal(addressIn(text!)?.href, href);
+});
+test("a page's name is what it is about, and a sign-in page names nothing", () => {
+  assert.match(titleOf("https://cs61c.org/fa25/"), /cs61c/);
+  assert.equal(nameOf("Home | CS 61C Fall 2025", "https://cs61c.org/fa25/"), "CS 61C Fall 2025");
+  assert.equal(nameOf("Pointer - Wikipedia", "https://en.wikipedia.org/wiki/Pointer"), "Pointer");
+  assert.equal(nameOf("Stacks - and queues", "https://a.org/"), "Stacks - and queues");
+  assert.ok(gate("https://auth.berkeley.edu/cas/login?service=x"));
+  assert.ok(gate("https://accounts.google.com/v3/signin/identifier"));
+  assert.ok(!gate("https://cs61c.org/fa25/projects/"));
+  const doc = "https://docs.google.com/document/d/1/edit";
+  assert.equal(walled("https://accounts.google.com/ServiceLogin?continue=" + encodeURIComponent(doc)), doc);
+  assert.equal(walled(doc), "");
+});
+test("back walks the browser's own history only while it stays on one site", () => {
+  const steps = (...urls: string[]) => urls.map((url, seq) => ({ url, key: "k" + seq, seq }));
+  const away: Trail = { steps: steps("https://a.org/1", "https://b.org/", "https://a.org/2"), i: 2, want: -1 };
+  assert.ok(!walkable(away, 1, []), "a page of another site");
+  assert.ok(!walkable(away, 0, []), "the same site, but with another between");
+  assert.ok(walkable({ ...away, steps: steps("https://a.org/1", "https://a.org/2", "https://a.org/3") }, 0, []));
 });
 test("code copied from a page becomes a file with the right name", () => {
   const none = { names: "", near: "", title: "", url: "https://a.org/" };
@@ -45,6 +78,12 @@ test("code copied from a page becomes a file with the right name", () => {
   assert.equal(guessLang("#include <stdio.h>\nint main(void) { return 0; }", none), "c");
   assert.equal(guessLang("x = 1", { ...none, names: "language-python" }), "python");
   const taken = new Set(["push.py"]);
+  assert.equal(
+    toFile("/*\n** server.c -- a stream socket server demo\n*/\nint main() {}\n", none, taken).name,
+    "server.c",
+  );
+  assert.equal(toFile("# app.py\nprint(1)\n", none, taken).name, "app.py");
+  assert.doesNotMatch(toFile("// stdio.h is needed for printf\nint main() {}\n", none, taken).name, /stdio/);
   const f = toFile("def push(xs, x):\n    return xs\n", none, taken);
   assert.match(f.name, /\.py$/);
   assert.ok(!taken.has(f.name));
@@ -215,29 +254,38 @@ test("a passage goes to the notes with a link that leads back, and code goes to 
       ),
     "the note",
   );
-  await f.locator("pre").scrollIntoViewIfNeeded();
-  await f.locator("pre").hover();
-  const box = (await f.locator("pre").boundingBox())!;
-  await h.page.mouse.move(box.x + box.width - 60, box.y + 14);
-  await h.page.waitForTimeout(500);
-  const spot = await f.evaluate(() => {
-    for (const e of document.querySelectorAll("*")) {
-      const r = (e as any).openOrClosedShadowRoot ?? e.shadowRoot;
-      if (r?.querySelector?.("button")) {
-        const x = r.querySelector("button")!.getBoundingClientRect();
-        return [x.x + x.width / 2, x.y + x.height / 2];
-      }
-    }
-    return null;
-  });
-  if (spot) {
-    const site = (await h.page.locator("iframe.site.shown").boundingBox())!;
-    await h.page.mouse.click(site.x + spot[0], site.y + spot[1]);
-    await h.until(
-      async () => JSON.stringify((await d.api("GET", `/workspaces/${ws}/tree`)).data).includes(".py"),
-      "a Python file",
-    );
-  }
+  await take(f, "def push(xs, x):");
+});
+/** Scrolls with the pointer resting on the code, moves it a little, and presses the button in the corner of the code. */
+async function take(f: Awaited<ReturnType<typeof at>>, text: string) {
+  const pre = f.locator("pre");
+  await pre.scrollIntoViewIfNeeded();
+  await pre.hover();
+  await h.page.mouse.wheel(0, 20);
+  await h.page.waitForTimeout(200);
+  const b = (await pre.boundingBox())!;
+  await h.page.mouse.move(b.x + 60, b.y + b.height / 2);
+  await h.page.mouse.move(b.x + 64, b.y + b.height / 2);
+  await h.page.mouse.click(b.x + b.width - 21, b.y + 20);
+  await a().locator(".ide .view-line", { hasText: text }).first().waitFor();
+}
+test("code and words inside a page's own elements are code and words too", async () => {
+  await go(t.url + "/own");
+  const f = await at("/own");
+  await f.locator("h1", { hasText: "Own" }).click();
+  await h.page.keyboard.press("Control+f");
+  await h.until(
+    () =>
+      a().evaluate(
+        () => document.hasFocus() && document.activeElement?.getAttribute("aria-label") === "Find on this page",
+      ),
+    "the field has the keys",
+  );
+  await h.page.keyboard.type("reduce");
+  await a().getByText("1 of 2", { exact: true }).waitFor(); // the folded menu does not count, the code does
+  await h.page.keyboard.press("Escape");
+  await take(f, "list.reduce(add)");
+  assert.match(JSON.stringify((await d.api("GET", `/workspaces/${ws}/tree`)).data), /own\.js/);
 });
 test("without the helper the desk says what a page that refuses needs", async () => {
   const look = await d.api("GET", "/web/look?url=" + encodeURIComponent("not an address"));
