@@ -31,10 +31,10 @@
   import Zoom from "./Zoom.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   const ref = untrack(() => source.ref!), marks = new Marks(ref), words = new Words();
-  let d = $state.raw<Doc | null>(have(ref) ?? null), failed = $state(""), view = $state<HTMLElement>(), body = $state<HTMLElement>(), page = $state<HTMLElement>(), width = $state(0), share = $state(0), now = $state(""), lab = $state.raw<Lab>(), past = $state(false), outline = $state(false), inside = $state(false);
+  let d = $state.raw<Doc | null>(have(ref) ?? null), failed = $state(""), view = $state<HTMLElement>(), body = $state<HTMLElement>(), page = $state<HTMLElement>(), width = $state(0), share = $state(0), now = $state(""), lab = $state.raw<Lab>(), past = $state(false), wants = $state<boolean | null>(null);
   const load = () => { failed = ""; void fetchDoc(ref).then((x) => (d = x), (e) => (failed = e.message)); }; if (!untrack(() => d)) load();
 
-  const mine = $derived(progress.marks[ref]), done = $derived(d?.kind === "lesson" ? finished(mine) : made(mine)), wide = $derived(width >= 1120), gutter = $derived(width >= 620), section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now))), own = $derived(d ? begun(d) : null);
+  const mine = $derived(progress.marks[ref]), done = $derived(d?.kind === "lesson" ? finished(mine) : made(mine)), wide = $derived(width >= 1120), outline = $derived(wants ?? wide), gutter = $derived(width >= 620), section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now))), own = $derived(d ? begun(d) : null);
   // Figures arrive in the colors of the page they will stand on.
   const html = $derived(d ? (untrack(() => look.dark) ? d.html.replace(/(<figure class="fig"[^>]*data-themes[^>]*>\s*<img src="[^"?]+)"/g, '$1?theme=dark"') : d.html) : "");
   $effect(() => { const dark = look.dark; body?.querySelectorAll<HTMLImageElement>(".fig[data-themes] img").forEach((i) => { const plain = i.src.replace(/\?theme=dark$/, ""), want = dark ? plain + "?theme=dark" : plain; if (i.src !== want) i.src = want; }); });
@@ -51,12 +51,12 @@
   /* ── Where you are ─────────────────────────────────────────────────────── */
   let top = 90, heads: { id: string; y: number }[] = [], steps: { e: HTMLElement; y: number; end: number; at?: number }[] = [], timer = 0, queued = 0;
   function measure() { if (!view || !body) return; const o = view.scrollTop - view.getBoundingClientRect().top; top = body.getBoundingClientRect().top + o - 24; heads = [...body.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({ id: h.id, y: h.getBoundingClientRect().top + o })); steps = [...body.querySelectorAll<HTMLElement>(".step")].map((e) => { const r = e.getBoundingClientRect(); return { e, y: r.top + o, end: r.bottom + o }; }); scrolled(); }
-  function scrolled() { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { if (!view) return; const y = view.scrollTop, room = view.scrollHeight - view.clientHeight; share = room > 40 ? Math.min(1, y / room) : 1; past = y > top; let at = ""; for (const h of heads) if (h.y <= y + 90) at = h.id; now = at || heads[0]?.id || ""; for (const s of steps) { const at = Math.max(0, Math.min(1, (y + 200 - s.y) / (s.end - s.y))); if (s.at === at) continue; s.at = at; s.e.classList.toggle("here", at > 0 && at < 1); s.e.classList.toggle("past", at === 1); s.e.style.setProperty("--in", at.toFixed(4)); } }); clearTimeout(timer); timer = window.setTimeout(keep, 350); }
+  function scrolled() { cancelAnimationFrame(queued); queued = requestAnimationFrame(() => { if (!view) return; const y = view.scrollTop, room = view.scrollHeight - view.clientHeight; share = room > 40 ? Math.min(1, y / room) : 1; past = y > top; let at = ""; for (const h of heads) if (h.y <= y + 200) at = h.id; now = at || heads[0]?.id || ""; for (const s of steps) { const at = Math.max(0, Math.min(1, (y + 200 - s.y) / (s.end - s.y))); if (s.at === at) continue; s.at = at; s.e.classList.toggle("here", at > 0 && at < 1); s.e.classList.toggle("past", at === 1); s.e.style.setProperty("--in", at.toFixed(4)); } }); clearTimeout(timer); timer = window.setTimeout(keep, 350); }
   const keep = () => { if (view && body && view.clientHeight && desk.sources.some((s) => s.id === source.id)) desk.mark(source.id, { ...placeOf(view, body), done: undefined }); };
   onMount(() => { const seen = new ResizeObserver(() => measure()); if (page) seen.observe(page); return () => { seen.disconnect(); clearTimeout(timer); cancelAnimationFrame(queued); }; });
   // Another width or text size: stay on the same line.
   let last = 0; $effect(() => { const w = width, s = prefs.readSize; void s; if (w && last && w !== last && view && body) { const at = untrack(() => desk.sources.find((x) => x.id === source.id)?.at); if (at) goTo(view, body, at); } last = w; });
-  const jump = (id: string) => { if (!view || !body) return; keep(); goTo(view, body, { a: id }, true); if (!wide) outline = false; };
+  const jump = (id: string) => { if (!view || !body) return; keep(); goTo(view, body, { a: id }, true); if (!wide) wants = null; };
   $effect(() => { const at = source.at; if (at?.flash && d && view && body) untrack(() => { flash(goTo(view!, body!, at)); desk.mark(source.id, { flash: undefined }); }); });
 
   /* ── Going somewhere ───────────────────────────────────────────────────── */
@@ -88,26 +88,25 @@
   async function put(kind: "mark" | "question") { if (!chosen || !marks.letters) return; const m = await marks.add(chosen, kind, under(chosen)); getSelection()?.removeAllRanges(); chosen = null; return m; }
   const note = (text: string, more?: string) => { const m = marks.list.find((x) => x.id === marks.picked), a = m?.a ?? (chosen ? under(chosen) : now); emit("capture", { kind: source.kind, ref: a ? `${ref}#${a}` : ref, title: (d!.no ? d!.no + " " : "") + d!.title, section: d!.toc.find((t) => t.id === a)?.title, text: text.trim(), note: more }); };
 
-  const here = () => active && !!d, reading = () => here() && inside;
+  const here = () => active && !!d;
   $effect(() => { if (!active) return; return untrack(() => command(
-    { id: "read.back", title: "Back to where you were", group: "Lesson", keys: "Alt+ArrowLeft", when: () => here() && !!source.trail?.length, run: back }, { id: "read.outline", title: "Outline of this lesson", group: "Lesson", keys: "Alt+O", icon: ListTree, when: here, run: () => (outline = !outline) },
+    { id: "read.back", title: "Back to where you were", group: "Lesson", keys: "Alt+ArrowLeft", when: () => here() && !!source.trail?.length, run: back }, { id: "read.outline", title: "Outline of this lesson", group: "Lesson", keys: "Alt+O", icon: ListTree, when: here, run: () => (wants = !outline) },
     { id: "read.next", title: "Next lesson", group: "Lesson", keys: "]", when: () => here() && !!d?.next, run: () => go(d!.next!.ref) }, { id: "read.previous", title: "Previous lesson", group: "Lesson", keys: "[", when: () => here() && !!d?.prev, run: () => go(d!.prev!.ref) },
     { id: "read.done", title: "Mark as read, or not", group: "Lesson", when: here, run: () => mark(ref, d!.kind === "lesson" ? { read: !done } : { done: !done }) }, { id: "read.part", title: "Open the part this belongs to", group: "Lesson", when: () => here() && !!d?.part && kindOf(d.part) !== "problem", run: () => go(d!.part!) },
-    { id: "read.mark", title: "Highlight the selection", group: "Lesson", keys: "H", when: () => reading() && !!chosen, run: () => put("mark") }, { id: "read.question", title: "Mark the selection as a question", group: "Lesson", keys: "Q", when: () => reading() && !!chosen, run: () => put("question") }, { id: "read.note", title: "Write a note on the selection", group: "Lesson", keys: "N", when: () => reading() && !!chosen, run: () => pick?.write() },
+    { id: "read.mark", title: "Highlight the selection", group: "Lesson", keys: "H", when: () => here() && !!chosen, run: () => put("mark") }, { id: "read.question", title: "Mark the selection as a question", group: "Lesson", keys: "Q", when: () => here() && !!chosen, run: () => put("question") }, { id: "read.note", title: "Write a note on the selection", group: "Lesson", keys: "N", when: () => here() && !!chosen, run: () => pick?.write() },
     { id: "read.begin", title: "Start this exercise", group: "Lesson", when: () => here() && d!.kind !== "lesson", run: () => begin(d!) },
   )); });
-  const touched = (e: Event) => { const t = e.target as HTMLElement; if (t instanceof Element && !t.closest("dialog, [popover]")) inside = !!page && page.contains(t); };
-  function key(e: KeyboardEvent) { if (e.key === "Escape") { if (marks.picked) marks.picked = ""; else if (peek) peek = null; else if (outline && !wide) outline = false; else return; e.preventDefault(); e.stopPropagation(); } const q = (e.target as HTMLElement).closest?.(".q[id]"); if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey) q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click(); }
+  function key(e: KeyboardEvent) { if (e.key === "Escape") { if (marks.picked) marks.picked = ""; else if (peek) peek = null; else if (outline && !wide) wants = null; else return; e.preventDefault(); e.stopPropagation(); } const q = (e.target as HTMLElement).closest?.(".q[id]"); if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey) q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click(); }
   $effect(() => { if (active && view && !document.activeElement?.closest("input, textarea, [contenteditable], .monaco-editor, .xterm, dialog, [popover]")) view.focus({ preventScroll: true }); });
 </script>
-<svelte:document onselectionchange={choose} /><svelte:window onfocusin={touched} onpointerdowncapture={touched} />
+<svelte:document onselectionchange={choose} />
 <div class="reader" bind:clientWidth={width}>
   <div class="tools">
     {#if source.trail?.length}<Button look="quiet" size="s" icon={ArrowLeft} label="Back to where you were" keys="Alt+ArrowLeft" onclick={back} />{/if}
-    <button class="where" aria-expanded={outline} onclick={() => (outline = !outline)}>{#if d && !past}<span class="cut name">{d.courseTitle}</span>{#if d.partTitle && d.partTitle !== d.title}<span class="over cut">{d.partTitle}</span>{/if}{:else if d}{#if d.no}<b class="num">{d.no}</b>{/if}<span class="cut name">{d.title}</span>{#if section}<span class="over cut">{section.title}</span>{/if}{:else}<span class="cut name">{source.title}</span>{/if}</button>
+    <button class="where" aria-expanded={outline} onclick={() => (wants = !outline)}>{#if d && !past}<span class="cut name">{d.courseTitle}</span>{#if d.partTitle && d.partTitle !== d.title}<span class="over cut">{d.partTitle}</span>{/if}{:else if d}{#if d.no}<b class="num">{d.no}</b>{/if}<span class="cut name">{d.title}</span>{#if section}<span class="over cut">{section.title}</span>{/if}{:else}<span class="cut name">{source.title}</span>{/if}</button>
     {#if done}<span class="done"><Check size={13} strokeWidth={2.25} />{d?.kind === "lesson" ? "Read" : "Done"}</span>{/if}
     {#if d?.prev || d?.next}<Button look="quiet" size="s" icon={ChevronLeft} label={d.prev ? title(d.prev) : "Previous"} keys="[" disabled={!d.prev} onclick={() => go(d!.prev!.ref)} /><Button look="quiet" size="s" icon={ChevronRight} label={d.next ? title(d.next) : "Next"} keys="]" disabled={!d.next} onclick={() => go(d!.next!.ref)} />{/if}
-    <Button look="quiet" size="s" icon={ListTree} label="Outline" keys="Alt+O" pressed={outline || undefined} onclick={() => (outline = !outline)} />
+    <Button look="quiet" size="s" icon={ListTree} label="Outline" keys="Alt+O" pressed={outline || undefined} onclick={() => (wants = !outline)} />
     <i class="line" style:scale="{share} 1"></i>
   </div>
   <div class="stage">
@@ -134,7 +133,7 @@
         {:else if failed}<div class="say"><h3>{failed}</h3><Button onclick={load}>Try again</Button></div>{/if}
       </div>
     </div>
-    {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}><Outline toc={d.toc} {now} marks={marks.sorted()} onpick={jump} onmark={(m) => { marks.picked = m.id; const r = marks.range(m.id); r?.startContainer.parentElement?.scrollIntoView({ block: "center" }); if (!wide) outline = false; void tick(); }} /></aside>{/if}
+    {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}><Outline toc={d.toc} {now} marks={marks.sorted()} onpick={jump} onmark={(m) => { marks.picked = m.id; const r = marks.range(m.id); r?.startContainer.parentElement?.scrollIntoView({ block: "center" }); if (!wide) wants = null; void tick(); }} /></aside>{/if}
   </div>
 </div>
 <Peek look={peek} onenter={() => { hold = true; clearTimeout(rest); }} onleave={() => { hold = false; leave(); }} />

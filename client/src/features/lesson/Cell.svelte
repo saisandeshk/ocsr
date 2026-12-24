@@ -7,7 +7,7 @@
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import type { Lab } from "./lab.svelte";
   let { cell, lab }: { cell: Cell; lab: Lab } = $props();
-  const told = $derived(lab.told[cell.id] ?? {}), runs = $derived(lab.runs(cell)), native = $derived(["c", "cpp", "python", "rust", "zig"].includes(cell.lang)); let copied = $state(false), menu: Menu;
+  const told = $derived(lab.told[cell.id] ?? {}), runs = $derived(lab.runs(cell)), native = $derived(["c", "cpp", "python", "rust", "zig"].includes(cell.lang)); let copied = $state(false);
   const copy = async () => { await lab.copy(cell); copied = true; setTimeout(() => (copied = false), 1200); };
   const items = (): Item[] => [
     { label: "Record it", icon: History, disabled: !can("trace.record"), run: () => void lab.go(cell, "trace.record") }, { label: "Debug it", icon: Bug, disabled: !can("debug.start"), run: () => void lab.go(cell, "debug.start") }, "line",
@@ -15,7 +15,7 @@
 </script>
 <span class="tools" data-ours>
   {#if told.changed}<span class="mine">Yours</span>{/if}
-  <span class="near"><Button look="quiet" size="s" icon={copied ? Check : Copy} label="Copy" onclick={copy} />{#if runs}<Button look="quiet" size="s" icon={PencilLine} label="Open in the editor" onclick={() => lab.edit(cell)} />{#if native || told.changed}<Menu bind:this={menu} {items} align="end" width={230}>{#snippet button({ toggle, open })}<Button look="quiet" size="s" icon={Ellipsis} label="More" pressed={open || undefined} onclick={toggle} />{/snippet}</Menu>{/if}{/if}</span>
+  <span class="near"><Button look="quiet" size="s" icon={copied ? Check : Copy} label="Copy" onclick={copy} />{#if runs}<Button look="quiet" size="s" icon={PencilLine} label="Open in the editor" onclick={() => lab.edit(cell)} />{#if native || told.changed}<Menu {items} align="end" width={230}>{#snippet button({ toggle, open })}<Button look="quiet" size="s" icon={Ellipsis} label="More" pressed={open || undefined} onclick={toggle} />{/snippet}</Menu>{/if}{/if}</span>
   {#if runs}<Button look="line" size="s" icon={Play} busy={told.busy} onclick={() => lab.go(cell, "run.go")}>Run</Button>{/if}
 </span>
 <style>
