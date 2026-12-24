@@ -105,7 +105,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     const b = u.bar.getBoundingClientRect(), below = end.bottom + 8 + b.height < innerHeight; Object.assign(u.bar.style, { left: Math.max(6, Math.min(innerWidth - b.width - 6, end.right - b.width / 2)) + "px", top: (below ? end.bottom + 8 : Math.max(6, end.top - b.height - 8)) + "px" });
   }
   let timer = 0; const soon = (/** @type {number} */ ms) => { clearTimeout(timer); timer = setTimeout(showBar, ms); };
-  addEventListener("pointerup", () => soon(10), true); addEventListener("keyup", (e) => { if (e.shiftKey || e.key === "Shift" || (e.ctrlKey && e.key === "a")) soon(120); }, true); addEventListener("pointerdown", () => hideBar(), true); document.addEventListener("selectionchange", () => { if (getSelection()?.isCollapsed) hideBar(); });
+  addEventListener("pointerup", (e) => { if (e.target !== ui?.host) soon(10); }, true); addEventListener("keyup", (e) => { if (e.shiftKey || e.key === "Shift" || (e.ctrlKey && e.key === "a")) soon(120); }, true); addEventListener("pointerdown", (e) => { if (e.target !== ui?.host) hideBar(); }, true); document.addEventListener("selectionchange", () => { if (getSelection()?.isCollapsed) hideBar(); });
   addEventListener("scroll", () => { if (ui && !ui.bar.hidden) { ui.bar.hidden = true; soon(160); } hideCode(); }, { capture: true, passive: true });
 
   let over = /** @type {Element | null} */ (null);

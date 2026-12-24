@@ -33,6 +33,8 @@ function start() {
     here(navigation.activation?.navigationType || "push"); navigation.addEventListener("currententrychange", (/** @type {any} */ e) => { if (e.navigationType) here(e.navigationType); });
     const begin = () => { name(); new MutationObserver(name).observe(document.head || document.documentElement, { childList: true, subtree: true, characterData: true }); }; document.readyState === "loading" ? addEventListener("DOMContentLoaded", begin) : begin();
     on("traverse", ({ key }) => navigation.traverseTo(key)); on("reload", () => location.reload());
+    // To and from cookies.js, which lives in the page's own world and cannot speak to the helper itself.
+    on("cookies", ({ list }) => document.dispatchEvent(new CustomEvent("ocsr:cookies", { detail: JSON.stringify(list) }))); document.addEventListener("ocsr:wrote", (/** @type {any} */ e) => { try { say({ say: "wrote", ...JSON.parse(e.detail) }); } catch {} });
   }
 
   /* ── The app's keys. In a text field of the page, the page comes first ── */
@@ -88,10 +90,18 @@ function start() {
   addEventListener("play", (e) => quiet(e.target), true); addEventListener("volumechange", (e) => quiet(e.target), true); on("mute", (m) => hush(m.on));
 
   /* ── The dark look ── */
-  let inked = /** @type {() => void} */ (() => {}); const ink = new Promise((done) => (inked = () => done(undefined))), light = (/** @type {string} */ c) => { const [r, g, b, a = 1] = (c.match(/[\d.]+/g) || []).map(Number); return a < 0.1 ? null : (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+  let inked = /** @type {() => void} */ (() => {}); const ink = new Promise((done) => (inked = () => done(undefined)));
   on("ink", inked);
-  /** Whether the page is dark by itself. Asked when it is about to be drawn for the first time, once its styles are in. */
-  const isDark = () => { const [h, b] = [document.documentElement, document.body].map((e) => e && getComputedStyle(e)), l = (b && light(b.backgroundColor)) ?? light(h.backgroundColor); return l === null || l === undefined ? h.colorScheme === "dark" : l < 0.3; };
+  /** Whether the page is dark by itself: whether most of its text lies on something dark. Asked when it is about to be drawn
+      for the first time, once its styles are in. A dark color on the body alone may be no more than a frame around white. */
+  function isDark() {
+    const root = document.documentElement, scheme = getComputedStyle(root).colorScheme, paper = /dark/.test(scheme) && (!/light/.test(scheme) || matchMedia("(prefers-color-scheme: dark)").matches) ? 0 : 1;
+    const brush = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true }), known = new Map(); // a canvas reads every way to write a color
+    const light = (/** @type {string} */ color) => { brush.clearRect(0, 0, 1, 1); brush.fillStyle = color; brush.fillRect(0, 0, 1, 1); const [r, g, b, a] = brush.getImageData(0, 0, 1, 1).data; return a < 128 ? null : (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+    const behind = (/** @type {Element | null} */ el) => { if (!el) return paper; if (!known.has(el)) known.set(el, light(getComputedStyle(el).backgroundColor) ?? behind(el.parentElement)); return known.get(el); };
+    let dark = 0, all = 0; for (const el of [...document.querySelectorAll("p, li, td, dd, h1, h2, h3")].slice(0, 300)) { const r = el.getBoundingClientRect(), size = r.width * Math.max(0, Math.min(r.bottom, innerHeight * 2) - Math.max(r.top, 0)); if (size > 0) { all += size; if (behind(el) < 0.3) dark += size; } }
+    return all ? dark > all / 2 : behind(document.body || root) < 0.3;
+  }
   let worn = "", turn = 0;
   async function darken() {
     const mine = ++turn; if (!now.dark) { if (worn) { worn = ""; DarkReader.disable(); drawings.disconnect(); fresh.disconnect(); document.querySelectorAll("img[data-ocsr]").forEach((i) => i.removeAttribute("data-ocsr")); } return; }

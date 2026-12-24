@@ -52,13 +52,19 @@ function floating(sites: Rect[]): true | Rect[] {
 
 /* ── Keys pressed inside a page ──────────────────────────────────────────── */
 
+/** Gives the keyboard to the editor, or just to the app when none is open. What takes the focus brings it over from the page
+    by itself; asking the helper too would take it from the editor again. */
+export function toEditor() { if (ide.editor) ide.editor.focus(); else site.focus(); }
+
 let from: { id: string; el: Element | null } | null = null;
 function key({ chord, id }: { chord: string; id?: string }) {
-  if (chord === "Escape") { site.focus(); ide.editor?.focus(); return; }
+  if (chord === "Escape") return toEditor();
   from = id ? { id, el: document.activeElement } : null; press(chord);
   // A palette or a menu that opened wants the keyboard; anything else leaves it with the page.
-  setTimeout(() => { if (floating([]) === true) site.focus(); else from = null; }, 60);
+  setTimeout(() => { if (floating([]) !== true) from = null; else if (!document.hasFocus()) site.focus(); }, 60);
 }
+/** The page in which the shortcut being run was pressed, if it was one. */
+export const pressedIn = () => from?.id;
 /** Esc in the palette goes back to the page the reader was on, unless something was chosen that took them elsewhere. */
 function closed() { measure(); if (!from || floating([]) === true) return; const { id, el } = from; from = null; requestAnimationFrame(() => { if (pages.get(id)?.shown && (document.activeElement === el || document.activeElement === document.body)) site.focus(id); }); }
 

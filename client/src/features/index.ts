@@ -18,3 +18,4 @@ import "./debug";
 import "./terminal";
 import "./find";
 import "./history";
+import "./video";
