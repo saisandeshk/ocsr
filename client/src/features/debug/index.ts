@@ -6,10 +6,11 @@ import { desk } from "../../core/desk.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
+import { runner } from "../run/run.svelte";
 import { dbg, debugs } from "./debugger.svelte";
 
 const here = () => !!desk.ws;
-const mine = () => here() && !!ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active));
+const mine = () => here() && !!runner.path && debugs.has(langOf(runner.path));
 registerPanel({
   id: "debug",
   title: "Debug",
@@ -30,6 +31,7 @@ command(
   {
     id: "debug.start",
     title: "Debug this file, or go on",
+    also: "continue launch",
     group: "Debug",
     keys: "F5",
     icon: Bug,
@@ -64,6 +66,7 @@ command(
   {
     id: "debug.over",
     title: "Next line, over any call",
+    also: "step over",
     group: "Debug",
     keys: "F10",
     when: () => dbg.stopped,
@@ -72,6 +75,7 @@ command(
   {
     id: "debug.into",
     title: "Into the call",
+    also: "step into",
     group: "Debug",
     keys: "F11",
     when: () => dbg.stopped,
@@ -80,6 +84,7 @@ command(
   {
     id: "debug.out",
     title: "Out of this function",
+    also: "step out",
     group: "Debug",
     keys: "Shift+F11",
     when: () => dbg.stopped,
@@ -88,6 +93,7 @@ command(
   {
     id: "debug.point",
     title: "Stop at this line, or not any more",
+    also: "breakpoint",
     group: "Debug",
     keys: "F9",
     when: mine,
@@ -96,6 +102,7 @@ command(
   {
     id: "debug.to",
     title: "Run to this line",
+    also: "run to cursor",
     group: "Debug",
     keys: "Mod+F10",
     when: () => dbg.stopped && mine(),

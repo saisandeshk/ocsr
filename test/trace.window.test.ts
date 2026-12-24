@@ -73,6 +73,8 @@ before(async () => {
     "quicksort.c": classic("quicksort.c"),
     "tree.py": classic("tree.py"),
     "crash.c": crash,
+    "leak.c":
+      '#include <stdlib.h>\n#include <string.h>\nint main(void) {\n    int *a = malloc(40);\n    char *name = strdup("pears");\n    free(a);\n    return !name;\n}\n',
     "loop.py": "total = 0\nfor i in range(400):\n    total += i\nprint(total)\n",
   };
   for (const [name, text] of Object.entries(files)) await d.api("PUT", `/workspaces/${ws}/file/${name}`, { text });
@@ -193,6 +195,12 @@ test("a crash opens at the crash", async () => {
   assert.match(await m().locator(".says.bad").innerText(), /NULL/);
   await page.keyboard.press("ArrowLeft");
   assert.equal(await line(), 6);
+});
+test("what was never freed leads to the line that asked for it", async () => {
+  await record("leak.c");
+  await m().locator(".leaks button", { hasText: "6 bytes" }).click();
+  assert.equal(await line(), 5);
+  assert.equal(await m().locator(".leaks button").count(), 1);
 });
 test("Python, played from the beginning", async () => {
   await record("tree.py");

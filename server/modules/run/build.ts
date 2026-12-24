@@ -22,7 +22,7 @@ import { importsOf, type Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { tool, which, words, type Out } from "./guard.ts";
-import { Files, fromGo, fromRust, fromSarif, fromText } from "./problems.ts";
+import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText } from "./problems.ts";
 
 export type Build = {
   ok: boolean;
@@ -81,13 +81,16 @@ const libraries: [RegExp, string[]][] = [
   [/^openssl\//, ["-lssl", "-lcrypto"]],
   [/^curl\//, ["-lcurl"]],
 ];
+/** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
-  c: { std: "c17", opt: "-O0" },
-  cpp: { std: "c++23", opt: "-O0" },
+  c: { std: "gnu17", opt: "-O0" },
+  cpp: { std: "gnu++23", opt: "-O0" },
   rust: { std: "2024", opt: "-O0" },
   zig: { opt: "-O0" },
   asm: { opt: "-O0" },
 };
+/** What the lessons were recorded with. */
+const plain: Record<string, string> = { c: "c17", cpp: "c++23" };
 export const sanitizers = {
   address: ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"],
   thread: ["-fsanitize=thread", "-fno-omit-frame-pointer"],
@@ -169,7 +172,11 @@ export class Builder {
     const lang = langOf(path);
     const out = join(cache, "build", id);
     mkdirSync(out, { recursive: true });
-    const o = { ...defaults[lang], ...Object.fromEntries(Object.entries(request.options || {}).filter(([, v]) => v)) };
+    const o: RunOptions = {
+      ...defaults[lang],
+      ...(request.options?.lesson && plain[lang] ? { std: plain[lang] } : {}),
+      ...Object.fromEntries(Object.entries(request.options || {}).filter(([, v]) => v)),
+    };
     const j: Job = {
       dir,
       id,
@@ -307,7 +314,7 @@ export class Builder {
     const cc = await this.find(cpp ? "g++" : "gcc", cpp ? "cpp" : "c");
     const name = basename(j.entry);
     const args = [
-      `-std=${j.o.std || defaults[cpp ? "cpp" : "c"].std}`,
+      `-std=${j.o.std}`,
       j.o.opt || "-O0",
       "-g",
       "-Wall",
@@ -475,7 +482,13 @@ export class Builder {
     );
     const said = r.err;
     const found = existsSync(report) ? fromSarif(readFileSync(report, "utf8"), j.files) : [];
-    const problems = found.length ? found : fromText(said, j.files, isAsm(x.f) ? "as" : "gcc");
+    const inside = fromTemplates(said, j.files);
+    const problems = [
+      ...(found.length ? found : fromText(said, j.files, isAsm(x.f) ? "as" : "gcc")).filter(
+        (p) => !inside.some((i) => i.message === p.message),
+      ),
+      ...inside,
+    ];
     rmSync(report, { force: true });
     if (r.code) {
       rmSync(part, { force: true });

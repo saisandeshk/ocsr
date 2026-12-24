@@ -2,6 +2,7 @@
 // functions did and of what library functions wrote, because a zero written over a zero changes nothing one could
 // see from outside. It also makes output appear when it is printed instead of when a buffer happens to fill.
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -46,6 +47,11 @@ HOOK void *reallocarray(void *old, size_t n, size_t m) { size_t all; if (__built
 HOOK void *memalign(size_t a, size_t n) { void *p = __libc_memalign(a, n); if (p) note(LOG_ALLOC, p, n, CALLER); return p; }
 HOOK void *aligned_alloc(size_t a, size_t n) { void *p = __libc_memalign(a, n); if (p) note(LOG_ALLOC, p, n, CALLER); return p; }
 HOOK int posix_memalign(void **out, size_t a, size_t n) { if (a % sizeof(void *) || !a || a & (a - 1)) return EINVAL; void *p = __libc_memalign(a, n); if (!p) return ENOMEM; note(LOG_ALLOC, p, n, CALLER); *out = p; return 0; }
+// A copy of a text, and what `new` makes, belong to the line that asked for them, though a library calls malloc for it.
+HOOK char *strdup(const char *s) { const size_t n = strlen(s) + 1; char *p = __libc_malloc(n); if (!p) return NULL; note(LOG_ALLOC, p, n, CALLER); note(LOG_WROTE, p, n, 0); return __memcpy_chk(p, s, n, -1); }
+HOOK char *strndup(const char *s, size_t most) { const size_t n = strnlen(s, most); char *p = __libc_malloc(n + 1); if (!p) return NULL; note(LOG_ALLOC, p, n + 1, CALLER); note(LOG_WROTE, p, n + 1, 0); __memcpy_chk(p, s, n, -1); p[n] = 0; return p; }
+#define NEW(name) HOOK void *name(size_t n) { void *p = __libc_malloc(n + !n); if (!p) return ((void *(*)(size_t))dlsym(RTLD_NEXT, #name))(n); note(LOG_ALLOC, p, n, CALLER); return p; }   // the library's own knows how to fail
+NEW(_Znwm) NEW(_Znam)
 HOOK void *mmap(void *at, size_t n, int prot, int flags, int fd, off_t off) { void *p = __mmap(at, n, prot, flags, fd, off); if (p != MAP_FAILED && prot & PROT_READ) note(LOG_MAP, p, n, CALLER); return p; }
 HOOK void *mmap64(void *at, size_t n, int prot, int flags, int fd, off_t off) { return mmap(at, n, prot, flags, fd, off); }
 HOOK int munmap(void *p, size_t n) { note(LOG_UNMAP, p, n, 0); return syscall(SYS_munmap, p, n); }

@@ -18,6 +18,7 @@ import {
   Column,
   Timeline,
   type Frame,
+  type Leak,
   type Obj,
   type State,
   type Target,
@@ -1561,9 +1562,21 @@ export class NativeTimeline extends Timeline {
       ).items ?? []
     );
   }
-  /** Blocks nobody freed, once the program has ended. */
-  leaks() {
-    return this.ending ? this.blocks.filter((b) => b.died === Infinity && !b.library && !b.mapped) : [];
+  /** By the line that asked for it, once the program has ended by itself. */
+  override leaks(): Leak[] {
+    if (!this.ending || this.ending.signal) return [];
+    const lines = new Map<string, Leak>();
+    for (const b of this.blocks) {
+      if (b.died !== Infinity || b.library || b.mapped) continue;
+      const step = Math.max(0, b.born - 1);
+      const path = this.path(step);
+      const line = this.line(step);
+      const l = lines.get(`${path}:${line}`) ?? { step, path, line, name: this.call(step).name, count: 0, bytes: 0 };
+      l.count++;
+      l.bytes += b.size;
+      lines.set(`${path}:${line}`, l);
+    }
+    return [...lines.values()].sort((a, b) => b.bytes - a.bytes);
   }
 }
 

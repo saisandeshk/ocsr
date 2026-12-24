@@ -42,9 +42,10 @@
   };
   // Asking again for what is already open goes to the next row, so that Ctrl+P, P, P walks through the last files.
   function show(text = "", mode = "") {
-    if (open && mode && mode === only) return step(1);
+    if (el.open && mode && mode === only) return step(1);
     if (open) leave();
     only = mode;
+    groups = [];
     q = typeof text === "string" ? text : "";
     moved = chosen = false;
     open = true;
@@ -98,7 +99,10 @@
         const c = (
           words.length
             ? cmds
-                .map((c) => [match(`${c.title} ${c.group || ""}`, words), c] as const)
+                .map((c) => {
+                  const name = `${c.title} ${c.group || ""}`;
+                  return [match(name, words) || match(`${name} ${c.also || ""}`, words) / 2, c] as const;
+                })
                 .filter((x) => x[0])
                 .sort((a, b) => b[0] - a[0])
                 .map((x) => x[1])
@@ -124,7 +128,7 @@
           })),
         };
         if (mode === "commands" || text.startsWith(">")) {
-          groups = [commandRows];
+          groups = c.length ? [commandRows] : [];
           return done(q);
         }
         const link = text ? await identify(text) : null;
@@ -247,6 +251,7 @@
   class="sheet"
   aria-label="Search"
   onclose={() => {
+    if (el.open) return; // this comes late: a command chosen here may have opened it again
     leave();
     open = false;
   }}

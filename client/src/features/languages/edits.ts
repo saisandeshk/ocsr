@@ -1,5 +1,5 @@
-// Changes that reach across files: a rename, a quick fix, an import that follows a moved file. Files that are open change in the
-// editor; the others change on disk. Either way one Undo takes it all back.
+// Changes that reach across files: a rename, a quick fix, an import that follows a moved file. Files whose text is loaded change
+// in the editor; the others, tabs not looked at yet among them, change on disk. Either way one Undo takes it all back.
 import type * as M from "monaco-editor/editor/editor.api.js";
 import { ide } from "../../ide/ide.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -57,7 +57,7 @@ export async function apply(input: M.languages.WorkspaceEdit | Change[]) {
     es.map((e) => ({ range: m.Range.lift(e.range), text: e.text, forceMoveMarkers: true }));
   await Promise.all(
     [...texts]
-      .filter(([p]) => !ide.isOpen(p))
+      .filter(([p]) => !ide.model(p))
       .map(async ([p, es]) => {
         const text = made.has(p) ? "" : await ide.text(p);
         const scratch = m.editor.createModel(text);
@@ -68,7 +68,7 @@ export async function apply(input: M.languages.WorkspaceEdit | Change[]) {
       }),
   );
   for (const [p, es] of texts) {
-    const model = ide.isOpen(p) ? ide.model(p) : null;
+    const model = p in closed ? null : ide.model(p);
     if (!model) continue;
     before.set(p, model.getValue());
     model.pushStackElement();
@@ -95,7 +95,7 @@ async function undo(before: Map<string, string>, after: Map<string, string>) {
   const kept: string[] = [];
   const back: Record<string, string> = {};
   for (const [p, text] of before) {
-    const model = ide.isOpen(p) ? ide.model(p) : null;
+    const model = ide.model(p);
     if ((model ? model.getValue() : await ide.text(p)) !== after.get(p)) kept.push(p);
     else if (model) {
       model.pushStackElement();

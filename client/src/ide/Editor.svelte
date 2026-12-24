@@ -207,7 +207,6 @@
       top: 6px !important;
     }
     .after {
-      margin-left: 18px;
       color: var(--ink-4);
       font-style: italic;
     }
