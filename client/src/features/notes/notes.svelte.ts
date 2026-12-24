@@ -13,14 +13,13 @@ export const engine = async () => (loaded = await import("./engine"));
 class Notes {
   /** Why what is on the screen is not on disk yet. Empty nearly always. */
   trouble = $state<Trouble>("");
-  /** The cursor is in the notes; `picked` says some words are selected. */
-  focused = $state(false); picked = $state(false);
+  /** The cursor is in the notes; `picked` says some words are selected. Asked when a key is pressed, so they are never late. */
+  get focused() { return !!loaded?.view.hasFocus; } get picked() { return !!loaded && !loaded.view.state.selection.main.empty; }
   tab = $derived(desk.source?.kind === "notes");
   drawer = $derived(desk.ws?.sizes.notes === 1 && !this.tab);
   showing = $derived(!!desk.ws && desk.ws.view !== "code" && (this.tab || this.drawer));
   private back: HTMLElement | null = null;
 
-  moved(focused: boolean, picked: boolean) { if (focused !== this.focused) this.focused = focused; if (picked !== this.picked) this.picked = picked; }
   /** Shows the notes, with the cursor where it was left. */
   async show(o: { focus?: boolean; line?: number } = {}) {
     if (!desk.ws) return; if (!this.showing) { if (!this.tab) desk.resize("notes", 1); if (desk.ws.view === "code") desk.setView("both"); }
@@ -31,8 +30,8 @@ class Notes {
   /** Closed: opens them. Open: goes there. There already: closes them, back to what you were doing. */
   toggle() { if (this.showing && this.focused) this.leave(); else void this.show().catch(fail); }
   /** Back to where the cursor was before. The drawer closes; a tab stays. */
-  leave() { this.hide(); const to = this.back; this.back = null; if (to?.isConnected) to.focus({ preventScroll: true }); else if (ide.editor && ide.active) ide.editor.focus(); else (document.activeElement as HTMLElement | null)?.blur(); }
-  openTab() { desk.add({ kind: "notes", title: "Notes", ref: "notes.md" }); void this.show().catch(fail); }
+  leave() { this.hide(); const to = this.back; this.back = null; if (to?.checkVisibility()) to.focus({ preventScroll: true }); else if (ide.editor && ide.active) ide.editor.focus(); else (document.activeElement as HTMLElement | null)?.blur(); }
+  openTab() { this.hide(); desk.add({ kind: "notes", title: "Notes", ref: "notes.md" }); void this.show().catch(fail); }
 
   /** What is selected, wherever that is: code in the editor, or words in something open on the reading side. */
   selection(): Capture | null {

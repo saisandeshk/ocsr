@@ -60,7 +60,7 @@ export default function (app: App) {
   });
   // One file when that is all there is; with pictures, a zip that holds both.
   app.route("GET", "/api/notes/:id/export", (c) => {
-    const dir = spaces.dir(c.params.id), f = join(dir, "notes.md"); if (!existsSync(f)) throw new Fail(404, "There are no notes here yet."); const name = spaces.get(c.params.id).name.replace(/[\\/:*?"<>|\x00-\x1f]+/g, " ").trim() || c.params.id, text = exported(readFileSync(f, "utf8"));
+    const dir = spaces.dir(c.params.id), f = join(dir, "notes.md"); if (!existsSync(f)) throw new Fail(404, "There are no notes here yet."); const name = spaces.get(c.params.id).name.replace(/[\\/:*?"<>|\s\x00-\x1f]+/g, " ").trim() || c.params.id, text = exported(readFileSync(f, "utf8"));
     const pictures = [...new Set([...text.matchAll(/!\[(?:\\.|[^\]\\])*\]\(([^()\s]+)\)/g)].map((m) => { try { return decodeURIComponent(m[1]).replace(/^\.\//, ""); } catch { return ""; } }))].filter((p) => { try { return p && !/^[a-z]+:/i.test(p) && statSync(inside(dir, p)).isFile(); } catch { return false; } });
     const file = `${name}.${pictures.length ? "zip" : "md"}`, body = pictures.length ? zip([{ name: `${name}/${name}.md`, data: Buffer.from(text) }, ...pictures.map((p) => ({ name: `${name}/${p}`, data: readFileSync(inside(dir, p)) }))]) : Buffer.from(text);
     c.res.writeHead(200, { "Content-Type": pictures.length ? "application/zip" : "text/markdown; charset=utf-8", "Content-Length": body.length, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(file)}` }).end(body);

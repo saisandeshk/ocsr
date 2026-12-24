@@ -3,7 +3,7 @@
 import { insertNewlineKeepIndent } from "@codemirror/commands";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { ChangeSet, EditorSelection, type ChangeSpec, type EditorState, type Line, type SelectionRange } from "@codemirror/state";
-import { EditorView, ViewPlugin, type Command } from "@codemirror/view";
+import { EditorView, ViewPlugin, type Command, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { GripVertical } from "@lucide/svelte";
 import { draw } from "./icons";
@@ -96,17 +96,22 @@ export const around = EditorView.inputHandler.of((view, _, __, text) => { const 
 /* ── Dragging an item by its handle ──────────────────────────────────────── */
 
 export const handles = ViewPlugin.fromClass(class {
-  private view: EditorView; private grip = document.createElement("div"); private mark = document.createElement("div"); private item: SyntaxNode | null = null; private drop: { to: SyntaxNode; side: "before" | "after" } | null = null; private dragging = false;
+  private view: EditorView; private grip = document.createElement("div"); private mark = document.createElement("div"); private item: SyntaxNode | null = null; private drop: { to: SyntaxNode; side: "before" | "after" } | null = null; private dragging = false; private y = 0; private timer = 0;
   private over = (e: MouseEvent) => { if (!this.dragging && !e.buttons) this.show(e.clientY); };
   private leave = () => { if (!this.dragging) this.grip.hidden = true; };
   constructor(view: EditorView) {
     this.view = view; this.grip.className = "grip"; this.grip.hidden = true; this.grip.innerHTML = draw(GripVertical, 13); this.mark.className = "drop"; this.mark.hidden = true; view.scrollDOM.append(this.grip, this.mark); view.scrollDOM.addEventListener("mousemove", this.over); view.scrollDOM.addEventListener("mouseleave", this.leave);
-    this.grip.addEventListener("pointerdown", (e) => { if (e.button || !this.item) return; e.preventDefault(); e.stopPropagation(); this.dragging = true; this.grip.setPointerCapture(e.pointerId); view.dom.classList.add("dragging"); });
-    this.grip.addEventListener("pointermove", (e) => { if (this.dragging) this.aim(e.clientY); });
-    this.grip.addEventListener("lostpointercapture", () => { const { item, drop } = this; this.dragging = false; this.mark.hidden = this.grip.hidden = true; view.dom.classList.remove("dragging"); this.drop = null; if (item && drop) moveItem(view, item, drop.to, drop.side); });
+    this.grip.addEventListener("pointerdown", (e) => { if (e.button || !this.item) return; e.preventDefault(); e.stopPropagation(); this.dragging = true; this.y = e.clientY; this.timer = window.setInterval(() => this.edge(), 16); this.grip.setPointerCapture(e.pointerId); view.dom.classList.add("dragging"); });
+    this.grip.addEventListener("pointermove", (e) => { if (this.dragging) this.aim((this.y = e.clientY)); });
+    this.grip.addEventListener("lostpointercapture", () => { const { item, drop } = this; this.end(); if (item && drop) moveItem(view, item, drop.to, drop.side); });
     addEventListener("keydown", this.stop, true);
   }
-  private stop = (e: KeyboardEvent) => { if (this.dragging && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.drop = null; this.dragging = false; this.item = null; this.mark.hidden = this.grip.hidden = true; this.view.dom.classList.remove("dragging"); } };
+  private end() { clearInterval(this.timer); this.dragging = false; this.item = this.drop = null; this.mark.hidden = this.grip.hidden = true; this.view.dom.classList.remove("dragging"); }
+  private stop = (e: KeyboardEvent) => { if (this.dragging && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); this.end(); } };
+  /** Near the top or the bottom the notes scroll on while something is held there. */
+  private edge() { const s = this.view.scrollDOM, b = s.getBoundingClientRect(), by = this.y < b.top + 26 ? -7 : this.y > b.bottom - 26 ? 7 : 0; if (by) { s.scrollTop += by; this.aim(this.y); } }
+  // What is held is a place in the text: when the text changes, it is let go.
+  update(u: ViewUpdate) { if (u.docChanged && this.item) this.end(); }
   private itemAt(y: number) { const v = this.view, box = v.contentDOM.getBoundingClientRect(), pos = v.posAtCoords({ x: box.left + 80, y: Math.max(box.top + 1, Math.min(box.bottom - 1, y)) }, false); return { line: v.state.doc.lineAt(pos), lead: leadOf(v.state, v.state.doc.lineAt(pos)) }; }
   /** Where a line is, inside the part that scrolls. */
   private rect(pos: number) { const s = this.view.scrollDOM, r = s.getBoundingClientRect(), c = this.view.coordsAtPos(pos, 1), pad = parseFloat(getComputedStyle(this.view.contentDOM).getPropertyValue("--pad")) || 0; return c && { top: c.top - r.top + s.scrollTop, bottom: c.bottom - r.top + s.scrollTop, left: this.view.contentDOM.getBoundingClientRect().left - r.left + pad }; }
@@ -116,5 +121,5 @@ export const handles = ViewPlugin.fromClass(class {
     const { first, last } = linesOf(s, to), a = this.rect(first.to), b = this.rect(last.to), top = this.view.scrollDOM.getBoundingClientRect().top - this.view.scrollDOM.scrollTop; if (!a || !b) return;
     const before = y - top < (a.top + a.bottom) / 2 && line.number === first.number, x = leadOf(s, first)?.x ?? 24; this.drop = { to, side: before ? "before" : "after" }; this.mark.hidden = false; this.mark.style.translate = `${a.left + x - 24}px ${(before ? a.top : b.bottom) - 1}px`; this.mark.style.width = `calc(100% - ${a.left + x + 24}px)`;
   }
-  destroy() { this.grip.remove(); this.mark.remove(); this.view.scrollDOM.removeEventListener("mousemove", this.over); this.view.scrollDOM.removeEventListener("mouseleave", this.leave); removeEventListener("keydown", this.stop, true); }
+  destroy() { clearInterval(this.timer); this.grip.remove(); this.mark.remove(); this.view.scrollDOM.removeEventListener("mousemove", this.over); this.view.scrollDOM.removeEventListener("mouseleave", this.leave); removeEventListener("keydown", this.stop, true); }
 });

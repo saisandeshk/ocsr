@@ -38,9 +38,9 @@ Features plug in through `core/registry.ts` from their `features/<name>/index.ts
 - `registerSource({ kind, label, icon, load, claim, rank })`: something that opens on the reading side. `claim(url)` turns a pasted address into it.
 - `registerPanel({ id, title, icon, order, load, when, badge, tools })`: a tab under the editor. Orders: output 10, terminal 20, tests 30, problems 40, time machine 50, debug 60.
 - `registerScreen({ view, title, load })`: a whole screen, by the first word of the address.
-- `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`.
+- `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`, and `reading`, a drawer under or beside what you read that is open while `when` holds.
 - `registerFinder({ id, heading, order, find })`: results in the palette.
-- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`.
+- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`. `here: true` wins over the app's own command on the same keys while `when` holds, as Mod+B does in the notes.
 
 Everything is loaded lazily (`load: () => import("./X.svelte")`), so `index.ts` files stay tiny and import nothing heavy.
 
@@ -54,7 +54,9 @@ Need something these do not offer? Add it to them, small and general, and say so
 
 ## Workspaces, sources, places
 
-A `Source` has a `kind`, a `ref` (inside ocsr) or `url` (outside), and `at`, the place where the reader left it. Every kind restores `at` exactly: the second in a video, the page and zoom of a PDF, the scroll of a lesson. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
+A `Source` has a `kind`, a `ref` (inside ocsr) or `url` (outside), and `at`, the place where the reader left it. Every kind restores `at` exactly: the second in a video, the page and zoom of a PDF, the scroll of a lesson. An open source watches `source.at`: a note or a citation that leads to a place writes it there (`seconds`, `page`, `find` for a passage).
+
+What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
 ## The helper and the page
 

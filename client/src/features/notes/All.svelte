@@ -29,7 +29,7 @@
   const ago = (at: number) => { const d = (Date.now() - at) / 86_400_000, day = new Date(at); return d < 1 && day.getDate() === new Date().getDate() ? "Today" : d < 2 ? "Yesterday" : day.toLocaleDateString("en", { day: "numeric", month: "short", ...(d > 300 ? { year: "numeric" } : {}) }); };
   /** Fills a block and marks the words that were searched for. */
   const fill = (text: string, id: string) => (node: HTMLElement) => {
-    drawn; node.innerHTML = html(text, id); paint(node); if (!words.length) return; const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), hits: [Text, number, number][] = [];
+    drawn; node.innerHTML = html(text, id); paint(node); for (const i of node.querySelectorAll("img")) i.onerror = () => i.replaceWith(`${i.alt || "A picture"} is not there`); if (!words.length) return; const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), hits: [Text, number, number][] = [];
     for (let t = walk.nextNode() as Text | null; t; t = walk.nextNode() as Text | null) { if (t.parentElement!.closest(".katex")) continue; const low = t.data.toLowerCase(); for (const w of words) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) hits.push([t, i, i + w.length]); }
     const ranges = hits.map(([t, a, b]) => { const r = new Range(); r.setStart(t, a); r.setEnd(t, b); return r; }), mark = (CSS.highlights.get("found") || CSS.highlights.set("found", new Highlight()).get("found"))!; ranges.forEach((r) => mark.add(r)); return () => ranges.forEach((r) => mark.delete(r));
   };
