@@ -1,0 +1,33 @@
+// The time machine and gdb look at the same runs. Where gdb can tell, both have to say the same.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { test } from "node:test";
+import { root } from "./lib/desk.ts";
+import { zig } from "./lib/record.ts";
+
+const has = (what: string) => spawnSync(what, ["--version"]).status === 0;
+const folder = join(root, "test/trace/programs");
+/** What would mislead a reader. The rest is in how the two take a value apart. */
+const wrong = /VALUE DIFFERS|variable is missing|global is missing|other frames|other line|OTHER PLACE/;
+
+for (const [files, there, gdbs] of [
+  [["flow.c"], true, /^lock\./], // another thread holds it, or no longer does
+  [["layout.c"], true, null],
+  [["storage.c", "storage.h"], true, null],
+  [["classes.cpp"], true, null],
+  [["owned.rs"], has("rustc"), /^token\.|^word /], // gdb loses the last digits of what marks a case
+  [["shapes.zig"], !!zig, null],
+] as const)
+  test(`${files[0]} runs the same in the time machine and under gdb`, { skip: !there || !has("gdb") }, async () => {
+    const { against } = await import("./trace/against-gdb.ts");
+    const all = Object.fromEntries(files.map((f) => [f, readFileSync(join(folder, f), "utf8")]));
+    const r = await against(basename(files[0]), all, { main: files[0], limit: 400 });
+    assert.ok(r.stops > 200 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
+    const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what));
+    assert.deepEqual(
+      found.map((d) => `${d.kind}: ${d.where}: ${d.what} is ${d.here}, gdb says ${d.there}`),
+      [],
+    );
+  });

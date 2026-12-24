@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { check, find, record, recordPy } from "./lib/record.ts";
+import { check, find, record, recordPy, zig } from "./lib/record.ts";
 import { NativeTimeline } from "../shared/trace/native.ts";
 import { ObjectTimeline } from "../shared/trace/objects.ts";
 import { root, startDesk, type Desk } from "./lib/desk.ts";
@@ -17,6 +17,7 @@ const said = (t: any, error = false) =>
     .map((o: any) => o.text)
     .join("");
 
+const has = (what: string) => spawnSync(what, ["--version"]).status === 0;
 const avx = /\bavx2\b/.test(readFileSync("/proc/cpuinfo", "utf8"));
 // Not every kernel says which pages of memory were written. Without that the recorder compares all of it, and says the same.
 // A compiler that may use wide registers lays out frames in other ways. Some systems do so without being asked.
@@ -107,6 +108,160 @@ test("Rust: ownership, enums and the collections read the way Rust writes them",
   assert.equal(list.to?.state, "ok");
   assert.equal(find(s, "shared", s.frames.length - 1)?.to?.id, find(s, "again", s.frames.length - 1)?.to?.id);
 });
+/** What the first frame shows at the last stop on a line. */
+const at = (t: any, line: number, name?: string) => {
+  const n = [...t.stops].findLast((x: number) => t.line(x) === line && (!name || t.call(x).name === name));
+  assert.ok(n !== undefined, `it never stood on line ${line}`);
+  return Object.fromEntries(t.state(n).frames[0].vars.map((v: any) => [v.name, (v.set ? "" : "? ") + v.text]));
+};
+test("C++: pointers to members, enums of 64 bits, flags, packed fields and what a lambda has captured", async () => {
+  const { t } = await record({
+    "m.cpp": `#include <cstdint>
+struct Shape { double w, h; double area() const { return w * h; } virtual double edge() { return w; } virtual ~Shape() {} };
+enum class Big : uint64_t { First = 0x8000000000000001ull, Second = 0x8000000000000002ull };
+enum Flags : unsigned { A = 1, B = 2, Top = 0x80000000u };
+struct __attribute__((packed)) Tight { unsigned a : 3; unsigned long b : 40; int c : 21; };
+int main() {
+  double Shape::*part = &Shape::h, Shape::*none = nullptr;
+  double (Shape::*what)() const = &Shape::area;
+  double (Shape::*later)() = &Shape::edge;
+  Big big = Big::Second;
+  Flags flags = Flags(A | Top);
+  Tight tight{5, 1ul << 39, -7};
+  int near = 3, far = 4;
+  auto both = [near, &far](int x) {
+    int sum = near + far + x;
+    return sum;
+  };
+  return part && what && later && !none && flags && big != Big::First && tight.a ? both(2) : 0;
+}
+`,
+  });
+  const main = at(t, 18);
+  assert.equal(main.part, "&Shape::h");
+  assert.equal(main.none, "NULL");
+  assert.equal(main.what, "&Shape::area");
+  assert.equal(main.later, "virtual function 1 of Shape");
+  assert.equal(main.big, "Second");
+  assert.equal(main.flags, "A | Top");
+  assert.equal(main.tight, "{a: 5, b: 549755813888, c: -7}");
+  assert.deepEqual(at(t, 15), { x: "2", near: "3", far: "4" });
+});
+test("C: what the library calls back stands in the right line, and room for an array is not yet a value", async () => {
+  const { t } = await record({
+    "q.c": `#include <stdlib.h>
+static int less(const void *a, const void *b) {
+  return *(const int *)a - *(const int *)b;
+}
+static int sorted(int n) {
+  int row[n];
+  for (int i = 0; i < n; i++)
+    row[i] = n - i;
+  qsort(row, n, sizeof row[0], less);
+  return row[0];
+}
+int main(void) {
+  return sorted(5);
+}
+`,
+  });
+  const first = [...t.stops].find((n) => t.line(n) === 7)!;
+  assert.equal(find(t.state(first), "row").text, "[?, ?, ?, ?, ?]");
+  const inside = [...t.stops].filter((n) => t.call(n).name === "less").map((n) => t.state(n).frames.map((f) => f.line));
+  assert.ok(inside.length > 6);
+  assert.ok(
+    inside.every((lines) => lines.length === 3 && lines[1] === 9 && lines[2] === 13),
+    JSON.stringify(inside),
+  );
+  assert.equal(t.calls.filter((c) => c.name === "sorted").length, 1);
+});
+test(
+  "Rust: the right case of an enum, and what is handed over by a hidden pointer",
+  { skip: !has("rustc") },
+  async () => {
+    const { t } = await record({
+      "e.rs": `#[derive(Clone)]
+enum Token { Number(f64), Name(String), Op { sign: char, power: u8 }, End }
+fn weigh(token: Token, extra: String) -> usize {
+    match &token {
+        Token::Number(_) => 1,
+        Token::Name(s) => s.len() + extra.len(),
+        Token::Op { power, .. } => *power as usize,
+        Token::End => 0,
+    }
+}
+fn parse(text: &str) -> Result<i32, String> {
+    let n: i32 = text.parse().map_err(|_| format!("bad {text}"))?;
+    Ok(n)
+}
+fn main() {
+    let small: i8 = -5;
+    let all = vec![Token::Op { sign: '+', power: 2 }, Token::End, Token::Name(String::from("ab")), Token::Number(1.5)];
+    let some = [1, 2, 3];
+    let total: usize = all.iter().map(|t| weigh(t.clone(), String::from("xyz"))).sum();
+    let bad = parse("1x");
+    println!("{} {} {:?} {}", small, total, bad, some.len());
+}
+`,
+    });
+    const main = at(t, 21);
+    assert.equal(main.small, "-5");
+    assert.equal(main.all, `[Op {sign: '+', power: 2}, End, Name("ab"), Number(1.5)]`);
+    assert.equal(main.bad, `Err("bad 1x")`);
+    const inside = at(t, 6);
+    assert.equal(inside.token, `Name("ab")`);
+    assert.equal(inside.extra, `"xyz"`);
+    assert.equal(find(t.state(t.stops.at(-1)!), "some").type, "[i32; 3]");
+  },
+);
+test(
+  "Zig: optionals, errors, tagged unions and what is undefined read the way Zig writes them",
+  { skip: !zig },
+  async () => {
+    const { t } = await record(
+      {
+        "z.zig": `const std = @import("std");
+const Token = union(enum) { number: f64, name: []const u8, op: struct { sign: u8, power: u4 }, end };
+fn first(all: []const i32) error{Empty}!i32 {
+    if (all.len == 0) return error.Empty;
+    return all[0];
+}
+fn weigh(token: Token) usize {
+    return switch (token) {
+        .name => |s| s.len,
+        else => 1,
+    };
+}
+pub fn main() void {
+    var numbers = [_]i32{ 4, 2 };
+    var maybe: ?i32 = null;
+    const nothing: ?*i32 = null;
+    maybe = 5;
+    const good = first(&numbers);
+    const bad = first(numbers[0..0]);
+    const text = "hello";
+    var grid: [2][2]u8 = undefined;
+    grid[0][0] = 7;
+    var tokens = [_]Token{ .end, .{ .name = "abc" }, .{ .number = 1.5 } };
+    var sum: usize = 0;
+    for (&tokens) |t| sum += weigh(t);
+    numbers[0] += 1;
+    std.debug.print("{} {any} {any} {any} {any} {s} {any}\\n", .{ sum, maybe, nothing, good, bad, text, grid[0][0] });
+}
+`,
+      },
+      { options: { flags: "-fllvm" } },
+    );
+    const main = at(t, 27, "main");
+    assert.equal(main.maybe, "5");
+    assert.equal(main.good, "4");
+    assert.equal(main.bad, "error.Empty");
+    assert.equal(main.text, `"hello"`);
+    assert.equal(main.grid, "[[7, ?], [?, ?]]");
+    assert.equal(main.tokens, `[end, name("abc"), number(1.5)]`);
+    assert.equal(at(t, 8).token, "number(1.5)");
+  },
+);
 test("who wrote it: the line that stored a value, not the one before or after", async () => {
   const source = text("who.c");
   const lines = source.split("\n");
