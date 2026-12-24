@@ -1,12 +1,15 @@
-// Builds the index in a thread of its own: gives documents to the renderers, writes what comes back. Only what changed is written.
+// Builds the index: gives documents to the renderers, writes what comes back. Only what changed is written.
+// It is a program of its own, which the desk starts (search/index.ts). Reading thousands of lessons takes a lot of memory,
+// and only the end of a process gives all of it back.
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { availableParallelism, freemem, setPriority } from "node:os";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parentPort, Worker, workerData } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import type { Atlas } from "../../../shared/types.ts";
 import type { Rendered } from "./render.ts";
-type Work = { file: string; stamp: string; refs: string[]; atlas: Atlas; cache: string; sources: unknown };
+export type Work = { file: string; stamp: string; refs: string[]; atlas: Atlas; cache: string; sources: unknown };
 
 /** Raise when the tables change. */
 export const FORMAT = 4;
@@ -18,7 +21,22 @@ export const schema = `
   create table if not exists vocabulary (word text primary key, n integer) without rowid;
   create virtual table if not exists s using fts5(title, head, words, body, content='pieces', content_rowid='id', prefix='2 3 4', tokenize="porter unicode61 remove_diacritics 2 tokenchars '_'");`;
 
-if (parentPort && workerData?.refs) await build(workerData as Work);
+/** What one renderer may hold, in megabytes. Two thirds of it are the lessons and the grammars that every one of them needs. */
+const EACH = 480;
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  setPriority(10); // whoever is working goes first
+  process.on("disconnect", () => process.exit()); // the desk has gone
+  process.once("message", (w: Work) =>
+    build(w).then(
+      () => process.exit(),
+      (e) => {
+        console.error(e);
+        process.exit(1);
+      },
+    ),
+  );
+}
 async function build(w: Work) {
   mkdirSync(dirname(w.file), { recursive: true });
   let db = new DatabaseSync(w.file);
@@ -106,15 +124,20 @@ async function build(w: Work) {
   const wanted = new Set([...queue, ...own.map((d) => d.ref)]);
   let n = 0;
   let open = 0;
-  const tell = () => parentPort!.postMessage({ done: n, total });
+  const tell = () => process.send!({ done: n, total });
   db.exec("begin");
   for (const d of own) add(d);
   for (const ref of old.keys()) if (!wanted.has(ref)) forget(ref);
-  // The first time someone is waiting for it; later it is housekeeping and keeps out of the way.
+  // The first time someone is waiting for it; later it is housekeeping. A small machine gets fewer renderers.
+  const most = Math.min(first ? 5 : 2, availableParallelism() - 2, Math.floor(freemem() / 2 ** 20 / (EACH * 2)));
   await new Promise<void>((done, fail) => {
     const threads = Array.from(
-      { length: Math.max(1, Math.min(first ? 6 : 2, availableParallelism() - 2)) },
-      () => new Worker(new URL("./render.ts", import.meta.url), { workerData: { cache: w.cache, sources: w.sources } }),
+      { length: Math.max(1, most) },
+      () =>
+        new Worker(new URL("./render.ts", import.meta.url), {
+          workerData: { cache: w.cache, sources: w.sources },
+          resourceLimits: { maxOldGenerationSizeMb: EACH },
+        }),
     );
     const next = (t: Worker) => {
       const ref = queue.shift();
@@ -148,5 +171,5 @@ async function build(w: Work) {
   if (first) db.exec("insert into s(s) values ('optimize')");
   db.exec("pragma wal_checkpoint(truncate)");
   db.close();
-  parentPort!.postMessage({ ready: true, done: total, total });
+  await new Promise((sent) => process.send!({ ready: true, done: total, total }, sent));
 }

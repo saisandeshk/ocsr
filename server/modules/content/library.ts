@@ -22,188 +22,516 @@ import { find, specs, type Spec, type Tree } from "./sources.ts";
 const FORMAT = 8;
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(ref: string): Extras {
-  const dir = join(root, "content/tests", ref); if (!existsSync(dir)) return { starters: [] };
+  const dir = join(root, "content/tests", ref);
+  if (!existsSync(dir)) return { starters: [] };
   const about = join(dir, "about.md");
-const read = (f: string) => readFileSync(join(dir, f), "utf8");
-  return { about: existsSync(about) ? read("about.md") : undefined, starters: readdirSync(dir).filter((f) => /^start\.\w+$/.test(f)).map((f) => ({ path: f, text: read(f) })) };
+  const read = (f: string) => readFileSync(join(dir, f), "utf8");
+  return {
+    about: existsSync(about) ? read("about.md") : undefined,
+    starters: readdirSync(dir)
+      .filter((f) => /^start\.\w+$/.test(f))
+      .map((f) => ({ path: f, text: read(f) })),
+  };
 }
-type Index = { courses: Course[]; oser: Oser | null; trentorch: TrenTorch | null; units: Record<string, UnitAt[]>; atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] };
+type Index = {
+  courses: Course[];
+  oser: Oser | null;
+  trentorch: TrenTorch | null;
+  units: Record<string, UnitAt[]>;
+  atlas: Atlas;
+  topicsOf: Record<string, string[]>;
+  missing: string[];
+};
 type Place = { page: Page | CoursePart; lesson?: Lesson; course: Course };
 export type Known = { ref: string; kind: Doc["kind"]; title: string; no?: string; under: string; topics: string[] };
 type Plans = Record<string, (Plan | null)[]>;
 
 export class Library {
-  specs: Spec[]; trees: Record<string, Tree | null> = {}; index!: Index; courses = new Map<string, Course>(); links: Links; stamp = "";
-  private dir: string; private places = new Map<string, Place>(); private docs = new Map<string, Promise<Doc & Faults>>(); private plans = new Map<string, Promise<Plans>>(); private lines = new Map<string, string[]>(); private figures = new Map<string, Figure | null>(); private cases: Record<string, Case[]>;
+  specs: Spec[];
+  trees: Record<string, Tree | null> = {};
+  index!: Index;
+  courses = new Map<string, Course>();
+  links: Links;
+  stamp = "";
+  private dir: string;
+  private places = new Map<string, Place>();
+  private docs = new Map<string, Promise<Doc & Faults>>();
+  private plans = new Map<string, Promise<Plans>>();
+  private lines = new Map<string, string[]>();
+  private figures = new Map<string, Figure | null>();
+  private cases: Record<string, Case[]>;
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
   planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
 
   constructor(cache: string, own: Record<string, Partial<SourceRepo>> = {}) {
-    this.dir = join(cache, "content"); this.specs = specs(own); mkdirSync(this.dir, { recursive: true });
-    this.links = yaml(readFileSync(join(root, "content/links.yaml"), "utf8")); this.cases = JSON.parse(readFileSync(join(root, "content/cases.json"), "utf8")); this.load();
+    this.dir = join(cache, "content");
+    this.specs = specs(own);
+    mkdirSync(this.dir, { recursive: true });
+    this.links = yaml(readFileSync(join(root, "content/links.yaml"), "utf8"));
+    this.cases = JSON.parse(readFileSync(join(root, "content/cases.json"), "utf8"));
+    this.load();
   }
   private saved<T>(name: string, make: () => T): T {
-    const f = join(this.dir, name); if (existsSync(f)) try { return JSON.parse(readFileSync(f, "utf8")); } catch { /* written again below */ }
-    const v = make(); writeFileSync(f + ".new", JSON.stringify(v)); renameSync(f + ".new", f); return v;
+    const f = join(this.dir, name);
+    if (existsSync(f))
+      try {
+        return JSON.parse(readFileSync(f, "utf8"));
+      } catch {
+        /* written again below */
+      }
+    const v = make();
+    writeFileSync(f + ".new", JSON.stringify(v));
+    renameSync(f + ".new", f);
+    return v;
   }
   /** Finds the sources and reads their shape. Quick when nothing changed since last time. Returns whether anything did. */
   load(): boolean {
     for (const s of this.specs) this.trees[s.id] = find(s, this.dir);
-    const h = createHash("sha1").update(String(FORMAT)); for (const s of this.specs) h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`); for (const f of ["content/links.yaml", "content/sources.json"]) h.update(readFileSync(join(root, f)));
-    const stamp = h.digest("hex").slice(0, 16); if (stamp === this.stamp) return false; this.stamp = stamp;
-    this.index = this.saved(`index-${stamp}.json`, () => this.read()); this.courses = new Map(this.index.courses.map((c) => [c.id, c]));
-    this.places.clear(); this.docs.clear(); this.plans.clear(); this.lines.clear(); this.figures.clear();
-    for (const course of this.index.courses) if (!course.hidden) { for (const p of course.pages) this.places.set(p.ref, { page: p, course }); for (const p of course.parts) { this.places.set(p.ref, { page: p, course }); for (const l of p.lessons) this.places.set(l.ref, { page: p, lesson: l, course }); } }
+    const h = createHash("sha1").update(String(FORMAT));
+    for (const s of this.specs)
+      h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
+    for (const f of ["content/links.yaml", "content/sources.json"]) h.update(readFileSync(join(root, f)));
+    const stamp = h.digest("hex").slice(0, 16);
+    if (stamp === this.stamp) return false;
+    this.stamp = stamp;
+    this.index = this.saved(`index-${stamp}.json`, () => this.read());
+    this.courses = new Map(this.index.courses.map((c) => [c.id, c]));
+    this.places.clear();
+    this.docs.clear();
+    this.plans.clear();
+    this.lines.clear();
+    this.figures.clear();
+    for (const course of this.index.courses)
+      if (!course.hidden) {
+        for (const p of course.pages) this.places.set(p.ref, { page: p, course });
+        for (const p of course.parts) {
+          this.places.set(p.ref, { page: p, course });
+          for (const l of p.lessons) this.places.set(l.ref, { page: p, lesson: l, course });
+        }
+      }
     return true;
   }
   private read(): Index {
     const { roadmap, courses: c, oser: o, trentorch: t, atlas: a } = this.trees;
-const hidden = new Set(this.specs.find((s) => s.id === "courses")?.hidden);
-    const ids = c ? [...new Set(c.list("courses").map((f) => f.split("/")).filter((p) => p.length === 3 && p[2] === "README.md").map((p) => p[1]))].sort() : [];
-const courses = ids.map((id) => readCourse(c!, id, hidden.has(id)));
+    const hidden = new Set(this.specs.find((s) => s.id === "courses")?.hidden);
+    const ids = c
+      ? [
+          ...new Set(
+            c
+              .list("courses")
+              .map((f) => f.split("/"))
+              .filter((p) => p.length === 3 && p[2] === "README.md")
+              .map((p) => p[1]),
+          ),
+        ].sort()
+      : [];
+    const courses = ids.map((id) => readCourse(c!, id, hidden.has(id)));
     const oser = o ? readOser(o) : null;
-const trentorch = t ? readTrenTorch(t) : null;
-const units = a ? readUnits(a) : {};
-const made = compile({ roadmap, courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units }, this.links);
+    const trentorch = t ? readTrenTorch(t) : null;
+    const units = a ? readUnits(a) : {};
+    const made = compile(
+      { roadmap, courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units },
+      this.links,
+    );
     return { courses, oser, trentorch, units, ...made };
   }
-  get atlas() { return this.index.atlas; }
-  topics(ref: string) { return this.index.topicsOf[ref] ?? []; }
+  get atlas() {
+    return this.index.atlas;
+  }
+  topics(ref: string) {
+    return this.index.topicsOf[ref] ?? [];
+  }
 
   /** Every document, with enough to list or search it. */
   known(): Known[] {
     const out: Known[] = [];
-    for (const c of this.index.courses) if (!c.hidden) for (const p of c.parts) for (const l of p.lessons) out.push({ ref: l.ref, kind: "lesson", title: l.title, no: l.no, under: `${c.title} · ${p.title}`, topics: this.topics(l.ref) });
-    for (const p of this.index.oser?.projects ?? []) { out.push({ ref: p.ref, kind: "exercise", title: p.title, under: "OSER", topics: this.topics(p.ref) }); for (const r of p.steps) { const s = this.index.oser!.refs[r]; out.push({ ref: r, kind: "exercise", title: s.title, no: s.final ? "Final" : String(s.no), under: p.title, topics: this.topics(r) }); } }
-    for (const s of Object.values(this.index.trentorch?.sections ?? {})) s.problems.forEach((r, i) => out.push({ ref: r, kind: "problem", title: this.index.trentorch!.problems[r].title, no: String(i + 1), under: [...s.under, s.title].join(" · "), topics: this.topics(r) }));
+    for (const c of this.index.courses)
+      if (!c.hidden)
+        for (const p of c.parts)
+          for (const l of p.lessons)
+            out.push({
+              ref: l.ref,
+              kind: "lesson",
+              title: l.title,
+              no: l.no,
+              under: `${c.title} · ${p.title}`,
+              topics: this.topics(l.ref),
+            });
+    for (const p of this.index.oser?.projects ?? []) {
+      out.push({ ref: p.ref, kind: "exercise", title: p.title, under: "OSER", topics: this.topics(p.ref) });
+      for (const r of p.steps) {
+        const s = this.index.oser!.refs[r];
+        out.push({
+          ref: r,
+          kind: "exercise",
+          title: s.title,
+          no: s.final ? "Final" : String(s.no),
+          under: p.title,
+          topics: this.topics(r),
+        });
+      }
+    }
+    for (const s of Object.values(this.index.trentorch?.sections ?? {}))
+      s.problems.forEach((r, i) =>
+        out.push({
+          ref: r,
+          kind: "problem",
+          title: this.index.trentorch!.problems[r].title,
+          no: String(i + 1),
+          under: [...s.under, s.title].join(" · "),
+          topics: this.topics(r),
+        }),
+      );
     return out;
   }
 
-  private text(course: Course, file: string) { const k = `${course.id}/${file}`; let l = this.lines.get(k); if (!l) { l = this.trees.courses!.read(`courses/${k}`).split("\n"); this.lines.set(k, l); if (this.lines.size > 24) this.lines.delete(this.lines.keys().next().value!); } return l; }
-  figure(path: string): Figure | null { let f = this.figures.get(path); if (f === undefined) { const [c, ...r] = path.split("/");
-const at = `courses/${c}/assets/${r.join("/")}`; f = path.endsWith(".svg") && this.trees.courses?.has(at) ? measure(this.trees.courses.read(at)) : null; this.figures.set(path, f); } return f; }
-  drawing(path: string, dark: boolean): string { const [c, ...r] = path.split("/");
-const at = posix.normalize(`courses/${c}/assets/${r.join("/")}`); if (!at.startsWith(`courses/${c}/assets/`) || !this.trees.courses?.has(at)) throw new Fail(404, "This figure does not exist."); const svg = this.trees.courses.read(at); return dark ? darken(svg) : svg; }
+  private text(course: Course, file: string) {
+    const k = `${course.id}/${file}`;
+    let l = this.lines.get(k);
+    if (!l) {
+      l = this.trees.courses!.read(`courses/${k}`).split("\n");
+      this.lines.set(k, l);
+      if (this.lines.size > 24) this.lines.delete(this.lines.keys().next().value!);
+    }
+    return l;
+  }
+  figure(path: string): Figure | null {
+    let f = this.figures.get(path);
+    if (f === undefined) {
+      const [c, ...r] = path.split("/");
+      const at = `courses/${c}/assets/${r.join("/")}`;
+      f = path.endsWith(".svg") && this.trees.courses?.has(at) ? measure(this.trees.courses.read(at)) : null;
+      this.figures.set(path, f);
+    }
+    return f;
+  }
+  drawing(path: string, dark: boolean): string {
+    const [c, ...r] = path.split("/");
+    const at = posix.normalize(`courses/${c}/assets/${r.join("/")}`);
+    if (!at.startsWith(`courses/${c}/assets/`) || !this.trees.courses?.has(at))
+      throw new Fail(404, "This figure does not exist.");
+    const svg = this.trees.courses.read(at);
+    return dark ? darken(svg) : svg;
+  }
 
   /** What each block of a course needs before it can run: worked out once per version of the course. */
-  coursePlans(id: string) { let p = this.plans.get(id); if (!p) { p = this.planner(id); this.plans.set(id, p); p.catch(() => this.plans.delete(id)); } return p; }
+  coursePlans(id: string) {
+    let p = this.plans.get(id);
+    if (!p) {
+      p = this.planner(id);
+      this.plans.set(id, p);
+      p.catch(() => this.plans.delete(id));
+    }
+    return p;
+  }
   async plan(id: string): Promise<Plans> {
     const course = this.courses.get(id)!;
-const name = `plans-${id}-${this.stamp}.json`;
-const f = join(this.dir, name); if (existsSync(f)) try { return JSON.parse(readFileSync(f, "utf8")); } catch { /* made again */ }
+    const name = `plans-${id}-${this.stamp}.json`;
+    const f = join(this.dir, name);
+    if (existsSync(f))
+      try {
+        return JSON.parse(readFileSync(f, "utf8"));
+      } catch {
+        /* made again */
+      }
     const tree = this.trees.courses!;
-const record = recordOf(tree.has("tools/site/cells.json") ? tree.read("tools/site/cells.json") : null);
-const text = new Map(course.parts.map((p) => [p.file, tree.read(`courses/${id}/${p.file}`).split("\n")]));
-    const plans = await planCourse(id, course.parts.flatMap((p) => p.lessons.map((l) => ({ ref: l.ref, fences: fences(nodesOf(text.get(p.file)!, l)) }))), record); writeFileSync(f + ".new", JSON.stringify(plans)); renameSync(f + ".new", f); return plans;
+    const record = recordOf(tree.has("tools/site/cells.json") ? tree.read("tools/site/cells.json") : null);
+    const text = new Map(course.parts.map((p) => [p.file, tree.read(`courses/${id}/${p.file}`).split("\n")]));
+    const plans = await planCourse(
+      id,
+      course.parts.flatMap((p) =>
+        p.lessons.map((l) => ({ ref: l.ref, fences: fences(nodesOf(text.get(p.file)!, l)) })),
+      ),
+      record,
+    );
+    writeFileSync(f + ".new", JSON.stringify(plans));
+    renameSync(f + ".new", f);
+    return plans;
   }
 
   doc(ref: string): Promise<Doc & Faults> {
-    const old = this.docs.get(ref); if (old) { this.docs.delete(ref); this.docs.set(ref, old); return old; }
+    const old = this.docs.get(ref);
+    if (old) {
+      this.docs.delete(ref);
+      this.docs.set(ref, old);
+      return old;
+    }
     // Anchors are only unique inside a document; everything that keeps a question (reviews, notes) needs its full name.
     const full = (l: Question[] = []) => l.map((q) => (q.id.includes("#") ? q : { ...q, id: `${ref}#${q.id}` }));
-    const p = this.render(ref).then((d) => ({ ...d, questions: full(d.questions), ...(d.faults ? { faults: { ...d.faults, predictions: full(d.faults.predictions) } } : {}) })); this.docs.set(ref, p); p.catch(() => this.docs.delete(ref)); if (this.docs.size > 400) this.docs.delete(this.docs.keys().next().value!); return p;
+    const p = this.render(ref).then((d) => ({
+      ...d,
+      questions: full(d.questions),
+      ...(d.faults ? { faults: { ...d.faults, predictions: full(d.faults.predictions) } } : {}),
+    }));
+    this.docs.set(ref, p);
+    p.catch(() => this.docs.delete(ref));
+    if (this.docs.size > 400) this.docs.delete(this.docs.keys().next().value!);
+    return p;
   }
   private async render(ref: string): Promise<Doc & Faults> {
     const at = this.places.get(ref);
-const topics = this.topics(ref);
-const credit = (id: string) => { const s = this.specs.find((x) => x.id === id)!; return s.credit && s.home ? { credit: { text: s.credit, url: s.home } } : {}; };
+    const topics = this.topics(ref);
+    const credit = (id: string) => {
+      const s = this.specs.find((x) => x.id === id)!;
+      return s.credit && s.home ? { credit: { text: s.credit, url: s.home } } : {};
+    };
     if (at) {
       const { course, page, lesson } = at;
-const lines = this.text(course, page.file);
-const where = { course, link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h), figure: (p: string) => this.figure(p), topics };
-      return lesson ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? []) : pageDoc(where, page, lines);
+      const lines = this.text(course, page.file);
+      const where = {
+        course,
+        link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h),
+        figure: (p: string) => this.figure(p),
+        topics,
+      };
+      return lesson
+        ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? [])
+        : pageDoc(where, page, lines);
     }
     const o = this.index.oser;
-const e = o?.refs[ref]; if (e) return { ...(o!.projects.some((p) => p.ref === ref) ? await projectDoc(o!, e, this.trees.oser!, topics) : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics, extras(ref))), ...credit("oser") };
+    const e = o?.refs[ref];
+    if (e)
+      return {
+        ...(o!.projects.some((p) => p.ref === ref)
+          ? await projectDoc(o!, e, this.trees.oser!, topics)
+          : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics, extras(ref))),
+        ...credit("oser"),
+      };
     const t = this.index.trentorch;
-const q = t?.problems[ref]; if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
+    const q = t?.problems[ref];
+    if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
     const id = ref.split("/")[0];
-const lost = this.specs.find((s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "trentorch"].includes(id)))); throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
+    const lost = this.specs.find(
+      (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "trentorch"].includes(id))),
+    );
+    throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }
-  async solution(ref: string) { const t = this.index.trentorch;
-const q = t?.problems[ref]; if (!q) throw new Fail(404, "There is no reference solution here."); const { files, html } = await solutionOf(t!, q, this.trees.trentorch!); return { files, html }; }
-  units(topic: string): Unit[] { if (!this.atlas.topics[topic]) throw new Fail(404, "No such topic."); return topicUnits(this.index, this.links, topic); }
+  async solution(ref: string) {
+    const t = this.index.trentorch;
+    const q = t?.problems[ref];
+    if (!q) throw new Fail(404, "There is no reference solution here.");
+    const { files, html } = await solutionOf(t!, q, this.trees.trentorch!);
+    return { files, html };
+  }
+  units(topic: string): Unit[] {
+    if (!this.atlas.topics[topic]) throw new Fail(404, "No such topic.");
+    return topicUnits(this.index, this.links, topic);
+  }
   /** Any question by its id, "<ref>#<anchor>" or "atlas/<unit>#<n>", with where it comes from. */
   async question(id: string): Promise<Question & { ref: string; title: string }> {
     const [ref, anchor] = id.split("#");
-    if (ref.startsWith("atlas/")) { const unit = ref.slice(6);
-const topic = Object.keys(this.links.topics).find((t) => this.units(t).some((u) => u.id === unit));
-const u = topic && this.units(topic).find((x) => x.id === unit);
-const q = u && u.questions.find((x) => x.id === id); if (q) return { ...q, ref: topic!, title: u!.title }; throw new Fail(404, "This question no longer exists."); }
+    if (ref.startsWith("atlas/")) {
+      const unit = ref.slice(6);
+      const topic = Object.keys(this.links.topics).find((t) => this.units(t).some((u) => u.id === unit));
+      const u = topic && this.units(topic).find((x) => x.id === unit);
+      const q = u && u.questions.find((x) => x.id === id);
+      if (q) return { ...q, ref: topic!, title: u!.title };
+      throw new Fail(404, "This question no longer exists.");
+    }
     const d = await this.doc(ref);
-const full = `${ref}#${anchor}`;
-const q = [...d.questions, ...(d.faults?.predictions ?? [])].find((x) => x.id === full); if (!q) throw new Fail(404, "This question no longer exists."); return { ...q, ref, title: d.title };
+    const full = `${ref}#${anchor}`;
+    const q = [...d.questions, ...(d.faults?.predictions ?? [])].find((x) => x.id === full);
+    if (!q) throw new Fail(404, "This question no longer exists.");
+    return { ...q, ref, title: d.title };
   }
 
   /** Everything needed to run a cell in an empty folder. */
   async cell(ref: string, id: string): Promise<CellFiles> {
-    const at = this.places.get(ref); if (!at?.lesson) return this.plainCell(ref, id);
+    const at = this.places.get(ref);
+    if (!at?.lesson) return this.plainCell(ref, id);
     const plans = await this.coursePlans(at.course.id);
-const code = async (cell: string, from: string) => { const [r, c] = cell.includes("#") ? cell.split("#") : [from, cell];
-const d = await this.doc(r);
-const x = d.cells.find((k) => k.id === c);
-const p = plans[r]?.find((k) => k?.id === c); if (!x || !p) throw new Fail(404, "A block this one needs no longer exists."); return { x, p }; };
+    const code = async (cell: string, from: string) => {
+      const [r, c] = cell.includes("#") ? cell.split("#") : [from, cell];
+      const d = await this.doc(r);
+      const x = d.cells.find((k) => k.id === c);
+      const p = plans[r]?.find((k) => k?.id === c);
+      if (!x || !p) throw new Fail(404, "A block this one needs no longer exists.");
+      return { x, p };
+    };
     const { x, p } = await code(id, ref);
-const files = new Map<string, string>();
-const copy: CellFiles["copy"] = [];
-const put = (path: string, text: string) => files.set(path, text.endsWith("\n") || !text ? text : text + "\n");
-    for (const w of p.work ?? []) if ("copy" in w) copy.push({ from: posix.join(at.course.id, w.copy), to: posix.basename(w.copy) }); else put(w.path, joined(await code(w.cell, ref)));
+    const files = new Map<string, string>();
+    const copy: CellFiles["copy"] = [];
+    const put = (path: string, text: string) => files.set(path, text.endsWith("\n") || !text ? text : text + "\n");
+    for (const w of p.work ?? [])
+      if ("copy" in w) copy.push({ from: posix.join(at.course.id, w.copy), to: posix.basename(w.copy) });
+      else put(w.path, joined(await code(w.cell, ref)));
     const run: CellFiles["run"] = { options: { lesson: at.course.id } };
-const a = x.attrs;
-const equipped = !!this.runner(at.course.id);
-const out: CellFiles = { files: [], copy, main: "", run, ...(p.packages ? { packages: p.packages } : {}), ...(p.note && !(equipped && /data set/.test(p.note)) ? { note: p.note } : {}) };
-const earlier = await Promise.all((p.uses ?? []).map((u) => code(u, ref)));
-    if (a.args) run.args = a.args; if (a.stdin && files.has(a.stdin)) run.stdin = files.get(a.stdin);
-    if (x.mode === "file") { out.main = x.file!; put(x.file!, x.code); }
-    else if (x.lang === "c" || x.lang === "cpp") { out.main = x.file ?? (x.lang === "c" ? "prog.c" : "prog.cpp"); Object.assign(run.options!, { std: x.lang === "c" ? "c17" : "c++23", flags: a.cflags || "", ...("warnings" in a ? { warnings: true } : {}) }); put(out.main, x.code); }
-    else if (x.lang === "bash") {
-      out.main = "run.sh"; const did = earlier.map((e) => (e.x.lang === "bash" ? `(\n${e.x.code.trimEnd()}\n)` : `cat > prog.c <<'C'\n${e.x.code.trimEnd()}\nC\ngcc -std=c17 -O0 -g -Wall -Wextra ${e.x.attrs.cflags ?? ""} -o prog prog.c -lm && timeout 10 ./prog ${e.x.attrs.args ?? ""} < ${e.x.attrs.stdin || "/dev/null"}`));
-      if (did.length) { put("earlier.sh", `# What the lesson did before this block. It is done once, and again when you delete .earlier\n[ -e .earlier ] && exit\n${did.join("\n\n")}\ntouch .earlier\n`); put(out.main, `bash earlier.sh > /dev/null 2>&1  # what the lesson did before\n\n${x.code}`); } else put(out.main, x.code);
+    const a = x.attrs;
+    const equipped = !!this.runner(at.course.id);
+    const out: CellFiles = {
+      files: [],
+      copy,
+      main: "",
+      run,
+      ...(p.packages ? { packages: p.packages } : {}),
+      ...(p.note && !(equipped && /data set/.test(p.note)) ? { note: p.note } : {}),
+    };
+    const earlier = await Promise.all((p.uses ?? []).map((u) => code(u, ref)));
+    if (a.args) run.args = a.args;
+    if (a.stdin && files.has(a.stdin)) run.stdin = files.get(a.stdin);
+    if (x.mode === "file") {
+      out.main = x.file!;
+      put(x.file!, x.code);
+    } else if (x.lang === "c" || x.lang === "cpp") {
+      out.main = x.file ?? (x.lang === "c" ? "prog.c" : "prog.cpp");
+      Object.assign(run.options!, {
+        std: x.lang === "c" ? "c17" : "c++23",
+        flags: a.cflags || "",
+        ...("warnings" in a ? { warnings: true } : {}),
+      });
+      put(out.main, x.code);
+    } else if (x.lang === "bash") {
+      out.main = "run.sh";
+      const did = earlier.map((e) =>
+        e.x.lang === "bash"
+          ? `(\n${e.x.code.trimEnd()}\n)`
+          : `cat > prog.c <<'C'\n${e.x.code.trimEnd()}\nC\ngcc -std=c17 -O0 -g -Wall -Wextra ${e.x.attrs.cflags ?? ""} -o prog prog.c -lm && timeout 10 ./prog ${e.x.attrs.args ?? ""} < ${e.x.attrs.stdin || "/dev/null"}`,
+      );
+      if (did.length) {
+        put(
+          "earlier.sh",
+          `# What the lesson did before this block. It is done once, and again when you delete .earlier\n[ -e .earlier ] && exit\n${did.join("\n\n")}\ntouch .earlier\n`,
+        );
+        put(out.main, `bash earlier.sh > /dev/null 2>&1  # what the lesson did before\n\n${x.code}`);
+      } else put(out.main, x.code);
+    } else if (x.lang === "sql") {
+      out.main = "query.sql";
+      put(out.main, x.code);
+      Object.assign(run.options!, { db: p.db ?? "empty" });
+      if (earlier.length) {
+        put("earlier.sql", earlier.map((e) => e.x.code.trimEnd()).join("\n\n"));
+        out.setup = ["earlier.sql"];
+      }
+    } else if (x.lang === "python") {
+      out.main = "main.py";
+      const own = joined({ x, p });
+      if (earlier.length) {
+        put(
+          "earlier.py",
+          `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${earlier.map((e) => joined(e).trimEnd()).join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`,
+        );
+        const future = /^(?:from __future__ import .*\n)+/.exec(own)?.[0] ?? "";
+        put(
+          out.main,
+          `${future}from earlier import *  # what the lesson defined before\n\n${own.slice(future.length)}`,
+        );
+      } else put(out.main, own);
+    } else {
+      out.main = `block.${x.lang}`;
+      put(out.main, x.code);
     }
-    else if (x.lang === "sql") { out.main = "query.sql"; put(out.main, x.code); Object.assign(run.options!, { db: p.db ?? "empty" }); if (earlier.length) { put("earlier.sql", earlier.map((e) => e.x.code.trimEnd()).join("\n\n")); out.setup = ["earlier.sql"]; } }
-    else if (x.lang === "python") {
-      out.main = "main.py"; const own = joined({ x, p });
-      if (earlier.length) { put("earlier.py", `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${earlier.map((e) => joined(e).trimEnd()).join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`); const future = /^(?:from __future__ import .*\n)+/.exec(own)?.[0] ?? ""; put(out.main, `${future}from earlier import *  # what the lesson defined before\n\n${own.slice(future.length)}`); } else put(out.main, own);
-    } else { out.main = `block.${x.lang}`; put(out.main, x.code); }
-    out.files = [...files].map(([path, text]) => ({ path, text })); return out;
+    out.files = [...files].map(([path, text]) => ({ path, text }));
+    return out;
   }
   /** How a course's own programs are run: its Python, its environment, and the paths it hides (code/runner.toml). Null when that Python is not here. */
-  runner(course: string): { python: string; path: string[]; env: Record<string, string>; masks: [string, string][] } | null {
-    if (!this.courses.has(course)) return null; const tree = this.trees.courses;
-const file = `courses/${course}/code/runner.toml`; if (!tree?.has(file)) return null;
+  runner(
+    course: string,
+  ): { python: string; path: string[]; env: Record<string, string>; masks: [string, string][] } | null {
+    if (!this.courses.has(course)) return null;
+    const tree = this.trees.courses;
+    const file = `courses/${course}/code/runner.toml`;
+    if (!tree?.has(file)) return null;
     const home = (s: string) => s.replace(/^~(?=\/)/, homedir());
-const out = { python: "python3", path: [] as string[], env: {} as Record<string, string>, masks: [] as [string, string][] }; let part = "";
-    for (const line of tree.read(file).split("\n")) { const head = /^\s*\[([\w.]+)\]/.exec(line); if (head) { part = head[1]; continue; } const m = /^\s*(?:"([^"]+)"|([\w.-]+))\s*=\s*(.+?)\s*(?:#.*)?$/.exec(line); if (!m) continue; const k = m[1] ?? m[2];
-const v = [...m[3].matchAll(/"([^"]*)"/g)].map((x) => home(x[1])); if (!part && k === "python" && v[0]) out.python = v[0]; else if (!part && k === "path") out.path = v; else if (part === "env" && v[0] !== undefined) out.env[k] = v[0]; else if (part === "masks" && v[0] !== undefined) out.masks.push([home(k), v[0]]); }
+    const out = {
+      python: "python3",
+      path: [] as string[],
+      env: {} as Record<string, string>,
+      masks: [] as [string, string][],
+    };
+    let part = "";
+    for (const line of tree.read(file).split("\n")) {
+      const head = /^\s*\[([\w.]+)\]/.exec(line);
+      if (head) {
+        part = head[1];
+        continue;
+      }
+      const m = /^\s*(?:"([^"]+)"|([\w.-]+))\s*=\s*(.+?)\s*(?:#.*)?$/.exec(line);
+      if (!m) continue;
+      const k = m[1] ?? m[2];
+      const v = [...m[3].matchAll(/"([^"]*)"/g)].map((x) => home(x[1]));
+      if (!part && k === "python" && v[0]) out.python = v[0];
+      else if (!part && k === "path") out.path = v;
+      else if (part === "env" && v[0] !== undefined) out.env[k] = v[0];
+      else if (part === "masks" && v[0] !== undefined) out.masks.push([home(k), v[0]]);
+    }
     return out.python.startsWith("/") && !existsSync(out.python) ? null : out;
   }
-  private async plainCell(ref: string, id: string): Promise<CellFiles> { const d = await this.doc(ref);
-const x = d.cells.find((c) => c.id === id); if (!x) throw new Fail(404, "This block no longer exists."); const main = x.file || `main.${({ python: "py", bash: "sh", cpp: "cpp", rust: "rs", sql: "sql" } as Record<string, string>)[x.lang] || x.lang}`; return { files: [{ path: main, text: x.code + "\n" }], copy: [], main, run: {} }; }
+  private async plainCell(ref: string, id: string): Promise<CellFiles> {
+    const d = await this.doc(ref);
+    const x = d.cells.find((c) => c.id === id);
+    if (!x) throw new Fail(404, "This block no longer exists.");
+    const main =
+      x.file ||
+      `main.${({ python: "py", bash: "sh", cpp: "cpp", rust: "rs", sql: "sql" } as Record<string, string>)[x.lang] || x.lang}`;
+    return { files: [{ path: main, text: x.code + "\n" }], copy: [], main, run: {} };
+  }
   /** A file or folder of a course's code, on disk. */
-  courseFile(path: string) { const [c, ...r] = path.split("/");
-const at = posix.normalize(`courses/${c}/code/${r.join("/")}`);
-const tree = this.trees.courses; if (!at.startsWith(`courses/${c}/code`) || !tree) throw new Fail(404, "This file does not exist."); const full = join(tree.where, at);
-const s = statSync(full, { throwIfNoEntry: false }); if (!s) throw new Fail(404, "This file does not exist."); return { full, dir: s.isDirectory(), size: s.size }; }
+  courseFile(path: string) {
+    const [c, ...r] = path.split("/");
+    const at = posix.normalize(`courses/${c}/code/${r.join("/")}`);
+    const tree = this.trees.courses;
+    if (!at.startsWith(`courses/${c}/code`) || !tree) throw new Fail(404, "This file does not exist.");
+    const full = join(tree.where, at);
+    const s = statSync(full, { throwIfNoEntry: false });
+    if (!s) throw new Fail(404, "This file does not exist.");
+    return { full, dir: s.isDirectory(), size: s.size };
+  }
 
   /** A document as plain text, section by section, for search. */
   async sections(ref: string): Promise<{ id: string; title: string; text: string }[]> {
     const d = await this.doc(ref);
-const out: { id: string; title: string; text: string }[] = [];
-const html = worded(d.html).replace(/<svg[\s\S]*?<\/svg>/g, " ");
+    const out: { id: string; title: string; text: string }[] = [];
+    const html = worded(d.html).replace(/<svg[\s\S]*?<\/svg>/g, " ");
     let id = "";
-let title = d.title;
-let from = 0; const push = (to: number) => { const text = strip(html.slice(from, to)); if (text) out.push({ id, title, text }); };
-    for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) { push(m.index); id = m[2]; title = strip(m[3]); from = m.index + m[0].length; } push(html.length); return out;
+    let title = d.title;
+    let from = 0;
+    const push = (to: number) => {
+      const text = strip(html.slice(from, to));
+      if (text) out.push({ id, title, text });
+    };
+    for (const m of html.matchAll(/<h([23]) id="([^"]+)"[^>]*>([\s\S]*?)<\/h\1>/g)) {
+      push(m.index);
+      id = m[2];
+      title = strip(m[3]);
+      from = m.index + m[0].length;
+    }
+    push(html.length);
+    return out;
   }
 }
 /** Methods shown on their own belong to the class the blocks above began. */
-const joined = ({ x, p }: { x: { code: string }; p: Plan }) => (p.cls && /^\s/.test(x.code) ? `class ${p.cls}(${p.cls}):\n${x.code}` : x.code);
+const joined = ({ x, p }: { x: { code: string }; p: Plan }) =>
+  p.cls && /^\s/.test(x.code) ? `class ${p.cls}(${p.cls}):\n${x.code}` : x.code;
 /** Formulas as plain text. A drawn formula is a tree of spans, so its end is found by counting. */
 export function worded(html: string): string {
   let out = "";
-let from = 0; const open = /<(span|div) class="math(?:-block)?"[^>]*data-tex="([^"]*)"[^>]*>/g;
-  for (let m = open.exec(html); m; m = open.exec(html)) { const tag = new RegExp(`<(/?)${m[1]}\\b`, "g"); tag.lastIndex = m.index + m[0].length; let deep = 1;
-let t; while (deep && (t = tag.exec(html))) deep += t[1] ? -1 : 1; out += html.slice(from, m.index) + " " + readable(m[2].replace(/&(lt|gt|amp|quot);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"' })[e as "lt"]!)).replace(/&/g, "&amp;").replace(/</g, "&lt;") + " "; from = open.lastIndex = html.indexOf(">", tag.lastIndex) + 1; if (!from) return out; }
+  let from = 0;
+  const open = /<(span|div) class="math(?:-block)?"[^>]*data-tex="([^"]*)"[^>]*>/g;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const tag = new RegExp(`<(/?)${m[1]}\\b`, "g");
+    tag.lastIndex = m.index + m[0].length;
+    let deep = 1;
+    let t;
+    while (deep && (t = tag.exec(html))) deep += t[1] ? -1 : 1;
+    out +=
+      html.slice(from, m.index) +
+      " " +
+      readable(m[2].replace(/&(lt|gt|amp|quot);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"' })[e as "lt"]!))
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;") +
+      " ";
+    from = open.lastIndex = html.indexOf(">", tag.lastIndex) + 1;
+    if (!from) return out;
+  }
   return out + html.slice(from);
 }
-const strip = (html: string) => html.replace(/<(?:annotation|script|style)[^>]*>[\s\S]*?<\/(?:annotation|script|style)>/g, " ").replace(/<[^>]+>/g, " ").replace(/&(lt|gt|amp|quot|#39|nbsp);/g, (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"', "#39": "'", nbsp: " " })[e as "lt"]!).replace(/\s+/g, " ").trim();
+const strip = (html: string) =>
+  html
+    .replace(/<(?:annotation|script|style)[^>]*>[\s\S]*?<\/(?:annotation|script|style)>/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(
+      /&(lt|gt|amp|quot|#39|nbsp);/g,
+      (_, e) => ({ lt: "<", gt: ">", amp: "&", quot: '"', "#39": "'", nbsp: " " })[e as "lt"]!,
+    )
+    .replace(/\s+/g, " ")
+    .trim();

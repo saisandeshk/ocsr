@@ -1,14 +1,15 @@
 // Finds anything in the lessons, exercises, problems and topics: GET /api/search?q=…&topic=&course=&kind=&limit=
 // The index is a file in the cache, made in the background and kept up to date; everything here only reads it.
+import { fork, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { Worker } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
 import type { Found, SearchAnswer } from "../../../shared/search.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import type { Content } from "../content/index.ts";
-import { FORMAT } from "./indexer.ts";
+import { FORMAT, type Work } from "./indexer.ts";
 
 const STOP = new Set(
   "a an and are as at be by can do does for from how i in into is it its of on or that the then this to was what when where which who why will with you your vs".split(
@@ -254,7 +255,7 @@ export class Search {
 export default function (app: App) {
   const lib = app.use<Content>("content");
   const search = new Search(join(cache, "search.db"));
-  let worker: Worker | undefined;
+  let worker: ChildProcess | undefined;
   let again = false;
   app.offer("search", search);
   const build = () => {
@@ -264,17 +265,15 @@ export default function (app: App) {
     }
     if (search.stamp() === lib.stamp || !lib.known().length) return;
     search.busy = true;
-    worker = new Worker(new URL("./indexer.ts", import.meta.url), {
-      workerData: {
-        file: join(cache, "search.db"),
-        stamp: lib.stamp,
-        refs: lib.known().map((k) => k.ref),
-        atlas: lib.atlas,
-        cache,
-        sources: app.config.sources,
-      },
-    });
-    worker.unref();
+    worker = fork(fileURLToPath(new URL("./indexer.ts", import.meta.url)));
+    worker.send({
+      file: join(cache, "search.db"),
+      stamp: lib.stamp,
+      refs: lib.known().map((k) => k.ref),
+      atlas: lib.atlas,
+      cache,
+      sources: app.config.sources,
+    } satisfies Work);
     worker.on("message", (m: { done: number; total: number; ready?: boolean }) => {
       search.done = m.done;
       search.total = m.total;
@@ -303,7 +302,7 @@ export default function (app: App) {
   });
   app.onClose(() => {
     search.close();
-    return worker?.terminate();
+    worker?.kill();
   });
   app.route("GET", "/api/search", (c) => ({
     ...search.query(c.query("q").slice(0, 200), {

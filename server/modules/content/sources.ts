@@ -8,7 +8,20 @@ import { promisify } from "node:util";
 import { threadId } from "node:worker_threads";
 import { expand, root, type SourceRepo } from "../../config.ts";
 
-export type Spec = { id: string; title: string; repo: string; ref?: string; local: string[]; keep: string[]; gives: string; hidden?: string[]; licence?: string; credit?: string; home?: string; /** Set in config.json: the only place to look. */ path?: string };
+export type Spec = {
+  id: string;
+  title: string;
+  repo: string;
+  ref?: string;
+  local: string[];
+  keep: string[];
+  gives: string;
+  hidden?: string[];
+  licence?: string;
+  credit?: string;
+  home?: string;
+  /** Set in config.json: the only place to look. */ path?: string;
+};
 /** A folder of a repository, read only. Paths are relative and use slashes. */
 export interface Tree {
   where: string;
@@ -27,22 +40,39 @@ const ASIDE = new Set(["assets", "code", "plan", "node_modules", ".git"]);
 export class Folder implements Tree {
   where: string;
   private keep: string[];
-  constructor(where: string, keep: string[]) { this.where = where; this.keep = keep; }
-  has(path: string) { return existsSync(join(this.where, path)); }
-  list(prefix: string) {
-    const dir = join(this.where, prefix); if (!existsSync(dir)) return [];
-    return readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(this.where.length + 1));
+  constructor(where: string, keep: string[]) {
+    this.where = where;
+    this.keep = keep;
   }
-  bytes(path: string) { return readFileSync(join(this.where, path)); }
-  read(path: string) { return readFileSync(join(this.where, path), "utf8"); }
-  many(paths: string[]) { return new Map(paths.filter((p) => this.has(p)).map((p) => [p, this.read(p)])); }
+  has(path: string) {
+    return existsSync(join(this.where, path));
+  }
+  list(prefix: string) {
+    const dir = join(this.where, prefix);
+    if (!existsSync(dir)) return [];
+    return readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name).slice(this.where.length + 1));
+  }
+  bytes(path: string) {
+    return readFileSync(join(this.where, path));
+  }
+  read(path: string) {
+    return readFileSync(join(this.where, path), "utf8");
+  }
+  many(paths: string[]) {
+    return new Map(paths.filter((p) => this.has(p)).map((p) => [p, this.read(p)]));
+  }
   stamp() {
     const h = createHash("sha1");
-const visit = (path: string) => {
+    const visit = (path: string) => {
       const full = join(this.where, path);
-const s = statSync(full, { throwIfNoEntry: false }); if (!s) return;
+      const s = statSync(full, { throwIfNoEntry: false });
+      if (!s) return;
       if (s.isFile()) h.update(`${path}\0${s.size}\0${s.mtimeMs}\n`);
-      else for (const e of readdirSync(full, { withFileTypes: true })) if (e.isDirectory() ? !ASIDE.has(e.name) : TEXT.test(e.name)) visit(join(path, e.name));
+      else
+        for (const e of readdirSync(full, { withFileTypes: true }))
+          if (e.isDirectory() ? !ASIDE.has(e.name) : TEXT.test(e.name)) visit(join(path, e.name));
     };
     for (const k of this.keep) visit(k.replace(/\/$/, ""));
     return h.digest("hex").slice(0, 16);
@@ -52,89 +82,192 @@ const s = statSync(full, { throwIfNoEntry: false }); if (!s) return;
 /** One branch of a local repository, whatever is checked out. */
 export class Branch implements Tree {
   where: string;
-  private ref: string; private keep: string[]; private aside: string; private at = ""; private files = new Set<string>(); private copy: Folder | null = null;
-  constructor(where: string, ref: string, keep: string[], aside: string) { this.where = where; this.ref = ref; this.keep = keep; this.aside = aside; this.stamp(); }
-  private git(args: string[]) { return execFileSync("git", ["-C", this.where, ...args], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }); }
+  private ref: string;
+  private keep: string[];
+  private aside: string;
+  private at = "";
+  private files = new Set<string>();
+  private copy: Folder | null = null;
+  constructor(where: string, ref: string, keep: string[], aside: string) {
+    this.where = where;
+    this.ref = ref;
+    this.keep = keep;
+    this.aside = aside;
+    this.stamp();
+  }
+  private git(args: string[]) {
+    return execFileSync("git", ["-C", this.where, ...args], {
+      maxBuffer: 1 << 30,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  }
   stamp() {
-    const now = this.git(["rev-parse", this.ref + "^{commit}"]).toString().trim();
-    if (now !== this.at) { this.files = new Set(this.git(["ls-tree", "-r", "-z", "--name-only", now, "--", ...this.keep]).toString().split("\0").filter(Boolean)); this.at = now; this.copy = null; }
+    const now = this.git(["rev-parse", this.ref + "^{commit}"])
+      .toString()
+      .trim();
+    if (now !== this.at) {
+      this.files = new Set(
+        this.git(["ls-tree", "-r", "-z", "--name-only", now, "--", ...this.keep])
+          .toString()
+          .split("\0")
+          .filter(Boolean),
+      );
+      this.at = now;
+      this.copy = null;
+    }
     return now.slice(0, 16);
   }
   /** The files of the commit, unpacked once: starting git for each of them would take ten times as long as reading it. */
   private unpacked() {
     if (this.copy) return this.copy;
     const dir = join(this.aside, this.at.slice(0, 16));
-const tmp = `${dir}.${process.pid}.${threadId}`;
+    const tmp = `${dir}.${process.pid}.${threadId}`;
     if (!existsSync(dir)) {
       mkdirSync(tmp, { recursive: true });
-      const have = this.keep.filter((k) => [...this.files].some((f) => f === k || f.startsWith(k.replace(/\/?$/, "/"))));
-      execFileSync("tar", ["-x", "-C", tmp], { input: this.git(["archive", "--format=tar", this.at, "--", ...have]), stdio: ["pipe", "ignore", "ignore"] });
+      const have = this.keep.filter((k) =>
+        [...this.files].some((f) => f === k || f.startsWith(k.replace(/\/?$/, "/"))),
+      );
+      execFileSync("tar", ["-x", "-C", tmp], {
+        input: this.git(["archive", "--format=tar", this.at, "--", ...have]),
+        stdio: ["pipe", "ignore", "ignore"],
+      });
       // Another thread may have been quicker. Copies of commits nobody has used for a week go.
-      try { renameSync(tmp, dir); } catch { rmSync(tmp, { recursive: true, force: true }); }
-      for (const old of readdirSync(dirname(dir))) if (Date.now() - statSync(join(dirname(dir), old)).mtimeMs > 7 * 864e5) rmSync(join(dirname(dir), old), { recursive: true, force: true });
+      try {
+        renameSync(tmp, dir);
+      } catch {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+      for (const old of readdirSync(dirname(dir)))
+        if (Date.now() - statSync(join(dirname(dir), old)).mtimeMs > 7 * 864e5)
+          rmSync(join(dirname(dir), old), { recursive: true, force: true });
     }
     return (this.copy = new Folder(dir, this.keep));
   }
-  has(path: string) { return this.files.has(path); }
-  list(prefix: string) { return [...this.files].filter((f) => f.startsWith(prefix)); }
-  bytes(path: string) { return this.unpacked().bytes(path); }
-  read(path: string) { return this.unpacked().read(path); }
-  many(paths: string[]) { return this.unpacked().many(paths); }
+  has(path: string) {
+    return this.files.has(path);
+  }
+  list(prefix: string) {
+    return [...this.files].filter((f) => f.startsWith(prefix));
+  }
+  bytes(path: string) {
+    return this.unpacked().bytes(path);
+  }
+  read(path: string) {
+    return this.unpacked().read(path);
+  }
+  many(paths: string[]) {
+    return this.unpacked().many(paths);
+  }
 }
 
 export function specs(own: Record<string, Partial<SourceRepo>> = {}): Spec[] {
-  return (JSON.parse(readFileSync(join(root, "content/sources.json"), "utf8")) as Spec[]).map((s) => ({ ...s, ...own[s.id] }));
+  return (JSON.parse(readFileSync(join(root, "content/sources.json"), "utf8")) as Spec[]).map((s) => ({
+    ...s,
+    ...own[s.id],
+  }));
 }
 
-const run = (cwd: string, args: string[]) => { try { return execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "ignore"] }).toString().trim(); } catch { return ""; } };
+const run = (cwd: string, args: string[]) => {
+  try {
+    return execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "";
+  }
+};
 const holds = (dir: string, s: Spec) => existsSync(join(dir, s.keep[0]));
 
 /** The source as it is on this machine, or null when it has to be fetched first. */
 export function find(s: Spec, cache: string): Tree | null {
   for (const at of s.path ? [s.path] : s.local) {
-    const dir = expand(at); if (!existsSync(dir)) continue;
+    const dir = expand(at);
+    if (!existsSync(dir)) continue;
     // The branch we want may not be the one checked out. Then read it from the repository, newest first.
-    if (s.ref && existsSync(join(dir, ".git")) && run(dir, ["branch", "--show-current"]) !== s.ref) { const ref = [`origin/${s.ref}`, s.ref].find((r) => run(dir, ["rev-parse", "--verify", "-q", r])); if (ref) return new Branch(dir, ref, s.keep, join(cache, "branches", s.id)); }
+    if (s.ref && existsSync(join(dir, ".git")) && run(dir, ["branch", "--show-current"]) !== s.ref) {
+      const ref = [`origin/${s.ref}`, s.ref].find((r) => run(dir, ["rev-parse", "--verify", "-q", r]));
+      if (ref) return new Branch(dir, ref, s.keep, join(cache, "branches", s.id));
+    }
     if (holds(dir, s)) return new Folder(dir, s.keep);
   }
   const own = join(cache, s.id);
   return !s.path && existsSync(own) && holds(own, s) ? new Folder(own, s.keep) : null;
 }
 
-const quiet = { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=15", LC_ALL: "C" };
+const quiet = {
+  ...process.env,
+  GIT_TERMINAL_PROMPT: "0",
+  GIT_SSH_COMMAND: "ssh -o BatchMode=yes -o ConnectTimeout=15",
+  LC_ALL: "C",
+};
 function git(args: string[], signal: AbortSignal, progress: (share: number) => void) {
   return new Promise<void>((done, fail) => {
-    const p = spawn("git", args, { env: quiet, signal, stdio: ["ignore", "ignore", "pipe"] }); let tail = "";
-    p.stderr.on("data", (d) => { tail = (tail + d).slice(-2000); const m = [...String(d).matchAll(/(?:Receiving objects|Updating files|Resolving deltas):\s+(\d+)%/g)].pop(); if (m) progress(Number(m[1]) / 100); });
-    p.on("error", fail); p.on("close", (code) => (code === 0 ? done() : fail(new Error(/^(?:fatal|error): .*$/m.exec(tail)?.[0].replace(/^\w+: /, "") || `git ended with ${code}`))));
+    const p = spawn("git", args, { env: quiet, signal, stdio: ["ignore", "ignore", "pipe"] });
+    let tail = "";
+    p.stderr.on("data", (d) => {
+      tail = (tail + d).slice(-2000);
+      const m = [...String(d).matchAll(/(?:Receiving objects|Updating files|Resolving deltas):\s+(\d+)%/g)].pop();
+      if (m) progress(Number(m[1]) / 100);
+    });
+    p.on("error", fail);
+    p.on("close", (code) =>
+      code === 0
+        ? done()
+        : fail(new Error(/^(?:fatal|error): .*$/m.exec(tail)?.[0].replace(/^\w+: /, "") || `git ended with ${code}`)),
+    );
   });
 }
-const address = (s: Spec, ssh = false) => (/^[\w.-]+\/[\w.-]+$/.test(s.repo) ? (ssh ? `git@github.com:${s.repo}.git` : `https://github.com/${s.repo}.git`) : s.repo);
+const address = (s: Spec, ssh = false) =>
+  /^[\w.-]+\/[\w.-]+$/.test(s.repo)
+    ? ssh
+      ? `git@github.com:${s.repo}.git`
+      : `https://github.com/${s.repo}.git`
+    : s.repo;
 
 /** Clones the folders we need, without history. The copy appears only when it is complete. */
 export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
   const dest = join(cache, s.id);
-const tmp = `${dest}.new`;
-const own = !/:|^\//.test(s.repo);
+  const tmp = `${dest}.new`;
+  const own = !/:|^\//.test(s.repo);
   mkdirSync(cache, { recursive: true });
   // The owner's own repositories may be private; over ssh their key opens them.
-  for (const url of own ? [address(s), address(s, true)] : [address(s)]) try {
-    rmSync(tmp, { recursive: true, force: true });
-    await git(["clone", "--progress", "--depth", "1", "--filter=blob:none", "--no-checkout", ...(s.ref ? ["--branch", s.ref] : []), "--", url, tmp], signal, (x) => progress(x * 0.1));
-    await git(["-C", tmp, "sparse-checkout", "set", "--no-cone", ...s.keep.map((k) => "/" + k)], signal, () => {});
-    await git(["-C", tmp, "checkout", "--progress"], signal, (x) => progress(0.1 + x * 0.9));
-    if (!holds(tmp, s)) throw new Error(`${s.repo} does not hold ${s.keep[0]}`);
-    rmSync(dest, { recursive: true, force: true }); renameSync(tmp, dest);
-    return;
-  } catch (e) { rmSync(tmp, { recursive: true, force: true }); if (signal.aborted || url === address(s, own)) throw e; }
+  for (const url of own ? [address(s), address(s, true)] : [address(s)])
+    try {
+      rmSync(tmp, { recursive: true, force: true });
+      await git(
+        [
+          "clone",
+          "--progress",
+          "--depth",
+          "1",
+          "--filter=blob:none",
+          "--no-checkout",
+          ...(s.ref ? ["--branch", s.ref] : []),
+          "--",
+          url,
+          tmp,
+        ],
+        signal,
+        (x) => progress(x * 0.1),
+      );
+      await git(["-C", tmp, "sparse-checkout", "set", "--no-cone", ...s.keep.map((k) => "/" + k)], signal, () => {});
+      await git(["-C", tmp, "checkout", "--progress"], signal, (x) => progress(0.1 + x * 0.9));
+      if (!holds(tmp, s)) throw new Error(`${s.repo} does not hold ${s.keep[0]}`);
+      rmSync(dest, { recursive: true, force: true });
+      renameSync(tmp, dest);
+      return;
+    } catch (e) {
+      rmSync(tmp, { recursive: true, force: true });
+      if (signal.aborted || url === address(s, own)) throw e;
+    }
 }
 
 /** Brings our own clone up to date. A checkout that belongs to the reader is theirs to update. */
 export async function refreshSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
   const dir = join(cache, s.id);
-const exec = promisify(execFile);
-const head = () => run(dir, ["rev-parse", "HEAD"]);
-const before = head();
+  const exec = promisify(execFile);
+  const head = () => run(dir, ["rev-parse", "HEAD"]);
+  const before = head();
   await git(["-C", dir, "fetch", "--progress", "--depth", "1", "origin", s.ref || "HEAD"], signal, progress);
   await exec("git", ["-C", dir, "reset", "-q", "--hard", "FETCH_HEAD"], { env: quiet, signal });
   return head() !== before;
