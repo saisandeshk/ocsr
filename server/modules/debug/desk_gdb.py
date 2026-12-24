@@ -5,6 +5,7 @@
 import itertools
 import os
 import re
+import resource
 import struct
 
 import gdb
@@ -14,7 +15,7 @@ from gdb.dap.breakpoint import suppress_new_breakpoint_event
 from gdb.dap.server import request, send_event
 
 for setting in ("confirm off", "pagination off", "width 0", "height 0", "debuginfod enabled off", "print object on", "print static-members off", "print thread-events off",
-                "print null-stop on", "print max-depth 4", "print frame-arguments all", "startup-with-shell on", "breakpoint pending on", "can-use-hw-watchpoints 1", "python print-stack none", "max-value-size 1048576"):
+                "print null-stop on", "print max-depth 4", "print frame-arguments all", "startup-with-shell on", "breakpoint pending on", "can-use-hw-watchpoints 1", "disassembly-flavor intel", "python print-stack none", "max-value-size 1048576"):
     try:
         gdb.execute("set " + setting, to_string=True)
     except gdb.error:
@@ -24,6 +25,8 @@ for setting in ("confirm off", "pagination off", "width 0", "height 0", "debugin
 FATAL = ("SIGSEGV", "SIGBUS", "SIGFPE", "SIGILL", "SIGABRT", "SIGSYS")
 gdb.execute("handle all nostop noprint pass", to_string=True)
 gdb.execute("handle %s stop print pass" % " ".join(FATAL), to_string=True)
+
+resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1]))  # 1 means: a crash leaves no core dump, and no wait for one
 
 # Resuming happens once per test of a condition. The adapter's own listeners would send a message each time.
 for owner, name in ((dap_events, "_cont"), (varref, "clear_vars"), (scopes, "clear_scopes"), (frames, "_clear_frame_ids"), (globalvars, "clear")):
@@ -44,6 +47,7 @@ last = {}           # why the program stopped
 returned = None     # (function, value) after stepping out
 values = {}         # id → gdb.Value, for setting; good until the program moves
 leaving = ""        # the function a step out is leaving
+then = None         # what to do once a library function has returned
 in_call = False
 
 
@@ -78,7 +82,11 @@ def on_stop(event):
     dap_events.inferior_running = False
     if in_call and not isinstance(event, (gdb.SignalEvent, gdb.BreakpointEvent)):
         return
-    details = dict(getattr(event, "details", None) or {})
+    global then
+    details, after = dict(getattr(event, "details", None) or {}), then
+    then = None
+    if after and details.get("reason") == "function-finished":
+        return gdb.post_event(lambda: begin(after))
     last = {"reason": details.get("reason", "stopped"), "thread": gdb.selected_thread().global_num}
     if isinstance(event, gdb.BreakpointEvent):
         last["points"] = [ours[b.number] for b in event.breakpoints if b.number in ours]
@@ -154,6 +162,8 @@ def run(*, args: str = "", cwd: str, env=None, tty: str, first: bool = False, mi
         for name, value in env.items():
             inferior.set_env(name, value)
     skip_libraries(True)
+    if any(re.search(r"\.(s|S|asm)$", f) and "intel_syntax" not in open(f, errors="replace").read() for f in files):
+        gdb.execute("set disassembly-flavor att")  # the way the reader writes it
     if first:
         return begin("start &")
     begin("run &")
@@ -208,13 +218,23 @@ def select(thread=None, level=None):
 
 @request("desk.go")
 def go(*, how: str, thread=None, instruction: bool = False, **rest):
-    global leaving
+    """A step is a step in the reader's own code: from inside a library function it first runs that to its end."""
+    global leaving, then
+    command = {"continue": "continue &", "over": "nexti &" if instruction else "next &", "into": "stepi &" if instruction else "step &", "out": "finish &"}[how]
+    then = None
     if how != "continue":
-        leaving = short(select(thread).name())
-    command = {"continue": "continue", "over": "nexti" if instruction else "next", "into": "stepi" if instruction else "step", "out": "finish"}[how]
-    if how == "out" and gdb.selected_frame().older() is None:
-        refuse("This is the outermost function. Continue runs it to its end.")
-    begin(command + " &")
+        frame, above = select(thread), None
+        while not instruction and frame is not None and not is_mine(place(frame)[0]):
+            frame, above = frame.older(), frame
+        if above is None or frame is None:
+            frame = gdb.newest_frame()
+        elif how != "out":
+            frame, command, then = above, "finish &", command
+        frame.select()
+        leaving = short(frame.name())
+        if command == "finish &" and frame.older() is None:
+            refuse("This is the outermost function. Continue runs it to its end.")
+    begin(command)
 
 
 @request("desk.pause", expect_stopped=False)
@@ -313,7 +333,7 @@ def on_this_frame(expr):
 
 
 def about(p, b):
-    out = {"id": p["id"], "ok": True, "hits": b.hit_count}
+    out = {"id": p["id"], "ok": True, "hits": getattr(b, "seen", b.hit_count)}
     if p["kind"] in ("line", "function"):
         spots = [l for l in b.locations if l.source]
         if b.pending or not spots:
@@ -369,6 +389,7 @@ def sentence(e):
 # ── Values ────────────────────────────────────────────────────────────────
 
 LIMITS = dict(max_elements=16, max_depth=2, repeat_threshold=12, styling=False, static_members=False)
+NEW = int(re.match(r"\d+", gdb.VERSION)[0]) >= 14
 CHARS = ("char", "unsigned char", "signed char", "char8_t", "char16_t", "char32_t", "wchar_t")
 FAILS = (gdb.error, gdb.MemoryError, RuntimeError, ValueError, OverflowError, UnicodeError, StopIteration, TypeError, KeyError, AttributeError)
 
@@ -762,6 +783,8 @@ def short(name):
         while "<" in name.replace("operator<", "") and re.search(r"<[^<>]*>", name):
             name = re.sub(r"<[^<>]*>", "", name)
     name = re.sub(r"\(.*\)( const)?$", "", name) if not name.startswith("(") else name
+    name = re.sub(r"^(__GI_+|_IO_)(?=\w)", "", name)  # what glibc calls its own puts
+    name = re.sub(r"^__(\w+?)_(avx|evex|sse|ssse|erms|generic)\w*$", r"\1", name)  # strlen, whichever version this processor got
     return name.replace("::{{closure}}", "::{closure}")
 
 
@@ -775,6 +798,8 @@ def place(frame):
 def frame_row(frame, level, args=True):
     path, line = place(frame)
     row = {"level": level, "name": short(frame.name()), "mine": is_mine(path), "pc": hex(frame.pc())}
+    if row["mine"] and frame.language() == "rust":
+        row["name"] = row["name"].partition("::")[2] or row["name"]  # every name in a crate starts with the crate
     if path and line:
         row.update(path=path, line=line)
     else:
@@ -795,7 +820,7 @@ def arguments(frame):
             if sym.is_argument:
                 try:
                     v = sym.value(frame)
-                    text = "optimized out" if v.is_optimized_out else brief(seen_as(v), depth=1, max_elements=6, max_depth=1)
+                    text = "optimized out" if v.is_optimized_out else brief(seen_as(v), depth=1, max_elements=6, max_depth=1, **({"max_characters": 30} if NEW else {}))
                 except FAILS:
                     text = "?"
                 out.append([sym.name, text if len(text) < 40 else text[:38] + "…"])
@@ -835,6 +860,19 @@ def too_early(sym, frame, table):
     return False
 
 
+texts = {}
+
+
+def source_line(path, line):
+    if path not in texts:
+        try:
+            with open(path, encoding="utf8", errors="replace") as f:
+                texts[path] = f.read().split("\n")
+        except (OSError, TypeError):
+            texts[path] = []
+    return texts[path][line - 1] if 0 < line <= len(texts[path]) else ""
+
+
 def line_table(frame):
     sal, function = frame.find_sal(), None
     for block in blocks(frame):
@@ -853,6 +891,8 @@ def locals_of(frame, views, prefix):
         for sym in block:
             if not (sym.is_variable or sym.is_argument) or sym.is_artificial and sym.name != "this":
                 continue
+            if sym.name == "iter" and frame.language() == "rust" and re.match(r"\s*(?:'\w+:\s*)?for\b", source_line(place(frame)[0], sym.line)):
+                continue  # the iterator behind a for loop, which nobody wrote
             hidden = sym.name in used
             used.add(sym.name)
             name = sym.name if not hidden else sym.name + " (outer)"
@@ -1008,15 +1048,10 @@ def lock_name(address, frame):
             continue
     # On the heap or a stack: the words the reader used for it on that line.
     if frame is not None:
-        path, line = place(frame)
-        try:
-            with open(path, encoding="utf8", errors="replace") as f:
-                text = next(itertools.islice(f, line - 1, line))
-            m = re.search(r"lock\w*\s*\(\s*&?\s*([^;]+?)\s*\)\s*(?:;|$|[!=)])", text) or re.search(r"([\w.>-]+)(?:\.|->)lock\(", text)
-            if m:
-                return m[1]
-        except (OSError, StopIteration, TypeError):
-            pass
+        text = source_line(*place(frame))
+        m = re.search(r"lock\w*\s*\(\s*&?\s*([^;]+?)\s*\)\s*(?:;|$|[!=)])", text) or re.search(r"([\w.>-]+)(?:\.|->)lock\(", text)
+        if m:
+            return m[1]
     return "the lock at " + hex(address)
 
 
@@ -1090,11 +1125,13 @@ def look(*, thread=None, frame=None, views=None, watches=(), registers: bool = F
             f = f.older()
         except gdb.error:
             break  # the stack itself is damaged
+    while len(rows) > 1 and f is None and rows[-1]["name"] == "??" and "library" not in rows[-1]:
+        rows.pop()  # an assembly program has nothing below its start
     out.update(frames=rows, deeper=f is not None)
     if frame is None:
         frame = next((r["level"] for r in rows if r["mine"]), 0)
     chosen = select(None, frame)
-    views = {**views.get("*", {}), **views.get(rows[frame]["name"] if frame < len(rows) else short(chosen.name()), {})}
+    views = {**views.get("*", {}), **views.get(rows[frame]["name"] if frame < len(rows) else "", {})}
     out.update(frame=frame, key=str(chosen).split(",")[0] + str(chosen.name()), language=chosen.language(), locals=locals_of(chosen, views, "locals"))
     if returned is not None and returned[1] is not None:
         out["returned"] = describe("returned/value", returned[0], returned[1], "", views)

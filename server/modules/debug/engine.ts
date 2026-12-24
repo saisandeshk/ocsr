@@ -4,7 +4,7 @@ import type { Built } from "./build.ts";
 import type { Screen } from "./screen.ts";
 
 /** Why the program stopped, before it is put into words. */
-export type Why = { kind: "start" | "point" | "step" | "pause" | "signal" | "data" | "exception" | "jump"; thread?: number; points?: string[]; signal?: string; address?: string; old?: string; new?: string; name?: string; message?: string; gone?: boolean; /** The step was out of a function. */ out?: boolean };
+export type Why = { kind: "start" | "point" | "step" | "pause" | "signal" | "data" | "exception" | "jump"; thread?: number; points?: string[]; signal?: string; address?: string; old?: string; new?: string; name?: string; message?: string; gone?: boolean; /** The function that was stepped out of. */ out?: string };
 export type Ending = { code: number | null; signal?: string | null };
 export type Hooks = { stopped(why: Why): void; ended(e: Ending): void; log(text: string, kind: "log" | "note" | "bad", id?: string): void; points(list: PointState[]): void };
 export type Start = { built: Built; screen: Screen; first: boolean; /** A file to read standard input from, instead of the terminal. */ stdin?: string; dir: string; env: Record<string, string>; points: Point[]; library: boolean };

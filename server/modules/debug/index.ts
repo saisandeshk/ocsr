@@ -1,5 +1,5 @@
 // The debugger: one session per window, kept for a minute when the window goes away without saying so (a reload, a dropped tunnel).
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WebSocket } from "ws";
 import type { Ask, Tell } from "../../../shared/debug.ts";
@@ -21,8 +21,10 @@ export default function (app: App) {
     zig: async () => which("zig") ?? (await other("tools")?.ensure?.("zig"))?.path ?? Promise.reject(new Fail(400, "Zig is not installed on this machine. Get it from https://ziglang.org/download")),
     // Fetched the first time someone debugs Python: 4 MB, into the cache.
     debugpy: (python) => (fetching ??= (async () => {
-      const at = join(cache, "tools", "debugpy", DEBUGPY); if (existsSync(join(at, "debugpy", "adapter"))) return at; mkdirSync(at, { recursive: true }); const uv = which("uv"), what = ["--target", at, `debugpy==${DEBUGPY}`];
-      const r = uv ? await tool(uv, ["pip", "install", "--python", python, ...what], cache) : await tool(python, ["-m", "pip", "install", "--no-input", "--disable-pip-version-check", ...what], cache); if (r.code) throw new Fail(400, `The Python debugger could not be downloaded. ${r.err.trim().split("\n").pop()}`); return at;
+      const at = join(cache, "tools", "debugpy", DEBUGPY + "-ocsr"); if (existsSync(join(at, "debugpy", "adapter"))) return at; mkdirSync(at, { recursive: true }); const uv = which("uv"), what = ["--target", at, `debugpy==${DEBUGPY}`];
+      const r = uv ? await tool(uv, ["pip", "install", "--python", python, ...what], cache) : await tool(python, ["-m", "pip", "install", "--no-input", "--disable-pip-version-check", ...what], cache); if (r.code) throw new Fail(400, `The Python debugger could not be downloaded. ${r.err.trim().split("\n").pop()}`);
+      // It sends the length and the message apart, which costs 40 ms for each of its many answers (Nagle's algorithm). Together they take 1.
+      const f = join(at, "debugpy/_vendored/pydevd/_pydevd_bundle/pydevd_net_command.py"), length = `("Content-Length: %s\\r\\n\\r\\n" % len(as_bytes)).encode("ascii")`; writeFileSync(f, readFileSync(f, "utf8").replace(`sock.sendall(${length})`, `as_bytes = ${length} + as_bytes`)); return at;
     })().catch((e) => { fetching = undefined; throw e; })),
   };
 
