@@ -42,9 +42,10 @@
   };
   // Asking again for what is already open goes to the next row, so that Ctrl+P, P, P walks through the last files.
   function show(text = "", mode = "") {
-    if (open && mode && mode === only) return step(1);
+    if (el.open && mode && mode === only) return step(1);
     if (open) leave();
     only = mode;
+    groups = [];
     q = typeof text === "string" ? text : "";
     moved = chosen = false;
     open = true;
@@ -247,6 +248,7 @@
   class="sheet"
   aria-label="Search"
   onclose={() => {
+    if (el.open) return; // this comes late: a command chosen here may have opened it again
     leave();
     open = false;
   }}
