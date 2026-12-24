@@ -1,0 +1,80 @@
+// A recorded run, as the interface sees it, whatever the language.
+//
+// A run is a list of steps. Step n is the moment when a piece of a line is about to run; what that piece does is
+// visible from step n + 1. `stops` are the steps where a reader wants to stand: a new line, another call, another
+// trip round a loop. Everything is decoded here, in the browser, so moving through time never waits for the network.
+
+/** Where a pointer leads. `into` is the place inside the object, when it points at a part of it. */
+export type Target = { state: "ok" | "end" | "null" | "freed" | "gone" | "wild" | "function"; id?: string; into?: string };
+export type Kind = "number" | "char" | "bool" | "enum" | "text" | "pointer" | "struct" | "array" | "table" | "none" | "opaque";
+export type Value = {
+  name: string; type: string; kind: Kind;
+  /** On one line, the way the programmer would write it. */
+  text: string;
+  /** Names this piece of storage for lastWrite and writes, and stays the same from step to step. */
+  place: string;
+  /** False while nothing has been stored here: whatever is shown is left over from earlier use. */
+  set: boolean;
+  num?: number; to?: Target;
+  /** Parts: fields, elements, or for a table pairs of key and value. `total` counts those not listed too. */
+  items?: Value[]; total?: number; shape?: number[];
+};
+export type Obj = { id: string; where: "heap" | "stack" | "global" | "object"; type: string; name?: string; value: Value; size?: number; address?: string; freed?: boolean; /** A Python object several names may share. */ shared?: boolean };
+export type Frame = { call: number; name: string; path: string; line: number; vars: Value[]; result?: string };
+export type State = { step: number; path: string; line: number; frames: Frame[]; globals: Value[]; objects: Obj[]; /** What the call that just ended gave back. */ returned?: { name: string; text: string } };
+export type Call = { id: number; name: string; parent: number; depth: number; start: number; end: number; /** The caller's step that made this call. */ from: number; open: boolean };
+export type Event = { step: number; kind: "signal" | "crash" | "error" | "thread" | "fork" | "exec" | "cut" | "end"; text: string };
+export type Write = { step: number; text: string; num?: number };
+export type Ending = { ok: boolean; code: number | null; signal?: string; text: string };
+
+/** Numbers that grow without being copied one by one. */
+export class Column<A extends Int32Array | Float64Array | Uint8Array> {
+  data: A; n = 0; private make: new (n: number) => A;
+  constructor(make: new (n: number) => A, room = 1024) { this.make = make; this.data = new make(room); }
+  room(n: number) { if (this.n + n <= this.data.length) return; const d = new this.make(Math.max(this.data.length * 2, this.n + n)); d.set(this.data as any); this.data = d; }
+  push(v: number) { if (this.n === this.data.length) this.room(1); this.data[this.n++] = v; }
+}
+/** The last position in a sorted list whose value is at most `v`, or -1. */
+export function atMost(list: ArrayLike<number>, v: number, n = list.length) { let lo = -1, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m] <= v) lo = m; else hi = m - 1; } return lo; }
+
+export abstract class Timeline {
+  /** Files of the workspace, and their text as it was recorded. */
+  files: string[] = []; sources: Record<string, string> = {};
+  protected lines = new Column(Int32Array); protected fileOf = new Column(Int32Array); protected callOf = new Column(Int32Array); private stopList = new Column(Int32Array);
+  calls: Call[] = []; events: Event[] = []; ending: Ending | null = null;
+  /** More could be recorded: the program is waiting where the recording stopped. */
+  paused = false;
+  protected output = ["", ""]; protected outputs: { step: number; error: boolean; from: number; to: number }[] = [];
+  protected top = -1;
+
+  get length() { return this.lines.n; }
+  get stops(): Int32Array { return this.stopList.data.subarray(0, this.stopList.n); }
+  /** The position among the stops of the last one at or before a step. */
+  stopAt(step: number) { return Math.max(0, atMost(this.stopList.data, step, this.stopList.n)); }
+  line(n: number) { return this.lines.data[n]; }
+  path(n: number) { return this.files[this.fileOf.data[n]] ?? ""; }
+  call(n: number) { return this.calls[this.callOf.data[n]]; }
+  /** Steps with output, in order, for the marks on the track. */
+  get printed() { return this.outputs; }
+  /** What had been printed when step n was about to run, as pieces in the order they came. */
+  printedBefore(n: number) { return this.outputs.filter((o) => o.step <= n).map((o) => ({ error: o.error, text: this.output[+o.error].slice(o.from, o.to), step: o.step })); }
+
+  protected addStep(line: number, file: number, call: number, stop: boolean) { const n = this.length; this.lines.push(line); this.fileOf.push(file); this.callOf.push(call); for (let c = this.calls[call]; c; c = this.calls[c.parent]) { if (c.end === n) break; c.end = n; } if (stop) this.stopList.push(n); return n; }
+  protected addOutput(error: boolean, text: string) { const e = +error, step = this.length, last = this.outputs.at(-1), from = this.output[e].length; this.output[e] += text; if (last && last.step === step && last.error === error) last.to = this.output[e].length; else this.outputs.push({ step, error, from, to: this.output[e].length }); }
+  protected enter(name: string, from: number) { const parent = this.top, id = this.calls.length; this.calls.push({ id, name, parent, depth: parent < 0 ? 0 : this.calls[parent].depth + 1, start: this.length, end: this.length, from, open: true }); return (this.top = id); }
+  protected leave() { const c = this.calls[this.top]; c.open = false; this.top = c.parent; }
+  protected event(kind: Event["kind"], text: string, step = Math.max(0, this.length - 1)) { this.events.push({ step, kind, text }); }
+
+  /** Every time a line was about to run, as positions among the stops. */
+  visits(path: string, line: number) { const file = this.files.indexOf(path), out: number[] = []; for (let i = 0; i < this.stopList.n; i++) { const n = this.stopList.data[i]; if (this.lines.data[n] === line && this.fileOf.data[n] === file) out.push(i); } return out; }
+  /** The active calls at a step, innermost first, each with the step where it now stands. */
+  protected stack(n: number) { const out: { call: Call; at: number }[] = []; let at = n; for (let c = this.call(n); c; c = this.calls[c.parent]) { out.push({ call: c, at }); at = c.from; } return out; }
+
+  abstract state(n: number): State;
+  /** The step whose piece of line last stored something here, or null when nothing has yet. */
+  abstract lastWrite(place: string, n: number): number | null;
+  /** Every step that changed the value, oldest first, with what it became. */
+  abstract writes(place: string): Write[];
+  /** More elements of an array than a state lists. */
+  abstract part(place: string, from: number, count: number): Value[];
+}
