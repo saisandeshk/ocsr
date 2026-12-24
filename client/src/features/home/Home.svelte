@@ -36,7 +36,7 @@
   const tries = [{ url: "https://www.youtube.com/watch?v=aircAruvnKk", title: "But what is a neural network?", note: "Video, 3Blue1Brown", icon: Play }, { url: "https://beej.us/guide/bgc/html/split/pointers.html", title: "Pointers, in Beej's Guide to C", note: "Website", icon: Globe }, { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText }];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
 </script>
-<div class={["home", { fresh }]}><div class="spread"><div class="col">
+<div class={["home", { fresh, alone: !!roadmap.error }]}><div class="spread"><div class="col">
   {#if list || error}
     {#if error}<div class="bad" role="alert"><CircleAlert size={16} /><p>Your workspaces did not load. {error}</p><Button size="s" onclick={load}>Try again</Button></div>{/if}
     {#if last}<section class="last" data-path={last.path || "none"} aria-label="Continue">
@@ -59,7 +59,7 @@
 <style>
   .home { container-type: size; height: 100%; overflow: hidden auto; } .spread { min-height: 100%; }
   .col { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 34px; width: min(100%, 600px); margin: 0 auto; padding: clamp(28px, 9cqh, 104px) 24px 48px; } .map { display: none; }
-  @container (width >= 1040px) { .spread { display: grid; grid-template-columns: clamp(520px, 42cqw, 640px) minmax(0, 1fr); } .col { width: auto; margin: 0; padding-left: clamp(40px, 5.5cqw, 104px); padding-right: 0; } .map { display: block; position: sticky; top: 0; height: 100cqh; } }
+  @container (width >= 1040px) { .home:not(.alone) .spread { display: grid; grid-template-columns: clamp(520px, 42cqw, 640px) minmax(0, 1fr); } .home:not(.alone) .col { width: auto; margin: 0; padding-left: clamp(40px, 5.5cqw, 104px); padding-right: 0; } .map { display: block; position: sticky; top: 0; height: 100cqh; } }
   .when { display: flex; align-items: center; gap: 8px; color: var(--ink-3); } .when i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink-4); } h1 { margin-top: 9px; font: 650 30px/1.16 var(--sans); letter-spacing: -.026em; overflow-wrap: anywhere; } .ask { margin: 0 0 -10px; font-size: 34px; } .fresh .col { padding-top: clamp(28px, 19cqh, 220px); }
   .last ul { display: grid; gap: 7px; margin: 14px 0 20px; } .last li { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--ink-2); font: 400 14px/1.45 var(--sans); } .last li > :global(svg) { flex: none; color: var(--ink-4); } code { font-size: 13px; } .last .num { margin-left: 2px; white-space: nowrap; } kbd { margin-left: 3px; font: 500 13px/1 var(--mono); opacity: .7; }
   h2 button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--path); } h2 button:hover { text-decoration: underline; text-underline-offset: 3px; }

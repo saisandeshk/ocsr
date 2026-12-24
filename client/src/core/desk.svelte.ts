@@ -15,7 +15,7 @@ class Desk {
 
   async open(id: string) {
     if (this.ws?.id === id) return; await this.flush(); this.loading = id; this.ws = null;
-    try { const w = await api.get<Workspace>("/workspaces/" + id); if (this.loading !== id) return; this.ws = w; this.color(); emit("desk", { id }); } catch (e) { fail(e); go("/", { replace: true }); } finally { if (this.loading === id) this.loading = ""; }
+    try { const w = await api.get<Workspace>("/workspaces/" + encodeURIComponent(id)); if (this.loading !== id) return; this.ws = w; this.color(); emit("desk", { id }); } catch (e) { fail(e); go("/", { replace: true }); } finally { if (this.loading === id) this.loading = ""; }
   }
   async close() { await this.flush(); this.ws = null; }
   color() { document.documentElement.dataset.path = this.ws?.path || "core"; }

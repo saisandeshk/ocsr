@@ -35,7 +35,7 @@ const take = (marks: Record<string, Mark | null>) => { for (const [ref, m] of Ob
 let queue: Record<string, Change> = {}, timer = 0, coming: Promise<void> | null = null;
 export const loadProgress = () => (coming ??= api.get<{ marks: Marks }>("/progress").then((r) => { progress.marks = r.marks; }, (e) => { coming = null; fail(e); }));
 
-/** Shown at once, sent a moment later. Without a connection it waits and is sent when the desk is back. */
+/** Shown at once, sent a moment later. Without a connection it is kept and tried again until it arrives. */
 export function mark(ref: string, change: Change) { markAll({ [ref]: change }); }
 export function markAll(changes: Record<string, Change>) {
   for (const [ref, c] of Object.entries(changes)) queue[ref] = { ...queue[ref], ...c };
@@ -45,7 +45,7 @@ export function markAll(changes: Record<string, Change>) {
 async function send() {
   const q = queue; queue = {}; if (!Object.keys(q).length) return;
   try { take((await api.patch<{ marks: Record<string, Mark | null> }>("/progress", q)).marks); }
-  catch (e: any) { if (e.status) { fail(e); coming = null; void loadProgress(); } else for (const [ref, c] of Object.entries(q)) queue[ref] = { ...c, ...queue[ref] }; }
+  catch (e: any) { if (e.status) { fail(e); coming = null; void loadProgress(); } else { for (const [ref, c] of Object.entries(q)) queue[ref] = { ...c, ...queue[ref] }; clearTimeout(timer); timer = window.setTimeout(send, 3000); } }
 }
 
 export function listen() {

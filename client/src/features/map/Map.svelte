@@ -21,13 +21,16 @@
   const to = (line: string, t = "", g = goal, replace = false) => go(`/map${line ? "/" + line : ""}${t ? "/" + t : ""}${g ? "?way=" + g : ""}`, { still: true, replace });
   function pick(h: Hit) { if (h.path) to(h.path, "", ""); else if (h.topic) to(path?.id ?? roadmap.home(h.topic), h.topic, goal, !!topic); else if (topic) to(path!.id, "", goal); }
   function back() { if (topic) to(path!.id); else if (end) to(path?.id ?? "", "", ""); else if (path) to(""); }
-  const find = (m: Match) => (m.line ? to(m.id, "", "") : to(m.path, m.id, ""));
+  const find = (m: Match) => { if (m.line) to(m.id, "", ""); else to(m.path, m.id, ""); map?.focus(); };
+  // Esc goes back one step wherever the focus is, unless something that floats is to close first.
+  const escape = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && atlas && !document.querySelector(":popover-open:not(.tip), dialog[open]")) back(); };
   $effect(() => command({ id: "map.fit", title: "Show all of it", group: "Map", when: () => !!map, run: () => map!.fit() }, { id: "map.way", title: "Show me the way", group: "Map", when: () => !!path && !end, run: () => to(path!.id, topic?.id, topic?.id ?? path!.id) }));
   $effect(() => { if (atlas) requestAnimationFrame(() => { if (document.activeElement === document.body) map?.focus(); }); });
 </script>
+<svelte:window onkeydown={escape} />
 <div class={["map", { sheeted: !!topic }]} bind:clientWidth={w} data-path={path?.id ?? "none"}>
   {#if atlas}
-    <Lines bind:this={map} {atlas} {view} selected={topic?.id} here={end ? left[0] : latest()} {cover} {head} onpick={pick} onhover={(h) => (hover = h)} onback={back} />
+    <Lines bind:this={map} {atlas} {view} selected={looked && !looked.line ? looked.id : topic?.id} here={end ? left[0] : latest()} {cover} {head} onpick={pick} onhover={(h) => (hover = h)} onback={back} />
     <header>
       {#if end}<Button look="quiet" icon={ArrowLeft} label="Back to the line" keys="Escape" onclick={() => to(path?.id ?? "", topic?.id, "")} /><div class="title"><h1 class="cut">The way to {end}</h1><p class="cut">{left.length ? `${left.length} station${left.length === 1 ? "" : "s"} to go. Open one you already know and mark it: the way gets shorter.` : "You know everything on it."}</p></div>
       {:else if path}<Button look="quiet" icon={ArrowLeft} label="All lines" keys="Escape" onclick={() => to("")} /><span class="sign big">{path.code}</span><div class="title"><h1>{path.name}</h1><p class="cut">{path.tagline}</p></div>

@@ -1,7 +1,9 @@
 // The address is the place you are. "#/": home, "#/map/core", "#/topic/data-structures", "#/w/linked-lists", "#/review".
 import { tick } from "svelte";
 import { prepare, screens } from "./registry";
-const parse = () => { const [path, q] = location.hash.replace(/^#\/?/, "").split("?"), parts = path.split("/").filter(Boolean).map(decodeURIComponent); return { view: parts[0] || "home", id: parts[1] || "", rest: parts.slice(2), query: new URLSearchParams(q || "") }; };
+// Someone else may have written the address; a broken one must not keep the app from starting.
+const plain = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+const parse = () => { const [path, q] = location.hash.replace(/^#\/?/, "").split("?"), parts = path.split("/").filter(Boolean).map(plain); return { view: parts[0] || "home", id: parts[1] || "", rest: parts.slice(2), query: new URLSearchParams(q || "") }; };
 export const route = $state(parse()); let turn = 0;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path; if (location.hash === hash || (hash === "#/" && !location.hash)) return;
