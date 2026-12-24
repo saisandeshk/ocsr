@@ -32,7 +32,7 @@
   let copied = $state(false);
   let spot = $state({ x: 0, y: 0 });
   let note = $state("");
-  // Above the first line; under the last when there is no room; in sight in any case, near the end that is.
+  // Above the first line; under the last when there is no room; in sight in any case, by the end that was dragged.
   $effect(() => {
     if (!at || !el) return;
     void r.layout;
@@ -49,7 +49,8 @@
       const low = last ? q.y + (last.y + last.h) * q.h + 8 : -1;
       const top = r.top + 6;
       const end = r.top + r.h - h - 6;
-      const under = !(up >= top && up <= end) && low >= top && q.y + (last?.y ?? 1) * q.h < r.top + r.h;
+      const near = q.y + (last?.y ?? 1) * q.h < r.top + r.h || r.sel?.b === b; // the last line is in sight, or the hand is at it
+      const under = !(up >= top && up <= end) && low >= top && near;
       const [line, page] = under ? [last, q] : [first, p];
       const x = line ? page.x + (line.x + line.w / 2) * page.w - w / 2 : r.left + r.w / 2 - w / 2;
       spot = {
