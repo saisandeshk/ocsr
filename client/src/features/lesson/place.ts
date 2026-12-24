@@ -1,4 +1,5 @@
-// Where a reader is in a document: the heading above, how many blocks after it, and how far into that block.
+// Where a reader is in a document: the heading above, how many blocks after it, and how far into that block (less than 0:
+// above it, as at the top of a page).
 // It stays right when the pane gets another width, the text another size, or the lesson is edited a little.
 export type Place = { a?: string; n?: number; f?: number };
 const BLOCKS = "h1, h2, h3, p, li, tr, .fig, .code, .math-block, .diagram";
@@ -12,14 +13,14 @@ export function placeOf(view: HTMLElement, body: HTMLElement): Place {
     if (skip(e)) continue;
     if (/^H[23]$/.test(e.tagName) && e.id) {
       const r = e.getBoundingClientRect();
-      if (r.bottom > top) return { a, n: n + 1, f: Math.max(0, (top - r.top) / r.height) };
+      if (r.bottom > top) return { a, n: n + 1, f: (top - r.top) / r.height };
       a = e.id;
       n = 0;
       continue;
     }
     n++;
     const r = e.getBoundingClientRect();
-    if (r.bottom > top) return { a, n, f: Math.max(0, (top - r.top) / (r.height || 1)) };
+    if (r.bottom > top) return { a, n, f: (top - r.top) / (r.height || 1) };
   }
   return { a, n, f: 1 };
 }

@@ -153,7 +153,15 @@
           );
           if (stop.signal.aborted) return;
           busy = false;
-          found.push(...lists.filter((l) => l.rows.length));
+          // The kinds keep their order, except that what you typed the name of comes first.
+          const named = (l: Group) =>
+            Number(
+              l.rows[0].title
+                .toLowerCase()
+                .replace(/^[\d.]+ /, "")
+                .startsWith(text.toLowerCase()),
+            );
+          found.push(...lists.filter((l) => l.rows.length).sort((a, b) => named(b) - named(a)));
         }
         groups = [...found, ...(mode === "link" ? [] : commandRows.rows.length ? [commandRows] : [])];
         done(q);

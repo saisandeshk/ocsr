@@ -82,8 +82,9 @@ const libraries: [RegExp, string[]][] = [
   [/^curl\//, ["-lcurl"]],
 ];
 export const defaults: Record<string, RunOptions> = {
-  c: { std: "c17", opt: "-O0" },
-  cpp: { std: "c++23", opt: "-O0" },
+  // GNU's dialects, as in the editor, the tests and the debugger: plain c17 hides strdup, fork and most of POSIX.
+  c: { std: "gnu17", opt: "-O0" },
+  cpp: { std: "gnu++23", opt: "-O0" },
   rust: { std: "2024", opt: "-O0" },
   zig: { opt: "-O0" },
   asm: { opt: "-O0" },
@@ -307,7 +308,7 @@ export class Builder {
     const cc = await this.find(cpp ? "g++" : "gcc", cpp ? "cpp" : "c");
     const name = basename(j.entry);
     const args = [
-      `-std=${j.o.std || defaults[cpp ? "cpp" : "c"].std}`,
+      `-std=${j.o.std || (cpp ? "c++23" : "c17")}`,
       j.o.opt || "-O0",
       "-g",
       "-Wall",

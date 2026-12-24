@@ -34,6 +34,15 @@ test("a word gives its meaning first, a title its lesson", async (t) => {
   assert.ok(l.slice(0, 2).some((h) => /^Deadlocks?$/.test(h.title)));
   assert.ok((await ask("3blue1brown")).hits.some((h) => h.kind === "resource" && /Linear Algebra/.test(h.title)));
 });
+test("looked for by its name, a page opens at its beginning; by what it says, at the place", async (t) => {
+  if (!here) return t.skip();
+  const named = (await ask("reorder a playlist")).hits.find((h) => h.kind === "exercise")!;
+  assert.match(named.title, /^Reorder a playlist/);
+  assert.equal(named.anchor, "");
+  const said = (await ask("queue at the cinema")).hits.find((h) => h.kind === "lesson")!;
+  assert.match(said.title, /Recursion/);
+  assert.notEqual(said.anchor, "");
+});
 test("slips of the finger and short names are understood", async (t) => {
   if (!here) return t.skip();
   assert.equal((await ask("transactoin")).instead, "transaction");
