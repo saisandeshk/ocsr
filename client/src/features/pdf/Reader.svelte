@@ -1,5 +1,6 @@
 <script lang="ts">
   // A book on the reading side: brings the file here if it is on the web, opens it where you left it, and holds the tools around the pages.
+  import { sight } from "../../core/sights.svelte";
   import {
     ArrowLeft,
     ArrowRight,
@@ -372,6 +373,13 @@
     });
     r!.sel = null;
   }
+  async function toAsk() {
+    const g = chosen();
+    if (!g) return emit("ask");
+    const { text } = await r!.text(g);
+    emit("ask", { part: { kind: "passage", title: "the selected words", text } });
+    r!.sel = null;
+  }
   async function toEditor() {
     const g = chosen();
     if (!g || !desk.ws) return;
@@ -492,6 +500,18 @@
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
     ];
   };
+  $effect(() => {
+    if (!active || !r?.info || r.info.bad) return;
+    const book = r;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () => `${info?.title || source.title}, page ${book.label(book.here.page)}`,
+      get: async () => (await book.words(book.here.page)).text,
+      offers: () => ["Explain this page", "Test me on this"],
+    });
+  });
   const here = () => active && !!r?.info && !r.info.bad;
   const mine = () => here() && inside;
   $effect(() => {
@@ -928,6 +948,7 @@
               {code}
               oncopy={copy}
               onnotes={toNotes}
+              onask={toAsk}
               oncode={toEditor}
             />{/if}
         </div>

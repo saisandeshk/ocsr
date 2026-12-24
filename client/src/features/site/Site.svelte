@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { sight } from "../../core/sights.svelte";
   import type { Trail } from "./trail";
   /** Every open site's history: a step back in one must not move another. */
   const trails = new Map<string, Trail>();
@@ -91,9 +92,33 @@
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
+    else if (m.say === "looks") looked?.(m.text);
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
   }
+  let looked: ((text: string) => void) | null = null;
+  $effect(() => {
+    if (!active || !live) return;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () => source.title,
+      // An older helper does not know this question. Then the address has to do.
+      get: () =>
+        new Promise((done) => {
+          const end = (text: string) => {
+            clearTimeout(late);
+            looked = null;
+            done(`${source.title}\n${url}\n\n${text}`);
+          };
+          const late = setTimeout(() => end(""), 1200);
+          looked = end;
+          site.ask(id, { ask: "look" });
+        }),
+      offers: () => ["Explain this", "Test me on this"],
+    });
+  });
   function here(m: Extract<SiteSays, { say: "here" }>) {
     const fresh = trail.i < 0;
     const asked = trail.want;

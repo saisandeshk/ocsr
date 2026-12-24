@@ -1,12 +1,14 @@
 <script lang="ts">
   // What you can do with the text you selected, or with a mark you clicked. It floats beside the text and scrolls with it.
+  import { can } from "../../core/commands.svelte";
   import {
     Check,
     CodeXml,
     Copy,
+    Hand,
     Highlighter,
-    MessageSquareText,
     MessageCircleQuestionMark,
+    MessageSquareText,
     NotebookPen,
     Trash2,
   } from "@lucide/svelte";
@@ -18,12 +20,14 @@
     code,
     oncopy,
     onnotes,
+    onask,
     oncode,
   }: {
     r: Reading;
     /** The selection looks like code. */ code: boolean;
     oncopy: () => Promise<void>;
     onnotes: () => void;
+    onask: () => void;
     oncode: () => void;
   } = $props();
   const m = $derived(r.marks.find((x) => x.id === r.picked));
@@ -139,7 +143,14 @@
           copied = true;
           setTimeout(() => (copied = false), 1200);
         }}
-      /><Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={onnotes} />
+      />{#if can("ask.open")}<Button
+          look="quiet"
+          size="s"
+          icon={Hand}
+          label="Ask about it"
+          keys="Alt+Q"
+          onclick={onask}
+        />{/if}<Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={onnotes} />
       {#if code}<span class="line"></span><Button look="quiet" size="s" icon={CodeXml} onclick={oncode}>
           Open in the editor
         </Button>{/if}

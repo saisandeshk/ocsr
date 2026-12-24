@@ -1,6 +1,7 @@
 <script lang="ts">
   // A video, made for studying: its length as a line with the chapters on it, what is said beside it, and a hand on it
   // from everywhere. The picture and its own controls are the player's; everything around them is ours.
+  import { sight } from "../../core/sights.svelte";
   import {
     Copy,
     Ellipsis,
@@ -195,6 +196,21 @@
   function note() {
     emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) });
   }
+  $effect(() => {
+    if (!active) return;
+    return sight({
+      id: "reading",
+      kind: "moment",
+      order: 10,
+      title: () => `${source.title} at ${clock(reel.at)}`,
+      get: () =>
+        lines
+          .filter((l) => l.at > reel.at - 100 && l.at < reel.at + 25)
+          .map((l) => `${clock(l.at)} ${l.text}`)
+          .join("\n") || `The video "${source.title}" at ${clock(reel.at)}. It has no transcript.`,
+      offers: () => (lines.length ? ["Explain what was just said"] : []),
+    });
+  });
   const speed = (r: number) => {
     setPref("videoRate", r);
     player?.rate(r);

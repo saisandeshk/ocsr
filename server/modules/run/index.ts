@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
@@ -46,6 +47,8 @@ export type Run = {
     o?: StartOptions,
   ): { id: string; done: Promise<RunState>; write(text: string): void; resize(cols: number, rows: number): void };
   stop(id: string): Promise<void>;
+  /** The end of what the last program in a workspace printed, as plain text. */
+  said(workspace: string, most?: number): string;
 };
 /** What a terminal does to a line break, for programs that have none. */
 const returns = (b: Buffer) =>
@@ -314,8 +317,14 @@ export default function (app: App) {
       const l = start(w, r, on, o);
       return { id: l.id, done: l.done, write: (t) => l.tty?.write(t), resize: (c, r) => l.tty?.resize(c, r) };
     },
+    said: (workspace, most = 6000) => {
+      const all = rooms.get(workspace)?.now?.show.tape.text().toString("utf8") ?? "";
+      const plain = stripVTControlCharacters(all).replace(/\r\n/g, "\n");
+      return plain.length > most ? `(only the end)\n${plain.slice(-most)}` : plain;
+    },
   };
   app.offer("run", api);
+  app.route("GET", "/api/run/:workspace/said", (c) => ({ text: api.said(c.params.workspace) }));
   app.onClose(() => Promise.all([...live.keys()].map(stop)));
   asm(app, builder);
 

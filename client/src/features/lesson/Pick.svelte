@@ -1,9 +1,11 @@
 <script lang="ts">
   // What you can do with the words you selected, or with a mark you clicked. The same tools as in a book.
+  import { emit } from "../../core/events.svelte";
   import {
     Check,
     Copy,
     GalleryVerticalEnd,
+    Hand,
     Highlighter,
     MessageCircleQuestionMark,
     MessageSquareText,
@@ -11,7 +13,7 @@
     Search,
     Trash2,
   } from "@lucide/svelte";
-  import { run } from "../../core/commands.svelte";
+  import { can, run } from "../../core/commands.svelte";
   import Button from "../../ui/Button.svelte";
   import type { LessonMark, Marks } from "./marks.svelte";
   let {
@@ -141,7 +143,17 @@
           copied = true;
           setTimeout(() => (copied = false), 1200);
         }}
-      /><Button
+      />{#if can("ask.open")}<Button
+          look="quiet"
+          size="s"
+          icon={Hand}
+          label="Ask about it"
+          keys="Alt+Q"
+          onclick={() => {
+            emit("ask", { part: { kind: "passage", title: "the selected words", text: text() } });
+            ondone();
+          }}
+        />{/if}<Button
         look="quiet"
         size="s"
         icon={NotebookPen}

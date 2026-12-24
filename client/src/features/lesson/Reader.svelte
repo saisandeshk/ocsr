@@ -1,5 +1,6 @@
 <script lang="ts">
   // Lessons, exercises and problems: one reader for all three. The server writes the text; this gives it a place to be read in.
+  import { sight } from "../../core/sights.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { onMount, tick, untrack } from "svelte";
@@ -348,6 +349,37 @@
       note: more,
     });
   };
+
+  /** The section that is being read, as text. */
+  function reading() {
+    const all = [...body!.querySelectorAll<HTMLElement>("h1, h2, h3")];
+    const from = all.find((h) => h.id === now);
+    const until = from && all.slice(all.indexOf(from) + 1).find((h) => h.tagName <= from.tagName);
+    const r = document.createRange();
+    r.selectNodeContents(body!);
+    if (from) r.setStartBefore(from);
+    if (until) r.setEndBefore(until);
+    // Laid out as it is on the page, a table or a program keeps its shape.
+    const box = document.createElement("div");
+    box.append(r.cloneContents());
+    box.style.cssText = "position:absolute;left:-9999px;width:800px";
+    body!.append(box);
+    const text = box.innerText;
+    box.remove();
+    return text;
+  }
+  $effect(() => {
+    if (!active || !d || !body) return;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () =>
+        d && [`${d.no ?? ""} ${d.title}`.trim(), d.toc.find((t) => t.id === now)?.title].filter(Boolean).join(" › "),
+      get: reading,
+      offers: () => (d?.kind === "lesson" ? ["Explain this section", "Test me on this"] : ["Give me a hint"]),
+    });
+  });
 
   const here = () => active && !!d;
   $effect(() => {

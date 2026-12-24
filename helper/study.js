@@ -184,6 +184,22 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }
     hideBar();
   };
+  on("look", () => {
+    const s = selected();
+    if (s) return say({ say: "looks", text: "They selected:\n" + s.text });
+    // The blocks of text that can be seen now, and a little above and below.
+    const kinds = "p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, figcaption";
+    const out = [];
+    let size = 0;
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(kinds))) {
+      const b = el.getBoundingClientRect();
+      if (!b.height || b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3 || el.querySelector(kinds)) continue;
+      const text = el.innerText.trim();
+      if (text) out.push(text);
+      if ((size += text.length) > 9000) break;
+    }
+    say({ say: "looks", text: out.join("\n") || document.body.innerText.slice(0, 9000) });
+  });
   on("take", (/** @type {{ what: string }} */ { what }) => {
     const s = selected();
     if (what === "note") note();

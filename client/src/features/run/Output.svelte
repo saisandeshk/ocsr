@@ -1,6 +1,7 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { BookOpen, Bug, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { emit } from "../../core/events.svelte";
+  import { BookOpen, Bug, Hand, ScanSearch, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
@@ -158,6 +159,13 @@
           >
             Check memory
           </Button>{/if}
+        {#if done && s.ok === false && can("ask.open")}<Button
+            look="quiet"
+            size="s"
+            icon={Hand}
+            label="Ask what went wrong"
+            onclick={() => emit("ask", { question: "What went wrong?" })}
+          />{/if}
         {#if s.lang !== "sql"}<Button
             look="quiet"
             size="s"
