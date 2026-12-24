@@ -2,8 +2,8 @@
 // editor. The recording is decoded here, so moving through it never waits for the network.
 import type { Ask, Tell } from "../../../../shared/trace/protocol";
 import { traced } from "../../../../shared/trace/protocol";
-import { NativeTimeline } from "../../../../shared/trace/native";
-import { ObjectTimeline } from "../../../../shared/trace/objects";
+import type { NativeTimeline } from "../../../../shared/trace/native";
+import type { ObjectTimeline } from "../../../../shared/trace/objects";
 import type { State, Timeline, Value } from "../../../../shared/trace/timeline";
 import { langOf } from "../../../../shared/syntax";
 import { socket } from "../../core/api";
@@ -17,6 +17,9 @@ import { said } from "./say";
 
 export type Phase = "idle" | "building" | "recording" | "ready" | "failed";
 export const speeds = [0.5, 1, 2, 4, 8, 20];
+/** What reads recordings comes with the first one. */
+let readers: { native: typeof NativeTimeline; objects: typeof ObjectTimeline } | undefined;
+const reading = async () => (readers ??= await Promise.all([import("../../../../shared/trace/native"), import("../../../../shared/trace/objects")]).then(([n, o]) => ({ native: n.NativeTimeline, objects: o.ObjectTimeline })));
 /** Moments a second at speed 1: slow enough to look at each. */
 const PACE = 2.2;
 
@@ -69,7 +72,7 @@ class Machine {
     this.again = same ? this.at : -1;
     this.path = path; this.test = test; this.phase = "building"; this.message = ""; this.log = ""; this.playing = false;
     if (ide.panel !== "trace") ide.show("trace");
-    await ide.saveAll();
+    await Promise.all([ide.saveAll(), reading()]);
     const k = runner.kept(path), { lesson: _, warnings: __, ...options } = k.options ?? {};
     const request = { path, args: k.args, stdin: k.box ? (k.stdin ?? "") : runner.typed.get(path), options: $state.snapshot(options) };
     this.close();
@@ -88,13 +91,13 @@ class Machine {
     switch (m.say) {
       case "building": break;
       case "native": case "python":
-        this.timeline = m.say === "native" ? new NativeTimeline(m.program, m.sources) : new ObjectTimeline(m.sources);
+        this.timeline = m.say === "native" ? new readers!.native(m.program, m.sources) : new readers!.objects(m.sources);
         this.phase = "recording"; this.stale = false; this.at = 0; this.focus = null; this.version++;
         break;
       case "lines": (t as ObjectTimeline).add(m.text); this.grown(); break;
       case "end": {
         // The program may have ended in a way its recorder could not write down.
-        if (t instanceof ObjectTimeline && !t.paused) t.end(m.code, m.signal);
+        if (t instanceof readers!.objects && !t.paused) t.end(m.code, m.signal);
         this.close(); this.grown(true); this.phase = "ready";
         if (!t?.length) { this.phase = "failed"; this.message = m.problem ? "It could not be recorded." : "It ended before the first line."; this.log = m.problem ?? ""; }
         else this.arrive();
