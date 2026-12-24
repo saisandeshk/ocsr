@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Frame } from "playwright-core";
 import { HELPER_ORIGIN } from "../../shared/helper.ts";
-import { findBrowser, root, type Desk } from "./desk.ts";
+import { type Desk, findBrowser, patience, root } from "./desk.ts";
 
 export async function openHelped(
   d: Pick<Desk, "base" | "key">,
@@ -30,7 +30,7 @@ export async function openHelped(
       ...(o.args || []),
     ],
   });
-  context.setDefaultTimeout(8000);
+  context.setDefaultTimeout(8000 * patience);
   const page = context.pages()[0] || (await context.newPage());
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));

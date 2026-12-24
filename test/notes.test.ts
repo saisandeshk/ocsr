@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { merge } from "../client/src/features/notes/merge.ts";
 import { links, zip } from "../server/modules/notes.ts";
 import { blockOf, blocksOf, exported, placeOf, referenceOf, type Capture } from "../shared/notes.ts";
-import { openApp, startDesk, type Desk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 
 const film = {
   kind: "video",
@@ -259,7 +259,7 @@ test("a file that is not there reads as empty, and is not written over when it a
 
 /* ── In a browser ────────────────────────────────────────────────────────── */
 
-test("writing, capturing, going back and losing nothing", { timeout: 40_000 }, async (t) => {
+test("writing, capturing, going back and losing nothing", { timeout: 40_000 * patience }, async (t) => {
   const w = await make("Desk", "other");
   const a = await openApp(d);
   const { page } = a;
@@ -271,7 +271,7 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 }, a
     });
   const doc = async (p = page): Promise<string> => (await view(p)).evaluate((v) => v.state.doc.toString());
   t.after(() => a.browser.close());
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(6000 * patience);
   await d.api("PUT", `/workspaces/${w.id}/file/main.c`, { text: "int a;\nint twice(int x) {\n    return 2 * x;\n}\n" });
   writeFileSync(w.file, "");
   await a.go("#/w/" + w.id);

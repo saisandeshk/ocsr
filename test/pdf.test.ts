@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { download, isPrivate } from "../server/modules/library/download.ts";
 import { findSection, pdfAddress, splitHeading, titleMatch, type Heading } from "../shared/pdf.ts";
 import { textOf, Words } from "../client/src/features/pdf/text.ts";
-import { openApp, startDesk, type Desk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 
 /* ── A small, real PDF: lines of text, links between pages, and a password if asked ───────────── */
 
@@ -392,7 +392,7 @@ test("a point beside a line belongs to it, and one under a short column to that 
   );
 });
 
-test("reading: the place, dark pages, find, copying, marks and jumps", { timeout: 60_000 }, async () => {
+test("reading: the place, dark pages, find, copying, marks and jumps", { timeout: 60_000 * patience }, async () => {
   const id = (await d.api("GET", "/library/match?title=The+Little+Allocator")).data.id;
   const ws = (
     await d.api("POST", "/workspaces", {

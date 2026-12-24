@@ -88,6 +88,9 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
 }
 export type Desk = Awaited<ReturnType<typeof startDesk>>;
 
+/** A machine that is shared and slow gets more time before a test gives up on it. */
+export const patience = process.env.CI ? 5 : 1;
+
 /** Opens the built app (run `npm run build` first). `errors` collects page errors and console errors. */
 export async function openApp(
   d: Desk,
@@ -101,6 +104,7 @@ export async function openApp(
   const context = await browser.newContext({ viewport: { width: o.width || 1536, height: o.height || 864 } });
   const page: Page = await context.newPage();
   const errors: string[] = [];
+  page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());

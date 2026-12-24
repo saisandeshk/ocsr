@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { openApp, root, startDesk, type Desk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, root, startDesk } from "./lib/desk.ts";
 
 let d: Desk;
 let app: Awaited<ReturnType<typeof openApp>>;
@@ -23,7 +23,7 @@ const says = (text: RegExp) =>
   page.waitForFunction(
     ([s, f]) => new RegExp(s, f).test(document.querySelector(".debug > .row")?.textContent ?? ""),
     [text.source, text.flags] as const,
-    { timeout: 15000 },
+    { timeout: 15000 * patience },
   );
 const open = async (name: string) => {
   await page
@@ -71,7 +71,7 @@ before(async () => {
   await d.api("PATCH", `/workspaces/${ws}`, { ide: { tabs: [], active: null, files: true } });
   app = await openApp(d);
   page = app.page;
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(12000 * patience);
   await app.go("/w/" + ws);
   await page.locator(".files >> text=list.c").waitFor();
 });

@@ -15,7 +15,8 @@ import {
 import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { findBrowser, root } from "./desk.ts";
+import { findBrowser, patience, root } from "./desk.ts";
+export { patience };
 
 export const free = () =>
   new Promise<number>((done) => {
@@ -24,8 +25,6 @@ export const free = () =>
       s.close(() => done(p));
     });
   });
-/** A machine that is shared and slow gets more time before a test gives up on it. */
-export const patience = process.env.CI ? 5 : 1;
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> {
   const end = Date.now() + ms * patience;

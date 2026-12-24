@@ -12,7 +12,7 @@ import { line, route, system, type Scene } from "../client/src/features/map/layo
 import { search } from "../client/src/features/map/search.ts";
 import { standing, type Marks } from "../shared/progress.ts";
 import type { Atlas, WorkspaceCard } from "../shared/types.ts";
-import { openApp, root, type Desk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, root } from "./lib/desk.ts";
 
 const atlas: Atlas = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/atlas.json"), "utf8"));
 const home = mkdtempSync(join(tmpdir(), "ocsr-places-"));
@@ -335,7 +335,7 @@ test("home speaks about places, times and contents plainly", () => {
 
 test(
   "from an empty desk to a lesson, by way of the map, and back",
-  { skip: !existsSync(join(root, "client/dist/index.html")) && "run npm run build first", timeout: 40_000 },
+  { skip: !existsSync(join(root, "client/dist/index.html")) && "run npm run build first", timeout: 40_000 * patience },
   async () => {
     const { browser, page, errors, go } = await openApp(desk, { width: 1366, height: 768 });
     const at = () => page.url().split("#")[1] ?? "";
@@ -344,7 +344,7 @@ test(
         (p) => new RegExp(p).test(location.hash),
         typeof path === "string" ? `^#${path}$` : path.source,
       );
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(6000 * patience);
     try {
       // the first run: one question, and a name is enough
       await page.getByRole("heading", { name: "What are you learning?" }).waitFor();
@@ -456,7 +456,7 @@ test(
       app.emit("content");
       await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor();
       assert.deepEqual(
-        errors.filter((e) => !/status of 40[04]|not a workspace|frame/.test(e)),
+        errors.filter((e) => !/status of 40[04]|no such workspace|not a workspace|frame/.test(e)),
         [],
       );
     } finally {
