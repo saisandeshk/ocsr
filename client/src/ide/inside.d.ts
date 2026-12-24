@@ -8,6 +8,15 @@ declare module "monaco-editor/editor/standalone/browser/standaloneServices.js" {
 declare module "monaco-editor/editor/common/services/languageFeatures.js" {
   export const ILanguageFeaturesService: unknown;
 }
+declare module "monaco-editor/platform/instantiation/common/instantiation.js" {
+  export const IInstantiationService: unknown;
+}
+declare module "monaco-editor/platform/hover/browser/hover.js" {
+  export const WorkbenchHoverDelegate: unknown;
+}
+declare module "monaco-editor/base/browser/ui/hover/hoverDelegateFactory.js" {
+  export function setHoverDelegateFactory(make: (place: string, instantHover: boolean) => unknown): void;
+}
 declare module "monaco-editor/base/common/cancellation.js" {
   export const CancellationToken: { None: any };
 }

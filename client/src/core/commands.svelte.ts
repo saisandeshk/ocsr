@@ -20,8 +20,12 @@ export function command(...list: Command[]) {
   return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]);
 }
 export const can = (id: string) => !!commands[id] && (commands[id].when?.() ?? true);
+let count = 0;
+/** How many commands were given so far: whoever finishes late can tell whether the owner has gone on to something else. */
+export const given = () => count;
 export async function run(id: string, ...args: any[]) {
   if (!can(id)) return;
+  count++;
   try {
     return await commands[id].run(...args);
   } catch (e) {

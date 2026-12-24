@@ -7,6 +7,7 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Entry, Problem } from "../../../shared/types";
 import { langOf } from "../../../shared/syntax";
 import { api } from "../core/api";
+import { given } from "../core/commands.svelte";
 import { desk } from "../core/desk.svelte";
 import { emit, on } from "../core/events.svelte";
 import { panels } from "../core/registry";
@@ -40,6 +41,8 @@ export type Shows = {
 };
 type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
 
+/** What has the focus, and how many commands were given by now. */
+const hands = () => ({ at: document.activeElement, given: given() });
 export class Tab {
   path = $state("");
   preview = $state(false);
@@ -366,6 +369,7 @@ class Ide {
     } = {},
   ) {
     const g = o.group ?? this.seat(path, o.beside);
+    const from = hands();
     const turn = ++this.turns;
     let t = g.tabs.find((x) => x.path === path);
     const was = g.active;
@@ -403,10 +407,7 @@ class Ide {
       const here = !!t.doc && g.editor?.getModel() === t.doc.model;
       this.put(g, !!o.line);
       if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor, here));
-      if (o.focus !== false)
-        this.when(g, () =>
-          requestAnimationFrame(() => g.active === path && this.group === g && !t!.shows && g.editor?.focus()),
-        );
+      if (o.focus !== false) this.enter(g, from, () => g.active === path && this.group === g && !t!.shows);
       this.keep();
     } catch (e) {
       if (fresh) {
@@ -453,7 +454,7 @@ class Ide {
     g.tabs.find((t) => t.path === id)!.doc = d;
     this.put(g, !!o.line);
     if (o.line) this.when(g, () => this.reveal(o.line!, 1, undefined, undefined, g.editor, false));
-    if (o.focus) this.when(g, () => requestAnimationFrame(() => g.editor?.focus()));
+    if (o.focus) this.enter(g);
   }
   /** A tab filled by a component of yours. Opening the same `id` again gives it new props. */
   openView(id: string, o: { title: string; beside?: boolean; focus?: boolean } & Shows) {
@@ -519,6 +520,17 @@ class Ide {
     g.after = null;
     f?.();
     if (g === this.group && !passing) this.moved(g);
+  }
+  /** Puts the cursor in a text once it is there, unless a box opened meanwhile: what is typed now belongs to that box. */
+  private enter(g: Group, from = hands(), still = () => true) {
+    // After the next frame, because a pane that stays alone is drawn anew.
+    requestAnimationFrame(() =>
+      this.when(g, () => {
+        const now = hands();
+        const moved = now.at !== from.at || now.given !== from.given;
+        if (still() && !(moved && now.at?.matches("input, textarea:not(.inputarea)"))) g.editor?.focus();
+      }),
+    );
   }
   // Runs now, or when the group has an editor.
   private when(g: Group, f: () => void) {
@@ -600,7 +612,7 @@ class Ide {
       this.groups.splice(i, 1);
       this.at = 0;
       // The pane that stays is drawn anew when it was the second one.
-      if (typing) requestAnimationFrame(() => this.when(this.group, () => this.editor?.focus()));
+      if (typing) this.enter(this.group);
     }
   }
   /** The hands are in a text or its tabs, not in the files, a panel or a dialog. */
@@ -708,7 +720,10 @@ class Ide {
     this.front(to, path);
     this.put(to);
     this.focus(to);
-    this.when(to, () => requestAnimationFrame(() => to.editor?.focus()));
+    const there = to.tabs.find((x) => x.path === path)!;
+    // Its text may still be on the way, or was never asked for since the page came up.
+    if (!there.doc && !there.shows) void this.open(path, { group: to });
+    else this.enter(to);
     this.keep();
   }
 
