@@ -1,0 +1,47 @@
+// A workspace is a folder: your files, and .ocsr/workspace.json with what was open. Nothing about it is hidden or special.
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Source, Workspace, WorkspaceCard } from "../../shared/types.ts";
+import type { App } from "../app.ts";
+import { home } from "../config.ts";
+import { Fail } from "../http.ts";
+
+const base = join(home, "workspaces"), trash = join(home, "trash");
+const slug = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "workspace";
+
+export class Workspaces {
+  dir(id: string) { if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Fail(400, "That is not a workspace."); const d = join(base, id); if (!existsSync(d)) throw new Fail(404, "That workspace no longer exists."); return d; }
+  private file(id: string) { return join(base, id, ".ocsr", "workspace.json"); }
+  get(id: string): Workspace {
+    const d = this.dir(id), f = this.file(id), info = statSync(d), blank: Workspace = { id, name: id.replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase()), created: info.birthtimeMs, opened: info.mtimeMs, sources: [], active: null, view: "both", ide: { tabs: [], active: null }, sizes: {} };
+    // A folder someone made by hand, or one whose file was damaged, still opens.
+    try { return existsSync(f) ? { ...blank, ...JSON.parse(readFileSync(f, "utf8")), id } : blank; } catch { return blank; }
+  }
+  save(w: Workspace) { const f = this.file(w.id); mkdirSync(join(base, w.id, ".ocsr"), { recursive: true }); writeFileSync(f + ".new", JSON.stringify(w, null, 1)); renameSync(f + ".new", f); return w; }
+  list(): WorkspaceCard[] {
+    return readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => {
+      const w = this.get(e.name), files = readdirSync(join(base, w.id), { withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith(".")).map((f) => f.name).slice(0, 8);
+      return { id: w.id, name: w.name, created: w.created, opened: w.opened, topic: w.topic, path: w.path, sources: w.sources.map(({ id, kind, title, url }) => ({ id, kind, title, url })), files };
+    }).sort((a, b) => b.opened - a.opened);
+  }
+  create(o: { name: string; topic?: string; path?: string; sources?: Source[] }) {
+    const name = String(o.name || "").trim().slice(0, 120) || "Untitled", stem = slug(name); let id = stem;
+    for (let n = 2; existsSync(join(base, id)); n++) id = `${stem}-${n}`;
+    mkdirSync(join(base, id), { recursive: true });
+    const now = Date.now(), sources = o.sources || [];
+    return this.save({ id, name, created: now, opened: now, topic: o.topic, path: o.path, sources, active: sources[0]?.id ?? null, view: "both", ide: { tabs: [], active: null }, sizes: {} });
+  }
+}
+
+export default function (app: App) {
+  const all = new Workspaces(); app.offer("workspaces", all);
+  app.route("GET", "/api/workspaces", () => all.list());
+  app.route("POST", "/api/workspaces", async (c) => { const w = all.create(await c.json()); app.emit("workspaces"); return w; });
+  app.route("GET", "/api/workspaces/:id", (c) => { const w = all.get(c.params.id); w.opened = Date.now(); return { ...all.save(w), dir: all.dir(w.id) }; });
+  // Two windows on one workspace: the last change to a field wins, and the other window hears about it.
+  app.route("PATCH", "/api/workspaces/:id", async (c) => { const { id: _, created: __, dir: ___, ...change } = await c.json(), w = all.save({ ...all.get(c.params.id), ...change }); if (change.name) app.emit("workspaces"); return { ok: true, name: w.name }; });
+  // Deleting moves the folder to ~/ocsr/trash, where it stays until you empty it.
+  app.route("DELETE", "/api/workspaces/:id", (c) => { const d = all.dir(c.params.id); mkdirSync(trash, { recursive: true }); const kept = `${c.params.id}--${Date.now()}`; renameSync(d, join(trash, kept)); app.emit("workspaces"); return { trash: kept }; });
+  app.route("POST", "/api/trash/:name/restore", (c) => { const m = /^([a-z0-9-]+)--\d+$/.exec(c.params.name), from = join(trash, c.params.name); if (!m || !existsSync(from)) throw new Fail(404, "It is no longer in the trash."); let id = m[1]; for (let n = 2; existsSync(join(base, id)); n++) id = `${m[1]}-${n}`; renameSync(from, join(base, id)); app.emit("workspaces"); return { id }; });
+  app.route("DELETE", "/api/trash", () => { rmSync(trash, { recursive: true, force: true }); return { ok: true }; });
+}

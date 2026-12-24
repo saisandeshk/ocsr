@@ -1,0 +1,56 @@
+{
+  "name": "ocsr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A learning desk: any lesson, video, book or page beside a real IDE.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node server/main.ts --dev",
+    "start": "node server/main.ts",
+    "build": "vite build --config client/vite.config.ts && node client/compress.ts",
+    "check": "svelte-check --tsconfig client/tsconfig.json --threshold error && tsc -p server/tsconfig.json",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@lydell/node-pty": "^1.2.0-beta.19",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.2.1",
+    "shiki": "^4.8.2",
+    "ts-fsrs": "^6.0.1",
+    "ws": "^8.23.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lucide/svelte": "^1.96.0",
+    "@shikijs/monaco": "^4.8.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-unicode11": "^0.9.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/addon-webgl": "^0.19.0",
+    "@xterm/xterm": "^6.0.0",
+    "darkreader": "^4.9.135",
+    "diff": "^10.0.1",
+    "dompurify": "^3.5.2",
+    "marked": "^18.4.4",
+    "monaco-editor": "^0.58.0",
+    "monaco-vim": "^0.4.4",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
+  }
+}

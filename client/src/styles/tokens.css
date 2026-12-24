@@ -1,0 +1,60 @@
+/* The visual system. One neutral scale, one line color at a time, two typefaces.
+
+   The line: every roadmap path has a color. Wherever you are, that color marks where you are and what is
+   happening: the station in the rail, the open tab, Run, the line being executed, the moment on a timeline.
+   Nothing else is colored, except syntax and the four states (ok, warn, bad, info). */
+
+:root {
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* type: 11 labels · 12 controls · 13 interface · 14 emphasis · 15.5 reading · 20 · 28 */
+  --t-label: 500 11px/1.4 var(--mono);
+  --t-control: 500 12px/1 var(--mono);
+  --t-ui: 400 13px/1.45 var(--sans);
+  --t-strong: 550 13px/1.45 var(--sans);
+  --t-read: 400 15.5px/1.68 var(--sans);
+  --t-code: 400 13px/1.6 var(--mono);
+
+  --r-1: 4px; --r-2: 6px; --r-3: 8px; --r-4: 12px;
+  --h-bar: 44px; --h-tabs: 36px; --h-tool: 34px; --h-status: 24px;
+  --fast: 120ms; --move: 220ms; --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #09090b; --surface: #0d0d0f; --raised: #141417; --hover: #1a1a1e; --press: #222227;
+  --line: #1d1d21; --line-2: #2b2b31; --line-3: #3c3c45;
+  --ink: #f4f4f5; --ink-2: #c8c8d0; --ink-3: #9292a0; --ink-4: #62626e;
+  --solid: #fafafa; --on-solid: #09090b; --on-path: #09090b;
+  --ok: #34d399; --warn: #fbbf24; --bad: #f87171; --info: #60a5fa;
+  --shadow: 0 0 0 1px rgb(255 255 255 / .05), 0 18px 50px -12px rgb(0 0 0 / .85), 0 4px 14px rgb(0 0 0 / .5);
+  --dot: rgb(255 255 255 / .06); --veil: rgb(4 4 6 / .6);
+  /* syntax: the same in lessons, in the editor and in every other piece of code */
+  --s-text: #dcdce2; --s-comment: #6f6f7c; --s-keyword: #ff7ab0; --s-type: #62d3ef; --s-string: #a6dd7a; --s-number: #ffb56b;
+  --s-function: #b8a6ff; --s-variable: #dcdce2; --s-constant: #ff9f80; --s-meta: #ee86e0; --s-punct: #9292a0;
+  --p-core: #6aa5ff; --p-ml-foundations: #ab8dff; --p-llm: #f475aa; --p-rl: #ff9d5e; --p-vision: #42cdec; --p-generative: #e67cd9; --p-safety: #f2cb52;
+  --p-mlsys: #3ad69d; --p-distributed: #918eff; --p-databases: #43d8c8; --p-os-perf: #a9dc50; --p-architecture: #f2985c; --p-plc: #ff7d8d; --p-security: #ff7373; --p-theory: #a3b3c9;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafafa; --surface: #ffffff; --raised: #f4f4f5; --hover: #ededf0; --press: #e4e4e8;
+  --line: #e6e6ea; --line-2: #d6d6dc; --line-3: #b9b9c3;
+  --ink: #09090b; --ink-2: #33333a; --ink-3: #5c5c68; --ink-4: #8b8b98;
+  --solid: #18181b; --on-solid: #fafafa; --on-path: #ffffff;
+  --ok: #059669; --warn: #b45309; --bad: #dc2626; --info: #2563eb;
+  --shadow: 0 0 0 1px rgb(9 9 11 / .06), 0 18px 50px -16px rgb(9 9 11 / .28), 0 3px 10px rgb(9 9 11 / .08);
+  --dot: rgb(9 9 11 / .09); --veil: rgb(24 24 27 / .28);
+  --s-text: #27272a; --s-comment: #85858f; --s-keyword: #c0265e; --s-type: #0b7a91; --s-string: #2f7d32; --s-number: #b4530a;
+  --s-function: #6b3fd4; --s-variable: #27272a; --s-constant: #9a3c12; --s-meta: #a2229c; --s-punct: #6b6b76;
+  --p-core: #1f63e0; --p-ml-foundations: #7a3ae6; --p-llm: #c2185b; --p-rl: #d9530b; --p-vision: #0a83a3; --p-generative: #ad2a9c; --p-safety: #9a6c00;
+  --p-mlsys: #05875f; --p-distributed: #4f46e5; --p-databases: #0b8278; --p-os-perf: #557f0b; --p-architecture: #a6531a; --p-plc: #cc3348; --p-security: #c01f1f; --p-theory: #4b5b70;
+}
+
+/* --path is the color of the line you are on. Set data-path on any element to change it below that element. */
+:root, [data-path="core"] { --path: var(--p-core); }
+[data-path="ml-foundations"] { --path: var(--p-ml-foundations); } [data-path="llm"] { --path: var(--p-llm); } [data-path="rl"] { --path: var(--p-rl); } [data-path="vision"] { --path: var(--p-vision); }
+[data-path="generative"] { --path: var(--p-generative); } [data-path="safety"] { --path: var(--p-safety); } [data-path="mlsys"] { --path: var(--p-mlsys); } [data-path="distributed"] { --path: var(--p-distributed); }
+[data-path="databases"] { --path: var(--p-databases); } [data-path="os-perf"] { --path: var(--p-os-perf); } [data-path="architecture"] { --path: var(--p-architecture); } [data-path="plc"] { --path: var(--p-plc); }
+[data-path="security"] { --path: var(--p-security); } [data-path="theory"] { --path: var(--p-theory); } [data-path="none"] { --path: var(--ink-2); }
+:root, [data-path] { --path-soft: color-mix(in srgb, var(--path) 12%, transparent); --path-mid: color-mix(in srgb, var(--path) 34%, transparent); --path-strong: color-mix(in srgb, var(--path) 82%, var(--ink)); }

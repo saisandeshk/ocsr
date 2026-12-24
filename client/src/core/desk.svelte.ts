@@ -1,0 +1,63 @@
+// The open workspace: what is on the reading side, how the panes are set, and keeping all of it saved.
+import type { Source, View, Workspace } from "../../../shared/types";
+import { api } from "./api";
+import { emit } from "./events.svelte";
+import { sourceViews } from "./registry";
+import { go } from "./router.svelte";
+import { fail, toast } from "./toast.svelte";
+
+class Desk {
+  ws = $state<Workspace | null>(null);
+  loading = $state("");
+  sources = $derived(this.ws?.sources ?? []);
+  source = $derived(this.sources.find((s) => s.id === this.ws?.active) ?? null);
+  private queue: Partial<Workspace> = {}; private timer = 0;
+
+  async open(id: string) {
+    if (this.ws?.id === id) return; await this.flush(); this.loading = id; this.ws = null;
+    try { const w = await api.get<Workspace>("/workspaces/" + id); if (this.loading !== id) return; this.ws = w; this.color(); emit("desk", { id }); } catch (e) { fail(e); go("/", { replace: true }); } finally { if (this.loading === id) this.loading = ""; }
+  }
+  async close() { await this.flush(); this.ws = null; }
+  color() { document.documentElement.dataset.path = this.ws?.path || "core"; }
+
+  /** Change fields of the workspace. They are written a moment later, together. */
+  set(change: Partial<Workspace>) { if (!this.ws) return; Object.assign(this.ws, change); Object.assign(this.queue, change); clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), 400); }
+  async flush() { clearTimeout(this.timer); const q = $state.snapshot(this.queue) as Partial<Workspace>, id = this.ws?.id; this.queue = {}; if (id && Object.keys(q).length) await api.patch("/workspaces/" + id, q).catch(fail); }
+  size(name: string, fallback: number) { return this.ws?.sizes[name] ?? fallback; }
+  resize(name: string, at: number) { if (this.ws) this.set({ sizes: { ...this.ws.sizes, [name]: at } }); }
+
+  /** Open something on the reading side. If it is already open, its tab comes forward. */
+  add(s: Omit<Source, "id"> & { id?: string }, o: { after?: string; quiet?: boolean } = {}) {
+    if (!this.ws) return; const same = this.sources.find((x) => x.kind === s.kind && (s.ref ? x.ref === s.ref : x.url === s.url));
+    if (same) { if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } }); if (!o.quiet) this.show(same.id); return same; }
+    const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) }, list = [...this.sources], i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active)); list.splice(i < 0 ? list.length : i + 1, 0, n);
+    this.set({ sources: list, ...(o.quiet ? {} : { active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }) }); return n;
+  }
+  show(id: string) { if (this.ws) this.set({ active: id, view: this.ws.view === "code" ? "both" : this.ws.view }); }
+  patch(id: string, change: Partial<Source>) { this.set({ sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)) }); }
+  /** Remember a place inside a source (page, scroll, seconds) without disturbing anything else. */
+  mark(id: string, at: Record<string, any>) { const s = this.sources.find((x) => x.id === id); if (s) this.patch(id, { at: { ...s.at, ...at } }); }
+  shut(id: string) {
+    const i = this.sources.findIndex((s) => s.id === id), gone = this.sources[i]; if (!gone) return; const list = this.sources.filter((s) => s.id !== id);
+    this.set({ sources: list, active: this.ws!.active === id ? (list[Math.min(i, list.length - 1)]?.id ?? null) : this.ws!.active });
+    toast(`Closed ${gone.title}`, { action: { label: "Reopen", run: () => { const back = [...this.sources]; back.splice(i, 0, gone); this.set({ sources: back, active: gone.id }); } } });
+  }
+  move(id: string, to: number) { const list = this.sources.filter((s) => s.id !== id), s = this.sources.find((x) => x.id === id); if (s) { list.splice(to, 0, s); this.set({ sources: list }); } }
+  setView(view: View) { this.set({ view }); }
+}
+export const desk = new Desk();
+
+/** Works out what a pasted address is. */
+export async function identify(text: string): Promise<Omit<Source, "id"> | null> {
+  const t = text.trim(); let url: URL;
+  try { url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : "https://" + t); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || !/\.|^localhost$/.test(url.hostname) || /\s/.test(t)) return null;
+  for (const v of [...sourceViews.values()].filter((v) => v.claim).sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0))) { const s = await v.claim!(url); if (s) return { title: url.hostname.replace(/^www\./, ""), url: url.href, ...s, kind: v.kind }; }
+  return { kind: "site", title: url.hostname.replace(/^www\./, ""), url: url.href };
+}
+/** Opens an address in the current workspace, or starts a workspace around it. */
+export async function openLink(text: string, name?: string) {
+  const s = await identify(text); if (!s) return false;
+  if (desk.ws) { desk.add(s); return true; }
+  const w = await api.post<Workspace>("/workspaces", { name: name || s.title, sources: [{ ...s, id: crypto.randomUUID().slice(0, 8) }] }); go("/w/" + w.id); return true;
+}

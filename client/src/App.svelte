@@ -1,0 +1,21 @@
+<script lang="ts">
+  import { api } from "./core/api";
+  import { command, keyboard } from "./core/commands.svelte";
+  import { desk } from "./core/desk.svelte";
+  import { screens } from "./core/registry";
+  import { go, route } from "./core/router.svelte";
+  import DeskScreen from "./shell/DeskScreen.svelte";
+  import Palette from "./shell/Palette.svelte";
+  import Settings from "./shell/Settings.svelte";
+  import TopBar from "./shell/TopBar.svelte";
+  import Lazy from "./ui/Lazy.svelte";
+  import Toasts from "./ui/Toasts.svelte";
+  const screen = $derived(screens.get(route.view) || screens.get("home")!);
+  $effect(() => { document.title = route.view === "w" ? (desk.ws?.name || "ocsr") : `${screen.title()} · ocsr`; });
+  $effect(() => { if (route.view !== "w") document.documentElement.dataset.path = route.view === "map" && route.id ? route.id : "core"; });
+  command({ id: "go.home", title: "Go to the desk", group: "Go", keys: "Alt+H", run: () => go("/") }, { id: "go.map", title: "Open the map", group: "Go", keys: "Alt+M", run: () => go("/map") }, { id: "desk.new", title: "New workspace", group: "Workspace", keys: "Alt+N", run: async () => go("/w/" + (await api.post("/workspaces", { name: "Untitled" })).id) });
+</script>
+<svelte:window onkeydowncapture={keyboard} onbeforeunload={() => void desk.flush()} />
+<div class="app"><TopBar /><div class="screen">{#if route.view === "w"}<DeskScreen />{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}</div></div>
+<Palette /><Settings /><Toasts />
+<style> .app { display: grid; grid-template-rows: var(--h-bar) minmax(0, 1fr); height: 100%; } .screen { min-height: 0; view-transition-name: screen; }</style>

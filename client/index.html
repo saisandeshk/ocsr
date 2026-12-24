@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>ocsr</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>try { const p = JSON.parse(localStorage.getItem("ocsr:look") || "{}"); if (p.theme) document.documentElement.dataset.theme = p.theme === "system" ? (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") : p.theme; if (p.path) document.documentElement.dataset.path = p.path; } catch {}</script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
