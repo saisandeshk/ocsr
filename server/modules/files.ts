@@ -1,12 +1,13 @@
 // The files of a workspace: read, write, move, watch. Every change leaves the version before it in the history.
 import { isUtf8 } from "node:buffer";
 import { randomBytes } from "node:crypto";
-import { accessSync, closeSync, constants, cpSync, existsSync, fdatasyncSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync, writeSync, type FSWatcher } from "node:fs";
+import { accessSync, closeSync, constants, cpSync, existsSync, fdatasyncSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
 import { langOf } from "../../shared/syntax.ts";
 import type { App } from "../app.ts";
 import { Fail, inside, sendFile } from "../http.ts";
+import { watchTree } from "../watch.ts";
 import type { History } from "./history.ts";
 import type { Workspaces } from "./workspaces.ts";
 
@@ -68,7 +69,7 @@ export class Files {
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces"), history = app.use<History>("history"), files = new Files(spaces, history), at = (id: string, path: string) => inside(spaces.dir(id), path); app.offer("files", files);
-  type Watched = { w: FSWatcher; idle: NodeJS.Timeout; known: Set<string>; past: Map<string, NodeJS.Timeout> };
+  type Watched = { w: { close(): void }; idle: NodeJS.Timeout; known: Set<string>; past: Map<string, NodeJS.Timeout> };
   const watchers = new Map<string, Watched>(), paths = (list: Entry[], into = new Set<string>()) => { for (const e of list) { into.add(e.path); if (e.children) paths(e.children, into); } return into; };
 
   // Watch a workspace while someone looks at it. The client asks again whenever it reads the tree.
@@ -84,13 +85,14 @@ export default function (app: App) {
       // What another program wrote (vim in the terminal, git) belongs in the history too, though not every moment of it.
       for (const [p, t] of Object.entries(seen)) if (t && langOf(p) !== "text" && !past.has(p)) past.set(p, setTimeout(() => { past.delete(p); try { if ((statSync(join(dir, p), { throwIfNoEntry: false })?.size ?? Infinity) < 512 << 10) history.keep(id, p); } catch {} }, 2000).unref());
     };
+    // Of a repository's own folder, only what says that a commit, a branch or the index has changed.
+    const git_ = (path: string) => /(^|\/)\.git(\/|$)/.test(path), telling = /(^|\/)\.git\/(index|HEAD|logs\/HEAD)$/, worth = /(^|\/)\.git(\/(index|HEAD|logs(\/HEAD)?))?$/;
     try {
-      const w = watch(dir, { recursive: true }, (_, name) => {
-        const path = String(name || ""), parts = path.split("/"); if (!path) return;
-        if (parts.includes(".git")) { if (/\.git\/(index|HEAD|logs\/HEAD)$/.test(path)) git ??= setTimeout(() => { git = undefined; app.emit("git", { workspace: id }); }, 200); return; }
-        if (parts.some((p) => skip.has(p))) return; changed.add(path); timer ??= setTimeout(tell, 60);
-      });
-      w.on("error", stop); watchers.set(id, { w, idle: idle(), known: paths(now), past });
+      const w = watchTree(dir, (path) => {
+        if (git_(path)) { if (telling.test(path)) git ??= setTimeout(() => { git = undefined; app.emit("git", { workspace: id }); }, 200); return; }
+        changed.add(path); timer ??= setTimeout(tell, 60);
+      }, { skip: (path) => (git_(path) ? !worth.test(path) : skip.has(path.slice(path.lastIndexOf("/") + 1))), gone: stop });
+      watchers.set(id, { w, idle: idle(), known: paths(now), past });
     } catch (e) { app.log("Cannot watch", dir, e); }
   }
   app.onClose(() => watchers.forEach((o) => { o.w.close(); o.past.forEach(clearTimeout); }));

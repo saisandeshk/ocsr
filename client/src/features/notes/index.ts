@@ -1,7 +1,8 @@
 import { NotebookPen } from "@lucide/svelte";
+import type { EditorState } from "@codemirror/state";
 import type { NoteGroup } from "../../../../shared/notes";
 import { api } from "../../core/api";
-import { command } from "../../core/commands.svelte";
+import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { registerFinder, registerScreen, registerSlot, registerSource } from "../../core/registry";
@@ -34,8 +35,15 @@ command(
   // Without a selection the same keys search, as they do everywhere.
   { id: "notes.link", title: "Make the selection a link", group: "In the notes", keys: "Mod+K", here: true, when: () => notes.focused && notes.picked, run: act("link") },
   { id: "notes.check", title: "Check an item, or make one to check", group: "In the notes", keys: "Alt+X", here: true, when: here, run: act("check") },
+  { id: "notes.card", title: "Make a review card of the selection", group: "In the notes", keys: "Alt+C", here: true, when: () => notes.focused && notes.picked, run: () => run("review.make", asCard(loaded!.view.state)) },
   { id: "notes.follow", title: "Go to where the link at the cursor leads", group: "In the notes", keys: "Alt+Enter", here: true, when: here, run: () => loaded?.follow() },
 );
+
+/** The first selected line asks when it is a heading or a question; otherwise all of it is the answer. */
+function asCard(s: EditorState) {
+  const { from, to } = s.selection.main, text = s.sliceDoc(from, to).trim(), [, sign, first, rest] = /^(#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)?(.+)\n+([\s\S]+)$/.exec(text) ?? [];
+  return rest && (sign?.startsWith("#") || /\?\s*$/.test(first)) ? { front: first.trim(), back: rest.replace(/^ {1,4}/gm, "").trim() } : { front: "", back: text };
+}
 
 on("capture", (c) => void engine().then((e) => e.capture(c)).catch(fail));
 // The editor and the notes come while nothing else is going on; at once when the drawer was left open.
