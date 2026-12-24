@@ -14,7 +14,7 @@
   });
   // As large as it fits, down to where it is still easy to read; then it scrolls. Within a recording it only ever gets
   // smaller: a picture that breathes is hard to follow.
-  const scale = $derived.by(() => { if (zoom) return zoom; if (!l) return 1; const fit = Math.max(0.68, Math.min(1.15, (width - 2 * PAD) / l.w, (height - 2 * PAD) / l.h)); return (size = Math.min(size, fit)); });
+  const scale = $derived.by(() => { if (zoom) return zoom; if (!l) return 1; const fit = Math.max(0.8, Math.min(1.15, (width - 2 * PAD) / l.w, (height - 2 * PAD) / l.h)); return (size = Math.min(size, fit)); });
 
   type Placed = Tag & { x: number; y: number; anchor: "start" | "middle" | "end"; mark: "" | "down" | "up" };
   const tags = $derived.by(() => {

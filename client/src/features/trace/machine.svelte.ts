@@ -172,7 +172,7 @@ class Machine {
     ide.mark("moment", s.path, [{ line: s.line, whole: true, class: bad ? "stopped bad" : "stopped", glyph: "here", ruler: bad ? "--bad" : "--path" }]);
     const m = ide.model(s.path); if (!m) return;
     let from = s.line; for (let k = call.start; k <= s.step && k < call.start + 400; k++) if (t.call(k) === call) from = Math.min(from, t.line(k));
-    const values = new Map([...s.globals, ...top.vars].filter((v) => v.set || v.items).map((v) => [v.name, said(v, s).text])), fresh = new Set(top.vars.filter((v) => touched(v, this.changed)).map((v) => v.name));
+    const values = new Map([...s.globals, ...top.vars].filter((v) => v.set || v.items).map((v) => { const t = said(v, s); return [v.name, (t.tone === "to" ? "→ " : "") + t.text]; })), fresh = new Set(top.vars.filter((v) => touched(v, this.changed)).map((v) => v.name));
     ide.mark("moment-values", s.path, atEnds(m, Math.min(from, s.line), s.line, values, (name) => (fresh.has(name) ? "debug-value fresh" : "debug-value")));
   }
   private async follow() {

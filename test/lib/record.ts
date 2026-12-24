@@ -1,17 +1,20 @@
 // Records a program from its source text, without a server or a browser, and gives back its timeline.
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
 import type { State, Timeline, Value } from "../../shared/trace/timeline.ts";
 // The server reads where its cache is when it is loaded, so that has to be settled first.
 process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"); process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
-const { buildNative, packets, recordNative } = await import("../../server/modules/trace/native.ts");
+const { packets, recordNative } = await import("../../server/modules/trace/native.ts"), { build } = await import("../../server/modules/debug/build.ts");
+
+/** The programs built here belong to nobody's workspace, and go when the tests end. */
+const mine = "tests-" + process.pid; process.on("exit", () => rmSync(join(process.env.OCSR_CACHE!, "debug", mine), { recursive: true, force: true }));
 
 export type Recording = { t: NativeTimeline; dir: string; exe: string; ms: number; bytes: number; problem: string };
 export async function record(files: Record<string, string>, o: { main?: string; stdin?: string; args?: string[]; limit?: number; options?: Record<string, any>; more?: number; dir?: string; env?: Record<string, string> } = {}): Promise<Recording> {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "ocsr-trace-")); for (const [name, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); }
-  const exe = await buildNative(dir, o.main ?? Object.keys(files)[0], o.options), from = performance.now(), r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env: o.env }), t = new NativeTimeline(r.program, files), state = { rest: Buffer.alloc(0) }; let bytes = 0, more = o.more ?? 0;
+  const { program: exe } = await build(mine, dir, { path: o.main ?? Object.keys(files)[0], options: o.options }, { python: async () => "python3", zig: async () => "zig" }), from = performance.now(), r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env: o.env }), t = new NativeTimeline(r.program, files), state = { rest: Buffer.alloc(0) }; let bytes = 0, more = o.more ?? 0;
   await new Promise<void>((done, fail) => { r.process.stdout!.on("data", (d: Buffer) => { bytes += d.length; try { for (const p of packets(state, d)) t.add(p); } catch (e) { fail(e as Error); r.stop(); } if (t.paused) { if (more-- > 0) { t.paused = false; r.more(); } else r.stop(); } }); r.process.on("close", () => done()); });
   return { t, dir, exe, ms: performance.now() - from, bytes, problem: r.problem() };
 }

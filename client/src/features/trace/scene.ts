@@ -5,7 +5,7 @@
 // below it, an array is a row of cells with its index variables under them, a hash table is a column with its chains to
 // the right, a matrix is a grid, everything else is a small table of its fields.
 import type { Obj, State, Timeline, Value } from "../../../../shared/trace/timeline";
-import { said } from "./say";
+import { said } from "./say.ts";
 
 export type Tone = "none" | "bad" | "faint";
 export type Cell = {
@@ -55,6 +55,7 @@ export function uses(t: Timeline): (path: string, line: number) => Uses {
   }
   return (path, line) => blocks.get(path)?.findLast((b) => b.from <= line)?.uses ?? new Map();
 }
+const BOUND = /^(lo|hi|low|high|left|right|start|end|begin|first|last|l|r)$/;
 function read(text: string): Uses {
   const out: Uses = new Map();
   for (const m of text.matchAll(/([A-Za-z_]\w*)\s*((?:\[[^[\]\n]{1,40}\]\s*){1,2})/g)) {
@@ -62,6 +63,8 @@ function read(text: string): Uses {
     if (!out.has(m[1])) out.set(m[1], [new Set(), new Set()]);
     places.forEach((p, i) => p && out.get(m[1])![i]?.add(p));
   }
+  // `i = lo` and `j < hi` make lo and hi places in the same array, also when it is never written a[lo].
+  for (const places of out.values()) for (const set of places) for (const i of [...set]) for (const m of text.matchAll(new RegExp(`\\b${i}\\s*(=|<=?|>=?|!=)\\s*([A-Za-z_]\\w*)\\s*[;,)&|]`, "g"))) if (m[1] === "=" ? !out.has(m[2]) : BOUND.test(m[2])) set.add(m[2]);
   return out;
 }
 

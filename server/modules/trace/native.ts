@@ -1,8 +1,8 @@
-// C, C++ and Rust: build with debug information, read it, and run the program under the recorder.
+// C, C++, Rust and Zig: read the debug information of a program and run it under the recorder.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe } from "../../../shared/trace/dwarf.ts";
 import type { Program } from "../../../shared/trace/program.ts";
 import { cache, root } from "../../config.ts";
@@ -23,41 +23,6 @@ export const recorderTools = () => (tools ??= (async () => {
   }
   return { recorder, shim };
 })().catch((e) => { tools = undefined; throw e; }));
-
-const kinds: Record<string, "c" | "cpp" | "rust" | "zig"> = { ".c": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".C": "cpp", ".rs": "rust", ".zig": "zig" };
-export const isNative = (path: string) => extname(path) in kinds;
-/** Options that make sense while recording: no optimization, no sanitizers, and debug information always. */
-const keep = (flags: string) => (flags.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []).map((f) => f.replace(/["']/g, "")).filter((f) => !/^-(O|g|f(sanitize|lto|omit-frame|profile)|s$|flto)/.test(f));
-const main = /^[^\S\n]*(?:(?:extern|static|int|void|auto|signed)\s+)*main\s*\(/m;
-
-/** The other files of the folder that belong with this one: everything that has no `main` of its own. */
-function companions(dir: string, path: string, kind: "c" | "cpp") {
-  const folder = join(dir, dirname(path)), own = basename(path); if (!main.test(readFileSync(join(dir, path), "utf8"))) return [];
-  const others = readdirSync(folder).filter((f) => f !== own && (kinds[extname(f)] === kind || (kind === "cpp" && kinds[extname(f)] === "c"))); if (!others.length) return [];
-  // Only the ones this program can reach, through the headers it includes.
-  const names = new Set<string>(), look = (f: string) => { let s; try { s = readFileSync(f, "utf8"); } catch { return; } for (const m of s.matchAll(/^\s*#\s*include\s*"([^"]+)"/gm)) { const h = join(dirname(f), m[1]); if (!names.has(h)) { names.add(h); look(h); } } }; look(join(dir, path));
-  const stems = new Set([...names].map((h) => basename(h, extname(h)))), wanted = others.filter((f) => stems.has(basename(f, extname(f))) || [...names].some((h) => basename(h) === f)); for (const f of wanted) look(join(folder, f));
-  const all = new Set([...names].map((h) => basename(h, extname(h)))); return others.filter((f) => all.has(basename(f, extname(f))) && ![...names].some((h) => basename(h) === f) && !main.test(readFileSync(join(folder, f), "utf8")));
-}
-
-/** Builds the program for recording, unless exactly this one was built before. */
-export async function buildNative(dir: string, path: string, options: Record<string, any> = {}, signal?: AbortSignal): Promise<string> {
-  const kind = kinds[extname(path)], source = join(dir, path), flags = keep(String(options.flags || "")); let command: string, args: string[], inputs = [source];
-  if (kind === "rust") { command = "rustc"; args = ["--edition", String(options.std || "2024").replace(/\D/g, "") || "2024", "-g", "-C", "opt-level=0", "-C", "force-frame-pointers=yes", source]; }
-  else if (kind === "zig") { command = "zig"; args = ["build-exe", "-ODebug", "-lc", source]; }
-  else {
-    const more = companions(dir, path, kind); inputs = [source, ...more.map((f) => join(dir, dirname(path), f))]; command = kind === "c" ? "gcc" : "g++";
-    args = [`-std=${options.std || (kind === "c" ? "c17" : "c++23")}`, "-g", "-O0", "-fno-omit-frame-pointer", ...inputs, ...flags, "-lm", "-pthread"];
-  }
-  const near = readdirSync(join(dir, dirname(path))).filter((f) => /\.(h|hh|hpp|hxx|inc|c|cc|cpp|rs|zig)$/.test(f)).map((f) => join(dir, dirname(path), f)), key = hash(command, ...args, ...near.flatMap((f) => [f, readFileSync(f)])), builds = join(cache, "trace", "builds"), exe = join(builds, key, basename(path, extname(path)));
-  if (existsSync(exe)) { utimesSync(join(builds, key), new Date(), new Date()); return exe; }
-  mkdirSync(join(builds, key), { recursive: true }); const fresh = exe + "." + process.pid, r = await run(command, kind === "zig" ? [...args, "-femit-bin=" + fresh] : [...args, "-o", fresh], { cwd: dir, signal });
-  if (r.code) { rmSync(join(builds, key), { recursive: true, force: true }); throw new TraceError(r.log.includes("is not installed") ? r.log : "It does not compile yet.", r.log.replaceAll(dir + "/", "")); }
-  renameSync(fresh, exe);
-  // Keep the latest builds, and any that may still be running.
-  for (const old of readdirSync(builds).map((f) => ({ f, at: statSync(join(builds, f), { throwIfNoEntry: false })?.mtimeMs ?? 0 })).sort((a, b) => b.at - a.at).slice(40)) if (Date.now() - old.at > 3600_000) rmSync(join(builds, old.f), { recursive: true, force: true });
-  return exe;
-}
 
 const described = new Map<string, { program: Program; plan: string }>();
 /** Reads the debug information and starts the recorder. Its output comes through `data`, in whole records. */

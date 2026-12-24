@@ -55,8 +55,8 @@ export class NativeTimeline extends Timeline {
       if (tag & 128) {
         const p = number(), top = tag & 1 ? (this.frameTop.n ? this.frameTop.data[this.frameTop.n - 1] : 0) + signed() : this.frameTop.data[this.frameTop.n - 1], n = this.length, runs = tag & 2 ? number() : 0; let at = top;
         for (let k = 0; k < runs; k++) { at += signed(); const size = number(); this.runAt.push(at); this.runSize.push(size); this.runFrom.push(this.now.n); this.now.room(size); this.now.data.set(d.subarray(i, i + size), this.now.n); this.now.n += size; i += size; this.index(at, size, n); at += size; }
-        for (const [a, size] of wrote) { this.wroteAt.push(a + top); this.wroteSize.push(size); this.index(a + top, size, n); } wrote.length = 0;
-        this.step(p, top);
+        const quiet = !runs && !wrote.length; for (const [a, size] of wrote) { this.wroteAt.push(a + top); this.wroteSize.push(size); this.index(a + top, size, n); } wrote.length = 0;
+        this.step(p, top, quiet);
       } else if (tag === 1) { this.bias = number(); this.tls = number(); const at = number(), count = number(); if (count) { this.heap(5, at, 8 * (count + 1), 0, true); this.blocks[0].args = true; } }
       else if (tag === 2) { const n = number(), at = number(), p = this.program.points, near = atMost(p.at, at, this.program.points.quiet.length > n ? n : p.at.length); this.after(n, at, near); }
       else if (tag === 3) { const e = d[i++] === 2, size = number(); this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true })); i += size; }
@@ -79,7 +79,7 @@ export class NativeTimeline extends Timeline {
     else if (op === 3) { const b = this.blocks.length - 1; let old = -1; for (let i = b - 1; i >= 0 && old < 0; i--) if (this.blocks[i].at === was && this.blocks[i].died === Infinity) old = i; if (old >= 0) { this.blocks[old].died = n; this.blocks[b].was = old; } }
   }
   private leaving() { this.callEnds.push(this.top); }
-  private step(p: number, top: number) {
+  private step(p: number, top: number, quiet: boolean) {
     const points = this.program.points, f = points.fn[p], fn = this.program.functions[f], at = points.at[p], entry = at === fn.low; let slot = this.slots[this.top];
     if (this.last) { this.fresh = true; }
     else if (entry) { while (slot && slot.frame <= top && this.near(slot.frame, top)) { this.leave(); slot = this.slots[this.top]; } this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top }; }
@@ -89,7 +89,7 @@ export class NativeTimeline extends Timeline {
     }
     if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
     this.pointOf.push(p); this.frameTop.push(top); this.runEnd.push(this.runAt.n); this.wroteEnd.push(this.wroteAt.n);
-    const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last || (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
+    const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last ? !quiet || line !== this.lastStop.line || this.top !== this.lastStop.call : (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
     if (stop) this.lastStop = { line, call: this.top }; this.addStep(line, points.file[p], this.top, stop);
   }
   /** Two frames on the same stack. A coroutine or a signal handler may run on another. */

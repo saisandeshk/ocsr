@@ -1,6 +1,6 @@
 // What the last line did, in a few words: "i = 3, a[2] = 7".
 import type { State, Value } from "../../../../shared/trace/timeline";
-import { said } from "./say";
+import { said } from "./say.ts";
 
 export function news(s: State, changed: Set<string>, c: boolean): string {
   const out: string[] = [], seen = new Set<string>(), names = new Map<string, string>();
