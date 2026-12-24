@@ -182,6 +182,11 @@
     if (ready) player!.seek(to);
     else later = to;
   }
+  /** Chosen in a list: the keys go back to the video, so that Space plays it and does not choose again. */
+  function jump(at: number) {
+    seek(at);
+    root.focus({ preventScroll: true });
+  }
   // A note, or a link with a second in it, points at another moment of a video that is already open.
   const place = $derived(source.at);
   $effect(() => {
@@ -313,7 +318,10 @@
     [0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => ({
       label: r === 1 ? "Normal" : r + "×",
       checked: r === rate,
-      run: () => speed(r),
+      run: () => {
+        speed(r);
+        root.focus({ preventScroll: true });
+      },
     }));
   const more = (): Item[] => [
     {
@@ -326,6 +334,9 @@
     ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []),
     { label: "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
+  $effect(() => {
+    if (active && desk.takes(id)) root.focus({ preventScroll: true });
+  });
   // The player takes the keyboard when it is clicked, and with it every shortcut. It gets the click; the keys come back.
   const back = () =>
     setTimeout(() => {
@@ -465,20 +476,12 @@
             </label>{/if}
         </div>
         <div class="part">
-          {#if part === "said"}<Transcript
-              {lines}
-              at={reel.at}
-              {q}
-              onseek={(t) => {
-                seek(t);
-                root.focus({ preventScroll: true });
-              }}
-            />
+          {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={jump} />
           {:else if part === "chapters"}<ol class="stops">
               {#each chapters as c, n (c.at)}<li>
                   <button
                     class={{ on: c === chapter, past: c.at <= reel.at, end: n === chapters.length - 1 }}
-                    onclick={() => seek(c.at)}
+                    onclick={() => jump(c.at)}
                   >
                     <i></i><span>{c.title}</span><span class="num">{clock(c.at)}</span>
                   </button>
@@ -735,6 +738,21 @@
   }
   .queue .on .num:first-child {
     color: var(--path);
+  }
+  /* With the notes open under it, what is said matters more than a title the tab has too. */
+  @container video (height < 560px) and (width < 960px) {
+    .split .name {
+      display: none;
+    }
+  }
+  @container video (height < 440px) and (width < 960px) {
+    .split .stage {
+      min-height: 150px;
+      max-height: 42cqh;
+    }
+    .split .beside {
+      flex-basis: 120px;
+    }
   }
   /* Room for both: the words stand beside the picture. */
   @container video (width >= 960px) {

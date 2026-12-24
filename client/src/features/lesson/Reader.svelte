@@ -30,6 +30,7 @@
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
+  const id = untrack(() => source.id);
   const ref = untrack(() => source.ref!);
   const marks = new Marks(ref);
   const words = new Words();
@@ -449,12 +450,7 @@
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
   $effect(() => {
-    if (
-      active &&
-      view &&
-      !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")
-    )
-      view.focus({ preventScroll: true });
+    if (active && view && desk.takes(id)) view.focus({ preventScroll: true });
   });
 </script>
 

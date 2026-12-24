@@ -240,6 +240,9 @@
   $effect(() => {
     if (helper.ready) site.ask(id, { ask: "mute", on: !active });
   });
+  $effect(() => {
+    if (active && live && desk.takes(id)) site.focus(id);
+  });
   // Something that points at a passage (a note, a citation) sends it here.
   $effect(() => {
     const text = source.at?.passage as string | undefined;

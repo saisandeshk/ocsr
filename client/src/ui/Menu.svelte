@@ -53,7 +53,9 @@
       const a = anchor!.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       place(align === "end" ? a.right - r.width : a.left, a.bottom + 5, a.top - 5);
-      el.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+      (el.querySelector<HTMLElement>("[data-on]") ?? el.querySelector<HTMLElement>("button:not(:disabled)"))?.focus({
+        preventScroll: true,
+      });
     });
   }
   export function openAt(x: number, y: number) {
@@ -93,7 +95,9 @@
   onkeydown={key}
   ontoggle={(e) => {
     open = e.newState === "open";
-    if (!open) anchor?.focus({ preventScroll: true });
+    // Unless what was chosen has put it somewhere already.
+    if (!open && (document.activeElement === document.body || el.contains(document.activeElement)))
+      anchor?.focus({ preventScroll: true });
   }}
 >
   {#each list as i}
@@ -102,6 +106,7 @@
         class={[{ danger: i.danger }]}
         role="menuitem"
         disabled={i.disabled}
+        data-on={i.checked || undefined}
         onclick={() => {
           el.hidePopover();
           i.run();

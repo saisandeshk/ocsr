@@ -80,16 +80,27 @@ class Desk {
     if (this.ws) this.set({ sizes: { ...this.ws.sizes, [name]: at } });
   }
 
+  private asked = $state("");
+  /** Whether a source that has come to the front takes the keyboard: the reader has just opened it, or is not writing anywhere. */
+  takes(id: string) {
+    const asked = this.asked === id;
+    if (asked) this.asked = "";
+    return asked || !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]");
+  }
   /** Open something on the reading side. If it is already open, its tab comes forward. */
   add(s: Omit<Source, "id"> & { id?: string }, o: { after?: string; quiet?: boolean } = {}) {
     if (!this.ws) return;
     const same = this.sources.find((x) => x.kind === s.kind && (s.ref ? x.ref === s.ref : x.url === s.url));
     if (same) {
       if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } });
-      if (!o.quiet) this.show(same.id);
+      if (!o.quiet) {
+        this.asked = same.id;
+        this.show(same.id);
+      }
       return same;
     }
     const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) };
+    if (!o.quiet) this.asked = n.id;
     const list = [...this.sources];
     const i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active));
     list.splice(i < 0 ? list.length : i + 1, 0, n);

@@ -47,14 +47,21 @@ export const pretty = (keys: string) =>
     .split("+")
     .map((k) => signs[k] ?? k)
     .join(mac ? "" : " ");
+// Where the pointer last moved to. A control that slides under a resting pointer is not being asked about.
+let seen = "";
+const spot = (e: PointerEvent) => `${e.clientX},${e.clientY}`;
+addEventListener("pointermove", (e) => (seen = spot(e)), { capture: true, passive: true });
+addEventListener("keydown", () => hide(), true);
 /** Attach with {@attach tip("Text", "Mod+K")}. Nothing is shown when both are empty. */
 export const tip =
   (what: string | [string, string], more = "") =>
   (node: HTMLElement) => {
     const [text, keys] = Array.isArray(what) ? what : [what, more];
     if (!text && !keys) return;
-    const enter = () => {
+    const enter = (e: PointerEvent) => {
       clearTimeout(timer);
+      if (e.type === "pointerenter" && spot(e) === seen)
+        return node.addEventListener("pointermove", enter, { once: true });
       timer = window.setTimeout(() => node.isConnected && show(node, text, keys), Date.now() - warm < 400 ? 60 : 450);
     };
     node.addEventListener("pointerenter", enter);
