@@ -11,18 +11,18 @@ class Desk {
   loading = $state("");
   sources = $derived(this.ws?.sources ?? []);
   source = $derived(this.sources.find((s) => s.id === this.ws?.active) ?? null);
-  private queue: Partial<Workspace> = {}; private timer = 0;
+  private queue: Partial<Workspace> = {}; private timer = 0; private sending: Promise<unknown> = Promise.resolve();
 
   async open(id: string) {
     if (this.ws?.id === id) return; await this.flush(); this.loading = id; this.ws = null;
-    try { const w = await api.get<Workspace>("/workspaces/" + id); if (this.loading !== id) return; this.ws = w; this.color(); emit("desk", { id }); } catch (e) { fail(e); go("/", { replace: true }); } finally { if (this.loading === id) this.loading = ""; }
+    try { const w = await api.get<Workspace>("/workspaces/" + encodeURIComponent(id)); if (this.loading !== id) return; this.ws = w; this.color(); emit("desk", { id }); } catch (e) { fail(e); go("/", { replace: true }); } finally { if (this.loading === id) this.loading = ""; }
   }
   async close() { await this.flush(); this.ws = null; }
   color() { document.documentElement.dataset.path = this.ws?.path || "core"; }
 
   /** Change fields of the workspace. They are written a moment later, together. */
   set(change: Partial<Workspace>) { if (!this.ws) return; Object.assign(this.ws, change); Object.assign(this.queue, change); clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), 400); }
-  async flush() { clearTimeout(this.timer); const q = $state.snapshot(this.queue) as Partial<Workspace>, id = this.ws?.id; this.queue = {}; if (id && Object.keys(q).length) await api.patch("/workspaces/" + id, q).catch(fail); }
+  async flush() { clearTimeout(this.timer); const q = $state.snapshot(this.queue) as Partial<Workspace>, id = this.ws?.id; this.queue = {}; if (id && Object.keys(q).length) this.sending = api.patch("/workspaces/" + id, q).catch(fail); await this.sending; }
   size(name: string, fallback: number) { return this.ws?.sizes[name] ?? fallback; }
   resize(name: string, at: number) { if (this.ws) this.set({ sizes: { ...this.ws.sizes, [name]: at } }); }
 
@@ -32,6 +32,11 @@ class Desk {
     if (same) { if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } }); if (!o.quiet) this.show(same.id); return same; }
     const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) }, list = [...this.sources], i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active)); list.splice(i < 0 ? list.length : i + 1, 0, n);
     this.set({ sources: list, ...(o.quiet ? {} : { active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }) }); return n;
+  }
+  /** The same tab, turned to something else: the next lesson, the next exercise. Turning back finds it where it was left. */
+  turn(id: string, to: Omit<Source, "id">) {
+    const from = this.sources.find((s) => s.id === id); if (!from || !this.ws) return; const left = { ...this.ws.left, ...(from.ref && from.at ? { [from.ref]: from.at } : {}) }, n: Source = { ...to, id: crypto.randomUUID().slice(0, 8), at: to.at ?? left[to.ref ?? ""] };
+    this.set({ left, sources: this.sources.map((s) => (s.id === id ? n : s)), active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }); return n;
   }
   show(id: string) { if (this.ws) this.set({ active: id, view: this.ws.view === "code" ? "both" : this.ws.view }); }
   patch(id: string, change: Partial<Source>) { this.set({ sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)) }); }

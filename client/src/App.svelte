@@ -12,7 +12,7 @@
   import Toasts from "./ui/Toasts.svelte";
   const screen = $derived(screens.get(route.view) || screens.get("home")!);
   $effect(() => { document.title = route.view === "w" ? (desk.ws?.name || "ocsr") : `${screen.title()} · ocsr`; });
-  $effect(() => { if (route.view !== "w") document.documentElement.dataset.path = route.view === "map" && route.id ? route.id : "core"; });
+  $effect(() => { if (route.view !== "w") document.documentElement.dataset.path = screen.path?.() ?? "core"; });
   command({ id: "go.home", title: "Go to the desk", group: "Go", keys: "Alt+H", run: () => go("/") }, { id: "go.map", title: "Open the map", group: "Go", keys: "Alt+M", run: () => go("/map") }, { id: "desk.new", title: "New workspace", group: "Workspace", keys: "Alt+N", run: async () => go("/w/" + (await api.post("/workspaces", { name: "Untitled" })).id) });
 </script>
 <svelte:window onkeydowncapture={keyboard} onbeforeunload={() => void desk.flush()} />

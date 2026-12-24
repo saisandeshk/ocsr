@@ -21,7 +21,7 @@ export class Workspaces {
   list(): WorkspaceCard[] {
     return readdirSync(base, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => {
       const w = this.get(e.name), files = readdirSync(join(base, w.id), { withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith(".")).map((f) => f.name).slice(0, 8);
-      return { id: w.id, name: w.name, created: w.created, opened: w.opened, topic: w.topic, path: w.path, sources: w.sources.map(({ id, kind, title, url }) => ({ id, kind, title, url })), files };
+      return { id: w.id, name: w.name, created: w.created, opened: w.opened, topic: w.topic, path: w.path, active: w.active, file: w.ide.active, sources: w.sources.map(({ id, kind, title, url, ref, at, by }) => ({ id, kind, title, url, ref, at, by })), files };
     }).sort((a, b) => b.opened - a.opened);
   }
   create(o: { name: string; topic?: string; path?: string; sources?: Source[] }) {
@@ -36,7 +36,8 @@ export class Workspaces {
 export default function (app: App) {
   const all = new Workspaces(); app.offer("workspaces", all);
   app.route("GET", "/api/workspaces", () => all.list());
-  app.route("POST", "/api/workspaces", async (c) => { const w = all.create(await c.json()); app.emit("workspaces"); return w; });
+  // A topic has one workspace: asking for it again gives back the one you have.
+  app.route("POST", "/api/workspaces", async (c) => { const o = await c.json(), had = o.topic && all.list().find((w) => w.topic === o.topic); if (had) return all.get(had.id); const w = all.create(o); app.emit("workspaces"); return w; });
   app.route("GET", "/api/workspaces/:id", (c) => { const w = all.get(c.params.id); w.opened = Date.now(); return { ...all.save(w), dir: all.dir(w.id) }; });
   // Two windows on one workspace: the last change to a field wins, and the other window hears about it.
   app.route("PATCH", "/api/workspaces/:id", async (c) => { const { id: _, created: __, dir: ___, ...change } = await c.json(), w = all.save({ ...all.get(c.params.id), ...change }); if (change.name) app.emit("workspaces"); return { ok: true, name: w.name }; });

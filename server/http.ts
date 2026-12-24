@@ -1,9 +1,10 @@
 // A small web server: routes, sockets, static files, and the lock on the door.
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
+import { gzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
@@ -55,6 +56,15 @@ export function sendFile(c: Pick<Ctx, "req" | "res">, path: string, headers: Rec
   const stream = createReadStream(path, { start, end });
   c.res.on("close", () => stream.destroy());
   stream.pipe(c.res);
+}
+
+/** Sends JSON. Large answers (the roadmap, a long lesson) are compressed, and not sent again when the browser still has them. */
+function sendJson({ req, res }: Ctx, out: unknown) {
+  const body = JSON.stringify(out), head: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (body.length < 4096) return void res.writeHead(200, head).end(body);
+  if (req.method === "GET") { head.ETag = `"${createHash("sha1").update(body).digest("base64url")}"`; head["Cache-Control"] = "private, no-cache"; if (req.headers["if-none-match"] === head.ETag) return void res.writeHead(304, head).end(); }
+  if (!/\bgzip\b/.test(String(req.headers["accept-encoding"]))) return void res.writeHead(200, head).end(body);
+  gzip(body, { level: 5 }, (e, z) => (e ? res.destroy(e) : res.writeHead(200, { ...head, "Content-Encoding": "gzip", Vary: "Accept-Encoding" }).end(z)));
 }
 
 export class Http {
@@ -119,7 +129,7 @@ export class Http {
         const m = r.method === method && r.test.exec(url.pathname); if (!m) continue;
         r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
         const out = await r.handle(c);
-        if (out !== undefined && !res.headersSent) { const body = JSON.stringify(out); res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(body); }
+        if (out !== undefined && !res.headersSent) sendJson(c, out);
         return;
       }
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");
