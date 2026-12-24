@@ -9,7 +9,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
 - **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, and a view of the assembly your compiler made.
-- **The time machine** records a C, C++ or Python program. Go back and forth through every line it ran and watch its memory as a picture.
+- **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget.
 
 ## Set it up

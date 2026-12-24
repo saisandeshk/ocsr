@@ -1,0 +1,53 @@
+# What the user of a Windows laptop does, on a real Windows: paste the line, type the password, click the icon, lose the
+# connection, close the window, uninstall. The Linux machine is Ubuntu in WSL, reached over SSH. Pictures are kept.
+name: A Windows laptop
+on:
+  workflow_dispatch:
+  push:
+    paths: [laptop/**, helper/**, ocsr, test/windows/**, .github/workflows/windows.yml]
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  laptop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [brave, edge]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: The machine
+        shell: pwsh
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root --cd $PWD -- bash test/windows/machine.sh $env:GITHUB_REPOSITORY $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Again, so that WSL knows its new user. It sleeps when nobody uses it; a real machine does not.
+          wsl --terminate Ubuntu-24.04
+          Start-Process wsl -ArgumentList '-d Ubuntu-24.04 -- sleep infinity' -WindowStyle Hidden
+      - name: Brave
+        if: matrix.browser == 'brave'
+        shell: pwsh
+        run: choco install brave -y --no-progress
+      - name: The laptop
+        shell: pwsh
+        env:
+          FROM: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/laptop
+        run: |
+          try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { "The screen stays as it is." }
+          node --test --test-reporter=spec test/windows/laptop.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-${{ matrix.browser }}
+          path: pictures
