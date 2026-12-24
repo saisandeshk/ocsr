@@ -40,6 +40,11 @@ describe("a machine by itself", { concurrency: false, timeout: 60_000 }, () => {
     const r = await ocsr("restore", file); assert.equal(r.code, 0, r.all); assert.equal((await api("GET", "/prefs")).fontSize, 17); assert.equal((await api("GET", `/workspaces/${ws.id}/file/a%20b/é.c`)).text, "int x;\n"); open.close(); assert.equal(new DatabaseSync(join(m.home, "ocsr/history.db")).prepare("select x from t").get()!.x, 42); assert.equal(read(join(m.home, "ocsr/workspaces", ws.id, "mine.db")), "my own"); assert.match(r.out, /before is in ~\/ocsr\.before-/);
     assert.equal((await ocsr("backup", join(m.home, "ocsr/x.tar.gz"))).code, 1, "not into itself");
   });
+  test("a backup is all a new machine needs", async () => {
+    const file = join(dir, "move.tar.gz"), other = place(join(dir, "new"), "git node npm"), at = await free(); other.env.OCSR_PORT = String(at); assert.equal((await ocsr("backup", file)).code, 0);
+    const r = await run(other.env, join(code.here, "ocsr"), ["restore", file]); assert.equal(r.code, 0, r.all); assert.match(r.out, /Restored +\d+ workspaces[^]*On your laptop, paste this once/); assert.doesNotMatch(r.out, /before is in/);
+    const key = JSON.parse(read(join(m.home, "ocsr/config.json"))).key; assert.equal((await (await fetch(`http://127.0.0.1:${at}/api/prefs`, { headers: { Authorization: "Bearer " + key } })).json()).fontSize, 17); assert.equal((await run(other.env, join(code.here, "ocsr"), ["uninstall"])).code, 0); assert.equal(await answers(at), false); assert.ok(read(join(other.home, "ocsr/config.json")), "the work stays");
+  });
   test("the desk tells its window and its laptops about itself", async () => {
     const key = JSON.parse(read(join(m.home, "ocsr/config.json"))).key, get = (path: string, how: RequestInit = {}) => fetch(`http://127.0.0.1:${port}/api/system${path}`, { headers: { Authorization: "Bearer " + key }, ...how });
     for (const path of ["", "/disk", "/tools", "/laptop", "/backup", "/update"]) assert.equal((await get(path, { headers: {} })).status, 401, path);

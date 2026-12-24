@@ -1,0 +1,58 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Google Chrome, which is on this machine already, cannot load the helper. Chromium can.
+      - name: Install what the tests drive
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdb manpages-dev openssh-server
+          npx playwright-core install --with-deps --no-shell chromium
+          pwsh -NoProfile -Command "Save-Module PSScriptAnalyzer -Path '$RUNNER_TEMP/tools/pssa' -Force"
+      # Compilers and language servers are fetched when a test first needs them. They change only with this file.
+      - uses: actions/cache@v6
+        id: tools
+        with:
+          path: ~/.cache/ocsr-work/cache/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('server/pins.ts') }}
+      - run: npm run build
+      - run: npm run check
+      # The first Python session waits for downloads, and the tests do not wait that long. This round only fetches.
+      - name: Fetch Python and its debugger
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: node --test test/debug.test.ts || true
+      - run: npm test
+        env:
+          OCSR_TOOLS: ${{ runner.temp }}/tools
+
+  # The tests run the laptop's script in PowerShell for Linux. This is the real one, as far as it goes without a machine to reach.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Windows PowerShell 5.1 reads the script, and pasting it ends in a sentence
+        shell: powershell
+        run: |
+          & .\laptop\ocsr.ps1 help
+          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\ocsr.ps1 -Raw | iex' | Out-String
+          $said
+          if ($said -notmatch '127\.0\.0\.1 is there, but takes no SSH connections') { throw 'It should have said that nothing answers there.' }
+          exit 0

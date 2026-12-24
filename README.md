@@ -1,0 +1,75 @@
+# ocsr
+
+A learning desk for one person. On the left is whatever you are learning from: a lesson, a video, any website, a PDF, an exercise. On the right is a real IDE, with real files, compilers and debuggers. It runs on a Linux machine of yours, and you open it from your laptop like an app.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png" />
+  <img alt="A lesson on linked structures beside a C program. Below the program, the time machine shows the list as boxes and arrows at step 40 of 62." src="docs/images/desk-light.png" />
+</picture>
+
+- **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
+- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, and a view of the assembly your compiler made.
+- **The time machine** records a C, C++ or Python program. Go back and forth through every line it ran and watch its memory as a picture.
+- **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget.
+
+## Set it up
+
+**1. On the Linux machine**
+
+```sh
+git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
+~/ocsr-code/ocsr
+```
+
+**2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It may ask once for your password on the machine. Then there is an ocsr icon in your menu, and the desk opens.
+
+That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
+
+[docs/SETUP.md](docs/SETUP.md) has the details: browsers, settings, what goes where, and what to do when something does not work.
+
+## Every day
+
+Click the icon. It opens the way to your machine, and closes it again after the last window.
+
+| Keys | |
+| --- | --- |
+| `Ctrl+K` | search everything, or paste a link |
+| `Ctrl+Enter` | run the file |
+| `Ctrl+Shift+Enter` | record it for the time machine |
+| `F5` | debug it |
+| `Alt+T` | check it against the tests |
+| `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
+| `Ctrl+Shift+N` | notes |
+| `F1` | every command, with its keys |
+
+When there is a new version, an **Update** button appears on the front page. The new version is built and tried beside the one you are using, and if it does not work here you keep the one you had.
+
+## Where things are
+
+| Place | What it holds |
+| --- | --- |
+| `~/ocsr` | everything of yours: workspaces, books, notes, progress and `config.json`, the settings |
+| `~/.cache/ocsr` | what ocsr fetched or built. You can delete it; it comes back |
+| `~/ocsr-code` | this repository |
+
+Workspaces are plain folders, so any other program can work on them too. `ocsr backup` puts all of `~/ocsr` in one file, and so does **Settings, This desk, Back up**.
+
+You are not tied to any of it: another machine, two machines, no second machine, another browser, port, compiler or course are each a step or two in [docs/MOVING.md](docs/MOVING.md).
+
+## Who can get in
+
+The desk listens only on the machine itself. The way in is SSH, with a key that can open this tunnel and nothing else, and the desk itself asks for a second key, which your laptop was given. Whoever has both can run programs as you. A backup contains the second one, so keep it private.
+
+## Working on it
+
+```sh
+npm run build && npm run check && npm test
+```
+
+Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](docs/DESIGN.md).
+
+## Credits
+
+ocsr stands on the work of others. The exercises come from [OSER](https://oser.cc/) by Gabriel Sampson and contributors (CC BY 4.0) and the problems from [TrenTorch](https://github.com/TrenTorch/TrenTorch) by its contributors (Apache-2.0). The editor is [Monaco](https://microsoft.github.io/monaco-editor/), the terminal [xterm.js](https://xtermjs.org/), books open with [PDF.js](https://mozilla.github.io/pdf.js/), and websites turn dark with [Dark Reader](https://darkreader.org/). [NOTICE.md](NOTICE.md) names everyone, with their licences.
+
+ocsr itself is under the [MIT licence](LICENSE).

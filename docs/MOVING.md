@@ -1,0 +1,106 @@
+# Moving, switching and leaving
+
+Nothing here is permanent. Your work is one folder, `~/ocsr`. Everything else can be fetched or built again, and each choice below can be changed on its own.
+
+## To another machine
+
+1. On the old machine, or in the app under **Settings, This desk, Back up**:
+
+   ```sh
+   ocsr backup
+   ```
+
+   It writes one file such as `ocsr-2026-12-25.tar.gz`. Copy it to the new machine. It contains the key to your desk, so do not leave it lying around.
+
+2. On the new machine:
+
+   ```sh
+   git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
+   ~/ocsr-code/ocsr restore ocsr-2026-12-25.tar.gz
+   ```
+
+3. Paste the line it prints on your laptop. The icon now opens the new machine.
+
+When you are satisfied, run `ocsr forget OLD-NAME` on the laptop and `ocsr uninstall` on the old machine. That leaves `~/ocsr` there for you to delete.
+
+Two things do not travel by themselves. Books in folders of your own (`books` in the settings) are not inside `~/ocsr`, so copy those too. And if you had set `address` in `~/ocsr/config.json`, it still names the old machine: correct it before you paste the line.
+
+Copying `~/ocsr` yourself works as well. Stop the desk first with `ocsr down`, so that its databases are whole.
+
+## Two machines
+
+Paste the line of each one on the laptop, or add the second with `ocsr add you@other`.
+
+```sh
+ocsr use          # what there is, and which one the icon opens
+ocsr use tower    # the icon opens tower from now on
+```
+
+The machines know nothing of each other: each has its own workspaces and progress. If two have the same host name, give one a `name` in its settings before you add it.
+
+## Only the laptop
+
+You do not need a second computer.
+
+- **Linux:** set ocsr up on the laptop, then run `ocsr icon`. The same window opens, without a tunnel.
+- **Windows:** set it up inside WSL. `ocsr` notices where it is and prints a line for PowerShell on the same computer. Windows then starts WSL and the desk when you click the icon.
+
+Your work moves in both directions with a backup, as above.
+
+## Another port
+
+Change `port` in `~/ocsr/config.json` and run `ocsr restart`. Laptops find the new one by themselves. The port on the laptop is a different one and needs no attention: if it is taken, ocsr uses the next.
+
+## Another browser
+
+```sh
+ocsr browser                   # what it uses now
+ocsr browser edge              # or brave, chromium, chrome, auto
+ocsr browser "C:\path\to.exe"  # any other that is built on Chromium
+ocsr browser everyday          # tabs in the browser you use anyway
+ocsr browser own               # a window of its own again
+```
+
+The sign-ins of the window belong to the browser that made them, so after a switch you sign in again. The browser has to be built on Chromium, because the helper is made for it: without the helper, many websites open in a tab of their own and not beside your code.
+
+## Other courses
+
+What ocsr teaches comes from five repositories:
+
+| Name in the settings | Repository | What it gives |
+| --- | --- | --- |
+| `roadmap` | `saisandeshk/cs-roadmap` | the map, its topics and what to read |
+| `courses` | `saisandeshk/learn` | lessons |
+| `oser` | `sampsn/oser` | exercises |
+| `trentorch` | `TrenTorch/TrenTorch`, branch `TrenTorch-Web-Dev` | problems |
+| `atlas` | `saisandeshk/ai-atlas` | self-tests |
+
+Each one can be replaced by a folder of yours, a fork or a branch:
+
+```json
+"sources": {
+  "courses": { "path": "~/code/learn" },
+  "oser": { "repo": "you/oser", "ref": "my-branch" }
+}
+```
+
+With a `path`, ocsr reads your folder and changes nothing in it, and what you edit there shows up in the app. Without one it fetches the parts it needs. **Settings, This desk, Fetch the newest** brings those up to date.
+
+## Another compiler
+
+The desk uses the compilers a terminal would. Open one on the machine, make sure `gcc --version`, or whatever you are changing, says what you want, and run `ocsr restart` there. The service takes over that `PATH`, and **Settings, This desk** shows what it found.
+
+- **Python:** a `.venv` in a workspace is used for the programs in it, before any other Python.
+- **Rust, Go and Zig:** the machine's own come first. Only without one does ocsr fetch its own.
+
+## Another language server
+
+If the machine has a recent enough `clangd`, `rust-analyzer`, `gopls`, `zls`, `ruff` or `shellcheck` on its `PATH`, ocsr uses that. Otherwise it fetches the version named in `server/pins.ts`, with its address and checksum. To move to another version, change it there. What was fetched is in `~/.cache/ocsr/tools`.
+
+## Leaving
+
+```sh
+ocsr uninstall    # on the laptop, then on the machine
+```
+
+What stays is `~/ocsr`, and you can read it without ocsr: workspaces are plain folders, each with its notes in `notes.md`, books are PDFs, and `desk.db`, with your progress and marks, is a SQLite database.
