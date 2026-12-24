@@ -255,7 +255,7 @@
       };
       return;
     }
-    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]');
+    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]:not(:has(a))');
     if (cite) {
       const { openBook } = await import("../pdf");
       return void openBook(cite.dataset.book!, cite.dataset.at).catch(fail);
@@ -567,7 +567,7 @@
             <h1>{d.title}</h1>
             {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
                 {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
-                    Go on
+                    Open your file
                   </Button>{:else if d.kind === "problem"}<Button
                     look="path"
                     size="l"

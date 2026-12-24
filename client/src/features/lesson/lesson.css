@@ -943,6 +943,7 @@
   }
   .lesson .words td:nth-child(3) {
     display: block;
+    width: auto;
     margin-top: 0.15em;
     font-size: 0.94em;
   }
