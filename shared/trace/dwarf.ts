@@ -180,7 +180,7 @@ class Types {
     const i = this.put({ k: "opaque", name: this.early(d), size: 0 }); this.known.set(at, i); this.list[i] = this.make(d); return i;
   }
   /** What a type will be called, for pointers to it that are read before it is complete. */
-  private early(d: Die) { const raw = String(this.e.get(d, "name") ?? ""); return d.tag === T.typedef || d.tag === T.enum || d.tag === T.base ? tidy(raw) : d.tag === T.struct || d.tag === T.class || d.tag === T.union ? (raw && this.inC(d) ? `${d.tag === T.union ? "union" : "struct"} ${raw}` : tidy(raw) || (d.tag === T.union ? "union" : "struct")) : "?"; }
+  private early(d: Die) { const raw = String(this.e.get(d, "name") ?? ""); return d.tag === T.typedef || d.tag === T.enum || d.tag === T.base ? tidy(raw) : d.tag === T.struct || d.tag === T.class || d.tag === T.union ? (/^\w+$/.test(raw) && this.inC(d) ? `${d.tag === T.union ? "union" : "struct"} ${raw}` : tidy(raw) || (d.tag === T.union ? "union" : "struct")) : "?"; }
   private name(i: number) { return i < 0 ? "void" : this.list[i].name; }
   private make(d: Die): Type {
     const e = this.e, name = String(e.get(d, "name") ?? ""), size = Number(d.size ?? 0);
@@ -201,7 +201,7 @@ class Types {
   private signature(d: Die, middle: string) { const args = d.kids.filter((k) => k.tag === T.param).map((k) => this.name(this.of(k.type))); return `${this.name(this.of(d.type))} ${middle}(${args.join(", ") || "void"})`; }
   private struct(d: Die, raw: string, size: number): Type {
     if (d.declaration) { const full = this.complete(d); if (full) { const i = this.of(full.at); return { k: "alias", name: this.list[i].name, size: 0, to: i }; } return { k: "opaque", name: tidy(raw) || "?", size: 0 }; }
-    const e = this.e, c = this.inC(d), name = raw ? tidy(raw) : d.tag === T.union ? "union" : "struct", t: Type & { k: "struct" } = { k: "struct", name: c && raw ? `${d.tag === T.union ? "union" : "struct"} ${raw}` : name.startsWith("{") ? "tuple" : name, size, members: [], union: d.tag === T.union || undefined, byReference: d.convention === 4 || undefined };
+    const e = this.e, c = this.inC(d), name = raw ? tidy(raw) : d.tag === T.union ? "union" : "struct", t: Type & { k: "struct" } = { k: "struct", name: c && /^\w+$/.test(raw) ? `${d.tag === T.union ? "union" : "struct"} ${raw}` : name.startsWith("{") ? "tuple" : name, size, members: [], union: d.tag === T.union || undefined, byReference: d.convention === 4 || undefined };
     for (const k of d.kids) {
       if (k.tag === T.member && !k.external && !(k.declaration && k.offset === undefined && k.dataBit === undefined && d.tag !== T.union)) { const type = this.of(k.type), bits = k.bitSize !== undefined ? Number(k.bitSize) : 0, bit = k.dataBit !== undefined ? Number(k.dataBit) : 0, unit = this.size(type) || 1, offset = typeof k.offset === "number" ? k.offset : 0, from = bits ? Math.floor(bit / 8 / unit) * unit : offset; t.members.push({ name: String(e.get(k, "name") ?? ""), type, at: from, ...(bits ? { bits: [bit - from * 8, bits] as [number, number] } : {}) }); }
       else if (k.tag === T.inheritance) { const type = this.of(k.type); if (this.size(type) > 0 && typeof k.offset === "number") t.members.push({ name: this.name(type), type, at: k.offset, base: true }); }
@@ -346,6 +346,8 @@ export function describe(file: Uint8Array, own: (path: string) => string | null,
   // In Rust everything of one's own begins with the name of the crate. Nobody writes it, so nobody needs to read it.
   const crates = new Set(e.units.filter((u) => Number(u.root?.language) === 0x1c && u.root && !u.root.partial).flatMap((u) => u.root!.kids.filter((k) => k.tag === T.namespace && k.kids.some((x) => x.tag === T.function || x.tag === T.struct || x.tag === T.enum)).map((k) => String(e.get(k, "name")))).filter((n) => !/^(std|core|alloc|hashbrown|\{)/.test(n)));
   if (crates.size) { const own = new RegExp(`\\b(?:${[...crates].join("|")})::`, "g"); for (const f of mine) f.name = f.name.replace(own, ""); for (const t of types.list) t.name = t.name.replace(own, ""); }
+  // Zig puts the name of the file in front.
+  const modules = files.filter((f) => f.endsWith(".zig")).map((f) => f.split("/").pop()!.slice(0, -4)); if (modules.length) { const own = new RegExp(`\\b(?:${modules.join("|")})\\.`, "g"); for (const f of mine) f.name = f.name.replace(own, ""); for (const t of types.list) t.name = t.name.replace(own, ""); }
   return { program: { files, points, functions: mine, globals: globals.filter((g) => !inner.has(g.loc.in + g.loc.at)), types: types.list, classes: virtuals(elf, types.list) }, plan: plan.join("\n") + "\n" };
 }
 

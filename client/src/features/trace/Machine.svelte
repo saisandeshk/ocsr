@@ -1,6 +1,6 @@
 <script lang="ts">
   // The panel: where you are and what just happened, the track, the picture of memory, the values, and what was printed.
-  import { ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, EllipsisVertical, History, Pause, Play, RotateCcw, TextCursorInput, X } from "@lucide/svelte";
+  import { ChevronDown, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, EllipsisVertical, History, Pause, Play, RotateCcw, Square, TextCursorInput, X } from "@lucide/svelte";
   import { tick } from "svelte";
   import { desk } from "../../core/desk.svelte";
   import { ide } from "../../ide/ide.svelte";
@@ -51,7 +51,7 @@
       <span class="num count" {@attach tip("Moments: each is a line that is about to run")}>{machine.at + 1}<i>&nbsp;/ {machine.count}{t.paused || busy ? "+" : ""}</i></span>
       <button class="where cut" onclick={() => ide.open(s.path, { line: s.line })}>{s.frames[0]?.name}<i>:{s.line}</i></button>{#if says?.text}<span class={["says cut", says.tone]} role="status">{says.text}</span>{/if}
       <span class="end">
-        {#if machine.stale}<Button look="path" size="s" icon={RotateCcw} onclick={() => machine.record(machine.path)} keys="Mod+Shift+Enter">Record again</Button>{:else if t.paused}<Button size="s" onclick={() => machine.more()} {...{ "aria-label": "Record more" }}>Record more</Button>{:else}<Button look="quiet" size="s" icon={RotateCcw} label={busy ? "Recording" : `Record ${next?.split("/").pop() ?? file} again`} keys="Mod+Shift+Enter" {busy} onclick={() => machine.record(next)} />{/if}
+        {#if machine.stale}<Button look="path" size="s" icon={RotateCcw} onclick={() => machine.record(machine.path)} keys="Mod+Shift+Enter">Record again</Button>{:else if machine.phase === "recording" && machine.long}<Button size="s" icon={Square} label="It is still running. This ends it and keeps what it has done" keys=" " onclick={() => machine.stop()}>Stop</Button>{:else if t.paused}<Button size="s" onclick={() => machine.more()}>Record more</Button>{:else}<Button look="quiet" size="s" icon={RotateCcw} label={busy ? "Recording" : `Record ${next?.split("/").pop() ?? file} again`} keys="Mod+Shift+Enter" {busy} onclick={() => machine.record(next)} />{/if}
         <Menu items={options} align="end" width={230}>{#snippet button({ toggle })}<Button look="quiet" size="s" icon={EllipsisVertical} label="More" onclick={toggle} />{/snippet}</Menu></span>
     </div>
     {#if machine.stale}<p class="stale">The code has changed since this was recorded, so its lines are not marked any more.</p>{/if}

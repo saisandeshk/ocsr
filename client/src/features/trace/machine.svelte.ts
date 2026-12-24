@@ -57,7 +57,10 @@ class Machine {
   events = $derived.by(() => { const n = this.now?.step, last = this.at >= this.count - 1; return n === undefined ? [] : this.timeline!.events.filter((e) => e.step === n || (last && e.step > n)); });
   last = $derived(this.count > 0 && this.at >= this.count - 1);
 
+  /** It has been recording for longer than a blink. */
+  long = $state(false);
   private ws: WebSocket | null = null;
+  private slow = 0;
   private timer = 0; private frame = 0; private waiting = false; private again = 0;
 
   /* ── Recording ─────────────────────────────────────────────────────────── */
@@ -92,7 +95,7 @@ class Machine {
       case "building": break;
       case "native": case "python":
         this.timeline = m.say === "native" ? new readers!.native(m.program, m.sources) : new readers!.objects(m.sources);
-        this.phase = "recording"; this.stale = false; this.at = 0; this.focus = null; this.version++;
+        this.phase = "recording"; this.long = false; clearTimeout(this.slow); this.slow = window.setTimeout(() => (this.long = this.phase === "recording"), 700); this.stale = false; this.at = 0; this.focus = null; this.version++;
         break;
       case "lines": (t as ObjectTimeline).add(m.text); this.grown(); break;
       case "end": {
@@ -120,7 +123,8 @@ class Machine {
   }
   /** The recording stopped after many steps. The program still waits, and can go on. */
   more() { if (this.ws?.readyState === 1 && this.timeline?.paused) { this.timeline.paused = false; this.phase = "recording"; this.ws.send(JSON.stringify({ do: "more" } satisfies Ask)); } }
-  stop() { this.close(); if (this.phase === "recording") this.phase = "ready"; else if (this.phase === "building") this.phase = "idle"; }
+  /** Ends the program, a server for example, and keeps what it has done so far. */
+  stop() { this.close(); if (this.phase === "recording") { this.grown(true); this.phase = "ready"; this.arrive(); } else if (this.phase === "building") this.phase = this.timeline ? "ready" : "idle"; }
 
   /* ── Moving ────────────────────────────────────────────────────────────── */
 
