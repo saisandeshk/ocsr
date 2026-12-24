@@ -268,7 +268,7 @@
         onchange={(e) => add(e.currentTarget.files)}
       />
     </header>
-    <p class="note">
+    <p class={["note", { idle: !books?.length && !adding }]}>
       <span>
         {#if adding}Adding {adding}{:else if books}{books.length}
           {books.length === 1 ? "book" : "books"}{busy ? `, reading ${busy} more` : ""}{/if}
@@ -461,6 +461,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .idle {
+    visibility: hidden;
   }
   .note {
     display: flex;

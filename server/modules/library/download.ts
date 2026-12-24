@@ -4,6 +4,7 @@ import { lookup } from "node:dns";
 import { request as http, type IncomingMessage } from "node:http";
 import { request as https } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
+import { decoded, lastOf } from "../../../shared/pdf.ts";
 import { Fail } from "../../http.ts";
 
 const MOST = 600 << 20;
@@ -191,8 +192,9 @@ export async function download(
     return {
       url: url.href,
       name:
-        /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(String(res.headers["content-disposition"] || ""))?.[1] ||
-        decodeURIComponent(url.pathname.split("/").pop() || ""),
+        decoded(
+          /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(String(res.headers["content-disposition"] || ""))?.[1] || "",
+        ) || lastOf(url),
     };
   } catch (e) {
     rmSync(file, { force: true });

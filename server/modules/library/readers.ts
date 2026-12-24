@@ -28,6 +28,14 @@ class Line {
     this.queue.push(t);
     this.next();
   }
+  /** Starts a process before there is work for it: it takes longer to start than to draw a page. */
+  ready() {
+    if (!this.shut && !this.workers.length) this.rest(this.start());
+  }
+  private rest(w: Worker) {
+    clearTimeout(w.timer);
+    w.timer = setTimeout(() => this.end(w), 20_000).unref();
+  }
   private next() {
     if (this.shut || !this.queue.length) return;
     const w = this.workers.find((w) => !w.task) || (this.workers.length < this.most ? this.start() : undefined);
@@ -47,8 +55,7 @@ class Line {
       const t = w.task;
       if (!t) return;
       w.task = undefined;
-      clearTimeout(w.timer);
-      w.timer = setTimeout(() => this.end(w), 20_000).unref();
+      this.rest(w);
       if (m.error) t.fail(new Unreadable(m.error, m.locked));
       else t.done(m.value);
       this.next();
@@ -82,6 +89,9 @@ export class Readers {
     return new Promise((done, fail) =>
       (o.quiet ? this.later : this.now).add({ job, data, ms: o.ms ?? 60_000, done, fail }),
     );
+  }
+  ready() {
+    this.now.ready();
   }
   close() {
     this.now.close();

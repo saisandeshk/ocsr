@@ -97,7 +97,6 @@
     const { spot, ...ask } = source.at || {};
     r = next;
     wrong = "";
-    if (import.meta.env.DEV || localStorage.getItem("ocsr:test")) (window as any).__reading = next;
     void next
       .open(
         Object.keys(ask).length
@@ -301,7 +300,7 @@
     const b = el.getBoundingClientRect();
     const d = last.y < b.top + 12 ? last.y - b.top - 12 : last.y > b.bottom - 12 ? last.y - b.bottom + 12 : 0;
     if (d && Math.hypot(last.x - began.x, last.y - began.y) > 3) {
-      el.scrollTop += Math.sign(d) * Math.min(36, 2 + Math.abs(d) * 0.35);
+      r!.nudge(Math.sign(d) * Math.min(36, 2 + Math.abs(d) * 0.35));
       stretch();
     }
     rolling = requestAnimationFrame(roll);
@@ -643,6 +642,12 @@
       ),
     );
   });
+  /** A click on a tool leaves the keys with the pages. */
+  const handBack = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("input, dialog, [popover]")) return;
+    e.preventDefault();
+    el?.focus({ preventScroll: true });
+  };
   /** Keys belong to the book when it was the last thing touched; the palette and menus do not count. */
   const touched = (e: Event) => {
     const t = e.target as HTMLElement;
@@ -762,7 +767,7 @@
       </div>
     </div>
   {:else if r}
-    <div class="tools">
+    <div class="tools" role="toolbar" tabindex="-1" aria-label="Book" onmousedown={handBack}>
       <Button
         look="quiet"
         size="s"

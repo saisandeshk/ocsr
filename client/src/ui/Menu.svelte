@@ -34,6 +34,7 @@
   let el: HTMLElement;
   let open = $state(false);
   let anchor: HTMLElement | undefined;
+  let from: HTMLElement | undefined; // what had the focus, and gets it back
   let list = $state<Item[]>([]);
   function place(x: number, y: number, top = y) {
     const r = el.getBoundingClientRect();
@@ -47,6 +48,8 @@
   export function toggle(e?: Event) {
     if (open) return el.hidePopover();
     anchor = (e?.currentTarget as HTMLElement) || anchor;
+    const a = document.activeElement as HTMLElement | null;
+    from = a && a !== document.body ? a : anchor;
     fill();
     requestAnimationFrame(() => {
       el.showPopover();
@@ -93,7 +96,7 @@
   onkeydown={key}
   ontoggle={(e) => {
     open = e.newState === "open";
-    if (!open) anchor?.focus({ preventScroll: true });
+    if (!open) from?.focus({ preventScroll: true });
   }}
 >
   {#each list as i}

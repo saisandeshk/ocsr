@@ -65,7 +65,7 @@ type Kept = {
 };
 type Copy = { path: string; size: number; at: number; shelf?: string; own: boolean };
 /** Raise this when reading gets better, and every book is read again. */
-const VERSION = 1;
+const VERSION = 2;
 const SMALL = 360;
 const clean = (s: string) =>
   s
@@ -332,6 +332,7 @@ export class Library {
     this.path(id);
     const card = await this.card(id);
     const w = this.full.get(id);
+    if (!card.bad) this.readers.ready(); // whoever asks this wants a picture of a page next
     if (!w && !card.bad) void this.words(id).catch(() => {});
     return {
       ...this.book(id),
@@ -461,7 +462,7 @@ export class Library {
     }
     const want = (o.page || "").toLowerCase();
     const labels = card.labels || (await this.words(id)).labels;
-    const i = labels ? labels.findIndex((l) => l.toLowerCase() === want) : Number(want) - 1;
+    const i = !want ? -1 : labels ? labels.findIndex((l) => l.toLowerCase() === want) : Number(want) - 1;
     if (i >= 0 && i < card.pages) return { page: i + 1 };
     throw new Fail(404, `This book has no page ${o.page}.`);
   }
@@ -470,22 +471,19 @@ export class Library {
   async find(o: { title: string; by?: string }): Promise<Book | null> {
     await this.look();
     let best: { id: string; score: number } | null = null;
+    const [, title, author] = /^(.+?)\s*\(([^)]*\p{L}{3}[^)]*)\)$/u.exec(o.title) || [];
+    const names = (author && !/edition|\bed\b/i.test(author) ? author : o.by || "").toLowerCase().match(/\p{L}{3,}/gu);
     for (const id of this.copies.keys()) {
       const card = this.cards.get(id);
       const b = this.book(id);
       const aka = card?.aka || [];
       const alt = nameFrom(this.copies.get(id)![0].path).title;
-      let score = Math.max(titleMatch(o.title, { ...b, aka }), titleMatch(o.title, { title: alt, aka }));
-      if (
-        score &&
-        o.by &&
-        b.by &&
-        !o.by
-          .toLowerCase()
-          .split(/\W+/)
-          .some((w) => w.length > 2 && b.by!.toLowerCase().includes(w))
-      )
-        score *= 0.85;
+      const match = (t: string) => Math.max(titleMatch(t, { ...b, aka }), titleMatch(t, { title: alt, aka }));
+      let score = match(o.title);
+      if (names && title) score = Math.max(score, match(title));
+      // Many books are called "Algorithms": there another author means another book.
+      const said = `${b.by || ""} ${alt}`.toLowerCase();
+      if (names && b.by && !names.some((w) => said.includes(w))) score *= b.title.split(" ").length < 4 ? 0 : 0.85;
       if (score >= 0.75 && score > (best?.score || 0)) best = { id, score };
     }
     return best && this.book(best.id);
