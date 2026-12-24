@@ -14,8 +14,10 @@
   import { tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
   import { review, Sitting } from "./review.svelte";
+  /** Whether there is a lesson behind it to go back to. */
+  const placed = (c: { ref: string }) => !!c.ref && !c.ref.startsWith("atlas/");
   const check = route.query.get("check") ?? "", topic = route.query.get("topic") ?? "", s = new Sitting({ check, topic }); void roadmap.load(); onMount(() => { void s.begin(); });
-  const about = $derived(roadmap.topic(check || topic)), total = $derived(s.cards.length), over = $derived(s.ready && !s.now && !s.failed && s.at >= total), right = $derived(s.done.filter((d) => d.grade >= 3).length), hard = $derived([...new Map(s.done.filter((d) => d.grade <= 2 && d.card.anchor).map((d) => [d.card.ref, d.card])).values()]);
+  const about = $derived(roadmap.topic(check || topic)), total = $derived(s.cards.length), over = $derived(s.ready && !s.now && !s.failed && s.at >= total), right = $derived(s.done.filter((d) => d.grade >= 3).length), hard = $derived([...new Map(s.done.filter((d) => d.grade <= 2 && placed(d.card)).map((d) => [d.card.ref, d.card])).values()]);
   let words = $state(""), field = $state<HTMLTextAreaElement>(), box = $state<HTMLElement>(); const grow = (t: HTMLTextAreaElement) => { t.style.height = "0"; t.style.height = t.scrollHeight + "px"; };
   let last = ""; $effect(() => { if (s.now?.id !== last) { last = s.now?.id ?? ""; words = ""; box?.scrollTo({ top: 0 }); } });
   const dark = (h: string) => (look.dark ? h.replace(/(<img src="\/api\/figure\/[^"?]+)"/g, '$1?theme=dark"') : h);
@@ -24,7 +26,7 @@
     if (typing) { if (e.key === "Escape") { field?.blur(); e.preventDefault(); } return; } const act = (f: () => unknown) => { e.preventDefault(); void f(); };
     if (over) { if (e.key === "Enter") act(() => go("/")); return; } if (e.key === " " || e.key === "Enter") act(() => (s.open ? s.grade(3) : s.turnOver())); else if (/^[1-4]$/.test(e.key) && s.open) act(() => s.grade(+e.key as Grade)); else if (e.key === "u" || e.key === "z") act(() => s.undo().catch(fail)); else if (e.key === "e") act(lesson); else if (e.key === "s") act(() => s.later_()); else if (e.key === "w") act(() => field?.focus());
   }
-  const lesson = () => { const c = s.now; if (c?.anchor) void openDoc(c.ref, c.anchor).catch(fail); };
+  const lesson = () => { const c = s.now; if (c && placed(c)) void openDoc(c.ref.split("#")[0], c.anchor).catch(fail); };
   $effect(() => command({ id: "review.undo", title: "Take the last answer back", group: "Review", keys: "Mod+Z", when: () => s.done.length > 0 && document.activeElement !== field, run: () => s.undo() }));
   const known = () => { mark(check, { done: true }); toast(`Marked ${about?.title ?? "it"} as known`, { action: { label: "Undo", run: () => mark(check, { done: false }) } }); go("/topic/" + check); };
 </script>
@@ -33,21 +35,21 @@
   {#if s.ready && total}<div class="line" role="progressbar" aria-valuenow={s.at} aria-valuemax={total} aria-label="Questions done"><i style:width="{(s.at / total) * 100}%"></i></div>{/if}
   {#if s.now}{const c = $derived(s.now)}
     <div class="scroll" bind:this={box}><article>
-      <p class="from"><span>{#if c.anchor}<button onclick={lesson} {@attach tip("Open it in its lesson", "E")}>{c.no ? `${c.no} ` : ""}{c.title}</button>{:else}{c.title}{/if}</span>{#if s.second}<em>Once more</em>{:else if c.fresh && !check}<em>New</em>{:else if c.leech}<em class="leech" {@attach tip("You have missed this often. Reading its lesson again helps more than another try.")}>Keeps slipping</em>{/if}</p>
+      <p class="from"><span>{#if placed(c)}<button onclick={lesson} {@attach tip("Open it in its lesson", "E")}>{c.no ? `${c.no} ` : ""}{c.title}</button>{:else}{c.title}{/if}</span>{#if s.second}<em>Once more</em>{:else if c.fresh && !check}<em>New</em>{:else if c.leech}<em class="leech" {@attach tip("You have missed this often. Reading its lesson again helps more than another try.")}>Keeps slipping</em>{/if}</p>
       <div class="lesson q">{@html dark(c.q)}</div>
       {#if !s.open}<textarea bind:this={field} bind:value={words} rows="1" placeholder="Think of the answer, or write it" aria-label="Your answer" spellcheck="false" {@attach (t: HTMLTextAreaElement) => { void words; grow(t); }}></textarea>
       {:else}<div class="answer">{#if words.trim()}<p class="label">You wrote</p><p class="mine">{words}</p>{/if}<div class="lesson a">{@html dark(c.a)}</div></div>{/if}
     </article></div>
     <footer>
       {#if s.open}<div class="grades">{#each grades as g, i}<button class={{ usual: i === 2 }} onclick={() => s.grade((i + 1) as Grade)}><b>{g}</b><small>{check || (s.second && i) ? i + 1 : !i ? "again today" : c.next[i]}</small></button>{/each}</div>{:else}<Button look="path" size="l" onclick={() => s.turnOver()} keys="Space">Show the answer</Button>{/if}
-      <div class="aside"><span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="said">The last one is back in {s.said}</span>{/if}<span class="push"></span>{#if s.done.length}<Button look="quiet" size="s" icon={Undo2} label="Take the last answer back" keys="U" onclick={() => s.undo().catch(fail)} />{/if}{#if c.anchor}<Button look="quiet" size="s" icon={BookOpenText} label="Open its lesson" keys="E" onclick={lesson} />{/if}{#if !check}<Button look="quiet" size="s" icon={EyeOff} label="Do not ask this again" keys="S" onclick={() => s.later_()} />{/if}</div>
+      <div class="aside"><span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="said">The last one is back in {s.said}</span>{/if}<span class="push"></span>{#if s.done.length}<Button look="quiet" size="s" icon={Undo2} label="Take the last answer back" keys="U" onclick={() => s.undo().catch(fail)} />{/if}{#if placed(c)}<Button look="quiet" size="s" icon={BookOpenText} label="Open its lesson" keys="E" onclick={lesson} />{/if}{#if !check}<Button look="quiet" size="s" icon={EyeOff} label="Do not ask this again" keys="S" onclick={() => s.later_()} />{/if}</div>
     </footer>
   {:else if s.failed}<div class="say"><h1>{s.failed}</h1><Button onclick={() => s.begin()}>Try again</Button></div>
   {:else if over}<div class="say">
     {#if check}<h1>{right} of {total} known</h1><p>{right >= total - 1 ? `You know ${about?.title ?? "this"} well enough to go on.` : right >= total / 2 ? "Much of it is there. The lessons of what you missed will fill the rest." : "This one is worth learning from the start."}</p><div class="acts">{#if right >= total - 1}<Button look="path" size="l" icon={Check} onclick={known}>Mark it as known</Button>{/if}<Button look={right >= total - 1 ? "quiet" : "path"} size="l" onclick={() => go("/topic/" + check)}>Open {about?.title ?? "the topic"}</Button></div>
     {:else if s.done.length}<h1>Done for now</h1><p>{s.done.length} {s.done.length === 1 ? "question" : "questions"}, {right} of them known.{#if s.later} {s.later} more can wait: they are spread over the coming days.{/if}</p><div class="acts"><Button look="solid" size="l" onclick={() => go("/")}>Back to the desk</Button>{#if s.later || (review.summary?.fresh ?? 0)}<Button look="quiet" size="l" onclick={() => s.begin(true)}>A few more</Button>{/if}</div>
     {:else}<h1>Nothing to review</h1><p>{review.summary?.total ? "Everything you have learned is still fresh." : "When you have read a lesson, its questions come here, a few a day, just before you would forget them."}{#if review.summary?.next} The next one is due {new Date(review.summary.next).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long" })}.{/if}</p><div class="acts"><Button look="solid" size="l" onclick={() => go("/")}>Back to the desk</Button></div>{/if}
-    {#if hard.length}<div class="hard"><p class="label">Worth another look</p>{#each hard.slice(0, 6) as c (c.ref)}<button onclick={() => openDoc(c.ref, c.anchor).catch(fail)}><span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} /></button>{/each}</div>{/if}
+    {#if hard.length}<div class="hard"><p class="label">Worth another look</p>{#each hard.slice(0, 6) as c (c.ref)}<button onclick={() => openDoc(c.ref.split("#")[0], c.anchor).catch(fail)}><span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} /></button>{/each}</div>{/if}
   </div>{/if}
 </div>
 <style>
