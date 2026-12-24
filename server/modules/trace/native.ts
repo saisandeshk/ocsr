@@ -54,7 +54,8 @@ export async function buildNative(dir: string, path: string, options: Record<str
   mkdirSync(join(builds, key), { recursive: true }); const fresh = exe + "." + process.pid, r = await run(command, kind === "zig" ? [...args, "-femit-bin=" + fresh] : [...args, "-o", fresh], { cwd: dir, signal });
   if (r.code) { rmSync(join(builds, key), { recursive: true, force: true }); throw new TraceError(r.log.includes("is not installed") ? r.log : "It does not compile yet.", r.log.replaceAll(dir + "/", "")); }
   renameSync(fresh, exe);
-  for (const old of readdirSync(builds).map((f) => ({ f, at: statSync(join(builds, f)).mtimeMs })).sort((a, b) => b.at - a.at).slice(40)) rmSync(join(builds, old.f), { recursive: true, force: true });
+  // Keep the latest builds, and any that may still be running.
+  for (const old of readdirSync(builds).map((f) => ({ f, at: statSync(join(builds, f), { throwIfNoEntry: false })?.mtimeMs ?? 0 })).sort((a, b) => b.at - a.at).slice(40)) if (Date.now() - old.at > 3600_000) rmSync(join(builds, old.f), { recursive: true, force: true });
   return exe;
 }
 

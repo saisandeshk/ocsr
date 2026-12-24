@@ -21,4 +21,17 @@ export function find(s: State, path: string, frame = 0): Value | undefined {
   const parts = path.replaceAll("->", ".").replace(/\[(\w+)\]/g, ".$1").split("."), follow = (v: Value | undefined) => (v?.kind === "pointer" && v.to?.id ? s.objects.find((o) => o.id === v.to!.id)?.value : v);
   let v = s.frames[frame]?.vars.find((x) => x.name === parts[0]) ?? s.globals.find((x) => x.name === parts[0]); for (const p of parts.slice(1)) { const o = follow(v); v = o?.items?.find((x) => x.name === p); } return v;
 }
+const same = (v: Value, printed: string) => v.text === printed || String(v.num) === printed || (/^[-+]?[.\d]/.test(printed) && Object.is(Number(v.text), Number(printed)));
+/** Programs print "@name=value" for their own variables; at that moment the recording has to show the same. Names that are not places, such as calls, are left out. */
+export function check(t: NativeTimeline) {
+  let equal = 0, rest = ""; const different: string[] = [];
+  for (const o of t.printedBefore(Infinity)) {
+    const lines = (rest + o.text).split("\n"); rest = lines.pop()!;
+    for (const line of lines) {
+      const m = /^@([^=]+)=(.*)$/.exec(line); if (!m || /[()*]| - |size/.test(m[1])) continue;
+      const s = t.state(o.step - 1), v = find(s, m[1]); if (v && same(v, m[2])) equal++; else different.push(`line ${s.line}: ${m[1]} ${v ? `shows ${v.text} (${v.type})` : "is not shown"}, printed ${m[2]}`);
+    }
+  }
+  return { equal, different };
+}
 export const show = (s: State) => s.frames.map((f) => `${f.name}:${f.line} ${f.vars.map((v) => `${v.name}=${v.set || v.items ? v.text : "?"}`).join(" ")}${f.result ? ` returns ${f.result}` : ""}`).join(" | ") + (s.returned ? ` [${s.returned.name} returned ${s.returned.text}]` : "");

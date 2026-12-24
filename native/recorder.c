@@ -14,10 +14,12 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/fs.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/personality.h>
 #include <sys/prctl.h>
@@ -60,11 +62,11 @@ static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_al
 
 /* ── The program ─────────────────────────────────────────────────────────── */
 
-typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp; int result; } function_t;
+typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp; int result, foreign; bool muted; } function_t;   // `foreign`: how often other threads stopped in it
 typedef struct { uint64_t at; int64_t off; int reg; } point_t;
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
 typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
-typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap; } range_t;   // [lo, known) has been compared before
+typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists
 
 static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen[2];
 static uint64_t bias, text_lo, text_hi, slots; static int32_t *stop_at;
@@ -74,7 +76,8 @@ static range_t *ranges; static int range_count; static range_t stack; static uin
 static struct { uint64_t at, size; } *wrote; static int wrote_count;
 static struct { uint64_t lo, hi; } *constants; static int constant_count;
 static uint64_t tls_size, tls_align, limit = 50000, steps, resumed_at, resumed_bytes, register_mask, register_copy[REGS]; static uint8_t *fresh; static size_t fresh_room;
-static int last_point = -1, last_function = -1, thread_count; static uint64_t last_cfa; static bool begun, crashed, finished;
+static int last_point = -1, last_function = -1, thread_count, muted_count; static uint64_t last_cfa; static bool begun, crashed, finished;
+static struct { int function; uint64_t cfa; } *frames; static int frame_count, frame_room;                // the main thread's active calls
 
 static bool peek(uint64_t at, void *to, size_t n) { const struct iovec l = {to, n}, r = {(void *)at, n}; return process_vm_readv(pid, &l, 1, &r, 1, 0) == (ssize_t)n; }
 static void poke(int file, uint64_t at, const void *from, size_t n) { if (pwrite(file, from, n, at) != (ssize_t)n) die("The program's memory could not be changed: %s.", strerror(errno)); }
@@ -119,26 +122,39 @@ static void want(uint64_t lo, uint64_t hi, uint8_t *copy) {
     else { const struct iovec v = {(void *)lo, hi - lo}; PUSH(wanted, wanted_count, v); PUSH(wanted_copy, wanted_copy_count, copy); }
     wanted_bytes += hi - lo;
 }
-// With a lot of memory, ask the kernel which pages were written since the last stop (all present ones when `all`).
+// Asks the kernel which pages were written since the last stop, or, with `all`, which exist. A page the program never
+// touched is not read: that would touch it, and a program can tell.
 static void want_pages(uint64_t lo, uint64_t hi, uint8_t *copy, bool all) {
-    static uint64_t bits[4096];
-    for (uint64_t at = lo & ~(PAGE - 1UL); at < hi; at += sizeof bits / 8 * PAGE) {
+    if (hi <= lo) return;
+#ifdef PAGEMAP_SCAN
+    static struct page_region found[512]; static bool old_kernel;
+    for (uint64_t at = lo & -PAGE, end = (hi + PAGE - 1) & -PAGE; !old_kernel; ) {
+        struct pm_scan_arg q = {.size = sizeof q, .start = at, .end = end, .vec = (uint64_t)found, .vec_len = 512, .category_mask = all ? 0 : PAGE_IS_SOFT_DIRTY, .category_anyof_mask = PAGE_IS_PRESENT | PAGE_IS_SWAPPED, .return_mask = PAGE_IS_PRESENT | PAGE_IS_SWAPPED};
+        const int n = ioctl(pagemap, PAGEMAP_SCAN, &q); if (n < 0) { old_kernel = errno != EFAULT; break; }
+        for (int i = 0; i < n; i++) { const uint64_t a = MAX(found[i].start, lo), b = MIN(found[i].end, hi); want(a, b, copy + (a - lo)); }
+        if (q.walk_end >= end || q.walk_end <= at) return;
+        at = q.walk_end;
+    }
+    if (!old_kernel) return;
+#endif
+    static uint64_t bits[4096];   // bit 63 present, 62 swapped, 55 written
+    for (uint64_t at = lo & -PAGE; at < hi; at += sizeof bits / 8 * PAGE) {
         const uint64_t pages = MIN(sizeof bits / 8, (hi - at + PAGE - 1) / PAGE); if (pread(pagemap, bits, pages * 8, at / PAGE * 8) != (ssize_t)(pages * 8)) return;
-        for (uint64_t i = 0; i < pages; i++) if (all ? bits[i] >> 62 : bits[i] >> 55 & 1) { const uint64_t a = MAX(at + i * PAGE, lo), b = MIN(at + (i + 1) * PAGE, hi); want(a, b, copy + (a - lo)); }
+        for (uint64_t i = 0; i < pages; i++) if (bits[i] >> 62 && (all || bits[i] >> 55 & 1)) { const uint64_t a = MAX(at + i * PAGE, lo), b = MIN(at + (i + 1) * PAGE, hi); want(a, b, copy + (a - lo)); }
     }
 }
 static void differences(uint64_t frame_end, uint64_t sp, bool with_stack) {
-    size_t total = 0; for (int i = 0; i < range_count; i++) total += ranges[i].hi - ranges[i].lo;
     uint64_t lo = 0;
-    if (with_stack && sp - RED_ZONE >= stack.copy_lo && sp < stack.copy_hi) { stack.hi = MAX(stack.hi, frame_end); lo = sp - RED_ZONE; total += stack.hi - lo; }
-    const bool was = by_page; if (total > WHOLE && pagemap >= 0) by_page = true;
+    if (with_stack && sp - RED_ZONE >= stack.copy_lo && sp < stack.copy_hi) { stack.hi = MAX(stack.hi, frame_end); lo = sp - RED_ZONE; }
     wanted_count = wanted_copy_count = 0; wanted_bytes = 0;
     if (lo) {   // below where the stack ended last time, nothing was compared then, so all of it is
-        const uint64_t sure = by_page && was ? MIN(stack.hi, MAX(stack_seen, lo + 2 * PAGE)) : stack.hi; want(lo, sure, stack.copy + (lo - stack.copy_lo)); if (sure < stack.hi) want_pages(sure, stack.hi, stack.copy + (sure - stack.copy_lo), false); stack_seen = lo;
+        const uint64_t sure = by_page ? MIN(stack.hi, MAX(stack_seen, lo + 2 * PAGE)) : stack.hi; want(lo, sure, stack.copy + (lo - stack.copy_lo)); if (sure < stack.hi) want_pages(sure, stack.hi, stack.copy + (sure - stack.copy_lo), false); stack_seen = lo;
     }
     for (int i = 0; i < range_count; i++) {
-        range_t *r = &ranges[i]; uint8_t *copy = r->copy + (r->lo - r->copy_lo);
-        if (!by_page) want(r->lo, r->hi, copy); else { if (was) want_pages(r->lo, r->known, copy, false); else r->known = r->lo; want_pages(r->known, r->hi, copy + (r->known - r->lo), true); }
+        range_t *r = &ranges[i]; uint8_t *copy = r->copy + (r->lo - r->copy_lo); if (r->hi != r->known) r->present = false;
+        if (by_page) { want_pages(r->lo, r->known, copy, false); want_pages(r->known, r->hi, copy + (r->known - r->lo), true); }
+        else if (r->present) want(r->lo, r->hi, copy);
+        else { const size_t before = wanted_bytes; want_pages(r->lo, r->hi, copy, true); r->present = wanted_bytes - before == r->hi - r->lo; }
         r->known = r->hi;
     }
     if (wanted_bytes > fresh_room) { if (fresh) munmap(fresh, fresh_room); fresh = reserve(fresh_room = wanted_bytes * 2); }
@@ -146,8 +162,14 @@ static void differences(uint64_t frame_end, uint64_t sp, bool with_stack) {
     for (int i = 0; i < wanted_count; ) {
         const int n = MIN(wanted_count - i, 1024); size_t want_n = 0; for (int k = 0; k < n; k++) want_n += wanted[i + k].iov_len;
         const struct iovec l = {to, want_n}; const bool whole = process_vm_readv(pid, &l, 1, wanted + i, n, 0) == (ssize_t)want_n;
-        for (int k = 0; k < n; k++, i++) { const uint64_t at = (uint64_t)wanted[i].iov_base; if (whole || peek(at, to, wanted[i].iov_len)) compare(at, to, wanted_copy[i], wanted[i].iov_len); to += wanted[i].iov_len; }
+        for (int k = 0; k < n; k++, i++) {
+            const uint64_t at = (uint64_t)wanted[i].iov_base, size = wanted[i].iov_len; if (whole || peek(at, to, size)) compare(at, to, wanted_copy[i], size);
+            else for (uint64_t a = 0, b; a < size; a = b) { b = MIN(size, ((at + a) & -PAGE) + PAGE - at); if (peek(at + a, to + a, b - a)) compare(at + a, to + a, wanted_copy[i] + a, b - a); }   // part of it is gone
+            to += size;
+        }
     }
+    // Reading a lot at every stop is slow. From here on the kernel marks the pages that are written.
+    if (wanted_bytes > WHOLE && pagemap >= 0) by_page = true;
     if (by_page && pwrite(clear_refs, "4", 1, 0) != 1) by_page = false;
 }
 
@@ -193,6 +215,8 @@ static void step(const regs_t *r, int point, int function, uint64_t cfa, bool wi
     for (int i = 0; i < wrote_count; i++) { byte(&out, T_WROTE); signed_number(&out, (int64_t)(wrote[i].at - cfa)); number(&out, wrote[i].size); }
     wrote_count = 0;
     byte(&out, 128 | (cfa != last_cfa) | (run_count > 0) << 1); number(&out, point); if (cfa != last_cfa) signed_number(&out, (int64_t)(cfa - last_cfa)); if (run_count) { number(&out, run_count); bytes(&out, runs.data, runs.n); }
+    while (frame_count && (frames[frame_count - 1].cfa < cfa || (frames[frame_count - 1].cfa == cfa && frames[frame_count - 1].function != function))) frame_count--;
+    if (!frame_count || frames[frame_count - 1].cfa != cfa) { if (frame_count == frame_room) frames = grow(frames, (frame_room = frame_room * 2 + 64) * sizeof *frames); frames[frame_count].function = function; frames[frame_count++].cfa = cfa; }
     last_point = point; last_function = function; last_cfa = cfa; steps++;
 }
 
@@ -242,12 +266,23 @@ static void pass(int tid, const stop_t *s, regs_t *r) {
     PC(r) = s->at; ptrace(PTRACE_SETREGS, tid, 0, r); poke(memory, s->at, s->code, TRAP_SIZE); int st = 0; ptrace(PTRACE_SINGLESTEP, tid, 0, 0); while (waitpid(tid, &st, __WALL) < 0 && errno == EINTR) ;
     if (WIFSTOPPED(st)) { poke(memory, s->at, TRAP, TRAP_SIZE); ptrace(PTRACE_CONT, tid, 0, WSTOPSIG(st) == SIGTRAP ? 0 : WSTOPSIG(st)); }
 }
+// Other threads are not recorded, and stopping them millions of times in a busy loop helps nobody. A function only they
+// are running loses its breakpoints until the main thread stops anywhere, which it does before it can get there.
+static void mute(int function, bool on) {
+    functions[function].muted = on; functions[function].foreign = 0; muted_count += on ? 1 : -1;
+    for (int i = 0; i < stop_count; i++) if (stops[i].function == function) poke(memory, stops[i].at, on ? stops[i].code : TRAP, TRAP_SIZE);
+}
+static void at_foreign(int function) {
+    if (functions[function].muted || ++functions[function].foreign < 2000) return;
+    for (int i = 0; i < frame_count; i++) if (frames[i].function == function) return;
+    mute(function, true);
+}
 static uint64_t frame_of(const stop_t *s, const regs_t *r) {
     if (s->point >= 0) return reg_value(r, points[s->point].reg) + points[s->point].off;
     const function_t *f = &functions[s->function]; return f->from_fp ? reg_value(r, 6) + f->from_fp : SP(r) + f->from_sp;
 }
 static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
-    PC(r) = s->at;
+    PC(r) = s->at; if (tid != pid) at_foreign(s->function); else for (int i = 0; muted_count && i < function_count; i++) if (functions[i].muted) mute(i, false);
     if (tid == pid && !finished) {
         const uint64_t cfa = s->point >= 0 || s->after >= 0 ? frame_of(s, r) : 0;
         // After a call, stop only if the call led through lines of the program's own.
@@ -320,7 +355,7 @@ static void read_plan(const char *path) {
     FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b; long c, d; int e;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "at %lx %d %ld", &a, &e, &c) == 3) { const point_t p = {a, c, e}; PUSH(points, point_count, p); }
-        else if (sscanf(line, "fn %lx %lx %ld %ld %d", &a, &b, &c, &d, &e) == 5) { const function_t p = {a, b, c, d, e}; PUSH(functions, function_count, p); }
+        else if (sscanf(line, "fn %lx %lx %ld %ld %d", &a, &b, &c, &d, &e) == 5) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "data %lx %lx", &a, &b) == 2) { const __typeof__(*data) p = {a, b}; PUSH(data, data_count, p); }
         else if (sscanf(line, "const %lx %lx", &a, &b) == 2) { const __typeof__(*constants) p = {a, b}; PUSH(constants, constant_count, p); }
         else if (sscanf(line, "tls %lu %lu", &a, &b) == 2) tls_size = a, tls_align = b ? b : 1;
