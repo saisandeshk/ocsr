@@ -9,6 +9,7 @@
   import { look } from "../../core/prefs.svelte";
   import { route } from "../../core/router.svelte";
   import { fail, toast } from "../../core/toast.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
@@ -227,10 +228,11 @@
   };
 </script>
 
-<main>
+<div class="library">
+  <h1 class="sr">Library</h1>
   <div class="in">
     <header>
-      <form onsubmit={bring}>
+      <form class="field big" onsubmit={bring}>
         <Search size={16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
           autofocus
           bind:value={q}
@@ -280,25 +282,21 @@
         </Menu>
       </span>
     </p>
-    {#if error}<div class="none">
-        <h3>{error}</h3>
-        <Button onclick={load}>Try again</Button>
-      </div>
+    {#if error}<Blank page alert title="Your library did not load">
+        {error}{#snippet action()}<Button onclick={load}>Try again</Button>{/snippet}
+      </Blank>
     {:else if !books}<div class="grid">
         {#each Array(12) as _}<div class="book"><span class="cover blank"></span></div>{/each}
       </div>
-    {:else if !books.length}<div class="none">
-        <h3>No books yet</h3>
-        <p>
-          Drop a PDF anywhere on this window, paste a link to one above, or name a folder that holds some. Files in
-          folders are read where they are and never changed.
-        </p>
-        <div class="acts">
-          <Button look="path" onclick={() => files.click()}>Add PDFs</Button><Button onclick={() => (shelving = true)}>
-            Choose a folder
-          </Button>
-        </div>
-      </div>
+    {:else if !books.length}<Blank page title="No books yet">
+        Drop a PDF anywhere on this window, paste a link to one above, or name a folder that holds some. Files in
+        folders are read where they are and never changed.{#snippet action()}<Button
+            look="solid"
+            onclick={() => files.click()}
+          >
+            Add PDFs
+          </Button><Button onclick={() => (shelving = true)}>Choose a folder</Button>{/snippet}
+      </Blank>
     {:else}
       {#if recent.length && !q.trim()}<h2 class="label">Reading</h2>
         <div class="recent">
@@ -345,10 +343,11 @@
               <span class="title">{b.title}</span>{#if b.by}<small class="cut">{b.by}</small>{/if}
             </button>{/each}
         </div>{/each}
-      {#if !found.length && !link && !looking && !said.length}<div class="none">
-          <h3>Nothing here says “{q.trim()}”</h3>
-          {#if busy}<p>{busy} more books are still being read.</p>{/if}
-        </div>{/if}
+      {#if !found.length && !link && !looking && !said.length}<Blank page title="Nothing here says “{q.trim()}”">
+          {busy
+            ? `${busy} more books are still being read.`
+            : "Titles, authors and every page of your books were searched."}
+        </Blank>{/if}
       {#if said.length}<h2 class="label">Inside the books</h2>
         <ul>
           {#each said as s}{const p = $derived(line(s.line))}
@@ -366,7 +365,7 @@
         </ul>{/if}
     {/if}
   </div>
-</main>
+</div>
 <Menu bind:this={menu} {items} width={230} />
 <Dialog bind:open={naming} title="Title and author" width={440}>
   <form class="fields" onsubmit={rename}>
@@ -413,7 +412,7 @@
 </Dialog>
 
 <style>
-  main {
+  .library {
     height: 100%;
     overflow: auto;
   }
@@ -428,34 +427,8 @@
     gap: 10px;
   }
   header form {
-    display: flex;
-    align-items: center;
-    gap: 11px;
     flex: 1;
-    min-width: 0;
-    height: 42px;
-    padding: 0 8px 0 14px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-3);
-    background: var(--surface);
-    color: var(--ink-4);
-    transition: border-color var(--fast);
-  }
-  header form:focus-within {
-    border-color: var(--path-mid);
-  }
-  header input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    background: none;
-    outline: none;
-    color: var(--ink);
-    font: 400 14.5px var(--sans);
-  }
-  header input::placeholder {
-    color: var(--ink-4);
+    padding-right: 8px;
   }
   .acts {
     display: flex;
@@ -504,7 +477,6 @@
   }
   h2 .num {
     letter-spacing: 0;
-    opacity: 0.8;
   }
   .recent {
     display: grid;
@@ -667,20 +639,7 @@
     color: var(--ink-4);
     font-size: 12px;
   }
-  .none {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    padding: 12vh 0;
-    text-align: center;
-    color: var(--ink-3);
-  }
-  .none h3 {
-    font: 550 15px/1.4 var(--sans);
-  }
-  .none p {
-    max-width: 440px;
-  }
+
   .fields {
     display: grid;
     gap: 12px;
@@ -701,7 +660,7 @@
     outline: none;
   }
   .fields input:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .end {
     display: flex;

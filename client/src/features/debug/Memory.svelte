@@ -2,6 +2,7 @@
   // Raw bytes, sixteen to a line, with what they spell. The variable's own bytes are marked, each field in its turn, and
   // what lies between the fields as padding. What the last step changed stands out.
   import type { Memory } from "../../../../shared/debug";
+  import Choice from "../../ui/Choice.svelte";
   import { dbg } from "./debugger.svelte";
 
   type Cell = { value: number; own: boolean; fresh: boolean; part: number };
@@ -91,9 +92,13 @@
     <b class="cut">{name}</b>
     {#if m}<span class="num cut">{m.size} {m.size === 1 ? "byte" : "bytes"} at {m.base}</span>{/if}
     <span class="push"></span>
-    <div class="seg" role="group" aria-label="How many bytes stand together">
-      {#each [1, 2, 4, 8] as w (w)}<button aria-pressed={word === w} onclick={() => (word = w)}>{w}</button>{/each}
-    </div>
+    <Choice
+      size="s"
+      label="How many bytes stand together"
+      value={word}
+      options={[1, 2, 4, 8].map((w) => ({ value: w, label: String(w) }))}
+      onpick={(w) => (word = w)}
+    />
     <button class="b" onclick={() => (from -= 256)}>Earlier</button><button class="b" onclick={() => (from += 256)}>
       Later
     </button>
@@ -157,25 +162,6 @@
   }
   .push {
     flex: 1;
-  }
-  .seg {
-    display: flex;
-    flex: none;
-    padding: 2px;
-    border: 1px solid var(--line-2);
-    border-radius: 7px;
-  }
-  .seg button {
-    width: 22px;
-    height: 19px;
-    border-radius: 5px;
-    color: var(--ink-3);
-    font: 500 11px/1 var(--mono);
-    text-align: center;
-  }
-  [aria-pressed="true"] {
-    background: var(--press);
-    color: var(--ink) !important;
   }
   .b {
     flex: none;

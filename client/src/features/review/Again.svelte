@@ -1,6 +1,6 @@
 <script lang="ts">
   // Something solved weeks ago, offered once more. On the front page it is a line; after a review, `large`, a proposal.
-  import { ArrowRight, Hammer, X } from "@lucide/svelte";
+  import { Hammer, X } from "@lucide/svelte";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { review, solvedOn } from "./review.svelte";
@@ -41,47 +41,29 @@
       </div>
     </div>
   {:else}<div class="line">
-      <button onclick={start} aria-busy={busy}>
-        <span class="cut">{b.begun ? "Go on building" : "Build"} <b>{b.title}</b>{b.begun ? "" : " again"}</span><small>
-          {b.begun ? "" : `solved on ${solvedOn(b.last)}`}
-        </small><ArrowRight size={15} />
+      <button class="entry" onclick={start} aria-busy={busy}>
+        <Hammer size={16} strokeWidth={1.75} /><span class="cut">
+          {b.begun ? "Go on building" : "Build"} <b>{b.title}</b>{b.begun ? "" : " again"}
+        </span><small>{b.begun ? "" : `Solved on ${solvedOn(b.last)}`}</small>
       </button><Button look="quiet" size="s" icon={X} label="Not today" onclick={() => review.put("later")} />
     </div>{/if}{/if}
 
 <style>
+  /* "Not today" takes the place of the date under the pointer, as Delete does for a workspace. */
   .line {
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid var(--line);
+    position: relative;
   }
-  .line > button {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    height: 44px;
-    padding: 0 4px;
-    color: var(--ink-3);
-    font: 400 14px/1.3 var(--sans);
-    text-align: left;
+  .line > :global(.b) {
+    position: absolute;
+    right: -2px;
+    top: 7px;
+    opacity: 0;
   }
-  .line > button:hover {
-    color: var(--ink);
+  .line:is(:hover, :focus-within) > :global(.b) {
+    opacity: 1;
   }
-  .line b {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .line small {
-    flex: none;
-    color: var(--ink-4);
-    font-size: 12.5px;
-  }
-  .line > button :global(svg) {
-    flex: none;
-    margin-left: auto;
-    color: var(--ink-4);
+  .line:is(:hover, :focus-within) small {
+    visibility: hidden;
   }
   .large {
     margin-top: 40px;

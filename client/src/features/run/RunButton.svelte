@@ -4,6 +4,7 @@
   import { langName, langOf } from "../../../../shared/syntax";
   import { can, run } from "../../core/commands.svelte";
   import Button from "../../ui/Button.svelte";
+  import Choice from "../../ui/Choice.svelte";
   import { tip } from "../../ui/tip";
   import { runner } from "./run.svelte";
   let sheet: HTMLElement;
@@ -32,11 +33,11 @@
   const usual = $derived(
     { c: o.lesson ? "c17" : "gnu17", cpp: o.lesson ? "c++23" : "gnu++23", rust: "2024" }[lang] || "",
   );
-  const checks = [
-    ["", "Off"],
-    ["address", "Memory"],
-    ["thread", "Threads"],
-  ] as const;
+  const checks: { value: "" | "address" | "thread"; label: string }[] = [
+    { value: "", label: "Off" },
+    { value: "address", label: "Memory" },
+    { value: "thread", label: "Threads" },
+  ];
   const about: Record<string, string> = {
     "": "Runs at full speed. A wrong access may go unnoticed.",
     address:
@@ -144,6 +145,7 @@
       {#if course}<label class="f check">
           <span>Exactly as in the lesson</span><input
             type="checkbox"
+            class="switch"
             checked={!!o.lesson}
             onchange={(e) => {
               runner.keep({ lesson: course });
@@ -156,7 +158,7 @@
           </p>{/if}{/if}
       <label class="f">
         <span>Arguments</span><input
-          class="text"
+          class="field text"
           spellcheck="false"
           value={k.args || ""}
           placeholder={'12 "two words"'}
@@ -165,40 +167,41 @@
       </label>
       <div class="f">
         <span>Input</span>
-        <div class="seg">
-          {#each [[false, "Typed"], [true, "From a box"]] as [v, l]}<button
-              aria-pressed={!!k.box === v}
-              onclick={() => runner.keep({ box: v as boolean })}
-            >
-              {l}
-            </button>{/each}
-        </div>
+        <Choice
+          fill
+          label="Input"
+          value={!!k.box}
+          options={[
+            { value: false, label: "Typed" },
+            { value: true, label: "From a box" },
+          ]}
+          onpick={(box) => runner.keep({ box })}
+        />
       </div>
       {#if optimizes}<div class="f">
           <span>Optimization</span>
-          <div class="seg mono">
-            {#each levels as l}<button
-                aria-pressed={(o.opt || "-O0") === l}
-                onclick={() => runner.option({ opt: l === "-O0" ? undefined : l })}
-              >
-                {l.slice(1)}
-              </button>{/each}
-          </div>
+          <Choice
+            fill
+            label="Optimization"
+            value={o.opt || "-O0"}
+            options={levels.map((l) => ({ value: l, label: l.slice(1) }))}
+            onpick={(l) => runner.option({ opt: l === "-O0" ? undefined : l })}
+          />
         </div>{/if}
       {#if native}<div class="f">
           <span>Checks</span>
-          <div class="seg">
-            {#each checks as [v, l]}<button
-                aria-pressed={(o.sanitize || "") === v}
-                onclick={() => runner.option({ sanitize: v })}
-              >
-                {l}
-              </button>{/each}
-          </div>
+          <Choice
+            fill
+            label="Checks"
+            value={o.sanitize || ""}
+            options={checks}
+            onpick={(v) => runner.option({ sanitize: v })}
+          />
         </div>
         <p class="note under">{about[o.sanitize || ""]}</p>{/if}
       {#if standards.length}<label class="f">
           <span>{lang === "rust" ? "Edition" : "Standard"}</span><select
+            class="field"
             value={o.std || usual}
             onchange={(e) =>
               runner.option({ std: e.currentTarget.value === usual ? undefined : e.currentTarget.value })}
@@ -210,7 +213,7 @@
         </label>{/if}
       <label class="f">
         <span>{native || lang === "rust" || lang === "zig" || lang === "go" ? "More flags" : "Flags"}</span><input
-          class="text"
+          class="field text"
           spellcheck="false"
           value={o.flags || ""}
           placeholder={native ? "-Wconversion -lm" : ""}
@@ -220,6 +223,7 @@
       {#if native || lang === "asm" || lang === "rust" || lang === "zig"}<label class="f check">
           <span>Same addresses in every run</span><input
             type="checkbox"
+            class="switch"
             checked={!!o.fixed}
             onchange={(e) => runner.option({ fixed: e.currentTarget.checked })}
           />
@@ -333,75 +337,7 @@
   }
   .text,
   select {
-    width: 100%;
     height: 28px;
-    padding: 0 9px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-2);
-    background: var(--bg);
-    color: var(--ink);
     font: 400 12.5px/1 var(--mono);
-    outline: none;
-  }
-  .text:focus,
-  select:focus-visible {
-    border-color: var(--path-mid);
-    outline: none;
-  }
-  .text::placeholder {
-    color: var(--ink-4);
-  }
-  .seg {
-    display: flex;
-    padding: 2px;
-    border: 1px solid var(--line-2);
-    border-radius: 7px;
-  }
-  .seg button {
-    flex: 1;
-    height: 23px;
-    padding: 0 4px;
-    border-radius: 5px;
-    font: 500 12px/1 var(--sans);
-    color: var(--ink-3);
-    text-align: center;
-    white-space: nowrap;
-  }
-  .mono button {
-    font-family: var(--mono);
-    font-size: 11.5px;
-  }
-  .seg button:hover {
-    color: var(--ink);
-  }
-  .seg [aria-pressed="true"] {
-    background: var(--press);
-    color: var(--ink);
-  }
-  input[type="checkbox"] {
-    appearance: none;
-    width: 30px;
-    height: 18px;
-    border-radius: 9px;
-    background: var(--line-3);
-    position: relative;
-    transition: background var(--fast);
-  }
-  input[type="checkbox"]::after {
-    content: "";
-    position: absolute;
-    left: 2px;
-    top: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    transition: translate var(--fast) var(--ease);
-  }
-  input[type="checkbox"]:checked {
-    background: var(--path);
-  }
-  input[type="checkbox"]:checked::after {
-    translate: 12px 0;
   }
 </style>

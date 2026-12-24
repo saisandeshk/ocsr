@@ -15,6 +15,7 @@
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
+  import { arrows } from "../ui/arrows";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu from "../ui/Menu.svelte";
@@ -350,7 +351,7 @@
     onchange={(v) => desk.resize(ide.down ? "groupsy" : "groups", v)}
   />
   {#if blank}<div class="blank">
-      <p>Start writing in</p>
+      <p class="first">Start writing in</p>
       <div>
         {#each Object.keys(starters).slice(0, 6) as l}<button
             class={[{ last: l === prefs.lang }]}
@@ -359,25 +360,28 @@
             <span class="sign lang">{langSign[l]}</span>{langName[l]}
           </button>{/each}
       </div>
-      {#if here.length}<ul>
-          {#each here as f (f.path)}<li>
-              <button onclick={() => ide.open(f.path)}>
-                <span class="cut">{f.path}</span><small class="faint">{ago(f.at)}</small>
-              </button>
-            </li>{/each}
-        </ul>{/if}
-      <p class="faint">
-        or paste code{#if here.length}, or find a file with <kbd>{pretty("Mod+P")}</kbd>{/if}
-      </p>
+      <section>
+        <p>
+          or paste code{#if here.length}, or find a file with {pretty("Mod+P")}{/if}
+        </p>
+        {#if here.length}<ul>
+            {#each here as f (f.path)}<li>
+                <button onclick={() => ide.open(f.path)}>
+                  <span class="cut">{f.path}</span><small>{ago(f.at)}</small>
+                </button>
+              </li>{/each}
+          </ul>{/if}
+      </section>
     </div>{/if}
 {/snippet}
 {#snippet panel()}
   <div class="panel">
     <div class="bar">
-      <div class="picks" role="tablist" aria-label="Panel">
+      <div class="picks fades" role="tablist" aria-label="Panel" {@attach arrows}>
         {#each list as p (p.id)}{const n = $derived(p.badge?.())}{const on = $derived(p.id === ide.panel)}<button
             role="tab"
             class="pick"
+            tabindex={on ? 0 : -1}
             aria-selected={on}
             onclick={() => ide.show(p.id)}
             {@attach (node) => {
@@ -481,16 +485,29 @@
     padding-left: 5px;
     display: inline-flex;
   }
+  /* The languages stand on the line of the box for a link, on the reading side. */
   .blank {
     position: absolute;
     inset: var(--h-tabs) 0 0;
     display: grid;
-    place-content: center;
+    grid-template: 1fr auto 1.15fr / auto;
+    justify-content: center;
     justify-items: center;
     gap: 14px;
-    padding: 16px;
+    padding: 0 16px;
     color: var(--ink-3);
     container-type: inline-size;
+    overflow: auto;
+  }
+  .first {
+    align-self: end;
+  }
+  .blank section {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 14px;
+    color: var(--ink-4);
   }
   .blank div {
     display: grid;
@@ -522,10 +539,6 @@
   .blank .last .sign {
     background: var(--path);
     color: var(--on-path);
-  }
-  kbd {
-    font: 500 11.5px/1 var(--mono);
-    color: var(--ink-3);
   }
   ul {
     display: grid;
@@ -560,8 +573,6 @@
     gap: 2px;
     align-self: stretch;
     min-width: 0;
-    overflow: auto hidden;
-    scrollbar-width: none;
   }
   .pick {
     flex: none;

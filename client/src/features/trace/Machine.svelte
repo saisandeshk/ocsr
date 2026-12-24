@@ -18,9 +18,10 @@
   import { tick } from "svelte";
   import { desk } from "../../core/desk.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { tip } from "../../ui/tip";
+  import { pretty, tip } from "../../ui/tip";
   import { langOf } from "../../../../shared/syntax";
   import { runner } from "../run/run.svelte";
   import { amount } from "../run/words";
@@ -276,7 +277,7 @@
       {#if printed}<div class="out"><Printed /></div>{/if}
     </div>
   {:else if machine.phase === "failed"}
-    <div class="wait">
+    <div class="wait" role="alert">
       <p>{machine.message}</p>
       {#if machine.log}<pre>{machine.log.replace(/\x1b\[[\d;]*m/g, "").slice(0, 6000)}</pre>{/if}<Button
         icon={RotateCcw}
@@ -287,22 +288,20 @@
       </Button>
     </div>
   {:else if busy}<div class="wait late"><p>Recording {file}</p></div>
-  {:else}<div class="wait">
-      <p>Record a run, then move through it in both directions.</p>
-      <p class="faint">
-        Every line that ran, every value it changed, and a picture of what is in memory. Ask any value where it came
-        from.
-      </p>
-      <Button
-        look="path"
-        icon={History}
-        disabled={!machine.can(next)}
-        onclick={() => machine.record(next)}
-        keys="Mod+Shift+Enter"
-      >
-        Record {next?.split("/").pop() ?? "a program"}
-      </Button>{#if !machine.can(next)}<p class="faint">It records C, C++, Rust, Zig and Python.</p>{/if}
-    </div>{/if}
+  {:else}<Blank title="Record a run, then move through it both ways">
+      {machine.can(next)
+        ? "Every line that ran, every value it changed, and a picture of what is in memory."
+        : "It records C, C++, Rust, Zig and Python. Open such a file first."}{#snippet action()}<Button
+          look="path"
+          icon={History}
+          disabled={!machine.can(next)}
+          onclick={() => machine.record(next)}
+        >
+          Record {next?.split("/").pop() ?? "a program"}{#if machine.can(next)}<kbd>
+              {pretty("Mod+Shift+Enter")}
+            </kbd>{/if}
+        </Button>{/snippet}
+    </Blank>{/if}
 </div>
 
 <style>
@@ -344,6 +343,7 @@
     min-width: 58px;
     color: var(--ink);
     font-size: 12px;
+    line-height: 20px;
   }
   .where {
     flex: none;

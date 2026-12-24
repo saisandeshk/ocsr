@@ -163,13 +163,11 @@
   }
   .also {
     padding: 0 5px;
-    opacity: 0.62;
   }
   .line:hover,
   .also:hover {
     background: var(--hover);
     color: var(--ink);
-    opacity: 1;
   }
   .body {
     flex: 1;
@@ -269,7 +267,6 @@
     text-align: left;
     font: 450 12px/1.3 var(--sans);
     letter-spacing: 0;
-    opacity: 0.72;
   }
   .more {
     display: flex;

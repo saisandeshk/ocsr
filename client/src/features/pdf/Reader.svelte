@@ -1034,7 +1034,7 @@
     border-color: var(--line-3);
   }
   .page input:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .page .num {
     font-size: 11.5px;
@@ -1073,9 +1073,6 @@
     color: var(--ink);
     font: 400 13px var(--sans);
     outline: none;
-  }
-  .find input::placeholder {
-    color: var(--ink-4);
   }
   .find .num {
     padding: 5px 7px;
@@ -1165,7 +1162,7 @@
     outline: none;
   }
   .say input:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .bar {
     width: min(280px, 80%);

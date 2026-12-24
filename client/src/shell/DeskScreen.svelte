@@ -82,6 +82,7 @@
 </script>
 
 {#if desk.ws}
+  <h1 class="sr">{desk.ws.name}</h1>
   <div class={["desk", { wide }]}>
     {#if wide}<nav class="rail" aria-label="Outline">
         {#each rail as s (s.id)}<Lazy load={s.load} />{/each}
@@ -109,7 +110,7 @@
     height: 100%;
   }
   .wide {
-    grid-template-columns: 264px minmax(0, 1fr);
+    grid-template-columns: clamp(208px, 18vw, 264px) minmax(0, 1fr);
   }
   .rail {
     min-width: 0;

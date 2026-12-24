@@ -64,10 +64,10 @@ function theme() {
     scrollbarSliderBackground: v("--line-2") + "99",
     scrollbarSliderHoverBackground: v("--line-3"),
     scrollbarSliderActiveBackground: v("--line-3"),
-    black: dark ? "#3c3c45" : "#09090b",
-    white: dark ? "#c8c8d0" : "#6b6b76",
+    black: v(dark ? "--line-3" : "--ink"),
+    white: v(dark ? "--ink-2" : "--ink-4"),
     brightBlack: v("--ink-4"),
-    brightWhite: dark ? "#f4f4f5" : "#33333a",
+    brightWhite: v(dark ? "--ink" : "--ink-2"),
     ...c,
     ...Object.fromEntries(Object.entries(c).map(([k, x]) => ["bright" + k[0].toUpperCase() + k.slice(1), up(x)])),
   };

@@ -124,8 +124,8 @@
     user-select: none;
   }
   .paper {
-    box-shadow: 0 0 0 14px #f7f7f8;
-    background: #f7f7f8;
+    box-shadow: 0 0 0 14px var(--paper);
+    background: var(--paper);
     border-radius: 2px;
   }
   p {

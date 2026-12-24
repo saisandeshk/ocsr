@@ -33,9 +33,9 @@
 <svelte:window onkeydowncapture={keyboard} onpagehide={() => void desk.flush(true)} />
 <div class="app">
   <TopBar />
-  <div class="screen">
+  <main class="screen">
     {#if route.view === "w"}<DeskScreen />{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}
-  </div>
+  </main>
 </div>
 <Palette /><Settings /><Toasts />
 

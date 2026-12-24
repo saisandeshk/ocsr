@@ -647,9 +647,6 @@
     color: var(--ink);
     font: 400 12.5px/1 var(--sans);
   }
-  input::placeholder {
-    color: var(--ink-4);
-  }
   .at {
     position: absolute;
     inset: 0 9px;

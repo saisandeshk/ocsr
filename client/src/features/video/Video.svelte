@@ -25,6 +25,7 @@
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/arrows";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
@@ -473,9 +474,10 @@
     {#if parts.length}
       <section class="beside">
         <div class="heads">
-          <div role="tablist" aria-label="About this video">
+          <div role="tablist" aria-label="About this video" {@attach arrows}>
             {#each parts as [p, label]}<button
                 role="tab"
+                tabindex={part === p ? 0 : -1}
                 aria-selected={part === p}
                 onclick={() => setPref("videoPart", p)}
               >
@@ -674,9 +676,6 @@
     outline: none;
     color: var(--ink);
     font: 400 12.5px/1 var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   .part {
     position: relative;

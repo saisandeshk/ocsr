@@ -116,7 +116,7 @@
     border-color: var(--line-3);
   }
   label:focus-within {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   input {
     flex: 1;
@@ -126,9 +126,6 @@
     background: none;
     outline: none;
     color: var(--ink);
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   kbd {
     font: 500 10.5px/1 var(--mono);
