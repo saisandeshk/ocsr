@@ -34,11 +34,11 @@ function setup(): Gl | null {
 }
 
 const N = 48, small = new OffscreenCanvas(N, N), peek = small.getContext("2d", { willReadFrequently: true })!; peek.imageSmoothingEnabled = false;
-/** The commonest color of a stretch of the page, how much of it that is, how much is light, and how many colors there are. */
-function look(src: CanvasImageSource, x: number, y: number, w: number, h: number) {
+/** The commonest color of a stretch of the page, how much of it that is, how much is light (and of its edge), and how many colors there are. */
+function look(src: CanvasImageSource, x: number, y: number, w: number, h: number) { let edge = 0;
   peek.drawImage(src, x, y, w, h, 0, 0, N, N); const d = peek.getImageData(0, 0, N, N).data, bins = new Map<number, number[]>(); let light = 0;
-  for (let i = 0; i < d.length; i += 4) { const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4), b = bins.get(k) || [0, 0, 0, 0]; b[0]++; for (let c = 0; c < 3; c++) b[c + 1] += d[i + c]; bins.set(k, b); if (d[i] * 3 + d[i + 1] * 6 + d[i + 2] > 2190) light++; }
-  const [n, ...sum] = [...bins.values()].sort((a, b) => b[0] - a[0])[0], color = sum.map((v) => v / n / 255); return { color, bright: color[0] * 0.3 + color[1] * 0.6 + color[2] * 0.1, share: n / N / N, light: light / N / N, colors: bins.size };
+  for (let i = 0; i < d.length; i += 4) { const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4), b = bins.get(k) || [0, 0, 0, 0]; b[0]++; for (let c = 0; c < 3; c++) b[c + 1] += d[i + c]; bins.set(k, b); if (d[i] * 3 + d[i + 1] * 6 + d[i + 2] > 2190) { light++; const at = i >> 2, r = at % N, s = (at / N) | 0; if (!r || !s || r === N - 1 || s === N - 1) edge++; } }
+  const [n, ...sum] = [...bins.values()].sort((a, b) => b[0] - a[0])[0], color = sum.map((v) => v / n / 255); return { color, bright: color[0] * 0.3 + color[1] * 0.6 + color[2] * 0.1, share: n / N / N, light: light / N / N, edge: edge / (4 * N - 4), colors: bins.size };
 }
 /** A scanned page has shadows and stains. This is what its paper looks like in each of 8 × 12 places. */
 function paperOf(src: CanvasImageSource, w: number, h: number, whole: number[]) {
@@ -54,7 +54,8 @@ function recolor({ page, images, surface, ink }: Job): ImageBitmap {
   const photos: number[][] = []; let scan = false;
   for (let i = 0; i + 5 < images.length; i += 6) {
     const xs = [images[i], images[i + 2], images[i + 4]].map((v) => v * W), ys = [images[i + 1], images[i + 3], images[i + 5]].map((v) => v * H), x = Math.ceil(Math.max(0, Math.min(...xs))), y = Math.ceil(Math.max(0, Math.min(...ys))), w = Math.floor(Math.min(W, Math.max(...xs))) - x, h = Math.floor(Math.min(H, Math.max(...ys))) - y; if (w < 20 || h < 20) continue;
-    const l = look(page, x, y, w, h), full = w * h > W * H * 0.8; if (l.light < 0.4 || (l.colors > 150 && !(full && l.light > 0.5))) photos.push([x, y, w, h]); else if (full) scan = true;
+    const l = look(page, x, y, w, h), full = w * h > W * H * 0.8; // A drawing on white has white edges and belongs to the paper. A photograph fills its frame.
+    if (l.light < 0.4 || (l.colors > 150 && l.edge < 0.8 && !(full && l.light > 0.5))) photos.push([x, y, w, h]); else if (full) scan = true;
   }
   const g = setup(), paper = all.bright > 0.8 && all.share > 0.2 ? all.color.map((v) => (v > 0.985 ? 1 : v)) : [1, 1, 1];
   if (!g) { const [c, o] = out(); o.filter = "invert(.93) hue-rotate(180deg)"; o.drawImage(page, 0, 0); o.filter = "none"; for (const [x, y, w, h] of photos) o.drawImage(page, x, y, w, h, x, y, w, h); return c.transferToImageBitmap(); }

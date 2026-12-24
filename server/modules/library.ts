@@ -17,12 +17,12 @@ import { download, isPdf, page } from "./library/download.ts";
 import { Readers, Unreadable } from "./library/readers.ts";
 
 type Card = { title: string; by?: string; aka: string[]; pages: number; sizes: [number, number, number][]; labels?: string[]; outline: Heading[]; bad?: string; locked?: boolean };
-type Words = { labels?: string[]; outline: Heading[]; column?: [number, number]; blank?: boolean };
+type Words = { labels?: string[]; outline: Heading[]; column?: BookInfo["column"]; blank?: boolean };
 /** What is yours about a book. */
 type Kept = { added?: number; opened?: number; at?: Place; view?: BookView; title?: string; by?: string; url?: string; password?: string };
 type Copy = { path: string; size: number; at: number; shelf?: string; own: boolean };
 /** Raise this when reading gets better, and every book is read again. */
-const VERSION = 1;
+const VERSION = 1, SMALL = 360;
 const clean = (s: string) => s.replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "").slice(0, 120) || "Untitled";
 
 export class Library {
@@ -113,10 +113,10 @@ export class Library {
   marks(id: string): Highlight[] { return this.app.store.get("pdf-marks", id) || []; }
   setMarks(id: string, change: (list: Highlight[]) => Highlight[]) { const marks = change(this.marks(id)).sort((a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1]); this.app.store.put("pdf-marks", id, marks); this.app.emit("pdf-marks", { id, marks }); return marks; }
 
-  private picture(id: string, page: number) { return join(this.dir, "pages", `${id}-${page}.webp`); }
-  /** A small picture of a page, drawn the first time someone looks at it. */
-  async show(c: Ctx, id: string, page: number) {
-    const file = this.picture(id, page), path = this.path(id); if (!existsSync(file)) { const card = await this.card(id); if (card.bad || !(page >= 1 && page <= card.pages)) throw new Fail(404, "No such page."); if (!existsSync(file)) await this.readers.ask("picture", { path, password: this.kept(id).password, page, width: 360, file }); }
+  private picture(id: string, page: number, width = SMALL) { return join(this.dir, "pages", `${id}-${page}${width === SMALL ? "" : "-" + width}.webp`); }
+  /** A picture of a page, drawn the first time someone looks at it: small for lists, or as wide as the reader wants one to show while the book itself is opening. */
+  async show(c: Ctx, id: string, page: number, wide = 0) {
+    const width = wide > SMALL ? Math.min(1600, Math.ceil(wide / 200) * 200) : SMALL, file = this.picture(id, page, width), path = this.path(id); if (!existsSync(file)) { const card = await this.card(id); if (card.bad || !(page >= 1 && page <= card.pages)) throw new Fail(404, "No such page."); if (!existsSync(file)) await this.readers.ask("picture", { path, password: this.kept(id).password, page, width, file }); }
     sendFile(c, file, { "Cache-Control": "private, max-age=31536000, immutable", "X-Images": readFileSync(file + ".json", "utf8") });
   }
 
@@ -236,7 +236,7 @@ export default function (app: App) {
   app.route("GET", "/api/library/pdfjs/:kind/:file", (c) => { if (!/^(cmaps|standard_fonts|wasm|iccs)$/.test(c.params.kind)) throw new Fail(404, "No such file."); sendFile(c, inside(join(root, "node_modules/pdfjs-dist", c.params.kind), c.params.file), { "Cache-Control": "private, max-age=2592000" }); });
   app.route("GET", "/api/library/:id", (c) => lib.info(id(c)));
   app.route("GET", "/api/library/:id/file", async (c) => { await lib.look(); sendFile(c, lib.path(id(c)), { "Content-Type": "application/pdf", "Cache-Control": "private, max-age=31536000, immutable" }); });
-  app.route("GET", "/api/library/:id/page/:page", (c) => lib.show(c, id(c), Number(c.params.page)));
+  app.route("GET", "/api/library/:id/page/:page", (c) => lib.show(c, id(c), Number(c.params.page), Number(c.query("w")) || 0));
   app.route("GET", "/api/library/:id/find", (c) => lib.hits(id(c), c.query("q")));
   app.route("GET", "/api/library/:id/place", (c) => lib.place(id(c), { section: c.query("section"), page: c.query("page"), find: c.query("find"), near: Number(c.query("near")) || undefined }));
   app.route("GET", "/api/library/:id/key", (c) => ({ password: lib.password(id(c)) }));

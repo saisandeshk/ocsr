@@ -14,8 +14,7 @@
   });
   let from = ""; $effect(() => { if (m?.id !== from) { from = m?.id || ""; note = m?.note || ""; } });
   const keep = () => { const x = r.marks.find((x) => x.id === from), text = note.trim() || undefined; if (x && x.note !== text) r.save({ ...x, note: text }); };
-  async function write() { const made = await r.mark("mark"); if (made) { r.picked = made.id; requestAnimationFrame(() => el?.querySelector("textarea")?.focus()); } }
-  export { write };
+  export async function write() { const made = await r.mark("mark"); if (made) { r.picked = made.id; requestAnimationFrame(() => el?.querySelector("textarea")?.focus()); } }
   const grow = (t: HTMLTextAreaElement) => { t.style.height = "0"; t.style.height = Math.min(180, t.scrollHeight + 1) + "px"; };
 </script>
 {#if at}

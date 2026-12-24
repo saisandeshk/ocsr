@@ -2,6 +2,10 @@
 import Recolor from "./recolor.worker.ts?worker";
 const hex = (name: string) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255); };
 let worker: Worker | null = null, next = 1; const waiting = new Map<number, (page: ImageBitmap | null) => void>();
+/** The server's picture of a page, for thumbnails and for the moment before a book is open. */
+export async function pictureOf(id: string, n: number, dark: boolean, signal: AbortSignal, w = 0): Promise<ImageBitmap> {
+  const res = await fetch(`/api/library/${id}/page/${n}${w ? "?w=" + w : ""}`, { signal }); if (!res.ok) throw new Error("No picture."); const b = await createImageBitmap(await res.blob()), out = dark ? await darken(b, JSON.parse(res.headers.get("X-Images") || "[]")) : b; if (signal.aborted) out.close(); signal.throwIfAborted(); return out;
+}
 /** Takes the picture over. `images`: six numbers for each image on the page, three of its corners as fractions. */
 export async function darken(page: ImageBitmap, images: ArrayLike<number>): Promise<ImageBitmap> {
   if (!worker) { worker = new Recolor(); worker.onmessage = (e) => { waiting.get(e.data.n)?.(e.data.page); waiting.delete(e.data.n); }; }

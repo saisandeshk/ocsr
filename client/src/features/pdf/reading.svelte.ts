@@ -57,12 +57,12 @@ export class Reading {
   roomForTwo = $derived(this.w >= 760);
   two = $derived(!!this.view.two && this.roomForTwo && this.sizes.length > 2);
   layout = $derived.by(() => {
-    const { sizes, w, h, two, zoom, dpr, info } = this; if (!sizes.length || !w || !h) return { rows: [] as Row[], w: 0, h: 0 }; const snap = (v: number) => Math.round(v * dpr) / dpr, side = w < 560 ? 0 : GAP, rows: Row[] = [], col = zoom === "text" && !this.turn ? info!.column : undefined; let top = side ? GAP : 0, width = w;
+    const { sizes, w, h, two, zoom, dpr, info } = this; if (!sizes.length || !w || !h) return { rows: [] as Row[], w: 0, h: 0 }; const snap = (v: number) => Math.round(v * dpr) / dpr, side = w < 560 ? 0 : GAP, rows: Row[] = [], cols = zoom === "text" && !this.turn && !two ? info!.column : undefined; let top = side ? GAP : 0, width = w;
     for (let i = 0; i < sizes.length; ) {
-      const pair = two && i > 0 && i + 1 < sizes.length ? [i, i + 1] : [i], wide = pair.reduce((s, k) => s + sizes[k][0], 0), tall = Math.max(...pair.map((k) => sizes[k][1])), room = w - side * 2 - (pair.length - 1) * GAP, fit = room / wide;
+      const col = cols?.[i % 2], pair = two && i > 0 && i + 1 < sizes.length ? [i, i + 1] : [i], wide = pair.reduce((s, k) => s + sizes[k][0], 0), tall = Math.max(...pair.map((k) => sizes[k][1])), room = w - side * 2 - (pair.length - 1) * GAP, fit = room / wide;
       // Fitted to the text, the white margins hang over the edges. A single page never grows past what is comfortable to read.
-      const scale = typeof zoom === "number" ? zoom * POINT : zoom === "page" ? Math.min(fit, (h - GAP * 2) / tall) : col && !two ? Math.min((w - Math.max(24, side * 3)) / ((col[1] - col[0]) * wide), POINT * 2) : Math.min(fit, POINT * 1.75);
-      const full = wide * scale + (pair.length - 1) * GAP, line = Math.max(w, full + side * 2), row: Row = { top: snap(top), h: snap(tall * scale), pages: [] }; let x = col && !two ? w / 2 - ((col[0] + col[1]) / 2) * wide * scale : (line - full) / 2; if (!col || two) width = Math.max(width, line);
+      const scale = typeof zoom === "number" ? zoom * POINT : zoom === "page" ? Math.min(fit, (h - GAP * 2) / tall) : cols ? Math.min((w - Math.max(24, side * 3)) / (Math.max(...cols.map(([a, b]) => b - a)) * wide), POINT * 2) : Math.min(fit, POINT * 1.75);
+      const full = wide * scale + (pair.length - 1) * GAP, line = Math.max(w, full + side * 2), row: Row = { top: snap(top), h: snap(tall * scale), pages: [] }; let x = col ? w / 2 - ((col[0] + col[1]) / 2) * wide * scale : (line - full) / 2; if (!col) width = Math.max(width, line);
       for (const k of pair) { const pw = snap(sizes[k][0] * scale), ph = snap(sizes[k][1] * scale); row.pages.push({ n: k + 1, x: snap(x), y: row.top + snap((row.h - ph) / 2), w: pw, h: ph, scale }); x += pw + GAP; } rows.push(row); top += row.h + GAP; i += pair.length;
     }
     return { rows, w: Math.round(width), h: Math.round(top - GAP + (side ? GAP : 0)) };
@@ -121,6 +121,8 @@ export class Reading {
   /** The page's own geometry, turned the way you turned it. */
   shape(n: number): PageViewport | undefined { const key = n + ":" + this.turn, have = this.views.get(key), p = this.loaded.get(n); if (have || !p) return have; const v = p.getViewport({ scale: 1, rotation: (p.rotate + this.turn) % 360 }); this.views.set(key, v); return v; }
   words(n: number): Promise<Words> { let w = this.wordsBy.get(n); if (!w) { w = this.page(n).then(async (p) => { const c = await p.getTextContent(), x = new Words(c.items as any, c.styles); this.ready.set(n, x); return x; }); w.catch(() => this.wordsBy.delete(n)); this.wordsBy.set(n, w); } return w; }
+  /** Fetches what the next pages need, so that they are here before you are. */
+  async ahead() { const n = this.here.page; for (let k = 1; k < 5 && !this.gone && this.here.page === n; k++) if (n + k <= this.sizes.length) await this.words(n + k).catch(() => {}); }
   /** Lets go of what pages far away have parsed. */
   leave(n: number) { if (this.loaded.size > 30) for (const [k, p] of this.loaded) if (Math.abs(k - n) > 12) try { p.cleanup(); this.loaded.delete(k); this.pages.delete(k); } catch {} }
 

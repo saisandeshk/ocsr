@@ -48,7 +48,7 @@
   const spotNow = () => { const p = r?.placeAt(0); return p && r!.h ? [p.page, +(p.y ?? 0).toFixed(4)] : source.at?.spot; };
   let kept = "", timer = 0;
   function keepPlace() { const at = spotNow(); if (!r?.info || !r.h || !at || kept === at.join()) return; kept = at.join(); if (desk.sources.some((s) => s.id === source.id)) desk.patch(source.id, { at: { spot: at } }); void api.patch("/library/" + r.id, { at: { page: at[0], y: at[1] } }).catch(() => (kept = "")); }
-  $effect(() => { if (!r?.info || !active) return; void r.top; void r.layout; clearTimeout(timer); timer = window.setTimeout(keepPlace, 700); });
+  $effect(() => { if (!r?.info || !active) return; void r.top; void r.layout; clearTimeout(timer); timer = window.setTimeout(() => { keepPlace(); if (r?.file) void r.ahead(); }, 700); });
   $effect(() => on("pdf-marks", (e) => { if (r && e.id === r.id) r.marks = e.marks; })); $effect(() => on("library-read", (e) => { if (e.id === r?.id) void r!.refresh(); }));
   $effect(() => on("reconnected", () => { if (r?.trouble || r?.error) r.retry(); }));
 
@@ -92,7 +92,7 @@
   let typed = $state<string | null>(null);
   async function toPage(e: Event) { e.preventDefault(); const t = (typed ?? "").trim(); typed = null; el?.focus({ preventScroll: true }); if (!t || t === r!.label(r!.here.page)) return; const l = info!.labels, i = l ? l.findIndex((x) => x.toLowerCase() === t.toLowerCase()) : /^\d+$/.test(t) ? +t - 1 : -1; if (i >= 0 && i < info!.pages) return r!.jump({ page: i + 1 }); if (l && /^\d+$/.test(t) && +t <= info!.pages && +t > 0) return r!.jump({ page: +t }); try { r!.jump({ ...(await api.get(`/library/${r!.id}/place?section=${encodeURIComponent(t)}`)), mark: true }); } catch { toast(`There is no page or section ${t} in this book.`); } }
   const zooms = [["width", "Fit the width"], ["text", "Fit the text"], ["page", "Fit the page"]] as const, menu = (): Item[] => { const b = r!, v = b.view; return [...zooms.filter(([z]) => z !== "text" || info!.column).map(([z, label]) => ({ label, checked: b.zoom === z, run: () => b.set({ zoom: z }) })), ...[1, 1.25, 1.5, 2].map((z) => ({ label: `${z * 100}%`, checked: typeof b.zoom === "number" && Math.abs(b.zoom - z) < 0.005, run: () => b.set({ zoom: z }) })), "line",
-    { label: "Two pages side by side", checked: !!v.two, disabled: !b.roomForTwo, note: b.roomForTwo ? undefined : "needs room", run: () => b.set({ two: !v.two }) }, { label: "Turn right", run: () => b.set({ turn: (b.turn + 90) % 360 }) }, ...(look.dark ? [{ label: "Dark pages", checked: b.dark, note: v.dark === undefined ? undefined : "this book", run: () => b.set({ dark: !b.dark }) }] : []), "line",
+    { label: "Two pages side by side", checked: !!v.two, disabled: !b.roomForTwo, run: () => b.set({ two: !v.two }) }, { label: "Turn right", run: () => b.set({ turn: (b.turn + 90) % 360 }) }, ...(look.dark ? [{ label: "Dark pages", checked: b.dark, note: v.dark === undefined ? undefined : "this book", run: () => b.set({ dark: !b.dark }) }] : []), "line",
     ...(narrow ? [{ label: "Contents", icon: ListTree, run: () => open("contents") }, { label: "Marks", run: () => open("marks") }] : []), { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") }]; };
   const here = () => active && !!r?.info && !r.info.bad, mine = () => here() && inside;
   $effect(() => { if (!active) return; return untrack(() => command(

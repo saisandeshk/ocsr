@@ -47,7 +47,9 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
   async card({ path, password, cover }) {
     const doc = await open(path, password), info: any = (await doc.getMetadata().catch(() => null))?.info || {}, file = nameFrom(path), said = goodTitle(info.Title), sizes: [number, number, number][] = [];
     for (let n = 1; n <= doc.numPages; n++) { const v = (await doc.getPage(n)).getViewport({ scale: 1 }), w = +v.width.toFixed(2), h = +v.height.toFixed(2), last = sizes.at(-1); if (last && last[1] === w && last[2] === h) last[0]++; else sizes.push([1, w, h]); }
-    const labels = await doc.getPageLabels().catch(() => null), page = said || file.title.split(" ").length > 2 ? {} : await titlePage(doc).catch(() => ({}) as { title?: string; by?: string }), title = said || page.title || file.title;
+    const labels = await doc.getPageLabels().catch(() => null), page = said ? {} : await titlePage(doc).catch(() => ({}) as { title?: string; by?: string }), bare = (s = "") => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    // The name of a file has lost its punctuation; the title page still has it.
+    const title = said || (file.title.split(" ").length < 3 || bare(page.title).includes(bare(file.title)) ? page.title : "") || file.title;
     // "Algorithms_Erickson.pdf", whose first page says only "Algorithms": the rest is the author.
     const by = goodAuthor(info.Author) || file.by || page.by || (page.title && file.title.startsWith(page.title + " ") ? file.title.slice(page.title.length + 1) : undefined);
     await picture(doc, 1, 360, cover).catch(() => {});
@@ -56,15 +58,15 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
 
   /** The words of every page, into the index, and what only the words can tell. */
   async text({ path, password, id, db, card }) {
-    const doc = await open(path, password), texts: string[] = [], pages: Line[][] = [], left: number[] = [], right: number[] = [], views: pdfjs.PageViewport[] = [];
+    const doc = await open(path, password), texts: string[] = [], pages: Line[][] = [], sides: [number, number][][] = [[], []], views: pdfjs.PageViewport[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n), v = page.getViewport({ scale: 1 }), said = pageText((await page.getTextContent().catch(() => ({ items: [] }))).items as TextItem[]), lines = linesOf(said); views.push(v); texts.push(plain(said.text)); pages.push(lines); page.cleanup();
-      if (lines.length > 12 && !v.rotation) { const xs = lines.flatMap((l) => [v.convertToViewportPoint(l.x, 0)[0] / v.width, v.convertToViewportPoint(l.x2, 0)[0] / v.width]).filter((x) => x > 0 && x < 1).sort((a, b) => a - b); left.push(xs[0]); right.push(xs.at(-1)!); }
+      if (lines.length > 12 && !v.rotation) { const xs = lines.flatMap((l) => [v.convertToViewportPoint(l.x, 0)[0] / v.width, v.convertToViewportPoint(l.x2, 0)[0] / v.width]).filter((x) => x > 0 && x < 1).sort((a, b) => a - b); sides[(n - 1) % 2].push([xs[0], xs.at(-1)!]); }
     }
-    left.sort((a, b) => a - b); right.sort((a, b) => a - b); const wide = left.length ? [left[Math.floor(left.length * 0.08)], right[Math.floor(right.length * 0.92)]].map((x) => +x.toFixed(4)) : undefined;
+    const edge = (l: [number, number][]): [number, number] => { const at = (k: 0 | 1, q: number) => +l.map((x) => x[k]).sort((a, b) => a - b)[Math.floor(l.length * q)].toFixed(4); return [at(0, 0.08), at(1, 0.92)]; }, wide = sides[0].length && sides[1].length ? ([edge(sides[0]), edge(sides[1])] as const) : undefined;
     const base = new DatabaseSync(db); base.exec("pragma busy_timeout=20000; pragma synchronous=off; begin immediate"); const put = base.prepare("insert into pages (book, page, text) values (?,?,?)");
     base.prepare("delete from pages where book=?").run(id); texts.forEach((t, i) => t.trim() && put.run(id, i + 1, t)); base.exec("commit"); base.close();
-    return { labels: card.labels || printedNumbers(pages), outline: fullOutline(card.outline, pages, (n, y) => { const v = views[n - 1]; return +Math.max(0, Math.min(1, v.convertToViewportPoint(0, y)[1] / v.height)).toFixed(4); }), column: wide && wide[1] - wide[0] > 0.3 ? wide : undefined, blank: !texts.some((t) => t.trim()) };
+    return { labels: card.labels || printedNumbers(pages), outline: fullOutline(card.outline, pages, (n, y) => { const v = views[n - 1]; return +Math.max(0, Math.min(1, v.convertToViewportPoint(0, y)[1] / v.height)).toFixed(4); }), column: wide?.every(([a, b]) => b - a > 0.3) ? wide : undefined, blank: !texts.some((t) => t.trim()) };
   },
 
   async picture({ path, password, page, width, file }) { return picture(await open(path, password), page, width, file); },

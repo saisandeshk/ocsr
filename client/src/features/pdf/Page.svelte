@@ -6,17 +6,22 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { pictureOf } from "./dark";
   import { draw, inTurn, type Area } from "./engine";
   import type { Box, Reading } from "./reading.svelte";
   import type { Rect } from "./text";
   let { r, box }: { r: Reading; box: Box } = $props();
   type Link = Rect & { url?: string; dest?: any };
   const MOST = 14e6, n = $derived(box.n), w = $derived(box.w), h = $derived(box.h), scale = $derived(box.scale);
-  let canvas: HTMLCanvasElement, sharp = $state<HTMLCanvasElement>(), drawn = $state(false), failed = $state(false), words = $state(0), links = $state.raw<Link[]>([]), area = $state.raw<Area | null>(null), again = $state(0);
+  let canvas: HTMLCanvasElement, sharp = $state<HTMLCanvasElement>(), drawn = $state(false), early = $state(false), failed = $state(false), words = $state(0), links = $state.raw<Link[]>([]), area = $state.raw<Area | null>(null), again = $state(0);
   const put = (c: HTMLCanvasElement, b: ImageBitmap) => { c.width = b.width; c.height = b.height; c.getContext("bitmaprenderer")!.transferFromImageBitmap(b); };
   /** Device pixels of the whole page, and the part of them one canvas can carry. */
   const W = $derived(Math.max(1, Math.round(w * r.dpr))), H = $derived(Math.max(1, Math.round(h * r.dpr))), share = $derived(W * H > MOST ? Math.sqrt(4e6 / (W * H)) : 1);
 
+  // While the book is still opening, the server's own drawing of the page can be read already.
+  $effect(() => {
+    if (r.file || drawn || early || r.away(n) > 1e3 || r.turn) return; const stop = new AbortController(); void pictureOf(r.id, n, r.dark, stop.signal, Math.round(w * r.dpr)).then((b) => { if (drawn) return b.close(); put(canvas, b); early = true; }, () => {}); return () => stop.abort();
+  });
   $effect(() => {
     if (!r.file) return; const o = { scale: scale * r.dpr * share, w: Math.round(W * share), h: Math.round(H * share), turn: r.turn, dark: r.dark }, stop = new AbortController(), num = n; void again;
     const start = setTimeout(async () => {
@@ -52,8 +57,8 @@
   const lit = $derived(r.flash?.page === n ? r.flash : null), litRects = $derived(!lit ? [] : lit.to > lit.from ? inside([n, lit.from], [n, lit.to]) : [{ x: 0, y: Math.max(0, lit.y - 0.004), w: 1, h: Math.min(0.04, 34 / h) }]);
   const pct = (q: Rect) => `left:${q.x * 100}%;top:${q.y * 100}%;width:${q.w * 100}%;height:${q.h * 100}%`;
 </script>
-<div class={["page", { dark: r.dark, drawn }]} data-page={n} style:left={box.x + "px"} style:top={box.y + "px"} style:width={w + "px"} style:height={h + "px"} role="img" aria-label={`Page ${r.label(n)}`}>
-  {#if !drawn}<div class="wait">{#if failed}<p>This page did not arrive.</p><Button size="s" onclick={() => { failed = false; again++; r.retry(); }}>Try again</Button>{:else}<span class="num">{r.label(n)}</span>{/if}</div>{/if}
+<div class={["page", { dark: r.dark, drawn, early }]} data-page={n} style:left={box.x + "px"} style:top={box.y + "px"} style:width={w + "px"} style:height={h + "px"} role="img" aria-label={`Page ${r.label(n)}`}>
+  {#if !drawn && !early}<div class="wait">{#if failed}<p>This page did not arrive.</p><Button size="s" onclick={() => { failed = false; again++; r.retry(); }}>Try again</Button>{:else}<span class="num">{r.label(n)}</span>{/if}</div>{/if}
   <canvas bind:this={canvas}></canvas>
   <canvas bind:this={sharp} hidden={!area} style:left={(area?.x ?? 0) / r.dpr + "px"} style:top={(area?.y ?? 0) / r.dpr + "px"} style:width={(area?.w ?? 0) / r.dpr + "px"} style:height={(area?.h ?? 0) / r.dpr + "px"}></canvas>
   <div class="ink">
@@ -67,7 +72,7 @@
 </div>
 <style>
   .page { position: absolute; background: #fff; box-shadow: 0 0 0 1px var(--line-2); isolation: isolate; contain: layout style; } .page.dark { background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .page:not(.drawn) canvas { visibility: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .page:not(.drawn, .early) canvas { visibility: hidden; }
   .wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--ink-3); } .wait .num { font-size: 22px; color: #0002; } .dark .wait .num { color: var(--line-3); } .page:not(.dark) .wait p { color: #555; }
   /* Color goes into the paper, not over the words: multiplied into white, screened onto black, letters keep their edges. */
   .ink { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; --paper: #fff; --on: #0a0a0c; } .dark .ink { mix-blend-mode: screen; --paper: #000; --on: var(--ink); }

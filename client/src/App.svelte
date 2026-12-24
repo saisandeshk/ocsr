@@ -18,4 +18,4 @@
 <svelte:window onkeydowncapture={keyboard} onbeforeunload={() => void desk.flush()} />
 <div class="app"><TopBar /><div class="screen">{#if route.view === "w"}<DeskScreen />{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}</div></div>
 <Palette /><Settings /><Toasts />
-<style> .app { display: grid; grid-template-rows: var(--h-bar) minmax(0, 1fr); height: 100%; } .screen { min-height: 0; view-transition-name: screen; }</style>
+<style> .app { display: grid; grid-template: var(--h-bar) minmax(0, 1fr) / minmax(0, 1fr); height: 100%; } .screen { min-height: 0; view-transition-name: screen; }</style>

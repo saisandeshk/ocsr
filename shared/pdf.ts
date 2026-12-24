@@ -19,8 +19,8 @@ export type BookInfo = Book & {
   /** The numbers printed on the pages, where they differ from 1, 2, 3. */
   labels?: string[];
   outline: Heading[];
-  /** Left and right edge of the text, as fractions of the page's width. */
-  column?: [number, number];
+  /** Left and right edge of the text as fractions of the page's width: on odd pages, then on even ones, whose margins often differ. */
+  column?: [[number, number], [number, number]];
   /** Whether the text has been read yet. Until then the outline may be thinner and find has nothing. */
   read: boolean;
   view: BookView; marks: Highlight[];
