@@ -145,7 +145,7 @@
             aria-label="Replace with"
             spellcheck="false"
             autocomplete="off"
-          />{#if find.count}<Button
+          />{#if find.count && !find.wrong}<Button
               look="quiet"
               size="s"
               icon={ReplaceAll}
@@ -178,7 +178,7 @@
   </p>
   <!-- svelte-ignore a11y_interactive_supports_focus (one of its rows is current; the arrows move it) -->
   <div
-    class="list"
+    class={["list", { old: find.wrong }]}
     role="tree"
     tabindex={rows.length ? 0 : -1}
     aria-label="Results"
@@ -333,6 +333,11 @@
     overflow: auto;
     outline: none;
     padding-bottom: 8px;
+  }
+  /* What the last good pattern found, while this one is being written. */
+  .old {
+    opacity: 0.35;
+    pointer-events: none;
   }
   .list > div {
     position: relative;

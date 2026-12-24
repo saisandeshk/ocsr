@@ -25,6 +25,8 @@ const LONG = 3000;
 
 export function provide(m: Lib, c: Connection, langs: string[]) {
   const l = m.languages;
+  // Not the old side of a comparison and other texts without a file: the server knows only files.
+  const files = langs.map((language) => ({ language, scheme: "file" }));
   const caps = c.caps;
   const all: M.IDisposable[] = [];
   const uri = (u: string) => m.Uri.parse(u);
@@ -46,7 +48,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
   // A space is no reason to open a list, whatever TypeScript says.
   if (can("completion"))
     all.push(
-      l.registerCompletionItemProvider(langs, {
+      l.registerCompletionItemProvider(files, {
         triggerCharacters: (can("completion").triggerCharacters || []).filter((x: string) => x !== " "),
         async provideCompletionItems(model, p, context, token) {
           return suggestions(
@@ -80,7 +82,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("hover"))
     all.push(
-      l.registerHoverProvider(langs, {
+      l.registerHoverProvider(files, {
         async provideHover(model, p, token) {
           const r = await ask("hover", at(model, p), token);
           const text = r && prose(r.contents, model.getLanguageId());
@@ -90,7 +92,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("signatureHelp"))
     all.push(
-      l.registerSignatureHelpProvider(langs, {
+      l.registerSignatureHelpProvider(files, {
         signatureHelpTriggerCharacters: can("signatureHelp").triggerCharacters,
         signatureHelpRetriggerCharacters: can("signatureHelp").retriggerCharacters,
         async provideSignatureHelp(model, p, token, context) {
@@ -131,15 +133,15 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
 
   const go = (method: string) => async (model: M.editor.ITextModel, p: M.Position, token: M.CancellationToken) =>
     links(await ask(method, at(model, p), token), uri);
-  if (can("definition")) all.push(l.registerDefinitionProvider(langs, { provideDefinition: go("definition") }));
-  if (can("declaration")) all.push(l.registerDeclarationProvider(langs, { provideDeclaration: go("declaration") }));
+  if (can("definition")) all.push(l.registerDefinitionProvider(files, { provideDefinition: go("definition") }));
+  if (can("declaration")) all.push(l.registerDeclarationProvider(files, { provideDeclaration: go("declaration") }));
   if (can("typeDefinition"))
-    all.push(l.registerTypeDefinitionProvider(langs, { provideTypeDefinition: go("typeDefinition") }));
+    all.push(l.registerTypeDefinitionProvider(files, { provideTypeDefinition: go("typeDefinition") }));
   if (can("implementation"))
-    all.push(l.registerImplementationProvider(langs, { provideImplementation: go("implementation") }));
+    all.push(l.registerImplementationProvider(files, { provideImplementation: go("implementation") }));
   if (can("references"))
     all.push(
-      l.registerReferenceProvider(langs, {
+      l.registerReferenceProvider(files, {
         async provideReferences(model, p, context, token) {
           return links(await ask("references", { ...at(model, p), context }, token), uri) as M.languages.Location[];
         },
@@ -147,7 +149,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("documentHighlight"))
     all.push(
-      l.registerDocumentHighlightProvider(langs, {
+      l.registerDocumentHighlightProvider(files, {
         async provideDocumentHighlights(model, p, token) {
           return (await ask("documentHighlight", at(model, p), token))?.map((h: any) => ({
             range: range(h.range),
@@ -158,7 +160,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("documentSymbol"))
     all.push(
-      l.registerDocumentSymbolProvider(langs, {
+      l.registerDocumentSymbolProvider(files, {
         async provideDocumentSymbols(model, token) {
           return ((await ask("documentSymbol", { textDocument: { uri: model.uri.toString() } }, token)) || []).map(
             symbol,
@@ -168,7 +170,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("foldingRange"))
     all.push(
-      l.registerFoldingRangeProvider(langs, {
+      l.registerFoldingRangeProvider(files, {
         onDidChange: changed.event as any,
         async provideFoldingRanges(model, _, token) {
           return (await ask("foldingRange", { textDocument: { uri: model.uri.toString() } }, token))?.map((f: any) => ({
@@ -181,7 +183,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("selectionRange"))
     all.push(
-      l.registerSelectionRangeProvider(langs, {
+      l.registerSelectionRangeProvider(files, {
         async provideSelectionRanges(model, ps, token) {
           return (
             (await ask(
@@ -200,7 +202,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
 
   if (can("rename"))
     all.push(
-      l.registerRenameProvider(langs, {
+      l.registerRenameProvider(files, {
         async provideRenameEdits(model, p, newName, token) {
           try {
             const r = await c.ask("textDocument/rename", { ...at(model, p), newName }, token);
@@ -237,7 +239,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
   if (can("codeAction"))
     all.push(
       l.registerCodeActionProvider(
-        langs,
+        files,
         {
           async provideCodeActions(model, where, context, token) {
             const box = stretch(where);
@@ -300,7 +302,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
   });
   if (can("documentFormatting"))
     all.push(
-      l.registerDocumentFormattingEditProvider(langs, {
+      l.registerDocumentFormattingEditProvider(files, {
         displayName: c.name,
         async provideDocumentFormattingEdits(model, o, token) {
           return (
@@ -311,7 +313,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     );
   if (can("documentRangeFormatting"))
     all.push(
-      l.registerDocumentRangeFormattingEditProvider(langs, {
+      l.registerDocumentRangeFormattingEditProvider(files, {
         displayName: c.name,
         async provideDocumentRangeFormattingEdits(model, r, o, token) {
           return (
@@ -327,7 +329,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
 
   if (can("inlayHint"))
     all.push(
-      l.registerInlayHintsProvider(langs, {
+      l.registerInlayHintsProvider(files, {
         onDidChangeInlayHints: changed.event,
         async provideInlayHints(model, r, token) {
           const list =
@@ -386,7 +388,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     };
     if (tokens.full)
       all.push(
-        l.registerDocumentSemanticTokensProvider(langs, {
+        l.registerDocumentSemanticTokensProvider(files, {
           onDidChange: changed.event,
           getLegend: () => legend,
           releaseDocumentSemanticTokens() {},
@@ -415,7 +417,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       );
     if (tokens.range)
       all.push(
-        l.registerDocumentRangeSemanticTokensProvider(langs, {
+        l.registerDocumentRangeSemanticTokensProvider(files, {
           onDidChange: changed.event,
           getLegend: () => legend,
           async provideDocumentRangeSemanticTokens(model, r, token) {

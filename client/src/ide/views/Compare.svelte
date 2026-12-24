@@ -28,7 +28,7 @@
     wordWrap: prefs.wrap ? ("on" as const) : ("off" as const),
     renderSideBySide: side,
   });
-  let mine: M.editor.ITextModel[] = [];
+  let mine: M.IDisposable[] = [];
   let live = true;
   let held: { path: string; done: () => void } | undefined;
   async function fill() {
@@ -77,10 +77,12 @@
     const old = mine;
     const a = make(left.text);
     const b = doc?.model ?? make(right?.text ?? "");
-    mine = b === doc?.model ? [a] : [a, b];
+    // Made here because the editor never lets go of one it makes: it would go on comparing at every edit of the file.
+    const pair = ed.createViewModel({ original: a, modified: b });
+    mine = b === doc?.model ? [pair, a] : [pair, a, b];
     changes = -1;
     ed.updateOptions({ readOnly: !doc, renderMarginRevertIcon: !!doc });
-    ed.setModel({ original: a, modified: b });
+    ed.setModel(pair);
     // In one column the lines that are gone are drawn once, with the colors known at that moment.
     (a as any).tokenization?.forceTokenization?.(Math.min(a.getLineCount(), 5000));
     old.forEach((m) => m.dispose());
