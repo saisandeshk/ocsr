@@ -1,0 +1,381 @@
+// Runs a program and writes down everything it does, one line at a time.
+//
+//   recorder PLAN SHIM program args…      stdin: the program's   stdout: the recording   fd 3: "m" records more
+//
+// The plan (made by shared/trace/dwarf.ts from the debug information) lists the addresses where lines begin, the
+// functions they belong to and where the globals are. Every such address gets a breakpoint. At each one the program
+// is stopped, its stack, globals and heap are compared with the copy from the stop before, and the differences are
+// written out. shared/trace/timeline.ts reads them, and its comments describe the format.
+//
+// Three more kinds of breakpoint make the answer to "which line wrote this?" exact:
+//   after calls    the store in `x = f()` belongs to this line, not to the last line of f
+//   at stores      a value written over an equal one changes nothing, but it was written
+//   at returns     to know what a function gave back
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <sys/personality.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/uio.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "log.h"
+#if defined(__x86_64__)
+#include "x86_64.h"
+#else
+#error "The recorder knows x86-64 only. Write a sibling of x86_64.h for this processor."
+#endif
+
+enum { PAGE = 4096, RED_ZONE = 128, WHOLE = 128 << 10, OUTPUT_LIMIT = 4 << 20, BYTES_LIMIT = 48 << 20 };
+enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END };
+enum { NOTE_THREAD = 1, NOTE_FORK, NOTE_EXEC, NOTE_OUTPUT_CUT };
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#define PUSH(list, count, item) do { if (((count) & ((count) - 1)) == 0) (list) = grow((list), ((count) ? (count) * 2 : 1) * sizeof *(list)); (list)[(count)++] = (item); } while (0)
+
+static _Noreturn void die(const char *f, ...) { va_list a; va_start(a, f); vfprintf(stderr, f, a); va_end(a); fputc('\n', stderr); exit(1); }
+static void *grow(void *p, size_t n) { p = realloc(p, n); if (!p) die("The recorder ran out of memory."); return p; }
+static void *reserve(size_t n) { void *p = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); if (p == MAP_FAILED) die("The recorder ran out of memory."); return p; }
+
+/* ── What is written ─────────────────────────────────────────────────────── */
+
+typedef struct { uint8_t *data; size_t n, room; } buffer_t;
+static buffer_t out, runs; static uint64_t sent;
+static void room(buffer_t *b, size_t n) { if (b->n + n > b->room) b->data = grow(b->data, b->room = (b->n + n) * 2); }
+static void byte(buffer_t *b, uint8_t v) { room(b, 1); b->data[b->n++] = v; }
+static void bytes(buffer_t *b, const void *p, size_t n) { room(b, n); memcpy(b->data + b->n, p, n); b->n += n; }
+static void number(buffer_t *b, uint64_t v) { room(b, 10); do { b->data[b->n++] = (v & 127) | (v > 127 ? 128 : 0); v >>= 7; } while (v); }
+static void signed_number(buffer_t *b, int64_t v) { number(b, (uint64_t)v << 1 ^ (uint64_t)(v >> 63)); }
+static void write_all(const void *p, size_t n) { for (size_t i = 0; i < n; ) { const ssize_t k = write(1, (const uint8_t *)p + i, n - i); if (k < 0 && errno == EINTR) continue; if (k <= 0) _exit(0); i += k; } }
+// Records travel in packets, a length and that many bytes, so a reader never sees half of one.
+static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_all(&n, 4); write_all(out.data, n); sent += n; out.n = 0; }
+
+/* ── The program ─────────────────────────────────────────────────────────── */
+
+typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp; int result; } function_t;
+typedef struct { uint64_t at; int64_t off; int reg; } point_t;
+typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
+typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
+typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap; } range_t;   // [lo, known) has been compared before
+
+static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen[2];
+static uint64_t bias, text_lo, text_hi, slots; static int32_t *stop_at;
+static point_t *points; static int point_count, after_count; static function_t *functions; static int function_count;
+static stop_t *stops; static int stop_count; static store_t *stores; static int store_count;
+static range_t *ranges; static int range_count; static range_t stack; static uint64_t stack_seen; static log_t *shared; static bool by_page;
+static struct { uint64_t at, size; } *wrote; static int wrote_count;
+static struct { uint64_t lo, hi; } *constants; static int constant_count;
+static uint64_t tls_size, tls_align, limit = 50000, steps, resumed_at, resumed_bytes, register_mask, register_copy[REGS]; static uint8_t *fresh; static size_t fresh_room;
+static int last_point = -1, last_function = -1, thread_count; static uint64_t last_cfa; static bool begun, crashed, finished;
+
+static bool peek(uint64_t at, void *to, size_t n) { const struct iovec l = {to, n}, r = {(void *)at, n}; return process_vm_readv(pid, &l, 1, &r, 1, 0) == (ssize_t)n; }
+static void poke(int file, uint64_t at, const void *from, size_t n) { if (pwrite(file, from, n, at) != (ssize_t)n) die("The program's memory could not be changed: %s.", strerror(errno)); }
+
+/* ── Memory that is followed ─────────────────────────────────────────────── */
+
+static range_t *add_range(uint64_t lo, uint64_t hi, uint64_t most, bool heap) {
+    const range_t r = {.lo = lo, .hi = hi, .known = lo, .copy = reserve(most), .copy_lo = lo, .copy_hi = lo + most, .heap = heap}; PUSH(ranges, range_count, r); return &ranges[range_count - 1];
+}
+static void drop_range(int i) { munmap(ranges[i].copy, ranges[i].copy_hi - ranges[i].copy_lo); ranges[i] = ranges[--range_count]; }
+static bool mapping(uint64_t at, const char *named, uint64_t *lo, uint64_t *hi, bool *is_heap) {
+    char path[64], line[512]; snprintf(path, sizeof path, "/proc/%d/maps", pid); FILE *f = fopen(path, "r"); bool found = false;
+    while (f && !found && fgets(line, sizeof line, f)) if (sscanf(line, "%lx-%lx", lo, hi) == 2) { found = named ? strstr(line, named) != NULL : at >= *lo && at < *hi; if (is_heap) *is_heap = strstr(line, "[heap]"); }
+    if (f) fclose(f);
+    return found;
+}
+static void follow_block(uint64_t at, uint64_t size) {
+    for (int i = 0; i < range_count; i++) { range_t *r = &ranges[i]; if (r->heap && at >= r->copy_lo && at + size <= r->copy_hi) { r->hi = MAX(r->hi, at + size); return; } }
+    uint64_t lo, hi; bool brk = false; if (!mapping(at, NULL, &lo, &hi, &brk)) return;
+    if (brk) add_range(lo, at + size, 4UL << 30, true);                                                   // the main heap grows upwards from here
+    else if (size >= 64 << 10) add_range(at, at + size, size, false);                                      // malloc gives a large block its own mapping
+    else { const uint64_t arena = at & ~((64UL << 20) - 1); add_range(MAX(arena, lo), at + size, 64UL << 20, true); }   // a thread's own heap
+}
+static void unfollow(uint64_t lo, uint64_t hi) { for (int i = 0; i < range_count; i++) if (!ranges[i].heap && ranges[i].lo >= lo && ranges[i].lo < hi) drop_range(i--); }
+
+// Compares fresh bytes with the copy, writes the differences as runs, and brings the copy up to date.
+static uint64_t run_end; static int run_count;
+static void compare(uint64_t at, const uint8_t *now, uint8_t *old, size_t n) {
+    typedef uint64_t wide __attribute__((vector_size(32), aligned(1), may_alias)); size_t i = 0;
+    while (i < n) {
+        while (i + 32 <= n) { const wide d = *(const wide *)(now + i) ^ *(const wide *)(old + i); if (d[0] | d[1] | d[2] | d[3]) break; i += 32; }
+        while (i < n && now[i] == old[i]) i++;
+        if (i >= n) return;
+        size_t e = i + 1; while (e < n && now[e] != old[e]) e++;
+        signed_number(&runs, (int64_t)(at + i - run_end)); number(&runs, e - i); bytes(&runs, now + i, e - i); memcpy(old + i, now + i, e - i); run_end = at + e; run_count++; i = e;
+    }
+}
+static struct iovec *wanted; static uint8_t **wanted_copy; static int wanted_count, wanted_copy_count; static size_t wanted_bytes;
+static void want(uint64_t lo, uint64_t hi, uint8_t *copy) {
+    if (hi <= lo) return;
+    if (wanted_count && (uint64_t)wanted[wanted_count - 1].iov_base + wanted[wanted_count - 1].iov_len == lo && wanted_copy[wanted_count - 1] + wanted[wanted_count - 1].iov_len == copy) wanted[wanted_count - 1].iov_len += hi - lo;
+    else { const struct iovec v = {(void *)lo, hi - lo}; PUSH(wanted, wanted_count, v); PUSH(wanted_copy, wanted_copy_count, copy); }
+    wanted_bytes += hi - lo;
+}
+// With a lot of memory, ask the kernel which pages were written since the last stop (all present ones when `all`).
+static void want_pages(uint64_t lo, uint64_t hi, uint8_t *copy, bool all) {
+    static uint64_t bits[4096];
+    for (uint64_t at = lo & ~(PAGE - 1UL); at < hi; at += sizeof bits / 8 * PAGE) {
+        const uint64_t pages = MIN(sizeof bits / 8, (hi - at + PAGE - 1) / PAGE); if (pread(pagemap, bits, pages * 8, at / PAGE * 8) != (ssize_t)(pages * 8)) return;
+        for (uint64_t i = 0; i < pages; i++) if (all ? bits[i] >> 62 : bits[i] >> 55 & 1) { const uint64_t a = MAX(at + i * PAGE, lo), b = MIN(at + (i + 1) * PAGE, hi); want(a, b, copy + (a - lo)); }
+    }
+}
+static void differences(uint64_t frame_end, uint64_t sp, bool with_stack) {
+    size_t total = 0; for (int i = 0; i < range_count; i++) total += ranges[i].hi - ranges[i].lo;
+    uint64_t lo = 0;
+    if (with_stack && sp - RED_ZONE >= stack.copy_lo && sp < stack.copy_hi) { stack.hi = MAX(stack.hi, frame_end); lo = sp - RED_ZONE; total += stack.hi - lo; }
+    const bool was = by_page; if (total > WHOLE && pagemap >= 0) by_page = true;
+    wanted_count = wanted_copy_count = 0; wanted_bytes = 0;
+    if (lo) {   // below where the stack ended last time, nothing was compared then, so all of it is
+        const uint64_t sure = by_page && was ? MIN(stack.hi, MAX(stack_seen, lo + 2 * PAGE)) : stack.hi; want(lo, sure, stack.copy + (lo - stack.copy_lo)); if (sure < stack.hi) want_pages(sure, stack.hi, stack.copy + (sure - stack.copy_lo), false); stack_seen = lo;
+    }
+    for (int i = 0; i < range_count; i++) {
+        range_t *r = &ranges[i]; uint8_t *copy = r->copy + (r->lo - r->copy_lo);
+        if (!by_page) want(r->lo, r->hi, copy); else { if (was) want_pages(r->lo, r->known, copy, false); else r->known = r->lo; want_pages(r->known, r->hi, copy + (r->known - r->lo), true); }
+        r->known = r->hi;
+    }
+    if (wanted_bytes > fresh_room) { if (fresh) munmap(fresh, fresh_room); fresh = reserve(fresh_room = wanted_bytes * 2); }
+    uint8_t *to = fresh;
+    for (int i = 0; i < wanted_count; ) {
+        const int n = MIN(wanted_count - i, 1024); size_t want_n = 0; for (int k = 0; k < n; k++) want_n += wanted[i + k].iov_len;
+        const struct iovec l = {to, want_n}; const bool whole = process_vm_readv(pid, &l, 1, wanted + i, n, 0) == (ssize_t)want_n;
+        for (int k = 0; k < n; k++, i++) { const uint64_t at = (uint64_t)wanted[i].iov_base; if (whole || peek(at, to, wanted[i].iov_len)) compare(at, to, wanted_copy[i], wanted[i].iov_len); to += wanted[i].iov_len; }
+    }
+    if (by_page && pwrite(clear_refs, "4", 1, 0) != 1) by_page = false;
+}
+
+/* ── What happened since the last stop ───────────────────────────────────── */
+
+static void drain_output(void) {
+    for (int i = 0; i < 2; i++) {
+        struct stat s; if (fstat(output[i], &s) || (uint64_t)s.st_size <= output_seen[i]) continue;
+        if (output_seen[i] >= OUTPUT_LIMIT) { output_seen[i] = s.st_size; continue; }
+        const size_t n = MIN((uint64_t)s.st_size, OUTPUT_LIMIT) - output_seen[i]; byte(&out, T_OUTPUT); byte(&out, i + 1); number(&out, n); room(&out, n);
+        const ssize_t k = pread(output[i], out.data + out.n, n, output_seen[i]); if (k != (ssize_t)n) die("The program's output could not be read."); out.n += n; output_seen[i] = s.st_size;
+        if ((uint64_t)s.st_size >= OUTPUT_LIMIT) byte(&out, T_NOTE), byte(&out, NOTE_OUTPUT_CUT), number(&out, 0);
+    }
+}
+static void drain_log(void) {
+    if (!shared) return;
+    const uint64_t end = __atomic_load_n(&shared->written, __ATOMIC_ACQUIRE); uint64_t i = shared->read;
+    for (; i < end; i++) {
+        entry_t *e = &shared->entry[i % LOG_SIZE]; const uint32_t op = __atomic_load_n(&e->op, __ATOMIC_ACQUIRE); if (!op) break;   // another thread is still writing it
+        if (op == LOG_WROTE) { if (e->size) { const __typeof__(*wrote) w = {e->at, e->size}; PUSH(wrote, wrote_count, w); } }
+        else {
+            // Blocks a library made for itself are marked, so that forgetting to free them is not held against anyone.
+            const bool own = e->more >= text_lo && e->more < text_hi; byte(&out, T_HEAP); byte(&out, op | (op == LOG_ALLOC || op == LOG_MAP ? !own << 4 : 0)); number(&out, e->at); if (op != LOG_FREE) number(&out, e->size); if (op == LOG_MOVED) number(&out, e->more);
+            if (op == LOG_ALLOC) follow_block(e->at, e->size);
+            else if (op == LOG_MAP) add_range(e->at, e->at + e->size, e->size, false);
+            else unfollow(op == LOG_MOVED ? e->more : e->at, op == LOG_UNMAP ? e->at + e->size : (op == LOG_MOVED ? e->more : e->at) + 1);
+        }
+        e->op = 0;
+    }
+    shared->full = 0; __atomic_store_n(&shared->read, i, __ATOMIC_RELEASE);
+}
+
+static void step(const regs_t *r, int point, int function, uint64_t cfa, bool with_stack) {
+    run_count = 0; runs.n = 0; run_end = cfa;
+    if (!begun) {
+        begun = true; byte(&out, T_BEGIN); number(&out, bias); number(&out, tls_size ? THREAD_BASE(r) - ((tls_size + tls_align - 1) & -tls_align) : 0);
+        for (int i = 0; i < stop_count; i++) if (stops[i].after >= 0) { byte(&out, T_POINT); number(&out, stops[i].after); number(&out, stops[i].at - bias); }
+        for (int i = 0; i < constant_count; i++) { const size_t n = constants[i].hi - constants[i].lo; uint8_t *now = reserve(n), *zero = reserve(n); if (peek(constants[i].lo, now, n)) compare(constants[i].lo, now, zero, n); munmap(now, n); munmap(zero, n); }
+        if (tls_size) { const uint64_t n = (tls_size + tls_align - 1) & -tls_align; add_range(THREAD_BASE(r) - n, THREAD_BASE(r), n, false); }
+    }
+    drain_output(); drain_log(); differences(cfa, SP(r), with_stack);
+    for (int i = 0; register_mask >> i; i++) if (register_mask >> i & 1 && i < REGS) { const uint64_t v = reg_value(r, i); compare(256 + 8 * i, (const uint8_t *)&v, (uint8_t *)&register_copy[i], 8); }
+    for (int i = 0; i < wrote_count; i++) { byte(&out, T_WROTE); signed_number(&out, (int64_t)(wrote[i].at - cfa)); number(&out, wrote[i].size); }
+    wrote_count = 0;
+    byte(&out, 128 | (cfa != last_cfa) | (run_count > 0) << 1); number(&out, point); if (cfa != last_cfa) signed_number(&out, (int64_t)(cfa - last_cfa)); if (run_count) { number(&out, run_count); bytes(&out, runs.data, runs.n); }
+    last_point = point; last_function = function; last_cfa = cfa; steps++;
+}
+
+/* ── Breakpoints ─────────────────────────────────────────────────────────── */
+
+static stop_t *stop_for(uint64_t at) {
+    int32_t *i = &stop_at[at - text_lo]; if (*i >= 0) return &stops[*i];
+    *i = stop_count; const stop_t s = {.at = at, .point = -1, .after = -1, .function = -1}; PUSH(stops, stop_count, s); return &stops[stop_count - 1];
+}
+// Reads the code of a function from start to end, looking for calls, stores and returns.
+static void scan(const uint8_t *text, int number_) {
+    const function_t *f = &functions[number_]; int now = -1;
+    for (uint64_t at = f->lo; at < f->hi; ) {
+        if (stop_at[at - text_lo] >= 0 && stops[stop_at[at - text_lo]].point >= 0) { now = stop_at[at - text_lo]; stops[now].function = number_; stops[now].stores = stops[now].stores_end = store_count; }
+        const insn_t i = decode(text + (at - text_lo));
+        if (!i.len) { now = -1; for (at++; at < f->hi && stop_at[at - text_lo] < 0; at++) ; continue; }   // not understood: go on at the next line
+        if (i.store) {
+            const int64_t base = i.base == 6 ? f->from_fp : i.base == 7 ? f->from_sp : 0; const bool plain = i.index < 0 && !i.thread_local_ && !i.repeat;
+            if (plain && (i.pc_relative || base)) { if (now >= 0) { const store_t s = {i.pc_relative ? (int64_t)(at + i.len + i.offset) : i.offset - base, i.store, i.pc_relative}; PUSH(stores, store_count, s); stops[now].stores_end = store_count; } }
+            else if (!plain || i.base != 7) { stop_t *s = stop_for(at); s->store = true; s->function = number_; }
+        }
+        if (i.flow == RETURN && f->result) { stop_t *s = stop_for(at); s->result = true; s->function = number_; }
+        at += i.len;
+        if (i.flow == CALL && at < f->hi) { stop_t *s = stop_for(at); s->function = number_; if (s->point < 0) { s->after = point_count + after_count++; now = s - stops; s->stores = s->stores_end = store_count; } }
+        else if (i.flow != NEXT) now = -1;
+    }
+}
+static void place_breakpoints(void) {
+    const size_t n = text_hi - text_lo; uint8_t *text = malloc(n + 16), *patched = malloc(n), *copies; if (!text || !patched || pread(memory, text, n, text_lo) != (ssize_t)n) die("The program's code could not be read.");
+    memset(text + n, 0, 16); stop_at = reserve(n * 4); memset(stop_at, -1, n * 4);
+    for (int i = 0; i < point_count; i++) if (points[i].at >= text_lo && points[i].at < text_hi) stop_for(points[i].at)->point = i;
+    for (int i = 0; i < function_count; i++) scan(text, i);
+    // A copy of every instruction we stop at, somewhere near, followed by a jump back.
+    regs_t r; ptrace(PTRACE_GETREGS, pid, 0, &r); const size_t size = ((size_t)stop_count * SLOT + PAGE - 1) & -PAGE;
+    for (int i = 1; i < 64 && !slots; i++) slots = remote_map(pid, ((text_lo & -PAGE) - size - (uint64_t)i * (16UL << 20)) & -PAGE, size);
+    copies = calloc(1, size); memcpy(patched, text, n);
+    for (int i = 0; i < stop_count; i++) {
+        stop_t *s = &stops[i]; memcpy(s->code, text + (s->at - text_lo), 16); s->insn = decode(s->code);
+        s->copied = slots && relocate(s->code, &s->insn, s->at, slots + (uint64_t)i * SLOT, copies + (size_t)i * SLOT); memcpy(patched + (s->at - text_lo), TRAP, TRAP_SIZE);
+    }
+    if (slots) poke(memory, slots, copies, size);
+    poke(memory, text_lo, patched, n); free(text); free(patched); free(copies);
+}
+// Goes on from a breakpoint as if it were not there.
+static void pass(int tid, const stop_t *s, regs_t *r) {
+    if (s->copied) { PC(r) = slots + (uint64_t)(s - stops) * SLOT; ptrace(PTRACE_SETREGS, tid, 0, r); ptrace(PTRACE_CONT, tid, 0, 0); return; }
+    PC(r) = s->at; ptrace(PTRACE_SETREGS, tid, 0, r); poke(memory, s->at, s->code, TRAP_SIZE); int st = 0; ptrace(PTRACE_SINGLESTEP, tid, 0, 0); while (waitpid(tid, &st, __WALL) < 0 && errno == EINTR) ;
+    if (WIFSTOPPED(st)) { poke(memory, s->at, TRAP, TRAP_SIZE); ptrace(PTRACE_CONT, tid, 0, WSTOPSIG(st) == SIGTRAP ? 0 : WSTOPSIG(st)); }
+}
+static uint64_t frame_of(const stop_t *s, const regs_t *r) {
+    if (s->point >= 0) return reg_value(r, points[s->point].reg) + points[s->point].off;
+    const function_t *f = &functions[s->function]; return f->from_fp ? reg_value(r, 6) + f->from_fp : SP(r) + f->from_sp;
+}
+static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
+    PC(r) = s->at;
+    if (tid == pid && !finished) {
+        const uint64_t cfa = s->point >= 0 || s->after >= 0 ? frame_of(s, r) : 0;
+        // After a call, stop only if the call led through lines of the program's own.
+        if (s->point >= 0 || (s->after >= 0 && (cfa != last_cfa || s->function != last_function))) step(r, s->point >= 0 ? s->point : s->after, s->function, cfa, true);
+        for (uint32_t i = s->stores; i < s->stores_end; i++) { const __typeof__(*wrote) w = {stores[i].fixed ? (uint64_t)stores[i].at : cfa + stores[i].at, stores[i].size}; PUSH(wrote, wrote_count, w); }
+        if (s->store) { const __typeof__(*wrote) w = {store_address(&s->insn, r, s->at), store_size(&s->insn, r)}; if (w.size) PUSH(wrote, wrote_count, w); }
+        if (s->result) { uint8_t v[64]; const int n = results(tid, r, functions[s->function].result, v); byte(&out, T_RESULT); byte(&out, n); bytes(&out, v, n); }
+        if (steps - resumed_at >= limit || sent + out.n - resumed_bytes > BYTES_LIMIT) {
+            byte(&out, T_PAUSE); flush(); char c = 0; while (read(3, &c, 1) < 0 && errno == EINTR) ;
+            if (c != 'm') { kill(pid, SIGKILL); exit(0); }
+            resumed_at = steps; resumed_bytes = sent;
+        }
+    }
+    pass(tid, s, r);
+}
+
+/* ── Signals, threads, children ──────────────────────────────────────────── */
+
+static bool fatal(int sig) {
+    if (sig == SIGCHLD || sig == SIGURG || sig == SIGWINCH || sig == SIGCONT || sig == SIGSTOP || sig == SIGTSTP || sig == SIGTTIN || sig == SIGTTOU) return false;
+    char path[64], line[256]; snprintf(path, sizeof path, "/proc/%d/status", pid); FILE *f = fopen(path, "r"); uint64_t handled = 0, m;
+    while (f && fgets(line, sizeof line, f)) if (sscanf(line, "SigIgn: %lx", &m) == 1 || sscanf(line, "SigCgt: %lx", &m) == 1) handled |= m;
+    if (f) fclose(f);
+    return !(handled >> (sig - 1) & 1);
+}
+// The line an address belongs to: the last point at or before it in its function.
+static const stop_t *line_of(uint64_t pc) {
+    if (slots && pc >= slots && pc < slots + (uint64_t)stop_count * SLOT) pc = stops[(pc - slots) / SLOT].at;
+    for (int i = 0; i < function_count; i++) if (pc >= functions[i].lo && pc < functions[i].hi) for (uint64_t at = pc; at >= functions[i].lo; at--) { const int32_t s = stop_at[at - text_lo]; if (s >= 0 && (stops[s].point >= 0 || stops[s].after >= 0)) return &stops[s]; }
+    return NULL;
+}
+static void at_signal(int tid, int sig) {
+    if (sig == SIGTRAP && shared && shared->full) { drain_log(); ptrace(PTRACE_CONT, tid, 0, 0); return; }
+    if (begun && !finished && !crashed && sig != SIGCHLD) {
+        const bool end = fatal(sig); siginfo_t info = {0}; ptrace(PTRACE_GETSIGINFO, tid, 0, &info); const bool fault = sig == SIGSEGV || sig == SIGBUS;
+        byte(&out, T_SIGNAL); byte(&out, sig); byte(&out, end | (tid != pid) << 1 | (fault && info.si_code > 0 && info.si_code != SI_KERNEL) << 2); number(&out, fault ? (uint64_t)info.si_addr : 0);
+        if (end) {
+            crashed = true; regs_t r; ptrace(PTRACE_GETREGS, tid, 0, &r); const stop_t *s = tid == pid ? line_of(PC(&r)) : NULL;
+            // In the program's own code the registers say where it is; inside a library, the last line that ran does.
+            const bool here = s && (s->function == last_function); byte(&out, T_LAST); step(&r, here ? MAX(s->point, s->after) : last_point, last_function, last_cfa, tid == pid); flush();
+        }
+    }
+    ptrace(PTRACE_CONT, tid, 0, sig);
+}
+static void at_event(int tid, int event) {
+    unsigned long child = 0; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child);
+    if (event == PTRACE_EVENT_CLONE || event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK) {
+        int st; while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ;
+        if (begun && !finished) { byte(&out, T_NOTE); byte(&out, event == PTRACE_EVENT_CLONE ? NOTE_THREAD : NOTE_FORK); number(&out, event == PTRACE_EVENT_CLONE ? (unsigned long)++thread_count : child); }
+        if (event == PTRACE_EVENT_FORK) {   // the child has its own copy of the code: take our marks out of it and let it go
+            char path[64]; snprintf(path, sizeof path, "/proc/%lu/mem", child); const int f = open(path, O_RDWR | O_CLOEXEC);
+            if (f >= 0) { for (int i = 0; i < stop_count; i++) if (pwrite(f, stops[i].code, TRAP_SIZE, stops[i].at) < 0) break; close(f); }
+            ptrace(PTRACE_DETACH, child, 0, 0);
+        } else ptrace(PTRACE_CONT, child, 0, 0);
+    } else if (event == PTRACE_EVENT_EXEC) {
+        if (tid == pid && begun && !finished) { byte(&out, T_NOTE); byte(&out, NOTE_EXEC); number(&out, 0); finished = true; flush(); }
+        ptrace(PTRACE_DETACH, tid, 0, 0); return;
+    } else if (event == PTRACE_EVENT_EXIT && tid == pid && begun && !finished) {
+        // One more look, so that the effect of the last line, and what was never freed, can be seen.
+        if (!crashed) { regs_t r; ptrace(PTRACE_GETREGS, tid, 0, &r); byte(&out, T_LAST); step(&r, last_point, last_function, last_cfa, false); }
+        finished = true; flush();
+    }
+    ptrace(PTRACE_CONT, tid, 0, 0);
+}
+
+/* ── Start ───────────────────────────────────────────────────────────────── */
+
+static uint64_t first_segment; static struct { uint64_t lo, hi; } *data; static int data_count;
+static void read_plan(const char *path) {
+    FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b; long c, d; int e;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "at %lx %d %ld", &a, &e, &c) == 3) { const point_t p = {a, c, e}; PUSH(points, point_count, p); }
+        else if (sscanf(line, "fn %lx %lx %ld %ld %d", &a, &b, &c, &d, &e) == 5) { const function_t p = {a, b, c, d, e}; PUSH(functions, function_count, p); }
+        else if (sscanf(line, "data %lx %lx", &a, &b) == 2) { const __typeof__(*data) p = {a, b}; PUSH(data, data_count, p); }
+        else if (sscanf(line, "const %lx %lx", &a, &b) == 2) { const __typeof__(*constants) p = {a, b}; PUSH(constants, constant_count, p); }
+        else if (sscanf(line, "tls %lu %lu", &a, &b) == 2) tls_size = a, tls_align = b ? b : 1;
+        else if (sscanf(line, "base %lx", &a) == 1) first_segment = a;
+        else if (sscanf(line, "limit %lu", &a) == 1) limit = a;
+        else if (sscanf(line, "registers %lx", &a) == 1) register_mask = a;
+    }
+    fclose(f);
+}
+static void start(const char *shim, char **argv) {
+    const int log = memfd_create("log", 0), high = 900; if (ftruncate(log, sizeof(log_t))) die("No room for the log."); shared = mmap(NULL, sizeof(log_t), PROT_READ | PROT_WRITE, MAP_SHARED, log, 0); if (shared == MAP_FAILED) die("No room for the log.");
+    for (int i = 0; i < 2; i++) output[i] = fcntl(memfd_create("output", MFD_CLOEXEC), F_DUPFD_CLOEXEC, 100);
+    pid = fork(); if (pid < 0) die("The program could not be started: %s.", strerror(errno));
+    if (!pid) {
+        const struct rlimit none = {0, 0}; setrlimit(RLIMIT_CORE, &none); dup2(output[0], 1); dup2(output[1], 2);
+        const char *before = getenv("LD_PRELOAD"); char number_[16], preload[4096]; snprintf(number_, sizeof number_, "%d", dup2(log, high)); snprintf(preload, sizeof preload, "%s%s%s", shim, before ? ":" : "", before ? before : "");
+        close(3); if (log != high) close(log); setenv("OCSR_TRACE_LOG", number_, 1); setenv("OCSR_TRACE_PRELOAD", before ? before : "", 1); setenv("LD_PRELOAD", preload, 1);
+        personality(personality(0xffffffff) | ADDR_NO_RANDOMIZE); ptrace(PTRACE_TRACEME, 0, 0, 0); raise(SIGSTOP); execv(argv[0], argv); _exit(127);
+    }
+    close(log); int st; waitpid(pid, &st, 0); if (!WIFSTOPPED(st)) die("The program could not be started.");
+    if (ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_EXITKILL | PTRACE_O_TRACEEXEC | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK | PTRACE_O_TRACEEXIT)) die("This machine does not let one program follow another (ptrace: %s).", strerror(errno));
+    ptrace(PTRACE_CONT, pid, 0, 0); waitpid(pid, &st, 0); if (st >> 8 != (SIGTRAP | PTRACE_EVENT_EXEC << 8)) die("The program could not be started.");
+    char path[64]; snprintf(path, sizeof path, "/proc/%d/mem", pid); memory = open(path, O_RDWR | O_CLOEXEC); if (memory < 0) die("The program's memory could not be opened: %s.", strerror(errno));
+    snprintf(path, sizeof path, "/proc/%d/pagemap", pid); pagemap = open(path, O_RDONLY | O_CLOEXEC); snprintf(path, sizeof path, "/proc/%d/clear_refs", pid); clear_refs = open(path, O_WRONLY | O_CLOEXEC);
+    char exe[4096]; uint64_t lo, hi; const ssize_t n = readlink((snprintf(path, sizeof path, "/proc/%d/exe", pid), path), exe, sizeof exe - 1); if (n <= 0) die("The program's file is not where it was."); exe[n] = 0; if (!mapping(0, exe, &lo, &hi, NULL)) die("The program is not in memory.");
+    bias = lo - (first_segment & -PAGE); regs_t r; ptrace(PTRACE_GETREGS, pid, 0, &r); if (!mapping(SP(&r), NULL, &lo, &hi, NULL)) die("The program has no stack.");
+    stack = (range_t){.copy_lo = hi - (1UL << 30), .copy_hi = hi, .copy = reserve(1UL << 30)}; stack_seen = hi;
+    for (int i = 0; i < point_count; i++) points[i].at += bias;
+    text_lo = UINT64_MAX; for (int i = 0; i < function_count; i++) { functions[i].lo += bias; functions[i].hi += bias; text_lo = MIN(text_lo, functions[i].lo); text_hi = MAX(text_hi, functions[i].hi); }
+    if (!function_count) die("Nothing to record.");
+    for (int i = 0; i < constant_count; i++) { constants[i].lo += bias; constants[i].hi += bias; }
+    for (int i = 0; i < data_count; i++) add_range(data[i].lo + bias, data[i].hi + bias, data[i].hi - data[i].lo, false);
+    place_breakpoints();
+}
+static void on_alarm(int sig) { (void)sig; }
+
+int main(int argc, char **argv) {
+    if (argc < 4) die("recorder PLAN SHIM PROGRAM ARGS…");
+    prctl(PR_SET_PDEATHSIG, SIGKILL); read_plan(argv[1]); start(argv[2], argv + 3);
+    // While the program is busy or waiting, what has been recorded must not wait with it.
+    const struct sigaction a = {.sa_handler = on_alarm}; sigaction(SIGALRM, &a, NULL); const struct itimerval t = {{0, 20000}, {0, 20000}}; setitimer(ITIMER_REAL, &t, NULL);
+    ptrace(PTRACE_CONT, pid, 0, 0); int st = 0;
+    for (;;) {
+        const int tid = waitpid(-1, &st, __WALL);
+        if (tid < 0) { if (errno == EINTR) { if (begun) drain_output(); flush(); continue; } break; }
+        if (!WIFSTOPPED(st)) { if (tid == pid) break; continue; }
+        const int sig = WSTOPSIG(st), event = st >> 16;
+        if (event == PTRACE_EVENT_STOP) ptrace(PTRACE_CONT, tid, 0, 0);
+        else if (event) at_event(tid, event);
+        else {
+            regs_t r; const stop_t *s = NULL;
+            if (sig == SIGTRAP && !ptrace(PTRACE_GETREGS, tid, 0, &r)) { const uint64_t at = PC(&r) - TRAP_SIZE; if (at >= text_lo && at < text_hi && stop_at[at - text_lo] >= 0) s = &stops[stop_at[at - text_lo]]; }
+            if (s) at_breakpoint(tid, s, &r); else at_signal(tid, sig);
+        }
+        if (out.n > 64 << 10) flush();
+    }
+    drain_output(); byte(&out, T_END); byte(&out, WIFSIGNALED(st)); number(&out, WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st)); flush(); return 0;
+}

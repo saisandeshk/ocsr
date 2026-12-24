@@ -1,0 +1,33 @@
+// What a recorded program is made of. The server reads this from the debug information (dwarf.ts); the browser uses
+// it to turn recorded bytes back into values (native.ts).
+
+/** Where something lives: in the frame (from its top), at a fixed address, in a register, or in the thread's own storage. `then` adds a number or, for "*", follows the pointer found there. */
+export type Loc = { in: "frame" | "fixed" | "register" | "thread"; at: number; then?: (number | "*")[] };
+/** `bits`: the offset and width of a bitfield. `base`: the part inherited from another class. */
+export type Member = { name: string; type: number; at: number; bits?: [number, number]; base?: boolean };
+/** How to read a library type the way its user thinks of it. Offsets were worked out from the debug information. */
+export type View =
+  | { as: "string"; data: number; length: number }
+  | { as: "sequence"; of: number; from: number; to?: number; count?: number; room?: number }
+  | { as: "tree"; of: number; head: number; count: number; at: number; map: boolean }
+  | { as: "chain"; of: number; first: number; count?: number; at: number; map: boolean; ring: boolean }
+  | { as: "deque"; of: number; start: number; finish: number }
+  | { as: "optional"; of: number; has: number; at: number }
+  | { as: "pointer"; to: number; at: number; count?: number }
+  | { as: "same"; of: number; at: number }
+  | { as: "parts"; parts: Member[] }
+  | { as: "variant"; which: number; size: number; options: number[] };
+export type Type = { name: string; size: number } & (
+  | { k: "int" | "char" | "bool" | "float" | "complex"; signed?: boolean }
+  | { k: "enum"; signed: boolean; names: [string, number][] }
+  | { k: "pointer"; to: number; reference?: boolean }
+  | { k: "array"; of: number; counts: (number | Loc)[] }
+  | { k: "struct"; members: Member[]; union?: boolean; view?: View; byReference?: boolean; cases?: { at: number; size: number; of: { is: number | null; member: Member }[] } }
+  | { k: "alias"; to: number }
+  | { k: "function" | "opaque" });
+
+export type Var = { name: string; type: number; loc: Loc; line: number; param?: boolean; fixed?: boolean; /** The addresses where it exists, when not the whole function. */ scope?: [number, number] };
+export type Fn = { name: string; file: number; line: number; low: number; high: number; vars: Var[]; returns: number; /** Registers this function saves, and where in its frame. */ saved: [number, number][]; /** What the frame's registers were, from its top: [register, distance]. */ frame: [number, number][] };
+/** Points are the places where the program can stop, as columns. `quiet` ones only open a function. */
+export type Points = { at: number[]; line: number[]; file: number[]; fn: number[]; quiet: number[] };
+export type Program = { files: string[]; points: Points; functions: Fn[]; globals: Var[]; types: Type[]; /** Classes with virtual functions, by the address of their table. */ classes: [number, number][] };
