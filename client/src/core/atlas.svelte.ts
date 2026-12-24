@@ -1,0 +1,59 @@
+// The roadmap, loaded once: lines, stations and what is in each. And what the reader has done with them.
+import type { Atlas, Path, Topic } from "../../../shared/types";
+import { apply, finished, standing, type Change, type Mark, type Marks, type Standing } from "../../../shared/progress";
+import { api, type ApiError } from "./api";
+import { desk } from "./desk.svelte";
+import { on } from "./events.svelte";
+import { fail } from "./toast.svelte";
+
+class Roadmap {
+  atlas = $state.raw<Atlas | null>(null);
+  error = $state("");
+  private lines = $derived(new Map(this.atlas?.paths.map((p) => [p.id, p])));
+  private coming: Promise<void> | null = null;
+  /** Safe to call from every component that needs it. */
+  load() {
+    return (this.coming ??= api.get<Atlas>("/atlas").then((a) => { this.atlas = a; this.error = ""; }, (e: ApiError) => { this.coming = null; this.error = e.status === 404 ? "The roadmap is not on this machine yet." : e.message; }));
+  }
+  topic(id?: string): Topic | undefined { return id ? this.atlas?.topics[id] : undefined; }
+  path(id?: string): Path | undefined { return id ? this.lines.get(id) : undefined; }
+  /** The line a topic is drawn on; others may pass through it. */
+  home(id: string): string { return this.topic(id)?.paths[0] ?? "none"; }
+}
+export const roadmap = new Roadmap();
+
+export const progress = $state<{ marks: Marks }>({ marks: {} });
+const standings = $derived.by(() => { const m = $state.snapshot(progress.marks) as Marks, now = Date.now(); return new Map(Object.values(roadmap.atlas?.topics ?? {}).map((t) => [t.id, standing(t, m, now)])); });
+const nothing: Standing = { state: "new", why: "Not started", read: 0, lessons: 0, made: 0, tasks: 0 };
+export const standingOf = (id: string) => standings.get(id) ?? nothing;
+/** Where the reader is: the topic opened last that is still underway. */
+const last = $derived.by(() => { let id = "", at = 0; for (const [t, s] of standings) { const o = progress.marks[t]?.opened ?? 0; if (s.state === "underway" && o > at) { id = t; at = o; } } return id; });
+export const latest = () => last;
+export const isDone = (ref: string) => finished(progress.marks[ref]);
+
+// What the server says, with whatever is still on its way to it laid on top.
+const take = (marks: Record<string, Mark | null>) => { for (const [ref, m] of Object.entries(marks)) { const now = queue[ref] ? apply(m ?? undefined, queue[ref]) : m; if (now) progress.marks[ref] = now; else delete progress.marks[ref]; } };
+let queue: Record<string, Change> = {}, timer = 0, coming: Promise<void> | null = null;
+export const loadProgress = () => (coming ??= api.get<{ marks: Marks }>("/progress").then((r) => { progress.marks = r.marks; }, (e) => { coming = null; fail(e); }));
+
+/** Shown at once, sent a moment later. Without a connection it waits and is sent when the desk is back. */
+export function mark(ref: string, change: Change) { markAll({ [ref]: change }); }
+export function markAll(changes: Record<string, Change>) {
+  for (const [ref, c] of Object.entries(changes)) queue[ref] = { ...queue[ref], ...c };
+  take(Object.fromEntries(Object.keys(changes).map((ref) => [ref, progress.marks[ref] ?? null])));
+  clearTimeout(timer); timer = window.setTimeout(send, 250);
+}
+async function send() {
+  const q = queue; queue = {}; if (!Object.keys(q).length) return;
+  try { take((await api.patch<{ marks: Record<string, Mark | null> }>("/progress", q)).marks); }
+  catch (e: any) { if (e.status) { fail(e); coming = null; void loadProgress(); } else for (const [ref, c] of Object.entries(q)) queue[ref] = { ...c, ...queue[ref] }; }
+}
+
+export function listen() {
+  on("progress", (e) => take(e.marks));
+  on("reconnected", async () => { await send(); coming = null; void loadProgress(); if (roadmap.error) void roadmap.load(); });
+  addEventListener("pagehide", () => void send());
+  // Whatever comes to the front on the reading side has been opened, whoever put it there.
+  const kinds = new Set(["lesson", "exercise", "problem"]), front = $derived(desk.source && kinds.has(desk.source.kind) ? desk.source.ref : undefined), topic = $derived(desk.ws?.topic);
+  $effect.root(() => { for (const ref of [() => front, () => topic]) $effect(() => { const r = ref(); if (r) queueMicrotask(() => mark(r, { opened: true })); }); });
+}

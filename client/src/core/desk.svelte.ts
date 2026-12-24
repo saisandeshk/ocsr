@@ -33,6 +33,11 @@ class Desk {
     const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) }, list = [...this.sources], i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active)); list.splice(i < 0 ? list.length : i + 1, 0, n);
     this.set({ sources: list, ...(o.quiet ? {} : { active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }) }); return n;
   }
+  /** The same tab, turned to something else: the next lesson, the next exercise. Turning back finds it where it was left. */
+  turn(id: string, to: Omit<Source, "id">) {
+    const from = this.sources.find((s) => s.id === id); if (!from || !this.ws) return; const left = { ...this.ws.left, ...(from.ref && from.at ? { [from.ref]: from.at } : {}) }, n: Source = { ...to, id: crypto.randomUUID().slice(0, 8), at: to.at ?? left[to.ref ?? ""] };
+    this.set({ left, sources: this.sources.map((s) => (s.id === id ? n : s)), active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }); return n;
+  }
   show(id: string) { if (this.ws) this.set({ active: id, view: this.ws.view === "code" ? "both" : this.ws.view }); }
   patch(id: string, change: Partial<Source>) { this.set({ sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)) }); }
   /** Remember a place inside a source (page, scroll, seconds) without disturbing anything else. */

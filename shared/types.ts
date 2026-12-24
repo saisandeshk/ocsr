@@ -30,13 +30,16 @@ export type Workspace = {
   path?: string;
   sources: Source[];
   active: string | null;
+  /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
+  left?: Record<string, Record<string, any>>;
   view: View;
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** Pane sizes, as fractions of their container. */
   sizes: Record<string, number>;
 };
-export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path"> & { sources: Pick<Source, "id" | "kind" | "title" | "url">[]; files: string[] };
+/** A workspace in a list: enough to show what is in it, what was being read and which file was open. */
+export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path" | "active"> & { sources: Source[]; files: string[]; file: string | null };
 
 export type Entry = { name: string; path: string; dir: boolean; size: number; at: number; children?: Entry[] };
 
