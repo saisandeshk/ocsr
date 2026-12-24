@@ -40,14 +40,20 @@ Features plug in through `core/registry.ts` from their `features/<name>/index.ts
 - `registerScreen({ view, title, load })`: a whole screen, by the first word of the address.
 - `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`, and `reading`, a drawer under or beside what you read that is open while `when` holds.
 - `registerFinder({ id, heading, order, find })`: results in the palette.
-- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`. `here: true` wins over the app's own command on the same keys while `when` holds, as Mod+B does in the notes.
+- `registerLookup({ id, placeholder, find, leave })`: the palette's box used for one thing, as files, symbols and lines do. Open it with `run("palette.open", text, id)`. A row's `peek` shows it in place, and `leave` puts back what peeking moved.
+- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`. `here: true` wins over the app's own command on the same keys while `when` holds, as Mod+B does in the notes. `where: "code"` works only while the code has the focus, and wins there.
 
 Everything is loaded lazily (`load: () => import("./X.svelte")`), so `index.ts` files stay tiny and import nothing heavy.
 
 State to use, never to duplicate:
 
 - `desk` (`core/desk.svelte.ts`): the open workspace. `desk.add(source)`, `desk.show(id)`, `desk.mark(id, { page: 12 })` to remember a place, `desk.set({…})`, `desk.size/resize` for pane sizes, `openLink(text)`.
-- `ide` (`ide/ide.svelte.ts`): the editor. `open(path, {line})`, `openVirtual(id, {title, text})`, `write({path: text})`, `text(path)`, `save/saveAll`, `mark(owner, path, marks)` to draw on lines, `setProblems(owner, problems)`, `onGutter`, `onChange`, `show(panelId)`, `ide.monaco`, `ide.editor`.
+- `ide` (`ide/ide.svelte.ts`): the editor. `open(path, {line})`, `openVirtual(id, {title, text})`, `write({path: text})`, `text(path)`, `save/saveAll`, `mark(owner, path, marks)` to draw on lines, `setProblems(owner, problems)`, `onGutter`, `onChange`, `show(panelId)`, `ide.monaco`, `ide.editor`. More of it:
+  - Tabs live in one or two `groups`; `ide.editor`, `ide.active` and `ide.tab` mean the one with the focus. `open(path, { beside, preview, focus: false })` chooses where and how, and `openView(id, { title, load, props })` fills a tab with a component of yours.
+  - `write` can be undone as one step and leaves the versions before it in the history. `hold(path)` keeps a text loaded without a tab until you call its `done`. `reveal(line)` moves the cursor; inside `glance(() => …)` that is not a place to come back to.
+  - `beforeSave(f)` and `beforeMove(f)` let a feature act first (formatting, imports). `onMenu(f)` adds to the menu of the code.
+  - Who completes a language also calls `offerSnippets` (`ide/snippets.ts`): Monaco stops asking at the first group of providers that answers.
+- What is typed lives in `ide/docs.svelte.ts`: saved a moment later, kept in the browser while the server is away, and merged line by line (`shared/merge.ts`) with what changed on disk meanwhile. Only where both changed the same lines is the owner asked. Write files through `ide.write` or the server's `files`, never past them, or the history does not know.
 - `prefs` / `setPref`, `route` / `go(path)`, `on(event)`, `api.get/post/put/patch/del`, `socket(path)`, `toast(text, {action})`, `fail(error)`.
 
 Need something these do not offer? Add it to them, small and general, and say so in your report. Do not reach around them.

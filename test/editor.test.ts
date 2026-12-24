@@ -289,6 +289,15 @@ test("two sides show one text, and are there after a reload", async () => {
   }
   assert.equal(await panes().count(), 1);
 });
+test("a file is dragged to another folder, and the arrows go on from it", async () => {
+  await file("long.txt").dragTo(file("tools").first());
+  await until(() => disk("tools/long.txt") === files["long.txt"] && disk("long.txt") === null, "moved");
+  await file("long.txt").click();
+  await key("ArrowDown", "Enter");
+  await front("plot.py");
+  await file("long.txt").dragTo(file("main.c"));
+  await until(() => disk("long.txt") === files["long.txt"], "and back, next to a file of the folder above");
+});
 test("letters typed while a file gets another name go with it", async () => {
   await file("plot.py").dblclick();
   await front("plot.py");
