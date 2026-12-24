@@ -94,7 +94,7 @@
       ? "Today"
       : d < 2
         ? "Yesterday"
-        : day.toLocaleDateString("en", { day: "numeric", month: "short", ...(d > 300 ? { year: "numeric" } : {}) });
+        : day.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d > 300 ? { year: "numeric" } : {}) });
   };
   /** Fills a block and marks the words that were searched for. */
   const fill = (text: string, id: string) => (node: HTMLElement) => {

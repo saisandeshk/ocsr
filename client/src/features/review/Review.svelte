@@ -1,5 +1,6 @@
 <script lang="ts">
   // One question at a time, large and quiet. Space turns it over, 1 to 4 say how it went, and it comes back when it is about to fade.
+  import Again from "./Again.svelte";
   import "katex/dist/katex.min.css";
   import "../lesson/lesson.css";
   import { onMount } from "svelte";
@@ -227,7 +228,7 @@
           {review.summary?.total
             ? "Everything you have learned is still fresh."
             : "When you have read a lesson, its questions come here, a few a day, just before you would forget them."}{#if review.summary?.next}{" "}The
-            next one is due {new Date(review.summary.next).toLocaleDateString("en", {
+            next one is due {new Date(review.summary.next).toLocaleDateString("en-GB", {
               weekday: "long",
               day: "numeric",
               month: "long",
@@ -242,6 +243,7 @@
               <span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} />
             </button>{/each}
         </div>{/if}
+      {#if !check}<Again large />{/if}
     </div>{/if}
 </div>
 

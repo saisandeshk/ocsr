@@ -22,6 +22,7 @@ import { fences } from "../content/lesson.ts";
 import { parseInfo } from "../content/markdown.ts";
 import { Show } from "../content/show.ts";
 import type { Progress } from "../progress.ts";
+import again from "./again.ts";
 
 const DAY = 86_400_000;
 const HARD = 5;
@@ -439,6 +440,7 @@ export class Learn {
 export default function (app: App) {
   const learn = new Learn(app);
   app.offer("learn", learn);
+  again(app, morning);
   const seen = new Set<string>();
   app.on("progress", (e) => {
     for (const [ref, m] of Object.entries<any>(e.marks ?? {}))
