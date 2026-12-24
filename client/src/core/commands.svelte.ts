@@ -27,5 +27,7 @@ export function keyboard(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
   const c = chord(e); for (const f of claims) if (f(c, e)) return;
   const at = e.target as HTMLElement | null, code = !!at?.matches?.(".monaco-editor .inputarea, .monaco-editor .native-edit-context"), typing = !!at?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm");
+  // In a text field Ctrl+Enter finishes the writing, and only the field knows what that means.
+  if (c === "Mod+Enter" && at?.tagName === "TEXTAREA" && !at.closest(".monaco-editor, .xterm")) return;
   if (press(c, typing, code)) { e.preventDefault(); e.stopPropagation(); }
 }
