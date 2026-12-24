@@ -50,7 +50,7 @@ const outcomeFile = join(cache, "update.outcome"), logFile = join(cache, "update
 function outcome(): UpdateEnd | null {
   try {
     const at = statSync(outcomeFile).mtimeMs, [, state, text] = /^(updated|same|failed) (.*)/s.exec(readFileSync(outcomeFile, "utf8").trim())!;
-    return { state: state as UpdateEnd["state"], text: state === "failed" ? text : "", at };
+    return { state: state as UpdateEnd["state"], text, at };
   } catch { return null; }
 }
 const size = async (...paths: string[]) => { const there = paths.filter((p) => existsSync(p)); return there.length ? (await say("du", ["-skc", ...there], 60_000)).split("\n").slice(-1).reduce((_, l) => parseInt(l) * 1024 || 0, 0) : 0; };
@@ -63,14 +63,15 @@ export default function (app: App) {
     return { commit, date, lines: { windows: of("windows")[0], linux: of("linux")[0] }, laptops: of("laptop") };
   });
   app.route("GET", "/api/system", async (): Promise<System> => {
-    const end = outcome(), service = !!process.env.INVOCATION_ID;
-    return { name, user, os: osName(), cores: cpus().length, memory: totalmem(), version, ...(await about()), started, port: app.config.port, home: tilde(home), cache: tilde(cache), runs: service ? "service" : "background", boot: service && existsSync(`/var/lib/systemd/linger/${user}`), updated: end && Date.now() - end.at < 10 * 60_000 ? end : null };
+    const end = outcome(), service = !!process.env.INVOCATION_ID, late = !end || Date.now() - end.at > (end.state === "updated" ? 24 * 3_600_000 : 10 * 60_000);
+    const changes = !late && end.state === "updated" ? (await git("log", "--format=%s", end.text.replace(" ", ".."))).split("\n").filter(Boolean).slice(0, 40) : [];
+    return { name, user, os: osName(), cores: cpus().length, memory: totalmem(), version, ...(await about()), started, port: app.config.port, home: tilde(home), cache: tilde(cache), runs: service ? "service" : "background", boot: service && existsSync(`/var/lib/systemd/linger/${user}`), updated: late ? null : { ...end, changes } };
   });
   const disk = kept(30_000, async (): Promise<Disk> => {
     const [workspaces, library, progress, trash, rest, df] = await Promise.all([size(join(home, "workspaces")), size(join(home, "library")), size(...["desk.db", "desk.db-wal"].map((f) => join(home, f))), size(join(home, "trash")), size(cache), say("df", ["-Pk", home])]);
     return { work: { workspaces, library, progress, trash }, cache: rest, free: (parseInt(df.split("\n")[1]?.split(/\s+/)[3]) || 0) * 1024 };
   });
-  app.route("GET", "/api/system/disk", () => disk());
+  app.route("GET", "/api/system/disk", (c) => disk(!!c.query("again")));
   const found = kept(60_000, tools); app.route("GET", "/api/system/tools", (c) => found(!!c.query("again")));
 
   // The laptop asks for what it needs with the version it has, and gets nothing when that is still right.

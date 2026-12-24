@@ -8,7 +8,7 @@ import { findBrowser, root } from "./desk.ts";
 
 export const free = () => new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); });
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { for (const end = Date.now() + ms; ; await wait(100)) { const v = await ask(); if (v) return v; if (Date.now() > end) throw new Error(`Waited in vain: ${what}`); } }
+export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> { const end = Date.now() + ms, late = () => Math.max(0, end - Date.now()) + 1000; for (; ; await wait(100)) { const v = await Promise.race([ask(), wait(late()).then(() => undefined)]); if (v) return v; if (Date.now() > end) throw new Error(`Waited in vain: ${what}`); } }
 const at = (tool: string) => { try { return execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8", env: { ...process.env, PATH: process.env.PATH + ":/usr/sbin" } }).trim(); } catch { return ""; } };
 
 /** Ends every process whose command line contains all of these. */
@@ -45,7 +45,7 @@ export async function world() {
   mkdirSync(join(m.home, ".ssh"), { mode: 0o700 }); writeFileSync(join(m.home, ".ssh/authorized_keys"), readFileSync(join(dir, "old-key.pub"), "utf8").trim(), { mode: 0o600 }); // no newline at the end, as people leave it
   writeFileSync(join(dir, "sshd"), `Port ${sshPort}\nListenAddress 127.0.0.1\nHostKey ${dir}/host\nPidFile none\nAuthorizedKeysFile ${m.home}/.ssh/authorized_keys\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nSetEnv ${Object.entries(m.env).map(([k, v]) => `"${k}=${v}"`).join(" ")}\n`);
   let sshd: ChildProcess | undefined; const net = {
-    up: async () => { sshd = spawn(at("sshd"), ["-D", "-e", "-f", join(dir, "sshd")], { stdio: ["ignore", "ignore", "pipe"], detached: true }); children.push(sshd); await until("sshd", () => run(m.env, "bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${sshPort}`]).then((r) => r.code === 0)); },
+    up: async () => { sshd = spawn(at("sshd"), ["-D", "-e", "-f", join(dir, "sshd")], { stdio: "ignore", detached: true }); sshd.unref(); children.push(sshd); await until("sshd", () => run(m.env, "bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${sshPort}`]).then((r) => r.code === 0)); },
     /** The network goes away: the server and every connection it holds. */
     down: async () => { sshd?.kill(); end("ssh ", dir, " -N -L"); await wait(100); },
   };

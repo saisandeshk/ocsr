@@ -28,7 +28,7 @@ describe("the tunnel", { concurrency: false, timeout: 60_000 }, () => {
     await w.laptop.ocsr("stop"); await w.machine.ocsr("down"); await w.laptop.ocsr("open"); await up(); assert.ok(await answers(w.machine.port), "nor does the tunnel have to be there");
   });
   test("goes around a port that is taken on the laptop", async () => {
-    await w.laptop.ocsr("stop"); const port = Number(known().match(/local=(\d+)/)![1]), s = createServer().listen(port, "127.0.0.1"); await until("the port", () => s.listening);
+    await w.laptop.ocsr("stop"); const port = Number(known().match(/local=(\d+)/)![1]), s = createServer().listen(port, "127.0.0.1").unref(); await until("the port", () => s.listening);
     await w.laptop.ocsr("open"); await up(); assert.doesNotMatch(known(), new RegExp(`local=${port}\\n`)); s.close();
   });
   test("ends when the last window has closed", async () => { unlinkSync(join(w.laptop.share, "profile/SingletonLock")); await until("the end", () => w.laptop.state().startsWith("off"), 25_000); assert.ok(!(await answers(Number(known().match(/local=(\d+)/)![1]))), "the tunnel is gone too"); });

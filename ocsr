@@ -157,7 +157,7 @@ lines() { # windows=… and linux=…: the one line to paste on each kind of lap
   if [ "${WSL_DISTRO_NAME:-}" ]; then echo "windows=\$ocsr='wsl:$WSL_DISTRO_NAME'; irm $from/ocsr.ps1 | iex"; return; fi
   to=$(address); echo "windows=\$ocsr='$to'; irm $from/ocsr.ps1 | iex"; echo "linux=curl -fsSL $from/ocsr.sh | bash -s add $to"
 }
-laptops() { sed -n 's/^restrict,port-forwarding ssh-ed25519 [^ ]* ocsr@//p' "$keys" 2>/dev/null; }
+laptops() { [ ! -e "$keys" ] || sed -n 's/^restrict,port-forwarding ssh-ed25519 [^ ]* ocsr@//p' "$keys" 2>/dev/null; }
 paste_this() {
   local l; line "${B}On your laptop, paste this once.$X" ""
   while IFS= read -r l; do case $l in windows=*) line "${D}Windows, in PowerShell$X" "${l#*=}" "" ;; linux=*) line "${D}Linux$X" "${l#*=}" "" ;; esac; done < <(lines)
@@ -181,7 +181,7 @@ laptop() {
   esac
 }
 drop_key() { [ ! -e "$keys" ] || { grep -vF -- "$1" "$keys" >"$keys.ocsr"; cat "$keys.ocsr" >"$keys"; rm -f "$keys.ocsr"; }; }
-bundle_version() { cd "$root" && find helper laptop -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
+bundle_version() { local from=(laptop); cd "$root" || return; [ ! -d helper ] || from+=(helper); find "${from[@]}" -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
 bundle() { # everything the laptop needs, as this machine has it: the helper, the laptop's own command, the icon
   local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -R "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
   cp "$root"/laptop/* "$t" && bundle_version >"$t/version"

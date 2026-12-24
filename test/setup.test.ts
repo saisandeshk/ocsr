@@ -1,17 +1,18 @@
 // Setting up and keeping up, for real: a machine from nothing, a laptop that reaches it over SSH, and everything that can go wrong between them.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
+import { root } from "./lib/desk.ts";
 import { run, until, world } from "./lib/setup.ts";
 
 const read = (f: string) => readFileSync(f, "utf8"), answers = (port: number) => fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok, () => false);
 
-describe("a machine and a laptop", { concurrency: false, timeout: 60_000 }, () => {
+describe("a machine and a laptop", { concurrency: false, timeout: 60_000, skip: !existsSync(join(root, "helper")) && "the helper is not here" }, () => {
   let w: Awaited<ReturnType<typeof world>>; const conf = () => JSON.parse(read(join(w.machine.home, "ocsr/config.json")));
-  before(async () => { w = await world(); if (!existsSync(join(w.code.here, "helper"))) helper(join(w.code.here, "helper")); }); after(() => w.close());
+  before(async () => { w = await world(); }); after(() => w.close());
   const says = async (word: string) => until(`the tunnel to be ${word}, it is: ${w.laptop.state()}`, () => w.laptop.state().startsWith(word));
   /** The desk as the person at the laptop sees it: the app, inside the helper's page. */
   const seen = async () => { const b = await until("the window", () => chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null)); const page = await until("the helper's page", () => b.contexts()[0]?.pages().find((p) => p.url().startsWith("chrome-extension://"))); await until("the desk in its window", () => Promise.any(page.frames().slice(1).map((f) => f.waitForSelector("header", { timeout: 500 }))).then(() => true, () => false)); await b.close(); };
@@ -45,18 +46,16 @@ describe("a machine and a laptop", { concurrency: false, timeout: 60_000 }, () =
   test("a new key reaches the laptop without anyone doing anything", async () => {
     const old = conf().key, mine = () => JSON.parse(read(join(w.laptop.share, "helper/config.json"))); assert.equal((await w.machine.ocsr("key", "new")).code, 0); assert.notEqual(conf().key, old); await until("the new key", () => mine().key === conf().key, 25_000); await seen();
   });
+  test("the app updates the desk, and the window comes back by itself", async () => {
+    w.code.publish("A better desk", { "server/better.ts": "export {};\n" }); const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`), page = b.contexts()[0].pages().find((p) => p.url().startsWith("chrome-extension://"))!;
+    const app = await until("the app", () => page.frames().find((f) => f.url().startsWith("http://127.0.0.1"))), button = (name: string) => app.getByRole("button", { name, exact: true });
+    await button("Settings").click(); await button("This desk").click(); await app.getByText("the newest there is").or(app.getByText("since then")).first().waitFor(); assert.match(await app.locator("dialog[open]").innerText(), /Your work\s+Progress|Your work\s+progress/i);
+    if (!(await button("Update").count())) await button("Look again").first().click(); await app.getByText("A better desk").waitFor(); await button("Update").last().click();
+    await app.locator(".toast", { hasText: "Updated" }).waitFor({ timeout: 20_000 }).catch(async () => assert.fail("The update did not end. " + read(join(w.machine.home, ".cache/ocsr/update.log")) + (await app.locator("body").innerText()))); assert.equal(w.code.git(w.code.here, "log", "-1", "--format=%s"), "A better desk"); await app.getByRole("button", { name: "What is new" }).click(); await app.getByText("It brought:").waitFor(); await app.getByText("A better desk").waitFor(); await b.close();
+  });
   test("both sides leave cleanly, and the work stays", async () => {
     const refused = await w.laptop.ocsr("uninstall"); assert.equal(refused.code, 1); assert.match(refused.err, /Close its window/); await quit();
     const r = await w.laptop.ocsr("uninstall"); assert.equal(r.code, 0, r.all); assert.ok(!existsSync(w.laptop.share)); assert.equal(read(join(w.machine.home, ".ssh/authorized_keys")).trim().split("\n").length, 1, "the laptop's key is gone, the other one is not");
     assert.equal((await w.machine.ocsr("uninstall")).code, 0); assert.ok(existsSync(join(w.machine.home, "ocsr/config.json"))); assert.ok(!existsSync(join(w.machine.home, ".cache/ocsr"))); assert.ok(!existsSync(join(w.machine.home, ".local/bin/ocsr"))); assert.ok(!(await answers(w.machine.port)));
   });
 });
-
-/** The smallest helper: a page that frames the desk once it can be reached. */
-function helper(dir: string) {
-  mkdirSync(dir); const key = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxWhnpEFATCd723WxDWrqgm/IsXp/+t4abNedrLxxNKmt9oeSnZ3D+JBvBhv7LtfHrP6W2qkvgExLKZ7NEfRZBPe3WZa71sv2JcNwNpsCNfgXHKYZ8y4GSp6wwhEBdNujOuZ8WnluBk3JdJo9u5aeMUEjm75pplNbGCggVhzteGKTnviWQ2cG4MpbFFiT0nccoSk2z59DsfLByuhllQ6AyYFWlXz/HEajDvFvkKRvWdXoFS2ngrIYI519Fd9EnUkK5tGqYVCNbh+RHoewk1RK5Mjy4VAkZQt6y/3NKH1fXc09mue6DpQe1CoWRAzlH9beDFdPe9Q0l5SoS377OR+i1wIDAQAB";
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "ocsr", version: "1", key, host_permissions: ["http://127.0.0.1/*"], background: { service_worker: "background.js" } })); writeFileSync(join(dir, "desk.html"), '<!doctype html><title>ocsr</title><body><script src="desk.js"></script>');
-  // The window opens before the browser has loaded the extension, and gets an error page: the worker loads it again.
-  writeFileSync(join(dir, "background.js"), `async function wake() { const desk = chrome.runtime.getURL("desk.html"), live = new Set((await chrome.runtime.getContexts({ contextTypes: ["TAB"] })).map((c) => c.tabId)); for (const t of await chrome.tabs.query({})) if (t.url?.startsWith(desk) && !live.has(t.id)) chrome.tabs.reload(t.id); }\nchrome.runtime.onStartup.addListener(wake); chrome.runtime.onInstalled.addListener(wake); wake();`);
-  writeFileSync(join(dir, "desk.js"), `(async () => { let c, was = ""; const f = document.createElement("iframe"); document.body.append(f); for (;; await new Promise((r) => setTimeout(r, 500))) try { c = await (await fetch("config.json", { cache: "no-store" })).json(); await fetch(c.origin + "/health"); if (was !== c.origin + c.key) { was = c.origin + c.key; f.src = c.origin + "/?key=" + c.key; } } catch {} })();`);
-}

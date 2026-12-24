@@ -10,8 +10,8 @@ export type System = {
   /** What to paste on a laptop, for each kind there is a way for. */
   lines: { windows?: string; linux?: string };
   laptops: string[];
-  /** The last update, for a while after it ended. */
-  updated: UpdateEnd | null;
+  /** How the last update ended, for a while after it: what it brought, or why it failed. */
+  updated: (UpdateEnd & { changes: string[] }) | null;
 };
 export type Disk = { work: { workspaces: number; library: number; progress: number; trash: number }; cache: number; free: number };
 export type Tool = { name: string; sign: string; version: string; /** The command that installs it here, when it is missing. */ get: string };

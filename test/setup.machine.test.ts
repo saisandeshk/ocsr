@@ -36,6 +36,14 @@ describe("a machine by itself", { concurrency: false, timeout: 60_000 }, () => {
     const r = await ocsr("restore", file); assert.equal(r.code, 0, r.all); assert.equal((await api("GET", "/prefs")).fontSize, 17); assert.equal((await api("GET", `/workspaces/${ws.id}/file/a%20b/é.c`)).text, "int x;\n"); assert.match(r.out, /before is in ~\/ocsr\.before-/);
     assert.equal((await ocsr("backup", join(m.home, "ocsr/x.tar.gz"))).code, 1, "not into itself");
   });
+  test("the desk tells its window and its laptops about itself", async () => {
+    const key = JSON.parse(read(join(m.home, "ocsr/config.json"))).key, get = (path: string, how: RequestInit = {}) => fetch(`http://127.0.0.1:${port}/api/system${path}`, { headers: { Authorization: "Bearer " + key }, ...how });
+    for (const path of ["", "/disk", "/tools", "/laptop", "/backup", "/update"]) assert.equal((await get(path, { headers: {} })).status, 401, path);
+    const s = await (await get("")).json(); assert.equal(s.commit, code.git(code.here, "log", "-1", "--format=%h")); assert.equal(s.runs, "background"); assert.match(s.lines.windows, /ocsr\.ps1 \| iex$/); assert.ok((await (await get("/disk")).json()).free > 0);
+    const file = join(dir, "bundle.tgz"), sent = await get("/laptop?have=older"); assert.equal(sent.status, 200); writeFileSync(file, Buffer.from(await sent.arrayBuffer())); const version = execFileSync("tar", ["-xzOf", file, "./version"], { encoding: "utf8" }).trim(); assert.equal((await get("/laptop?have=" + version)).status, 204, "nothing is sent twice");
+    writeFileSync(file, Buffer.from(await (await get("/backup")).arrayBuffer())); assert.match(execFileSync("tar", ["-tzf", file], { encoding: "utf8" }), /^ocsr\/desk\.db$/m);
+    const t = (await (await get("/tools")).json()).tools as { name: string; version: string; get: string }[]; assert.ok(t.every((x) => !x.version !== !x.get)); assert.match(t.find((x) => x.name === "Rust")!.get, /rustup/);
+  });
   test("only a backup can be restored", async () => {
     const bad = join(dir, "bad.tar.gz"); for (const args of [["-czf", bad, "-C", code.here, "docs"], ["-czf", bad, "-C", code.here, "--transform=s,docs,ocsr/../..,", "docs"]]) { execFileSync("tar", args, { stdio: "ignore" }); const r = await ocsr("restore", bad); assert.equal(r.code, 1); assert.match(r.err, /not a backup/); }
     writeFileSync(bad, "nonsense"); assert.equal((await ocsr("restore", bad)).code, 1); assert.ok(await answers(port));
