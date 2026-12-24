@@ -31,7 +31,7 @@ test("a link shows what it leads to, opens in place, and Back returns to the lin
 });
 test("words you mark are found again, with your note", async (t) => {
   if (!here) return t.skip(); const p = body().locator("p", { hasText: "The innermost call" }).first(); await p.scrollIntoViewIfNeeded(); await settled(200); const b = (await p.boundingBox())!;
-  await page.mouse.move(b.x + 40, b.y + 12); await page.mouse.down(); await page.mouse.move(b.x + 320, b.y + 12, { steps: 5 }); await page.mouse.up(); await page.locator(".pick").waitFor(); await page.keyboard.press("n"); await page.locator(".pick textarea").fill("the last call runs first"); await page.keyboard.press("Control+Enter"); await settled(300);
+  await page.mouse.move(b.x + 40, b.y + 12); await page.mouse.down(); await page.mouse.move(b.x + 320, b.y + 12, { steps: 5 }); await page.mouse.up(); await page.getByRole("toolbar", { name: "Selected text" }).waitFor(); await page.keyboard.press("n"); await page.locator(".sheet.pick textarea").fill("the last call runs first"); await page.keyboard.press("Control+Enter"); await settled(300);
   const marks = (await d.api("GET", "/marks/computer-systems/linked-structures")).data.marks; assert.equal(marks.length, 1); assert.equal(marks[0].note, "the last call runs first"); assert.match(marks[0].a, /^step-1/);
   await page.reload(); await body().waitFor(); await settled(900); assert.equal(await page.evaluate(() => (CSS as any).highlights.get("lesson-mark")?.size), 1);
 });

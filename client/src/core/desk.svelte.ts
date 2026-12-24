@@ -1,6 +1,6 @@
 // The open workspace: what is on the reading side, how the panes are set, and keeping all of it saved.
 import type { Source, View, Workspace } from "../../../shared/types";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { emit } from "./events.svelte";
 import { sourceViews } from "./registry";
 import { go } from "./router.svelte";
@@ -11,7 +11,7 @@ class Desk {
   loading = $state("");
   sources = $derived(this.ws?.sources ?? []);
   source = $derived(this.sources.find((s) => s.id === this.ws?.active) ?? null);
-  private queue: Partial<Workspace> = {}; private timer = 0; private sending: Promise<unknown> = Promise.resolve();
+  private queue: Partial<Workspace> = {}; private timer = 0; private away = 0; private sending: Promise<unknown> = Promise.resolve();
 
   async open(id: string) {
     if (this.ws?.id === id) return; await this.flush(); this.loading = id; this.ws = null;
@@ -22,7 +22,15 @@ class Desk {
 
   /** Change fields of the workspace. They are written a moment later, together. */
   set(change: Partial<Workspace>) { if (!this.ws) return; Object.assign(this.ws, change); Object.assign(this.queue, change); clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), 400); }
-  async flush() { clearTimeout(this.timer); const q = $state.snapshot(this.queue) as Partial<Workspace>, id = this.ws?.id; this.queue = {}; if (id && Object.keys(q).length) this.sending = api.patch("/workspaces/" + id, q).catch(fail); await this.sending; }
+  /** Writes what has changed. While the server is away nothing is lost: it waits, and goes out when there is an answer. */
+  async flush(leaving = false) {
+    clearTimeout(this.timer); const q = $state.snapshot(this.queue) as Partial<Workspace>, id = this.ws?.id; if (!id || !Object.keys(q).length) return this.sending; this.queue = {};
+    this.sending = api.patch("/workspaces/" + id, q, leaving ? { keepalive: true } : undefined).then(() => { this.away = 0; }, (e) => {
+      if (!(e instanceof ApiError) || e.status) return fail(e); if (this.ws?.id !== id) return;
+      this.queue = { ...q, ...this.queue }; clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.flush(), Math.min(15_000, 500 * 2 ** this.away++));
+    });
+    await this.sending;
+  }
   size(name: string, fallback: number) { return this.ws?.sizes[name] ?? fallback; }
   resize(name: string, at: number) { if (this.ws) this.set({ sizes: { ...this.ws.sizes, [name]: at } }); }
 

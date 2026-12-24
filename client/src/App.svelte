@@ -15,7 +15,7 @@
   $effect(() => { if (route.view !== "w") document.documentElement.dataset.path = screen.path?.() ?? "core"; });
   command({ id: "go.home", title: "Go to the desk", group: "Go", keys: "Alt+H", run: () => go("/") }, { id: "go.map", title: "Open the map", group: "Go", keys: "Alt+M", run: () => go("/map") }, { id: "desk.new", title: "New workspace", group: "Workspace", keys: "Alt+N", run: async () => go("/w/" + (await api.post("/workspaces", { name: "Untitled" })).id) });
 </script>
-<svelte:window onkeydowncapture={keyboard} onbeforeunload={() => void desk.flush()} />
+<svelte:window onkeydowncapture={keyboard} onpagehide={() => void desk.flush(true)} />
 <div class="app"><TopBar /><div class="screen">{#if route.view === "w"}<DeskScreen />{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}</div></div>
 <Palette /><Settings /><Toasts />
 <style> .app { display: grid; grid-template: var(--h-bar) minmax(0, 1fr) / minmax(0, 1fr); height: 100%; } .screen { min-height: 0; view-transition-name: screen; }</style>
