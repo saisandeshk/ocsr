@@ -4,6 +4,7 @@
   import { latest, loadProgress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { command } from "../../core/commands.svelte";
   import { go, route } from "../../core/router.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Station from "../topic/Station.svelte";
   import type { Hit } from "./chart";
@@ -167,11 +168,9 @@
             ontopic={(t) => to(atlas.topics[t].paths.includes(path!.id) ? path!.id : roadmap.home(t), t, "", true)}
           />{/key}
       </div>{/if}
-  {:else if roadmap.error}<div class="none">
-      <h1>The map is not here yet</h1>
-      <p>{roadmap.error}</p>
-      <Button onclick={() => void roadmap.load()}>Try again</Button>
-    </div>{/if}
+  {:else if roadmap.error}<Blank page alert title="The map did not load">
+      {roadmap.error}{#snippet action()}<Button onclick={() => void roadmap.load()}>Try again</Button>{/snippet}
+    </Blank>{/if}
 </div>
 
 <style>
@@ -295,19 +294,5 @@
     .sheeted .zoom {
       right: 16px;
     }
-  }
-  .none {
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 8px;
-    height: 100%;
-  }
-  .none p {
-    max-width: 46ch;
-    text-align: center;
-    text-wrap: balance;
-    margin-bottom: 8px;
-    color: var(--ink-3);
   }
 </style>

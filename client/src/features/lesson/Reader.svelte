@@ -16,6 +16,7 @@
   import { look, prefs } from "../../core/prefs.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
   import Station from "../topic/Station.svelte";
@@ -553,16 +554,13 @@
       <div bind:this={page} class="page">
         {#if d}
           <header>
-            <p class="from">
+            <p class="eyebrow">
               <Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if said(d)}<b>
                   {said(d)}
-                </b>{/if}{#if d.level}<span>
-                  {d.level}
-                </span>{/if}{#if d.part && d.part !== d.ref}{#if d.kind === "problem"}<span class="cut">
+                </b>{/if}{#if d.level}<i></i><span>{d.level}</span>{/if}{#if d.kind !== "problem"}{#if said(d)}<i
+                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
                     {d.partTitle}
-                  </span>{:else}<button class="cut" onclick={() => go(d!.part!)}>
-                    {d.partTitle}
-                  </button>{/if}{:else if d.courseTitle}<span class="cut">{d.courseTitle}</span>{/if}
+                  </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
             <h1>{d.title}</h1>
             {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
@@ -661,10 +659,9 @@
               chosen = null;
             }}
           />
-        {:else if failed}<div class="say">
-            <h3>{failed}</h3>
-            <Button onclick={load}>Try again</Button>
-          </div>{/if}
+        {:else if failed}<Blank page alert title="This page did not load">
+            {failed}{#snippet action()}<Button onclick={load}>Try again</Button>{/snippet}
+          </Blank>{/if}
       </div>
     </div>
     {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}>
@@ -799,21 +796,12 @@
     font: 660 1.94em/1.15 var(--sans);
     letter-spacing: -0.028em;
   }
-  .from {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    color: var(--ink-3);
-    font: 500 12px/1.4 var(--mono);
-    letter-spacing: -0.01em;
-  }
-  .from b {
+  .eyebrow b {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 550;
     white-space: nowrap;
   }
-  .from button:hover {
+  .eyebrow button:hover {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-color: var(--path);
@@ -898,16 +886,7 @@
     width: 268px;
     padding: 34px 14px 40px 0;
   }
-  .say {
-    display: grid;
-    justify-items: center;
-    gap: 14px;
-    padding: 18vh 0;
-    text-align: center;
-  }
-  .say h3 {
-    font: 500 15px/1.5 var(--sans);
-  }
+
   @container (width < 620px) {
     .page {
       padding: 26px 20px 70px;

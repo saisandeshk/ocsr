@@ -1,5 +1,6 @@
 <script lang="ts">
   // The picture of memory: arrays, structs, lists and trees, with the names that lead to them. What moves glides there.
+  import Blank from "../../ui/Blank.svelte";
   import { machine } from "./machine.svelte";
   import { cellX, layout, wire, type Layout } from "./layout";
   import { scene, uses, type Box, type Tag } from "./scene";
@@ -263,9 +264,9 @@
       </g>
     </svg>
     {#if s.hidden}<p class="more">{s.hidden} more {s.calls ? "calls" : "things"} not drawn</p>{/if}
-  {:else}<p class="empty">
-      {machine.now ? "Nothing to draw yet. Arrays, structs, objects and what pointers lead to appear here." : ""}
-    </p>{/if}
+  {:else if machine.now}<Blank over>
+      Nothing to draw yet. Arrays, structs, objects and what pointers lead to appear here.
+    </Blank>{/if}
   {#if s?.loose.length}<ul class="loose">
       {#each s.loose as x (x.name)}<li class={x.tone}><b>{x.name}</b> {x.text}</li>{/each}
     </ul>{/if}
@@ -457,17 +458,6 @@
     font-weight: 650;
   }
 
-  .empty {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    max-width: 340px;
-    margin: auto;
-    padding: 20px;
-    color: var(--ink-4);
-    text-align: center;
-  }
   .more {
     position: absolute;
     right: 12px;

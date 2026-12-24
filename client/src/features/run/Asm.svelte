@@ -10,6 +10,7 @@
   import { prefs } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Choice from "../../ui/Choice.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
@@ -418,10 +419,9 @@
             </span>{/if}
         </div>{/each}
     </div>
-    {#if got && !lines.length}<div class="none">
-        <p>Nothing in this file becomes machine code yet.</p>
-        <p class="faint">Write a function and its instructions appear here.</p>
-      </div>{/if}
+    {#if got && !lines.length}<Blank over>
+        Nothing in this file becomes machine code yet. Write a function and its instructions appear here.
+      </Blank>{/if}
   </div>
   <div class="foot">
     {#if says}<p class="t">
@@ -628,17 +628,7 @@
     margin-left: 5ch;
     color: var(--ink-4);
   }
-  .none {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    gap: 6px;
-    padding: 16px;
-    text-align: center;
-    font: var(--t-ui);
-    color: var(--ink-3);
-  }
+
   .foot {
     flex: none;
     height: 92px;

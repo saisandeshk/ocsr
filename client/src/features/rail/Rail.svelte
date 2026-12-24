@@ -190,13 +190,13 @@
                 onclick={() => fold(p.id, !wide)}
                 {@attach tip(p.note ?? "")}
               >
-                <ChevronRight size={12} /><span class="two">{p.title}</span><small>
+                <span class="two">{p.title}</span><small>
                   {n === p.rows.length
                     ? ""
                     : n
                       ? `${n}/${p.rows.length}`
                       : p.rows.length}{#if n === p.rows.length}<Check size={12} strokeWidth={2.25} />{/if}
-                </small>
+                </small><ChevronRight size={12} />
               </button>
               {#if wide}{#each p.rows as r (r.ref)}{const here = $derived(r.ref === front),
                     did = $derived(ends(s.id, r.ref))}<button
@@ -405,11 +405,11 @@
   }
   .fold > :global(svg) {
     flex: none;
-    margin-left: -2px;
+    margin-right: -3px;
     color: var(--ink-4);
     transition: rotate var(--fast);
   }
-  .wide > :global(svg:first-child) {
+  .wide > :global(svg) {
     rotate: 90deg;
   }
   small {
@@ -425,10 +425,11 @@
   .did > :global(svg) {
     align-self: center;
   }
+  /* Titles, numbers and names of parts begin on one line; only what a number names is set in. */
   .row {
     position: relative;
     align-items: baseline;
-    padding-left: 17px;
+    gap: 10px;
     color: var(--ink-3);
     font-weight: 400;
   }
@@ -448,7 +449,7 @@
     color: var(--ink);
   }
   [aria-current="true"] .num {
-    color: var(--path);
+    color: var(--path-strong);
   }
   [aria-current="true"]::before {
     content: "";

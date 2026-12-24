@@ -79,6 +79,14 @@
     font-size: 13px;
     border-radius: var(--r-3);
   }
+  /* The key that does the same, where it is worth learning. */
+  .b > :global(kbd) {
+    margin-left: 2px;
+    font-weight: 450;
+  }
+  .line > :global(kbd) {
+    color: var(--ink-3);
+  }
   .only {
     padding: 0;
     width: 30px;

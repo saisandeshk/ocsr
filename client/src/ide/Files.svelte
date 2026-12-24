@@ -631,7 +631,8 @@
     background: var(--path-soft);
   }
   .row.dim {
-    opacity: 0.5;
+    color: var(--ink-4);
+    font-style: italic;
   }
   .more {
     color: var(--ink-4);
@@ -660,7 +661,7 @@
     letter-spacing: -0.03em;
   }
   .active .mark {
-    color: var(--path);
+    color: var(--path-strong);
   }
   .cut {
     flex: 0 1 auto;

@@ -179,7 +179,7 @@
   <article class={{ two }}>
     <div class="side">
       <header bind:clientHeight={left} style:margin-bottom="{Math.max(0, level)}px">
-        <div class="where">
+        <div class="eyebrow">
           <button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}>
             <span class="sign small">{path?.code}</span>{path?.name}
           </button>{#if stage}<i></i><span>Stage {stage}</span>{/if}
@@ -200,7 +200,7 @@
             </Button>{/if}
         </div>
         <div class="stand">
-          <p>
+          <p class="eyebrow">
             <Station state={at.state} size={16} ground="var(--surface)" />{at.why}{#if recall?.asked}<i
               ></i>{recall.remembered}
               of {recall.asked} answers remembered{/if}
@@ -323,21 +323,7 @@
   .two .sits {
     padding-top: 5px;
   }
-  .where,
-  .stand p {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--ink-3);
-  }
-  .where i,
-  .stand i {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--ink-4);
-  }
-  .where button {
+  .eyebrow button {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -347,13 +333,13 @@
     margin-right: -8px;
     border-radius: var(--r-2);
   }
-  .where button:hover {
+  .eyebrow button:hover {
     background: var(--hover);
     color: var(--ink);
   }
   h1 {
     margin-top: 10px;
-    font: 650 30px/1.16 var(--sans);
+    font: var(--t-title);
     letter-spacing: -0.026em;
   }
   .scope {

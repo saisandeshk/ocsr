@@ -1,24 +1,14 @@
 <script lang="ts">
   // Questions about what is in front of you, and their answers. Under the question stands what went along with it.
   import { onMount, tick, untrack } from "svelte";
-  import {
-    ArrowUp,
-    Copy,
-    Hand,
-    NotebookPen,
-    PanelBottom,
-    PanelRight,
-    RotateCw,
-    Square,
-    Trash2,
-    X,
-  } from "@lucide/svelte";
+  import { ArrowUp, Copy, NotebookPen, PanelBottom, PanelRight, RotateCw, Square, Trash2, X } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import { onColor, paint } from "../notes/color";
@@ -160,13 +150,10 @@
           </div>{/if}
       </article>
     {:else}
-      <div class="empty">
-        <Hand size={20} strokeWidth={1.5} />
-        <p>
-          Ask about what you read, your code, or a test that fails. For exercises you get hints, and the solution only
-          when you ask for it.
-        </p>
-      </div>
+      <Blank>
+        Ask about what you read, your code, or a test that fails. For exercises you get hints, and the solution only
+        when you ask for it.
+      </Blank>
     {/each}
   </div>
   <form
@@ -201,7 +188,9 @@
         bind:this={asking.field}
         bind:value={asking.draft}
         rows="1"
-        placeholder={asking.turns.some((t) => t.thread === asking.thread) ? "Ask on" : "What do you want to know?"}
+        placeholder={asking.turns.some((t) => t.thread === asking.thread)
+          ? "Ask something more"
+          : "What do you want to know?"}
         aria-label="Your question"
         onkeydown={key}
         {@attach grow}></textarea>
@@ -292,12 +281,10 @@
     margin-bottom: 0;
     padding-bottom: 12px;
   }
-  article.old {
-    opacity: 0.62;
-  }
-  article.old:hover,
-  article.old:focus-within {
-    opacity: 1;
+  article.old:not(:hover, :focus-within) {
+    --ink: var(--ink-4);
+    --ink-2: var(--ink-4);
+    --ink-3: var(--ink-4);
   }
   h3 {
     color: var(--ink);
@@ -353,20 +340,7 @@
   article:last-child .acts {
     opacity: 1;
   }
-  .empty {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 10px;
-    height: 100%;
-    color: var(--ink-4);
-    text-align: center;
-  }
-  .empty p {
-    max-width: 340px;
-    font: var(--t-ui);
-    line-height: 1.55;
-  }
+
   form {
     flex: none;
     width: 100%;
@@ -417,7 +391,7 @@
     background: var(--bg);
   }
   .box:focus-within {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   textarea {
     flex: 1;
@@ -431,9 +405,6 @@
     resize: none;
     outline: none;
     scrollbar-width: none;
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
   }
   .offers {
     display: flex;

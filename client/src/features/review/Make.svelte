@@ -75,10 +75,7 @@
     outline: none;
   }
   textarea:focus {
-    border-color: var(--path-mid);
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
+    border-color: var(--path-line);
   }
   .end {
     display: flex;

@@ -109,7 +109,7 @@
     height: 100%;
   }
   .wide {
-    grid-template-columns: 264px minmax(0, 1fr);
+    grid-template-columns: clamp(208px, 18vw, 264px) minmax(0, 1fr);
   }
   .rail {
     min-width: 0;

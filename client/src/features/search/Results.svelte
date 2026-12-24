@@ -5,6 +5,7 @@
   import { on } from "../../core/events.svelte";
   import { go, route } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Split from "../../ui/Split.svelte";
   import Glance from "./Glance.svelte";
@@ -167,16 +168,16 @@
                 <b>{p.head || h.title}</b> <span>{@render text(p)}</span>
               </button>{/each}{/if}
         </div>
-      {:else}{#if answer && q.trim()}<div class="none">
-            {#if answer.building}<p>
-                Your library is still being read, {answer.building.done.toLocaleString("en")} of {answer.building.total.toLocaleString(
-                  "en",
-                )} so far.
-              </p>{:else}<p>Nothing matches “{q.trim()}”.</p>{/if}
-          </div>{:else if !q.trim()}<div class="none">
-            <p>Every lesson, word, exercise, problem, book and video of your roadmap.</p>
-            <p class="faint">Quotes keep words together: "page fault"</p>
-          </div>{/if}{/each}
+      {:else}{#if answer && q.trim()}{#if answer.building}<Blank page title="Not found yet">
+              Your library is still being read, {answer.building.done.toLocaleString("en")} of {answer.building.total.toLocaleString(
+                "en",
+              )} so far.
+            </Blank>{:else}<Blank page title="Nothing matches “{q.trim()}”">
+              Fewer words find more. Every word has to be in the same passage.
+            </Blank>{/if}{:else if !q.trim()}<Blank page title="Search your library">
+            Every lesson, word, exercise, problem, book and video of your roadmap. Quotes keep words together, as in
+            "page fault".
+          </Blank>{/if}{/each}
     </div>
   </div>{/snippet}
 {#snippet right()}<div class="right">
@@ -251,9 +252,6 @@
     color: var(--ink);
     font: 400 18px var(--sans);
     letter-spacing: -0.014em;
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   .kinds {
     display: flex;
@@ -386,13 +384,7 @@
     color: var(--ink-2);
     font-weight: 550;
   }
-  .none {
-    display: grid;
-    gap: 6px;
-    padding: 12vh 30px;
-    text-align: center;
-    color: var(--ink-3);
-  }
+
   .right {
     display: flex;
     flex-direction: column;

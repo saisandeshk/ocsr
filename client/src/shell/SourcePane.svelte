@@ -23,6 +23,7 @@
   const beside = $derived(prefs.drawerSide === "right");
   const size = $derived(beside ? "drawerx" : "drawer");
   const start = $derived(beside ? 0.56 : 0.62);
+  const STATUS = 24; // the status bar under the editor, which the reading side does not have
   $effect(() => {
     if (drawer) seen = drawer;
   });
@@ -120,8 +121,9 @@
           </div>{/each}
       </div>
     {:else}
+      <div class="top"></div>
       <div class="start">
-        <form onsubmit={submit}>
+        <form class="field big" onsubmit={submit}>
           <Link size={18} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
             autofocus
             bind:value={link}
@@ -139,8 +141,8 @@
               <h2 class="label">Or from your lessons</h2>
               <ul>
                 {#each ideas as x (x.title + x.note)}<li data-path={x.path}>
-                    <button onclick={() => void Promise.resolve(x.run()).catch(fail)}>
-                      {#if x.icon}<x.icon size={15} strokeWidth={1.75} />{/if}<span class="cut">{x.title}</span><small
+                    <button class="entry" onclick={() => void Promise.resolve(x.run()).catch(fail)}>
+                      {#if x.icon}<x.icon size={16} strokeWidth={1.75} />{/if}<b class="cut">{x.title}</b><small
                         class="cut"
                       >
                         {x.note}
@@ -161,6 +163,7 @@
   column={!beside}
   at={desk.size(size, start)}
   {start}
+  less={beside ? 0 : STATUS}
   min={beside ? 280 : 130}
   minB={beside ? 260 : 120}
   label="Resize the drawer"
@@ -196,7 +199,14 @@
   .pane :global([aria-selected="true"] .kind) {
     color: var(--path);
   }
-  /* The box stands in the middle whatever there is to say under it. */
+  /* The line under the tabs goes on where there are none yet. */
+  .top {
+    flex: none;
+    height: var(--h-tabs);
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  /* The box stands in the middle whatever there is to say under it, on one line with the languages of the editor. */
   .start {
     flex: 1;
     display: grid;
@@ -206,9 +216,12 @@
     min-height: 0;
     overflow: auto;
     padding: 0 24px;
+    margin-bottom: var(--h-status);
   }
   .start form {
     grid-row: 2;
+    height: 52px;
+    padding: 0 10px 0 16px;
   }
   .under {
     grid-row: 3;
@@ -221,67 +234,18 @@
   section h2 {
     margin-bottom: 6px;
   }
-  li button {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    width: calc(100% + 20px);
-    height: 36px;
-    margin: 0 -10px;
-    padding: 0 10px;
-    border-radius: var(--r-3);
-    color: var(--ink-2);
-    font: 450 13.5px/1.4 var(--sans);
-  }
-  li button:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-  li button > :global(svg) {
-    flex: none;
-    color: var(--ink-4);
-  }
-  li span {
+  li b {
     flex: 0 1 auto;
   }
-  small {
+  li small {
     flex: 1 1 80px;
-    color: var(--ink-4);
-    font-size: 12px;
     text-align: right;
-  }
-  form {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 52px;
-    padding: 0 10px 0 16px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-4);
-    background: var(--bg);
-    color: var(--ink-3);
-    transition: border-color var(--fast);
-  }
-  form:focus-within {
-    border-color: var(--path-mid);
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    background: none;
-    outline: none;
-    color: var(--ink);
-    font: 400 15px var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   p {
     max-width: 380px;
     margin: 0 auto;
     text-align: center;
+    text-wrap: balance;
     color: var(--ink-4);
   }
 </style>

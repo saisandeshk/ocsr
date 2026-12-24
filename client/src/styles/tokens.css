@@ -15,11 +15,13 @@
   --t-strong: 550 13px/1.45 var(--sans);
   --t-read: 400 15.5px/1.68 var(--sans);
   --t-code: 400 13px/1.6 var(--mono);
+  --t-title: 650 28px/1.18 var(--sans);
 
   --r-1: 4px;
   --r-2: 6px;
   --r-3: 8px;
   --r-4: 12px;
+  --paper: #f7f7f8; /* under a figure that was drawn on white */
   --h-bar: 44px;
   --h-tabs: 36px;
   --h-tool: 34px;
@@ -51,6 +53,8 @@
   --bad: #f87171;
   --info: #60a5fa;
   --shadow: 0 0 0 1px rgb(255 255 255 / 0.05), 0 18px 50px -12px rgb(0 0 0 / 0.85), 0 4px 14px rgb(0 0 0 / 0.5);
+  --found: #7a5b1f;
+  --found-soft: #4a3a1a;
   --dot: rgb(255 255 255 / 0.06);
   --veil: rgb(4 4 6 / 0.6);
   /* syntax: the same in lessons, in the editor and in every other piece of code */
@@ -103,6 +107,8 @@
   --bad: #d02121;
   --info: #205cdf;
   --shadow: 0 0 0 1px rgb(9 9 11 / 0.06), 0 18px 50px -16px rgb(9 9 11 / 0.28), 0 3px 10px rgb(9 9 11 / 0.08);
+  --found: #ffdf8a;
+  --found-soft: #fff0c2;
   --dot: rgb(9 9 11 / 0.09);
   --veil: rgb(24 24 27 / 0.28);
   --s-text: #27272a;

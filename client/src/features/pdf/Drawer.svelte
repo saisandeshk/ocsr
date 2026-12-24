@@ -267,10 +267,7 @@
     outline: none;
   }
   input:focus {
-    border-color: var(--path-mid);
-  }
-  input::placeholder {
-    color: var(--ink-4);
+    border-color: var(--path-line);
   }
   .head {
     position: relative;

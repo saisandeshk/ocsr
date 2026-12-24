@@ -149,6 +149,91 @@ samp {
   white-space: nowrap;
 }
 
+/* Above a title: where it belongs. An <i> between two parts is a dot. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.eyebrow > i {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
+
+/* A strip that scrolls sideways fades on the side where there is more. */
+@property --more-before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --more-after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.fades {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-padding: 0 28px;
+  mask: linear-gradient(90deg, transparent, #000 var(--more-before), #000 calc(100% - var(--more-after)), transparent);
+  /* One by one: put together, the build makes a line of them that no browser reads. */
+  animation-name: more;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+}
+@keyframes more {
+  0% {
+    --more-after: 28px;
+  }
+  8%,
+  92% {
+    --more-before: 28px;
+    --more-after: 28px;
+  }
+  100% {
+    --more-before: 28px;
+  }
+}
+
+/* A line that opens something: its sign, its name, and what to know about it at the far end. */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 20px);
+  height: 40px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: var(--r-3);
+  color: var(--ink-2);
+  font: 400 14px/1.4 var(--sans);
+}
+.entry:hover {
+  background: var(--hover);
+}
+.entry > svg {
+  flex: none;
+  margin: 0 2px;
+  color: var(--ink-4);
+}
+.entry b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.entry small {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-4);
+  font-size: 12.5px;
+}
+
 /* On what is chosen the ground is lighter or darker, so the faintest ink steps up to stay readable. */
 [aria-selected="true"],
 [aria-pressed="true"],
@@ -333,8 +418,8 @@ dialog::backdrop {
 }
 .tip kbd {
   margin-left: 8px;
-  font: 500 10.5px/1 var(--mono);
-  opacity: 0.6;
+  font: 500 11px/1 var(--mono);
+  opacity: 0.7;
 }
 /* While an edge is dragged, frames must not swallow the pointer. */
 [data-dragging] iframe {

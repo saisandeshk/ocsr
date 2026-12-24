@@ -90,7 +90,7 @@
   {@render start?.()}
   <div
     bind:this={strip}
-    class="strip"
+    class="strip fades"
     role="tablist"
     aria-label={label}
     tabindex="-1"
@@ -174,8 +174,6 @@
     align-self: stretch;
     min-width: 0;
     flex: 1;
-    overflow: auto hidden;
-    scrollbar-width: none;
     outline: none;
   }
   .tab {
