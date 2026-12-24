@@ -71,7 +71,7 @@ export function readCourse(tree: Tree, id: string, hidden: boolean): Course {
   return course;
 }
 
-export type Target = { kind: "doc"; ref: string; id?: string } | { kind: "file"; path: string } | { kind: "figure"; path: string } | { kind: "web"; url: string } | { kind: "dead"; why: string };
+export type Target = { kind: "doc"; ref: string; id?: string; title?: string; no?: string } | { kind: "file"; path: string } | { kind: "figure"; path: string } | { kind: "web"; url: string } | { kind: "dead"; why: string };
 /** Where a link written in a course file leads. */
 export function resolve(courses: Map<string, Course>, tree: Tree, from: { course: string; file: string }, href: string): Target {
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
@@ -89,7 +89,8 @@ export function resolve(courses: Map<string, Course>, tree: Tree, from: { course
   if (file.startsWith("assets/")) return tree.has(full) ? { kind: "figure", path: `${id}/${file.slice(7)}` } : { kind: "dead", why: "This figure does not exist." };
   const page = course.parts.find((p) => p.file === file) || course.pages.find((p) => p.file === file);
   if (!page) return { kind: "dead", why: "This page does not exist." };
-  if (!frag) return { kind: "doc", ref: page.ref };
+  if (!frag) return { kind: "doc", ref: page.ref, title: page.title, no: page.no };
   const hit = Object.hasOwn(course.anchors[file], frag) ? course.anchors[file][frag] : null;
-  return hit ? { kind: "doc", ref: hit[0], id: hit[1] } : "lessons" in page ? { kind: "dead", why: "This section does not exist." } : { kind: "doc", ref: page.ref };
+  const l = hit && (page as CoursePart).lessons?.find((l) => l.ref === hit[0]);
+  return hit ? { kind: "doc", ref: hit[0], id: hit[1], title: (l || page).title, no: (l || page).no } : "lessons" in page ? { kind: "dead", why: "This section does not exist." } : { kind: "doc", ref: page.ref };
 }
