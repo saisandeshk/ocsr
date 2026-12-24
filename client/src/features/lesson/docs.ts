@@ -23,8 +23,7 @@ export const thing = (d: Doc, at?: Source["at"]): Omit<Source, "id"> => ({ kind:
 export async function turnTo(from: Source, to: string, o: { apart?: boolean; back?: boolean } = {}) {
   const [ref, a] = to.split("#"), d = await fetchDoc(ref), next = thing(d, a ? { a, n: 0, f: 0, flash: true } : undefined);
   if (o.apart) return void desk.add(next, { after: from.id });
-  // Where the reader was goes on the trail, so that Back leads to the very line.
-  const now = desk.sources.find((s) => s.id === from.id) ?? from; desk.turn(from.id, { ...next, trail: [...(now.trail ?? []), { ref: now.ref!, at: now.at }].slice(-40) });
+  desk.turn(from.id, next);
 }
 export async function turnBack(from: Source) {
   const trail = [...(from.trail ?? [])], last = trail.pop(); if (!last) return; const d = await fetchDoc(last.ref); desk.turn(from.id, { ...thing(d, last.at), trail });

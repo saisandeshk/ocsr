@@ -21,6 +21,10 @@ test("a card of your own is asked with its formulas, and leaves with a file Anki
   const file = await get("/export"); assert.match(file, /^#separator:Tab\n#html:true/); assert.match(file, /\\\(e\^\{i\\pi\}\\\)/); assert.ok(!file.includes("katex"));
 });
 test("a topic is tested in a few questions from its different corners", async (t) => { if (!here) return t.skip(); const c = (await get("/check/data-structures")).cards; assert.ok(c.length >= 4 && c.length <= 6); assert.ok(new Set(c.map((x: any) => x.ref)).size >= 4); const k = await get("/knowledge/c-programming"); assert.equal(k.asked, 2); });
+test("the review of a topic has the roadmap's own questions too", async (t) => {
+  if (!here) return t.skip(); const q = (await get("/check/data-structures")).cards.find((x: any) => x.id.startsWith("atlas/")); assert.ok(q); await d.api("POST", "/review/cards", { id: q.id });
+  const mine = (await get("/session?topic=data-structures&more=1")).cards; assert.ok(mine.some((x: any) => x.id === q.id)); assert.equal(mine.find((x: any) => x.id === q.id).topic !== undefined, true); assert.ok(!(await get("/session?topic=c-programming&more=1")).cards.some((x: any) => x.id === q.id));
+});
 test("a session with one hand: Space, a number, and what was missed comes once more", async (t) => {
   if (!here) return t.skip(); for (const id of ids.slice(3, 5)) await d.api("POST", "/review/cards", { id }); const { browser, page, errors, go } = await openApp(d, { width: 1300, height: 850 }); try {
     await go("/review"); await page.locator(".review .q").waitFor(); const first = await page.locator(".review .q").innerText(); await page.keyboard.press("Space"); await page.locator(".grades").waitFor(); await page.keyboard.press("1"); await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, first);

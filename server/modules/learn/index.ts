@@ -38,7 +38,14 @@ export class Learn {
   private row(id: string) { return this.db.prepare("select * from cards where id=?").get(id) as Row | undefined; }
   /** "computer-systems/linked-structures" of "computer-systems/linked-structures#q-1f". */
   private at = (id: string) => id.split("#")[0];
-  private topics(ref: string): string[] { return ref.startsWith("atlas/") ? [] : this.lib.topics(ref); }
+  private topics(ref: string): string[] { return ref.startsWith("atlas/") ? (this.unitTopics().get(ref.split("#")[0]) ?? []) : this.lib.topics(ref); }
+  /** Which topics a unit of the roadmap's questions belongs to. */
+  private units?: { of: unknown; map: Map<string, string[]> };
+  private unitTopics() {
+    const atlas = this.lib.atlas; if (this.units?.of === atlas) return this.units.map;
+    const map = new Map<string, string[]>(); for (const t of Object.keys(atlas.topics)) for (const u of this.lib.units(t)) map.set("atlas/" + u.id, [...(map.get("atlas/" + u.id) ?? []), t]);
+    this.units = { of: atlas, map }; return map;
+  }
 
   /** Puts a question in. Already there: nothing happens. */
   add(id: string, ref = this.at(id), o: { due?: number; front?: string; back?: string } = {}) {
@@ -68,11 +75,12 @@ export class Learn {
     const now = Date.now(), { most, fresh } = this.limits(), t = this.today(), due = (this.db.prepare("select count(*) as n from cards where suspended=0 and reps>0 and due<=?").get(now) as any).n, waiting = (this.db.prepare("select count(*) as n from cards where suspended=0 and reps=0 and due<=?").get(now) as any).n, next = (this.db.prepare("select min(due) as d from cards where suspended=0 and due>?").get(now) as any).d, total = (this.db.prepare("select count(*) as n from cards where suspended=0").get() as any).n;
     return { due: Math.min(due, Math.max(0, most - t.done)), fresh: Math.min(waiting, Math.max(0, fresh - t.fresh)), done: t.done, total, ...(due || waiting ? {} : next ? { next } : {}) };
   }
-  private card(r: Row): Card { const own = r.front !== null, topic = this.topics(own ? this.at(r.ref) : r.ref)[0]; return { id: r.id, ref: r.ref, own, topic, path: topic ? this.lib.atlas.topics[topic]?.paths[0] : undefined, fresh: r.reps === 0, leech: r.lapses > HARD }; }
+  private topicsOf(r: Row) { return this.topics(r.ref.startsWith("atlas/") ? r.ref : this.at(r.ref)); }
+  private card(r: Row): Card { const own = r.front !== null, topic = this.topicsOf(r)[0]; return { id: r.id, ref: r.ref, own, topic, path: topic ? this.lib.atlas.topics[topic]?.paths[0] : undefined, fresh: r.reps === 0, leech: r.lapses > HARD }; }
   /** What to ask now. After a break, what is most likely still known comes first, and the rest waits its turn instead of piling up. */
   session(o: { topic?: string; more?: boolean } = {}): Session {
     const now = Date.now(), { most, fresh } = this.limits(), t = this.today(); this.tuned();
-    const mine = (r: Row) => !o.topic || this.topics(this.at(r.ref)).includes(o.topic), all = (this.db.prepare("select * from cards where suspended=0 and reps>0 and due<=? order by due").all(now) as Row[]).filter(mine), sure = new Map(all.map((r) => [r.id, this.strength(r, now)])), room = o.more ? most : Math.max(0, most - t.done);
+    const mine = (r: Row) => !o.topic || this.topicsOf(r).includes(o.topic), all = (this.db.prepare("select * from cards where suspended=0 and reps>0 and due<=? order by due").all(now) as Row[]).filter(mine), sure = new Map(all.map((r) => [r.id, this.strength(r, now)])), room = o.more ? most : Math.max(0, most - t.done);
     const due = all.sort((a, b) => sure.get(b.id)! - sure.get(a.id)!).slice(0, room), first = (this.db.prepare("select * from cards where suspended=0 and reps=0 and due<=? order by added, due limit 400").all(now) as Row[]).filter(mine).slice(0, o.more ? fresh : Math.max(0, Math.min(fresh - t.fresh, room - due.length + 3)));
     // Mixed: neighbours come from different places, and new ones stand between those you have met.
     const mix = (l: Row[]) => { const by = new Map<string, Row[]>(); for (const r of l) by.set(r.ref, [...(by.get(r.ref) ?? []), r]); const out: Row[] = [], piles = [...by.values()]; while (piles.some((p) => p.length)) for (const p of piles) { const r = p.shift(); if (r) out.push(r); } return out; };
