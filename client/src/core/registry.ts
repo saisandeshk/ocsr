@@ -14,7 +14,7 @@ export const panels: Panel[] = [];
 export const registerPanel = (p: Panel) => { panels.push(p); panels.sort((a, b) => a.order - b.order); };
 
 /** A whole screen, by the first word of the address. */
-export type Screen = { view: string; title: () => string; load: Lazy<Record<string, never>> };
+export type Screen = { view: string; title: () => string; /** The line whose color the screen takes. */ path?: () => string | undefined; load: Lazy<Record<string, never>> };
 export const screens = new Map<string, Screen>();
 export const registerScreen = (s: Screen) => void screens.set(s.view, s);
 

@@ -35,6 +35,8 @@ export type Workspace = {
   view: View;
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
+  /** What the reader folded or unfolded in the rail. */
+  folds?: Record<string, boolean>;
   /** Pane sizes, as fractions of their container. */
   sizes: Record<string, number>;
 };
