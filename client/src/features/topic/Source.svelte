@@ -4,13 +4,23 @@
   import { loadProgress, roadmap } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import Topic from "./Topic.svelte";
-  let { source }: { source: Source; active: boolean } = $props();
+  let { source, active }: { source: Source; active: boolean } = $props();
+  // svelte-ignore state_referenced_locally
+  const id = source.id;
+  let page = $state<HTMLElement>();
   void roadmap.load();
   void loadProgress();
   const topic = $derived(roadmap.topic(source.ref));
+  $effect(() => {
+    if (active && page && desk.takes(id)) page.focus({ preventScroll: true });
+  });
 </script>
 
-{#if topic}<Topic {topic} line={desk.ws?.path ?? topic.paths[0]} />{:else if roadmap.atlas || roadmap.error}<p>
+{#if topic}<Topic
+    {topic}
+    line={desk.ws?.path ?? topic.paths[0]}
+    bind:page
+  />{:else if roadmap.atlas || roadmap.error}<p>
     <span>{roadmap.error || "This topic is no longer on the roadmap."}</span>
   </p>{/if}
 

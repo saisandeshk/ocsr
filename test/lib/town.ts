@@ -31,6 +31,13 @@ export const town = () =>
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/three":
         return html(page("Page three", `<h1>Three</h1>${long}`));
+      case "/own": // code inside an element of its own, as on MDN, after a folded menu
+        return html(
+          page(
+            "Its own elements",
+            `<nav style="height:0;overflow:hidden"><a href="/two">Reduce it</a></nav><h1>Own</h1><p>To reduce is to fold.</p><my-code class="brush: js"></my-code>${long}<script>document.querySelector("my-code").attachShadow({mode:"open"}).innerHTML="<pre style='height:300px'><code>const total = list.reduce(add);\\nlog(total);</code></pre>"</script>`,
+          ),
+        );
       case "/icon.svg":
         r.writeHead(200, { "Content-Type": "image/svg+xml" });
         return r.end(

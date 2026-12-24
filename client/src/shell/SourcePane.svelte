@@ -4,7 +4,7 @@
   import { run } from "../core/commands.svelte";
   import { desk, openLink } from "../core/desk.svelte";
   import { prefs } from "../core/prefs.svelte";
-  import { slots, sourceViews, type Slot } from "../core/registry";
+  import { finders, slots, sourceViews, type Found, type Slot } from "../core/registry";
   import { fail } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
@@ -46,6 +46,25 @@
         : []),
     ];
   };
+  // A workspace with a name and nothing to read yet: lessons called like it, from the reader's own library.
+  let ideas = $state.raw<Found[]>([]);
+  const name = $derived(desk.ws && !desk.sources.length ? desk.ws.name : "");
+  $effect(() => {
+    ideas = [];
+    const words = (name.toLowerCase().match(/[\p{L}\d+#]{3,}/gu) ?? []).map((w) => w.replace(/s$/, ""));
+    const lessons = finders.find((f) => f.id === "lessons");
+    if (!lessons || !words.length) return;
+    const stop = new AbortController();
+    void Promise.resolve(lessons.find(name, stop.signal)).then(
+      (l) => {
+        if (stop.signal.aborted) return;
+        const share = (x: Found) => words.filter((w) => new RegExp("\\b" + RegExp.escape(w), "i").test(x.title)).length;
+        ideas = l.filter(share).sort((a, b) => share(b) - share(a));
+      },
+      () => {},
+    );
+    return () => stop.abort();
+  });
   async function submit(e: Event) {
     e.preventDefault();
     if (!link.trim()) return;
@@ -111,9 +130,26 @@
             spellcheck="false"
           /><Button look="path" type="submit" disabled={!link.trim()}>Open</Button>
         </form>
-        <p>
-          A YouTube video, a course page, an article, a paper, a PDF or a GitHub file. It opens here, beside your code.
-        </p>
+        <div class="under">
+          <p>
+            A YouTube video, a course page, an article, a paper, a PDF or a GitHub file. It opens here, beside your
+            code.
+          </p>
+          {#if ideas.length}<section aria-label="From your lessons">
+              <h2 class="label">Or from your lessons</h2>
+              <ul>
+                {#each ideas as x (x.title + x.note)}<li data-path={x.path}>
+                    <button onclick={() => void Promise.resolve(x.run()).catch(fail)}>
+                      {#if x.icon}<x.icon size={15} strokeWidth={1.75} />{/if}<span class="cut">{x.title}</span><small
+                        class="cut"
+                      >
+                        {x.note}
+                      </small>
+                    </button>
+                  </li>{/each}
+              </ul>
+            </section>{/if}
+        </div>
       </div>
     {/if}
   </section>{/snippet}
@@ -160,19 +196,64 @@
   .pane :global([aria-selected="true"] .kind) {
     color: var(--path);
   }
+  /* The box stands in the middle whatever there is to say under it. */
   .start {
     flex: 1;
     display: grid;
-    place-content: center;
-    justify-items: center;
+    grid-template: 1fr auto 1.15fr / minmax(0, 440px);
+    justify-content: center;
     gap: 14px;
-    padding: 24px;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 24px;
+  }
+  .start form {
+    grid-row: 2;
+  }
+  .under {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 34px;
+    padding-bottom: 24px;
+  }
+  section h2 {
+    margin-bottom: 6px;
+  }
+  li button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: calc(100% + 20px);
+    height: 36px;
+    margin: 0 -10px;
+    padding: 0 10px;
+    border-radius: var(--r-3);
+    color: var(--ink-2);
+    font: 450 13.5px/1.4 var(--sans);
+  }
+  li button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  li button > :global(svg) {
+    flex: none;
+    color: var(--ink-4);
+  }
+  li span {
+    flex: 0 1 auto;
+  }
+  small {
+    flex: 1 1 80px;
+    color: var(--ink-4);
+    font-size: 12px;
+    text-align: right;
   }
   form {
     display: flex;
     align-items: center;
     gap: 12px;
-    width: min(440px, 100%);
     height: 52px;
     padding: 0 10px 0 16px;
     border: 1px solid var(--line-2);
@@ -199,6 +280,7 @@
   }
   p {
     max-width: 380px;
+    margin: 0 auto;
     text-align: center;
     color: var(--ink-4);
   }

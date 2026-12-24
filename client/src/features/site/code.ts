@@ -118,21 +118,24 @@ const signs: [string, RegExp][] = [
   ["bash", /^\s*(sudo|apt(-get)?|pip3?|npm|npx|cd|ls|curl|git|docker|cargo|make|gcc|echo|export|mkdir) \S/m],
 ];
 export function guessLang(text: string, h: CodeHints) {
-  const file = fileIn(h);
+  const file = fileIn(text, h);
   const byName = file ? langOf(file) : "";
   const l = byName && byName !== "text" ? byName : named(h.names);
   if (l === "c" && signs[2][1].test(text)) return "cpp";
   if (l) return l === "typescript" && /<\/?[A-Z]\w*[\s/>]/.test(text) && /return \(?\s*</.test(text) ? "tsx" : l;
   return signs.find(([, r]) => r.test(text))?.[0] ?? "text";
 }
-/** A file name written by the page itself: beside the code, or in the address of a file on GitHub and the like. */
-function fileIn(h: CodeHints) {
+/** A file name written by the page itself: beside the code, in its first comment, or in the address of a file on GitHub. */
+function fileIn(text: string, h: CodeHints) {
   const m =
     /(?:^|[\s/`"'(])([\w][\w.-]*\.(?:c|h|cc|cpp|hpp|cxx|py|rs|zig|go|m?js|jsx|tsx?|java|sh|sql|md|asm|s|json|ya?ml|toml|html|css))(?=$|[\s`"'):,])/i.exec(
       h.near,
     ) ||
     /(?:^|\s)([\w][\w.-]*\.(?:c|h|cc|cpp|hpp|py|rs|zig|go|js|jsx|tsx?|java|sh|sql|json|ya?ml|toml))(?=$|\s)/i.exec(
       h.names,
+    ) ||
+    /^(?:\s*(?:\/\*+|<!--)?\s*\n)?\s*(?:\/\*+|\*+|\/\/+|#+|--|;+|<!--)\s*([\w][\w.-]*\.(?:c|h|cc|cpp|hpp|py|rs|zig|go|m?js|jsx|tsx?|java|sh|sql|asm|s|html|css))(?=\s*(?:$|[\n:*]|--?|[–—]))/i.exec(
+      text,
     );
   if (m) return m[1];
   const u = new URL(h.url);
@@ -165,7 +168,7 @@ export function toFile(text: string, h: CodeHints, taken: Set<string>) {
   const lang = guessLang(text, h);
   const code = plain(text.replace(/\r\n?/g, "\n"), lang);
   const own =
-    fileIn(h) ||
+    fileIn(text, h) ||
     (lang === "java" ? /\bpublic (?:final |abstract )?(?:class|interface|enum|record) (\w+)/.exec(code)?.[1] : "");
   const stem =
     titleOf(h.url)
