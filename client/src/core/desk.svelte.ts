@@ -33,6 +33,8 @@ class Desk {
     const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) }, list = [...this.sources], i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active)); list.splice(i < 0 ? list.length : i + 1, 0, n);
     this.set({ sources: list, ...(o.quiet ? {} : { active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }) }); return n;
   }
+  /** Opens something at an exact place: a second, a page, a passage. A view that is already open hears "visit" and goes there. */
+  visit(s: Omit<Source, "id">, at: Record<string, any>) { const x = this.add({ ...s, at }); if (x) emit("visit", { id: x.id, at, url: s.url }); return x; }
   show(id: string) { if (this.ws) this.set({ active: id, view: this.ws.view === "code" ? "both" : this.ws.view }); }
   patch(id: string, change: Partial<Source>) { this.set({ sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)) }); }
   /** Remember a place inside a source (page, scroll, seconds) without disturbing anything else. */

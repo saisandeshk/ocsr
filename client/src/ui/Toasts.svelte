@@ -1,13 +1,19 @@
 <script lang="ts">
   import { fly } from "svelte/transition";
   import { X } from "@lucide/svelte";
-  import { dismiss, toasts } from "../core/toast.svelte";
+  import { dismiss, hold, release, toasts, type Toast } from "../core/toast.svelte";
+  import { pretty } from "./tip";
+  let back: HTMLElement | null = null;
+  // The field gives the focus back to wherever it came from, with Enter and with Esc.
+  function key(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: Toast) { if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); const v = e.currentTarget.value.trim(); if (e.key === "Enter" && v) t.field!.save(v); const to = back; dismiss(t.id); to?.focus({ preventScroll: true }); }
 </script>
 <div class="toasts" role="status" aria-live="polite">
-  {#each toasts as t (t.id)}<div class="toast {t.kind}" in:fly={{ y: 10, duration: 160 }} out:fly={{ y: 6, duration: 110 }}><span>{t.text}</span>{#if t.action}<button class="act" onclick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>{/if}<button aria-label="Dismiss" onclick={() => dismiss(t.id)}><X size={13} /></button></div>{/each}
+  {#each toasts as t (t.id)}<div class="toast {t.kind}" role="group" in:fly={{ y: 10, duration: 160 }} out:fly={{ y: 6, duration: 110 }} onpointerenter={() => hold(t.id)} onpointerleave={(e) => !e.currentTarget.contains(document.activeElement) && release(t.id)} onfocusin={() => hold(t.id)} onfocusout={() => release(t.id)}>
+    <span>{t.text}</span>{#if t.field}<label><input placeholder={t.field.placeholder} aria-label={t.field.placeholder} spellcheck="false" autocomplete="off" onfocus={(e) => { const from = e.relatedTarget as HTMLElement | null; if (from) back = from; }} onkeydown={(e) => key(e, t)} />{#if t.field.keys}<kbd>{pretty(t.field.keys)}</kbd>{/if}</label>{/if}{#if t.action}<button class="act" onclick={() => { t.action!.run(); dismiss(t.id); }}>{t.action.label}</button>{/if}<button aria-label="Dismiss" onclick={() => dismiss(t.id)}><X size={13} /></button></div>{/each}
 </div>
 <style>
   .toasts { position: fixed; z-index: 60; left: 50%; bottom: 34px; translate: -50% 0; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
   .toast { display: flex; align-items: center; gap: 12px; max-width: min(560px, 92vw); padding: 8px 8px 8px 14px; border-radius: var(--r-3); background: var(--solid); color: var(--on-solid); font: 500 13px/1.45 var(--sans); box-shadow: var(--shadow); pointer-events: auto; }
   .bad { background: var(--bad); color: #fff; } button { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 5px; opacity: .65; } button:hover { opacity: 1; background: rgb(128 128 128 / .22); } .act { padding: 0 8px; opacity: 1; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  label { display: flex; align-items: center; gap: 8px; width: 270px; height: 26px; padding: 0 8px 0 10px; border-radius: 5px; background: color-mix(in srgb, currentColor 9%, transparent); transition: background var(--fast); } label:focus-within { background: color-mix(in srgb, currentColor 15%, transparent); } input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: 400 13px var(--sans); } input::placeholder { color: currentColor; opacity: .62; } kbd { font: 500 10.5px/1 var(--mono); opacity: .55; white-space: nowrap; } label:focus-within kbd { display: none; }
 </style>
