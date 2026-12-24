@@ -52,7 +52,9 @@ async function reach() {
   app.onload = () => setTimeout(async () => { if (heard || app !== frame) return; if ((await knock()) !== "open") { app.remove(); app = undefined; void reach(); } }, 4000);
   app.src = `${config.origin}/?key=${encodeURIComponent(config.key)}${location.hash}`; document.body.append(app); away.hidden = true; app.focus();
 }
-away.querySelector("button").onclick = () => wake(); addEventListener("online", () => wake()); addEventListener("focus", () => wake());
+// This page has no use for the keyboard. It gets it back when a frame it gave it to loads something else, or the window comes forward.
+const pass = () => { const f = document.activeElement; if (f instanceof HTMLIFrameElement) { f.blur(); f.focus(); } };
+away.querySelector("button").onclick = () => wake(); addEventListener("online", () => wake()); addEventListener("focus", () => { wake(); pass(); });
 addEventListener("hashchange", () => tell({ on: "place", hash: location.hash }));
 
 /* ── The app's wishes ────────────────────────────────────────────────────── */
@@ -66,7 +68,7 @@ const hostOf = (url) => { try { return new URL(url).hostname; } catch { return "
 
 /** @type {{ [K in ToHelper["do"]]: (m: Extract<ToHelper, { do: K }>) => void }} */
 const wishes = {
-  hello() { heard = true; sites.forEach((_, id) => shut(id)); tell({ on: "hello", protocol: parseInt(version), version }); },
+  hello() { heard = true; pass(); sites.forEach((_, id) => shut(id)); tell({ on: "hello", protocol: parseInt(version), version }); },
   look({ dark, colors, title }) { look = { dark, colors }; localStorage.look = JSON.stringify(look); document.title = title; paint(); all().forEach(settle); },
   place({ hash }) { if (hash !== location.hash) history.replaceState(null, "", hash || "#/"); },
   keys({ chords, links }) { keys = { chords, links }; all().forEach(settle); },

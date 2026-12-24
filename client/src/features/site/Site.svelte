@@ -10,6 +10,7 @@
   import { onMount, untrack } from "svelte";
   import type { Place, SiteSays } from "../../../../shared/helper";
   import type { Source } from "../../../../shared/types";
+  import type { Look } from "../../../../shared/web";
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
   import { desk, identify } from "../../core/desk.svelte";
@@ -25,7 +26,7 @@
   import { helper, hostPrefs, setHost, site, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
   import { arrive, start, walkable } from "./trail";
-  type Look = { frame: "yes" | "no"; title: string; icon: string; type: string };
+
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
   const id = source.id, first = split(source.url!).url;
@@ -54,8 +55,10 @@
   const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
   function call(title: string) { if (desk.ws?.name === named && desk.sources.length === 1) desk.set({ name: title }); patch({ title }); }
-  /** A page that did not open may be a PDF, which a frame does not show but the desk does. */
-  async function fell(at: string, error: string) { if (/BLOCKED|ABORTED/.test(error) && sourceViews.has("pdf")) { const l = await api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null); if (l?.type === "application/pdf") { desk.add({ kind: "pdf", title: titleOf(at), url: at }, { after: id }); if (trail.i < 0) desk.set({ sources: desk.sources.filter((s) => s.id !== id) }); else site.go(id, url, true); return; } } url = at; failed = { url: at, error }; }
+  const ask = (at: string) => api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
+  /** The desk reads a PDF better than a frame does. When nothing else was open here, it takes this tab's place. */
+  function pdf(at: string, l: Look | null, instead: boolean) { if (l?.type !== "application/pdf" || !sourceViews.has("pdf")) return false; desk.add({ kind: "pdf", title: titleOf(at), url: at }, { after: id }); if (instead) desk.set({ sources: desk.sources.filter((s) => s.id !== id) }); return true; }
+  async function fell(at: string, error: string) { if (/BLOCKED|ABORTED/.test(error) && pdf(at, await ask(at), trail.i < 0)) { if (trail.i >= 0) site.go(id, url, true); return; } url = at; failed = { url: at, error }; }
   let kin = id; // the last tab opened from here, so that several opened in a row keep their order
   async function beside(href: string, quiet = false) { const s = await identify(href); if (!s) return; if (!desk.sources.some((x) => x.id === kin)) kin = id; kin = desk.add(s, { after: kin, quiet })?.id ?? id; }
   async function keep(text: string, hints: Parameters<typeof toFile>[1]) { const f = toFile(text, hints, new Set(ide.files().map((x) => x.path))); await ide.write({ [f.name]: f.text }); site.focus(); }
@@ -87,7 +90,7 @@
   $effect(() => { if (failed?.error !== "INTERNET_DISCONNECTED") return; const again = () => reload(); addEventListener("online", again); return () => removeEventListener("online", again); });
 
   /* ── In an ordinary window ── */
-  async function peek() { const to = url; seen = null; loading = true; const l = await api.get<Look>("/web/look?url=" + encodeURIComponent(to)).catch(() => null); if (to !== url) return; loading = false; seen = l || { frame: "yes", title: "", icon: "", type: "" }; if (l?.title) call(l.title); if (l?.icon) patch({ icon: l.icon }); }
+  async function peek() { const to = url; seen = null; loading = true; const l = await ask(to); if (to !== url || pdf(to, l, true)) return; loading = false; seen = l || { frame: "yes", title: "", icon: "", type: "" }; if (l?.title) call(l.title); if (l?.icon) patch({ icon: l.icon }); }
   onMount(() => { if (!helper.here) void peek(); });
 
   $effect(() => { if (!active) return; const page = () => live && !writing.on; return command(
