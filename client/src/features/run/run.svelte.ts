@@ -9,7 +9,7 @@ import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
 /** How a file is run, remembered with the workspace. `box`: its input comes from `stdin`, not from typing. */
-export type Kept = { args?: string; stdin?: string; box?: boolean; options?: RunOptions };
+export type Kept = { args?: string; stdin?: string; box?: boolean; options?: RunOptions; /** The course a lesson's program came from, also when it is not run the lesson's way. */ lesson?: string };
 export const runs = new Set(["c", "cpp", "python", "rust", "zig", "go", "javascript", "typescript", "java", "bash", "sql", "asm", "make"]);
 const compiled = new Set(["c", "cpp", "rust", "zig", "go", "asm"]), header = /\.(h|hh|hpp|hxx)$/;
 /** The panel that draws the output. */

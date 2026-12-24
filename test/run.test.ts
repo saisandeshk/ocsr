@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { after, before, test } from "node:test";
+import type { RunState } from "../shared/types.ts";
+import { same } from "../shared/compare.ts";
+import { startDesk, type Desk } from "./lib/desk.ts";
+
+let d: Desk, w = ""; const has = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(`${p}/${tool}`));
+/** A window on a workspace's runs, or on one terminal. */
+async function open(path: string) {
+  const ws = new WebSocket(`${d.base.replace("http", "ws")}${path}`, { headers: { Authorization: "Bearer " + d.key } } as any); ws.binaryType = "arraybuffer"; let text = "", states: RunState[] = []; const listeners = new Set<() => void>();
+  ws.onmessage = async (e) => { if (typeof e.data === "string") { const m = JSON.parse(e.data); if (m.state) states.push(m.state); if (m.replay !== undefined) text = ""; } else { const b = Buffer.from(e.data as ArrayBuffer); text += b[0] === 0x1f && b[1] === 0x8b ? (await import("node:zlib")).gunzipSync(b).toString() : b.toString(); ws.send(JSON.stringify({ drawn: b.length })); } for (const f of listeners) f(); };
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  const until = <T>(f: () => T | undefined | false, ms = 15000) => new Promise<T>((done, fail) => { const look = () => { const r = f(); if (r) { clearTimeout(late); listeners.delete(look); done(r as T); } }, late = setTimeout(() => { listeners.delete(look); fail(new Error("Waited too long. It said:\n" + text.slice(-600))); }, ms); listeners.add(look); look(); });
+  return { ws, until, text: () => text, clear: () => { text = ""; states = []; }, states: () => states, send: (m: object) => ws.send(JSON.stringify(m)), close: () => ws.close() };
+}
+const write = (path: string, text: string) => d.api("PUT", `/workspaces/${w}/file/${path}`, { text });
+let r: Awaited<ReturnType<typeof open>>;
+async function run(path: string, text?: string, o: Record<string, any> = {}) { if (text !== undefined) await write(path, text); r.clear(); r.send({ do: "run", request: { path, ...o }, cols: 100, rows: 30 }); const s = await r.until(() => r.states().find((s) => s.phase === "done" && s.path === path), 40000); await new Promise((f) => setTimeout(f, 30)); return { ...s, text: r.text().replace(/\x1b\[[\d;?]*[a-zA-Z]/g, "").replace(/\r/g, "") }; }
+before(async () => { d = await startDesk(); w = (await d.api("POST", "/workspaces", { name: "Run" })).data.id; r = await open("/ws/run/" + w); }); after(async () => { r.close(); await d.stop(); });
+
+test("programs in many languages build, run and say hello", async (t) => {
+  const all: [string, string, string][] = [["gcc", "a.c", '#include <stdio.h>\nint main(void) { puts("hello from C"); return 0; }\n'], ["g++", "b.cpp", '#include <iostream>\nint main() { std::cout << "hello from C++\\n"; }\n'], ["python3", "c.py", 'print("hello from Python")\n'], ["bash", "d.sh", 'echo "hello from Bash"\n'], ["node", "e.js", 'console.log("hello from JavaScript");\n'], ["node", "f.ts", 'const who: string = "TypeScript"; console.log(`hello from ${who}`);\n'], ["rustc", "g.rs", 'fn main() { println!("hello from Rust"); }\n']];
+  for (const [tool, path, text] of all) if (has(tool)) await t.test(path, async () => { const s = await run(path, text); assert.equal(s.ok, true, s.text); assert.match(s.text, /hello from \S+/); });
+});
+test("a mistake is found where it is, and a crash says why", async () => {
+  const bad = await run("bad.c", "struct n { int value; };\nint main(void)\n{\n    struct n a = { 1 };\n    return a.vaule;\n}\n"); assert.equal(bad.ok, false); assert.match(bad.message!, /^Did not build: 1 error/); assert.equal(bad.problems![0].line, 5); assert.equal(bad.problems![0].path, "bad.c"); assert.ok(bad.problems![0].fixes?.length, "gcc's own suggestion comes along");
+  const s = await run("crash.c", "#include <stdio.h>\nstruct n { int v; struct n *next; };\nstatic int second(struct n *a) { return a->next->v; }\nint main(void)\n{\n    struct n one = { 1, 0 };\n    printf(\"%d\\n\", second(&one));\n}\n"); assert.equal(s.signal, "SIGSEGV"); if (has("gdb")) { assert.match(s.crash!.why!, /a->next.*null/); assert.equal(s.crash!.line, 3); assert.equal(s.crash!.frames[1].line, 7); }
+  const py = await run("oops.py", 'def f(x):\n    return x["b"]\n\nf({"a": 1})\n'); assert.match(py.message!, /KeyError/); assert.equal(py.crash!.line, 2);
+  const asan = await run("over.c", "#include <stdlib.h>\nint main(void)\n{\n    int *a = malloc(4 * sizeof *a);\n    a[4] = 1;\n    free(a);\n    return 0;\n}\n", { options: { sanitize: "address" } }); assert.match(asan.crash!.what, /Heap buffer overflow/); assert.equal(asan.crash!.line, 5);
+});
+test("input: typed when asked, or from a box; arguments and exit codes", async () => {
+  await write("ask.c", '#include <stdio.h>\nint main(int argc, char **argv)\n{\n    int n;\n    printf("a number? ");\n    if (scanf("%d", &n) != 1) return 9;\n    printf("twice is %d, %s\\n", 2 * n, argc > 1 ? argv[1] : "none");\n    return 3;\n}\n');
+  r.clear(); r.send({ do: "run", request: { path: "ask.c", args: '"two words"' }, cols: 80, rows: 24 }); await r.until(() => r.states().some((s) => s.waiting)); assert.match(r.text(), /a number\? $/); r.send({ in: "21\r" }); const s = await r.until(() => r.states().find((s) => s.phase === "done")); assert.equal(s.code, 3); assert.match(r.text(), /twice is 42, two words/);
+  const box = await run("ask.c", undefined, { stdin: "4\n" }); assert.match(box.text, /twice is 8, none/);
+});
+test("a program that never ends is stopped, and one that never stops talking does no harm", async () => {
+  await write("loop.c", "int main(void) { for (volatile int i = 0;; i++) ; }\n"); r.clear(); r.send({ do: "run", request: { path: "loop.c" }, cols: 80, rows: 24 }); await r.until(() => r.states().some((s) => s.phase === "running")); r.send({ do: "stop" }); const s = await r.until(() => r.states().find((s) => s.phase === "done"), 3000); assert.match(s.message!, /^Stopped/);
+  await write("flood.py", "while True: print('x' * 70)\n"); r.clear(); r.send({ do: "run", request: { path: "flood.py" }, cols: 80, rows: 24 }); await r.until(() => r.states().some((s) => s.flood), 8000); assert.ok((await d.api("GET", "/workspaces")).status === 200, "the desk still answers"); r.send({ do: "stop" }); await r.until(() => r.states().find((s) => s.phase === "done"), 5000);
+});
+test("SQL runs in the workspace's own PostgreSQL, and mistakes are marked", async () => {
+  const s = await run("t.sql", "create table t (a int, b text);\ninsert into t values (1, 'one'), (2, null);\nselect * from t order by a;\nselect nope from t;\n"); assert.match(s.text, /a \| {1,3}b/); assert.match(s.text, /\(2 rows\)/); assert.equal(s.problems![0].line, 4);
+  const again = await run("u.sql", "select count(*) from t;\n"); assert.match(again.text, /\b2\b/, "the data is still there");
+});
+test("a lesson's program runs as it was recorded: the same output, the same addresses, a fresh database", async (t) => {
+  if (!(await d.api("GET", "/content")).data.sources.find((s: any) => s.id === "courses")?.here || !has("gcc")) return t.skip("the lessons are not on this machine");
+  for (const [ref, id] of [["computer-systems/structures", "c10"], ["computer-systems/linked-structures", "c2"], ["databases/null-and-three-valued-logic", "c11"]]) {
+    const cell = (await d.api("GET", "/doc/" + ref)).data.cells.find((c: any) => c.id === id), f = (await d.api("POST", "/cell/" + ref, { workspace: w, folder: `lessons/${id}`, cell: id })).data, s = await run(`lessons/${id}/${f.main}`, undefined, { args: f.run.args, stdin: f.run.stdin, options: { ...f.run.options, ...(f.setup ? { setup: f.setup } : {}) } });
+    const { text } = (await d.api("GET", `/run/${w}/output`)).data; assert.ok(same(text, cell.output, cell.attrs, s), `${ref}#${id}\n${text}`); if (ref.endsWith("structures") && id === "c10") assert.match(text, /0x7fffffffe420/, "the stack begins where it did");
+  }
+});
+test("a terminal outlives the window that opened it", async () => {
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data, a = await open(`/ws/terminal/${w}/${id}`); a.send({ in: "export WHERE=desk; echo it-is-$((40 + 2))\r" }); await a.until(() => a.text().includes("it-is-42")); a.close(); await new Promise((f) => setTimeout(f, 60));
+  const b = await open(`/ws/terminal/${w}/${id}`); await b.until(() => b.text().includes("it-is-42")); b.send({ in: "echo still-$WHERE\r" }); await b.until(() => b.text().includes("still-desk"));
+  assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 1); await d.api("DELETE", `/terminals/${w}/${id}`); await new Promise((f) => setTimeout(f, 400)); assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0); b.close();
+});

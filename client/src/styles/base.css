@@ -1,4 +1,5 @@
-*, *::before, *::after { box-sizing: border-box; }
+/* "->" is two characters, and in C it matters that it is. The editor turns ligatures on by itself when asked. */
+*, *::before, *::after { box-sizing: border-box; font-variant-ligatures: no-contextual !important; }
 [hidden] { display: none !important; }
 html, body, #app { height: 100%; }
 body { margin: 0; overflow: hidden; background: var(--bg); color: var(--ink-2); font: var(--t-ui); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: "cv11", "ss03"; }
