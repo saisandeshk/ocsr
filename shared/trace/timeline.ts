@@ -75,6 +75,8 @@ export type Event = {
   kind: "signal" | "crash" | "error" | "thread" | "fork" | "exec" | "cut" | "end";
   text: string;
 };
+/** Memory that was never freed: the line that asked for it, when it first did, how often, and how much is left. */
+export type Leak = { step: number; path: string; line: number; name: string; count: number; bytes: number };
 export type Write = { step: number; text: string; num?: number };
 export type Ending = { ok: boolean; code: number | null; signal?: string; text: string };
 
@@ -232,6 +234,10 @@ export abstract class Timeline {
     return out;
   }
 
+  /** What nobody freed. Python's memory frees itself. */
+  leaks(): Leak[] {
+    return [];
+  }
   abstract state(n: number): State;
   /** The step whose piece of line last stored something here, or null when nothing has yet. */
   abstract lastWrite(place: string, n: number): number | null;

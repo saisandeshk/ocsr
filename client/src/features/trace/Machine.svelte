@@ -23,6 +23,7 @@
   import { tip } from "../../ui/tip";
   import { langOf } from "../../../../shared/syntax";
   import { runner } from "../run/run.svelte";
+  import { amount } from "../run/words";
   import { machine, speeds } from "./machine.svelte";
   import { news } from "./news";
   import Picture from "./Picture.svelte";
@@ -42,6 +43,10 @@
   const printed = $derived((void machine.version, !!t?.printed.length));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
   const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
+  // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.
+  const leaks = $derived(
+    (void machine.version, t && !machine.stale && /^c(pp)?$/.test(langOf(machine.path ?? "")) ? t.leaks() : []),
+  );
   const address = (text: string) => text === "→" || text.startsWith("0x");
   /** In words: what went wrong, what a call gave back, what the last line changed. */
   const says = $derived.by(() => {
@@ -214,6 +219,18 @@
         >
           <X size={12} />
         </button>
+      </p>{/if}
+    {#if leaks.length}<p class="leaks">
+        <span class="label">Never freed</span>{#each leaks.slice(0, 3) as l}<button
+            class="cut"
+            {@attach tip("Go to where it was asked for")}
+            onclick={() => {
+              machine.pause();
+              machine.goStep(l.step);
+            }}
+          >
+            {amount(l.bytes)}{l.count > 1 ? ` in ${l.count} blocks` : ""}<i>&nbsp;{l.name}:{l.line}</i>
+          </button>{/each}{#if leaks.length > 3}<i>and {leaks.length - 3} more</i>{/if}
       </p>{/if}
     {#if kept.box && !machine.test}<label class="box">
         <TextCursorInput size={13} /><textarea
@@ -389,6 +406,29 @@
   .test button:hover {
     background: var(--press);
     color: var(--ink);
+  }
+  .leaks {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: none;
+    height: 28px;
+    padding: 0 13px;
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .leaks button {
+    flex: 0 1 auto;
+    color: var(--warn);
+    font: 500 12px/20px var(--mono);
+  }
+  .leaks button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .leaks > * {
+    flex: none;
   }
   .stale {
     flex: none;

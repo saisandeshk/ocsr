@@ -21,7 +21,8 @@ command(
   {
     id: "trace.record",
     title: "Record this program",
-    group: "Run",
+    also: "leak step back",
+    group: "Time machine",
     keys: "Mod+Shift+Enter",
     icon: History,
     when: () => mine() || (!!desk.ws && !!machine.path),
