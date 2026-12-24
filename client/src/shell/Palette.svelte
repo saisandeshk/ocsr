@@ -99,7 +99,10 @@
         const c = (
           words.length
             ? cmds
-                .map((c) => [match(`${c.title} ${c.group || ""}`, words), c] as const)
+                .map((c) => {
+                  const name = `${c.title} ${c.group || ""}`;
+                  return [match(name, words) || match(`${name} ${c.also || ""}`, words) / 2, c] as const;
+                })
                 .filter((x) => x[0])
                 .sort((a, b) => b[0] - a[0])
                 .map((x) => x[1])
@@ -125,7 +128,7 @@
           })),
         };
         if (mode === "commands" || text.startsWith(">")) {
-          groups = [commandRows];
+          groups = c.length ? [commandRows] : [];
           return done(q);
         }
         const link = text ? await identify(text) : null;

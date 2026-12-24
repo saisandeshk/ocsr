@@ -54,6 +54,39 @@ test("a command chosen in the palette may open it again, and keys pressed at onc
   await until("the file is made", async () => (await text(id, "quick.txt")) === "");
 });
 
+test("a command is found under the name another editor gives it, and a word nobody uses says so", async () => {
+  await space("Words", { "a.c": "int main(void) { return 0; }\n" }, ["a.c"]);
+  const { keyboard } = a.page;
+  await keyboard.press("Control+Shift+P");
+  await keyboard.type("breakpoint");
+  await a.page.locator("#found [aria-selected=true]", { hasText: "Stop at this line" }).waitFor();
+  await keyboard.press("Control+A");
+  await keyboard.type("qqq");
+  await a.page.locator("#found", { hasText: /^\s*Nothing matches that\.\s*$/ }).waitFor();
+  await keyboard.press("Escape");
+});
+
+test("after a box was open, cut, copy and paste still work in the code", async () => {
+  const lines = ["one", "two", "three", "four", ""].join("\n");
+  const id = await space("Clipboard", { "a.txt": lines, "b.txt": "" }, ["b.txt", "a.txt"]);
+  const { keyboard } = a.page;
+  await a.page.locator(".view-line", { hasText: "four" }).click();
+  // It failed in one of three: often enough to show in eight.
+  for (let i = 0; i < 8; i++) {
+    await keyboard.press("Control+G");
+    await a.page.locator("dialog[open] input").waitFor();
+    await keyboard.type("2");
+    await keyboard.press("Enter");
+    await a.page.locator("dialog[open]").waitFor({ state: "detached" });
+    await keyboard.press("Shift+ArrowDown");
+    await keyboard.press("Control+X");
+    await a.page.locator(".view-line", { hasText: "two" }).waitFor({ state: "detached" });
+    await keyboard.press("Control+V");
+    await a.page.locator(".view-line", { hasText: "two" }).waitFor();
+  }
+  await until("the text is as it was", async () => (await text(id, "a.txt")) === lines);
+});
+
 test("a new name reaches files whose tabs were not looked at yet, letters typed at once included; one Undo takes it back", async (t) => {
   const files = {
     "sum.h": "int sum(int a, int b);\n",

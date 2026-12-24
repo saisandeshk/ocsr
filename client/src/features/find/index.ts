@@ -207,10 +207,19 @@ registerPanel({ id: "find", title: "Search", icon: Search, order: 40, load, badg
 const open = (id: string) => () => run("palette.open", "", id);
 const text = () => !!ide.editor?.getModel() && !ide.tab?.shows;
 command(
-  { id: "go.file", title: "Go to a file", group: "Go", keys: "Mod+P", when: () => !!desk.ws, run: open("files") },
+  {
+    id: "go.file",
+    title: "Go to a file",
+    also: "quick open",
+    group: "Go",
+    keys: "Mod+P",
+    when: () => !!desk.ws,
+    run: open("files"),
+  },
   {
     id: "go.symbol",
     title: "Go to a function or a type",
+    also: "symbol",
     group: "Go",
     keys: "Mod+Shift+O",
     when: text,

@@ -25,6 +25,15 @@ RenameWidget.prototype._show = function () {
   box.focus();
   box.setSelectionRange(Number(box.getAttribute("selectionStart")), Number(box.getAttribute("selectionEnd")));
 };
+// The browser sends cut, copy and paste to where the page's selection is, not to what has the focus. A box that closes leaves
+// the selection outside, and Ctrl+X did nothing until the next click: the editor that has the focus takes it back.
+function hold() {
+  const at = document.activeElement;
+  const s = getSelection();
+  if (at?.classList.contains("native-edit-context") && s && !at.contains(s.anchorNode)) s.collapse(at, 0);
+}
+addEventListener("focusin", hold);
+document.addEventListener("selectionchange", hold);
 
 /** Languages with colors, for the menu that changes a file's language. */
 export const languages = Object.keys(grammars);

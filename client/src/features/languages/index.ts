@@ -25,6 +25,7 @@ command(
   {
     id: "code.docs",
     title: "Look up what is under the cursor",
+    also: "hover",
     group: "Code",
     icon: BookOpenText,
     keys: "Shift+F1",
@@ -42,6 +43,7 @@ command(
   {
     id: "code.references",
     title: "Find references",
+    also: "usages callers",
     group: "Code",
     keys: "Shift+F12",
     when: known,
@@ -50,6 +52,7 @@ command(
   {
     id: "code.rename",
     title: "Rename everywhere",
+    also: "symbol",
     group: "Code",
     keys: "F2",
     when: known,
@@ -58,6 +61,7 @@ command(
   {
     id: "code.fix",
     title: "Fix or refactor",
+    also: "quick fix code action",
     group: "Code",
     keys: "Mod+.",
     when: known,
@@ -66,6 +70,7 @@ command(
   {
     id: "code.format",
     title: "Format this file",
+    also: "document",
     group: "Code",
     keys: "Shift+Alt+F",
     when: known,
