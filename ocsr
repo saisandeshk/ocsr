@@ -13,7 +13,7 @@ log=$cache/$name.log pidfile=$cache/$name.pid keys=$HOME/.ssh/authorized_keys no
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then live=1 B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' X=$'\e[0m'; else live='' B='' D='' G='' Y='' R='' X=''; fi
 row() { printf '  %s%-11s%s%s\n' "$D" "$1" "$X" "$2"; }
-line() { printf '  %s\n' "$@"; }
+line() { printf '  %s\n' "$@" | sed 's/ *$//'; }
 # The first sentence says what happened, the others what to do about it.
 die() { printf '\n  %s%s%s\n' "$R" "$1" "$X" >&2; shift; [ $# = 0 ] || printf '  %s\n' "$@" >&2; echo >&2; exit 1; }
 tilde() { case $1 in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
@@ -160,11 +160,13 @@ paste_this() {
   while IFS= read -r l; do case $l in windows=*) line "${D}Windows, in PowerShell$X" "${l#*=}" "" ;; linux=*) line "${D}Linux$X" "${l#*=}" "" ;; esac; done < <(lines)
   if [ -z "${SSH_CONNECTION:-}${WSL_DISTRO_NAME:-}" ] && [ "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then line "${D}To use it on this computer itself$X" "$(me) icon" ""; fi
 }
-report() {
-  local how who; printf '\n  %socsr is running%s\n\n' "$G$B" "$X"; row Address "http://127.0.0.1:$(port)"; row "Your work" "$(tilde "$home")"
+facts() {
+  local how; printf '\n  %socsr is running%s\n\n' "$G$B" "$X"; row Address "http://127.0.0.1:$(port)"; row "Your work" "$(tilde "$home")"
   if ! has_systemd; then how="in the background until this machine restarts; $(me) starts it again"; elif lingers; then how="as a service that starts with the machine"; else how="as a service that starts when you log in"; fi
   row Runs "$how"; if has_systemd && ! lingers; then row "" "${D}To keep it running after you log out: loginctl enable-linger$X"; fi
-  who=$(laptops | paste -sd, | sed 's/,/, /g')
+}
+report() {
+  local who; facts; who=$(laptops | paste -sd, | sed 's/,/, /g')
   if [ "$who" ]; then row Laptops "$who"; echo; line "Open it from the ocsr icon on your laptop. For another laptop: $(me) laptop" ""; else echo; paste_this; fi
 }
 laptop() {
@@ -176,9 +178,9 @@ laptop() {
   esac
 }
 drop_key() { [ ! -e "$keys" ] || { grep -vF -- "$1" "$keys" >"$keys.ocsr"; cat "$keys.ocsr" >"$keys"; rm -f "$keys.ocsr"; }; }
-bundle_version() { cd "$root" && find helper laptop -type f -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
+bundle_version() { cd "$root" && find helper laptop -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
 bundle() { # everything the laptop needs, as this machine has it: the helper, the laptop's own command, the icon
-  local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || cp -r "$root/helper" "$t/helper"
+  local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -r "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
   cp "$root"/laptop/* "$t" && bundle_version >"$t/version"
   # Chromium derives an extension's id from its public key: the first half of its hash, in letters a to p.
   [ ! -f "$t/helper/manifest.json" ] || sed -nE 's/.*"key": *"([^"]+)".*/\1/p' "$t/helper/manifest.json" | base64 -d 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p >"$t/helper-id"
@@ -198,7 +200,7 @@ hello() {
 
 status() {
   local p; p=$(pid); if ! answers; then printf '\n  %socsr is not running%s\n\n' "$Y$B" "$X"; [ -z "$p" ] || line "A process is there (pid $p) but does not answer. See: $(me) logs"; line "Start it with: $(me)" ""; return 3; fi
-  report; [ ! "$(command -v ps)" ] || row Since "$(ps -o lstart= -p "$p"), using $(($(ps -o rss= -p "$p") / 1024)) MB"
+  facts; row Laptops "$(laptops | paste -sd, | sed 's/,/, /g' | grep . || echo "none yet: $(me) laptop")"; [ ! "$(command -v ps)" ] || row Since "$(ps -o lstart= -p "$p"), using $(($(ps -o rss= -p "$p") / 1024)) MB"
   row Version "$(sed -nE 's/^  "version": "(.*)",/\1/p' "$root/package.json"), $(git -C "$root" log -1 --format='%h of %cd' --date=short 2>/dev/null)"; row Disk "$(du -sh "$home" 2>/dev/null | cut -f1) of your work, $(du -sh "$cache" 2>/dev/null | cut -f1) that can be rebuilt"; echo
 }
 down() { halt; line "" "Stopped. $(me) starts it again; so does opening it from the laptop." ""; }
