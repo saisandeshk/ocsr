@@ -80,7 +80,8 @@ export function parse(text: string, env: Record<string, unknown> = {}): Node[] {
     if (!gone) buffer += source.slice(at); flush();
   }
   function pop() { const b = stack.pop()!; if (b.node?.t === "details") { b.node.kids = b.kids; put(b.node); } return b.kids; }
-  const tokens = md.parse(text, env), marks: { box: Box; node: any }[] = [];
+  // `char **"` in a bold line is a type in quotes, not the start of more bold.
+  const tokens = md.parse(text.replace(/\b(char|int|void) \*\*(?=")/g, "$1 \\*\\*"), env), marks: { box: Box; node: any }[] = [];
   const open = (node: any) => { const box: Box = { kids: [] }; stack.push(box); marks.push({ box, node }); };
   // Closing a list item, a quotation or the document also closes any <details> left open inside it.
   const close = () => { const { box, node } = marks.pop()!; while (top() !== box) pop(); stack.pop(); summary = null; gone = ""; return { kids: box.kids, node }; };

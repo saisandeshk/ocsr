@@ -3,8 +3,9 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { threadId } from "node:worker_threads";
 import { expand, root, type SourceRepo } from "../../config.ts";
 
 export type Spec = { id: string; title: string; repo: string; ref?: string; local: string[]; keep: string[]; gives: string; hidden?: string[]; licence?: string; credit?: string; home?: string; /** Set in config.json: the only place to look. */ path?: string };
@@ -48,24 +49,33 @@ export class Folder implements Tree {
 /** One branch of a local repository, whatever is checked out. */
 export class Branch implements Tree {
   where: string;
-  private ref: string; private keep: string[]; private at = ""; private files = new Set<string>();
-  constructor(where: string, ref: string, keep: string[]) { this.where = where; this.ref = ref; this.keep = keep; this.stamp(); }
-  private git(args: string[], input?: string) { return execFileSync("git", ["-C", this.where, ...args], { maxBuffer: 1 << 30, input, stdio: ["pipe", "pipe", "ignore"] }); }
+  private ref: string; private keep: string[]; private aside: string; private at = ""; private files = new Set<string>(); private copy: Folder | null = null;
+  constructor(where: string, ref: string, keep: string[], aside: string) { this.where = where; this.ref = ref; this.keep = keep; this.aside = aside; this.stamp(); }
+  private git(args: string[]) { return execFileSync("git", ["-C", this.where, ...args], { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }); }
   stamp() {
     const now = this.git(["rev-parse", this.ref + "^{commit}"]).toString().trim();
-    if (now !== this.at) { this.files = new Set(this.git(["ls-tree", "-r", "-z", "--name-only", now, "--", ...this.keep]).toString().split("\0").filter(Boolean)); this.at = now; }
+    if (now !== this.at) { this.files = new Set(this.git(["ls-tree", "-r", "-z", "--name-only", now, "--", ...this.keep]).toString().split("\0").filter(Boolean)); this.at = now; this.copy = null; }
     return now.slice(0, 16);
+  }
+  /** The files of the commit, unpacked once: starting git for each of them would take ten times as long as reading it. */
+  private unpacked() {
+    if (this.copy) return this.copy;
+    const dir = join(this.aside, this.at.slice(0, 16)), tmp = `${dir}.${process.pid}.${threadId}`;
+    if (!existsSync(dir)) {
+      mkdirSync(tmp, { recursive: true });
+      const have = this.keep.filter((k) => [...this.files].some((f) => f === k || f.startsWith(k.replace(/\/?$/, "/"))));
+      execFileSync("tar", ["-x", "-C", tmp], { input: this.git(["archive", "--format=tar", this.at, "--", ...have]), stdio: ["pipe", "ignore", "ignore"] });
+      // Another thread may have been quicker. Copies of commits nobody has used for a week go.
+      try { renameSync(tmp, dir); } catch { rmSync(tmp, { recursive: true, force: true }); }
+      for (const old of readdirSync(dirname(dir))) if (Date.now() - statSync(join(dirname(dir), old)).mtimeMs > 7 * 864e5) rmSync(join(dirname(dir), old), { recursive: true, force: true });
+    }
+    return (this.copy = new Folder(dir, this.keep));
   }
   has(path: string) { return this.files.has(path); }
   list(prefix: string) { return [...this.files].filter((f) => f.startsWith(prefix)); }
-  bytes(path: string) { return this.git(["cat-file", "blob", `${this.at}:${path}`]); }
-  read(path: string) { return this.bytes(path).toString("utf8"); }
-  many(paths: string[]) {
-    const want = paths.filter((p) => this.files.has(p)), got = new Map<string, string>(); if (!want.length) return got;
-    const out = this.git(["cat-file", "--batch"], want.map((p) => `${this.at}:${p}\n`).join("")); let i = 0;
-    for (const p of want) { const nl = out.indexOf(10, i), size = Number(out.toString("latin1", i, nl).split(" ")[2]); got.set(p, out.toString("utf8", nl + 1, nl + 1 + size)); i = nl + size + 2; }
-    return got;
-  }
+  bytes(path: string) { return this.unpacked().bytes(path); }
+  read(path: string) { return this.unpacked().read(path); }
+  many(paths: string[]) { return this.unpacked().many(paths); }
 }
 
 export function specs(own: Record<string, Partial<SourceRepo>> = {}): Spec[] {
@@ -80,7 +90,7 @@ export function find(s: Spec, cache: string): Tree | null {
   for (const at of s.path ? [s.path] : s.local) {
     const dir = expand(at); if (!existsSync(dir)) continue;
     // The branch we want may not be the one checked out. Then read it from the repository, newest first.
-    if (s.ref && existsSync(join(dir, ".git")) && run(dir, ["branch", "--show-current"]) !== s.ref) { const ref = [`origin/${s.ref}`, s.ref].find((r) => run(dir, ["rev-parse", "--verify", "-q", r])); if (ref) return new Branch(dir, ref, s.keep); }
+    if (s.ref && existsSync(join(dir, ".git")) && run(dir, ["branch", "--show-current"]) !== s.ref) { const ref = [`origin/${s.ref}`, s.ref].find((r) => run(dir, ["rev-parse", "--verify", "-q", r])); if (ref) return new Branch(dir, ref, s.keep, join(cache, "branches", s.id)); }
     if (holds(dir, s)) return new Folder(dir, s.keep);
   }
   const own = join(cache, s.id);

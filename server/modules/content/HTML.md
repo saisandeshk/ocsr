@@ -167,3 +167,24 @@ A project (`oser/lru-cache`) has the sections `task`, `try`, `steps` (`<ol class
 ## Problem
 
 Sections `task` (with `Examples`, `Constraints` as `h3`), `hints` (`<details class="hint">` one by one), `theory` and `case` (what kind of work the problem comes from). `Doc.level`, and `Doc.files`: `starter` and `tests`. The statement never gives the solution away. `GET /api/doc/<ref>/solution` returns `{ files: [{ path, text }], html }`: the code in every language there is, Python first, and the explanation.
+
+## Everything around the documents
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/atlas` | `Atlas`: the paths and the topics, each topic with its lessons, projects, problems, resources and the number of self-test questions |
+| `GET /api/topic/<id>/units` | `Unit[]`: the self-tests of a topic. Question ids are `atlas/<unit>#<n>` |
+| `GET /api/question/<ref>?at=<anchor>` | one question, wherever it was asked, with `ref` and `title` of that place |
+| `GET /api/cell/<ref>?cell=c7` | `CellFiles`: what a block needs to run in an empty folder |
+| `POST /api/cell/<ref>` | the same, written into a workspace: `{ workspace, folder, cell, fresh? }`. Files the reader already has there stay as they are unless `fresh` |
+| `GET /api/doc/<ref>/solution` | `{ files, html }` of a problem |
+| `GET /api/figure/<course>/<file>.svg?theme=dark` | a figure, redrawn for a dark page |
+| `GET /api/course-file/<path>` | a file of a course's code, or `{ files }` for a folder |
+| `GET /api/content` | which sources are on this machine, which are being fetched (`progress`), whose work they are, and `missing`: links in `content/links.yaml` to things that no longer exist |
+| `POST /api/content/refresh` | fetches what is missing and brings our own copies up to date |
+
+The event `content` says that something changed: no data after a source has changed, `{ source, progress }` while one is fetched, `{ source, error }` when that failed.
+
+For other modules, `app.use<Content>("content")` is the same library: `doc`, `question`, `units`, `cell`, `solution`, `known()` (every document with its title and topics), `sections(ref)` (its text by heading, for search) and `prepare(...)`.
+
+`node server/modules/content/audit.ts` renders everything there is and lists what is wrong with it.

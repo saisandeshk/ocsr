@@ -1,0 +1,1415 @@
+# What each topic of the roadmap is learned with. server/modules/content/atlas.ts compiles this; test/content.test.ts
+# fails when something named here no longer exists.
+#
+#   lessons    parts of a course by number, or single lessons by name
+#   projects   OSER projects, or single exercises of one
+#   problems   TrenTorch folders without their numbers; a folder stands for everything below it
+#   tests      AI Atlas sections (track/section)
+#   builds     finished implementations to compare your own with
+#
+# A folder or section alone means all of it; "x: [a, b]" only those; "x: {not: [a, b]}" all but those.
+
+builds:
+  btree-store-c: {title: B+ tree storage engine in C, use: "A disk file of 4 KiB pages with a page cache, node splits, linked leaves for range scans and a rollback journal."}
+  bytecode-vm-c: {title: Bytecode VM in C, use: "A small language from lexer and single-pass Pratt parser to a stack machine with call frames and mark-and-sweep garbage collection."}
+  compiler-c: {title: C compiler in C, use: "A subset of C from source to x86-64 assembly that the system assembler and linker turn into a program."}
+  container-runtime-c: {title: Container runtime in C, use: "Namespaces, pivot_root over overlay layers, a veth pair, cgroup v2 limits, capabilities and a seccomp filter."}
+  debugger-c: {title: Debugger in C, use: "Breakpoints with int3, single steps, registers and memory through ptrace, symbols from ELF, backtraces from frame pointers."}
+  dns-resolver-c: {title: DNS resolver in C, use: "Iterative resolution from the root servers down, with referrals, glue, CNAMEs, truncation to TCP and a cache."}
+  filesystem-c: {title: File system in C, use: "ext2 in miniature inside a disk image: bitmaps, inodes, indirect blocks, directories, hard links and a consistency checker."}
+  http-server-c: {title: HTTP/1.1 server in C, use: "A static file server on epoll: a request parser, paths that cannot leave the document root, and sendfile."}
+  http-server-rust: {title: HTTP/1.1 server in Rust, use: "The C server ported without crates; the request borrows the input buffer. Read the two side by side."}
+  kv-store-c: {title: Key-value store in C, use: "A server that speaks the Redis protocol, with its own hash table and an append-only log that survives a crash."}
+  kv-store-rust: {title: Key-value store in Rust, use: "The C store ported without crates, passing the same integration tests."}
+  ls-c: {title: ls in C, use: "Directory entries, metadata, permissions and column layout, as the Unix command does them."}
+  memory-allocator-c: {title: Memory allocator in C, use: "malloc, free, calloc and realloc with boundary tags, an explicit free list, splitting, coalescing and mmap for large blocks."}
+  raft-c: {title: Raft in C, use: "Elections, log replication, repair of diverged followers and commitment, serving a replicated key-value store."}
+  shell-c: {title: Unix shell in C, use: "Parsing, fork and exec, pipes, redirection, background jobs and signals."}
+  slab-allocator-c: {title: Slab allocator in C, use: "Object caches as the kernel has them: slabs found by address masking, constructors, coloring, kmalloc size classes."}
+  tcp-ip-stack-c: {title: TCP/IP stack in C, use: "ARP, IP, ICMP, UDP and TCP in user space on a TAP device, talking to the Linux kernel's own stack."}
+  tcp-server-c: {title: TCP echo server in C, use: "Many connections in one thread with edge-triggered epoll and explicit connection state."}
+  tcp-server-rust: {title: TCP echo server in Rust, use: "The C server ported without dependencies; closing a connection is dropping it."}
+
+topics:
+  # ── Programming languages and tooling ──────────────────────────────────────
+  python-programming:
+    lessons:
+      data-structures-and-algorithms: [variables-values-references-and-pointers, functions-and-the-call-stack, recursion-from-first-principles]
+    problems:
+      - python/semantics
+      - dsa-sheet/basics/python-toolbox
+    tests:
+      - programming/python-execution-model: [names-mutability-copying, arguments-scopes-closures]
+  python-in-depth:
+    lessons:
+      building-ml-software: [1, 2]
+    problems:
+      - python/object-mechanics
+      - python/resource-management
+      - python/semantics/functions: [python-functions-scope, python-functions-as-objects, python-functions-closures-decorators, python-functions-assemble-pipeline, python-functions-as-values-assemble-pipeline]
+      - python/packaging-delivery/reproducible-environments
+    tests:
+      - programming/python-execution-model
+      - programming/concurrency-profiling-operations: [concurrency-models-gil, cancellation-timeouts-retries]
+  c-programming:
+    lessons:
+      computer-systems: [1, 2, 3, 4, 5, 6]
+    projects: [unix, buffers]
+    tests:
+      - programming/native-systems-literacy: [compile-link-abi, integers-pointers-spans, layout-alignment-locality, undefined-behavior-sanitizers]
+    builds: [ls-c]
+  cpp-programming:
+    projects: [cpp-practice, records, parallel-search]
+    tests:
+      - programming/native-systems-literacy: [ownership-raii-move, templates-containers-iterators, undefined-behavior-sanitizers, native-threads-atomics, cmake-builds]
+  rust-programming:
+    lessons:
+      rust: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    projects: [rust-practice]
+    builds: [tcp-server-rust, http-server-rust, kv-store-rust]
+  go-programming: {}
+  data-structures:
+    lessons:
+      data-structures-and-algorithms: [1, 4, 5, 6, 9, 10, 11, 12]
+    projects: [lru-cache]
+    problems:
+      - dsa-sheet/arrays/array-basics
+      - dsa-sheet/hashing
+      - dsa-sheet/linked-list
+      - dsa-sheet/stack-and-queue
+      - dsa-sheet/heaps
+      - dsa-sheet/binary-trees
+      - dsa-sheet/binary-search-trees
+      - dsa-sheet/tries
+      - dsa-sheet/design/caches
+      - dsa-sheet/design/classic-designs
+      - data-science/data-storage-retrieval/data-structures
+      - data-science/dsa/fundamentals: [dsa-trie, dsa-hashtable, dsa-linked-list-sum, dsa-lru-cache, dsa-running-median, dsa-kth-largest]
+      - data-science/dsa/advanced: [dsa-order-book, dsa-binary-tree, dsa-sparse-vector]
+    tests:
+      - algorithms/complexity-linear-structures
+      - algorithms/search-sorting-trees-heaps: [tree-traversals, binary-search-trees-balance, heaps-priority-queues, tries-prefix-lookup]
+  software-construction:
+    lessons:
+      building-ml-software: [3, 4]
+      system-design: [22, modularity-cohesion-and-coupling-metrics, connascence]
+    tests:
+      - programming/testing-debugging-reproducibility: [test-design-oracles-doubles, property-based-testing, regressions-flaky-tests, debugging-hypotheses]
+      - programming/interfaces-data-apis: [typed-boundaries-config, service-boundaries-cli]
+  dev-environment:
+    lessons:
+      building-ml-software: [0, 22]
+      computer-systems: [0]
+    projects: [unix]
+    problems:
+      - python/packaging-delivery/reproducible-environments
+      - python/packaging-delivery/containerization
+    tests:
+      - programming/testing-debugging-reproducibility: [debugging-hypotheses, shell-processes-environment, git-history-recovery, ssh-tmux-remote-work, locks-manifests-quality-gates]
+
+  # ── Mathematics ────────────────────────────────────────────────────────────
+  discrete-math:
+    lessons:
+      mathematics-from-scratch: [0, 1, 2, 3, 22]
+    problems:
+      - mathematics/notation
+      - mathematics/statistics/probability: [math-combinatorics]
+      - dsa-sheet/maths
+    tests:
+      - math-foundations/linear-algebra-proof: [proof-habits-notation]
+  calculus-single-variable:
+    lessons:
+      mathematics-from-scratch: [4, 5, 6, 8, 9, 10, 11, 12]
+    problems:
+      - mathematics/calculus/sequences-series
+      - mathematics/calculus/derivatives: [math-derivatives-first-principles, math-chain-rule]
+      - problemset/mathematics/calculus: [problem-11-finite-difference-derivative]
+    tests:
+      - math-foundations/calculus-autodiff: [derivatives-gradients]
+  calculus-multivariable:
+    lessons:
+      mathematics-from-scratch: [14]
+    problems:
+      - mathematics/calculus/derivatives: [math-partial-derivatives, math-jacobian, math-hessian, math-directional-derivatives]
+      - problemset/mathematics/calculus: {not: [problem-11-finite-difference-derivative]}
+    tests:
+      - math-foundations/calculus-autodiff: [derivatives-gradients, jacobians-hessians-taylor]
+  linear-algebra:
+    lessons:
+      mathematics-from-scratch: [7, 13]
+      mathematics-for-llms: [0, 1, 2]
+    problems:
+      - mathematics/linear-algebra
+      - problemset/mathematics/linear-algebra
+    tests:
+      - math-foundations/linear-algebra-proof
+  probability:
+    lessons:
+      mathematics-from-scratch: [15]
+    problems:
+      - mathematics/statistics/probability
+      - problemset/mathematics/probability: {not: [problem-31-stratified-split, problem-32-bootstrap-mean]}
+      - data-science/exploratory-data-analysis/sampling-simulation
+    tests:
+      - math-foundations/probability-information-bayes: {not: [bayes-conjugacy, entropy-cross-entropy-kl]}
+  statistics:
+    lessons:
+      mathematics-from-scratch: [16]
+    problems:
+      - mathematics/statistics/statistical-inference
+      - data-science/exploratory-data-analysis/describing-data
+      - problemset/mathematics/probability: [problem-32-bootstrap-mean]
+      - problemset/mathematics/probability-statistics: [problem-20-mle-of-gaussian-mean, problem-33-two-sample-difference-in-means, problem-34-welch-t-statistic, problem-35-confidence-interval-for-mean, problem-36-a-b-conversion-rate, problem-37-pooled-proportion-test-statistic, problem-38-sample-size-for-proportion, problem-44-inferential-regression-slope]
+      - classical-ml/evaluation-and-model-selection/statistical-comparison
+    tests:
+      - math-foundations/statistics-experimentation-causality: {not: [causal-graphs-identification]}
+      - applied-science/measurement-and-uncertainty: [sampling-unit-pseudoreplication, estimand-estimator-standard-error, confidence-credible-interpretation, resampling-tests-correct-unit, test-statistics-power-mde, sequential-looks-multiplicity]
+  matrix-calculus:
+    lessons:
+      mathematics-for-llms: [4]
+    problems:
+      - mathematics/calculus/derivatives: [math-chain-rule, math-jacobian, math-hessian]
+      - deep-learning/core-mechanics/autograd: [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-backward-matmul, dl-core-numerical-gradient-checking]
+    tests:
+      - math-foundations/calculus-autodiff
+      - deep-learning/neural-autodiff: [graphs-reverse-accumulation, branches-broadcast-backward, finite-difference-checks]
+  convex-optimization:
+    lessons:
+      mathematics-from-scratch: [18]
+    problems:
+      - classical-ml/supervised-models/support-vector-machines: [support-vector-machines-margin-maximization, svm-dual-objective]
+      - problemset/classical-ml/optimization
+    tests:
+      - math-foundations/optimization-numerics: [convexity-optimality-conditioning, gradient-descent-momentum, constraints-kkt-proximal, newton-quasi-newton]
+  optimization-for-ml:
+    lessons:
+      mathematics-for-llms: [8]
+      mathematics-from-scratch: [18]
+    problems:
+      - mathematics/calculus/gradient-descent
+      - deep-learning/training-and-sequence-models/optimizers
+      - deep-learning/training-and-sequence-models/learning-rate-and-clipping
+      - research-papers/optimization-training
+      - problemset/deep-learning/optimization: [problem-134-sgd-update, problem-135-momentum-update, problem-136-adam-first-step, problem-137-adamw-decoupled-decay, problem-138-exponential-lr-schedule, problem-139-cosine-lr-schedule, problem-140-warmup-schedule, problem-142-weight-decay-penalty, problem-144-gradient-clipping-by-norm, clip-gradient-norm-company-217, adam-one-step-company-239]
+      - problemset/mathematics/probability-statistics: [sgd-update-company-216, cosine-learning-rate-company-240]
+    tests:
+      - math-foundations/optimization-numerics: [convexity-optimality-conditioning, gradient-descent-momentum, adaptive-optimizers-schedules]
+      - deep-learning/training-dynamics: [optimizers-sgd-to-adamw, schedules-accumulation-clipping]
+  numerical-methods:
+    lessons:
+      mathematics-from-scratch: [19, 20, 24]
+      mathematics-for-llms: [6]
+    problems:
+      - mathematics/linear-algebra/linear-systems
+      - mathematics/linear-algebra/orthogonalization
+      - mathematics/calculus/sequences-series: [math-taylor-series, math-fourier-series-transforms]
+      - problemset/mathematics/linear-algebra: [problem-1-compute-a-stable-l2-norm, problem-8-solve-a-2-2-linear-system, problem-9-power-iteration, problem-10-low-rank-reconstruction]
+      - problemset/deep-learning/neural-networks: [problem-155-stable-logsumexp]
+    tests:
+      - math-foundations/optimization-numerics: [newton-quasi-newton, floating-point-errors, stable-reductions-mixed-precision, residuals-tolerances]
+      - math-foundations/linear-algebra-proof: [svd-low-rank, shapes-costs-conditioning]
+  information-theory:
+    lessons:
+      mathematics-from-scratch: [17]
+      mathematics-for-llms: [5]
+    problems:
+      - mathematics/statistics/information-theory
+      - problemset/mathematics/information-theory
+      - problemset/mathematics/probability-statistics: [entropy-of-clicks-company-203]
+    tests:
+      - math-foundations/probability-information-bayes: [entropy-cross-entropy-kl]
+
+  # ── Algorithms and theory ──────────────────────────────────────────────────
+  algorithms:
+    lessons:
+      data-structures-and-algorithms: [2, 3, 7, 8, 13, 14, 18, 24]
+    problems:
+      - dsa-sheet/basics/counting-steps
+      - dsa-sheet/basics/make-it-fast
+      - dsa-sheet/sorting
+      - dsa-sheet/arrays/array-patterns
+      - dsa-sheet/arrays/hard-arrays
+      - dsa-sheet/binary-search
+      - dsa-sheet/strings
+      - dsa-sheet/sliding-window-and-two-pointers
+      - dsa-sheet/recursion-and-backtracking/recursive-thinking
+      - dsa-sheet/recursion-and-backtracking/subsets-and-permutations
+      - dsa-sheet/graphs
+      - dsa-sheet/dynamic-programming/sequences-and-counting
+      - dsa-sheet/dynamic-programming/grid-dp
+      - dsa-sheet/bit-manipulation
+      - data-science/dsa/fundamentals: [dsa-binary-search, dsa-merge-intervals, dsa-two-sum, dsa-palindrome]
+      - data-science/dsa/advanced: [dsa-graph-cycles, dsa-topological-sort, dsa-graph-shortest-path]
+    tests:
+      - algorithms/complexity-linear-structures: [cost-models-asymptotics, amortized-analysis, invariants-differential-testing, two-pointers-sliding-windows, prefix-sums-difference-arrays]
+      - algorithms/search-sorting-trees-heaps: [sorting-contracts-merge-sort, partition-quicksort-selection, binary-search-boundaries, intervals-sweep-lines]
+      - algorithms/graph-modeling-algorithms: {not: [flow-matching-recognition]}
+      - algorithms/dynamic-programming-transfer: [dp-states-transitions, memoization-tabulation, dp-reconstruction-rolling-state]
+  algorithm-design:
+    lessons:
+      data-structures-and-algorithms: [15, 16, 17, 20, 22]
+    problems:
+      - dsa-sheet/greedy
+      - dsa-sheet/recursion-and-backtracking/backtracking-puzzles
+      - dsa-sheet/dynamic-programming
+      - dsa-sheet/advanced-strings
+      - data-science/dsa/advanced: [dsa-lcs, dsa-knapsack]
+    tests:
+      - algorithms/decomposition-greedy-randomness
+      - algorithms/dynamic-programming-transfer
+      - algorithms/graph-modeling-algorithms: [graph-certificates-validation, flow-matching-recognition]
+  theory-of-computation:
+    lessons:
+      data-structures-and-algorithms: [18, 21]
+  advanced-algorithms:
+    lessons:
+      data-structures-and-algorithms: [14, 20, 21]
+      mathematics-from-scratch: [duality-two-views-of-one-problem, linear-programming]
+    tests:
+      - algorithms/graph-modeling-algorithms: [flow-matching-recognition]
+  advanced-data-structures:
+    lessons:
+      data-structures-and-algorithms: [9, 11, 20, 23]
+    projects: [virtual-memory/red-black-tree, journal/skip-list]
+    problems:
+      - dsa-sheet/design/range-structures
+      - dsa-sheet/tries/trie-applications
+      - dsa-sheet/advanced-strings/hashing-and-structure
+    tests:
+      - algorithms/complexity-linear-structures: [amortized-analysis, hash-table-internals]
+  randomized-algorithms:
+    lessons:
+      data-structures-and-algorithms: [19, streaming-algorithms-and-sketches]
+    projects: [journal/bloom-filter]
+    problems:
+      - data-science/data-storage-retrieval/data-structures: [data-storage-bloom-filter]
+      - classical-ml/unsupervised-learning/manifold-and-projection: [manifold-random-projection]
+      - problemset/mathematics/probability: [problem-16-monte-carlo-expectation]
+    tests:
+      - algorithms/decomposition-greedy-randomness: [randomized-algorithms, sampling-shuffling-checks]
+      - math-foundations/probability-information-bayes: [limits-concentration-monte-carlo]
+  approximation-algorithms:
+    lessons:
+      data-structures-and-algorithms: [21]
+  computational-complexity:
+    lessons:
+      data-structures-and-algorithms: [21]
+  advanced-complexity: {}
+  learning-theory:
+    lessons:
+      mathematics-for-llms: [9]
+    problems:
+      - classical-ml/evaluation-and-model-selection/evaluation: [evaluation-bias-variance-tradeoff, evaluation-learning-curves]
+      - classical-ml/supervised-models/ensembles: [ensembles-error-ambiguity-decomposition]
+      - problemset/classical-ml/classification: [problem-65-bias-variance-decomposition]
+      - research-papers/classical-ml-learning-theory/rethinking-generalization
+    tests:
+      - applied-science/statistical-learning-judgment: [risk-generalization-error-sources, inductive-bias-capacity-control, bias-variance-learning-curves]
+  deep-learning-theory:
+    lessons:
+      mathematics-for-llms: [7, 9]
+    problems:
+      - deep-learning/training-and-sequence-models/why-deep-networks-work
+      - research-papers/classical-ml-learning-theory/rethinking-generalization
+      - research-papers/classical-ml-learning-theory/neural-tangent-kernel
+      - research-papers/classical-ml-learning-theory/deep-double-descent
+      - research-papers/classical-ml-learning-theory/lottery-ticket
+    tests:
+      - deep-learning/training-dynamics: [init-signal-scale, unit-health-residual-paths]
+  quantum-computing: {}
+
+  # ── The machine and the operating system ───────────────────────────────────
+  computer-systems:
+    lessons:
+      computer-systems: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
+    projects: [allocators, virtual-memory, shell]
+    tests:
+      - systems/machine-process-memory-io
+      - programming/native-systems-literacy: [compile-link-abi, layout-alignment-locality]
+    builds: [memory-allocator-c, shell-c, debugger-c]
+  computer-architecture:
+    lessons:
+      computer-systems: [8, 10, 11]
+    projects: [cpu, simd]
+    tests:
+      - systems/machine-process-memory-io: [nand2tetris-logic-machine, pipelines-simd, caches-bandwidth-numa]
+  operating-systems:
+    lessons:
+      computer-systems: [13, 14, 16]
+    projects: [shell, virtual-memory, broker, scheduling]
+    tests:
+      - systems/machine-process-memory-io: [processes-syscalls-fork-exec, file-descriptors-signals, virtual-memory-paging, resident-memory-allocators, files-fsync-durability, io-patterns-storage-devices]
+      - systems/concurrency-bounded-work: [locks-condition-variables, deadlock-liveness]
+    builds: [shell-c, filesystem-c, debugger-c]
+  os-kernel-implementation:
+    projects: [xv6, kernel-allocators]
+    builds: [slab-allocator-c, filesystem-c]
+  concurrent-programming:
+    lessons:
+      computer-systems: [18]
+      building-ml-software: [7]
+    projects: [broker, parallel-search]
+    tests:
+      - systems/concurrency-bounded-work
+      - programming/concurrency-profiling-operations: [concurrency-models-gil, synchronization-hazards, cancellation-timeouts-retries, backpressure-graceful-shutdown]
+      - programming/native-systems-literacy: [native-threads-atomics]
+    builds: [tcp-server-c]
+  parallel-programming:
+    lessons:
+      computer-systems: [18]
+      data-structures-and-algorithms: [parallel-algorithms-work-span-and-fork-join]
+    projects: [parallel-search, simd]
+    problems:
+      - distributed-systems/memory-and-parallelism/parallelism: [systems-distributed-collective-communication-primitives]
+    tests:
+      - systems/concurrency-bounded-work: [interleavings-memory-consistency, atomics-cas-ordering, schedule-testing-contention, event-loops-work-stealing]
+      - systems/machine-process-memory-io: [pipelines-simd, caches-bandwidth-numa]
+  performance-engineering:
+    lessons:
+      computer-systems: [10, 11]
+      data-structures-and-algorithms: [cache-friendly-and-cache-oblivious-algorithms]
+    projects: [simd]
+    problems:
+      - distributed-systems/performance-optimization: [perf-vectorization-detection, perf-cache-aware-algorithm, perf-memory-bandwidth-calculator, perf-algorithm-complexity-vs-constants, perf-cache-line-optimization]
+      - deep-learning/performance-optimization: [perf-profiling, perf-roofline-model, perf-memory-optimization, perf-i-o-bottleneck, perf-loop-unrolling, perf-vectorization]
+      - deep-learning/ml-compilers/memory-fusion: [compiler-memory-bandwidth, compiler-cache-oblivious]
+      - deep-learning/ml-compilers/fundamentals: [mlc-register-blocking-intensity, mlc-loop-tiling-interchange]
+    tests:
+      - systems/machine-process-memory-io: [pipelines-simd, caches-bandwidth-numa]
+      - programming/native-systems-literacy: [layout-alignment-locality]
+  performance-analysis:
+    lessons:
+      computer-systems: [10]
+      system-design: [6]
+    projects: [linux-monitor]
+    problems:
+      - deep-learning/performance-optimization: [perf-profiling, perf-i-o-bottleneck]
+    tests:
+      - programming/concurrency-profiling-operations: [profiling-benchmarking, logs-metrics-traces]
+      - systems/observability-reliability-design: [telemetry-signals-cardinality, latency-throughput-saturation, littles-law-capacity, saturation-open-loop-load]
+  high-performance-python:
+    lessons:
+      building-ml-software: [5, 7]
+    problems:
+      - python/data-libraries/vectorization
+      - python/data-libraries/performance-memory
+      - distributed-systems/performance-optimization: [perf-zero-copy-batch-loading, perf-vectorization-detection, perf-cython-vs-python, perf-algorithm-complexity-vs-constants]
+      - distributed-systems/performance-and-efficiency/profiling: [systems-perf-timing-decorator]
+      - distributed-systems/performance-and-efficiency/acceleration
+    tests:
+      - programming/concurrency-profiling-operations: [concurrency-models-gil, profiling-benchmarking]
+      - programming/native-systems-literacy: [python-native-boundaries]
+      - programming/python-execution-model: [refcounting-gc-weakrefs]
+  linux-kernel-internals:
+    projects: [kernel-allocators, status-device, kernel-patch, kernel-testing]
+    builds: [slab-allocator-c]
+  linux-device-drivers:
+    projects: [status-device, queue-driver]
+  virtualization-and-containers:
+    projects: [xv6/namespaces]
+    problems:
+      - python/packaging-delivery/containerization
+    tests:
+      - systems/machine-process-memory-io: [namespaces-cgroups-containers]
+      - programming/concurrency-profiling-operations: [health-containers-runbooks]
+    builds: [container-runtime-c]
+  storage-and-file-systems:
+    lessons:
+      computer-systems: [16]
+      databases: [5]
+    projects: [filesystem]
+    tests:
+      - systems/machine-process-memory-io: [files-fsync-durability, io-patterns-storage-devices]
+      - distributed-systems/storage-engines-recovery: [durability-states-fsync, torn-writes-metadata-publication, recovery-scan-tail-repair, compression-caching-io-patterns]
+    builds: [filesystem-c]
+  advanced-operating-systems: {}
+
+  # ── Machine learning foundations ───────────────────────────────────────────
+  intro-ai:
+    lessons:
+      data-structures-and-algorithms: [17]
+    problems:
+      - dsa-sheet/recursion-and-backtracking/backtracking-puzzles
+      - classical-ml/supervised-models/instance-based-probabilistic: [instance-based-probabilistic-knn, instance-based-probabilistic-naive-bayes-bernoulli, instance-based-probabilistic-bayes-minimum-risk-decision, bayes-network-joint-probability]
+      - classical-ml/supervised-models/perceptron
+      - reinforcement-learning/tabular-methods/reinforcement-learning
+      - reinforcement-learning/applications: [rl-gridworld-pathfinding]
+    tests:
+      - reinforcement-learning/classical-mdps-bellman-planning: [sequential-decisions-interaction-boundary, states-markov-actions-transitions, value-iteration-backward-induction]
+  scientific-python:
+    lessons:
+      building-ml-software: [6, 10]
+    problems:
+      - python/data-libraries
+      - mathematics/linear-algebra/numpy-implementation
+      - data-science/exploratory-data-analysis: [data-science-pandas-series-alignment, data-science-pandas-label-vs-position, data-science-pandas-boolean-filtering, data-science-pandas-sorting-ranking, data-science-pandas-assemble-first-look, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join, data-science-pandas-pivot-crosstab, data-science-pandas-missing-values, data-science-pandas-datetime-resample, data-science-pandas-assemble-monthly-report]
+      - data-science/visualization
+      - problemset/data-science/data-processing: [problem-30-correlation-matrix, problem-40-group-aggregation]
+      - research-papers/classical-ml-learning-theory/scikit-learn
+    tests:
+      - programming/interfaces-data-apis: [data-formats-ingestion]
+  ml-fundamentals:
+    lessons:
+      building-ml-software: [11]
+    problems:
+      - classical-ml/supervised-models
+      - classical-ml/unsupervised-learning
+      - classical-ml/semi-supervised-learning
+      - problemset/classical-ml/classic-ml
+      - problemset/classical-ml/classification
+      - problemset/classical-ml/optimization
+      - problemset/classical-ml/regression
+      - problemset/mathematics/probability-statistics: [cosine-knn-vote-company-207, best-stump-threshold-company-209, majority-bag-vote-company-210, pairwise-distance-matrix-company-225, gmm-responsibility-company-235, binary-cross-entropy-company-236]
+      - research-papers/classical-ml-learning-theory/xgboost
+      - research-papers/classical-ml-learning-theory/catboost
+      - research-papers/classical-ml-learning-theory/deep-forest
+    tests:
+      - classical-ml/linear-probabilistic-models
+      - classical-ml/trees-ensembles-kernels-neighbors
+      - classical-ml/features-unsupervised
+      - applied-science/statistical-learning-judgment
+  applied-ml-practice:
+    lessons:
+      building-ml-software: [12, 15]
+    problems:
+      - classical-ml/evaluation-and-model-selection
+      - data-science/data-preparation
+      - problemset/data-science/data-processing
+      - problemset/classical-ml/metrics-evaluation
+      - problemset/classical-ml/classification: [problem-63-k-fold-indices, problem-64-stratified-k-fold, problem-67-standardize-then-train, precision-recall-metrics-company-206, standardize-column-company-224, roc-best-threshold-company-229]
+      - problemset/mathematics/probability: [problem-31-stratified-split]
+      - problemset/mathematics/probability-statistics: [problem-42-time-series-lag-feature, problem-43-rolling-mean, distance-normalized-features-company-202, missing-value-mean-imputation-company-204, min-max-feature-scaling-company-205, confusion-matrix-counts-company-223, stratified-split-company-227, leakage-safe-standardization-company-228]
+      - classical-ml/supervised-models/feature-selection
+      - classical-ml/supervised-models/classification: [classification-weighted-bce, classification-distribution-shift-detection]
+      - research-papers/classical-ml-learning-theory/shap
+      - research-papers/classical-ml-learning-theory/smote
+      - research-papers/classical-ml-learning-theory/bayesian-optimization
+    tests:
+      - classical-ml/formulation-data-baselines
+      - classical-ml/evaluation-uncertainty-shift
+      - classical-ml/features-unsupervised: [numeric-categorical-encoding, feature-selection-fit-state, anomaly-detection-thresholds]
+      - applied-science/falsifiable-formulation
+      - applied-science/data-centric-science-and-shift
+      - applied-science/measurement-and-uncertainty
+  deep-learning-fundamentals:
+    lessons:
+      building-ml-software: [8, 9, 13]
+      mathematics-from-scratch: [a-neural-network-from-first-principles]
+    problems:
+      - deep-learning/core-mechanics
+      - deep-learning/training-and-sequence-models
+      - problemset/deep-learning
+      - problemset/mathematics/probability-statistics: [stable-softmax-logits-company-201, layernorm-row-company-241, early-stopping-patience-company-249]
+      - research-papers/neural-network-foundations
+      - research-papers/sequence-models-attention/rnn-regularization
+      - research-papers/sequence-models-attention/temporal-convolutional-networks
+      - research-papers/transformers-llms/gru
+    tests:
+      - deep-learning/neural-autodiff
+      - deep-learning/training-dynamics
+      - deep-learning/conv-recurrent-architectures
+  dl-engineering:
+    lessons:
+      building-ml-software: [13, 21, 23]
+      llms-from-scratch: [7]
+    problems:
+      - deep-learning/core-mechanics/tensors
+      - deep-learning/training-and-sequence-models/training-loop
+      - deep-learning/training-and-sequence-models/layers: [dl-training-module-base-class, dl-training-sequential-container, dl-training-lazylinear]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-gradient-accumulation, txf-llmeng-resume-from-checkpoint, txf-llmeng-reading-loss-curves]
+      - production-reliability/production-ml/experiment-tracking-and-versioning
+      - distributed-systems/performance-and-efficiency/profiling
+      - distributed-systems/performance-and-efficiency/mixed-precision-training
+      - problemset/deep-learning/optimization: [problem-145-detect-vanishing-gradients, problem-146-detect-exploding-gradients, problem-147-train-validation-gap, problem-150-mini-batch-iterator, problem-151-gradient-accumulation, problem-152-transfer-learning-freeze, problem-153-fine-tuning-lr-groups, problem-154-mixed-precision-loss-scale, gradient-accumulation-company-248, gradient-check-one-parameter-company-250]
+    tests:
+      - deep-learning/pytorch-foundations
+      - deep-learning/pytorch-reliability-profiling
+      - distributed-training/training-pipeline-framework-internals
+      - applied-science/reproduction-ablation-and-scaling
+      - applied-science/original-research-judgment
+      - applied-science/research-communication-and-review
+  transformers:
+    lessons:
+      llms-from-scratch: [3, 4]
+      mathematics-from-scratch: [attention-and-transformers]
+      mathematics-for-llms: [why-attention-needs-positions, sines-cosines-and-frequencies, sinusoidal-position-encodings, relative-position-from-angle-addition, capstone-the-attention-equation-in-full, capstone-deriving-the-transformer-backward-pass]
+    problems:
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/embeddings
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/attention
+      - language-modelling-attention-llms/transformers-and-llm-engineering/transformer-block
+      - problemset/language-modelling-llms/transformers: {not: [problem-176-vocabulary-frequency-count, problem-189-perplexity-from-nll, problem-190-top-k-sampling, problem-191-top-p-sampling, problem-192-temperature-sampling, problem-193-greedy-decoding, problem-194-kv-cache-append, problem-195-lora-update, problem-196-lora-parameter-count, problem-197-prompt-token-budget, problem-198-in-context-majority-vote, problem-199-rlhf-reward-normalization, problem-200-benchmark-accuracy, token-frequency-company-221, lstm-cell-company-243, beam-search-step-company-244, bpe-single-merge-company-246, perplexity-from-loss-company-247]}
+      - problemset/mathematics/probability-statistics: [masked-sequence-mean-company-218, causal-mask-company-220]
+      - deep-learning/architectures/tabular-foundation-models
+      - research-papers/transformers-llms/bahdanau-attention
+      - research-papers/transformers-llms/attention-is-all-you-need
+      - research-papers/transformers-llms/bert
+      - research-papers/sequence-models-attention/luong-attention
+      - research-papers/sequence-models-attention/pointer-networks
+      - research-papers/sequence-models-attention/neural-turing-machines
+      - research-papers/sequence-models-attention/memory-networks
+      - research-papers/sequence-models-attention/adaptive-computation-time
+    tests:
+      - deep-learning/attention-transformers
+      - llm-foundations/decoder-transformer-mechanics
+  bayesian-inference:
+    lessons:
+      mathematics-from-scratch: [15, 16, probabilistic-machine-learning-and-generative-models]
+    problems:
+      - mathematics/statistics/probability: [math-conditional-probability-bayes, math-likelihood-estimation]
+      - problemset/mathematics/probability: [problem-19-bayes-posterior, problem-21-map-bernoulli-estimate]
+      - data-science/exploratory-data-analysis/sampling-simulation: [data-science-importance-sampling, data-science-mcmc-metropolis-hastings]
+      - classical-ml/supervised-models/instance-based-probabilistic: [instance-based-probabilistic-gaussian-processes, instance-based-probabilistic-bayes-minimum-risk-decision]
+      - classical-ml/evaluation-and-model-selection/evaluation: [evaluation-bayesian-optimization]
+      - classical-ml/sequence-and-topic-models/topic-models
+      - research-papers/classical-ml-learning-theory/bayesian-optimization
+    tests:
+      - math-foundations/probability-information-bayes: [joint-conditional-independence, bayes-conjugacy, limits-concentration-monte-carlo]
+      - math-foundations/statistics-experimentation-causality: [mle-map]
+      - applied-science/statistical-learning-judgment: [prior-sensitivity-costly-decisions]
+  probabilistic-graphical-models:
+    problems:
+      - classical-ml/supervised-models/instance-based-probabilistic: [bayes-chow-liu-tree, bayes-network-joint-probability]
+      - classical-ml/sequence-and-topic-models
+      - classical-ml/unsupervised-learning/unsupervised: [unsupervised-gaussian-mixture, unsupervised-em-algorithm]
+      - classical-ml/semi-supervised-learning/generative-and-graph
+    tests:
+      - math-foundations/probability-information-bayes: [joint-conditional-independence]
+      - math-foundations/statistics-experimentation-causality: [causal-graphs-identification]
+      - classical-ml/features-unsupervised: [gaussian-mixtures-em]
+  causal-inference:
+    lessons:
+      building-ml-software: [16]
+    problems:
+      - mathematics/statistics/statistical-inference: [math-hypothesis-testing-t-test, math-ab-testing, math-statistical-significance-p-values]
+      - problemset/mathematics/probability-statistics: [problem-33-two-sample-difference-in-means, problem-36-a-b-conversion-rate, problem-37-pooled-proportion-test-statistic, problem-38-sample-size-for-proportion]
+      - production-reliability/production-ml/deployment-and-serving: [production-ml-ab-testing-rollback]
+    tests:
+      - applied-science/causal-reasoning-and-online-experiments
+      - math-foundations/statistics-experimentation-causality: [missingness-selection, experiment-design-power, causal-graphs-identification]
+  graph-neural-networks:
+    problems:
+      - deep-learning/graph-neural-networks
+    tests:
+      - deep-learning/representation-multimodal: [graph-message-passing]
+
+  # ── Vision and generative models ───────────────────────────────────────────
+  vision-foundations:
+    lessons:
+      mathematics-from-scratch: [graphics-and-vision, convolution, sampling-and-aliasing]
+    problems:
+      - computer-vision/image-processing-and-augmentation/classical-image-operations
+      - computer-vision/image-processing-and-augmentation/augmentation-and-segmentation: [vision-image-rotation, vision-connected-components]
+      - computer-vision/deep-vision-architectures/convolutions: [vision-conv-single-filter, vision-conv-padding, vision-conv-stride, vision-conv-multi-channel]
+    tests:
+      - deep-learning/conv-recurrent-architectures: [convolution-shapes]
+  deep-learning-for-vision:
+    lessons:
+      building-ml-software: [14]
+    problems:
+      - computer-vision/deep-vision-architectures: {not: [vision-vit-info-nce, vision-vit-triplet-loss, production-multimodal-unified-retrieval, production-multimodal-atomic-chunking, production-multimodal-route-modality-for-question, production-multimodal-table-to-dict]}
+      - computer-vision/image-processing-and-augmentation/augmentation-and-segmentation
+      - computer-vision/detection-and-generation/object-detection
+      - research-papers/computer-vision/resnet
+      - research-papers/computer-vision/googlenet
+      - research-papers/computer-vision/vgg
+      - research-papers/computer-vision/zeiler-visualization
+      - research-papers/computer-vision/squeeze-excitation
+      - research-papers/computer-vision/vit
+      - research-papers/computer-vision/faster-rcnn
+      - research-papers/computer-vision/yolo
+      - research-papers/computer-vision/unet
+    tests:
+      - deep-learning/conv-recurrent-architectures: [convolution-shapes, pooling-receptive-fields-cost, cnn-equivariance-residual-blocks]
+      - deep-learning/representation-multimodal: [probes-transfer-leakage, patch-embeddings-positions]
+  self-supervised-learning:
+    problems:
+      - classical-ml/unsupervised-learning/distance-and-metric-learning
+      - computer-vision/deep-vision-architectures/vision-transformer: [vision-vit-info-nce, vision-vit-triplet-loss]
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/embedding-learning-pretraining-tasks: [lm-masked-token-corruption, lm-masked-sentence-pooling]
+      - research-papers/unsupervised-representation-learning/simclr
+      - research-papers/unsupervised-representation-learning/moco
+      - research-papers/unsupervised-representation-learning/byol
+      - research-papers/unsupervised-representation-learning/cpc
+      - research-papers/unsupervised-representation-learning/deep-infomax
+      - research-papers/computer-vision/clip
+    tests:
+      - deep-learning/representation-multimodal: {not: [graph-message-passing]}
+  multi-view-geometry:
+    lessons:
+      mathematics-from-scratch: [rotations-in-three-dimensions, homogeneous-coordinates-and-projective-geometry, graphics-and-vision, robotics-ii-estimating-the-state-of-the-world]
+  neural-3d: {}
+  vision-language-models:
+    lessons:
+      llms-from-scratch: [vision-encoders-and-image-tokens, multimodal-training]
+    problems:
+      - research-papers/computer-vision/clip
+      - research-papers/sequence-models-attention/show-attend-tell
+      - computer-vision/deep-vision-architectures/vision-transformer: [vision-vit-patchify, vision-vit-patch-embedding, vision-vit-info-nce]
+      - computer-vision/deep-vision-architectures/multimodal-applications
+    tests:
+      - deep-learning/representation-multimodal: [patch-embeddings-positions, paired-modality-alignment]
+      - llm-research/lmr-multimodal-models
+  generative-modeling-foundations:
+    lessons:
+      mathematics-from-scratch: [probabilistic-machine-learning-and-generative-models]
+    problems:
+      - deep-learning/generative-models
+      - deep-learning/core-mechanics/losses: [dl-losses-mixture-density-network]
+      - research-papers/unsupervised-representation-learning/vae
+      - research-papers/unsupervised-representation-learning/gan
+      - research-papers/unsupervised-representation-learning/adversarial-autoencoders
+      - research-papers/unsupervised-representation-learning/vq-vae
+      - research-papers/unsupervised-representation-learning/glow
+      - research-papers/sequence-models-attention/wavenet
+    tests:
+      - deep-learning/generative-modeling
+  diffusion-and-flow-matching:
+    problems:
+      - computer-vision/detection-and-generation/diffusion-models
+      - research-papers/computer-vision/ddpm
+      - research-papers/computer-vision/latent-diffusion
+    tests:
+      - deep-learning/generative-modeling: [diffusion-corruption-denoising, diffusion-sampling-guidance, evaluating-generative-families]
+  generative-models-at-scale:
+    problems:
+      - computer-vision/detection-and-generation/diffusion-models: [vision-ddim-sampling-step, vision-classifier-free-guidance]
+      - deep-learning/generative-models/masked-iterative-models
+      - research-papers/computer-vision/latent-diffusion
+      - research-papers/sequence-models-attention/wavenet
+    tests:
+      - deep-learning/generative-modeling: [diffusion-sampling-guidance, evaluating-generative-families]
+      - llm-research/lmr-multimodal-models: [audio-video-generation-vocabulary]
+
+  # ── Language models ────────────────────────────────────────────────────────
+  nlp-foundations:
+    lessons:
+      llms-from-scratch: [1, 2]
+    problems:
+      - language-modelling-attention-llms/language-modeling-foundations
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/embedding-learning-pretraining-tasks
+      - language-modelling-attention-llms/evaluation/benchmark-metrics: [lm-bleu-score, lm-rouge-scores]
+      - deep-learning/training-and-sequence-models/recurrent-neural-networks: [seq-rnn-bidirectional, seq-rnn-seq2seq-bottleneck]
+      - problemset/language-modelling-llms/nlp
+      - problemset/language-modelling-llms/transformers: [problem-176-vocabulary-frequency-count, token-frequency-company-221]
+      - research-papers/unsupervised-representation-learning/word2vec
+      - research-papers/unsupervised-representation-learning/negative-sampling
+      - research-papers/transformers-llms/seq2seq
+      - research-papers/transformers-llms/bahdanau-attention
+      - research-papers/transformers-llms/bert
+      - research-papers/sequence-models-attention/listen-attend-spell
+      - research-papers/sequence-models-attention/memory-networks
+    tests:
+      - deep-learning/conv-recurrent-architectures: [recurrent-cells-bptt, recurrent-gradients-gates, hidden-state-seq2seq, decoding-variable-length-leaks]
+      - llm-foundations/tokenization-corpus-data: [text-bytes-normalization, byte-level-bpe, tokenizer-design-choices]
+  language-modeling:
+    lessons:
+      llms-from-scratch: [0, 1, 2, 3, 4, 7, 8, 14]
+    problems:
+      - language-modelling-attention-llms/language-modeling-foundations
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/tokenization
+      - language-modelling-attention-llms/transformers-and-llm-engineering/language-model-assembly
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-capstone-tiny-llm]
+      - inference/inference/sampling-and-decoding-control
+      - problemset/language-modelling-llms/nlp
+      - problemset/language-modelling-llms/transformers: [problem-187-causal-lm-shift, problem-189-perplexity-from-nll, problem-190-top-k-sampling, problem-191-top-p-sampling, problem-192-temperature-sampling, problem-193-greedy-decoding, beam-search-step-company-244, bpe-single-merge-company-246, perplexity-from-loss-company-247]
+      - research-papers/transformers-llms/gpt-3
+    tests:
+      - llm-foundations/tokenization-corpus-data
+      - llm-foundations/decoder-transformer-mechanics: [assemble-and-verify-decoder]
+      - llm-foundations/causal-training-generation
+      - llm-foundations/evaluation-model-arithmetic: [likelihood-and-perplexity, params-and-flops, memory-and-intensity]
+  llm-architectures:
+    lessons:
+      llms-from-scratch: [5]
+      mathematics-for-llms: [3]
+    problems:
+      - language-modelling-attention-llms/transformers-and-llm-engineering/modern-transformer-architecture
+      - language-modelling-attention-llms/transformers-and-llm-engineering/transformer-block: [txf-block-rmsnorm, txf-block-swiglu-ffn]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-mixture-of-experts]
+      - inference/inference/attention-mechanisms
+      - research-papers/transformers-llms/roformer
+      - research-papers/transformers-llms/llama
+      - research-papers/transformers-llms/switch-transformer
+      - research-papers/inference-distributed-production/multi-query-attention
+      - research-papers/inference-distributed-production/gqa
+      - research-papers/sequence-models-attention/mamba
+      - research-papers/sequence-models-attention/s4
+    tests:
+      - llm-research/lmr-architecture-numerics
+      - llm-foundations/decoder-transformer-mechanics: [mqa-gqa, rope, modern-decoder-block]
+      - deep-learning/attention-transformers: [positional-information, attention-tradeoffs-hazards]
+  pretraining-data:
+    lessons:
+      llms-from-scratch: [6]
+    problems:
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-deduplication, txf-llmeng-data-filtering-contamination, txf-llmeng-sequence-packing]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/scaling-and-compute-planning: [lm-temperature-data-mixtures]
+    tests:
+      - llm-research/lmr-data-tokenizer-systems
+      - llm-foundations/tokenization-corpus-data: [packing-and-loss-masks, provenance-dedup-contamination, filtering-mixtures-sharding]
+  scaling-and-pretraining:
+    lessons:
+      llms-from-scratch: [7]
+      mathematics-for-llms: [7, 9]
+    problems:
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-gradient-accumulation, txf-llmeng-resume-from-checkpoint, txf-llmeng-reading-loss-curves, txf-llmeng-chinchilla-scaling-laws]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/scaling-and-compute-planning
+      - research-papers/transformers-llms/scaling-laws
+      - research-papers/transformers-llms/chinchilla
+    tests:
+      - llm-research/lmr-pretraining-reliability
+      - llm-research/lmr-scaling-mixtures
+      - llm-research/lmr-research-scale-integration
+  llm-evaluation:
+    lessons:
+      llms-from-scratch: [why-evaluation-is-hard, perplexity-and-likelihood-evaluation, benchmarks-and-their-pitfalls, contamination, models-as-judges-and-human-evaluation, calibration, milestone-12-an-evaluation-report, capstone-a-full-evaluation]
+      building-ml-software: [18]
+    problems:
+      - language-modelling-attention-llms/evaluation/benchmark-metrics
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-data-filtering-contamination]
+      - production-reliability/reliability-safety-and-evaluation/guardrails-retry-and-evaluation: [agentic-guardrails-detect-hallucination, agentic-guardrails-llm-judge-harness]
+      - production-reliability/reliability-safety-and-evaluation/benchmarking-and-capstone
+      - agentic-systems/safety-and-evaluation/agent-evaluation
+      - problemset/language-modelling-llms/transformers: [problem-198-in-context-majority-vote, problem-200-benchmark-accuracy]
+    tests:
+      - llm-research/lmr-language-model-evaluation
+      - llm-foundations/evaluation-model-arithmetic: {not: [params-and-flops, memory-and-intensity]}
+      - ai-engineering/ai-evaluation-trace-development
+  post-training:
+    lessons:
+      llms-from-scratch: [9, 10]
+    problems:
+      - language-modelling-attention-llms/fine-tuning/fine-tuning: [rl-alignment-lora-low-rank-adapters, rl-alignment-full-finetune-vs-lora-comparison, rl-alignment-kl-divergence-distillation-rlhf-penalty]
+      - language-modelling-attention-llms/fine-tuning/preference-alignment
+      - reinforcement-learning/post-training-and-alignment/rlhf-pipeline
+      - reinforcement-learning/post-training-and-alignment/policy-algorithms: [rl-alignment-dpo-direct-preference-optimization, rl-alignment-rejection-sampling-finetuning]
+      - reinforcement-learning/post-training-and-alignment/efficient-fine-tuning
+      - agentic-systems/agentic-and-genai/synthetic-data-and-self-improvement
+      - problemset/language-modelling-llms/transformers: [problem-195-lora-update, problem-196-lora-parameter-count]
+      - research-papers/transformers-llms/instructgpt
+      - research-papers/inference-distributed-production/lora
+      - research-papers/reinforcement-learning-alignment/summarize
+      - research-papers/reinforcement-learning-alignment/dpo
+      - research-papers/classical-ml-learning-theory/distillation
+    tests:
+      - llm-research/lmr-adaptation-distillation
+      - llm-research/lmr-preference-direct-optimization
+      - reinforcement-learning/llm-direct-preference-optimization
+      - reinforcement-learning/llm-preferences-rewards-verifiers: [feedback-types-collection, bradley-terry-identifiability, reward-model-training-evaluation]
+  retrieval-and-rag:
+    lessons:
+      llms-from-scratch: [knowledge-in-parameters-versus-context, text-embeddings-for-search, retrieval-sparse-dense-and-hybrid, vector-indexes, retrieval-augmented-generation, evaluating-retrieval-systems, milestone-13-a-retrieval-assistant-with-tools, capstone-a-grounded-assistant]
+      building-ml-software: [17, 18]
+      system-design: [full-text-search-and-inverted-indexes, vector-embeddings-and-similarity-search]
+    problems:
+      - agentic-systems/memory-and-retrieval/agent-memory: [agentic-diverse-retrieval-mmr, agentic-overlapping-chunking, agentic-reciprocal-rank-fusion, agentic-memory-retrieval-score]
+      - computer-vision/deep-vision-architectures/multimodal-applications
+      - language-modelling-attention-llms/tokens-embeddings-and-attention/embedding-learning-pretraining-tasks: [lm-masked-sentence-pooling, lm-embedding-analogies]
+      - classical-ml/evaluation-and-model-selection/evaluation: [evaluation-precision-recall-at-k]
+    tests:
+      - ai-engineering/ai-retrieval-grounded-generation
+  llm-applications:
+    lessons:
+      building-ml-software: [18]
+    problems:
+      - agentic-systems/agentic-and-genai/streaming-and-real-time-agents
+      - agentic-systems/safety-and-evaluation/guardrails
+      - agentic-systems/tools-and-protocols/tool-calling
+      - inference/inference/sampling-and-decoding-control: [lm-grammar-constrained-decoding, lm-stop-sequences-streaming]
+      - production-reliability/production-ml/inference-optimization-for-applications
+      - production-reliability/reliability-safety-and-evaluation/guardrails-retry-and-evaluation
+      - production-reliability/reliability-safety-and-evaluation/agent-observability
+      - problemset/language-modelling-llms/transformers: [problem-197-prompt-token-budget]
+      - research-papers/agentic-systems/chain-of-thought
+      - research-papers/agentic-systems/self-consistency
+    tests:
+      - ai-engineering/ai-model-context-contracts
+      - ai-engineering/ai-evaluation-trace-development: [task-contracts-trials-traces, golden-sets-adversarial-slices, exact-executable-state-verifiers, regression-thresholds-guardrails, seeded-bad-variants-ci-gates, online-feedback-simulated-users]
+      - ai-engineering/ai-operations-routing-economics
+      - ai-engineering/ai-production-integration-extension
+  llm-agents:
+    lessons:
+      llms-from-scratch: [tool-use-and-function-calling, agents-loops-of-thought-and-action, milestone-13-a-retrieval-assistant-with-tools]
+      building-ml-software: [18]
+    problems:
+      - agentic-systems/orchestration
+      - agentic-systems/tools-and-protocols
+      - agentic-systems/memory-and-retrieval
+      - agentic-systems/safety-and-evaluation
+      - production-reliability/reliability-safety-and-evaluation/agent-security
+      - production-reliability/reliability-safety-and-evaluation/agent-observability
+      - research-papers/agentic-systems
+    tests:
+      - ai-engineering/ai-bounded-agents-memory
+      - ai-engineering/ai-tools-durable-state
+      - ai-engineering/ai-security-human-control
+      - ai-engineering/ai-evaluation-trace-development: [component-trajectory-eval-boundaries, eval-failure-attribution]
+
+  # ── Reinforcement learning and safety ──────────────────────────────────────
+  rl-foundations:
+    lessons:
+      mathematics-for-llms: [generation-as-a-decision-process, returns-values-and-bellman-equations]
+    problems:
+      - reinforcement-learning/tabular-methods/basics: [rl-compute-discounted-return, rl-expected-value-mdp, rl-incremental-mean-estimation, rl-epsilon-greedy-exploration]
+      - reinforcement-learning/tabular-methods/reinforcement-learning
+      - reinforcement-learning/tabular-methods/monte-carlo
+      - reinforcement-learning/tabular-methods/monte-carlo-and-td
+      - reinforcement-learning/tabular-methods/temporal-difference
+      - reinforcement-learning/function-approximation: {not: [rl-dueling-networks]}
+      - reinforcement-learning/applications: [rl-gridworld-pathfinding, rl-mountain-car]
+    tests:
+      - reinforcement-learning/classical-mdps-bellman-planning
+      - reinforcement-learning/classical-sampling-td-control
+      - reinforcement-learning/deep-function-approximation-stability: [value-function-approximation-features, semi-gradient-td-error-objectives, deadly-triad-baird]
+  bandits-and-exploration:
+    lessons:
+      building-ml-software: [17]
+    problems:
+      - reinforcement-learning/tabular-methods/k-armed-bandits
+      - reinforcement-learning/tabular-methods/basics: [rl-incremental-mean-estimation, rl-epsilon-greedy-exploration, rl-ucb-action-selection, rl-bandit-testbed]
+      - reinforcement-learning/deep-rl: [rl-curiosity-driven]
+    tests:
+      - reinforcement-learning/deep-exploration-empirical-method: [exploration-data-collection-optimism, intrinsic-rewards-novelty, sparse-rewards-coverage-fairness]
+  deep-value-based-rl:
+    problems:
+      - reinforcement-learning/deep-rl: [rl-dqn-basics, rl-target-networks]
+      - reinforcement-learning/tabular-methods/advanced-tabular: [rl-prioritized-experience-replay, rl-experience-replay-buffer]
+      - reinforcement-learning/function-approximation: [rl-nn-layers, rl-dueling-networks]
+      - reinforcement-learning/applications: [rl-atari-games, rl-mountain-car]
+      - research-papers/reinforcement-learning-alignment/dqn
+      - research-papers/reinforcement-learning-alignment/double-dqn
+      - research-papers/reinforcement-learning-alignment/dueling
+    tests:
+      - reinforcement-learning/deep-function-approximation-stability
+      - reinforcement-learning/deep-exploration-empirical-method: [goals-hindsight-partial-observability, environment-wrapper-identity, evaluation-policies-uncertainty-units, iqm-profiles-bootstrap, matched-budgets-tuning-isolation, checkpoint-selection-throughput, rl-generalization-shifts]
+  policy-gradient-methods:
+    lessons:
+      mathematics-for-llms: [the-policy-gradient-theorem, baselines-and-variance-reduction, advantage-estimation, trust-regions-and-clipping, kl-regularisation-to-a-reference-model]
+      llms-from-scratch: [10]
+    problems:
+      - reinforcement-learning/deep-rl: [rl-policy-gradient, rl-actor-critic-networks, rl-ppo-clipped-loss, rl-advantage-actor-critic, rl-gae]
+      - reinforcement-learning/tabular-methods/advanced-tabular: [rl-actor-critic-basics]
+      - reinforcement-learning/applications: [rl-cartpole-control, rl-lunar-lander, rl-robotic-arm]
+      - language-modelling-attention-llms/fine-tuning/fine-tuning: [rl-alignment-policy-gradient-loss, rl-alignment-generalized-advantage-estimation]
+      - research-papers/reinforcement-learning-alignment/gae
+      - research-papers/reinforcement-learning-alignment/trpo
+      - research-papers/reinforcement-learning-alignment/ppo
+      - research-papers/reinforcement-learning-alignment/a3c
+      - research-papers/reinforcement-learning-alignment/ddpg
+    tests:
+      - reinforcement-learning/deep-policy-gradient-actor-critic-ppo
+      - reinforcement-learning/deep-exploration-empirical-method: [continuous-control-ddpg-td3, max-entropy-sac, evaluation-policies-uncertainty-units]
+  model-based-rl:
+    problems:
+      - reinforcement-learning/deep-rl: [rl-model-based-planning]
+      - research-papers/reinforcement-learning-alignment/alphazero
+    tests:
+      - reinforcement-learning/deep-model-based-world-models
+  offline-rl-and-imitation:
+    problems:
+      - reinforcement-learning/deep-rl: [rl-imitation-learning]
+      - reinforcement-learning/tabular-methods/monte-carlo: [rl-offpolicy-mc-importance-sampling, rl-weighted-importance-sampling]
+    tests:
+      - reinforcement-learning/deep-imitation-offline-ope
+  multi-agent-rl:
+    problems:
+      - reinforcement-learning/applications: [rl-cooperative-agents]
+      - research-papers/reinforcement-learning-alignment/alphazero
+    tests:
+      - reinforcement-learning/deep-model-based-world-models: [monte-carlo-tree-search]
+  rl-for-llms:
+    lessons:
+      llms-from-scratch: [11]
+      mathematics-for-llms: [10]
+    problems:
+      - reinforcement-learning/post-training-and-alignment/policy-algorithms
+      - reinforcement-learning/post-training-and-alignment/rlhf-pipeline: [rl-alignment-reward-modeling-bradley-terry, rl-alignment-rlhf-pipeline-memory-cost]
+      - reinforcement-learning/post-training-and-alignment/alignment-considerations: [rl-alignment-best-of-n-sampling, rl-alignment-reward-hacking-goodharts-law]
+      - language-modelling-attention-llms/fine-tuning/preference-alignment: [lm-reward-model-loss, lm-kl-penalized-rewards, lm-group-relative-advantages]
+      - problemset/language-modelling-llms/transformers: [problem-199-rlhf-reward-normalization]
+      - research-papers/transformers-llms/instructgpt
+      - research-papers/reinforcement-learning-alignment/preferences
+      - research-papers/reinforcement-learning-alignment/summarize
+    tests:
+      - reinforcement-learning/llm-policy-trajectory-contracts
+      - reinforcement-learning/llm-preferences-rewards-verifiers
+      - reinforcement-learning/llm-online-policy-optimization
+      - reinforcement-learning/llm-reasoning-agents-systems-research
+      - llm-research/lmr-rl-reasoning
+  ai-safety-foundations:
+    problems:
+      - reinforcement-learning/post-training-and-alignment/alignment-considerations: [rl-alignment-reward-hacking-goodharts-law, rl-alignment-alignment-tax]
+    tests:
+      - llm-research/lmr-alignment-safety-release: [behavior-specification-threat-model, harmful-compliance-overrefusal, bias-affected-group-slices, defense-depth-safety-frontier, release-thresholds-rollback-risk]
+  mechanistic-interpretability:
+    lessons:
+      llms-from-scratch: [probing-representations, the-logit-lens-and-attribution, circuits-and-induction-heads, sparse-autoencoders-and-features, capstone-a-mechanism-found]
+    problems:
+      - inference/interpretability
+    tests:
+      - llm-research/lmr-alignment-safety-release: [probes-oversight-supporting-evidence]
+  evals-and-red-teaming:
+    problems:
+      - agentic-systems/safety-and-evaluation/guardrails: [agentic-prompt-injection-screening]
+      - agentic-systems/safety-and-evaluation/agent-evaluation: [agentic-success-rate-confidence-interval, agentic-pass-hat-k-reliability]
+      - agentic-systems/agentic-and-genai/synthetic-data-and-self-improvement: [production-synthetic-data-adversarial-variants]
+    tests:
+      - llm-research/lmr-alignment-safety-release: {not: [safety-data-constitutional-revision, probes-oversight-supporting-evidence]}
+      - ai-engineering/ai-security-human-control: [ai-application-threat-model, direct-indirect-prompt-injection, adaptive-attacks-utility-frontier]
+  alignment-and-oversight:
+    lessons:
+      llms-from-scratch: [10]
+      mathematics-for-llms: [over-optimisation-and-goodharts-law]
+    problems:
+      - reinforcement-learning/post-training-and-alignment/alignment-considerations
+      - research-papers/reinforcement-learning-alignment/preferences
+      - research-papers/transformers-llms/instructgpt
+    tests:
+      - llm-research/lmr-alignment-safety-release: [evaluator-gaming-safety-contamination, safety-data-constitutional-revision, defense-depth-safety-frontier, probes-oversight-supporting-evidence]
+      - reinforcement-learning/llm-preferences-rewards-verifiers: [reward-shortcuts-overoptimization, active-ai-feedback-judge-bias, reward-evaluation-governance]
+  adversarial-robustness:
+    problems:
+      - agentic-systems/safety-and-evaluation/guardrails: [agentic-prompt-injection-screening]
+      - production-reliability/reliability-safety-and-evaluation/agent-security
+      - classical-ml/supervised-models/classification: [classification-distribution-shift-detection]
+    tests:
+      - ai-engineering/ai-security-human-control: [direct-indirect-prompt-injection, instruction-data-separation-limits, memory-poisoning-supply-chain, adaptive-attacks-utility-frontier]
+      - systems/security-privacy-evolution: [ml-privacy-attacks]
+
+  # ── Machine learning systems ───────────────────────────────────────────────
+  ml-performance-modeling:
+    lessons:
+      mathematics-for-llms: [11]
+      scaling-llms: [0, 1]
+    problems:
+      - inference/inference-optimization
+      - distributed-systems/performance-and-efficiency/profiling: [systems-perf-parameter-counting, systems-perf-memory-footprint-estimation, systems-perf-flops-estimation, systems-perf-checkpointing]
+      - distributed-systems/performance-and-efficiency/kernels: [systems-perf-roofline-model]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/scaling-and-compute-planning: [lm-parameter-and-flop-counting, lm-training-memory-accounting]
+      - deep-learning/performance-optimization: [perf-roofline-model, perf-gpu-utilization, perf-power-efficiency]
+    tests:
+      - gpu/gpu-workload-arithmetic-contracts
+      - llm-foundations/evaluation-model-arithmetic: [params-and-flops, memory-and-intensity]
+      - inference/model-workload-request-arithmetic: [weight-runtime-memory-budget, kv-bytes-attention-variants, serving-operation-counts, token-rate-capacity-estimates]
+      - distributed-training/multidimensional-parallel-planning: [per-rank-state-memory, per-rank-activation-memory, transformer-flops-collective-volume]
+  floating-point-and-low-precision:
+    lessons:
+      mathematics-for-llms: [6]
+      computer-systems: [7]
+      scaling-llms: [mixed-precision-in-depth, fp8-training, precision-formats-in-hardware]
+    problems:
+      - distributed-systems/performance-and-efficiency/mixed-precision-training
+      - distributed-systems/distributed-training: [dist-mixed-precision-training, dist-loss-scaling-underflow]
+      - inference/inference/quantization-and-numerical-efficiency: [inf-quant-fp8-blockwise, lm-nf4-normalfloat]
+      - deep-learning/ml-compilers/quantization: [compiler-mixed-precision]
+      - problemset/deep-learning/optimization: [problem-154-mixed-precision-loss-scale]
+    tests:
+      - math-foundations/optimization-numerics: [floating-point-errors, stable-reductions-mixed-precision]
+      - gpu/gpu-gemm-tensor-low-precision: [precision-formats, scaling-quantization-error]
+      - inference/quantization-speculative-decoding: [inference-number-formats, affine-quantization-granularity]
+      - distributed-training/training-pipeline-framework-internals: [precision-state-loss-scaling]
+      - deep-learning/pytorch-reliability-profiling: [mixed-precision-autocast, numerical-failure-instrumentation]
+  gpu-programming:
+    lessons:
+      scaling-llms: [1, 2]
+      building-ml-software: [19]
+    problems:
+      - distributed-systems/performance-and-efficiency/kernels: [systems-perf-real-kernels-cuda-triton]
+      - deep-learning/ml-compilers/fundamentals: [mlc-map-cuda-grid-dimensions]
+      - deep-learning/performance-optimization: [perf-gpu-utilization]
+    tests:
+      - gpu/gpu-execution-memory-codegen
+      - gpu/gpu-cuda-primitives-async
+  gpu-performance-optimization:
+    lessons:
+      scaling-llms: [2, 3, capstone-a-hardware-roofline-study, capstone-a-fused-kernel-from-scratch]
+      building-ml-software: [19]
+    problems:
+      - distributed-systems/performance-and-efficiency/kernels: [systems-perf-kernel-fusion, systems-perf-roofline-model, systems-perf-real-kernels-cuda-triton]
+      - distributed-systems/performance-optimization: [perf-gpu-utilization-tracker]
+      - inference/inference-optimization: [inf-kernel-fusion-memory-savings]
+    tests:
+      - gpu/gpu-measurement-profiling-correctness
+      - gpu/gpu-execution-memory-codegen: [occupancy-registers-spills, global-memory-coalescing, shared-memory-banks]
+      - gpu/gpu-cuda-primitives-async: [transpose-tiling-banks, warp-block-reductions, pinned-streams-overlap]
+      - gpu/gpu-portability-performance-research
+  gemm-and-tensor-cores:
+    lessons:
+      scaling-llms: [2, tensor-cores-and-matrix-units, precision-formats-in-hardware]
+    problems:
+      - deep-learning/ml-compilers/fundamentals: [mlc-register-blocking-intensity, mlc-loop-tiling-interchange]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/modern-transformer-architecture: [txf-modern-flash-attention]
+      - research-papers/inference-distributed-production/flashattention
+      - research-papers/inference-distributed-production/flashattention-2
+    tests:
+      - gpu/gpu-gemm-tensor-low-precision
+      - gpu/gpu-attention-transformer-fusion
+  kernel-dsls:
+    lessons:
+      scaling-llms: [2, 3, capstone-flashattention-in-triton]
+      building-ml-software: [19]
+    problems:
+      - distributed-systems/performance-and-efficiency/kernels: [systems-perf-kernel-fusion, systems-perf-real-kernels-cuda-triton]
+      - research-papers/inference-distributed-production/flashattention
+      - research-papers/inference-distributed-production/flashattention-2
+    tests:
+      - gpu/gpu-triton-cute-compilers
+      - gpu/gpu-attention-transformer-fusion
+      - gpu/gpu-kernel-inference-integration: [dispatch-path-tracing, engine-kernel-integration, output-quality-equivalence, regression-gates-rollback]
+  dl-framework-internals:
+    lessons:
+      building-ml-software: [6, 8, 9]
+    problems:
+      - deep-learning/core-mechanics/autograd
+      - deep-learning/core-mechanics/tensors: [dl-tensor-broadcasting-rules, dl-tensor-views-broadcasting-vectorization, dl-tensor-gradient-tracking]
+      - deep-learning/training-and-sequence-models/layers
+      - deep-learning/ml-compilers/auto-differentiation
+      - deep-learning/ml-compilers/fundamentals: [mlc-uop-graph-toposort, mlc-view-shape-strides, mlc-reverse-autodiff-graph-ir]
+    tests:
+      - deep-learning/neural-autodiff: [graphs-reverse-accumulation, branches-broadcast-backward, finite-difference-checks, tensor-layout-views, aliasing-mutation-ownership]
+      - deep-learning/pytorch-foundations: [pytorch-tensors-storage, autograd-state-in-place, custom-autograd-functions]
+      - deep-learning/pytorch-reliability-profiling: [eager-dispatch-saved-tensors, torch-compile-graph-breaks]
+      - distributed-training/training-pipeline-framework-internals: [autograd-backward-hooks]
+  ml-compilers:
+    problems:
+      - deep-learning/ml-compilers
+      - distributed-systems/performance-and-efficiency/kernels: [systems-perf-kernel-fusion, systems-perf-torch-compile-graph-compilation, systems-perf-torchscript-onnx-export]
+    tests:
+      - gpu/gpu-triton-cute-compilers: [triton-codegen-debugging, cuda-triton-lowering, torch-compile-boundaries]
+      - deep-learning/pytorch-reliability-profiling: [torch-compile-graph-breaks]
+      - distributed-training/training-pipeline-framework-internals: [compile-training-graph-breaks]
+      - inference/inference-kernels-graph-execution: [layout-fusion-traffic, serving-cuda-graphs, compile-graph-breaks, dispatch-endpoint-translation]
+  distributed-training-fundamentals:
+    lessons:
+      scaling-llms: [4, capstone-a-sharded-training-run]
+      mathematics-for-llms: [11]
+    problems:
+      - deep-learning/distributed-training: {not: [dist-model-parallelism, dist-pipeline-parallelism]}
+      - distributed-systems/distributed-training: {not: [dist-model-parallelism-layer-split, pipeline-parallel]}
+      - distributed-systems/memory-and-parallelism/parallelism: [systems-distributed-data-parallelism-gradient-averaging, systems-distributed-dataparallel-vs-distributeddataparallel, systems-distributed-collective-communication-primitives, systems-distributed-zero-optimizer-state-sharding]
+      - distributed-systems/memory-and-parallelism/memoization: [systems-distributed-gradient-checkpointing]
+      - research-papers/inference-distributed-production/zero
+      - research-papers/inference-distributed-production/fsdp
+      - research-papers/optimization-training/large-minibatch
+    tests:
+      - distributed-training/ranks-collectives-topology
+      - distributed-training/data-parallelism-overlap
+      - distributed-training/zero-fully-sharded-training
+      - gpu/gpu-multigpu-communication
+  model-parallelism:
+    lessons:
+      scaling-llms: [5, 6, capstone-a-pipeline-schedule-simulator, capstone-planning-a-frontier-run]
+    problems:
+      - deep-learning/distributed-training: [dist-model-parallelism, dist-pipeline-parallelism, dist-distributed-checkpoint, dist-fault-tolerance, dist-training-efficiency]
+      - distributed-systems/distributed-training: [dist-model-parallelism-layer-split, pipeline-parallel]
+      - distributed-systems/memory-and-parallelism/parallelism: [systems-distributed-pipeline-parallelism-bubble-fraction, systems-distributed-tensor-parallel-matmul, systems-distributed-ring-attention-online-softmax]
+      - research-papers/inference-distributed-production/megatron-lm
+      - research-papers/inference-distributed-production/gpipe
+      - research-papers/transformers-llms/switch-transformer
+    tests:
+      - distributed-training/tensor-sequence-context-parallelism
+      - distributed-training/pipeline-parallelism
+      - distributed-training/expert-parallelism-moe
+      - distributed-training/multidimensional-parallel-planning
+      - distributed-training/checkpointing-fault-tolerance
+      - distributed-training/performance-fleet-operation
+  llm-inference-and-serving:
+    lessons:
+      scaling-llms: [7, 8, 9, capstone-a-mini-inference-engine, capstone-speculation-and-quantisation-together, capstone-a-production-serving-plan]
+      llms-from-scratch: [8]
+    problems:
+      - inference/inference/kv-cache-and-decoding
+      - inference/inference/batching-and-serving-metrics
+      - inference/inference/sampling-and-decoding-control
+      - inference/inference-optimization
+      - deep-learning/inference-optimization
+      - distributed-systems/memory-and-parallelism/memoization: [systems-distributed-kv-cache-autoregressive-generation, systems-distributed-benchmark-with-vs-without-cache]
+      - language-modelling-attention-llms/transformers-and-llm-engineering/llm-engineering: [txf-llmeng-speculative-decoding]
+      - production-reliability/production-ml/inference-optimization-for-applications
+      - problemset/language-modelling-llms/transformers: [problem-194-kv-cache-append]
+      - research-papers/inference-distributed-production/paged-attention
+      - research-papers/inference-distributed-production/speculative-decoding
+      - research-papers/inference-distributed-production/multi-query-attention
+      - research-papers/inference-distributed-production/gqa
+    tests:
+      - llm-foundations/kv-cache-prefill-decode
+      - inference/model-workload-request-arithmetic
+      - inference/prefill-decode-baseline-measurement
+      - inference/kv-memory-prefix-reuse
+      - inference/batching-scheduling-admission
+      - inference/quantization-speculative-decoding
+      - inference/inference-kernels-graph-execution
+      - inference/distributed-disaggregated-inference
+      - inference/production-serving-reliability
+      - inference/capacity-economics-engine-extension
+      - gpu/gpu-kernel-inference-integration
+  model-compression:
+    lessons:
+      scaling-llms: [8]
+      mathematics-for-llms: [6]
+    problems:
+      - inference/inference/quantization-and-numerical-efficiency
+      - distributed-systems/performance-and-efficiency/quantization
+      - distributed-systems/performance-and-efficiency/compression
+      - deep-learning/ml-compilers/quantization
+      - deep-learning/ml-compilers/sparsity
+      - deep-learning/inference-optimization: [inference-early-exit, inference-distillation, inference-trt-optimization]
+      - research-papers/inference-distributed-production/gptq
+      - research-papers/classical-ml-learning-theory/distillation
+      - research-papers/classical-ml-learning-theory/lottery-ticket
+    tests:
+      - inference/quantization-speculative-decoding: [inference-number-formats, affine-quantization-granularity, calibration-outliers-smoothing, packing-accumulation-dequant-kernels, quantization-methods-quality, quantized-serving-measurement]
+      - llm-research/lmr-adaptation-distillation: [qlora-prefix-tuning, logit-feature-distillation, sequence-onpolicy-distillation]
+  mlops-and-production:
+    lessons:
+      building-ml-software: [20, capstone-an-ml-product-from-a-vague-brief]
+    problems:
+      - production-reliability/production-ml
+      - python/packaging-delivery/data-versioning
+      - deep-learning/inference-optimization: [inference-model-serving, inference-latency-slo, inference-onnx-export, inference-cost-per-inference]
+    tests:
+      - programming/concurrency-profiling-operations: [logs-metrics-traces, health-containers-runbooks]
+      - programming/interfaces-data-apis: [data-formats-ingestion, schema-evolution-migrations]
+      - classical-ml/evaluation-uncertainty-shift: [shift-drift-label-delay]
+      - applied-science/data-centric-science-and-shift: [provenance-rights-schema-contracts, shift-types-drift-degradation, delayed-labels-feedback-loops]
+      - distributed-systems/security-operations-evolution-data-governance: [deletion-lineage-backfills, point-in-time-feature-joins, ml-artifact-version-identity]
+
+  # ── Networks, data and distributed systems ─────────────────────────────────
+  computer-networking:
+    lessons:
+      computer-systems: [17]
+      system-design: [1]
+    projects: [tcp, udp, packets, http]
+    tests:
+      - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
+      - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]
+    builds: [tcp-server-c, http-server-c, dns-resolver-c, tcp-ip-stack-c]
+  databases-intro:
+    lessons:
+      databases: [0, 1, 2, 3, 4]
+      system-design: [3]
+    problems:
+      - data-science/sql/basics
+      - data-science/sql/intermediate
+      - data-science/sql/advanced
+      - data-science/data-storage-retrieval/databases: [data-storage-joins, data-storage-group-by, data-storage-window-functions, data-storage-query-pipeline]
+    tests:
+      - programming/interfaces-data-apis: [relational-sql-queries, transactions-isolation, indexes-query-plans]
+      - systems/databases-durable-storage: [relational-algebra-sql, windows-nulls-point-in-time]
+  distributed-systems-fundamentals:
+    lessons:
+      system-design: [2, 11]
+      databases: [why-distribute-and-what-changes, time-and-order]
+    projects: [replication, distributed-testing]
+    tests:
+      - distributed-systems/protocols-rpc
+      - distributed-systems/time-identity-membership-failure
+      - systems/networking-rpc: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency, network-fault-injection]
+      - systems/distributed-state-streams: [partial-failure-clocks, distributed-histories-simulation, mapreduce-execution]
+  replication-and-consistency:
+    lessons:
+      system-design: [9, 12]
+      databases: [replication-1-leader-and-followers, replication-2-multi-leader-and-leaderless, consistency-models-and-cap]
+    projects: [replication, distributed-testing/linearizability]
+    tests:
+      - distributed-systems/replication-consistency
+      - systems/distributed-state-streams: [replication-quorums, consistency-models-conflicts]
+      - distributed-systems/consensus-coordination: [linearizable-reads-readindex-leases]
+      - distributed-systems/formal-validation-real-system-extension: [crdt-requirements-implementation]
+  consensus-protocols:
+    lessons:
+      system-design: [12]
+      databases: [consensus-and-raft-part-1-the-problem-and-leader-election, consensus-and-raft-part-2-log-replication-safety-and-paxos]
+    projects: [raft]
+    tests:
+      - distributed-systems/consensus-coordination
+    builds: [raft-c]
+  sharding-and-distributed-kv:
+    lessons:
+      system-design: [10]
+      databases: [partitioning-sharding]
+    projects: [sharding]
+    problems:
+      - data-science/dsa/advanced: [dsa-kv-store]
+    tests:
+      - distributed-systems/partitioning-transactions-workflows: [range-hash-partitioning, consistent-rendezvous-hashing, partition-maps-routing, shard-movement-ownership-epochs, hot-keys-scatter-gather, secondary-indexes-cross-shard-queries, skew-movement-abort-recovery-measurement]
+      - systems/distributed-state-streams: [partitioning-rebalancing]
+    builds: [kv-store-c]
+  distributed-transactions:
+    lessons:
+      system-design: [13]
+      databases: [distributed-transactions-part-1-two-phase-commit, distributed-transactions-part-2-failures-blocking-and-sagas, how-modern-distributed-sql-databases-work]
+    tests:
+      - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots, two-phase-commit-recovery, sagas-compensation, outbox-idempotent-effects, durable-workflow-reconciliation, skew-movement-abort-recovery-measurement]
+  batch-and-stream-processing:
+    lessons:
+      system-design: [14, 15]
+      databases: [15]
+    projects: [broker]
+    problems:
+      - production-reliability/production-ml/deployment-and-serving: [production-ml-training-pipelines-dag]
+    tests:
+      - distributed-systems/logs-queues-stream-processing
+      - systems/distributed-state-streams: [logs-delivery-semantics, stream-lag-watermarks-state, mapreduce-execution]
+  formal-methods-for-systems:
+    projects: [distributed-testing]
+    tests:
+      - distributed-systems/formal-validation-real-system-extension: [tla-state-machine-specs, safety-liveness-properties, refinement-nondeterminism, tlc-model-checking-two-phase-commit, replicated-log-specification, property-based-schedule-exploration, history-normalization-linearizability-checking, jepsen-roles-fault-coverage]
+      - distributed-systems/consensus-coordination: [deterministic-scheduler-seeded-schedules, invariant-checks-history-minimization]
+  large-scale-system-design:
+    lessons:
+      system-design: [0, 2, 6, 7, 8, 16, 17, 19, 20, 21, 23]
+      databases: [16]
+    problems:
+      - data-science/dsa/advanced: [dsa-rate-limiter, dsa-kv-store]
+      - agentic-systems/safety-and-evaluation/guardrails: [agentic-circuit-breaker, agentic-token-bucket-rate-limit]
+      - agentic-systems/orchestration/planning-and-workflows: [agentic-retry-with-backoff]
+    tests:
+      - systems/observability-reliability-design
+      - programming/interfaces-data-apis: [service-boundaries-cli, http-apis-idempotency]
+      - systems/networking-rpc: [connections-pools-latency]
+      - distributed-systems/security-operations-evolution-data-governance: {not: [threat-model-workload-identity, encryption-key-rotation-audit, point-in-time-feature-joins, ml-artifact-version-identity]}
+      - distributed-systems/formal-validation-real-system-extension: [system-architecture-reconstruction, contract-extraction-provenance, geo-replication-disaggregation, bounded-real-code-contribution, ablations-workload-regions-negatives, evidence-labels-reproduction-defense]
+  db-storage-and-indexing:
+    lessons:
+      databases: [5, 6, 7]
+      system-design: [4]
+      data-structures-and-algorithms: [database-indexes-b-trees-lsm-trees-and-hash-indexes]
+    projects: [journal, bplus]
+    problems:
+      - data-science/data-storage-retrieval/databases: [data-storage-btree-index, data-storage-columnar-storage]
+      - data-science/sql/performance: [db-sql-perf-indexing-basics]
+    tests:
+      - systems/databases-durable-storage: [pages-buffer-pools-layouts, btree-hash-indexes, storage-evolution-amplification]
+      - distributed-systems/storage-engines-recovery
+    builds: [btree-store-c, kv-store-c]
+  query-processing:
+    lessons:
+      databases: [8, 9, the-life-of-a-select-end-to-end]
+    projects: [query]
+    problems:
+      - data-science/sql/performance
+      - data-science/data-storage-retrieval/databases: [data-storage-joins, data-storage-group-by, data-storage-query-pipeline]
+    tests:
+      - systems/databases-durable-storage: [query-execution-plans]
+      - programming/interfaces-data-apis: [indexes-query-plans]
+  transactions-and-recovery:
+    lessons:
+      databases: [10, 11, the-life-of-an-update-and-its-commit-end-to-end, the-power-cut-end-to-end, the-last-copy-end-to-end]
+      system-design: [5]
+    projects: [transactions, journal]
+    problems:
+      - data-science/data-storage-retrieval/databases: [data-storage-transactions]
+    tests:
+      - systems/databases-durable-storage: [acid-isolation-anomalies, concurrency-control-mvcc, wal-recovery-durability]
+      - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots]
+      - distributed-systems/storage-engines-recovery: [append-log-wal-checksums, durability-states-fsync, torn-writes-metadata-publication, recovery-scan-tail-repair, crash-safe-kv-store-tests]
+    builds: [btree-store-c]
+  advanced-database-systems:
+    lessons:
+      databases: [12, 13, 14, 15, 17]
+      system-design: [16]
+    problems:
+      - data-science/data-storage-retrieval/databases: [data-storage-columnar-storage]
+      - data-science/sql/performance: [db-sql-perf-materialized-view, db-sql-perf-partition-pruning, db-sql-perf-query-cache]
+    tests:
+      - distributed-systems/storage-engines-recovery: [columnar-layout-table-metadata, compression-caching-io-patterns]
+      - distributed-systems/logs-queues-stream-processing: [batch-stream-table-formats]
+
+  # ── Hardware and compilers ─────────────────────────────────────────────────
+  digital-logic:
+    projects: [cpu/adder, cpu]
+    tests:
+      - systems/machine-process-memory-io: [nand2tetris-logic-machine]
+  hdl-and-fpga: {}
+  processor-design:
+    projects: [cpu, pipeline]
+    tests:
+      - systems/machine-process-memory-io: [pipelines-simd]
+  advanced-microarchitecture:
+    projects: [pipeline]
+  memory-systems:
+    lessons:
+      computer-systems: [11]
+    projects: [virtual-memory, simd/cache-simulator]
+    tests:
+      - systems/machine-process-memory-io: [caches-bandwidth-numa]
+      - systems/concurrency-bounded-work: [interleavings-memory-consistency, atomics-cas-ordering]
+  hardware-accelerators:
+    lessons:
+      scaling-llms: [1]
+    problems:
+      - deep-learning/ml-compilers/sparsity: [compiler-structured-sparsity, compiler-sparse-kernels]
+    tests:
+      - gpu/gpu-portability-performance-research: [architecture-evidence-generations, amd-rocm-vocabulary, speed-of-light-heldout]
+  programming-language-concepts:
+    projects: [interpreter]
+  interpreters:
+    projects: [interpreter, bytecode]
+    builds: [bytecode-vm-c]
+  compiler-construction:
+    lessons:
+      computer-systems: [12]
+    projects: [linker, bytecode]
+    builds: [compiler-c, bytecode-vm-c]
+  compiler-optimization:
+    problems:
+      - deep-learning/ml-compilers/fundamentals: [mlc-algebraic-simplification, mlc-loop-tiling-interchange]
+      - deep-learning/performance-optimization: [perf-loop-unrolling, perf-vectorization]
+  type-systems: {}
+  program-verification: {}
+  program-analysis: {}
+  language-runtimes:
+    lessons:
+      computer-systems: [15]
+      data-structures-and-algorithms: [memory-allocators-and-garbage-collectors-as-data-structures]
+    projects: [collector, bytecode]
+    tests:
+      - programming/python-execution-model: [refcounting-gc-weakrefs]
+    builds: [bytecode-vm-c, memory-allocator-c]
+
+  # ── Security and cryptography ──────────────────────────────────────────────
+  security-fundamentals:
+    lessons:
+      computer-systems: [9]
+      system-design: [18]
+      databases: [security]
+    problems:
+      - python/packaging-delivery/reproducible-environments: [python-verify-artifact-hash, python-hash-checking-mode-gate]
+    tests:
+      - systems/security-privacy-evolution
+      - distributed-systems/security-operations-evolution-data-governance: [threat-model-workload-identity, authorization-tenant-isolation, encryption-key-rotation-audit, data-classification-residency-privacy]
+  binary-exploitation:
+    lessons:
+      computer-systems: [9, capstone-reverse-engineering-a-binary, capstone-a-buffer-overflow-attack]
+    builds: [debugger-c]
+  fuzzing-and-vuln-discovery:
+    tests:
+      - programming/native-systems-literacy: [undefined-behavior-sanitizers]
+      - programming/testing-debugging-reproducibility: [property-based-testing]
+  web-security:
+    lessons:
+      system-design: [authentication-passwords-sessions-tokens-jwt, authorization-rbac-abac-oauth-20-and-openid-connect]
+    tests:
+      - systems/security-privacy-evolution: [identity-access-secrets, tenant-isolation-injection]
+  systems-security:
+    tests:
+      - systems/machine-process-memory-io: [namespaces-cgroups-containers]
+      - systems/security-privacy-evolution: [threat-modeling, audit-fail-modes-supply-chain]
+    builds: [container-runtime-c]
+  hardware-security: {}
+  network-security:
+    lessons:
+      system-design: [securing-distributed-systems-mtls-zero-trust-secrets-ddos-defense]
+    projects: [packets, http/certificates]
+    tests:
+      - systems/networking-rpc: [tls-http-versions]
+  applied-cryptography:
+    lessons:
+      system-design: [encryption-hashing-and-key-management]
+    projects: [http/certificates]
+    tests:
+      - distributed-systems/security-operations-evolution-data-governance: [encryption-key-rotation-audit]
+  cryptography-foundations:
+    lessons:
+      mathematics-from-scratch: [21]

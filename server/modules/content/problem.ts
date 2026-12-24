@@ -1,0 +1,157 @@
+// The practice problems of TrenTorch. Most have a tests.py; the DSA sheet keeps its cases in problem.json, and SQL problems
+// are checked against SQLite. Here all three become files that plain pytest runs: solution.*, tests.py and what tests.py needs.
+import { posix } from "node:path";
+import { parse as yaml } from "yaml";
+import type { Doc, LessonRef } from "../../../shared/types.ts";
+import type { Target } from "./courses.ts";
+import { slug } from "./courses.ts";
+import { faults, fences } from "./lesson.ts";
+import { inline, parse, parseInfo, plain, type Node } from "./markdown.ts";
+import { ready } from "./paint.ts";
+import { Show } from "./show.ts";
+import type { Tree } from "./sources.ts";
+
+export type ProblemAt = { ref: string; title: string; level: string; dir: string; kind: "python" | "sql" | "cases" };
+export type Section = { ref: string; title: string; under: string[]; problems: string[] };
+export type TrenTorch = { problems: Record<string, ProblemAt>; sections: Record<string, Section> };
+const base = "TrenTorch_Web/data/app_data/", web = "TrenTorch_Web/processes/", LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
+const unquote = (s = "") => s.trim().replace(/^'(.*)'$/, (_, x) => x.replaceAll("''", "'")).replace(/^"(.*)"$/, "$1");
+
+export function readTrenTorch(tree: Tree): TrenTorch {
+  const files = new Set(tree.list(base)), dirs = [...files].filter((f) => f.endsWith("/README.md") && files.has(f.replace("README.md", "starter.py"))).map((f) => f.slice(base.length, -10)).sort();
+  const texts = tree.many(dirs.map((d) => `${base}${d}/README.md`)), metas = tree.many([...files].filter((f) => f.endsWith("/meta.json"))), out: TrenTorch = { problems: {}, sections: {} };
+  const title = (d: string) => { const m = metas.get(`${base}${d}/meta.json`), t = m && (JSON.parse(m).title as string); return t && !/^\d+-/.test(t) ? t : d.split("/").pop()!.replace(/^\d+-/, "").replaceAll("-", " ").replace(/^./, (c) => c.toUpperCase()); };
+  for (const d of dirs) {
+    const head = /^---\n([\s\S]*?)\n---/.exec(texts.get(`${base}${d}/README.md`)!)?.[1] ?? "", get = (k: string) => unquote(new RegExp(`^${k}:(.*)$`, "m").exec(head)?.[1]), stem = d.split("/").pop()!.replace(/^\d+-/, "");
+    let ref = `trentorch/${get("name") || stem}`; if (out.problems[ref]) ref = `trentorch/${stem}`; for (let n = 2; out.problems[ref]; n++) ref = `trentorch/${stem}-${n}`;
+    out.problems[ref] = { ref, dir: d, title: get("title") || title(d), level: LEVELS.find((l) => l === get("difficulty")) ?? "Intermediate", kind: files.has(`${base}${d}/problem.json`) ? "cases" : /^03-data-science\/04-sql\//.test(d) ? "sql" : "python" };
+    const s = posix.dirname(d), up = s.split("/"); (out.sections[s] ??= { ref: `trentorch/${s}`, title: title(s), under: up.slice(0, -1).map((_, i) => title(up.slice(0, i + 1).join("/"))), problems: [] }).problems.push(ref);
+  }
+  return out;
+}
+
+const LOAD = `"""Gives a test the code it checks: your solution.py, or the finished solution of another problem it builds on."""
+
+import importlib.util
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def load_solution(ref):
+    own = ref.endswith(".py") or "/" in ref
+    path = HERE / "solution.py" if own else HERE / "_solutions" / f"{ref}.py"
+    spec = importlib.util.spec_from_file_location("solution" if own else "_solution_" + ref.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+`;
+const CASES = `"""Every case of this problem, as a test. The cases are in problem.json, and cases_runtime.py compares the answers."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+import cases_runtime
+from _load import load_solution
+
+problem = json.loads((Path(__file__).resolve().parent / "problem.json").read_text(encoding="utf-8"))
+solution = getattr(load_solution(__file__), problem["function"]["name"])
+
+
+@pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
+def test_case(case):
+    cases_runtime.check_case(problem, {**case, "visible": True}, solution)
+`;
+const SQL = `"""Gives every test \`sql\`: your query from solution.sql, run on the tables of schema.sql."""
+
+from pathlib import Path
+
+import pytest
+
+import sql_runtime
+
+
+@pytest.fixture
+def sql():
+    here = Path(__file__).resolve().parent
+    context = sql_runtime.SqlContext((here / "schema.sql").read_text(), (here / "solution.sql").read_text())
+    yield context
+    context.close()
+`;
+/** "-- @schema … -- @query …" → the tables and the query. */
+const splitSql = (text: string): [string, string] => { const [, a = "", b = text] = /-- @schema\s*\n([\s\S]*?)-- @query\s*\n?([\s\S]*)/.exec(text) ?? []; return [a.trim() + "\n", b.trimStart()]; };
+type File = NonNullable<Doc["files"]>[number];
+
+function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree): File[] {
+  const at = `${base}${p.dir}/`, read = (f: string) => tree.read(at + f), tests = (path: string, text: string): File => ({ path, text, role: "tests" }), starter = read("starter.py");
+  if (p.kind === "sql") { const [schema, query] = splitSql(starter); return [{ path: "solution.sql", text: query, role: "starter" }, tests("schema.sql", schema), tests("tests.py", read("tests.py")), tests("conftest.py", SQL), tests("sql_runtime.py", tree.read(web + "code-execution/sql-runtime.py"))]; }
+  // Finished solutions the tests, the starter or those solutions themselves refer to by name.
+  const others = new Map<string, string>(), follow = (text: string) => { for (const [, name] of text.matchAll(/load_solution\(\s*["']([\w-]+)["']\s*\)/g)) { const q = t.problems[`trentorch/${name}`]; if (q && !others.has(name)) { const s = tree.read(`${base}${q.dir}/solution.py`); others.set(name, s); follow(s); } } };
+  const check = p.kind === "cases" ? CASES : read("tests.py"); follow(check); follow(starter);
+  return [{ path: "solution.py", text: starter, role: "starter" }, tests("tests.py", check), tests("_load.py", LOAD), ...(p.kind === "cases" ? [tests("problem.json", read("problem.json")), tests("cases_runtime.py", tree.read(web + "curriculum-build/cases-runtime.py"))] : []), ...[...others].map(([name, text]) => tests(`_solutions/${name}.py`, text))];
+}
+
+/** Front matter written by hand: a colon in a plain value, or an apostrophe in a quoted one, is not valid YAML. */
+const tidy = (head: string) => head.replace(/^(\w+): ([^'"|>\[{\n].*: .*)$/gm, (_, k, v) => `${k}: ${JSON.stringify(v)}`).replace(/^(\w+): '(.*)'\s*$/gm, (_, k, v) => `${k}: ${JSON.stringify(v.replaceAll("''", "'"))}`);
+
+const link = (t: TrenTorch, p: ProblemAt, ids: Set<string>) => (href: string): Target => {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
+  if (href.startsWith("#")) return ids.has(href.slice(1)) ? { kind: "doc", ref: p.ref, id: href.slice(1), title: p.title } : { kind: "dead", why: "This section does not exist." };
+  const name = href.replace(/^\/(?:ide|questions?)\//, "").replace(/[#?].*$/, ""), dir = posix.normalize(posix.join(p.dir, href.replace(/[#?].*$/, "").replace(/(README\.md|\/)$/, ""))), hit = t.problems[`trentorch/${name}`] ?? Object.values(t.problems).find((q) => q.dir === dir.replace(/\/$/, ""));
+  return hit ? { kind: "doc", ref: hit.ref, title: hit.title } : { kind: "dead", why: "This page is only on the TrenTorch website." };
+};
+type Parts = Record<string, Node[]>;
+/** The text by its ## headings, in lower case; "" is what comes before the first. A few files open a block with one backtick. */
+function parts(text: string): Parts {
+  const out: Parts = {}; let now = "";
+  for (const n of parse(text.replace(/^`(python|py|text|sql|bash)\n([\s\S]*?)\n`$/gm, "```$1\n$2\n```"))) if (n.t === "head" && n.level <= 2) now = plain(n.kids).toLowerCase(); else (out[now] ??= []).push(n);
+  return out;
+}
+const isLabel = (n: Node | undefined, re: RegExp) => n?.t === "text" && re.test(plain(n.kids));
+/** "Input:" and "Output:" with their blocks become one block with its output; a C++ twin of a Python block is folded away. */
+function blocks(show: Show, nodes: Node[]): string {
+  let out = "", run: Node[] = []; const flush = () => { out += show.blocks(run, true); run = []; };
+  for (let i = 0; i < nodes.length; i++) {
+    const [a, b, c, d] = nodes.slice(i, i + 4);
+    if (isLabel(a, /^Input:?$/) && b?.t === "fence" && isLabel(c, /^Output:?$/) && d?.t === "fence") { flush(); out += show.code(b, d); i += 3; }
+    else if (a.t === "fence" && /^python/.test(a.info) && b?.t === "fence" && /^cpp/.test(b.info)) { flush(); out += show.code(a) + `<details class="answer"><summary>The same in C++</summary>\n${show.code(b)}</details>\n`; i++; }
+    else run.push(a);
+  }
+  flush(); return out;
+}
+const section = (show: Show, sec: string, title: string, make: () => string) => { show.toc.push({ id: sec, title, depth: 1 }); return `<section class="sec" data-sec="${sec}">\n<h2 id="${sec}">${title}</h2>\n${make()}</section>\n`; };
+const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
+
+export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics: string[]): Promise<Doc> {
+  const at = `${base}${p.dir}/`, text = tree.read(at + "README.md"), head = /^---\n([\s\S]*?)\n---\n?/.exec(text), meta = (head ? yaml(tidy(head[1])) : {}) as Record<string, any>, own = parts(text.slice(head?.[0].length ?? 0)), statement = [...(own[""] ?? []), ...(own.statement ?? [])];
+  const cut = statement.findIndex((n) => n.t === "head" && /^Hints$/i.test(plain(n.kids))), end = cut < 0 ? -1 : statement.findIndex((n, i) => i > cut && n.t === "head"), hinted = cut < 0 ? [] : statement.splice(cut, (end < 0 ? statement.length : end) - cut);
+  const cases = p.kind === "cases" ? (JSON.parse(tree.read(at + "problem.json")) as { hints?: string[] }) : null, hints: Node[] = [...hinted.filter((n) => n.t === "details"), ...[...(cases?.hints ?? []), ...(typeof meta.hint === "string" ? [meta.hint] : [])].map((h, i): Node => ({ t: "details", summary: inline(`Hint ${i + 1}`), kids: parse(h) }))];
+  let theory = own.theory ?? [];
+  if (!theory.length && meta.theory) theory = theoryOf(tree, `${base}${p.dir.split("/").slice(0, 2).join("/")}/theory.md`, String(meta.theory));
+  const files = filesOf(t, p, tree), schema = files.find((f) => f.path === "schema.sql"); await ready([...fences([...statement, ...theory, ...hints]).map((f) => parseInfo(f.info).lang), ...(schema ? ["sql"] : [])]);
+  const show = new Show({ link: link(t, p, headIds([...statement, ...theory])) });
+  let html = section(show, "task", "What to build", () => blocks(show, statement) + (schema ? `<h3 id="tables">The tables</h3>\n${show.code({ t: "fence", info: "sql file=schema.sql", text: schema.text.trimEnd() })}` : ""));
+  if (hints.length) html += section(show, "hints", "Hints", () => hints.map((h) => (h.t === "details" ? `<details class="hint"><summary>${show.line(h.summary)}</summary>\n${show.blocks(h.kids)}</details>\n` : "")).join(""));
+  if (theory.length) html += section(show, "theory", "Theory", () => blocks(show, theory));
+  const refs = tree.has(at + "references.json") ? (JSON.parse(tree.read(at + "references.json")) as { title: string; url: string }[]) : [];
+  if (refs.length) html += section(show, "read", "Read more", () => `<ul class="cites">\n${refs.map((r) => `<li class="cite" data-kind="link">${show.anchor(r.url)[0]}${show.line([...inline(r.title)])}</a></li>\n`).join("")}</ul>\n`);
+  const s = t.sections[posix.dirname(p.dir)], k = s.problems.indexOf(p.ref), near = (r?: string): LessonRef | undefined => (r ? { ref: r, no: String(s.problems.indexOf(r) + 1), title: t.problems[r].title } : undefined), first = statement.find((n) => n.t === "text");
+  return { ref: p.ref, kind: "problem", title: p.title, no: String(k + 1), by: "TrenTorch", course: "trentorch", courseTitle: s.under[0], part: s.ref, partTitle: s.title, summary: first?.t === "text" ? plain(first.kids).slice(0, 320) : undefined, html, toc: show.toc, cells: show.cells, questions: [], needs: [], prev: near(s.problems[k - 1]), next: near(s.problems[k + 1]), topics, level: p.level, files, ...faults(show) };
+}
+
+/** The part of a step's long theory page that a problem points to, by the slug of its heading without the number. */
+function theoryOf(tree: Tree, file: string, want: string): Node[] {
+  if (!tree.has(file)) return [];
+  const nodes = parse(tree.read(file)), at = nodes.findIndex((n) => n.t === "head" && slug(n.raw.replace(/^[\d.]+\s+/, "")) === want); if (at < 0) return [];
+  const level = (nodes[at] as Extract<Node, { t: "head" }>).level, end = nodes.findIndex((n, i) => i > at && n.t === "head" && n.level <= level);
+  return nodes.slice(at + 1, end < 0 ? undefined : end).map((n) => (n.t === "head" ? { ...n, level: Math.max(3, n.level) } : n));
+}
+
+const EXT: [string, string][] = [["py", "python"], ["cpp", "cpp"], ["rs", "rust"], ["go", "go"], ["java", "java"], ["js", "javascript"]];
+export async function solutionOf(t: TrenTorch, p: ProblemAt, tree: Tree): Promise<{ files: { path: string; text: string }[]; html: string; faults?: unknown }> {
+  const at = `${base}${p.dir}/`, text = tree.read(at + "README.md"), own = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, "")), why = own.explanation ?? []; await ready([...fences(why).map((f) => parseInfo(f.info).lang), ...EXT.map(([, l]) => l)]);
+  const show = new Show({ link: link(t, p, headIds(why)) }), files = EXT.filter(([x]) => tree.has(`${at}solution.${x}`)).map(([x]) => ({ path: `solution.${x === "py" && p.kind === "sql" ? "sql" : x}`, text: tree.read(`${at}solution.${x}`) }));
+  return { files, html: blocks(show, why), ...faults(show) };
+}
