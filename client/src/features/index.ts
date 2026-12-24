@@ -9,6 +9,7 @@ import "./review";
 import "./rail";
 import "./notes";
 import "./pdf";
+import "./languages";
 import "./run";
 import "./practice";
 import "./terminal";

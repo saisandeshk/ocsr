@@ -28,7 +28,7 @@ class Languages {
     on("saved", ({ path }) => { const model = ide.model(path); if (model) for (const c of this.links.values()) if (c.docs.has(model)) c.say("textDocument/didSave", { textDocument: { uri: model.uri.toString() } }); });
     const look = () => void api.get<Tool[]>("/tools").then((list) => (this.tools = Object.fromEntries(list.map((t) => [t.name, t]))), () => {});
     on("tool", (t) => { if (t.phase === "ready") delete this.tools[t.name]; else this.tools[t.name] = t; }); on("reconnected", () => { look(); this.links.forEach((c) => c.wake()); }); look();
-    ide.before("save", (path) => (prefs.formatOnSave ? this.format(path) : undefined)); ide.before("move", (from, to) => this.moved(from, to));
+    ide.beforeSave((path) => (prefs.formatOnSave ? this.format(path) : undefined)); ide.beforeMove((from, to) => this.moved(from, to));
   }
 
   private follow(model: M.editor.ITextModel) { if (model.uri.scheme === "file") for (const name of serversFor[langOf(model.uri.path)] || []) this.link(name)?.add(model); }

@@ -18,6 +18,4 @@ command(
   { id: "code.rename", title: "Rename everywhere", group: "Code", keys: "F2", when: known, run: () => act("editor.action.rename") },
   { id: "code.fix", title: "Fix or refactor", group: "Code", keys: "Mod+.", when: known, run: () => act("editor.action.quickFix") },
   { id: "code.format", title: "Format this file", group: "Code", keys: "Shift+Alt+F", when: known, run: () => act("editor.action.formatDocument") },
-  { id: "code.back", title: "Go back", group: "Code", keys: "Alt+ArrowLeft", when: () => !!ide.active, run: async () => (await import("./places")).goBack() },
-  { id: "code.forward", title: "Go forward", group: "Code", keys: "Alt+ArrowRight", when: () => !!ide.active, run: async () => (await import("./places")).goForward() },
 );

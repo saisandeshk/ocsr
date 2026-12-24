@@ -44,7 +44,7 @@ export class Docs {
   late = $state(false);
   uri: (path: string) => M.Uri = (p) => this.monaco!.Uri.file(p);
 
-  url(path: string) { return `/workspaces/${this.ws}/file/${enc(path)}`; }
+  url(path: string) { return path[0] === "/" ? `/source?path=${encodeURIComponent(path)}` : `/workspaces/${this.ws}/file/${enc(path)}`; }
   onChange(f: (path: string) => void) { this.changed.add(f); return () => void this.changed.delete(f); }
 
   /** Makes a text. Colors come when their grammar has loaded; the text does not wait for them. */

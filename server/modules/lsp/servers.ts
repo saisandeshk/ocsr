@@ -127,7 +127,7 @@ export const specs: Record<string, Spec> = {
     settings(p) {
       const cargo = existsSync(join(p.dir, "Cargo.toml")) || p.files().some((f) => basename(f) === "Cargo.toml"), roots = cargo ? [] : rustRoots(p.files());
       return { "rust-analyzer": {
-        cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) }, checkOnSave: true, completion: { limit: 120, postfix: { enable: true } }, hover: { actions: { enable: false } }, inlayHints: { closingBraceHints: { enable: false } }, notifications: { cargoTomlNotFound: false }, lens: { enable: false },
+        cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) }, checkOnSave: true, completion: { postfix: { enable: true } }, hover: { actions: { enable: false } }, inlayHints: { closingBraceHints: { enable: false } }, notifications: { cargoTomlNotFound: false }, lens: { enable: false },
         // Without Cargo each loose file is a program of its own, and the compiler itself checks it after a save: that is where borrow errors come from.
         ...(cargo ? {} : { linkedProjects: [{ sysroot: p.memo.sysroot, sysroot_src: p.memo.source, crates: roots.map((root_module) => ({ root_module, edition: p.memo.edition, deps: [], is_workspace_member: true, cfg: ["debug_assertions"] })) }], check: { overrideCommand: [process.execPath, join(import.meta.dirname, "rustcheck.ts"), p.memo.rustc, p.memo.edition, p.dir, "$saved_file"] } }),
       } };

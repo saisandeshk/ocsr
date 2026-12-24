@@ -66,7 +66,8 @@ class Ide {
     // Typing in a preview keeps it.
     this.docs.onChange((path) => { for (const t of this.tabs) if (t.preview && t.path === path && t.dirty) t.preview = false; }); this.docs.shown = (path) => this.isOpen(path) || this.held.has(path); this.docs.uri = (path) => this.uri(path); this.docs.cursors = (d) => new Set(this.groups.flatMap((g) => (g.editor?.getModel() === d.model ? g.editor.getSelections()!.map((s) => s.positionLineNumber) : [])));
   }
-  uri(path: string) { return this.monaco!.Uri.file(this.dir + "/" + path); }
+  /** A full path ("/usr/include/stdio.h") is a file outside the workspace. It opens like any other, to read. */
+  uri(path: string) { return this.monaco!.Uri.file(path[0] === "/" ? path : this.dir + "/" + path); }
   /** The workspace path of an address, or null when it lies outside (a system header, say). */
   pathOf(uri: M.Uri | string) { const p = typeof uri === "string" ? decodeURIComponent(uri.replace(/^file:\/\//, "")) : uri.path; return this.dir && p.startsWith(this.dir + "/") ? p.slice(this.dir.length + 1) : null; }
   isOpen(path: string) { return this.groups.some((g) => g.has(path)); }
@@ -108,7 +109,7 @@ class Ide {
     const old = this.docs.all.get(path); if (old) return Promise.resolve(old); const known = this.loading.get(path); if (known && !anyway) return known;
     const job = (async () => {
       const ws = this.ws, [f] = await Promise.all([api.get(this.docs.url(path) + (anyway ? "?text=1" : "")), this.lib()]); if (ws !== this.ws) throw new DOMException("", "AbortError"); if (typeof f.text !== "string") return null; const again = this.docs.all.get(path); if (again) return again;
-      const d = this.docs.make(path, f.text, { lang: desk.ws?.ide.langs?.[path], virtual: !!f.shown }); d.at = f.at; d.encoding = f.encoding ?? "utf-8"; this.redraw(path); return d;
+      const d = this.docs.make(path, f.text, { lang: desk.ws?.ide.langs?.[path], virtual: !!f.shown || path[0] === "/" }); d.at = f.at; d.encoding = f.encoding ?? "utf-8"; this.redraw(path); return d;
     })().finally(() => { if (this.loading.get(path) === job) this.loading.delete(path); }); this.loading.set(path, job); return job;
   }
   /** The text of a file as it is now, saved or not. */
@@ -204,11 +205,14 @@ class Ide {
   async save(path = this.active || "", force = false): Promise<void> { const d = this.docs.all.get(path); if (!d || (d.virtual && !d.write)) return; for (const f of this.saving) await Promise.race([f(path), new Promise((r) => setTimeout(r, 1500))]); this.docs.tidy(d); await this.docs.push(d, force); }
   async saveAll() { await Promise.all([...this.docs.all.values()].filter((d) => d.dirty).map((d) => this.docs.push(d).catch(fail))); }
   /** Runs before a file is saved on purpose: a formatter. */
+  private moving = new Set<(from: string, to: string) => unknown>();
+  /** Lets a feature act before a file moves: imports follow it. It has two seconds. */
+  beforeMove(f: (from: string, to: string) => unknown) { this.moving.add(f); return () => void this.moving.delete(f); }
   beforeSave(f: (path: string) => unknown) { this.saving.add(f); return () => void this.saving.delete(f); }
   /** Creates files (existing ones are left alone unless `over`; what they held stays in the history under `why`), then opens the first. */
   async write(files: Record<string, string>, o: { open?: boolean | string; over?: boolean; why?: string } = {}) { if (o.over) await this.saveAll(); await api.post(`/workspaces/${this.ws}/files`, { do: "write", path: "", files, keep: !o.over, why: o.why }); await this.refresh(); if (o.over) await Promise.all(Object.keys(files).map((p) => this.docs.look(p))); if (o.open !== false) await this.open(typeof o.open === "string" ? o.open : Object.keys(files)[0]); }
   async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string }) {
-    const under = (p: string) => p === o.path || p.startsWith(o.path + "/"); await this.saveAll(); await api.post(`/workspaces/${this.ws}/files`, o);
+    const under = (p: string) => p === o.path || p.startsWith(o.path + "/"); if (o.do === "move" && o.to) for (const f of this.moving) await Promise.race([(async () => f(o.path, o.to!))().catch(fail), new Promise((r) => setTimeout(r, 2000))]); await this.saveAll(); await api.post(`/workspaces/${this.ws}/files`, o);
     if (o.do === "delete") for (const g of [...this.groups]) for (const t of g.tabs.filter((t) => !t.virtual && under(t.path))) { if (t.doc) { t.doc.dirty = false; t.doc.changed = 0; t.doc.saved = t.doc.model.getAlternativeVersionId(); clearTimeout(t.doc.timer); } await this.close(t.path, g); }
     if (o.do === "move") {
       const to = (p: string) => o.to + p.slice(o.path.length); for (const g of this.groups) { this.remember(g); for (const [p, at] of [...g.places]) if (under(p)) g.places.set(to(p), at); for (const [p, v] of [...g.views]) if (under(p)) g.views.set(to(p), v); g.recent = g.recent.map((p) => (under(p) ? to(p) : p)); }
