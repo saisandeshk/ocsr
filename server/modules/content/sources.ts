@@ -217,6 +217,13 @@ function git(args: string[], signal: AbortSignal, progress: (share: number) => v
     );
   });
 }
+/** What git's last words mean for someone who wants to read. */
+export const why = (s: Spec, said: string) =>
+  /read from remote|not found|permission denied|authentication|could not read username|prompts disabled/i.test(said)
+    ? `This machine may not read ${s.repo}. If it is private, sign in there with: gh auth login. Or copy the folder over and name it in config.json.`
+    : /resolve host|timed out|unreachable|connect to/i.test(said)
+      ? "This machine cannot reach it right now."
+      : said;
 const address = (s: Spec, ssh = false) =>
   /^[\w.-]+\/[\w.-]+$/.test(s.repo)
     ? ssh
