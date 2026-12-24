@@ -4,5 +4,6 @@ type Module = (app: App) => unknown | Promise<unknown>;
 import prefs from "./modules/prefs.ts";
 import workspaces from "./modules/workspaces.ts";
 import files from "./modules/files.ts";
+import debug from "./modules/debug/index.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files };
+export const modules: Record<string, Module> = { prefs, workspaces, files, debug };
