@@ -11,7 +11,7 @@ import type { WebSocket } from "ws";
 import type { ServerState } from "../../../shared/lsp.ts";
 import { searchPath, type Tools } from "../../tools.ts";
 import { capabilities } from "./capabilities.ts";
-import { specs, type Place, type Spec } from "./servers.ts";
+import { signatures, specs, type Place, type Spec } from "./servers.ts";
 
 export type Message = { id?: number | string; method?: string; params?: any; result?: any; error?: { code: number; message: string } };
 type Doc = { text: string; version: number; lang: string; tail: string; /** Found by the compiler after the last save. */ checked?: any[] };
@@ -118,7 +118,7 @@ export class Session {
   /** Gives the server one window's text, unless it has it already. */
   private front(w: Window, path: string) { const mine = w.texts.get(path), d = this.docs.get(path); if (!d || mine === undefined || d.text === mine) return; this.changed(path, d, mine, [{ text: mine }]); }
   private changed(path: string, d: Doc, text: string, contentChanges: any[]) { d.text = text; d.version++; d.checked = undefined; if (!this.live) return; const tail = this.tail(text); if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }]; this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges }); if (this.spec.pull) for (const other of this.docs.keys()) this.pull(other, other === path ? 120 : 500); }
-  private leave(path: string) { if ([...this.windows].some((w) => w.texts.has(path))) return; this.docs.delete(path); this.problems.delete(path); if (this.live) { this.say("textDocument/didClose", { textDocument: { uri: link(path) } }); this.follow(); } }
+  private leave(path: string) { if ([...this.windows].some((w) => w.texts.has(path))) return; if (this.spec.pull) this.found(path, []); this.docs.delete(path); this.problems.delete(path); if (this.live) { this.say("textDocument/didClose", { textDocument: { uri: link(path) } }); this.follow(); } }
   private pull(path: string, ms: number) { if (this.spec.pull) this.soon("pull" + path, ms, async () => { const r = this.live && this.docs.has(path) && (await this.ask("textDocument/diagnostic", { textDocument: { uri: link(path) } })); if (r && r.result?.items) this.found(path, r.result.items); }); }
   private check(path: string) { if (this.spec.check && path.startsWith(this.dir + "/")) this.soon("check" + path, 50, async () => { const d = this.docs.get(path), v = d?.version, all = d && (await this.spec.check!(this.place, path).catch(() => [])); if (!all || this.docs.get(path)?.version !== v) return; for (const [p, doc] of this.docs) { const mine = all.filter((x) => x.path === p); if (mine.length || doc.checked?.length || p === path) { doc.checked = mine; this.publish(p); } } }); }
   private found(path: string, list: any[]) { this.problems.set(path, this.spec.diagnose ? list.map(this.spec.diagnose).filter(Boolean) : list); this.publish(path); }
@@ -171,7 +171,7 @@ export class Session {
       else if (m.method === "textDocument/didSave" && d) { this.front(w, path); if (this.live) this.say(m.method, { textDocument: { uri: link(path) } }); this.check(path); }
       return;
     }
-    if (path) this.front(w, path); this.actor = w; const mend = this.spec.mend?.[m.method], own = this.own[m.method], reply = (r: Message) => { w.asked.delete(m.id!); this.send(w, r.error ? { id: m.id, error: r.error } : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null }); };
+    if (path) this.front(w, path); this.actor = w; const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method], own = this.own[m.method], reply = (r: Message) => { w.asked.delete(m.id!); this.send(w, r.error ? { id: m.id, error: r.error } : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null }); };
     if (own) return void own(path!, p).then((result) => reply({ result }), (e) => { this.note(e.message); reply({ result: null }); });
     void this.ask(m.method, p, (id) => w.asked.set(m.id!, id)).then(reply);
   }

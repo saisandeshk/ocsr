@@ -1,0 +1,77 @@
+// Which files are open, which language servers they need, and how those are doing.
+import type * as M from "monaco-editor/editor/editor.api.js";
+import { serversFor, type DocsPage, type ServerState } from "../../../../shared/lsp";
+import { langOf } from "../../../../shared/syntax";
+import { api } from "../../core/api";
+import { desk } from "../../core/desk.svelte";
+import { emit, on } from "../../core/events.svelte";
+import { prefs } from "../../core/prefs.svelte";
+import { fail, toast } from "../../core/toast.svelte";
+import { ide } from "../../ide/ide.svelte";
+import { Connection } from "./connection";
+import { at, marker, problem } from "./convert";
+import { apply, fromServer } from "./edits";
+import { teach } from "./places";
+import { provide } from "./providers";
+
+export type Tool = { name: string; what: string; phase: "downloading" | "installing" | "ready" | "failed"; loaded: number; total: number; message?: string };
+type Server = Omit<ServerState, "caps"> & { work?: string };
+
+class Languages {
+  servers = $state<Record<string, Server>>({}); tools = $state<Record<string, Tool>>({});
+  private links = new Map<string, Connection>(); private offers = new Map<string, ReturnType<typeof provide>>(); private started = false;
+
+  /** Called when a workspace is on screen. From then on, opening a file is enough. */
+  start() {
+    if (this.started) return; this.started = true; const m = ide.monaco!; teach(m); this.documentation(m); this.commands(m);
+    m.editor.getModels().forEach((x) => this.follow(x)); m.editor.onDidCreateModel((x) => this.follow(x)); m.editor.onWillDisposeModel((x) => { for (const c of this.links.values()) if (c.docs.has(x)) { c.remove(x); this.rest(c); } });
+    on("saved", ({ path }) => { const model = ide.model(path); if (model) for (const c of this.links.values()) if (c.docs.has(model)) c.say("textDocument/didSave", { textDocument: { uri: model.uri.toString() } }); });
+    const look = () => void api.get<Tool[]>("/tools").then((list) => (this.tools = Object.fromEntries(list.map((t) => [t.name, t]))), () => {});
+    on("tool", (t) => { if (t.phase === "ready") delete this.tools[t.name]; else this.tools[t.name] = t; }); on("reconnected", () => { look(); this.links.forEach((c) => c.wake()); }); look();
+    ide.before("save", (path) => (prefs.formatOnSave ? this.format(path) : undefined)); ide.before("move", (from, to) => this.moved(from, to));
+  }
+
+  private follow(model: M.editor.ITextModel) { if (model.uri.scheme === "file") for (const name of serversFor[langOf(model.uri.path)] || []) this.link(name)?.add(model); }
+  private link(name: string) {
+    const id = desk.ws?.id, old = this.links.get(name); if (!id || old?.workspace === id) return old; this.cut(name);
+    this.servers[name] = { phase: "starting" }; const c: Connection = new Connection(name, id, (method, p) => this.heard(c, method, p)); this.links.set(name, c); return c;
+  }
+  private cut(name: string) { this.links.get(name)?.close(); this.links.delete(name); this.offers.get(name)?.dispose(); this.offers.delete(name); delete this.servers[name]; }
+  /** A server nobody has needed for a minute may go. It starts again in a moment. */
+  private rest(c: Connection) { if (!c.docs.size) setTimeout(() => { if (!c.docs.size && this.links.get(c.name) === c) this.cut(c.name); }, 60_000); }
+  /** The server that looks after a file, if it is ready. */
+  main(model: M.editor.ITextModel | null | undefined) { const c = model && this.links.get(serversFor[langOf(model.uri.path)]?.[0]); return c?.caps ? c : undefined; }
+
+  private heard(c: Connection, method: string, p: any) {
+    const m = ide.monaco!; if (this.links.get(c.name) !== c) return;
+    if (method === "ocsr/state") {
+      const { caps, ...state } = p as ServerState; this.servers[c.name] = state; this.offers.get(c.name)?.dispose(); this.offers.delete(c.name); c.caps = caps || null;
+      if (caps) this.offers.set(c.name, provide(m, c, Object.keys(serversFor).filter((l) => serversFor[l].includes(c.name))));
+    } else if (method === "ocsr/work") { if (this.servers[c.name]) this.servers[c.name].work = p.message; }
+    else if (method === "textDocument/publishDiagnostics") {
+      const uri = m.Uri.parse(p.uri), model = m.editor.getModel(uri), path = ide.pathOf(uri); c.problems.set(uri.toString(), p.diagnostics);
+      if (model) m.editor.setModelMarkers(model, c.name, p.diagnostics.map((d: any) => marker(d, (u) => m.Uri.parse(u)))); if (path) ide.setProblems(c.name, p.diagnostics.filter((d: any) => (d.severity || 1) < 4).map((d: any) => problem(d, path, c.name)), path);
+    } else if (method === "workspace/applyEdit") return apply(fromServer(m, p.edit)).then(() => ({ applied: true }), (e) => { fail(e); return { applied: false }; });
+    else if (/^workspace\/\w+\/refresh$/.test(method)) this.offers.get(c.name)?.refresh();
+  }
+  restart(name: string) { this.links.get(name)?.say("ocsr/restart"); }
+  async log(name: string) { const { text } = await api.get(`/lsp/${desk.ws!.id}/${name}/log`); await ide.openVirtual("log:" + name, { title: `${name} log`, text, lang: "text" }); }
+
+  async format(path: string) { const e = ide.editor, m = ide.model(path); if (e && m && e.getModel() === m) await e.getAction("editor.action.formatDocument")?.run(); }
+  /** Files that import a file follow it when it moves. */
+  private async moved(from: string, to: string) { for (const c of this.links.values()) if (c.caps?.workspace?.fileOperations?.willRename) { const r = await c.ask("workspace/willRenameFiles", { files: [{ oldUri: ide.uri(from).toString(), newUri: ide.uri(to).toString() }] }).catch(() => null); if (r) await apply(fromServer(ide.monaco!, r)); } }
+
+  /* ── Documentation ───────────────────────────────────────────────────── */
+
+  private page(model: M.editor.ITextModel, p: M.IPosition, token?: M.CancellationToken): Promise<DocsPage | null> { return this.main(model)?.ask("ocsr/docs", at(model, p), token).catch(() => null) ?? Promise.resolve(null); }
+  /** One more line under what the server says about a name. Registered first, so it comes last. */
+  private documentation(m: typeof M) { m.languages.registerHoverProvider(Object.keys(serversFor), { provideHover: async (model, p, token) => { const d = await this.page(model, p, token); return d && { contents: [{ value: `[${d.title.replace(/[[\]_*]/g, "\\$&")}](${d.url.replace(/[()]/g, (c) => (c === "(" ? "%28" : "%29"))}) on ${d.site}` }] }; } }); }
+  /** Opens the page about the name under the cursor beside the code. */
+  async lookUp() {
+    const e = ide.editor, m = e?.getModel(), p = e?.getPosition(); if (!m || !p) return; const word = m.getWordAtPosition(p)?.word; if (!word) return void toast("Put the cursor on a name first");
+    if (!this.main(m)) return void toast(serversFor[ide.lang] ? "The language server is still starting. Try again in a moment." : "There is no documentation to look up for this kind of file.");
+    const d = await this.page(m, p); if (d) desk.add({ kind: "site", title: d.title, url: d.url }); else toast(`There is no page about ${word}`, { action: { label: "Search the web", run: () => void desk.add({ kind: "site", title: word, url: "https://duckduckgo.com/?q=" + encodeURIComponent(`${word} ${ide.lang}`) }) } });
+  }
+  private commands(m: typeof M) { m.editor.registerCommand("ocsr.server", (_, name: string, command: string, args: any[]) => this.links.get(name)?.ask("workspace/executeCommand", { command, arguments: args }).catch(fail)); emit("languages"); }
+}
+export const languages = new Languages();
