@@ -97,7 +97,7 @@
     { id: "read.begin", title: "Start this exercise", group: "Lesson", when: () => here() && d!.kind !== "lesson", run: () => begin(d!) },
   )); });
   function key(e: KeyboardEvent) { if (e.key === "Escape") { if (marks.picked) marks.picked = ""; else if (peek) peek = null; else if (outline && !wide) wants = null; else return; e.preventDefault(); e.stopPropagation(); } const q = (e.target as HTMLElement).closest?.(".q[id]"); if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey) q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click(); }
-  $effect(() => { if (active && view && !document.activeElement?.closest("input, textarea, [contenteditable], .monaco-editor, .xterm, dialog, [popover]")) view.focus({ preventScroll: true }); });
+  $effect(() => { if (active && view && !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")) view.focus({ preventScroll: true }); });
 </script>
 <svelte:document onselectionchange={choose} />
 <div class="reader" bind:clientWidth={width}>
