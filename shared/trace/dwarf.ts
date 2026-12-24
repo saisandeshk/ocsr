@@ -746,6 +746,54 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
   return rules;
 }
 
+/** A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
+ *  differs from call to call, so its places are counted from the round address instead. Every stop can work that out
+ *  from a register, as (register + offset) & mask. */
+type Round = {
+  mask: number;
+  /** The offset from the stack pointer where the function is entered, and from rbp in its body. */
+  entry: number;
+  body: number;
+  /** What a place relative to rbp, to the stack pointer or to the usual top is, relative to the round address. */
+  fp?: number;
+  sp?: number;
+  top?: number;
+};
+function roundOf(code: Uint8Array): Round | undefined {
+  let i = 0;
+  const is = (...b: number[]) => b.every((x, k) => code[i + k] === x) && (i += b.length) > 0;
+  const s8 = () => (code[i++] << 24) >> 24;
+  const s32 = () => code[i++] | (code[i++] << 8) | (code[i++] << 16) | (code[i++] << 24);
+  const push = () =>
+    (code[i] & 0xf8) === 0x50 ? (i += 1) > 0 : code[i] === 0x41 && (code[i + 1] & 0xf8) === 0x50 ? (i += 2) > 0 : false;
+  const and = () => (is(0x48, 0x83, 0xe4) ? s8() : is(0x48, 0x81, 0xe4) ? s32() : 0); // and $mask, %rsp
+  is(0xf3, 0x0f, 0x1e, 0xfa); // endbr64
+  if (is(0x4c, 0x8d, 0x54, 0x24, 0x08)) {
+    // lea 8(%rsp), %r10: parts of the frame have a size that only the program knows. Then rbp lies at a fixed distance, and the usual top is kept in the frame.
+    const mask = and();
+    if (!mask || !is(0x41, 0xff, 0x72, 0xf8) || !is(0x55) || !is(0x48, 0x89, 0xe5)) return;
+    for (let kept = -24; ; kept -= 8)
+      if (is(0x41, 0x52)) return { mask, entry: 0, body: 16, fp: -16, top: kept };
+      else if (!push()) return;
+  }
+  if (!is(0x55) || !is(0x48, 0x89, 0xe5)) return;
+  let before = 0;
+  while (push()) before += 8;
+  const mask = and();
+  if (!mask) return;
+  let room = 0;
+  for (;;)
+    if (push()) room += 8;
+    else if (is(0x48, 0x83, 0xec)) room += s8();
+    else if (is(0x48, 0x81, 0xec)) room += s32();
+    else if (is(0x48, 0x83, 0xc4)) room -= s8();
+    else if (is(0x4c, 0x8d, 0x9c, 0x24)) {
+      room -= s32(); // a large frame is taken page by page, in a loop
+      if (!is(0x48, 0x81, 0xec, 0, 16, 0, 0, 0x48, 0x83, 0x0c, 0x24, 0, 0x4c, 0x39, 0xdc, 0x75, 0xef)) return;
+    } else if (!is(0x48, 0x83, 0x0c, 0x24, 0)) break;
+  return { mask, entry: -8 - before, body: -before, sp: -room };
+}
+
 /* ── Names, as the programmer wrote them ─────────────────────────────────── */
 
 const defaults =
@@ -1431,18 +1479,21 @@ export function describe(
   };
   if (elf.machine !== 62) throw new Error("The time machine records programs for x86-64 only.");
   const tls = elf.tls;
-  const locate = (x: Uint8Array | undefined, frameBase?: Loc): Loc | undefined => {
+  /** A place so far from another. What a register or a word in memory holds has to be read before anything is added. */
+  const under = (l: Loc, n: number): Loc =>
+    l.then || l.in === "register" ? { ...l, then: [...(l.then ?? ["*"]), n] } : { ...l, at: l.at + n };
+  /** `base`: what the registers rbp and rsp, and the frame's base, are in this function. */
+  const locate = (
+    x: Uint8Array | undefined,
+    frameBase?: Loc,
+    base?: (reg: number) => Loc | undefined,
+  ): Loc | undefined => {
     if (!(x instanceof Uint8Array) || !x.length) return;
     const r = new Reader(x);
     const op = r.u8();
     let l: Loc;
     if (op === 0x91) {
-      const n = r.sleb();
-      l =
-        frameBase?.in === "register"
-          ? { in: "register", at: frameBase.at, then: [n] }
-          : { in: "frame", at: n + (frameBase?.at ?? 0) };
-      if (l.in === "register") l = { in: "frame", at: NaN, then: [frameBase!.at, n] };
+      l = under(frameBase ?? { in: "frame", at: 0 }, r.sleb());
     } else if (op === 0x03) l = { in: "fixed", at: r.u64() };
     else if (op >= 0x50 && op <= 0x6f) l = { in: "register", at: op - 0x50 };
     else if (op === 0x90) l = { in: "register", at: r.leb() };
@@ -1451,8 +1502,11 @@ export function describe(
       const next = r.u8();
       if (next !== 0xe0 && next !== 0x9b) return;
       l = { in: "thread", at: n };
-    } else if (op >= 0x70 && op <= 0x8f) l = { in: "frame", at: NaN, then: [op - 0x70, r.sleb()] };
-    else return;
+    } else if (op >= 0x70 && op <= 0x8f) {
+      const from = base?.(op - 0x70);
+      if (!from) return;
+      l = under(from, r.sleb());
+    } else return;
     const then: (number | "*")[] = [];
     while (!r.end) {
       const o = r.u8();
@@ -1463,7 +1517,15 @@ export function describe(
     if (then.length) l.then = [...(l.then || []), ...then];
     return l;
   };
-  const types = new Types(e, (x) => locate(x));
+  let registers = 0;
+  /** What rbp, the stack pointer and the frame's base are in the function that is being read. */
+  let current: { base?: Loc; held?: (reg: number) => Loc | undefined } = {};
+  // An array whose length only the program knows has a type of its own, and the length is found like a variable.
+  const types = new Types(e, (x) => {
+    const l = locate(x, current.base, current.held);
+    if (l?.in === "register") registers |= 1 << l.at;
+    return l;
+  });
   const functions: Fn[] = [];
   const globals: Var[] = [];
   const rows: Row[] = [];
@@ -1505,7 +1567,6 @@ export function describe(
             vars: [],
             returns: types.of(e.get(k, "type")),
             saved: [],
-            frame: [],
           };
           bases.push({ fn, base: k.frame, die: k });
           functions.push(fn);
@@ -1567,8 +1628,12 @@ export function describe(
     const list = rules.get(f.low);
     return list?.findLast((x) => x.at <= at) ?? { at, reg: 7, off: 8, saved: [] };
   };
+  const codeAt = (at: number) => {
+    const s = [...elf.sections.values()].find((s) => s.code && at >= s.at && at < s.at + s.size);
+    return s ? s.body.subarray(at - s.at) : new Uint8Array();
+  };
+  const rounds = new Map<Fn, Round>();
   const plan: string[] = [];
-  let registers = 0;
   for (const { fn: f, base, die } of bases) {
     if (!mine.includes(f)) continue;
     const firstLine = points.at.findIndex((x, i) => x > f.low && points.fn[i] === mine.indexOf(f));
@@ -1576,25 +1641,32 @@ export function describe(
     const list = rules.get(f.low) ?? [inside];
     const settled =
       list.find((x) => x.reg === 6) ?? list.findLast((x) => x.off === Math.max(...list.map((y) => y.off))) ?? inside;
-    f.saved = settled.saved.filter((x) => x[0] !== 6 && x[0] !== 16);
-    f.frame = settled.reg >= 0 ? [[settled.reg, settled.off]] : [];
-    // Where the frame base is a register, its value is the frame's top less a constant once the function has begun.
+    const round = roundOf(codeAt(f.low));
+    if (round) rounds.set(f, round);
+    f.saved = round ? [[6, round.fp ?? null]] : settled.saved.filter((x) => x[0] !== 16);
+    // Once the function has begun, rbp or the stack pointer is the frame's top less a constant.
+    const held = (reg: number): Loc | undefined => {
+      const fixed = round ? (reg === 6 ? round.fp : reg === 7 ? round.sp : undefined) : reg === settled.reg ? -settled.off : undefined; // prettier-ignore
+      return fixed !== undefined ? { in: "frame", at: fixed } : reg === 7 ? undefined : { in: "register", at: reg };
+    };
     const op = base?.[0];
     const frameBase: Loc | undefined =
       op === 0x9c
-        ? { in: "frame", at: 0 }
+        ? !round
+          ? { in: "frame", at: 0 }
+          : round.top !== undefined
+            ? { in: "frame", at: round.top, then: ["*"] }
+            : { in: "register", at: 6, then: ["*", 16] }
         : op !== undefined && op >= 0x50 && op <= 0x6f
-          ? op - 0x50 === settled.reg
-            ? { in: "frame", at: -settled.off }
-            : { in: "register", at: op - 0x50 }
+          ? held(op - 0x50)
           : undefined;
     const walk = (d: Die, scope?: [number, number][]) => {
       for (const k of d.kids) {
         if (k.tag === T.param || k.tag === T.variable) {
           const name = String(e.get(k, "name") ?? "");
-          const l = locate(k.location, frameBase);
+          const l = locate(k.location, frameBase, held);
           if (!name || (!l && k.location === undefined)) continue;
-          if (!l || Number.isNaN(l.at)) continue;
+          if (!l) continue;
           if (l.in === "register") registers |= 1 << l.at;
           if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg)/.test(name)) continue;
           f.vars.push({
@@ -1612,22 +1684,29 @@ export function describe(
         }
       }
     };
+    current = { base: frameBase, held };
     walk(die);
+    current = {};
     const back =
       f.returns < 0
         ? 0
         : 1 |
           (flat(types, f.returns).some((x) => x.float) ? 2 : 0) |
           (flat(types, f.returns).some((x) => x.wide) ? 4 : 0);
-    const fp = list.find((x) => x.reg === 6)?.off ?? 0;
-    plan.push(`fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${settled.reg === 7 ? settled.off : 0} ${back}`);
+    const fp = round ? (round.fp === undefined ? 0 : -round.fp) : (list.find((x) => x.reg === 6)?.off ?? 0);
+    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : 0;
+    plan.push(
+      `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
+    );
   }
   types.finish();
   // Statics inside functions belong to them, not to the globals.
   const inner = new Set(mine.flatMap((f) => f.vars.filter((v) => v.fixed).map((v) => v.loc.in + v.loc.at)));
   points.at.forEach((at, i) => {
-    const rule = ruleAt(mine[points.fn[i]], at);
-    plan.push(`at ${at.toString(16)} ${rule.reg} ${rule.off}`);
+    const f = mine[points.fn[i]];
+    const round = rounds.get(f);
+    const rule = !round ? ruleAt(f, at) : at === f.low ? { reg: 7, off: round.entry } : { reg: 6, off: round.body };
+    plan.push(`at ${at.toString(16)} ${rule.reg} ${rule.off} ${round?.mask ?? -1}`);
   });
   for (const s of elf.sections.values())
     if (

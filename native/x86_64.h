@@ -175,6 +175,7 @@ static uint64_t frame_size(const uint8_t *code, uint64_t n) {
         if ((p[rex] & 0xF8) == 0x50) size += 8;                                                                                              // push
         else if (p[0] == 0x48 && p[1] == 0x83 && p[2] == 0xEC) size += p[3];                                                                  // sub $n, %rsp
         else if (p[0] == 0x48 && p[1] == 0x81 && p[2] == 0xEC) { memcpy(&v, p + 3, 4); size += (uint32_t)v; }
+        else if (p[0] == 0x48 && p[1] == 0x83 && (p[2] == 0xC4 || p[2] == 0xE4) && (int8_t)p[3] < 0) size += -(int8_t)p[3];                   // add $-n, %rsp; and $-n, %rsp takes up to as much
         else if (p[0] == 0x4C && p[1] == 0x8D && p[2] == 0x9C && p[3] == 0x24) { memcpy(&v, p + 4, 4); if (v < 0) probed = size - (int64_t)v; }   // lea -n(%rsp), %r11: a large frame, taken page by page
         at += i.len;
     }

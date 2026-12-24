@@ -67,8 +67,10 @@ export type Fn = {
   high: number;
   vars: Var[];
   returns: number;
-  /** Registers this function saves, and where in its frame. */ saved: [number, number][];
-  /** What the frame's registers were, from its top: [register, distance]. */ frame: [number, number][];
+  /** Registers this function saves, and where in its frame. `null`: where its own rbp points. */ saved: [
+    number,
+    number | null,
+  ][];
 };
 /** Points are the places where the program can stop, as columns. `quiet` ones only open a function. */
 export type Points = { at: number[]; line: number[]; file: number[]; fn: number[]; quiet: number[] };

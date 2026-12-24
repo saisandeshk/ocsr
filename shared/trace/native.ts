@@ -107,8 +107,17 @@ type Block = {
   mapped: boolean;
   /** What argv points to. */ args?: boolean;
 };
-/** A variable, block or global that holds an address. `since` is when it came to be. */
-type Owner = { id: string; at: number; size: number; type: number; since: number; name: string; frame: number };
+/** A variable, block or global that holds an address. `since` is when it came to be. `passed`: a parameter, which has a value from the start. */
+type Owner = {
+  id: string;
+  at: number;
+  size: number;
+  type: number;
+  since: number;
+  name: string;
+  frame: number;
+  passed?: boolean;
+};
 type Slot = { fn: Fn; frame: number };
 
 export class NativeTimeline extends Timeline {
@@ -441,9 +450,15 @@ export class NativeTimeline extends Timeline {
     look(this.large);
     return best;
   }
+  /** When a variable came to be. What a call passes on the stack is written just before the call begins. */
+  private beginsCall(id: string) {
+    const [call, i] = id.slice(1).split(".").map(Number);
+    const passed = !!this.slots[call].fn.vars[i]?.param;
+    return { since: this.calls[call].start - +passed, passed };
+  }
   /** Whether anything was stored here since its owner came to be. A moved block keeps what it held. */
   private isSet(at: number, size: number, o: Owner, n: number): boolean {
-    if (this.written(at, size, o.since, n) >= 0) return true;
+    if (o.passed || this.written(at, size, o.since, n) >= 0) return true;
     if (o.id[0] !== "b") return o.id[0] === "g" || o.id[0] === "s";
     const b = this.blocks[Number(o.id.slice(1))];
     if (b.mapped) return true;
@@ -540,7 +555,7 @@ export class NativeTimeline extends Timeline {
     return id[0] === "b"
       ? { ...base, since: this.blocks[Number(id.slice(1))].born - 1 }
       : id[0] === "c"
-        ? { ...base, since: this.calls[Number(id.slice(1).split(".")[0])].start }
+        ? { ...base, ...this.beginsCall(id) }
         : { ...base, since: 0 };
   }
   private parse(place: string) {
@@ -1231,7 +1246,7 @@ export class NativeTimeline extends Timeline {
         const since = v.fixed
           ? 0
           : v.param
-            ? call.start
+            ? call.start - 1
             : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at);
         const o: Owner = {
           id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`,
@@ -1241,6 +1256,7 @@ export class NativeTimeline extends Timeline {
           since,
           name: v.name,
           frame: slot.frame,
+          passed: v.param,
         };
         const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0;
         vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
@@ -1259,7 +1275,9 @@ export class NativeTimeline extends Timeline {
     let c = this.call(n);
     for (; c && c.id !== call; c = this.calls[c.parent]) {
       const s = this.slots[c.id];
-      for (const [reg, off] of s.fn.saved) out.set(reg, s.frame + off);
+      if (this.program.points.at[this.pointOf.data[n]] === s.fn.low && c.id === this.call(n)?.id) continue; // it has only been entered
+      for (const [reg, off] of s.fn.saved)
+        out.set(reg, off === null ? this.word(out.get(reg) ?? REGISTERS + reg * 8) : s.frame + off);
     }
     return out;
   }

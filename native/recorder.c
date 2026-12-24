@@ -63,8 +63,8 @@ static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_al
 
 /* ── The program ─────────────────────────────────────────────────────────── */
 
-typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp; uint64_t frame; int result, foreign; bool muted; } function_t;   // `frame`: how far its frame reaches down; `foreign`: how often other threads stopped in it
-typedef struct { uint64_t at; int64_t off; int reg; } point_t;
+typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame; int result, foreign; bool muted; } function_t;   // `round`: see roundOf in dwarf.ts; `frame`: how far its frame reaches down; `foreign`: how often other threads stopped in it
+typedef struct { uint64_t at; int64_t off, round; int reg; } point_t;
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
 typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
 typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists
@@ -289,8 +289,9 @@ static void at_foreign(int function) {
     mute(function, true);
 }
 static uint64_t frame_of(const stop_t *s, const regs_t *r) {
-    if (s->point >= 0) return reg_value(r, points[s->point].reg) + points[s->point].off;
-    const function_t *f = &functions[s->function]; return f->from_fp ? reg_value(r, 6) + f->from_fp : SP(r) + f->from_sp;
+    if (s->point >= 0) return (reg_value(r, points[s->point].reg) + points[s->point].off) & points[s->point].round;
+    const function_t *f = &functions[s->function]; if (f->round != -1) return (reg_value(r, 6) + f->round_from) & f->round;
+    return f->from_fp ? reg_value(r, 6) + f->from_fp : SP(r) + f->from_sp;
 }
 static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
     PC(r) = s->at; if (tid != pid) at_foreign(s->function); else for (int i = 0; muted_count && i < function_count; i++) if (functions[i].muted) mute(i, false);
@@ -364,10 +365,10 @@ static void at_event(int tid, int event) {
 
 static uint64_t first_segment; static struct { uint64_t lo, hi; } *data; static int data_count;
 static void read_plan(const char *path) {
-    FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b; long c, d; int e;
+    FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b; long c, d, g, h; int e;
     while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "at %lx %d %ld", &a, &e, &c) == 3) { const point_t p = {a, c, e}; PUSH(points, point_count, p); }
-        else if (sscanf(line, "fn %lx %lx %ld %ld %d", &a, &b, &c, &d, &e) == 5) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e}; PUSH(functions, function_count, p); }
+        if (sscanf(line, "at %lx %d %ld %ld", &a, &e, &c, &g) == 4) { const point_t p = {a, c, g, e}; PUSH(points, point_count, p); }
+        else if (sscanf(line, "fn %lx %lx %ld %ld %d %ld %ld", &a, &b, &c, &d, &e, &g, &h) == 7) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e, .round = g, .round_from = h}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "data %lx %lx", &a, &b) == 2) { const __typeof__(*data) p = {a, b}; PUSH(data, data_count, p); }
         else if (sscanf(line, "const %lx %lx", &a, &b) == 2) { const __typeof__(*constants) p = {a, b}; PUSH(constants, constant_count, p); }
         else if (sscanf(line, "tls %lu %lu", &a, &b) == 2) tls_size = a, tls_align = b ? b : 1;

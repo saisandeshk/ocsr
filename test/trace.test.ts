@@ -17,24 +17,56 @@ const said = (t: any, error = false) =>
     .map((o: any) => o.text)
     .join("");
 
+const avx = /\bavx2\b/.test(readFileSync("/proc/cpuinfo", "utf8"));
 // Not every kernel says which pages of memory were written. Without that the recorder compares all of it, and says the same.
-for (const [kernel, env] of [
-  ["", {}],
-  [", also when the kernel does not help", { OCSR_TRACE_UNMARKED: "1" }],
+// A compiler that may use wide registers lays out frames in other ways. Some systems do so without being asked.
+for (const [how, o, skip] of [
+  ["", {}, false],
+  [", also when the kernel does not help", { env: { OCSR_TRACE_UNMARKED: "1" } }, false],
+  [", also with AVX", { options: { flags: "-march=x86-64-v3" } }, !avx],
 ] as const) {
-  test("C: every kind of value reads as the program prints it" + kernel, async () => {
-    const { t } = await record({ "types.c": text("types.c") }, { args: ["first"], env });
+  test("C: every kind of value reads as the program prints it" + how, { skip }, async () => {
+    const { t } = await record({ "types.c": text("types.c") }, { args: ["first"], ...o });
     const c = check(t);
     assert.deepEqual(c.different, []);
     assert.ok(c.equal > 80, `${c.equal} values`);
     assert.equal(t.ending?.code, 0);
   });
-  test("C++: containers, smart pointers, references, lambdas and templates too" + kernel, async () => {
-    const { t } = await record({ "types.cpp": text("types.cpp") }, { env });
+  test("C++: containers, smart pointers, references, lambdas and templates too" + how, { skip }, async () => {
+    const { t } = await record({ "types.cpp": text("types.cpp") }, o);
     const c = check(t);
     assert.deepEqual(c.different, []);
     assert.ok(c.equal > 40, `${c.equal} values`);
   });
+  test(
+    "C: every shape of a frame, for the function that runs and for those waiting for it" + how,
+    { skip },
+    async () => {
+      const { t } = await record({ "frames.c": text("frames.c") }, o);
+      const c = check(t);
+      assert.deepEqual(c.different, []);
+      assert.equal(c.equal, 24);
+      const leaves = [...t.stops].map((n) => t.state(n)).filter((s) => s.frames[0].name === "leaf" && s.line === 10);
+      const waiting = leaves.map((s) => [
+        s.frames[1].name,
+        ...["a", "n", "g", "s.part[4]", "wide[1]", "any[4]", "pages[1]", "many[3]"]
+          .map((name) => [name, find(s, name, 1)])
+          .filter(([, v]) => v)
+          .map(([name, v]) => `${name}=${(v as any).num ?? (v as any).text}`),
+        `${s.frames.length} frames`,
+      ]);
+      assert.deepEqual(
+        waiting.map((w) => w.join(" ")),
+        [
+          "passed a=1 g=8 s.part[4]=50 3 frames",
+          "rounded a=1 g=7 s.part[4]=50 wide[1]=2 3 frames",
+          "counted n=5 g=7 wide[1]=7 any[4]=48 3 frames",
+          "paged a=11 pages[1]=12 3 frames",
+          "looped a=12 many[3]=12 3 frames",
+        ],
+      );
+    },
+  );
 }
 test("Rust: ownership, enums and the collections read the way Rust writes them", async (t_) => {
   const source = text("types.rs");
