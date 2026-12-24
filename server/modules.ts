@@ -10,6 +10,7 @@ import git from "./modules/git.ts";
 import find from "./modules/find.ts";
 import content from "./modules/content/index.ts";
 import progress from "./modules/progress.ts";
+import marks from "./modules/marks.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
 import run from "./modules/run/index.ts";
@@ -18,4 +19,4 @@ import lsp from "./modules/lsp/index.ts";
 import debug from "./modules/debug/index.ts";
 import system from "./modules/system.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, tools, history, files, git, find, content, progress, notes, library, run, terminal, lsp, debug, system };
+export const modules: Record<string, Module> = { prefs, workspaces, tools, history, files, git, find, content, progress, marks, notes, library, run, terminal, lsp, debug, system };

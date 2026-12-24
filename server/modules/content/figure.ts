@@ -35,16 +35,16 @@ function dark(color: string): string {
 const COLOR = new RegExp(`(?<!url\\(["']?|href=["'])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\\w-])|rgba?\\([^)]*\\)|(?<=(?:fill|stroke|color|background|border(?:-\\w+)?)\\s*[:=]\\s*["']?(?:[\\w.]+ [\\w.]+ )?)(?:${Object.keys(NAMED).join("|")})(?![\\w-])`, "gi");
 export function darken(svg: string): string {
   const { width, height } = measure(svg), [x0, y0, w = width, h = height] = attr(/<svg\b[^>]*>/.exec(svg)?.[0] ?? "", "viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [0, 0];
-  let canvas = false, mask = 0;
+  let canvas = true, mask = 0, defs = 0;
   return svg.replace(/<style\b[^>]*>[\s\S]*?<\/style>|<!--[\s\S]*?-->|<[^>]+>/g, (tag) => {
     // In a mask, white and black mean "show" and "hide".
     if (/^<\/?mask\b/.test(tag)) { mask += tag[1] === "/" ? -1 : tag.endsWith("/>") ? 0 : 1; return tag; }
-    if (mask || tag.startsWith("<!--")) return tag;
+    if (mask || tag.startsWith("<!--")) return tag; if (/^<\/?defs\b/.test(tag) && !tag.endsWith("/>")) defs += tag[1] === "/" ? -1 : 1;
     const num = (n: string, d: number, whole: number) => { const v = attr(tag, n); return v === undefined ? d : v.endsWith("%") ? (parseFloat(v) / 100) * whole : parseFloat(v); };
-    if (!canvas && /^<rect\b/.test(tag)) {
-      canvas = true;
-      if (/fill\s*[:=]\s*["']?\s*(?:#fff(?:fff)?|white)\b/i.test(tag) && num("width", 0, w) >= w * 0.97 && num("height", 0, h) >= h * 0.97 && num("x", 0, w) <= x0 + 1 && num("y", 0, h) <= y0 + 1) return tag.replace(/(fill\s*[:=]\s*["']?\s*)(?:#fff(?:fff)?|white)\b/i, "$1none");
-    }
+    // Whatever covers the whole drawing before anything else is drawn is paper, and there may be more than one sheet of it.
+    if (canvas && /^<rect\b/.test(tag) && /fill\s*[:=]\s*["']?\s*(?:#f[a-f0-9]f[a-f0-9]f[a-f0-9]|#fff|white)\b/i.test(tag) && num("width", 0, w) >= w * 0.97 && num("height", 0, h) >= h * 0.97 && num("x", 0, w) <= x0 + 1 && num("y", 0, h) <= y0 + 1) return tag.replace(/(fill\s*[:=]\s*["']?\s*)(?:#[0-9a-f]{3,6}|white)\b/i, "$1none");
+    if (!defs && /^<(?:path|polygon|polyline|line|circle|ellipse|text|use|rect)\b/.test(tag) && !/^<rect\b[^>]*fill\s*[:=]\s*["']?\s*none/.test(tag)) canvas = false;
+    if (/^<svg\b/.test(tag)) tag = tag.replace(/background(?:-color)?\s*:\s*[^;"']+;?/gi, "");
     const out = tag.replace(COLOR, dark);
     // What names no color is black by default.
     return /^<svg\b/.test(tag) ? out.replace(/^<svg\b/, `<svg color="#f0f0f0"${attr(tag, "fill") === undefined ? ' fill="#f0f0f0"' : ""}`) : out;

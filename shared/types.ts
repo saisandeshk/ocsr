@@ -16,6 +16,8 @@ export type Source = {
   icon?: string;
   /** Shown under the title where there is room: an author, a site, "Lesson 4.9". */
   by?: string;
+  /** The documents this tab showed before, and where the reader was in each, for going back. */
+  trail?: { ref: string; at?: Record<string, any> }[];
 };
 
 export type View = "both" | "read" | "code";
@@ -124,7 +126,7 @@ export type RunRequest = {
   options?: RunOptions;
 };
 /** `fixed`: the same addresses in every run. `db`: SQL runs in a database of its folder, begun from an example ("bookshop") or empty, instead of the workspace's own. */
-export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean; db?: "bookshop" | "empty" };
+export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean; db?: "bookshop" | "empty"; /** SQL files of the same folder that go first, without a word. */ setup?: string[] };
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
 export type Frame = { name: string; path?: string; line?: number; column?: number; values?: { name: string; text: string; null?: boolean }[] };
 /** Why a program stopped: "Segmentation fault", "`n` is null.", and where, innermost call first. */

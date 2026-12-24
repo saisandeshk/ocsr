@@ -1,0 +1,26 @@
+// Starting an exercise or a problem: its files in the workspace, open and ready to write in.
+import type { Doc, Lang } from "../../../../shared/types";
+import { desk } from "../../core/desk.svelte";
+import { prefs } from "../../core/prefs.svelte";
+import { ide } from "../../ide/ide.svelte";
+import { starters } from "../../ide/starters";
+
+const ENDS: Partial<Record<Lang, string>> = { c: "c", cpp: "cpp", rust: "rs", python: "py", zig: "zig", go: "go", javascript: "js", typescript: "ts", java: "java", bash: "sh" };
+/** The languages an exercise can be done in, the one it was written for first. */
+export function langsOf(d: Doc): Lang[] {
+  const said = /<p class="platform">([^<]*)/.exec(d.html)?.[1] ?? "", own: Lang[] = [], all: [RegExp, Lang][] = [[/\bC\+\+/, "cpp"], [/\bC(?:1\d|2\d|99)?\b(?!\+)/, "c"], [/Rust/, "rust"], [/Python/, "python"], [/Zig/, "zig"], [/\bGo\b/, "go"], [/TypeScript/, "typescript"], [/JavaScript/, "javascript"], [/shell|bash/i, "bash"]];
+  for (const [re, l] of all) if (re.test(said)) own.push(l); const mine = prefs.lang as Lang; return [...new Set<Lang>([...own, ...(ENDS[mine] ? [mine] : []), "c", "cpp", "rust", "python", "zig", "go"])];
+}
+const stem = (s: string) => s.split("/").pop()!;
+/** Where its files live. Steps of one project share a folder, so that the last can use the ones before it. */
+export const folderOf = (d: Doc) => (d.kind === "problem" ? `practice/${stem(d.ref).replace(/^problem-/, "")}` : `projects/${stem(d.part && d.part !== d.ref ? d.part : d.ref)}`);
+/** The file you write in, if you have begun. */
+export function begun(d: Doc): string | null {
+  const dir = folderOf(d); void ide.tree; if (d.kind === "problem") { const f = d.files?.find((x) => x.role === "starter"); return f && ide.known.has(`${dir}/${f.path}`) ? `${dir}/${f.path}` : null; }
+  const name = d.part && d.part !== d.ref ? stem(d.ref) : "main"; return Object.values(ENDS).map((e) => `${dir}/${name}.${e}`).find((p) => ide.known.has(p)) ?? null;
+}
+export async function begin(d: Doc, lang?: Lang) {
+  const had = begun(d); if (had) return ide.open(had); if (!desk.ws) return; const dir = folderOf(d);
+  if (d.kind === "problem") { const files = Object.fromEntries((d.files ?? []).map((f) => [`${dir}/${f.path}`, f.text])); const first = d.files?.find((f) => f.role === "starter"); await ide.write(files, { open: first ? `${dir}/${first.path}` : false }); return; }
+  const l = lang ?? langsOf(d)[0], path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`, s = starters[l]; await ide.write({ [path]: s?.text ?? "" }, { open: false }); await ide.open(path, s?.at ? { line: s.at[0], column: s.at[1] } : {});
+}

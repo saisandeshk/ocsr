@@ -105,7 +105,7 @@ export class Show {
   /* ── a whole document ── */
   /** Sections, each opened by a heading of the first level. */
   page(nodes: Node[]): string {
-    let out = "", part: Node[] = [], head: Of<"head"> | null = null;
+    nodes = tuck(nodes); let out = "", part: Node[] = [], head: Of<"head"> | null = null;
     const flush = () => {
       if (!head) { out += this.blocks(part, true); part = []; return; }
       const title = plain(head.kids), sec = SECTIONS[title.toLowerCase().replace(/[.:]+$/, "")]; this.section = sec ?? "";
@@ -255,11 +255,17 @@ const slugOf = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").r
 /** The kids without their first n characters of text. */
 function drop(kids: Token[], n: number): Token[] {
   const out: Token[] = [];
-  for (const k of kids) { const size = plain([k]).length || (k.type === "text" ? k.content.length : 0); if (n >= size && size) { n -= size; continue; } if (n > 0 && k.type === "text") { out.push({ ...k, content: k.content.slice(n).trimStart() } as Token); n = 0; } else out.push(k); }
+  for (const k of kids) { const size = k.type === "text" ? k.content.length : plain([k]).length; if (n >= size && size) { n -= size; continue; } if (n > 0 && k.type === "text") { out.push({ ...k, content: k.content.slice(n).trimStart() } as Token); n = 0; } else out.push(k); }
   return out;
 }
 
 const hasAnswer = (n: Node[]) => n.some((k) => k.t === "details");
+/** The answer to a "Pause and predict" sometimes stands after the box it belongs in. */
+function tuck(nodes: Node[]): Node[] {
+  const out: Node[] = [];
+  for (const n of nodes) { const box = out.at(-1), first = box?.t === "quote" ? box.kids[0] : null; if (n.t === "details" && box?.t === "quote" && first?.t === "text" && /^(\*\*|__)\s*pause and predict/i.test(first.raw) && !hasAnswer(box.kids)) out[out.length - 1] = { ...box, kids: [...box.kids, n] }; else out.push(n); }
+  return out;
+}
 /**
  * Puts the questions of "Check your understanding" into one list, each with its answer. Many lessons write them as lists of one
  * item, each followed by its answer and sometimes its code, which Markdown sees as many lists.

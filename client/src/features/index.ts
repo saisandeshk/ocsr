@@ -3,6 +3,7 @@ import "./site";
 import "./home";
 import "./map";
 import "./topic";
+import "./lesson";
 import "./rail";
 import "./notes";
 import "./pdf";
