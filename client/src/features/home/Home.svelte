@@ -3,7 +3,7 @@
   import { CircleAlert, FileCode, FileText, Globe, Play } from "@lucide/svelte";
   import type { WorkspaceCard } from "../../../../shared/types";
   import { api } from "../../core/api";
-  import { latest, loadProgress, roadmap, standingOf } from "../../core/atlas.svelte";
+  import { latest, loadProgress, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { command } from "../../core/commands.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
@@ -14,7 +14,7 @@
   import Lazy from "../../ui/Lazy.svelte";
   import Lines from "../map/Lines.svelte";
   import Station from "../topic/Station.svelte";
-  import { openTopic } from "../topic/topic";
+  import { nextStep, openTopic } from "../topic/topic";
   import Recent from "./Recent.svelte";
   import Start from "./Start.svelte";
   import { ago, front, inside, named, place } from "./words";
@@ -24,7 +24,7 @@
   const load = () => desk.flush().then(() => api.get<WorkspaceCard[]>("/workspaces")).then((l) => { list = l; error = ""; }, (e) => { error = e.message; });
   void load(); $effect(() => { const off = [on("workspaces", load), on("reconnected", load)]; return () => off.forEach((f) => f()); });
   // An empty one is nothing to go on with, unless there is nothing else.
-  const last = $derived(list?.find((w) => w.sources.length || w.files.length) ?? list?.[0]), was = $derived(last && front(last)), Kind = $derived(sourceViews.get(was?.kind ?? "")?.icon ?? Globe), fresh = $derived(!!list && !list.length), rest = $derived(list?.filter((w) => w !== last) ?? []);
+  const last = $derived(list?.find((w) => w.sources.length || w.files.length) ?? list?.[0]), was = $derived(last && front(last)), Kind = $derived(sourceViews.get(was?.kind ?? "")?.icon ?? Globe), topic = $derived(roadmap.topic(last?.topic)), ahead = $derived(topic && nextStep(topic, progress.marks)), fresh = $derived(!!list && !list.length), rest = $derived(list?.filter((w) => w !== last) ?? []);
   const change = (id: string, c: Partial<WorkspaceCard> | null) => { const l = list ?? [], had = l.some((w) => w.id === id); list = c ? (had ? l.map((w) => (w.id === id ? { ...w, ...c } : w)) : [...l, c as WorkspaceCard].sort((a, b) => b.opened - a.opened)) : l.filter((w) => w.id !== id); };
   const resume = () => last && go("/w/" + last.id);
   $effect(() => command({ id: "home.continue", title: "Continue where you left off", group: "Go", keys: "Enter", when: () => !!last && document.activeElement === document.body, run: resume }));
@@ -42,7 +42,7 @@
     {#if last}<section class="last" data-path={last.path || "none"} aria-label="Continue">
       <p class="when">{#if roadmap.path(last.path)}<span class="sign small">{roadmap.path(last.path)!.code}</span><span>{roadmap.path(last.path)!.name}</span><i></i>{/if}<span>{ago(last.opened)}</span></p>
       <h1>{last.name}</h1>
-      <ul>{#if was}<li><Kind size={15} strokeWidth={1.75} /><span class="cut">{named(last, was)}</span>{#if place(was)}<span class="num">{place(was)}</span>{/if}</li>{/if}{#if last.file}<li><FileCode size={15} strokeWidth={1.75} /><code class="cut">{last.file}</code></li>{/if}{#if !was && !last.file}<li>{inside(last).join(" · ") || "Nothing open in it yet"}</li>{/if}</ul>
+      <ul>{#if was}<li><Kind size={15} strokeWidth={1.75} /><span class="cut">{named(last, was)}</span>{#if place(was)}<span class="num">{place(was)}</span>{/if}</li>{/if}{#if last.file}<li><FileCode size={15} strokeWidth={1.75} /><code class="cut">{last.file}</code></li>{/if}{#if !was && !last.file}<li>{#if ahead}<span class="cut">{ahead.verb} {ahead.title}</span>{:else}{inside(last).join(" · ") || "Nothing open in it yet"}{/if}</li>{/if}</ul>
       <Button look="path" size="l" onclick={resume}>Continue<kbd>↵</kbd></Button>
     </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
     <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />

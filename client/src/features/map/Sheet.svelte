@@ -27,7 +27,7 @@
     {#each [["Needs", list(topic.needs)], ["Helps", list(topic.helps)], ["Opens", list(topic.opens)]] as const as [label, topics] (label)}{#if topics.length}<div class="near"><h3 class="label">{label}</h3><ul>{#each topics as t (t.id)}<li><button data-path={t.paths[0]} onclick={() => ontopic(t.id)}><Station state={standingOf(t.id).state} size={12} ground="var(--raised)" /><span class="cut">{t.title}</span></button></li>{/each}</ul></div>{/if}{/each}
   </div>
   <footer>
-    <Button look="path" size="l" class="open" onclick={() => openTopic(topic, { path: home })}>Open{#if next}<small class="cut">{next.verb} · {next.title}</small>{/if}<ArrowRight size={16} strokeWidth={2} /></Button>
+    <Button look="path" size="l" class="open" onclick={() => openTopic(topic, { path: home })}>Open{#if next && !known}<small class="cut">{next.verb} · {next.title}</small>{/if}<ArrowRight size={16} strokeWidth={2} /></Button>
     <div class="more"><Button look="line" onclick={() => go("/topic/" + topic.id)}>Everything in it</Button>{#if onway && !known}<Button look="line" icon={Route} onclick={onway}>Show me the way</Button>{/if}</div>
   </footer>
 </aside>
