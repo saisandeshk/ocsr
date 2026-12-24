@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { check, find, record, recordPy } from "./lib/record.ts";
+import { NativeTimeline } from "../shared/trace/native.ts";
+import { ObjectTimeline } from "../shared/trace/objects.ts";
 import { root, startDesk, type Desk } from "./lib/desk.ts";
 
 const text = (name: string) => readFileSync(join(root, "test/trace", name), "utf8");
@@ -61,14 +63,32 @@ test("Python: input, arguments, exit codes, and files next to the program", asyn
 });
 
 let d: Desk, ws = ""; before(async () => { d = await startDesk(); ws = (await d.api("POST", "/workspaces", { name: "Recording" })).data.id; }); after(() => d.stop());
-async function ask(path: string, request: object = {}) {
+async function ask(path: string, request: object = {}, test?: object) {
   const s = new WebSocket(`${d.base.replace("http", "ws")}/ws/trace/${ws}`, { headers: { Authorization: "Bearer " + d.key } } as any), got: any[] = []; s.binaryType = "arraybuffer";
-  await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; }); const done = new Promise<void>((ok) => { s.onmessage = (e) => { const m = typeof e.data === "string" ? JSON.parse(e.data) : { say: "bytes", n: e.data.byteLength }; got.push(m); if (m.say === "end" || m.say === "failed") ok(); }; });
-  s.send(JSON.stringify({ do: "record", request: { path, ...request } })); await done; s.close(); return got;
+  await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; }); const done = new Promise<void>((ok) => { s.onmessage = (e) => { const m = typeof e.data === "string" ? JSON.parse(e.data) : { say: "bytes", n: e.data.byteLength, d: new Uint8Array(e.data) }; got.push(m); if (m.say === "end" || m.say === "failed") ok(); }; });
+  s.send(JSON.stringify({ do: "record", request: { path, ...request }, test })); await done; s.close(); return got;
 }
 test("over the wire: a compiled program, a Python program, one that does not build, one it cannot record", async () => {
   for (const [name, body] of [["a.c", "int main(void) {\n  int x = 1;\n  return x;\n}\n"], ["a.py", "x = 1\n"], ["bad.c", "int main(void) { return y; }\n"], ["a.sql", "select 1;"]]) await d.api("PUT", `/workspaces/${ws}/file/${name}`, { text: body });
   const c = await ask("a.c"); assert.deepEqual([...new Set(c.map((m) => m.say))], ["building", "native", "bytes", "end"]); assert.equal(c[1].sources["a.c"].split("\n").length, 5);
   const p = await ask("a.py"); assert.deepEqual([...new Set(p.map((m) => m.say))], ["building", "python", "lines", "end"]);
   const b = await ask("bad.c"); assert.equal(b.at(-1).say, "failed"); assert.match(b.at(-1).log, /y.*undeclared/); const q = await ask("a.sql"); assert.match(q.at(-1).message, /records C/);
+});
+
+/** What came over the wire, as a timeline. */
+function timeline(got: any[]) {
+  const first = got.find((m) => m.say === "native" || m.say === "python"); assert.ok(first, JSON.stringify(got.at(-1)));
+  if (first.say === "python") { const t = new ObjectTimeline(first.sources); for (const m of got) if (m.say === "lines") t.add(m.text); else if (m.say === "end") t.end(m.code, m.signal); return t; }
+  const t = new NativeTimeline(first.program, first.sources); for (const m of got) if (m.say === "bytes") t.add(m.d); return t;
+}
+test("a test in C runs alone and is followed through the reader's own functions; so is a case with its input", async () => {
+  const path = "projects/lru-cache/hash-table.c"; await d.api("PUT", `/workspaces/${ws}/file/${path}`, { text: readFileSync(join(root, "content/tests/oser/lru-cache/hash-table/reference/wrong-keeps-the-pointer.c"), "utf8") });
+  const t = timeline(await ask(path, {}, { id: "the_table_keeps_a_copy_of_each_word" })), names = t.calls.map((c) => c.name); assert.deepEqual(names.filter((n) => /^counts_/.test(n)).slice(0, 4), ["counts_new", "counts_add", "counts_add", "counts_get"]); assert.ok(!names.some((n) => /check|main/.test(n)), names.join());
+  const c = timeline(await ask(path, {}, { id: "0" })); assert.equal(said(c).split("\n").at(-2), "2 distinct"); assert.ok(c.calls.some((x) => x.name === "main"));
+});
+test("a test in Python runs alone: only the solution is followed, and what went wrong in it ends the recording", async () => {
+  const folder = "practice/mean"; await d.api("PUT", `/workspaces/${ws}/file/${folder}/solution.py`, { text: "def mean(xs):\n    total = 0\n    for x in xs:\n        total += x\n    return total / len(xs)\n" });
+  await d.api("PUT", `/workspaces/${ws}/file/${folder}/tests.py`, { text: "from solution import mean\n\ndef test_01_two():\n    assert mean([1, 3]) == 2\n\ndef test_02_nothing():\n    assert mean([]) == 0\n" });
+  const got = await ask(`${folder}/solution.py`, {}, { id: "tests.py::test_01_two" }); if (got.at(-1).message?.includes("not installed")) return; const t = timeline(got); assert.deepEqual(t.calls.map((c) => c.name), ["top level", "mean"]); assert.equal(find(t.state(t.stops.at(-1)!), "total")?.num, 4); assert.ok(!t.events.some((e) => e.kind === "crash"));
+  const bad = timeline(await ask(`${folder}/solution.py`, {}, { id: "tests.py::test_02_nothing" })); assert.match(bad.events.find((e) => e.kind === "crash")!.text, /ZeroDivisionError/);
 });
