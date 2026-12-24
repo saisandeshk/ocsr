@@ -566,10 +566,21 @@ export function titleMatch(cited: string, book: { title: string; by?: string; ak
 
 /* ── Addresses ───────────────────────────────────────────────────────────────────────────────── */
 
+/** "100%25" → "100%". What has a stray "%" in it stays as it is. */
+export function decoded(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+/** The last part of an address, as a name. */
+export const lastOf = (u: URL) =>
+  decoded(u.pathname.split("/").filter(Boolean).pop() || u.hostname.replace(/^www\./, ""));
 /** The PDF behind an address, when its form gives it away: arXiv, OpenReview, ACL, GitHub, or a plain .pdf. */
 export function pdfAddress(u: URL): { url: string; title: string } | null {
   const host = u.hostname.replace(/^www\./, "");
-  const last = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() || host).replace(/\.pdf$/i, "");
+  const last = lastOf(u).replace(/\.pdf$/i, "");
   if (/(^|\.)arxiv\.org$/.test(host)) {
     const m = /^\/(?:abs|pdf)\/(.+?)(?:\.pdf)?\/?$/.exec(u.pathname);
     return m && { url: `https://arxiv.org/pdf/${m[1]}`, title: `arXiv ${m[1]}` };

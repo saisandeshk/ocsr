@@ -1,6 +1,6 @@
 // PDFs and books: the reader, the library, and the ways into both.
 import { BookText, Library, TextSearch } from "@lucide/svelte";
-import { pdfAddress, type Book, type Heading } from "../../../../shared/pdf";
+import { lastOf, pdfAddress, type Book, type Heading } from "../../../../shared/pdf";
 import type { Source } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { command } from "../../core/commands.svelte";
@@ -31,8 +31,7 @@ async function claim(url: URL): Promise<Partial<Source> | undefined> {
     );
     asked.set(key, is);
   }
-  if (await is)
-    return { title: decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || url.hostname), url: key, at };
+  if (await is) return { title: lastOf(url), url: key, at };
 }
 registerSource({ kind: "pdf", label: "PDF", icon: BookText, load: () => import("./Reader.svelte"), claim });
 registerScreen({ view: "library", title: () => "Library", load: () => import("./Library.svelte") });

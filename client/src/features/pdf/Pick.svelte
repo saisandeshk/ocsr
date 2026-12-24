@@ -10,7 +10,7 @@
     NotebookPen,
     Trash2,
   } from "@lucide/svelte";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../ui/Button.svelte";
   import type { Reading } from "./reading.svelte";
   let {
@@ -71,11 +71,9 @@
     if (x && x.note !== text) r.save({ ...x, note: text });
   };
   export async function write() {
-    const made = await r.mark("mark");
-    if (made) {
-      r.picked = made.id;
-      requestAnimationFrame(() => el?.querySelector("textarea")?.focus());
-    }
+    await r.mark("mark", true);
+    await tick();
+    el?.querySelector("textarea")?.focus();
   }
   const grow = (t: HTMLTextAreaElement) => {
     t.style.height = "0";

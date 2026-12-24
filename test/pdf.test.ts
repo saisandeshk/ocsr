@@ -362,6 +362,8 @@ test("titles, headings and addresses are read as people write them", () => {
   assert.equal(to("https://arxiv.org/abs/1706.03762v5"), "https://arxiv.org/pdf/1706.03762v5");
   assert.equal(to("https://github.com/a/b/blob/main/x.pdf"), "https://github.com/a/b/raw/main/x.pdf");
   assert.equal(to("https://arxiv.org/list/cs.LG/recent"), undefined);
+  assert.equal(to("https://example.com/100%"), undefined);
+  assert.equal(pdfAddress(new URL("https://example.com/100%.pdf"))?.title, "100%");
 });
 
 test("headings get the numbers that the file's outline leaves out", () => {
@@ -540,7 +542,8 @@ test("reading: the place, dark pages, find, copying, marks and jumps", { timeout
     await p.mouse.dblclick(free.l + 20, free.y);
     assert.equal(await copied(), "free");
     await p.keyboard.press("n");
-    await p.locator(".pick textarea").fill("Ask about this");
+    await p.waitForSelector(".pick textarea:focus");
+    await p.keyboard.type("Ask about this");
     await p.keyboard.press("Escape");
     await p.waitForSelector(".pin");
     const { marks } = (await d.api("GET", "/library/" + id)).data;

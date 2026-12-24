@@ -494,9 +494,10 @@ export class Reading {
     const v = this.shape(n);
     return !w || !v || n < a[0] || n > b[0] ? [] : w.rects(n === a[0] ? a[1] : 0, n === b[0] ? b[1] : w.text.length, v);
   }
-  async mark(kind: Highlight["kind"], note?: string): Promise<Highlight | null> {
+  /** Marks what is selected. With `open` the mark is picked in the same step, so that what floats beside it stays. */
+  async mark(kind: Highlight["kind"], open = false) {
     const r = this.range;
-    if (!r) return null;
+    if (!r) return;
     const { text } = await this.text(r);
     const m: Highlight = {
       id: crypto.randomUUID().slice(0, 8),
@@ -504,12 +505,11 @@ export class Reading {
       from: r[0],
       to: r[1],
       text: text.slice(0, 8000),
-      note,
       made: Date.now(),
     };
     this.sel = null;
+    if (open) this.picked = m.id;
     this.save(m);
-    return m;
   }
   save(m: Highlight) {
     const was = this.marks;
