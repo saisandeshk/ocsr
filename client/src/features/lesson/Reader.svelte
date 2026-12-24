@@ -255,12 +255,8 @@
     }
     const cite = t.closest<HTMLElement>('.cites [data-kind="book"]');
     if (cite) {
-      const at = cite.dataset.at ?? "";
       const { openBook } = await import("../pdf");
-      return void openBook(cite.dataset.book!, {
-        section: /§\s?([\d.]+)/.exec(at)?.[1],
-        page: /pp?\.\s?(\w+)/.exec(at)?.[1],
-      }).catch(fail);
+      return void openBook(cite.dataset.book!, cite.dataset.at).catch(fail);
     }
     if (getSelection()?.isCollapsed) marks.picked = marks.at(e.clientX, e.clientY);
   }

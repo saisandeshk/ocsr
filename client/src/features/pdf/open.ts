@@ -1,5 +1,5 @@
 // Opening a book from anywhere in the app, by its id or by the title a lesson cites.
-import type { Book } from "../../../../shared/pdf";
+import { cited, type Book } from "../../../../shared/pdf";
 import type { Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
@@ -28,12 +28,13 @@ export async function openPdf(b: Pick<Book, "id" | "title" | "by" | "url">, at?:
   go("/w/" + w.id);
 }
 
-/** For citations: openBook("Computer Systems: A Programmer's Perspective", { section: "9.8" }). `page` is the number printed in the book. Says so when the book is not here. */
+/** For citations: openBook("Computer Systems: A Programmer's Perspective", { section: "9.8" }), or the place as the citation has it:
+ *  openBook("CS:APP", "§9.8, p. 858"). `page` is the number printed in the book. Says so when the book is not here. */
 export async function openBook(
   title: string,
-  at: { section?: string; page?: string | number; find?: string; by?: string } = {},
+  at: string | { section?: string; page?: string | number; find?: string; by?: string } = {},
 ): Promise<boolean> {
-  const { by, page, ...rest } = at;
+  const { by, page, ...rest } = typeof at === "string" ? { ...cited(at), by: undefined } : at;
   const b = await api.get<Book | null>(
     `/library/match?title=${encodeURIComponent(title)}${by ? `&by=${encodeURIComponent(by)}` : ""}`,
   );

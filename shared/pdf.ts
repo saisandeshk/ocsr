@@ -230,6 +230,7 @@ const words = (s: string) =>
   s
     .normalize("NFKD")
     .toLowerCase()
+    .replace(/['’]/g, "")
     .replace(/&/g, " and ")
     .replace(/[^\p{L}\p{N}+#]+/gu, " ")
     .trim();
@@ -275,6 +276,8 @@ type Down = (page: number, y: number) => number;
 export function headingsIn(pages: Line[][], down: Down): Heading[] {
   const found: Heading[] = [];
   const body = bodySize(pages);
+  /** The top line of a page that names a section already begun is a running head. */
+  const begun = (no: string) => found.some((h) => h.no === no);
   pages.forEach((lines, i) => {
     const main = new Map<string, number>();
     for (const l of lines) main.set(l.font, (main.get(l.font) || 0) + l.text.length);
@@ -313,7 +316,7 @@ export function headingsIn(pages: Line[][], down: Down): Heading[] {
         (/\s\d{1,4}$/.test(h.title) && (l.y === top || /\.\s?\.\s?\./.test(h.title)))
       )
         return;
-      if (l.size < body * 1.06 && (l.font === usual || !h.no.includes(".") || l.y === top)) return;
+      if (l.size < body * 1.06 && (l.font === usual || !h.no.includes(".") || (l.y === top && begun(h.no)))) return;
       add(
         h.no,
         h.title +
@@ -341,6 +344,28 @@ function bodySize(pages: Line[][]) {
   return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || 10;
 }
 
+/** Between 2.1.2 and 2.1.5 stand two headings without a number: they are 2.1.3 and 2.1.4, when the count fits. And what
+ *  "6.1, 6.2, 6.3" stand under is 6. */
+function countOut(list: Heading[]) {
+  // For each depth the headings beside each other: the newest, the number they stand under, the last one counted, and those without since.
+  const open: { now: Heading; under?: string; last: number; bare: Heading[] }[] = [];
+  for (const h of list) {
+    open.length = Math.min(open.length, h.depth + 1);
+    const up = open[h.depth - 1]?.now;
+    const run = (open[h.depth] ??= { now: h, last: 0, bare: [] });
+    run.now = h;
+    const [, under, n] = /^(.*?)(\d+)$/.exec(h.no || "") || [];
+    if (!n) {
+      run.bare.push(h);
+      continue;
+    }
+    if (up && !up.no && under.endsWith(".")) up.no = under.slice(0, -1);
+    if ((run.under ?? (up?.no && up.no + ".")) === under && +n - run.last - 1 === run.bare.length)
+      run.bare.forEach((x, i) => (x.no = under + (run.last + 1 + i)));
+    Object.assign(run, { under, last: +n, bare: [] });
+  }
+}
+
 /** The file's own outline, with section numbers filled in from the pages and the missing levels added; or one read from the pages. */
 export function fullOutline(own: Heading[], pages: Line[][], down: Down): Heading[] {
   const found = headingsIn(pages, down);
@@ -348,8 +373,8 @@ export function fullOutline(own: Heading[], pages: Line[][], down: Down): Headin
   if (thin) return found.length > 2 ? found : own;
   const list = own.map((h) => ({ ...h, ...(h.no ? {} : splitHeading(h.title)) }));
   const same = (a: string, b: string) => {
-    const x = words(a);
-    const y = words(b);
+    const x = words(a).replaceAll(" ", "");
+    const y = words(b).replaceAll(" ", "");
     return x === y || (x.length > 8 && y.length > 8 && (x.startsWith(y) || y.startsWith(x)));
   };
   if (list.filter((h) => h.no).length < list.length * 0.3) {
@@ -366,26 +391,8 @@ export function fullOutline(own: Heading[], pages: Line[][], down: Down): Headin
       }
     const sound = new Set(counting(list.filter((h) => h.no)));
     for (const h of list) if (!sound.has(h)) delete h.no;
-    // "6.1, 6.2, 6.3" under a chapter without a number: the chapter is 6. And between 2.1.2 and 2.1.4 stands 2.1.3.
-    list.forEach((h, i) => {
-      const child = list[i + 1];
-      if (!h.no && child?.no?.includes(".") && child.depth === h.depth + 1)
-        h.no = child.no.slice(0, child.no.lastIndexOf("."));
-    });
-    const last = new Map<number, Heading[]>();
-    for (const h of list) {
-      const run = last.get(h.depth) || [];
-      for (const d of last.keys()) if (d > h.depth) last.delete(d);
-      run.push(h);
-      last.set(h.depth, run);
-      const [a, b, c] = run.slice(-3);
-      if (c?.no && !b.no && a.no) {
-        const x = /^(.*?)(\d+)$/.exec(a.no);
-        const y = /^(.*?)(\d+)$/.exec(c.no);
-        if (x && y && x[1] === y[1] && +y[2] === +x[2] + 2) b.no = x[1] + (+x[2] + 1);
-      }
-    }
   }
+  countOut(list);
   const have = new Set(list.map((h) => h.no));
   const out: Heading[] = [];
   const add = found.filter((h) => !have.has(h.no));
@@ -403,6 +410,13 @@ export function fullOutline(own: Heading[], pages: Line[][], down: Down): Headin
 const before = (a: Place, b: Place) => a.page < b.page || (a.page === b.page && (a.y ?? 0) < (b.y ?? 0));
 
 /** Where a cited section starts: "9.8", "Section 9.8", "Chapter 6", or words from its title. */
+/** Where a reading is, as people write it: "§§7.1–7.3, p. 671", "Ch. 5", "App. B.2". The first section and the first page count. */
+export function cited(at: string): { section?: string; page?: string } {
+  return {
+    section: /(?:§+|\b(?:ch(?:apter)?|sec(?:tion)?|app(?:endix)?)\b\.?)\s*((?:\d+|[A-Z]\b)(?:\.\d+)*)/i.exec(at)?.[1],
+    page: /\bpp?\.\s?(\w+)/.exec(at)?.[1],
+  };
+}
 export function findSection(outline: Heading[], section: string): Heading | undefined {
   const no = /^(?:ch(?:apter|\.)?|sec(?:tion|\.)?|§|part|appendix)?\s*((?:\d+|[A-Z](?![a-z]))(?:\.\d+)*)\.?$/i.exec(
     section.trim(),
@@ -496,7 +510,6 @@ const small = new Set([
   "global",
   "international",
   "book",
-  "s",
 ]);
 /** Names people use that are not the title's initials. */
 const known: Record<string, string> = {
@@ -509,7 +522,13 @@ const known: Record<string, string> = {
   sicp: "structure and interpretation of computer programs",
   rlbook: "reinforcement learning an introduction",
 };
-/** How well a cited title names this book, from 0 to 1. Below 0.75 it is another book. */
+const telling = (s: string) =>
+  words(s)
+    .split(" ")
+    .filter((w) => w && !small.has(w));
+/** What stands before the subtitle. */
+const main = (s: string) => s.split(/:|,|\s[-–—(]|\s(?=(?:an?|the)\s)/i)[0];
+/** How well a cited title names this book, from 0 to 1. Below 0.75 it is another book: a wrong one is worse than none. */
 export function titleMatch(cited: string, book: { title: string; by?: string; aka?: string[] }): number {
   const raw = words(cited);
   const q = known[raw] || raw;
@@ -526,13 +545,23 @@ export function titleMatch(cited: string, book: { title: string; by?: string; ak
   ];
   if (key.length >= 3 && key.length <= 8 && short.includes(key)) return 0.98;
   if (raw in known) return t.startsWith(q) || t === q.replace(/^the /, "") ? 0.95 : 0;
-  const a = q.split(" ").filter((w) => !small.has(w));
-  const b = new Set(all.filter((w) => !small.has(w)));
-  const hit = a.filter((w) => b.has(w)).length;
-  if (!a.length || !b.size) return 0;
-  const cover = hit / a.length;
-  const back = hit / b.size;
-  return a.length === 1 ? (cover && back > 0.45 ? 0.76 : 0) : cover * (0.8 + 0.2 * back);
+  const a = telling(q);
+  const b = telling(book.title);
+  if (!a.length || !b.length) return 0;
+  const same = (x: string[], y: string[]) => x.join() === y.join();
+  if (same(a, b)) return 0.97;
+  // One of the two without its subtitle: "Computer Systems".
+  if (same(a, telling(main(book.title))) || same(telling(main(cited)), b)) return 0.93;
+  // Cut short, but still saying which book it is: "Hands-On Machine Learning" with nothing about Scikit-Learn.
+  const plainly = (l: string[]) => l.filter((w) => w !== "introduction");
+  const [x, y] = [plainly(a), plainly(b)];
+  if (x.length >= 3 && same(x, y)) return 0.9;
+  let k = 0;
+  while (k < x.length && x[k] === y[k]) k++;
+  if (k >= 5 || (k >= 3 && k === Math.min(x.length, y.length))) return 0.85;
+  const have = new Set(b);
+  const hit = a.filter((w) => have.has(w)).length;
+  return Math.min(hit / a.length, hit / b.length) >= 0.8 ? 0.8 : 0;
 }
 
 /* ── Addresses ───────────────────────────────────────────────────────────────────────────────── */

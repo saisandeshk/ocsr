@@ -32,7 +32,7 @@
   let copied = $state(false);
   let spot = $state({ x: 0, y: 0 });
   let note = $state("");
-  // Above the first line; under the last when there is no room; in sight in any case.
+  // Above the first line; under the last when there is no room; in sight in any case, near the end that is.
   $effect(() => {
     if (!at || !el) return;
     void r.layout;
@@ -49,10 +49,12 @@
       const low = last ? q.y + (last.y + last.h) * q.h + 8 : -1;
       const top = r.top + 6;
       const end = r.top + r.h - h - 6;
-      const x = first ? p.x + (first.x + first.w / 2) * p.w - w / 2 : r.left + r.w / 2 - w / 2;
+      const under = !(up >= top && up <= end) && low >= top && q.y + (last?.y ?? 1) * q.h < r.top + r.h;
+      const [line, page] = under ? [last, q] : [first, p];
+      const x = line ? page.x + (line.x + line.w / 2) * page.w - w / 2 : r.left + r.w / 2 - w / 2;
       spot = {
         x: Math.max(r.left + 6, Math.min(r.left + r.w - w - 6, x)),
-        y: up >= top && up <= end ? up : low >= top && low <= end ? low : Math.max(top, Math.min(end, up)),
+        y: Math.max(top, Math.min(end, under ? low : up)),
       };
     });
   });
