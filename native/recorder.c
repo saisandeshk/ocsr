@@ -63,7 +63,7 @@ static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_al
 
 /* ── The program ─────────────────────────────────────────────────────────── */
 
-typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame; int result, foreign; bool muted; } function_t;   // `round`: see roundOf in dwarf.ts; `frame`: how far its frame reaches down; `foreign`: how often other threads stopped in it
+typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame; int result, foreign; bool muted; } function_t;   // `round`: see Opening in dwarf.ts; `frame`: how far its frame reaches down; `foreign`: how often other threads stopped in it
 typedef struct { uint64_t at; int64_t off, round; int reg; } point_t;
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
 typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
