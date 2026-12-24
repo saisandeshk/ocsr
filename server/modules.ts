@@ -15,5 +15,6 @@ import run from "./modules/run/index.ts";
 import terminal from "./modules/terminal.ts";
 import tools from "./tools.ts";
 import lsp from "./modules/lsp/index.ts";
+import debug from "./modules/debug/index.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find, run, terminal, tools, lsp };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find, run, terminal, tools, lsp, debug };

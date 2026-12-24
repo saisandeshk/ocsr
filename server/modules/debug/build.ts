@@ -1,0 +1,82 @@
+// Turns a file into something to debug: compiled without optimization and with everything the debugger needs to know.
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, delimiter, dirname, extname, join, relative } from "node:path";
+import { langOf } from "../../../shared/syntax.ts";
+import type { RunRequest } from "../../../shared/types.ts";
+import { cache } from "../../config.ts";
+import { Fail } from "../../http.ts";
+
+/** `program` is a binary for gdb, or a script for Python and Node. `files` are the reader's own sources in it. */
+export type Built = { kind: "native" | "python" | "node"; lang: string; program: string; module?: string; args: string; cwd: string; files: string[]; env: Record<string, string>; pretty?: string };
+export class NotBuilt extends Error { output: string; constructor(message: string, output: string) { super(message); this.output = output; } }
+
+const PATH = [...new Set([...(process.env.PATH || "").split(delimiter), join(homedir(), ".cargo/bin"), join(homedir(), ".local/bin"), "/usr/local/bin", "/usr/bin"])].filter(Boolean);
+export const which = (name: string) => PATH.map((d) => join(d, name)).find((p) => { try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; } });
+const need = (name: string, how: string) => which(name) ?? (() => { throw new Fail(400, how); })();
+/** Runs a tool to its end. Never throws: a compiler that says no is an answer. */
+export const tool = (file: string, args: string[], cwd: string, env: Record<string, string> = {}, ms = 180_000) => new Promise<{ code: number; out: string; err: string }>((done) => execFile(file, args, { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20, timeout: ms, killSignal: "SIGKILL" }, (e, out, err) => done({ code: e ? (typeof (e as any).code === "number" ? (e as any).code : 1) : 0, out, err: err || (e && !out ? e.message : "") })));
+
+const text = (f: string) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
+const skip = new Set(["node_modules", "target", "__pycache__", "build", "zig-out"]);
+const walk = (dir: string, ext: RegExp, out: string[] = []): string[] => { for (const e of readdirSync(dir, { withFileTypes: true })) { if (e.name.startsWith(".") || skip.has(e.name) || out.length > 2000) continue; const p = join(dir, e.name); if (e.isDirectory()) walk(p, ext, out); else if (ext.test(e.name)) out.push(p); } return out; };
+const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"/g, (m) => (m[0] === '"' ? '""' : " "));
+const hasMain = (f: string) => /(^|[\s*])main\s*\([^;{)]*(\([^)]*\)[^;{)]*)*\)\s*(\{|$)/m.test(code(text(f)));
+const SOURCES = /\.(c|cc|cpp|cxx|C)$/, HEADERS = /\.(h|hh|hpp|hxx)$/;
+
+/** A C program is its file and, for every header it includes, the source next to that header, and so on. */
+function belonging(entry: string, dir: string) {
+  const headers = walk(dir, HEADERS), sources = walk(dir, SOURCES).filter((f) => f !== entry && !hasMain(f)), take = new Set([entry]), seen = new Set<string>(), include = new Set<string>();
+  const visit = (f: string) => { if (seen.has(f)) return; seen.add(f); for (const m of text(f).matchAll(/^\s*#\s*include\s*["<]([^">]+)[">]/gm)) { const h = [join(dirname(f), m[1]), ...headers.filter((h) => h.endsWith("/" + m[1]))].find((x) => existsSync(x)); if (!h) continue; include.add(h.slice(0, -m[1].length - 1) || "/"); visit(h); const stem = basename(h).replace(/\.\w+$/, ""); for (const s of sources) if (basename(s).replace(/\.\w+$/, "") === stem) { take.add(s); visit(s); } } };
+  visit(entry); return { take, include, headers: [...seen].filter((f) => HEADERS.test(f)), others: sources.filter((s) => !take.has(s)) };
+}
+const stamp = (files: string[], ...more: string[]) => { const h = createHash("sha256").update(more.join("\0")); for (const f of files) h.update(f).update("\0").update(readFileSync(f)); return h.digest("hex").slice(0, 16); };
+/** One folder per program and content, so an unchanged program is not built again. The last few are kept. */
+function place(workspace: string, name: string, key: string) { const base = join(cache, "debug", workspace); mkdirSync(join(base, `${name}-${key}`), { recursive: true }); for (const old of readdirSync(base).map((d) => ({ d, at: statSync(join(base, d)).mtimeMs })).sort((a, b) => b.at - a.at).slice(12)) rmSync(join(base, old.d), { recursive: true, force: true }); return join(base, `${name}-${key}`, name); }
+
+export async function build(workspace: string, dir: string, r: RunRequest, tools: { python(): Promise<string>; zig(): Promise<string> }): Promise<Built> {
+  const file = join(dir, r.path), lang = langOf(r.path), o = (r.options ?? {}) as Record<string, any>, name = basename(r.path).replace(/\.\w+$/, "").replace(/[^\w.-]/g, "_") || "program", args = r.args ?? "", flags = String(o.flags ?? "").split(/\s+/).filter(Boolean);
+  if (!existsSync(file)) throw new Fail(404, `${r.path} no longer exists.`);
+  const made = (program: string, files: string[], more: Partial<Built> = {}): Built => ({ kind: "native", lang, program, args, cwd: dir, files, env: {}, ...more });
+  const failed = (what: { out: string; err: string }) => new NotBuilt("Did not build", what.err || what.out);
+
+  if (lang === "c" || lang === "cpp" || lang === "asm") {
+    const cpp = lang === "cpp", cc = need(cpp ? "g++" : "gcc", `${cpp ? "g++" : "gcc"} is not installed on this machine. Install it with: sudo apt install build-essential`);
+    if (lang === "asm") {
+      const bare = /^\s*\.glob\w*\s+_start\b/m.test(text(file)) && !/^\s*main:/m.test(text(file)), out = place(workspace, name, stamp([file], ...flags)); if (existsSync(out)) return made(out, [file]);
+      const b = await tool(cc, ["-g", ...(bare ? ["-nostdlib", "-static"] : ["-no-pie", "-z", "noexecstack"]), file, "-o", out, ...flags], dir); if (b.code) throw failed(b); return made(out, [file]);
+    }
+    let entry = file;
+    if (!hasMain(file)) { const from = walk(dir, SOURCES).filter(hasMain).find((m) => { const b = belonging(m, dir); return b.take.has(file) || b.headers.includes(file); }); if (!from) throw new Fail(400, `${r.path} has no main function. Open the file that has one, and debug that.`); entry = from; }
+    const { take, include, headers, others } = belonging(entry, dir), sanitize = o.sanitize === true || o.sanitize === "address" ? ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"] : o.sanitize === "thread" ? ["-fsanitize=thread"] : [];
+    for (let round = 0; ; round++) {
+      const files = [...take], all = ["-O0", "-g3", "-fno-omit-frame-pointer", "-Wall", "-Wextra", "-fdiagnostics-color=always", `-std=${o.std || (files.some((f) => !f.endsWith(".c")) ? "gnu++23" : "gnu17")}`, ...sanitize, ...[...include].filter((d) => d !== dirname(entry)).map((d) => "-I" + d)], use = files.some((f) => !f.endsWith(".c")) ? need("g++", "g++ is not installed on this machine. Install it with: sudo apt install build-essential") : cc;
+      const out = place(workspace, name, stamp([...files, ...headers], ...all, ...flags)), env: Record<string, string> = sanitize.length ? { ASAN_OPTIONS: "detect_leaks=0:abort_on_error=1", UBSAN_OPTIONS: "abort_on_error=1:print_stacktrace=0" } : {}; if (existsSync(out)) return made(out, [...files, ...headers], { env });
+      const b = await tool(use, [...all, ...files, "-o", out, ...flags, "-lm", "-pthread"], dir, { LC_ALL: "C.UTF-8" }); if (!b.code) return made(out, [...files, ...headers], { env });
+      // A function that lives in a file nobody includes a header of: find that file and try again.
+      const lost = [...b.err.matchAll(/undefined reference to [`']([\w:~]+)/g)].map((m) => m[1].split("::").pop()!), more = others.filter((f) => !take.has(f) && lost.some((s) => new RegExp(`\\b${s}\\s*(\\(|=|;|\\[)`).test(code(text(f)))));
+      if (round > 6 || !more.length) throw failed(b); more.forEach((f) => take.add(f));
+    }
+  }
+  if (lang === "rust") {
+    const rustc = need("rustc", "Rust is not installed on this machine. Get it from https://rustup.rs"), pretty = join((await tool(rustc, ["--print", "sysroot"], dir)).out.trim(), "lib/rustlib/etc"), flag = "-C force-frame-pointers=yes"; let cargo = "";
+    for (let d = dirname(file); d.startsWith(dir); d = dirname(d)) { if (existsSync(join(d, "Cargo.toml"))) { cargo = d; break; } if (d === dir) break; }
+    const own = text(file), test = !!o.test || (/#\[test\]/.test(own) && !/\bfn\s+main\s*\(/.test(own));
+    if (cargo) {
+      const target = join(cache, "debug", workspace, "cargo"), b = await tool(need("cargo", "cargo is not installed on this machine. Get it from https://rustup.rs"), [test ? "test" : "build", ...(test ? ["--no-run"] : []), "--message-format=json-diagnostic-rendered-ansi", "--target-dir", target], cargo, { RUSTFLAGS: flag });
+      const said = b.out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }); if (b.code) throw new NotBuilt("Did not build", said.map((m) => m.message?.rendered).filter(Boolean).join("") || b.err);
+      const bins = said.filter((m) => m.executable), hit = bins.find((m) => m.target?.src_path === file) ?? bins[0]; if (!hit) throw new Fail(400, "This package builds a library, so there is nothing to start. Debug one of its tests or examples."); return made(hit.executable, walk(cargo, /\.rs$/), { pretty, args: test && typeof o.test === "string" ? `${o.test} ${args}` : args, cwd: cargo });
+    }
+    const out = place(workspace, name, stamp([file, ...walk(dirname(file), /\.rs$/).filter((f) => f !== file)], String(test), ...flags)); if (existsSync(out)) return made(out, [file], { pretty });
+    const b = await tool(rustc, ["--edition", String(o.std || "2024"), "-g", "-C", "opt-level=0", ...flag.split(" "), "--color", "always", ...(test ? ["--test"] : []), file, "-o", out, ...flags], dir); if (b.code) throw failed(b); return made(out, walk(dirname(file), /\.rs$/), { pretty });
+  }
+  if (lang === "zig") {
+    const zig = await tools.zig(), own = text(file), test = !!o.test || (/^\s*test\b/m.test(own) && !/\bfn\s+main\s*\(/.test(own)), out = place(workspace, name, stamp(walk(dir, /\.zig$/), r.path, String(test), ...flags)); if (existsSync(out)) return made(out, walk(dir, /\.zig$/));
+    const b = await tool(zig, [test ? "test" : "build-exe", ...(test ? ["--test-no-exec"] : []), file, "-ODebug", "-fno-omit-frame-pointer", "-femit-bin=" + out, "--cache-dir", join(cache, "debug", workspace, "zig"), ...flags], dir); if (b.code) throw failed(b); return made(out, walk(dir, /\.zig$/));
+  }
+  if (lang === "python") { const test = !!o.test || (/(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(r.path) && !/__name__\s*==/.test(text(file))); return made(file, [file], { kind: "python", ...(test ? { module: "pytest", args: `-q -p no:cacheprovider ${JSON.stringify(relative(dir, file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}` } : {}) }); }
+  if (lang === "javascript" || lang === "typescript") { if (/\.[jt]sx$/.test(file)) throw new Fail(400, "Files with JSX run in a browser. Debug them there."); return made(file, [file], { kind: "node" }); }
+  throw new Fail(400, `There is no debugger for ${extname(r.path) || basename(r.path)} files. It works for C, C++, Rust, Zig, assembly, Python, JavaScript and TypeScript.`);
+}
