@@ -9,7 +9,6 @@ import { crosshairCursor, Decoration, drawSelection, dropCursor, EditorView, key
 import { blockOf, referenceOf, type Capture, type NoteLink } from "../../../../shared/notes";
 import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
-import { prefs } from "../../core/prefs.svelte";
 import { dismiss, fail, toast } from "../../core/toast.svelte";
 import { finder } from "./find";
 import { svg } from "./icons";
