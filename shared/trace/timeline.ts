@@ -18,10 +18,12 @@ export type Value = {
   num?: number; to?: Target;
   /** Parts: fields, elements, or for a table pairs of key and value. `total` counts those not listed too. */
   items?: Value[]; total?: number; shape?: number[];
+  /** A data frame: the corner of it that was recorded. */
+  grid?: { columns: string[]; index: string[]; rows: string[][] };
 };
 export type Obj = { id: string; where: "heap" | "stack" | "global" | "object"; type: string; name?: string; value: Value; size?: number; address?: string; freed?: boolean; /** A Python object several names may share. */ shared?: boolean };
 export type Frame = { call: number; name: string; path: string; line: number; vars: Value[]; result?: string };
-export type State = { step: number; path: string; line: number; /** Innermost first. */ frames: Frame[]; /** In a deep recursion the middle of the stack is left out: how many frames, and after which. */ gap?: { after: number; count: number }; globals: Value[]; objects: Obj[]; /** What the call that just ended gave back. */ returned?: { name: string; text: string } };
+export type State = { step: number; path: string; line: number; /** Innermost first. */ frames: Frame[]; /** In a deep recursion the middle of the stack is left out: how many frames, and after which. */ gap?: { after: number; count: number }; globals: Value[]; objects: Obj[]; /** What the call that just ended gave back. */ returned?: { name: string; text: string; /** A generator gave it and waits. */ gave?: boolean } };
 export type Call = { id: number; name: string; parent: number; depth: number; start: number; end: number; /** The caller's step that made this call. */ from: number; open: boolean };
 export type Event = { step: number; kind: "signal" | "crash" | "error" | "thread" | "fork" | "exec" | "cut" | "end"; text: string };
 export type Write = { step: number; text: string; num?: number };
@@ -60,6 +62,12 @@ export abstract class Timeline {
   printedBefore(n: number) { return this.outputs.filter((o) => o.step <= n).map((o) => ({ error: o.error, text: this.output[+o.error].slice(o.from, o.to), step: o.step })); }
 
   protected addStep(line: number, file: number, call: number, stop: boolean) { const n = this.length; this.lines.push(line); this.fileOf.push(file); this.callOf.push(call); for (let c = this.calls[call]; c; c = this.calls[c.parent]) { if (c.end === n) break; c.end = n; } if (stop) this.stopList.push(n); return n; }
+  /** Makes a step worth a stop, whatever its line is. */
+  protected stopAlsoAt(step: number) {
+    const list = this.stopList, i = atMost(list.data, step, list.n);
+    if (step < 0 || step >= this.length || list.data[i] === step) return;
+    list.push(step); list.data.copyWithin(i + 2, i + 1, list.n - 1); list.data[i + 1] = step;
+  }
   protected addOutput(error: boolean, text: string) { const e = +error, step = this.length, last = this.outputs.at(-1), from = this.output[e].length; this.output[e] += text; if (last && last.step === step && last.error === error) last.to = this.output[e].length; else this.outputs.push({ step, error, from, to: this.output[e].length }); }
   protected enter(name: string, from: number) { const parent = this.top, id = this.calls.length; this.calls.push({ id, name, parent, depth: parent < 0 ? 0 : this.calls[parent].depth + 1, start: this.length, end: this.length, from, open: true }); return (this.top = id); }
   protected leave() { const c = this.calls[this.top]; c.open = false; this.top = c.parent; }

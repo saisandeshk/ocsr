@@ -48,7 +48,7 @@ export function reached(b: Built, dir: string) {
 export async function build(workspace: string, dir: string, r: RunRequest, tools: { python(): Promise<string>; zig(): Promise<string> }): Promise<Built> {
   const file = join(dir, r.path), lang = langOf(r.path), o = (r.options ?? {}) as Record<string, any>, name = basename(r.path).replace(/\.\w+$/, "").replace(/[^\w.-]/g, "_") || "program", args = r.args ?? "", flags = String(o.flags ?? "").split(/\s+/).filter(Boolean);
   if (!existsSync(file)) throw new Fail(404, `${r.path} no longer exists.`);
-  const made = (program: string, files: string[], more: Partial<Built> = {}): Built => ({ kind: "native", lang, program, args, cwd: dir, files, env: {}, ...more });
+  const made = (program: string, files: string[], more: Partial<Built> = {}): Built => ({ kind: "native", lang, program, args, cwd: dirname(file), files, env: {}, ...more }); // where Run starts it too
   const failed = (what: { out: string; err: string }) => new NotBuilt("Did not build", what.err || what.out);
 
   if (lang === "c" || lang === "cpp" || lang === "asm") {

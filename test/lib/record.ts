@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
-import type { State, Value } from "../../shared/trace/timeline.ts";
+import type { State, Timeline, Value } from "../../shared/trace/timeline.ts";
 // The server reads where its cache is when it is loaded, so that has to be settled first.
 process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"); process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
 const { buildNative, packets, recordNative } = await import("../../server/modules/trace/native.ts");
@@ -16,14 +16,23 @@ export async function record(files: Record<string, string>, o: { main?: string; 
   return { t, dir, exe, ms: performance.now() - from, bytes, problem: r.problem() };
 }
 
+/** Records a Python program from its source text. */
+export async function recordPy(files: Record<string, string>, o: { main?: string; stdin?: string; args?: string[]; limit?: number; python?: string } = {}) {
+  const { recordPython, lines } = await import("../../server/modules/trace/python.ts"), { ObjectTimeline } = await import("../../shared/trace/objects.ts");
+  const dir = mkdtempSync(join(tmpdir(), "ocsr-trace-")); for (const [name, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, name)), { recursive: true }); writeFileSync(join(dir, name), text); }
+  const from = performance.now(), t = new ObjectTimeline(files), r = recordPython({ python: o.python ?? "python3", dir, path: o.main ?? Object.keys(files)[0], args: o.args, stdin: o.stdin, limit: o.limit }), state = { rest: "" }; let bytes = 0, begun = 0;
+  await new Promise<void>((done) => { r.data.setEncoding("utf8"); r.data.on("data", (d: string) => { begun ||= performance.now() - from; bytes += d.length; for (const text of lines(state, d)) t.add(text); if (t.paused) r.stop(); }); r.process.on("close", (code, signal) => { if (!t.paused) t.end(code, signal); done(); }); });
+  return { t, dir, ms: performance.now() - from, begun, bytes };
+}
+
 /** Finds "q.c.r", "m[1][2]" or "p->next" in what a state shows. */
 export function find(s: State, path: string, frame = 0): Value | undefined {
-  const parts = path.replace(/^\w+::/, "").replaceAll("->", ".").replace(/\[(\w+)\]/g, ".$1").split("."), follow = (v: Value | undefined) => (v?.kind === "pointer" && v.to?.id ? s.objects.find((o) => o.id === v.to!.id)?.value : v);
-  let v = s.frames[frame]?.vars.find((x) => x.name === parts[0]) ?? s.globals.find((x) => x.name === parts[0]); for (const p of parts.slice(1)) { const o = follow(v); v = o?.items?.find((x) => x.name === p); } return v;
+  const parts = path.replace(/^\w+::/, "").replaceAll("->", ".").replace(/\[('?\w+'?)\]/g, ".$1").split("."), follow = (v: Value | undefined) => (v?.kind === "pointer" && v.to?.id ? s.objects.find((o) => o.id === v.to!.id)?.value : v);
+  let v = s.frames[frame]?.vars.find((x) => x.name === parts[0]) ?? s.globals.find((x) => x.name === parts[0]); for (const p of parts.slice(1)) { const o = follow(v); const x = o?.items?.find((x) => x.name === p); v = x?.kind === "table" && x.items?.length === 2 ? x.items[1] : x; } return v;
 }
 const same = (v: Value, printed: string) => v.text === printed || (/^(const )?float\b/.test(v.type) && Math.fround(Number(v.text)) === Math.fround(Number(printed))) || (/e[+-]?\d{3,}$/.test(printed) && v.text === printed.replace(/e\+?/, "e+")) || String(v.num) === printed || (/^[-+]?[.\d]/.test(printed) && Object.is(Number(v.text), Number(printed)));
 /** Programs print "@name=value" for their own variables; at that moment the recording has to show the same. Names that are not places, such as calls, are left out. */
-export function check(t: NativeTimeline) {
+export function check(t: Timeline) {
   let equal = 0, rest = ""; const different: string[] = [];
   for (const o of t.printedBefore(Infinity)) {
     const lines = (rest + o.text).split("\n"); rest = lines.pop()!;

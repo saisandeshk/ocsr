@@ -1,0 +1,74 @@
+// The time machine: what it records must be what happened, and the program must not notice.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { check, find, record, recordPy } from "./lib/record.ts";
+import { root, startDesk, type Desk } from "./lib/desk.ts";
+
+const text = (name: string) => readFileSync(join(root, "test/trace", name), "utf8");
+const said = (t: any, error = false) => t.printedBefore(Infinity).filter((o: any) => o.error === error).map((o: any) => o.text).join("");
+
+test("C: every kind of value reads as the program prints it", async () => {
+  const { t } = await record({ "types.c": text("types.c") }, { args: ["first"] }), c = check(t);
+  assert.deepEqual(c.different, []); assert.ok(c.equal > 80, `${c.equal} values`); assert.equal(t.ending?.code, 0);
+});
+test("C++: containers, smart pointers, references, lambdas and templates too", async () => {
+  const { t } = await record({ "types.cpp": text("types.cpp") }), c = check(t);
+  assert.deepEqual(c.different, []); assert.ok(c.equal > 40, `${c.equal} values`);
+});
+test("who wrote it: the line that stored a value, not the one before or after", async () => {
+  const source = text("who.c"), lines = source.split("\n"), { t } = await record({ "who.c": source }), last = t.state(t.length - 1), wrong: string[] = [];
+  lines.forEach((l, i) => { const m = /\/\/ last: (.+)$/.exec(l); if (!m) return; for (const name of m[1].split(",").map((s) => s.trim())) { const v = find(last, name, last.frames.length - 1), w = v && t.lastWrite(v.place, t.length - 1); if (w === null || w === undefined || t.line(w) !== i + 1) wrong.push(`${name}: line ${i + 1}, said ${w === null || w === undefined ? "nothing" : t.line(w)}`); } });
+  assert.deepEqual(wrong, []);
+});
+test("a crash ends the recording at the crash, with the state that caused it", async () => {
+  const { t } = await record({ "a.c": '#include <stdio.h>\nstruct node { int value; struct node *next; };\nint main(void) {\n  struct node n = { 7, NULL }, *p = &n;\n  while (1) {\n    p = p->next;\n    printf("%d\\n", p->value);\n  }\n}\n' });
+  const s = t.state(t.stops.at(-1)!), crash = t.events.find((e) => e.kind === "crash"); assert.equal(t.ending?.signal, "SIGSEGV"); assert.match(crash!.text, /NULL/); assert.equal(s.line, 7); assert.equal(find(s, "p")?.text, "NULL");
+});
+test("the heap: what is freed shows as freed, and a pointer to it dangles", async () => {
+  const { t } = await record({ "a.c": "#include <stdlib.h>\nint main(void) {\n  int *a = malloc(3 * sizeof *a);\n  a[0] = 4;\n  a[1] = 5;\n  int *end = a + 3;\n  free(a);\n  a = NULL;\n  return end == NULL;\n}\n" });
+  const at = (line: number) => t.state(t.stops.find((n) => t.line(n) === line)!), held = at(6), gone = at(8), later = at(9);
+  assert.equal(held.objects.find((o) => o.where === "heap")?.value.text, "[4, 5, ?]"); assert.equal(find(at(7), "end")?.to?.state, "end");
+  assert.equal(find(gone, "a")?.to?.state, "freed"); assert.ok(gone.objects.some((o) => o.freed)); assert.equal(find(later, "a")?.to?.state, "null"); assert.equal(t.leaks().length, 0);
+});
+test("a value's whole history, and the times a line ran", async () => {
+  const { t } = await record({ "a.c": "int main(void) {\n  int n = 5, f = 1;\n  while (n > 1) {\n    f *= n;\n    n--;\n  }\n  return f == 120 ? 0 : 1;\n}\n" }), s = t.state(t.length - 1);
+  assert.deepEqual(t.writes(find(s, "f")!.place).map((w) => w.num), [1, 5, 20, 60, 120]); assert.equal(t.visits("a.c", 4).length, 4); assert.equal(t.ending?.code, 0);
+});
+test("deep recursion shows both ends of the stack", async () => {
+  const { t } = await record({ "a.c": "static int down(int n) {\n  if (!n) return 0;\n  return down(n - 1) + 1;\n}\nint main(void) {\n  return down(900) != 900;\n}\n" }), n = t.stops.find((k) => t.line(k) === 2 && find(t.state(k), "n")?.num === 0)!;
+  const s = t.state(n); assert.equal(s.frames[0].vars[0].text, "0"); assert.equal(s.frames.at(-1)?.name, "main"); assert.equal(s.frames.length + s.gap!.count, 902);
+});
+
+test("Python: every kind of value reads as the program prints it, and nothing of the program's is called or kept", async () => {
+  const { t, dir } = await recordPy({ "kinds.py": text("kinds.py") }), c = check(t), plain = spawnSync("python3", ["kinds.py"], { cwd: dir, encoding: "utf8" });
+  assert.deepEqual(c.different, []); assert.ok(c.equal > 40, `${c.equal} values`); assert.equal(plain.stderr, ""); assert.equal(said(t), plain.stdout); assert.equal(said(t, true), "");
+});
+test("Python: an exception nobody catches ends it where it was raised, and reads as it always does", async () => {
+  const source = "def inner(d):\n    return d['nope']\n\ndef outer():\n    try:\n        inner({})\n    except IndexError:\n        pass\n\nouter()\n", { t, dir } = await recordPy({ "a.py": source }), plain = spawnSync("python3", [join(dir, "a.py")], { cwd: dir, encoding: "utf8" });
+  assert.equal(said(t, true), plain.stderr); assert.equal(t.ending?.code, 1); const crash = t.events.find((e) => e.kind === "crash")!, s = t.state(crash.step); assert.deepEqual(s.frames.map((f) => f.name), ["inner", "outer", "top level"]); assert.equal(s.line, 2); assert.equal(crash.text, "KeyError: 'nope'"); assert.ok(t.stops.includes(crash.step));
+});
+test("Python: two names for one list, generators, and who changed it", async () => {
+  const { t } = await recordPy({ "a.py": "def three():\n    yield 1\n    yield 2\n\na = [3, 1, 2]\nb = a\nb.sort()\nx = sum(three())\na[0] = 9\n" }), s = t.state(t.length - 1);
+  assert.equal(find(s, "a")?.to?.id, find(s, "b")?.to?.id); assert.ok(s.objects.find((o) => o.id === find(s, "a")?.to?.id)?.shared); assert.equal(find(s, "x")?.num, 3);
+  assert.equal(t.line(t.lastWrite(find(s, "a[0]")!.place, t.length - 1)!), 9); assert.equal(t.line(t.lastWrite(find(s, "a[1]")!.place, t.length - 1)!), 7); assert.ok(t.calls.filter((c) => c.name === "three").length >= 3, "each time it goes on is a call");
+});
+test("Python: input, arguments, exit codes, and files next to the program", async () => {
+  const { t } = await recordPy({ "main.py": "import sys\nfrom helper import twice\nname = input('Who? ')\nprint(twice(name), sys.argv[1:], file=sys.stderr)\nsys.exit(3)\n", "helper.py": "def twice(s):\n    out = s * 2\n    return out\n" }, { stdin: "Ada\n", args: ["-x", "y"] });
+  assert.equal(said(t), "Who? "); assert.equal(said(t, true), "AdaAda ['-x', 'y']\n"); assert.equal(t.ending?.code, 3); assert.deepEqual(t.files, ["main.py", "helper.py"]); assert.ok(t.visits("helper.py", 2).length === 1);
+});
+
+let d: Desk, ws = ""; before(async () => { d = await startDesk(); ws = (await d.api("POST", "/workspaces", { name: "Recording" })).data.id; }); after(() => d.stop());
+async function ask(path: string, request: object = {}) {
+  const s = new WebSocket(`${d.base.replace("http", "ws")}/ws/trace/${ws}`, { headers: { Authorization: "Bearer " + d.key } } as any), got: any[] = []; s.binaryType = "arraybuffer";
+  await new Promise((ok, no) => { s.onopen = ok; s.onerror = no; }); const done = new Promise<void>((ok) => { s.onmessage = (e) => { const m = typeof e.data === "string" ? JSON.parse(e.data) : { say: "bytes", n: e.data.byteLength }; got.push(m); if (m.say === "end" || m.say === "failed") ok(); }; });
+  s.send(JSON.stringify({ do: "record", request: { path, ...request } })); await done; s.close(); return got;
+}
+test("over the wire: a compiled program, a Python program, one that does not build, one it cannot record", async () => {
+  for (const [name, body] of [["a.c", "int main(void) {\n  int x = 1;\n  return x;\n}\n"], ["a.py", "x = 1\n"], ["bad.c", "int main(void) { return y; }\n"], ["a.sql", "select 1;"]]) await d.api("PUT", `/workspaces/${ws}/file/${name}`, { text: body });
+  const c = await ask("a.c"); assert.deepEqual([...new Set(c.map((m) => m.say))], ["building", "native", "bytes", "end"]); assert.equal(c[1].sources["a.c"].split("\n").length, 5);
+  const p = await ask("a.py"); assert.deepEqual([...new Set(p.map((m) => m.say))], ["building", "python", "lines", "end"]);
+  const b = await ask("bad.c"); assert.equal(b.at(-1).say, "failed"); assert.match(b.at(-1).log, /y.*undeclared/); const q = await ask("a.sql"); assert.match(q.at(-1).message, /records C/);
+});
