@@ -16,7 +16,7 @@ import type { Progress } from "../progress.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
-import { unit } from "./unit.ts";
+import { alone, unit } from "./unit.ts";
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
 class Warm {
@@ -33,6 +33,9 @@ class Warm {
   }
   end() { if (this.p) try { process.kill(-this.p.pid!, "SIGTERM"); } catch {} this.p = null; }
 }
+
+/** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
+export type Trial = { end: () => void } & ({ kind: "program"; args?: string; stdin: string; cwd?: string } | { kind: "pytest"; python: string; folder: string; id: string } | { kind: "built"; exe: string; cwd: string; env: Record<string, string> });
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces"), lib = app.use<Content>("content"), runs = app.use<Run>("run"), pythons = app.use<Pythons>("pythons"), warm = new Map<string, Warm>(), of = (python: string) => { let w = warm.get(python); if (!w) warm.set(python, (w = new Warm(python))); return w; }; app.onClose(() => { for (const w of warm.values()) w.end(); });
@@ -90,7 +93,16 @@ export default function (app: App) {
     else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal); else { const list = [...(w?.doc?.cases ?? []), ...own]; if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own."); r = await cases(workspace, dir, path, list, base, signal); }
     if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed"); return r;
   }
-  app.offer("practice", { check, what });
+  async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
+    const dir = spaces.dir(workspace), w = await what(dir, path), folder = dirname(inside(dir, path));
+    if (w?.unit) { if (!w.unit.endsWith(".c")) throw new Fail(400, "This test starts your program by itself. Record the program instead."); const t = await alone(w.unit, id, { dir, path, signal: new AbortController().signal }); if ("broken" in t) throw new Fail(400, t.broken!); return { kind: "built", ...t }; }
+    if (w?.kind === "tests") { const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...w.files!.flatMap((f) => importsOf(join(folder, f))), ...importsOf(join(folder, basename(path)))])].filter((m) => !existsSync(join(folder, m + ".py")))); if (missing.length) throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`); return { kind: "pytest", python: py, folder, id, end: () => {} }; }
+    const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined; if (!c) throw new Fail(404, "This case no longer exists.");
+    if (!Object.keys(c.files ?? {}).length) return { kind: "program", args: c.args, stdin: c.stdin ?? "", end: () => {} };
+    const at = mkdtempSync(join(tmpdir(), "ocsr-case-")); for (const [f, text] of Object.entries(c.files ?? {})) if (text !== null) { const p = inside(at, f); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
+    return { kind: "program", args: c.args, stdin: c.stdin ?? "", cwd: at, end: () => rmSync(at, { recursive: true, force: true }) };
+  }
+  app.offer("practice", { check, what, trial });
   app.route("GET", "/api/check/:workspace", async (c) => { const p = c.query("path"); if (!p) return null; const w = await what(spaces.dir(c.params.workspace), p).catch(() => null); if (w?.kind === "tests" && !w.unit) void pythons.pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"]).then((x) => !x.missing.length && of(x.python).warm()).catch(() => {}); return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution } : null; });
   app.route("POST", "/api/check/:workspace", async (c) => { const { path, cases: own } = await c.json(), stop = new AbortController(); c.req.on("close", () => !c.res.writableEnded && stop.abort()); c.res.on("close", () => !c.res.writableEnded && stop.abort()); return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], stop.signal); });
 }

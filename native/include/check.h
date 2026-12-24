@@ -12,7 +12,8 @@
        }
 
    There is no main to write. Every test runs in a process of its own: one that crashes, hangs or corrupts memory fails alone.
-   What a test prints is shown only when it fails. With CHECK_OUT set to a file, results are written there as JSON lines instead. */
+   What a test prints is shown only when it fails. With CHECK_OUT set to a file, results are written there as JSON lines instead.
+   With CHECK_ONLY set to the name of a test, that one runs right here, so that a debugger or a recorder can follow it. */
 #ifndef CHECK_H
 #define CHECK_H
 #ifndef _GNU_SOURCE
@@ -63,6 +64,7 @@ static double check_clock(void) { struct timespec t; clock_gettime(CLOCK_MONOTON
 int main(void)
 {
     const char *to = getenv("CHECK_OUT"); int failed = 0; FILE *all = to ? fopen(to, "w") : 0; signal(SIGPIPE, SIG_IGN); setvbuf(stdout, 0, _IONBF, 0);
+    const char *only = getenv("CHECK_ONLY"); if (only) { check_to = fopen("/dev/null", "w"); for (int i = 0; i < check_count; i++) if (!strcmp(check_all[i].name, only)) check_all[i].run(); return 0; }
     if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); }
     for (int i = 0; i < check_count; i++) {
         struct check_test *t = &check_all[i]; int said[2], told[2]; if (pipe(said) || pipe(told)) return 2; fflush(0); double began = check_clock(); pid_t p = fork();

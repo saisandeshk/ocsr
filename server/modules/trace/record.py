@@ -1,6 +1,7 @@
 # Runs a Python program and writes down what it does, one line at a time.
 #
 #   python -u record.py ROOT LIMIT program.py args…    1, 2: files for its output   3: the recording   4: "m" records more
+#   python -u record.py ROOT LIMIT --test program.py FOLDER TEST    one test of pytest's, of which only the program is followed
 #
 # Only code inside ROOT is followed. Before each line the variables and everything they lead to are compared with how
 # they were, and the differences are written as one line of JSON. shared/trace/objects.ts reads them:
@@ -20,7 +21,9 @@
 # program's alive, so that __del__ and weak references work as they do without it.
 import sys
 
-ROOT, LIMIT, PROGRAM = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+ROOT, LIMIT = sys.argv[1], int(sys.argv[2])
+TEST = sys.argv[5:7] if sys.argv[3] == "--test" else None
+PROGRAM = sys.argv[4 if TEST else 3]
 
 import builtins
 import dis
@@ -384,11 +387,12 @@ def belongs(path):
     k = known.get(path)
     if k is None:
         full = os.path.realpath(path) if path and path[0] != "<" else ""
-        k = known[path] = full.startswith(ROOT) and "/site-packages/" not in full and "/.venv/" not in full and full != HERE
+        k = known[path] = full.startswith(ROOT) and "/site-packages/" not in full and "/.venv/" not in full and full != HERE and not (TEST and os.path.basename(full) in SCAFFOLD)
     return k
 
 
 HERE = os.path.realpath(__file__)
+SCAFFOLD = {"tests.py", "_load.py", "conftest.py", "cases_runtime.py", "sql_runtime.py"}  # what comes with a problem is not the reader's code
 SKIPPED = {"<listcomp>", "<setcomp>", "<dictcomp>", "<genexpr>", "__annotate__"}  # part of the line they stand on
 follow = {}  # code → whether to follow it
 codes = {}  # code → its bytes, to see how a frame is left
@@ -416,6 +420,8 @@ def left(frame):
     return 0 if name.startswith("RETURN") or name.startswith("INSTRUMENTED_RETURN") else 1 if "YIELD" in name or name in ("SEND", "RESUME") else 2
 
 
+escaped = None  # the exception that left the program's code last, in words
+raised = ""
 raising = 0  # the exception on its way, by its id: holding on to it would keep every frame it went through
 
 
@@ -433,7 +439,7 @@ def on_call(frame, event, arg):
 
 
 def on_line(frame, event, arg):
-    global raising
+    global raising, raised, escaped
     if not stack or stack[-1].frame is not frame:
         return on_line
     call = stack[-1]
@@ -445,9 +451,11 @@ def on_line(frame, event, arg):
     elif event == "return":
         how, whole = left(frame), frame.f_code.co_name == "<module>"
         if how != 2:
-            step(call, frame.f_lineno, 1, not whole)  # what its last line did, if it did anything
+            step(call, frame.f_lineno, 1, not whole or TEST is not None)  # what its last line did, if it did anything
         put(["r", None if how == 2 else brief(arg), how])
         stack.pop()
+        if not stack:
+            escaped = raised if how == 2 else None
         if stack and how != 2:
             above = stack[-1]
             above.values = None
@@ -457,7 +465,9 @@ def on_line(frame, event, arg):
         if id(x) != raising and kind not in (StopIteration, GeneratorExit, StopAsyncIteration):
             raising = id(x)
             output()
-            put(["x", kind.__name__, message(x)])
+            raised = message(x)
+            put(["x", kind.__name__, raised])
+            raised = f"{kind.__name__}: {raised}" if raised else kind.__name__
     return on_line
 
 
@@ -531,11 +541,32 @@ def finish(code, why):
     data.flush()
 
 
+def one_test():
+    """Runs a single test. pytest itself is loaded first, and nothing of it is followed."""
+    import pytest
+
+    folder, test = TEST
+    os.chdir(folder)
+    sys.path[0] = folder
+    sys.dont_write_bytecode = True
+    with open(PROGRAM, "rb") as f:
+        try:
+            declarations(compile(f.read(), PROGRAM, "exec", 0x400, dont_inherit=True))
+        except SyntaxError:
+            pass
+    sys.settrace(on_call)
+    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
+    finish(int(code), escaped)
+    os._exit(0)
+
+
 def main():
     global Enum, PROGRAM
     import enum
 
     Enum = enum.Enum
+    if TEST:
+        return one_test()
     sys.argv = [PROGRAM, *sys.argv[4:]]
     sys.path[0] = os.path.dirname(PROGRAM)
     if hasattr(os, "register_at_fork"):

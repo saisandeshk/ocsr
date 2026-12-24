@@ -1,8 +1,10 @@
 // What a window and the server say to each other while a program is recorded, over /ws/trace/:workspace.
+import type { OwnCase } from "../practice.ts";
 import type { RunRequest } from "../types.ts";
 import type { Program } from "./program.ts";
 
-export type Ask = { do: "record"; request: RunRequest } | { do: "more" } | { do: "stop" };
+/** `test`: not the program by itself but one of its tests, by the id its result had. */
+export type Ask = { do: "record"; request: RunRequest; test?: { id: string; cases?: OwnCase[] } } | { do: "more" } | { do: "stop" };
 
 /** Text messages. Binary ones are the recording of a compiled program, whole records at a time (shared/trace/native.ts). */
 export type Tell =

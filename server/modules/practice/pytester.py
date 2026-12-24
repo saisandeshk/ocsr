@@ -108,6 +108,7 @@ class Watch:
         if not isinstance(e, AssertionError):
             t["error"] = type(e).__name__; t["message"] = str(e)[:1200]
             if type(e).__name__ == "Failed": del t["error"]
+        elif (m := re.match(r"Wrong answer\.\s*\nInput: .*?\nExpected: (.*?)\nGot: (.*)\Z", str(e), re.S)): t["op"], t["want"], t["got"] = "==", m[1][:MOST], m[2][:MOST]
         elif str(e) and not ("got" in t and str(e).startswith(("assert", "\n", "Arrays are not", "Not equal"))):
             m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:1600].strip()
         return t

@@ -20,11 +20,16 @@ export const speeds = [0.5, 1, 2, 4, 8, 20];
 /** Moments a second at speed 1: slow enough to look at each. */
 const PACE = 2.2;
 
+/** A test that is watched: which one, and what it says about the result. */
+export type Watched = { id: string; name: string; call?: string; got?: string; want?: string; error?: string };
+
 class Machine {
   phase = $state<Phase>("idle");
   /** The program that was recorded, and why it could not be: a sentence, and what the compiler said. */
   path = $state<string | null>(null);
   message = $state(""); log = $state("");
+  /** Not the program by itself, but one of its tests. */
+  test = $state.raw<Watched | null>(null);
   timeline = $state.raw<Timeline | null>(null);
   /** Grows with what arrives: a timeline is not replaced as it gets longer. */
   version = $state(0);
@@ -56,19 +61,20 @@ class Machine {
 
   can(path: string | null | undefined): path is string { return !!path && traced.has(langOf(path)); }
 
-  async record(path = this.can(ide.active) && !ide.tab?.virtual ? ide.active : this.path) {
+  /** `test`: watch one of its tests. Left out, a program that is recorded again is recorded the way it was. */
+  async record(path = this.can(ide.active) && !ide.tab?.virtual ? ide.active : this.path, test: Watched | null = path === this.path ? this.test : null) {
     if (!desk.ws) return;
     if (!this.can(path)) return void toast(path ? "The time machine records C, C++, Rust, Zig and Python." : "Open a program to record it.");
-    const same = path === this.path && !!this.timeline;
+    const same = path === this.path && test?.id === this.test?.id && !!this.timeline;
     this.again = same ? this.at : -1;
-    this.path = path; this.phase = "building"; this.message = ""; this.log = ""; this.playing = false;
+    this.path = path; this.test = test; this.phase = "building"; this.message = ""; this.log = ""; this.playing = false;
     if (ide.panel !== "trace") ide.show("trace");
     await ide.saveAll();
     const k = runner.kept(path), { lesson: _, warnings: __, ...options } = k.options ?? {};
     const request = { path, args: k.args, stdin: k.box ? (k.stdin ?? "") : runner.typed.get(path), options: $state.snapshot(options) };
     this.close();
     const ws = (this.ws = socket(`/ws/trace/${desk.ws.id}`)); ws.binaryType = "arraybuffer";
-    ws.onopen = () => ws.send(JSON.stringify({ do: "record", request } satisfies Ask));
+    ws.onopen = () => ws.send(JSON.stringify({ do: "record", request, test: test ? { id: test.id, cases: $state.snapshot(desk.ws?.ide.cases?.[path] ?? []) } : undefined } satisfies Ask));
     ws.onmessage = (e) => { if (this.ws === ws) try { this.hear(e.data); } catch (x) { this.broken(x); } };
     ws.onclose = () => { if (this.ws !== ws) return; this.ws = null; if (this.phase === "building") this.broken(new Error("The desk is not answering.")); else if (this.phase === "recording") this.phase = "ready"; };
   }
@@ -182,7 +188,7 @@ class Machine {
     if (this.now && this.now !== s && this.now.path !== s.path) void this.follow(); else this.draw();
   }
 
-  leave() { this.pause(); this.close(); this.timeline = null; this.arrived = null; this.phase = "idle"; this.path = null; this.version++; this.at = 0; this.focus = null; this.stale = false; this.draw(); }
+  leave() { this.pause(); this.close(); this.timeline = null; this.arrived = null; this.phase = "idle"; this.path = null; this.test = null; this.version++; this.at = 0; this.focus = null; this.stale = false; this.draw(); }
 
   listen() {
     ide.onGutter((line, path) => this.holds(path) && this.visit(path, line, held ? -1 : 1));

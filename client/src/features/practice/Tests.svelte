@@ -1,9 +1,11 @@
 <script lang="ts">
   // How it went, test by test. The first one that fails is open: what was called, what came back, what was expected.
-  import { ArrowRight, Check, ChevronRight, GitCompare, Minus, Plus, Repeat2, Trash2, X } from "@lucide/svelte";
+  import { ArrowRight, Check, ChevronRight, GitCompare, History, Minus, Plus, Repeat2, Trash2, X } from "@lucide/svelte";
   import { differ, type OwnCase, type Result } from "../../../../shared/practice";
+  import { langOf } from "../../../../shared/syntax";
+  import { traced } from "../../../../shared/trace/protocol";
   import type { Doc } from "../../../../shared/types";
-  import { can, run } from "../../core/commands.svelte";
+  import { can, commands, run } from "../../core/commands.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
@@ -18,6 +20,8 @@
   $effect(() => { if (!checker.busy) return; const t = setInterval(() => (now = performance.now()), 100); now = performance.now(); return () => clearInterval(t); });
   const long = $derived(checker.busy && now - checker.began > 1500), sorted = $derived(r ? [...r.results].sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false)) : []);
   const says = $derived(checker.busy && (!r || long) ? "Checking" : checker.failed ? checker.failed : !r ? "" : r.missing?.length ? r.broken : r.broken && !r.results.length ? "Cannot be tested yet" : done ? `All ${r.total} ${r.total === 1 ? "passes" : "pass"}` : `${r.passed} of ${r.total} pass`);
+  /** Whether the time machine can follow this test: it needs a program it can record, and a test that has a run of its own. */
+  const watchable = (t: Result) => !!commands["trace.record"] && t.id !== "end" && traced.has(langOf(checker.path ?? ""));
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 {#snippet two(t: Result)}{const d = $derived(differ(t.got ?? "", t.want ?? ""))}{const big = $derived((t.got ?? "").includes("\n") || (t.want ?? "").includes("\n") || (t.got ?? "").length > 70)}
@@ -39,6 +43,7 @@
           {#if t.got !== undefined || t.want !== undefined}{@render two(t)}{/if}
           {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
           {#if t.out}<span class="label">It printed</span><pre class="in">{t.out}</pre>{/if}
+          {#if watchable(t)}<p><Button size="s" icon={History} onclick={() => run("trace.record", checker.path, { id: t.id, name: t.name, got: t.got, want: t.want, error: t.ok === false ? t.error ?? t.message : undefined })}>Watch it run</Button></p>{/if}
           {#if t.own || t.at}<p class="links">{#if t.own}<button onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>{t.own.path.split("/").pop()}:{t.own.line}</button>{/if}{#if t.at}<button onclick={() => void ide.open(t.at!.path, { line: t.at!.line })}>The test, {t.at.path.split("/").pop()}:{t.at.line}</button>{/if}</p>{/if}
         </div>{/if}</div>{/each}
     {#if checker.path && (own.length || !checker.what)}<section><h3>Your own cases</h3>{#each own as c, i}<div class="case"><button class="head" onclick={() => (editing = editing === i ? -1 : i)}><span class="cut">{c.name || `Case ${i + 1}`}</span><small class="cut">{[c.args && `with ${c.args}`, c.stdout !== undefined && `prints ${JSON.stringify(c.stdout.slice(0, 40))}`].filter(Boolean).join(", ")}</small></button><Button look="quiet" size="s" icon={Trash2} label="Remove" onclick={() => checker.keep(own.filter((_, k) => k !== i))} />
