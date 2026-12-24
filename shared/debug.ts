@@ -57,7 +57,8 @@ export type Shot = {
   globals: Value[] | number;
   registers?: Value[]; code?: Code;
 };
-export type Memory = { base: string; size: number; start: string; bytes: string };
+/** `parts` names the bytes: field or element, where it begins inside the value, how many bytes. Between them lies padding. */
+export type Memory = { base: string; size: number; start: string; bytes: string; parts?: [string, number, number][] };
 
 export type Phase = "idle" | "building" | "starting" | "running" | "stopped" | "ended";
 export type DebugState = {
@@ -74,7 +75,7 @@ export type Go = "continue" | "over" | "into" | "out";
 
 /** Window to server. `n` asks for an answer: { re: n, … } or { re: n, error }. */
 export type Ask =
-  | { do: "launch"; request: RunRequest; points: Point[]; /** Stop at the first line even when there are breakpoints. */ first?: boolean; size?: [number, number] }
+  | { do: "launch"; request: RunRequest; points: Point[]; /** Stop at the first line, whatever else there is to stop at; or never there. Left out: there when nothing else would stop it. */ first?: boolean; size?: [number, number] }
   | { do: "restart" } | { do: "stop" } | { do: "pause" }
   | { do: "go"; how: Go; thread?: number; instruction?: boolean }
   | { do: "to"; path: string; line: number } | { do: "jump"; path: string; line: number }

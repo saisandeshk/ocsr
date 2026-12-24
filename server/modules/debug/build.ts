@@ -36,6 +36,15 @@ const stamp = (files: string[], ...more: string[]) => { const h = createHash("sh
 /** One folder per program and content, so an unchanged program is not built again. The last few are kept. */
 function place(workspace: string, name: string, key: string) { const base = join(cache, "debug", workspace); mkdirSync(join(base, `${name}-${key}`), { recursive: true }); for (const old of readdirSync(base).map((d) => ({ d, at: statSync(join(base, d)).mtimeMs })).sort((a, b) => b.at - a.at).slice(12)) rmSync(join(base, old.d), { recursive: true, force: true }); return join(base, `${name}-${key}`, name); }
 
+const KIN: [RegExp, RegExp][] = [[/^python$/, /\.py$/], [/^(javascript|typescript)$/, /\.[cm]?[jt]s$/], [/^rust$/, /\.rs$/], [/^zig$/, /\.zig$/]];
+/** The reader's files that a program can get to: its own, and those they name, one through another. */
+export function reached(b: Built, dir: string) {
+  const own = b.lang === "c" || b.lang === "cpp" || b.lang === "asm" ? b.files : [b.kind === "native" ? b.files[0] : b.program], kin = KIN.find(([lang]) => lang.test(b.lang))?.[1], out = new Set(own); if (!kin) return out;
+  const byName = new Map<string, string[]>(); for (const f of walk(dir, kin)) { const n = basename(f).replace(/\.\w+$/, ""), key = /^(__init__|index|mod)$/.test(n) ? basename(dirname(f)) : n; byName.set(key, [...(byName.get(key) ?? []), f]); }
+  for (const f of out) for (const w of new Set(text(f).match(/[\w-]+/g) ?? [])) for (const g of byName.get(w) ?? []) out.add(g); // a Set may grow while it is walked
+  return out;
+}
+
 export async function build(workspace: string, dir: string, r: RunRequest, tools: { python(): Promise<string>; zig(): Promise<string> }): Promise<Built> {
   const file = join(dir, r.path), lang = langOf(r.path), o = (r.options ?? {}) as Record<string, any>, name = basename(r.path).replace(/\.\w+$/, "").replace(/[^\w.-]/g, "_") || "program", args = r.args ?? "", flags = String(o.flags ?? "").split(/\s+/).filter(Boolean);
   if (!existsSync(file)) throw new Fail(404, `${r.path} no longer exists.`);
@@ -67,14 +76,14 @@ export async function build(workspace: string, dir: string, r: RunRequest, tools
     if (cargo) {
       const target = join(cache, "debug", workspace, "cargo"), b = await tool(need("cargo", "cargo is not installed on this machine. Get it from https://rustup.rs"), [test ? "test" : "build", ...(test ? ["--no-run"] : []), "--message-format=json-diagnostic-rendered-ansi", "--target-dir", target], cargo, { RUSTFLAGS: flag });
       const said = b.out.split("\n").flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } }); if (b.code) throw new NotBuilt("Did not build", said.map((m) => m.message?.rendered).filter(Boolean).join("") || b.err);
-      const bins = said.filter((m) => m.executable), hit = bins.find((m) => m.target?.src_path === file) ?? bins[0]; if (!hit) throw new Fail(400, "This package builds a library, so there is nothing to start. Debug one of its tests or examples."); return made(hit.executable, walk(cargo, /\.rs$/), { pretty, args: test && typeof o.test === "string" ? `${o.test} ${args}` : args, cwd: cargo });
+      const bins = said.filter((m) => m.executable), hit = bins.find((m) => m.target?.src_path === file) ?? bins[0]; if (!hit) throw new Fail(400, "This package builds a library, so there is nothing to start. Debug one of its tests or examples."); return made(hit.executable, [hit.target?.src_path ?? file, ...walk(cargo, /\.rs$/).filter((f) => f !== hit.target?.src_path)], { pretty, args: test && typeof o.test === "string" ? `${o.test} ${args}` : args, cwd: cargo });
     }
-    const out = place(workspace, name, stamp([file, ...walk(dirname(file), /\.rs$/).filter((f) => f !== file)], String(test), ...flags)); if (existsSync(out)) return made(out, [file], { pretty });
-    const b = await tool(rustc, ["--edition", String(o.std || "2024"), "-g", "-C", "opt-level=0", ...flag.split(" "), "--color", "always", ...(test ? ["--test"] : []), file, "-o", out, ...flags], dir); if (b.code) throw failed(b); return made(out, walk(dirname(file), /\.rs$/), { pretty });
+    const out = place(workspace, name, stamp([file, ...walk(dirname(file), /\.rs$/).filter((f) => f !== file)], String(test), ...flags)); if (existsSync(out)) return made(out, [file, ...walk(dirname(file), /\.rs$/).filter((f) => f !== file)], { pretty });
+    const b = await tool(rustc, ["--edition", String(o.std || "2024"), "-g", "-C", "opt-level=0", ...flag.split(" "), "--color", "always", ...(test ? ["--test"] : []), file, "-o", out, ...flags], dir); if (b.code) throw failed(b); return made(out, [file, ...walk(dirname(file), /\.rs$/).filter((f) => f !== file)], { pretty });
   }
   if (lang === "zig") {
-    const zig = await tools.zig(), own = text(file), test = !!o.test || (/^\s*test\b/m.test(own) && !/\bfn\s+main\s*\(/.test(own)), out = place(workspace, name, stamp(walk(dir, /\.zig$/), r.path, String(test), ...flags)); if (existsSync(out)) return made(out, walk(dir, /\.zig$/));
-    const b = await tool(zig, [test ? "test" : "build-exe", ...(test ? ["--test-no-exec"] : []), file, "-ODebug", "-fno-omit-frame-pointer", "-femit-bin=" + out, "--cache-dir", join(cache, "debug", workspace, "zig"), ...flags], dir); if (b.code) throw failed(b); return made(out, walk(dir, /\.zig$/));
+    const zig = await tools.zig(), own = text(file), test = !!o.test || (/^\s*test\b/m.test(own) && !/\bfn\s+main\s*\(/.test(own)), out = place(workspace, name, stamp(walk(dir, /\.zig$/), r.path, String(test), ...flags)); if (existsSync(out)) return made(out, [file, ...walk(dir, /\.zig$/).filter((f) => f !== file)]);
+    const b = await tool(zig, [test ? "test" : "build-exe", ...(test ? ["--test-no-exec"] : []), file, "-ODebug", "-fno-omit-frame-pointer", "-femit-bin=" + out, "--cache-dir", join(cache, "debug", workspace, "zig"), ...flags], dir); if (b.code) throw failed(b); return made(out, [file, ...walk(dir, /\.zig$/).filter((f) => f !== file)]);
   }
   if (lang === "python") { const test = !!o.test || (/(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(r.path) && !/__name__\s*==/.test(text(file))); return made(file, [file], { kind: "python", ...(test ? { module: "pytest", args: `-q -p no:cacheprovider ${JSON.stringify(relative(dir, file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}` } : {}) }); }
   if (lang === "javascript" || lang === "typescript") { if (/\.[jt]sx$/.test(file)) throw new Fail(400, "Files with JSX run in a browser. Debug them there."); return made(file, [file], { kind: "node" }); }

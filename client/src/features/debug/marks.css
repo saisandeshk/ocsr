@@ -1,0 +1,9 @@
+/* Breakpoints, and where the program stands. */
+.monaco-editor .point { cursor: pointer; } .monaco-editor .point::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--bad); } .monaco-editor .point.off::before { background: none; box-shadow: inset 0 0 0 2px var(--ink-4); } .monaco-editor .point.lost::before { background: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--bad) 60%, transparent); }
+.monaco-editor .point.asks::before { border-radius: 2px; rotate: 45deg; scale: .92; } .monaco-editor .point.says::before { border-radius: 2px; background: var(--info); }
+.monaco-editor .margin-view-overlays .cgmr { cursor: pointer; }
+.monaco-editor .here::after, .monaco-editor .caller::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 10px; margin: -5px 0 0 -3px; background: var(--path); clip-path: polygon(0 0, 100% 50%, 0 100%); } .monaco-editor .caller::after { background: var(--ink-4); }
+.monaco-editor .stopped { background: color-mix(in srgb, var(--path) 17%, transparent); } .monaco-editor .stopped.bad { background: color-mix(in srgb, var(--bad) 17%, transparent); } .monaco-editor .stopped.above { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.monaco-editor .debug-value { margin-left: 28px; color: var(--ink-4); font-style: normal; font-size: .92em; }
+/* Monaco draws a long text in pieces, and each has the class. */
+.monaco-editor .debug-value + .debug-value { margin-left: 0; }

@@ -14,7 +14,7 @@ import { prefs } from "../../core/prefs.svelte";
 import { fail } from "../../core/toast.svelte";
 
 export type Place = { path: string; line?: number; column?: number };
-type Options = { onInput: (text: string) => void; onSize: (cols: number, rows: number) => void; onDrawn: (bytes: number) => void; /** The file of the workspace that a printed path means, or nothing. */ find: (path: string) => string | null; open: (at: Place) => void; onSearch?: () => void; label: string };
+type Options = { onInput: (text: string) => void; onSize: (cols: number, rows: number) => void; onDrawn: (bytes: number) => void; /** The file of the workspace that a printed path means, or nothing. */ find: (path: string) => string | null; open: (at: Place) => void; onSearch?: () => void; /** Keys that are never the program's, even while they have nothing to do. */ keep?: (chord: string) => boolean; label: string };
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 /** Our colors as a terminal's sixteen. Programs choose by name, so each name gets the nearest thing we have. */
@@ -73,7 +73,7 @@ export class Screen {
     // Ctrl+C copies when something is selected and interrupts when nothing is, as terminals on Windows do.
     if (c === "Mod+Shift+C" || (c === "Mod+C" && t.hasSelection())) { if (t.hasSelection()) { void navigator.clipboard.writeText(t.getSelection()).catch(fail); t.clearSelection(); } return take(); }
     if (c === "Mod+V" || c === "Mod+Shift+V" || c === "Shift+Insert") return false; // The browser pastes, and xterm hears it.
-    if (c === "Mod+Shift+F") { this.o.onSearch?.(); return take(); } if (c === "Mod+Shift+ArrowUp" || c === "Mod+Shift+ArrowDown") { t.scrollLines(c.endsWith("Up") ? -1 : 1); return take(); }
+    if (this.o.keep?.(c)) return take(); if (c === "Mod+Shift+F") { this.o.onSearch?.(); return take(); } if (c === "Mod+Shift+ArrowUp" || c === "Mod+Shift+ArrowDown") { t.scrollLines(c.endsWith("Up") ? -1 : 1); return take(); }
     return true;
   }
   search(text: string, back = false, typing = false) { const o = { incremental: typing, decorations: { matchBackground: css("--press"), matchBorder: css("--line-3"), matchOverviewRuler: css("--path"), activeMatchBackground: css("--path"), activeMatchColorOverviewRuler: css("--path") } }; if (!text) { this.finder.clearDecorations(); return false; } return back ? this.finder.findPrevious(text, o) : this.finder.findNext(text, o); }

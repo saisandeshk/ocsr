@@ -12,6 +12,7 @@ import "./pdf";
 import "./languages";
 import "./run";
 import "./practice";
+import "./debug";
 import "./terminal";
 import "./find";
 import "./history";

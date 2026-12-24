@@ -1,8 +1,9 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { BookOpen, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { BookOpen, Bug, ScanSearch, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
+  import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
@@ -39,7 +40,7 @@
   {#if s}
     <div class="row"><i class={["lamp", tone]}></i><b class="cut" role="status">{says}</b><span class="num facts cut">{facts.join("  ·  ")}</span>
       {#if runner.away}<span class="away">Connecting again. The program goes on.</span>{/if}
-      <span class="end">{#if check}<Button size="s" icon={ScanSearch} label="Runs it again with AddressSanitizer, which stops at the first wrong access" keys=" " onclick={() => { runner.option({ sanitize: "address" }); void runner.run(); }}>Check memory</Button>{/if}
+      <span class="end">{#if crash && can("debug.start")}<Button size="s" icon={Bug} label="Runs it again and stops where it fails" keys=" " onclick={() => run("debug.start", { path: s!.path, first: false })}>Debug</Button>{/if}{#if check}<Button size="s" icon={ScanSearch} label="Runs it again with AddressSanitizer, which stops at the first wrong access" keys=" " onclick={() => { runner.option({ sanitize: "address" }); void runner.run(); }}>Check memory</Button>{/if}
         {#if s.lang !== "sql"}<Button look="quiet" size="s" icon={TextCursorInput} label={kept.box ? "Type the input instead" : "Give the input in a box"} pressed={!!kept.box} onclick={() => runner.keep({ box: !kept.box })} />{/if}</span></div>
     {#if crash && (crash.why || mine.length)}
       <div class="crash">{#if crash.why}<p>{@render words(crash.why)}</p>{/if}

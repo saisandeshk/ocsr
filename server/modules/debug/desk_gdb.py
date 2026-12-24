@@ -1213,6 +1213,25 @@ def console(*, text: str, thread=None, frame=None, views=None, id: str, **rest):
         refuse(sentence(problem if problem is not None and re.match(r"No symbol", str(problem)) and "ndefined" in str(e) else e))
 
 
+def parts(t, base=0, name="", deep=0, out=None):
+    """Which bytes are which: [name, offset, size] of every field and element. What no part covers is padding."""
+    out = [] if out is None else out
+    t = t.strip_typedefs()
+    if len(out) >= 256 or not t.sizeof:
+        return out
+    if t.code == gdb.TYPE_CODE_STRUCT and deep < 4:
+        for f in t.fields():
+            if hasattr(f, "bitpos") and not f.bitsize:  # not the static ones, and not single bits
+                parts(f.type, base + f.bitpos // 8, name if f.is_base_class or not f.name else (name + "." if name else "") + f.name, deep + 1, out)
+    elif t.code == gdb.TYPE_CODE_ARRAY and t.target().strip_typedefs().sizeof > 1 and deep < 4:
+        low, high = t.range()
+        for i in range(low, min(high, low + 255) + 1):
+            parts(t.target(), base + (i - low) * t.target().sizeof, "%s[%d]" % (name, i), deep + 1, out)
+    else:
+        out.append([name, base, t.sizeof])
+    return out
+
+
 @request("desk.memory")
 def memory(*, at: str, offset: int = 0, count: int, thread=None, frame=None, **rest):
     """Bytes around an address. What cannot be read comes back as gaps, not as an error."""
@@ -1221,9 +1240,11 @@ def memory(*, at: str, offset: int = 0, count: int, thread=None, frame=None, **r
         v = quietly(at)
         t = v.type.strip_typedefs()
         if t.code == gdb.TYPE_CODE_PTR or v.address is None:
-            base, size = int(v), t.target().sizeof if t.code == gdb.TYPE_CODE_PTR else 1
+            kind = t.target() if t.code == gdb.TYPE_CODE_PTR else None
+            base, size = int(v), kind.sizeof if kind else 1
         else:
-            base, size = int(v.address), t.sizeof
+            kind, base, size = t, int(v.address), t.sizeof
+        known = parts(kind) if kind else []
     except FAILS as e:
         refuse(sentence(e))
     start, inferior, out = max(0, base + offset), gdb.selected_inferior(), []
@@ -1235,7 +1256,7 @@ def memory(*, at: str, offset: int = 0, count: int, thread=None, frame=None, **r
         except FAILS:
             out.append("--" * (stop - at))
         at = stop
-    return {"base": hex(base), "size": size, "start": hex(start), "bytes": "".join(out)}
+    return {"base": hex(base), "size": size, "start": hex(start), "bytes": "".join(out), "parts": known if len(known) > 1 or known and known[0][0] else []}
 
 
 @request("desk.pid", expect_stopped=False)
