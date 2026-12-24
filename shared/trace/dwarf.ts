@@ -183,7 +183,7 @@ class Types {
     const e = this.e, name = String(e.get(d, "name") ?? ""), size = Number(d.size ?? 0);
     switch (d.tag) {
       case T.base: { const enc = d.encoding, bits = { name, size }; if (enc === 2) return { k: "bool", ...bits }; if (enc === 3) return { k: "complex", ...bits }; if (enc === 4) return { k: "float", ...bits }; if (enc === 0x10 || (enc === 6 || enc === 8) && /^(char|char8_t)$/.test(name)) return { k: "char", signed: enc === 6, ...bits }; return { k: "int", signed: enc === 5 || enc === 6, ...bits }; }
-      case T.typedef: { const to = this.of(d.type); return { k: "alias", name: tidy(name), size: 0, to }; }
+      case T.typedef: { const to = this.of(d.type), inner = d.parent && (d.parent.tag === T.struct || d.parent.tag === T.class) && /^(std|__gnu_cxx)::/.test(this.qualified(d)); return { k: "alias", name: inner ? this.name(to) : tidy(name), size: 0, to }; } // element_type, value_type and the like mean nothing to a reader
       case T.const: case T.volatile: case T.restrict: case T.atomic: { const to = this.of(d.type), word = d.tag === T.const ? "const " : d.tag === T.volatile ? "volatile " : d.tag === T.atomic ? "_Atomic " : "", n = this.name(to), pointer = this.list[to]?.k === "pointer"; return { k: "alias", name: pointer && word ? n + (n.endsWith("*") ? "" : " ") + word.trim() : word + n, size: 0, to }; }
       case T.pointer: case T.reference: case T.rvalue: { const target = d.type === undefined ? undefined : e.find(d.type), sign = d.tag === T.pointer ? "*" : d.tag === T.reference ? "&" : "&&"; if (name && name !== "") return { k: "pointer", name: tidy(name), size: 8, to: this.of(d.type) }; if (target?.tag === T.subroutine) return { k: "pointer", name: this.signature(target, `(${sign})`), size: 8, to: this.of(d.type) }; const to = this.of(d.type), n = this.name(to), array = /^(.*?)(\[.*)$/.exec(n); return { k: "pointer", name: array && this.list[to]?.k === "array" ? `${array[1]}(${sign})${array[2]}` : n + (/[*&]$/.test(n) ? "" : " ") + sign, size: Number(d.size ?? 8), to, reference: d.tag !== T.pointer || undefined }; }
       case T.memberPointer: return { k: "opaque", name: "member pointer", size: 8 };
@@ -206,9 +206,12 @@ class Types {
     }
     // rustc numbers the fields of a tuple __0, __1.
     if (t.members.length && t.members.every((m) => /^__\d+$/.test(m.name))) t.members.forEach((m) => (m.name = m.name.slice(2)));
-    const std = this.qualified(d); if (/^(std|__gnu_cxx|alloc|core)::/.test(std) || name === "&str" || name.startsWith("&[") || name.startsWith("&mut [")) t.view = this.view(d, t, std);
+    const std = this.qualified(d); if (/^(std|__gnu_cxx|alloc|core)::/.test(std) || name === "&str" || name.startsWith("&[") || name.startsWith("&mut [")) this.waiting.push({ d, t, full: std });
     return t;
   }
+  private waiting: { d: Die; t: Type & { k: "struct" }; full: string }[] = [];
+  /** How to read the library's types can only be said once everything they are made of is known: they go round in circles. */
+  finish() { for (let x; (x = this.waiting.pop()); ) x.t.view = this.view(x.d, x.t, x.full); return this.list; }
   /** In C a structure's name comes with its keyword. */
   private inC(d: Die) { return [1, 2, 0x0c, 0x1d, 0x2c, 0x3e].includes(Number(d.unit.root?.language)); }
   private complete(d: Die) { const name = this.e.get(d, "name"); if (!name) return; const siblings = d.parent?.kids ?? []; return siblings.find((k) => k.tag === d.tag && !k.declaration && this.e.get(k, "name") === name) ?? [...this.e.units].flatMap((u) => (u.root && !u.root.partial ? u.root.kids : [])).find((k) => k.tag === d.tag && !k.declaration && this.e.get(k, "name") === name); }
@@ -319,6 +322,7 @@ export function describe(file: Uint8Array, own: (path: string) => string | null,
     walk(die);
     const back = f.returns < 0 ? 0 : 1 | (flat(types, f.returns).some((x) => x.float) ? 2 : 0) | (flat(types, f.returns).some((x) => x.wide) ? 4 : 0), fp = list.find((x) => x.reg === 6)?.off ?? 0; plan.push(`fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${settled.reg === 7 ? settled.off : 0} ${back}`);
   }
+  types.finish();
   // Statics inside functions belong to them, not to the globals.
   const inner = new Set(mine.flatMap((f) => f.vars.filter((v) => v.fixed).map((v) => v.loc.in + v.loc.at)));
   points.at.forEach((at, i) => { const rule = ruleAt(mine[points.fn[i]], at); plan.push(`at ${at.toString(16)} ${rule.reg} ${rule.off}`); });

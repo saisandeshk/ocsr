@@ -165,3 +165,18 @@ static uint64_t remote_map(int tid, uint64_t hint, uint64_t size) {
     ptrace(PTRACE_GETREGS, tid, 0, &r); ptrace(PTRACE_POKETEXT, tid, PC(&saved), word); ptrace(PTRACE_SETREGS, tid, 0, &saved);
     return (int64_t)r.rax < 0 ? 0 : r.rax;
 }
+
+// How many bytes a function takes from the stack as it opens: what it pushes and what it subtracts.
+static uint64_t frame_size(const uint8_t *code, uint64_t n) {
+    uint64_t size = 0, probed = 0;
+    for (uint64_t at = 0, k = 0; at < n && k < 32; k++) {
+        const uint8_t *p = code + at; const insn_t i = decode(p); if (!i.len || i.flow == CALL || i.flow == RETURN) break;
+        int32_t v; const int rex = p[0] == 0x41;
+        if ((p[rex] & 0xF8) == 0x50) size += 8;                                                                                              // push
+        else if (p[0] == 0x48 && p[1] == 0x83 && p[2] == 0xEC) size += p[3];                                                                  // sub $n, %rsp
+        else if (p[0] == 0x48 && p[1] == 0x81 && p[2] == 0xEC) { memcpy(&v, p + 3, 4); size += (uint32_t)v; }
+        else if (p[0] == 0x4C && p[1] == 0x8D && p[2] == 0x9C && p[3] == 0x24) { memcpy(&v, p + 4, 4); if (v < 0) probed = size - (int64_t)v; }   // lea -n(%rsp), %r11: a large frame, taken page by page
+        at += i.len;
+    }
+    size = probed > size ? probed : size; return size < 1 << 20 ? size : 1 << 20;
+}

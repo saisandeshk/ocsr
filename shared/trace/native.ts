@@ -1,7 +1,7 @@
 // Turns the recorder's bytes (native/recorder.c) into a timeline.
 //
 // The stream is a list of records. Numbers are little-endian base 128; signed ones are zigzag coded.
-//   1 begin      where the program was loaded, where its thread storage starts
+//   1 begin      where the program was loaded, where its thread storage starts, where its arguments are and how many
 //   2 point      an extra place to stop, after a call: its number, its address
 //   3 output     1 or 2, length, bytes
 //   4 heap       what (1 allocated, 2 freed, 3 moved, 5 mapped, 6 unmapped; 16 added when a library asked), address, size, for "moved" the old address
@@ -15,7 +15,7 @@
 import type { Fn, Loc, Program, Type, Var } from "./program.ts";
 import { atMost, Column, Timeline, type Frame, type Obj, type State, type Target, type Value, type Write } from "./timeline.ts";
 
-const PAGE = 4096, GRAIN = 8, REGISTERS = 256, SCRATCH = 2 ** 50, LIST = 200;
+const PAGE = 4096, GRAIN = 8, REGISTERS = 256, SCRATCH = 2 ** 50, LIST = 200, DEEP = 60;
 const signals: Record<number, [string, string]> = { 1: ["SIGHUP", "a hangup"], 2: ["SIGINT", "an interrupt"], 3: ["SIGQUIT", "a quit"], 4: ["SIGILL", "an illegal instruction"], 5: ["SIGTRAP", "a trap"], 6: ["SIGABRT", "abort"], 7: ["SIGBUS", "a bus error"], 8: ["SIGFPE", "an arithmetic error, such as dividing by zero"], 9: ["SIGKILL", "a kill"], 10: ["SIGUSR1", "SIGUSR1"], 11: ["SIGSEGV", "a segmentation fault"], 12: ["SIGUSR2", "SIGUSR2"], 13: ["SIGPIPE", "a broken pipe"], 14: ["SIGALRM", "an alarm"], 15: ["SIGTERM", "a request to end"], 24: ["SIGXCPU", "its time limit"], 25: ["SIGXFSZ", "its file size limit"], 31: ["SIGSYS", "a forbidden system call"] };
 export const signalName = (n: number) => signals[n]?.[0] ?? `signal ${n}`;
 
@@ -29,7 +29,7 @@ class Memory {
   byte(at: number) { const key = Math.floor(at / PAGE); return this.pages.get(key)?.[at - key * PAGE] ?? 0; }
 }
 
-type Block = { at: number; size: number; born: number; died: number; library: boolean; /** The block it was moved from. */ was: number; mapped: boolean };
+type Block = { at: number; size: number; born: number; died: number; library: boolean; /** The block it was moved from. */ was: number; mapped: boolean; /** What argv points to. */ args?: boolean };
 /** A variable, block or global that holds an address. `since` is when it came to be. */
 type Owner = { id: string; at: number; size: number; type: number; since: number; name: string; frame: number };
 type Slot = { fn: Fn; frame: number };
@@ -41,7 +41,7 @@ export class NativeTimeline extends Timeline {
   private wroteAt = new Column(Float64Array); private wroteSize = new Column(Float64Array);
   private grains = new Map<number, number[]>(); private large: number[] = [];
   private blocks: Block[] = []; private blockPages = new Map<number, number[]>(); private largeBlocks: number[] = [];
-  private slots: Slot[] = []; private results = new Map<number, Uint8Array>(); private fresh = true; private lastStop = { line: -1, call: -1 }; private ends = [new TextDecoder(), new TextDecoder()]; private last = false;
+  private slots: Slot[] = []; private results = new Map<number, Uint8Array>(); private fresh = true; private lastStop = { line: -1, call: -1 }; private ends = [new TextDecoder(), new TextDecoder()]; private last = false; private highest = 0;
   private callEnds: number[] = []; private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
 
   constructor(program: Program, sources: Record<string, string>) { super(); this.program = { ...program, points: { ...program.points, at: [...program.points.at], line: [...program.points.line], file: [...program.points.file], fn: [...program.points.fn], quiet: [...program.points.quiet] } }; this.types = program.types; this.files = program.files; this.sources = sources; }
@@ -57,7 +57,7 @@ export class NativeTimeline extends Timeline {
         for (let k = 0; k < runs; k++) { at += signed(); const size = number(); this.runAt.push(at); this.runSize.push(size); this.runFrom.push(this.now.n); this.now.room(size); this.now.data.set(d.subarray(i, i + size), this.now.n); this.now.n += size; i += size; this.index(at, size, n); at += size; }
         for (const [a, size] of wrote) { this.wroteAt.push(a + top); this.wroteSize.push(size); this.index(a + top, size, n); } wrote.length = 0;
         this.step(p, top);
-      } else if (tag === 1) { this.bias = number(); this.tls = number(); }
+      } else if (tag === 1) { this.bias = number(); this.tls = number(); const at = number(), count = number(); if (count) { this.heap(5, at, 8 * (count + 1), 0, true); this.blocks[0].args = true; } }
       else if (tag === 2) { const n = number(), at = number(), p = this.program.points, near = atMost(p.at, at, this.program.points.quiet.length > n ? n : p.at.length); this.after(n, at, near); }
       else if (tag === 3) { const e = d[i++] === 2, size = number(); this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true })); i += size; }
       else if (tag === 4) { const what = d[i++], op = what & 15, at = number(), size = op === 2 ? 0 : number(), was = op === 3 ? number() : 0; this.heap(op, at, size, was, !!(what & 16)); }
@@ -87,6 +87,7 @@ export class NativeTimeline extends Timeline {
       let c = this.top; while (c >= 0 && (this.slots[c].frame !== top || this.slots[c].fn !== fn)) c = this.calls[c].parent;
       if (c < 0) { while (slot && slot.frame <= top && this.near(slot.frame, top)) { this.leave(); slot = this.slots[this.top]; } this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top }; } else while (this.top !== c) this.leave();
     }
+    if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
     this.pointOf.push(p); this.frameTop.push(top); this.runEnd.push(this.runAt.n); this.wroteEnd.push(this.wroteAt.n);
     const n = this.length, line = points.line[p], prev = n - 1, again = prev >= 0 && this.callOf.data[prev] === this.top && points.at[this.pointOf.data[prev]] >= at, stop = this.last || (!points.quiet[p] && (line !== this.lastStop.line || this.top !== this.lastStop.call || again));
     if (stop) this.lastStop = { line, call: this.top }; this.addStep(line, points.file[p], this.top, stop);
@@ -176,6 +177,9 @@ export class NativeTimeline extends Timeline {
 
   private pointer(name: string, label: string, t: Type & { k: "pointer" }, at: number, place: string, set: boolean, n: number): Value {
     const address = this.word(at), to = this.target(address, t.to, n), v: Value = { name, type: label, kind: "pointer", text: "", place, set, to }, target = this.type(t.to);
+    if (t.reference && to.state === "ok") { // another name for the same thing: show the thing
+      const o = this.ownerAt(address, n) ?? { id: "g", at: address, size: 0, type: t.to, since: 0, name: "", frame: 0 }, it = this.value(name, t.to, address, o, n, 5); if (it.kind !== "opaque") return { ...v, text: it.text, num: it.num, ...(it.items || it.kind === "pointer" ? {} : { kind: it.kind }) };
+    }
     if (to.state === "null") v.text = "NULL"; else if (to.state === "function") v.text = "&" + this.functionAt(address);
     else if ((to.state === "ok" || to.state === "freed") && target?.k === "char" && target.size === 1 && this.readable(address, n)) v.text = JSON.stringify(this.chars(address, 400).text); else v.text = "0x" + address.toString(16);
     return v;
@@ -190,7 +194,8 @@ export class NativeTimeline extends Timeline {
     const before = find(address - 1); if (before && before.state === "ok" && before.o.at + before.o.size === address && (before.o.id[0] === "b" || this.type(before.o.type)?.k === "array")) return { state: "end", id: before.o.id };
     if (here) return { state: here.state, id: here.o.id }; if (this.memory.pages.has(Math.floor(address / PAGE)) && !this.onStack(address)) return { state: "ok" }; return { state: this.onStack(address) ? "gone" : "wild" };
   }
-  private onStack(at: number) { const top = this.frameTop.data[0]; return top !== undefined && at <= top + 65536 && at > top - 2 ** 30; }
+  /** Below the first frame. Above it lie the arguments and the surroundings the program was started with. */
+  private onStack(at: number) { return at < this.highest && at > this.highest - 2 ** 30; }
 
   private live: Owner[] = []; private liveAt = -1;
   /** What holds an address at step n: a block of the heap, a variable of an active call, or a global. */
@@ -263,17 +268,24 @@ export class NativeTimeline extends Timeline {
   /* ── The whole state ── */
 
   /** Entering a block again starts its variables' lives again: the last step at which this call came in from outside. */
-  private enteredScope(call: number, scope: [number, number], n: number) { const at = this.program.points.at; for (let k = n; k > this.calls[call].start; k--) { if (n - k > 20000) break; if (this.callOf.data[k] !== call) { const c = this.calls[this.callOf.data[k]]; if (c && c.depth > this.calls[call].depth) { k = Math.min(k, Math.max(c.start, this.outer(c.id, call))); } continue; } const a = at[this.pointOf.data[k]]; if (a < scope[0] || a >= scope[1]) return k; } return this.calls[call].start; }
-  /** Where a call made somewhere below `call` began, seen from `call`. */
-  private outer(id: number, call: number) { let c = this.calls[id]; while (c.parent !== call && c.parent >= 0) c = this.calls[c.parent]; return c.start; }
+  private enteredScope(call: number, scope: [number, number], n: number) { const at = this.program.points.at; for (let k = n; k > this.calls[call].start; k--) { if (n - k > 20000) break; if (this.callOf.data[k] !== call) { const c = this.calls[this.callOf.data[k]]; if (c && c.depth > this.calls[call].depth) { k = Math.min(k, Math.max(c.start, this.outer(c.id, call).start)); } continue; } const a = at[this.pointOf.data[k]]; if (a < scope[0] || a >= scope[1]) return k; } return this.calls[call].start; }
+  /** The call that `call` made, on the way to one somewhere below it. */
+  private outer(id: number, call: number) { let c = this.calls[id]; while (c.parent !== call && c.parent >= 0) c = this.calls[c.parent]; return c; }
+  private begun = new Map<string, number>();
+  /** A variable begins where its line is first reached. Until then the compiler may have lent its place to something else. */
+  private begins(call: number, i: number, v: Var, from: number, n: number): number {
+    const key = `${call}.${i}.${from}`, known = this.begun.get(key), quiet = this.program.points.quiet; if (known !== undefined) return known <= n ? known : Infinity;
+    for (let k = from; k <= n; k++) { const c = this.callOf.data[k]; if (c !== call) { const o = this.calls[c].depth > this.calls[call].depth ? this.outer(c, call) : undefined; if (o && o.end > k) k = o.end; continue; } if (!quiet[this.pointOf.data[k]] && this.lines.data[k] >= v.line) { this.begun.set(key, k); return k; } }
+    return Infinity;
+  }
 
-  private variables(n: number): { call: number; at: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
+  private variables(n: number, stack = this.stack(n)): { call: number; at: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
     const points = this.program.points;
-    return this.stack(n).map(({ call, at }) => {
+    return stack.map(({ call, at }) => {
       const slot = this.slots[call.id], fn = slot.fn, p = this.pointOf.data[at], pc = points.at[p], line = points.line[p], begun = !points.quiet[p] || at > call.start, saved = this.savedBy(call.id, n), vars: { v: Var; o: Owner; seen: boolean }[] = [];
       fn.vars.forEach((v, i) => {
-        if (v.scope && (pc < v.scope[0] || pc >= v.scope[1])) return; const where = this.resolve(v.loc, slot.frame, saved), size = this.sizeOf(v.type, slot.frame), since = v.param || v.fixed ? (v.fixed ? 0 : call.start) : v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, o: Owner = { id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`, at: where, size, type: v.type, since, name: v.name, frame: slot.frame };
-        const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0; vars.push({ v, o, seen: v.param ? begun : set || v.line < line });
+        if (v.scope && (pc < v.scope[0] || pc >= v.scope[1])) return; const where = this.resolve(v.loc, slot.frame, saved), size = this.sizeOf(v.type, slot.frame), since = v.fixed ? 0 : v.param ? call.start : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at), o: Owner = { id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`, at: where, size, type: v.type, since, name: v.name, frame: slot.frame };
+        const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0; vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
       });
       // An inner variable hides an outer one of the same name.
       return { call: call.id, at, vars: vars.filter((x, i) => !vars.some((y, j) => j > i && y.v.name === x.v.name && y.v.scope && y.seen)) };
@@ -283,28 +295,32 @@ export class NativeTimeline extends Timeline {
   private savedBy(call: number, n: number) { const out = new Map<number, number>(); let c = this.call(n); for (; c && c.id !== call; c = this.calls[c.parent]) { const s = this.slots[c.id]; for (const [reg, off] of s.fn.saved) out.set(reg, s.frame + off); } return out; }
 
   state(n: number): State {
-    n = Math.max(0, Math.min(n, this.length - 1)); this.seek(n); const frames: Frame[] = [], stack = this.variables(n), objects = new Map<string, Obj>(); this.live = [];
+    n = Math.max(0, Math.min(n, this.length - 1)); this.seek(n); const frames: Frame[] = [], all = this.stack(n), deep = all.length > DEEP + 40, stack = this.variables(n, deep ? [...all.slice(0, DEEP), ...all.slice(-8)] : all), objects = new Map<string, Obj>(); this.live = [];
     this.program.globals.forEach((g, i) => { const at = this.resolve(g.loc, 0); this.live.push({ id: "g" + i, at, size: this.sizeOf(g.type), type: g.type, since: 0, name: g.name, frame: 0 }); }); for (const f of stack) for (const x of f.vars) if (x.seen) this.live.push(x.o);
     for (const f of stack) { const c = this.calls[f.call]; frames.push({ call: f.call, name: c.name, path: this.path(f.at), line: this.line(f.at), vars: f.vars.filter((x) => x.seen).map((x) => this.value(x.v.name, x.v.type, x.o.at, x.o, n)), ...(c.end === n && !c.open && this.results.has(c.id) ? { result: this.resultOf(c.id, n) } : {}) }); }
     const globals = this.program.globals.map((g, i) => this.value(g.name, g.type, this.live[i].at, this.live[i], n));
     // Objects are found by following pointers. The pointer that knows most about its target says what is there.
-    const queue: { v: Value; type: number }[] = [], claims = new Map<string, { type: number; size: number }>(), walk = (v: Value) => { if (v.kind === "pointer" && v.to?.id) queue.push({ v, type: this.pointedType(v) }); v.items?.forEach(walk); };
+    const queue: { v: Value; type: number }[] = [], claims = new Map<string, { type: number; size: number }>(), walk = (v: Value) => { if (v.to?.id && v.place) queue.push({ v, type: this.pointedType(v) }); v.items?.forEach(walk); };
     for (const f of frames) f.vars.forEach(walk); globals.forEach(walk);
     for (let q = 0; q < queue.length && objects.size < 400; q++) {
       const { v, type } = queue[q], id = v.to!.id!; if (id[0] !== "b") { if (!objects.has(id)) { const o = this.live.find((x) => x.id === id); if (o) objects.set(id, { id, where: id[0] === "c" ? "stack" : "global", type: this.types[o.type]?.name ?? "", name: o.name, value: this.value(o.name, o.type, o.at, o, n), size: o.size, address: hex(o.at) }); } continue; }
       const b = this.blocks[Number(id.slice(1))], t = this.type(type), size = this.sizeOf(type), known = claims.get(id), rank = !t || t.k === "opaque" ? 0 : size; if (known && known.size >= rank) continue; if (t && rank > b.size && known) continue; claims.set(id, { type, size: rank });
-      const o: Owner = { id, at: b.at, size: b.size, type, since: b.born - 1, name: "", frame: 0 }, value = this.blockValue(o, type, n); objects.set(id, { id, where: "heap", type: value.type, value, size: b.size, address: hex(b.at), freed: b.died <= n || undefined }); walk(value);
+      // A library may keep notes of its own in front of what it was asked to make: make_shared does.
+      const address = this.address(v), into = address - b.at, one = this.counted(v), start = into > 0 && into < b.size && (one || (size && into % size)) ? into : 0, o: Owner = { id, at: b.at, size: b.size, type, since: b.born - 1, name: "", frame: 0 }, value = this.blockValue(o, type, n, start, one); objects.set(id, { id, where: b.args ? "stack" : "heap", type: value.type, value, size: b.size, address: hex(b.at), freed: b.died <= n || undefined }); walk(value);
     }
     const before = n > 0 && this.callOf.data[n - 1] !== this.callOf.data[n] ? this.calls[this.callOf.data[n - 1]] : undefined, ended = before && !before.open && before.end === n - 1 && before.parent === this.callOf.data[n] && this.results.has(before.id);
-    return { step: n, path: this.path(n), line: this.line(n), frames, globals, objects: [...objects.values()], ...(ended ? { returned: { name: before.name, text: this.resultOf(before.id, n) } } : {}) };
+    return { step: n, path: this.path(n), line: this.line(n), frames, ...(deep ? { gap: { after: DEEP, count: all.length - DEEP - 8 } } : {}), globals, objects: [...objects.values()], ...(ended ? { returned: { name: before.name, text: this.resultOf(before.id, n) } } : {}) };
   }
+  /** The address a pointer value holds, and whether the library counts how often the thing is in use. */
+  private address(v: Value) { const { at, type } = this.parse(v.place), t = this.type(type); return this.word(t?.k === "struct" && t.view?.as === "pointer" ? at + t.view.at : at); }
+  private counted(v: Value) { const t = this.type(this.parse(v.place).type); return t?.k === "struct" && t.view?.as === "pointer" && t.view.count !== undefined; }
   private pointedType(v: Value): number { const { type } = this.parse(v.place), t = this.type(type); if (t?.k === "pointer") return t.to; if (t?.k === "struct" && t.view?.as === "pointer") return t.view.to; if (t?.k === "struct" && t.view?.as === "same") { const s = this.type(t.view.of); return s?.k === "pointer" ? s.to : -1; } return -1; }
   /** What a block holds, seen through a pointer's type: one thing, or as many as fit. */
-  private blockValue(o: Owner, type: number, n: number): Value {
+  private blockValue(o: Owner, type: number, n: number, start = 0, one = false): Value {
     const t = this.type(type), size = this.sizeOf(type), label = this.types[type]?.name ?? "", v = (kind: Value["kind"], text: string, more: Partial<Value> = {}): Value => ({ name: "", type: label, kind, text, place: this.place(o, o.at, o.size, type), set: this.isSet(o.at, o.size, o, n), ...more });
-    if (!t || t.k === "opaque" || t.k === "function") return v("opaque", `${o.size} bytes`, { type: `${o.size} bytes` }); const count = Math.floor(o.size / size), tail = t.k === "struct" ? this.type(t.members.at(-1)?.type ?? -1) : undefined, open = tail?.k === "array" && Number(tail.counts[0]) <= 0;
-    if (count < 1) return v("opaque", `${o.size} bytes, too few for ${label}`, { type: `${o.size} bytes` }); if (count === 1 || open) return this.value("", type, o.at, o, n, 1);
-    const inner = t.k === "array" ? { counts: [count, ...this.counts(t, 0)], of: t.of } : { counts: [count], of: type }; return this.array((k, text, more) => v(k, text, { type: `${label}[${count}]`, ...more }), inner.counts, inner.of, o.at, o, n, 1);
+    if (!t || t.k === "opaque" || t.k === "function") return v("opaque", `${o.size} bytes`, { type: `${o.size} bytes` }); const from = o.at + start, count = one ? 1 : Math.floor((o.size - start) / size), tail = t.k === "struct" ? this.type(t.members.at(-1)?.type ?? -1) : undefined, open = tail?.k === "array" && Number(tail.counts[0]) <= 0;
+    if (count < 1) return v("opaque", `${o.size} bytes, too few for ${label}`, { type: `${o.size} bytes` }); if (count === 1 || open) return this.value("", type, from, o, n, 1);
+    const inner = t.k === "array" ? { counts: [count, ...this.counts(t, 0)], of: t.of } : { counts: [count], of: type }; return this.array((k, text, more) => v(k, text, { type: `${label}[${count}]`, ...more }), inner.counts, inner.of, from, o, n, 1);
   }
   private resultOf(call: number, n: number) {
     const fn = this.slots[call].fn, raw = this.results.get(call)!, size = this.sizeOf(fn.returns), t = this.type(fn.returns); if (!t) return "";
@@ -337,7 +353,7 @@ const brief = (items: Value[], total: number, open: string, close: string) => op
 
 /** A floating number in the fewest digits that name it exactly, and as a double. */
 function float(b: Uint8Array): [string, number] {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), say = (x: number, digits: string): [string, number] => [Number.isNaN(x) ? "nan" : x === Infinity ? "inf" : x === -Infinity ? "-inf" : Object.is(x, -0) ? "-0" : digits, x];
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), say = (x: number, digits: string): [string, number] => [Number.isNaN(x) ? "nan" : digits && /^-?\d/.test(digits) && Math.abs(x) === Infinity ? digits : x === Infinity ? "inf" : x === -Infinity ? "-inf" : Object.is(x, -0) ? "-0" : digits, x];
   if (b.length === 4) { const x = v.getFloat32(0, true); for (let p = 6; p < 10; p++) { const s = Number(x.toPrecision(p)); if (Math.fround(s) === x) return say(x, String(s)); } return say(x, String(x)); }
   if (b.length === 8) { const x = v.getFloat64(0, true); return say(x, String(x)); }
   if (b.length === 2) { const h = v.getUint16(0, true), e = h >> 10 & 31, m = h & 1023, x = (h >> 15 ? -1 : 1) * (e === 31 ? (m ? NaN : Infinity) : e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24); return say(x, String(Number(x.toPrecision(5)))); }

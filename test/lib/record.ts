@@ -18,10 +18,10 @@ export async function record(files: Record<string, string>, o: { main?: string; 
 
 /** Finds "q.c.r", "m[1][2]" or "p->next" in what a state shows. */
 export function find(s: State, path: string, frame = 0): Value | undefined {
-  const parts = path.replaceAll("->", ".").replace(/\[(\w+)\]/g, ".$1").split("."), follow = (v: Value | undefined) => (v?.kind === "pointer" && v.to?.id ? s.objects.find((o) => o.id === v.to!.id)?.value : v);
+  const parts = path.replace(/^\w+::/, "").replaceAll("->", ".").replace(/\[(\w+)\]/g, ".$1").split("."), follow = (v: Value | undefined) => (v?.kind === "pointer" && v.to?.id ? s.objects.find((o) => o.id === v.to!.id)?.value : v);
   let v = s.frames[frame]?.vars.find((x) => x.name === parts[0]) ?? s.globals.find((x) => x.name === parts[0]); for (const p of parts.slice(1)) { const o = follow(v); v = o?.items?.find((x) => x.name === p); } return v;
 }
-const same = (v: Value, printed: string) => v.text === printed || String(v.num) === printed || (/^[-+]?[.\d]/.test(printed) && Object.is(Number(v.text), Number(printed)));
+const same = (v: Value, printed: string) => v.text === printed || (/^(const )?float\b/.test(v.type) && Math.fround(Number(v.text)) === Math.fround(Number(printed))) || (/e[+-]?\d{3,}$/.test(printed) && v.text === printed.replace(/e\+?/, "e+")) || String(v.num) === printed || (/^[-+]?[.\d]/.test(printed) && Object.is(Number(v.text), Number(printed)));
 /** Programs print "@name=value" for their own variables; at that moment the recording has to show the same. Names that are not places, such as calls, are left out. */
 export function check(t: NativeTimeline) {
   let equal = 0, rest = ""; const different: string[] = [];

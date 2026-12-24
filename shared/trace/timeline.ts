@@ -21,7 +21,7 @@ export type Value = {
 };
 export type Obj = { id: string; where: "heap" | "stack" | "global" | "object"; type: string; name?: string; value: Value; size?: number; address?: string; freed?: boolean; /** A Python object several names may share. */ shared?: boolean };
 export type Frame = { call: number; name: string; path: string; line: number; vars: Value[]; result?: string };
-export type State = { step: number; path: string; line: number; frames: Frame[]; globals: Value[]; objects: Obj[]; /** What the call that just ended gave back. */ returned?: { name: string; text: string } };
+export type State = { step: number; path: string; line: number; /** Innermost first. */ frames: Frame[]; /** In a deep recursion the middle of the stack is left out: how many frames, and after which. */ gap?: { after: number; count: number }; globals: Value[]; objects: Obj[]; /** What the call that just ended gave back. */ returned?: { name: string; text: string } };
 export type Call = { id: number; name: string; parent: number; depth: number; start: number; end: number; /** The caller's step that made this call. */ from: number; open: boolean };
 export type Event = { step: number; kind: "signal" | "crash" | "error" | "thread" | "fork" | "exec" | "cut" | "end"; text: string };
 export type Write = { step: number; text: string; num?: number };
