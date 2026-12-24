@@ -6,5 +6,6 @@ import workspaces from "./modules/workspaces.ts";
 import files from "./modules/files.ts";
 import content from "./modules/content/index.ts";
 import progress from "./modules/progress.ts";
+import notes from "./modules/notes.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes };

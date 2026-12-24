@@ -38,18 +38,19 @@ export default function (app: App) {
   app.onClose(() => watchers.forEach(({ w }) => w.close()));
 
   app.route("GET", "/api/workspaces/:id/tree", (c) => { observe(c.params.id); return tree(spaces.dir(c.params.id)); });
+  // `?new=1`: a file that is not there yet reads as an empty one.
   app.route("GET", "/api/workspaces/:id/file/*path", (c) => {
     const f = at(c.params.id, c.params.path); if (c.query("raw")) return sendFile(c, f, c.query("download") ? { "Content-Disposition": "attachment" } : {});
-    if (!existsSync(f)) throw new Fail(404, "That file no longer exists."); const s = statSync(f); if (s.isDirectory()) throw new Fail(400, "That is a folder.");
+    if (!existsSync(f)) { if (c.query("new")) return { text: "", size: 0, at: 0 }; throw new Fail(404, "That file no longer exists."); } const s = statSync(f); if (s.isDirectory()) throw new Fail(400, "That is a folder.");
     if (s.size > 8 << 20) return { binary: true, size: s.size, at: s.mtimeMs };
     const b = readFileSync(f); return binary(b) ? { binary: true, size: s.size, at: s.mtimeMs } : { text: b.toString("utf8"), size: s.size, at: s.mtimeMs };
   });
-  // `at` is the version the editor started from. If the file changed on disk since then, the editor decides what to do.
+  // `at` is the version the editor started from (0: there was no file yet). If the file changed on disk since then, the editor decides what to do.
   app.route("PUT", "/api/workspaces/:id/file/*path", async (c) => {
     const f = at(c.params.id, c.params.path), { text, at: seen, force } = await c.json(), now = statSync(f, { throwIfNoEntry: false });
     if (typeof text !== "string") throw new Fail(400, "Expected text.");
     if (now?.isDirectory()) throw new Fail(400, "That is a folder.");
-    if (now && seen && !force && Math.abs(now.mtimeMs - seen) > 1 && readFileSync(f, "utf8") !== text) throw new Fail(409, "This file changed on disk.");
+    if (now && seen !== undefined && !force && Math.abs(now.mtimeMs - seen) > 1 && readFileSync(f, "utf8") !== text) throw new Fail(409, "This file changed on disk.");
     mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); return { at: statSync(f).mtimeMs };
   });
   app.route("POST", "/api/workspaces/:id/files", async (c) => {

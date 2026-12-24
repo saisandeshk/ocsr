@@ -1,0 +1,7 @@
+/* Notes on paper. */
+@page { margin: 20mm 19mm 22mm; @bottom-center { content: counter(page); font: 8.5pt "Inter Variable", sans-serif; color: #8b8b98; } }
+html, body { height: auto; overflow: visible; background: none; } body { margin: 0; }
+.prose { max-width: 165mm; margin: 0 auto; font-size: 10.5pt; line-height: 1.6; color: var(--ink); } .prose > h1:first-child { margin-bottom: 7mm; font-size: 19pt; }
+.prose :is(h1, h2, h3, h4) { break-after: avoid; margin-top: 1.5em; } .prose > :first-child { margin-top: 0; } .prose :is(pre, table, blockquote, img, .math, li) { break-inside: avoid; } .prose p { orphans: 3; widows: 3; }
+.prose .math { break-before: avoid; } .prose hr { margin: 1.6em 0; } .prose code { padding: 0; background: none; } .check { print-color-adjust: exact; } .prose blockquote { color: var(--ink-2); } .prose pre { white-space: pre-wrap; background: none; border-color: var(--line-2); } .prose pre code { font-size: 8.8pt; } .prose img { max-height: 120mm; }
+.prose .chip { height: auto; padding: 0; gap: 5px; border: 0; background: none; color: var(--ink-3); font-size: 9pt; } .prose .chip[href] span { text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 2px; } .prose .chip svg { width: 11px; height: 11px; } .prose .chip b { font-size: 8.5pt; }

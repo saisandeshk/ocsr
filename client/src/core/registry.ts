@@ -21,8 +21,8 @@ export type Screen = { view: string; title: () => string; /** The line whose col
 export const screens = new Map<string, Screen>();
 export const registerScreen = (s: Screen) => void screens.set(s.view, s);
 
-/** Small pieces other features leave room for, by place: "bar" (top bar, right), "status" (status bar), "run" (beside Run), "settings" (a page of the settings), "rail" (a section of the rail). */
-export type Slot = { place: "bar" | "status" | "run" | "settings" | "rail" | "home"; id: string; order: number; title?: string; load: Lazy<any>; when?: () => boolean };
+/** Small pieces other features leave room for, by place: "bar" (top bar, right), "status" (status bar), "run" (beside Run), "settings" (a page of the settings), "rail" (a section of the rail), "reading" (a drawer on the reading side; `when` opens and closes it). */
+export type Slot = { place: "bar" | "status" | "run" | "settings" | "rail" | "home" | "reading"; id: string; order: number; title?: string; load: Lazy<any>; when?: () => boolean };
 export const slots: Slot[] = [];
 export const registerSlot = (s: Slot) => { slots.push(s); slots.sort((a, b) => a.order - b.order); };
 

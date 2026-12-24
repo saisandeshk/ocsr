@@ -2,7 +2,7 @@
 import type { Component } from "svelte";
 import { fail } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
-export type Command = { id: string; title: string; group?: string; keys?: string; icon?: Component<any>; /** Hidden and off when this says no. */ when?: () => boolean; /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean; run: (...args: any[]) => unknown };
+export type Command = { id: string; title: string; group?: string; keys?: string; icon?: Component<any>; /** Hidden and off when this says no. */ when?: () => boolean; /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean; /** Belongs to where the focus is (bold in the notes), so it wins over an app command on the same keys. Needs a `when`. */ here?: boolean; run: (...args: any[]) => unknown };
 export const commands = $state<Record<string, Command>>({});
 export function command(...list: Command[]) { for (const c of list) commands[c.id] = c; return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]); }
 export const can = (id: string) => !!commands[id] && (commands[id].when?.() ?? true);
@@ -16,6 +16,6 @@ export function chord(e: KeyboardEvent) {
 export function keyboard(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
   const c = chord(e), typing = (e.target as HTMLElement)?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm"), strong = /^(Mod|Alt)\+/.test(c) || /^F\d+$/.test(e.key) || /\+F\d+$/.test(c);
-  const hit = Object.values(commands).find((x) => keysOf(x.id).split(" ").includes(c) && (x.when?.() ?? true) && (!typing || strong || x.typing));
+  const hits = Object.values(commands).filter((x) => keysOf(x.id).split(" ").includes(c) && (x.when?.() ?? true) && (!typing || strong || x.typing)), hit = hits.find((x) => x.here) || hits[0];
   if (hit) { e.preventDefault(); e.stopPropagation(); run(hit.id); }
 }

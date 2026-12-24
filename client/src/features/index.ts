@@ -4,3 +4,4 @@ import "./home";
 import "./map";
 import "./topic";
 import "./rail";
+import "./notes";

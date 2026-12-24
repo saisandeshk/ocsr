@@ -7,15 +7,10 @@ import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { syntaxTheme, tokenNames, type Colors } from "../../../shared/syntax";
 import { look } from "../core/prefs.svelte";
+import { grammars } from "./grammars";
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
 export { monaco };
-
-const grammars: Record<string, () => Promise<any>> = {
-  c: () => import("shiki/langs/c.mjs"), cpp: () => import("shiki/langs/cpp.mjs"), python: () => import("shiki/langs/python.mjs"), rust: () => import("shiki/langs/rust.mjs"), zig: () => import("shiki/langs/zig.mjs"), go: () => import("shiki/langs/go.mjs"),
-  javascript: () => import("shiki/langs/javascript.mjs"), typescript: () => import("shiki/langs/typescript.mjs"), jsx: () => import("shiki/langs/jsx.mjs"), tsx: () => import("shiki/langs/tsx.mjs"), java: () => import("shiki/langs/java.mjs"), bash: () => import("shiki/langs/bash.mjs"), sql: () => import("shiki/langs/sql.mjs"),
-  markdown: () => import("shiki/langs/markdown.mjs"), json: () => import("shiki/langs/json.mjs"), yaml: () => import("shiki/langs/yaml.mjs"), toml: () => import("shiki/langs/toml.mjs"), asm: () => import("shiki/langs/asm.mjs"), make: () => import("shiki/langs/make.mjs"), html: () => import("shiki/langs/html.mjs"), css: () => import("shiki/langs/css.mjs"), docker: () => import("shiki/langs/docker.mjs"), xml: () => import("shiki/langs/xml.mjs"), diff: () => import("shiki/langs/diff.mjs"),
-};
 
 const value = (name: string) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map((c) => c + c).join("") : v; };
 function theme() {
