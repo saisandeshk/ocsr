@@ -151,7 +151,8 @@
   }
   header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 420px) minmax(0, 1fr);
+    /* The search stands in the middle for as long as the sides leave it there, and gives way before anything touches. */
+    grid-template-columns: minmax(max-content, 1fr) minmax(140px, 420px) minmax(max-content, 1fr);
     align-items: center;
     gap: 12px;
     height: var(--h-bar);
@@ -191,6 +192,7 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
+    max-width: clamp(110px, 26vw, 460px);
     height: 30px;
     padding: 0 8px;
     border-radius: var(--r-2);

@@ -203,8 +203,13 @@
     if (-not (findBrowser)) { die 'ocsr needs Brave, Edge or Chrome, and found none of them.' 'Install Brave from https://brave.com, or name yours: ocsr browser C:\path\to\it.exe' }
     $url = "http://127.0.0.1:$($o.near)/?key=$($o.key)"; $list = @(); if (Test-Path -LiteralPath (Join-Path $helper 'manifest.json')) { $url = "chrome-extension://$(read (Join-Path $dir 'helper-id'))/desk.html" }
     if ((get $settings 'window') -ne 'everyday') {
-      $home_ = Join-Path $dir 'profile'; if (-not (Test-Path -LiteralPath $home_)) { $null = New-Item -ItemType Directory -Path $home_ }; $first = Join-Path $home_ 'First Run'; if (-not (Test-Path -LiteralPath $first)) { [IO.File]::WriteAllText($first, '') } # what the browser itself leaves there after its welcome
-      $list = "--user-data-dir=$home_", '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', "--load-extension=$helper", '--disable-features=DisableLoadExtensionCommandLineSwitch'
+      $home_ = Join-Path $dir 'profile'; $fresh = @()
+      if (-not (Test-Path -LiteralPath $home_)) {
+        # What the browser itself leaves there after its welcome. Brave would ask about its statistics; from this window it gets none.
+        $null = New-Item -ItemType Directory -Path $home_; [IO.File]::WriteAllText((Join-Path $home_ 'First Run'), ''); [IO.File]::WriteAllText((Join-Path $home_ 'Local State'), '{"brave":{"p3a":{"enabled":false,"notice_acknowledged":true}}}')
+        $fresh = @('--start-maximized') # later it opens as it was left
+      }
+      $list = $fresh + "--user-data-dir=$home_", '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', "--load-extension=$helper", '--disable-features=DisableLoadExtensionCommandLineSwitch'
     }
     $null = hidden $o.browser ($list + "--app=$url")
   }
@@ -246,7 +251,7 @@
     put $o.m 'to' $o.to; put $o.m 'port' $o.port; put $o.m 'key' $o.key; put $settings 'use' $o.at; pickPort
     configure; settle # an open window follows the new settings by itself; a newer helper waits for it to close
     foreach ($place in 'Programs', 'Desktop') { shortcut ([Environment]::GetFolderPath($place)) }
-    $command = commandFile; if ($command) { [IO.File]::WriteAllText($command, "@powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%LOCALAPPDATA%\ocsr\ocsr.ps1`" %*`r`n") }
+    $command = commandFile; if ($command) { [IO.File]::WriteAllText($command, "@powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%LOCALAPPDATA%\ocsr\ocsr.ps1`" %* & exit /b`r`n") } # on one line, as `ocsr uninstall` deletes it while it runs
     Write-Host ''; Write-Host '  ocsr is ready.' -ForegroundColor Green; line '', 'It is in the Start menu and on the desktop, as ocsr. Opening it now.', "In a terminal: $(if ($command) { 'ocsr help' } else { "& '$(Join-Path $dir 'ocsr.ps1')' help" })", ''
     if ((findBrowser) -and $o.kind -eq 'chrome') { byHand } else { open }
   }

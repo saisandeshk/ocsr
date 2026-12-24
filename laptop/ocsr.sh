@@ -144,7 +144,11 @@ launch() {
   case $kind in *-snap) ;; *)
     if [ -f "$dir/helper/manifest.json" ]; then url=chrome-extension://$(cat "$dir/helper-id")/desk.html; fi
     if [ "$(get "$set" window)" != everyday ]; then
-      mkdir -p "$dir/profile"; touch "$dir/profile/First Run" # what the browser itself leaves there after its welcome
+      if [ ! -e "$dir/profile" ]; then
+        # What the browser itself leaves there after its welcome. Brave would ask about its statistics; from this window it gets none.
+        mkdir -p "$dir/profile"; touch "$dir/profile/First Run"; echo '{"brave":{"p3a":{"enabled":false,"notice_acknowledged":true}}}' >"$dir/profile/Local State"
+        args+=(--start-maximized) # later it opens as it was left
+      fi
       args+=(--user-data-dir="$dir/profile" --no-first-run --no-default-browser-check --hide-crash-restore-bubble --load-extension="$dir/helper" --disable-features=DisableLoadExtensionCommandLineSwitch)
     fi ;;
   esac

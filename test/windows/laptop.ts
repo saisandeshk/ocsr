@@ -32,7 +32,7 @@ const picture = (name: string) =>
   );
 const running = (match: string) =>
   look(
-    `@(Get-CimInstance Win32_Process | Where-Object { ${match} } | ForEach-Object { $_.ProcessId }) -join ' '`,
+    `@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ${match} } | ForEach-Object { $_.ProcessId }) -join ' '`,
   ).split(" ").filter(Boolean).map(Number); // prettier-ignore
 const keepers = () => running(`$_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*ocsr.ps1* _keep*'`);
 const tunnels = () => running(`$_.Name -eq 'ssh.exe' -and $_.CommandLine -like '* -N -L *'`);
