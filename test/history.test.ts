@@ -135,19 +135,20 @@ test("a file keeps its mode, its other names, its encoding and its line ends", a
 test("killing the server in the middle of saving never damages a file or its history", async () => {
   const home = mkdtempSync(join(tmpdir(), "ocsr-crash-"));
   let w = "";
+  let confirmed = 0;
   try {
     for (let round = 0; round < 4; round++) {
       const s = await startDesk({ home });
       if (!w) w = (await s.api("POST", "/workspaces", { name: "crash" })).data.id;
-      let sent = 0;
+      const before = confirmed;
       const body = (n: number) => `${n}\n`.repeat(60_000);
       const go = (async () => {
-        for (;;) {
-          const n = round * 1000 + sent + 1;
-          await s.api("PUT", `/workspaces/${w}/file/big.txt`, { text: body(n) });
-          sent++;
+        for (let n = before + 1; ; n++) {
+          const r = await s.api("PUT", `/workspaces/${w}/file/big.txt`, { text: body(n) });
+          if (r.status === 200) confirmed = n;
         }
       })().catch(() => {});
+      while (confirmed === before) await new Promise((r) => setTimeout(r, 5));
       await new Promise((r) => setTimeout(r, 120 + round * 45));
       execFileSync("kill", ["-9", String(s.pid)]);
       await go;
@@ -155,7 +156,7 @@ test("killing the server in the middle of saving never damages a file or its his
       const now = readFileSync(join(home, "workspaces", w, "big.txt"), "utf8");
       const n = Number(now.split("\n")[0]);
       assert.equal(now, body(n));
-      assert.ok(n >= round * 1000 + sent, "a confirmed save was lost");
+      assert.ok(n >= confirmed, `save ${confirmed} was confirmed, and the file has ${n}`);
     }
     const s = await startDesk({ home });
     const v = (await s.api("GET", `/history/${w}?path=big.txt`)).data.versions;

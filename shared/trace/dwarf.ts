@@ -746,10 +746,12 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
   return rules;
 }
 
-/** A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
+/** What the first instructions of a function say about its frame.
+ *  A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
  *  differs from call to call, so its places are counted from the round address instead. Every stop can work that out
  *  from a register, as (register + offset) & mask. */
-type Round = {
+type Opening = {
+  /** 0 when nothing is rounded: the places are counted from the usual top. */
   mask: number;
   /** The offset from the stack pointer where the function is entered, and from rbp in its body. */
   entry: number;
@@ -759,7 +761,7 @@ type Round = {
   sp?: number;
   top?: number;
 };
-function roundOf(code: Uint8Array): Round | undefined {
+function openingOf(code: Uint8Array): Opening | undefined {
   let i = 0;
   const is = (...b: number[]) => b.every((x, k) => code[i + k] === x) && (i += b.length) > 0;
   const s8 = () => (code[i++] << 24) >> 24;
@@ -780,7 +782,6 @@ function roundOf(code: Uint8Array): Round | undefined {
   let before = 0;
   while (push()) before += 8;
   const mask = and();
-  if (!mask) return;
   let room = 0;
   for (;;)
     if (push()) room += 8;
@@ -791,7 +792,10 @@ function roundOf(code: Uint8Array): Round | undefined {
       room -= s32(); // a large frame is taken page by page, in a loop
       if (!is(0x48, 0x81, 0xec, 0, 16, 0, 0, 0x48, 0x83, 0x0c, 0x24, 0, 0x4c, 0x39, 0xdc, 0x75, 0xef)) return;
     } else if (!is(0x48, 0x83, 0x0c, 0x24, 0)) break;
-  return { mask, entry: -8 - before, body: -before, sp: -room };
+  // gcc sometimes prepares for rounding, finds that it is not needed, and still counts from the stack pointer.
+  return mask
+    ? { mask, entry: -8 - before, body: -before, sp: -room }
+    : { mask, entry: 8, body: 16, sp: -16 - before - room };
 }
 
 /* ── Names, as the programmer wrote them ─────────────────────────────────── */
@@ -1632,7 +1636,7 @@ export function describe(
     const s = [...elf.sections.values()].find((s) => s.code && at >= s.at && at < s.at + s.size);
     return s ? s.body.subarray(at - s.at) : new Uint8Array();
   };
-  const rounds = new Map<Fn, Round>();
+  const rounds = new Map<Fn, Opening>();
   const plan: string[] = [];
   for (const { fn: f, base, die } of bases) {
     if (!mine.includes(f)) continue;
@@ -1641,12 +1645,19 @@ export function describe(
     const list = rules.get(f.low) ?? [inside];
     const settled =
       list.find((x) => x.reg === 6) ?? list.findLast((x) => x.off === Math.max(...list.map((y) => y.off))) ?? inside;
-    const round = roundOf(codeAt(f.low));
+    const opening = openingOf(codeAt(f.low));
+    const round = opening?.mask ? opening : undefined;
     if (round) rounds.set(f, round);
     f.saved = round ? [[6, round.fp ?? null]] : settled.saved.filter((x) => x[0] !== 16);
     // Once the function has begun, rbp or the stack pointer is the frame's top less a constant.
     const held = (reg: number): Loc | undefined => {
-      const fixed = round ? (reg === 6 ? round.fp : reg === 7 ? round.sp : undefined) : reg === settled.reg ? -settled.off : undefined; // prettier-ignore
+      const fixed = round
+        ? { 6: round.fp, 7: round.sp }[reg]
+        : reg === settled.reg
+          ? -settled.off
+          : reg === 7 && settled.reg === 6
+            ? opening?.sp
+            : undefined;
       return fixed !== undefined ? { in: "frame", at: fixed } : reg === 7 ? undefined : { in: "register", at: reg };
     };
     const op = base?.[0];
@@ -1694,7 +1705,7 @@ export function describe(
           (flat(types, f.returns).some((x) => x.float) ? 2 : 0) |
           (flat(types, f.returns).some((x) => x.wide) ? 4 : 0);
     const fp = round ? (round.fp === undefined ? 0 : -round.fp) : (list.find((x) => x.reg === 6)?.off ?? 0);
-    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : 0;
+    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : -(opening?.sp ?? 0);
     plan.push(
       `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
     );

@@ -57,13 +57,23 @@ static int looped(int a)
     return many[3];
 }
 
+static int zeroed(int a)
+{
+    struct { long part[7]; int count; } all = {0};
+    const char *names[] = {"ada", "bob", "cyd", "dan", "eve", "fay", "gus", "hal"};
+    all.part[3] = a;
+    SEE("%d", a); SEE("%ld", all.part[3]); SEE("%ld", all.part[6]); SEE("\"%s\"", names[7]);
+    leaf();
+    return all.count;
+}
+
 int main(void)
 {
     struct big s = {{10, 20, 30, 40, 50}};
     int sum = passed(1, 2, 3, 4, 5, 6, 7, 8, s);
     sum += rounded(1, 2, 3, 4, 5, 6, 7, s);
     sum += counted(5, 2, 3, 4, 5, 6, 7);
-    sum += paged(11) + looped(12);
+    sum += paged(11) + looped(12) + zeroed(13);
     SEE("%d", sum); SEE("%ld", s.part[4]);
     return 0;
 }

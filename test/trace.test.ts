@@ -45,11 +45,11 @@ for (const [how, o, skip] of [
       const { t } = await record({ "frames.c": text("frames.c") }, o);
       const c = check(t);
       assert.deepEqual(c.different, []);
-      assert.equal(c.equal, 24);
+      assert.equal(c.equal, 28);
       const leaves = [...t.stops].map((n) => t.state(n)).filter((s) => s.frames[0].name === "leaf" && s.line === 10);
       const waiting = leaves.map((s) => [
         s.frames[1].name,
-        ...["a", "n", "g", "s.part[4]", "wide[1]", "any[4]", "pages[1]", "many[3]"]
+        ...["a", "n", "g", "s.part[4]", "wide[1]", "any[4]", "pages[1]", "many[3]", "all.part[3]", "names[7]"]
           .map((name) => [name, find(s, name, 1)])
           .filter(([, v]) => v)
           .map(([name, v]) => `${name}=${(v as any).num ?? (v as any).text}`),
@@ -63,6 +63,7 @@ for (const [how, o, skip] of [
           "counted n=5 g=7 wide[1]=7 any[4]=48 3 frames",
           "paged a=11 pages[1]=12 3 frames",
           "looped a=12 many[3]=12 3 frames",
+          'zeroed a=13 all.part[3]=13 names[7]="hal" 3 frames',
         ],
       );
     },
