@@ -4,7 +4,7 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
-import { gzip } from "node:zlib";
+import { brotliCompress, constants, gzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
@@ -63,8 +63,10 @@ function sendJson({ req, res }: Ctx, out: unknown) {
   const body = JSON.stringify(out), head: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (body.length < 4096) return void res.writeHead(200, head).end(body);
   if (req.method === "GET") { head.ETag = `"${createHash("sha1").update(body).digest("base64url")}"`; head["Cache-Control"] = "private, no-cache"; if (req.headers["if-none-match"] === head.ETag) return void res.writeHead(304, head).end(); }
-  if (!/\bgzip\b/.test(String(req.headers["accept-encoding"]))) return void res.writeHead(200, head).end(body);
-  gzip(body, { level: 5 }, (e, z) => (e ? res.destroy(e) : res.writeHead(200, { ...head, "Content-Encoding": "gzip", Vary: "Accept-Encoding" }).end(z)));
+  const takes = String(req.headers["accept-encoding"]), send = (how: string) => (e: Error | null, z: Buffer) => void (e ? res.destroy(e) : res.writeHead(200, { ...head, "Content-Encoding": how, Vary: "Accept-Encoding" }).end(z));
+  if (/\bbr\b/.test(takes)) brotliCompress(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }, send("br"));
+  else if (/\bgzip\b/.test(takes)) gzip(body, { level: 5 }, send("gzip"));
+  else res.writeHead(200, head).end(body);
 }
 
 export class Http {
