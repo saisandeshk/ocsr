@@ -24,10 +24,12 @@ export const free = () =>
       s.close(() => done(p));
     });
   });
+/** A machine that is shared and slow gets more time before a test gives up on it. */
+export const patience = process.env.CI ? 5 : 1;
 export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_000): Promise<NonNullable<T>> {
-  const end = Date.now() + ms;
-  const late = new Promise<undefined>((r) => setTimeout(r, ms).unref());
+  const end = Date.now() + ms * patience;
+  const late = new Promise<undefined>((r) => setTimeout(r, ms * patience).unref());
   for (; ; await wait(100)) {
     const v = await Promise.race([ask(), late]);
     if (v) return v;
@@ -62,9 +64,9 @@ export function run(env: Record<string, string>, cmd: string, args: string[], cw
     let err = "";
     const p = spawn(cmd, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"] });
     const late = setTimeout(() => {
-      err += `\n(still running after 20 s: ${cmd} ${args.join(" ")})`;
+      err += `\n(still running after ${20 * patience} s: ${cmd} ${args.join(" ")})`;
       p.kill("SIGKILL");
-    }, 20_000);
+    }, 20_000 * patience);
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => {

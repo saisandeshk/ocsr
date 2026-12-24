@@ -28,6 +28,7 @@
 #include <sys/time.h>
 #include <sys/uio.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include "log.h"
 #if defined(__x86_64__)
@@ -36,7 +37,7 @@
 #error "The recorder knows x86-64 only. Write a sibling of x86_64.h for this processor."
 #endif
 
-enum { PAGE = 4096, RED_ZONE = 128, WHOLE = 128 << 10, OUTPUT_LIMIT = 4 << 20, BYTES_LIMIT = 48 << 20 };
+enum { PAGE = 4096, RED_ZONE = 128, WHOLE = 128 << 10, OUTPUT_LIMIT = 4 << 20, BYTES_LIMIT = 48 << 20, SECONDS_LIMIT = 8 };
 enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END };
 enum { NOTE_THREAD = 1, NOTE_FORK, NOTE_EXEC, NOTE_OUTPUT_CUT };
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -75,7 +76,7 @@ static stop_t *stops; static int stop_count; static store_t *stores; static int 
 static range_t *ranges; static int range_count; static range_t stack; static uint64_t stack_seen; static log_t *shared; static bool by_page;
 static struct { uint64_t at, size; } *wrote; static int wrote_count;
 static struct { uint64_t lo, hi; } *constants; static int constant_count;
-static uint64_t args_at, args_count, tls_size, tls_align, limit = 50000, steps, resumed_at, resumed_bytes, register_mask, register_copy[REGS]; static uint8_t *fresh; static size_t fresh_room;
+static uint64_t args_at, args_count, tls_size, tls_align, limit = 50000, steps, resumed_at, resumed_bytes, compared, register_mask, register_copy[REGS]; static uint8_t *fresh; static size_t fresh_room;
 static int last_point = -1, last_function = -1, thread_count, muted_count; static uint64_t last_cfa; static bool begun, finished; static int crashed;   // `crashed`: the signal that ended it
 static struct { int function; uint64_t cfa; } *frames; static int frame_count, frame_room;                // the main thread's active calls
 
@@ -121,6 +122,13 @@ static void want(uint64_t lo, uint64_t hi, uint8_t *copy) {
     if (wanted_count && (uint64_t)wanted[wanted_count - 1].iov_base + wanted[wanted_count - 1].iov_len == lo && wanted_copy[wanted_count - 1] + wanted[wanted_count - 1].iov_len == copy) wanted[wanted_count - 1].iov_len += hi - lo;
     else { const struct iovec v = {(void *)lo, hi - lo}; PUSH(wanted, wanted_count, v); PUSH(wanted_copy, wanted_copy_count, copy); }
     wanted_bytes += hi - lo;
+}
+// Some kernels are built without marks on the pages that are written. A page that was just written shows whether this one is.
+static bool marks_pages(void) {
+    uint8_t *page = reserve(PAGE); page[0] = 1; uint64_t bits = 0; const int f = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
+    const bool yes = !getenv("OCSR_TRACE_UNMARKED") && f >= 0 && pread(f, &bits, 8, (uint64_t)page / PAGE * 8) == 8 && bits >> 55 & 1;
+    if (f >= 0) close(f);
+    munmap(page, PAGE); return yes;
 }
 // Asks the kernel which pages were written since the last stop, or, with `all`, which exist. A page the program never
 // touched is not read: that would touch it, and a program can tell.
@@ -169,8 +177,8 @@ static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64
             to += size;
         }
     }
-    // Reading a lot at every stop is slow. From here on the kernel marks the pages that are written.
-    if (wanted_bytes > WHOLE && pagemap >= 0) by_page = true;
+    // Reading a lot at every stop is slow. From here on the kernel marks the pages that are written, if it can.
+    if (wanted_bytes > WHOLE && pagemap >= 0 && clear_refs >= 0) by_page = true;
     if (by_page && pwrite(clear_refs, "4", 1, 0) != 1) by_page = false;
 }
 
@@ -203,6 +211,7 @@ static void drain_log(void) {
     shared->full = 0; __atomic_store_n(&shared->read, i, __ATOMIC_RELEASE);
 }
 
+static uint64_t nanoseconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000ULL + t.tv_nsec; }
 static void step(const regs_t *r, int point, int function, uint64_t cfa, bool with_stack) {
     run_count = 0; runs.n = 0; run_end = cfa;
     if (!begun) {
@@ -211,7 +220,8 @@ static void step(const regs_t *r, int point, int function, uint64_t cfa, bool wi
         for (int i = 0; i < constant_count; i++) { const size_t n = constants[i].hi - constants[i].lo; uint8_t *now = reserve(n), *zero = reserve(n); if (peek(constants[i].lo, now, n)) compare(constants[i].lo, now, zero, n); munmap(now, n); munmap(zero, n); }
         if (tls_size) { const uint64_t n = (tls_size + tls_align - 1) & -tls_align; add_range(THREAD_BASE(r) - n, THREAD_BASE(r), n, false); }
     }
-    drain_output(); drain_log(); differences(cfa, SP(r), with_stack, point >= 0 && point < point_count && points[point].at == functions[function].lo ? functions[function].frame : 0);
+    drain_output(); drain_log(); const uint64_t from = nanoseconds();
+    differences(cfa, SP(r), with_stack, point >= 0 && point < point_count && points[point].at == functions[function].lo ? functions[function].frame : 0); compared += nanoseconds() - from;
     for (int i = 0; register_mask >> i; i++) if (register_mask >> i & 1 && i < REGS) { const uint64_t v = reg_value(r, i); compare(256 + 8 * i, (const uint8_t *)&v, (uint8_t *)&register_copy[i], 8); }
     for (int i = 0; i < wrote_count; i++) { byte(&out, T_WROTE); signed_number(&out, (int64_t)(wrote[i].at - cfa)); number(&out, wrote[i].size); }
     wrote_count = 0;
@@ -291,10 +301,10 @@ static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
         for (uint32_t i = s->stores; i < s->stores_end; i++) { const __typeof__(*wrote) w = {stores[i].fixed ? (uint64_t)stores[i].at : cfa + stores[i].at, stores[i].size}; PUSH(wrote, wrote_count, w); }
         if (s->store) { const __typeof__(*wrote) w = {store_address(&s->insn, r, s->at), store_size(&s->insn, r)}; if (w.size) PUSH(wrote, wrote_count, w); }
         if (s->result) { uint8_t v[64]; const int n = results(tid, r, functions[s->function].result, v); byte(&out, T_RESULT); byte(&out, n); bytes(&out, v, n); }
-        if (steps - resumed_at >= limit || sent + out.n - resumed_bytes > BYTES_LIMIT) {
+        if (steps - resumed_at >= limit || sent + out.n - resumed_bytes > BYTES_LIMIT || compared > SECONDS_LIMIT * 1000000000ULL) {   // a lot of steps, a lot to send, or a lot of memory to look at
             byte(&out, T_PAUSE); flush(); char c = 0; while (read(3, &c, 1) < 0 && errno == EINTR) ;
             if (c != 'm') { kill(pid, SIGKILL); exit(0); }
-            resumed_at = steps; resumed_bytes = sent;
+            resumed_at = steps; resumed_bytes = sent; compared = 0;
         }
     }
     pass(tid, s, r);
@@ -381,7 +391,7 @@ static void start(const char *shim, char **argv) {
     if (ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_EXITKILL | PTRACE_O_TRACEEXEC | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK | PTRACE_O_TRACEEXIT)) die("This machine does not let one program follow another (ptrace: %s).", strerror(errno));
     ptrace(PTRACE_CONT, pid, 0, 0); waitpid(pid, &st, 0); if (st >> 8 != (SIGTRAP | PTRACE_EVENT_EXEC << 8)) die("The program could not be started.");
     char path[64]; snprintf(path, sizeof path, "/proc/%d/mem", pid); memory = open(path, O_RDWR | O_CLOEXEC); if (memory < 0) die("The program's memory could not be opened: %s.", strerror(errno));
-    snprintf(path, sizeof path, "/proc/%d/pagemap", pid); pagemap = open(path, O_RDONLY | O_CLOEXEC); snprintf(path, sizeof path, "/proc/%d/clear_refs", pid); clear_refs = open(path, O_WRONLY | O_CLOEXEC);
+    snprintf(path, sizeof path, "/proc/%d/pagemap", pid); pagemap = open(path, O_RDONLY | O_CLOEXEC); snprintf(path, sizeof path, "/proc/%d/clear_refs", pid); clear_refs = marks_pages() ? open(path, O_WRONLY | O_CLOEXEC) : -1;
     char exe[4096]; uint64_t lo, hi; const ssize_t n = readlink((snprintf(path, sizeof path, "/proc/%d/exe", pid), path), exe, sizeof exe - 1); if (n <= 0) die("The program's file is not where it was."); exe[n] = 0; if (!mapping(0, exe, &lo, &hi, NULL)) die("The program is not in memory.");
     bias = lo - (first_segment & -PAGE); regs_t r; ptrace(PTRACE_GETREGS, pid, 0, &r); if (!mapping(SP(&r), NULL, &lo, &hi, NULL)) die("The program has no stack.");
     // The arguments lie above main's frame, where nothing is compared: they are sent once, with what never changes.

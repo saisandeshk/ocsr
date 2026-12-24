@@ -29,7 +29,7 @@ git -C ~/ocsr-code reset -q --hard $commit
 ~/.local/bin/ocsr status
 # Something to find in the window: a page of the web beside a program.
 key=\$(sed -n 's/.*"key": *"\([^"]*\)".*/\1/p' ~/ocsr/config.json)
-id=\$(curl -fsS -H "Authorization: Bearer \$key" -d '{"name":"Linked lists","sources":[{"id":"w","kind":"site","title":"Linked list","url":"https://en.wikipedia.org/wiki/Linked_list"}]}' http://127.0.0.1:4747/api/workspaces | sed -n 's/.*"id": *"\([^"]*\)".*/\1/p')
+id=\$(curl -fsS -H "Authorization: Bearer \$key" -d '{"name":"Linked lists","sources":[{"id":"w","kind":"site","title":"Linked list","url":"https://en.wikipedia.org/wiki/Linked_list"}]}' http://127.0.0.1:4747/api/workspaces | grep -o '"id":"[^"]*"' | head -n 1 | cut -d'"' -f4)
 cp ~/ocsr-code/test/trace/classics/reverse.c ~/ocsr/workspaces/\$id/
 echo "workspace \$id"
 END

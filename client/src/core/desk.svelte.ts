@@ -3,7 +3,7 @@ import type { Source, View, Workspace } from "../../../shared/types";
 import { api, ApiError } from "./api";
 import { emit } from "./events.svelte";
 import { sourceViews } from "./registry";
-import { go } from "./router.svelte";
+import { go, moves } from "./router.svelte";
 import { fail, toast } from "./toast.svelte";
 
 class Desk {
@@ -21,6 +21,7 @@ class Desk {
     await this.flush();
     this.loading = id;
     this.ws = null;
+    const here = moves();
     try {
       const w = await api.get<Workspace>("/workspaces/" + encodeURIComponent(id));
       if (this.loading !== id) return;
@@ -28,6 +29,7 @@ class Desk {
       this.color();
       emit("desk", { id });
     } catch (e) {
+      if (moves() !== here) return; // whoever has gone somewhere else meanwhile stays there
       fail(e);
       go("/", { replace: true });
     } finally {

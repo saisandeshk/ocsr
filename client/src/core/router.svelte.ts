@@ -16,12 +16,16 @@ const parse = () => {
 };
 export const route = $state(parse());
 let turn = 0;
+let address = location.hash;
+/** Counts every move, so that something slow can tell whether its reader has gone on meanwhile. */
+export const moves = () => turn;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path;
   if (location.hash === hash || (hash === "#/" && !location.hash)) return;
   const mine = ++turn;
   const move = () => {
     history[o.replace ? "replaceState" : "pushState"](null, "", hash);
+    address = location.hash;
     Object.assign(route, parse());
   };
   if (
@@ -44,4 +48,9 @@ export function go(path: string, o: { replace?: boolean; still?: boolean } = {})
         });
     });
 }
-for (const e of ["popstate", "hashchange"]) addEventListener(e, () => Object.assign(route, parse()));
+for (const e of ["popstate", "hashchange"])
+  addEventListener(e, () => {
+    if (location.hash !== address) turn++; // one move can fire both events
+    address = location.hash;
+    Object.assign(route, parse());
+  });

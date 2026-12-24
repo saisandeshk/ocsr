@@ -17,19 +17,25 @@ const said = (t: any, error = false) =>
     .map((o: any) => o.text)
     .join("");
 
-test("C: every kind of value reads as the program prints it", async () => {
-  const { t } = await record({ "types.c": text("types.c") }, { args: ["first"] });
-  const c = check(t);
-  assert.deepEqual(c.different, []);
-  assert.ok(c.equal > 80, `${c.equal} values`);
-  assert.equal(t.ending?.code, 0);
-});
-test("C++: containers, smart pointers, references, lambdas and templates too", async () => {
-  const { t } = await record({ "types.cpp": text("types.cpp") });
-  const c = check(t);
-  assert.deepEqual(c.different, []);
-  assert.ok(c.equal > 40, `${c.equal} values`);
-});
+// Not every kernel says which pages of memory were written. Without that the recorder compares all of it, and says the same.
+for (const [kernel, env] of [
+  ["", {}],
+  [", also when the kernel does not help", { OCSR_TRACE_UNMARKED: "1" }],
+] as const) {
+  test("C: every kind of value reads as the program prints it" + kernel, async () => {
+    const { t } = await record({ "types.c": text("types.c") }, { args: ["first"], env });
+    const c = check(t);
+    assert.deepEqual(c.different, []);
+    assert.ok(c.equal > 80, `${c.equal} values`);
+    assert.equal(t.ending?.code, 0);
+  });
+  test("C++: containers, smart pointers, references, lambdas and templates too" + kernel, async () => {
+    const { t } = await record({ "types.cpp": text("types.cpp") }, { env });
+    const c = check(t);
+    assert.deepEqual(c.different, []);
+    assert.ok(c.equal > 40, `${c.equal} values`);
+  });
+}
 test("Rust: ownership, enums and the collections read the way Rust writes them", async (t_) => {
   const source = text("types.rs");
   let t;

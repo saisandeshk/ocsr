@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium, type FrameLocator } from "playwright-core";
 import { root } from "./lib/desk.ts";
-import { run, until, world } from "./lib/setup.ts";
+import { patience, run, until, world } from "./lib/setup.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const answers = (port: number) =>
@@ -17,7 +17,11 @@ const answers = (port: number) =>
 
 describe(
   "a machine and a laptop",
-  { concurrency: false, timeout: 60_000, skip: !existsSync(join(root, "helper")) && "the helper is not here" },
+  {
+    concurrency: false,
+    timeout: 60_000 * patience,
+    skip: !existsSync(join(root, "helper")) && "the helper is not here",
+  },
   () => {
     let w: Awaited<ReturnType<typeof world>>;
     const conf = () => JSON.parse(read(join(w.machine.home, "ocsr/config.json")));
@@ -44,7 +48,13 @@ describe(
         await b.close();
       }
     };
-    const seen = () => inApp((app) => app.locator("header").first().waitFor({ timeout: 12_000 }));
+    const seen = () =>
+      inApp((app) =>
+        app
+          .locator("header")
+          .first()
+          .waitFor({ timeout: 12_000 * patience }),
+      );
     /** Closes the desk's window, and with it the browser. */
     const quit = async () => {
       const b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`);
@@ -132,7 +142,7 @@ describe(
         await button("Update").last().click();
         await app
           .locator(".toast", { hasText: "Updated" })
-          .waitFor({ timeout: 20_000 })
+          .waitFor({ timeout: 20_000 * patience })
           .catch(async () =>
             assert.fail(
               "The update did not end. " +

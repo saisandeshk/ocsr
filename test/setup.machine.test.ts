@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, test } from "node:test";
-import { clone, free, place, run } from "./lib/setup.ts";
+import { clone, free, patience, place, run } from "./lib/setup.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const answers = (port: number) =>
@@ -15,7 +15,7 @@ const answers = (port: number) =>
     () => false,
   );
 
-describe("a machine by itself", { concurrency: false, timeout: 60_000 }, () => {
+describe("a machine by itself", { concurrency: false, timeout: 60_000 * patience }, () => {
   let dir: string;
   let code: ReturnType<typeof clone>;
   let m: ReturnType<typeof place>;

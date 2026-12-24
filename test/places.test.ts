@@ -425,9 +425,20 @@ test(
       await page.keyboard.press("Enter");
       await until("/w/data-structures");
       // an address nobody meant
-      for (const odd of ["/map/%E0%A4%A", "/map/nope/nope", "/topic/nope", "/w/..%2f.."]) await go(odd);
+      for (const odd of ["/map/%E0%A4%A", "/map/nope/nope", "/topic/nope"]) await go(odd);
+      // a workspace that does not exist leads home, but not someone who has gone on before the answer came
+      let slow = 0;
+      await page.route("**/api/workspaces/..*", async (r) => {
+        await new Promise((f) => setTimeout(f, slow));
+        await r.fulfill({ status: 404, json: { error: "There is no such workspace." } });
+      });
+      await go("/w/..%2f..");
+      await until("/");
+      slow = 600;
+      await go("/w/..%2f..");
       await go("/map/llm");
       await page.getByRole("heading", { name: "LLMs & NLP" }).waitFor();
+      await page.waitForTimeout(900);
       assert.equal(at(), "/map/llm");
       // the roadmap is not on the machine yet, and then it is
       served = { ...atlas, paths: [], topics: {} };

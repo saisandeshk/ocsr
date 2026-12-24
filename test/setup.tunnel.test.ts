@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { free, script, until, wait, world } from "./lib/setup.ts";
+import { free, patience, script, until, wait, world } from "./lib/setup.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const answers = (port: number) =>
@@ -14,7 +14,7 @@ const answers = (port: number) =>
     () => false,
   );
 
-describe("the tunnel", { concurrency: false, timeout: 60_000 }, () => {
+describe("the tunnel", { concurrency: false, timeout: 60_000 * patience }, () => {
   let w: Awaited<ReturnType<typeof world>>;
   const known = () =>
     read(join(w.laptop.share, "machines", read(join(w.laptop.share, "settings")).match(/use=(.*)/)![1]));
