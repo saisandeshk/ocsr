@@ -59,6 +59,16 @@ function compileCommands(p: Place) {
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
 function cStyle() { const f = join(home, ".clang-format"); if (!existsSync(f) && !existsSync(join(homedir(), ".clang-format"))) writeFileSync(f, "# How C and C++ are formatted. Yours to change. A .clang-format inside a workspace wins over this one.\nBasedOnStyle: LLVM\nIndentWidth: 4\nColumnLimit: 100\nBreakBeforeBraces: Linux\nAllowShortFunctionsOnASingleLine: Inline\nSortIncludes: Never\n"); }
 
+/** Comments written for Doxygen, as people would write them. */
+const plainDoc = (s: string) => s.replace(/^\s*@(ingroup|headerfile|since|brief\s*$).*\n?/gm, "").replace(/@(brief|details|note|remarks?)\s+/g, "").replace(/^\s*@t?param(?:\[\w+\])?\s+(\S+)\s*/gm, "\n- `$1` ").replace(/^\s*@returns?\s+/gm, "\nReturns ").replace(/[@\\][cp]\s+(\S+)/g, "`$1`").replace(/\\?<a [^>]*>([\s\S]*?)\\?<\/a>/g, "$1").replace(/%(?=\w)/g, "").replace(/^ {1,3}/gm, "").trim();
+/** clangd's hover, arranged like the synopsis of a manual page: what to include, the declaration, then the words. */
+export function cHover(r: any) {
+  const v: string = r?.contents?.value || "", code = /\n?```cpp\n([\s\S]*?)\n```\s*$/.exec(v); if (!code) return r;
+  const from = /^provided by `(.+)`$/m.exec(v)?.[1], text = v.slice(0, code.index).replace(/^### .*\n/, "").replace(/^provided by .*\n/m, "").replace(/^→ .*\n/m, "").replace(/^Parameters:\n\n(?:- .*\n)+/m, "").replace(/^---$/gm, "").replace(/^Type: .*$/m, "");
+  const facts = [...text.matchAll(/^(?:Value = .+|Size: .+|Offset: .+)$/gm)].map((m) => m[0].trim()), words = plainDoc(text.replace(/^(?:Value = |Size: |Offset: ).*$/gm, ""));
+  return { ...r, contents: { kind: "markdown", value: ["```cpp\n" + (from && !/^#define/.test(code[1]) ? `#include ${from}\n` : "") + code[1] + "\n```", facts.join(" · "), words].filter(Boolean).join("\n\n") } };
+}
+
 /* ── Rust ────────────────────────────────────────────────────────────────── */
 
 /** The files that are programs or libraries of their own: every .rs that no other file includes with `mod`. */
@@ -73,8 +83,8 @@ const edition = (version: string) => (/^1\.(\d+)/.test(version) && Number(versio
 
 const zigLine = /^(.+?):(\d+):(\d+): (error|note): (.+)$/;
 
-/** Many overloads repeat one long description. It is sent once; the editor puts it back. */
-const signatures = (r: any) => { const first = r?.signatures?.[0]?.documentation, same = JSON.stringify(first); if (first) for (const s of r.signatures.slice(1)) if (JSON.stringify(s.documentation) === same) s.documentation = 0; return r; };
+/** While you type a call, the start of its description is enough. numpy sends a hundred kilobytes, once for every overload. */
+export const signatures = (r: any) => { for (const s of r?.signatures || []) { const v = s.documentation?.value; if (v?.length > 400) s.documentation.value = v.slice(0, v.indexOf("\n\n", 160) >>> 0).slice(0, 600); } return r; };
 
 export const specs: Record<string, Spec> = {
   clangd: {
@@ -85,7 +95,8 @@ export const specs: Record<string, Spec> = {
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     // An include you have not used yet is not worth a warning; it only fades.
-    diagnose: (d) => (d.code === "unused-includes" ? { ...d, severity: 4, tags: [1] } : d),
+    diagnose: (d) => ({ ...d, message: d.message.replace(/ \(fix(es)? available\)$/, ""), ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}) }),
+    mend: { "textDocument/hover": cHover },
   },
 
   basedpyright: {
@@ -100,7 +111,6 @@ export const specs: Record<string, Spec> = {
         diagnosticSeverityOverrides: { reportMissingModuleSource: "none", reportMissingTypeStubs: "none", reportUnusedExpression: "none", reportUnusedCoroutine: "warning", ...Object.fromEntries(["MissingImports", "ArgumentType", "AssignmentType", "AttributeAccessIssue", "CallIssue", "IndexIssue", "OperatorIssue", "ReturnType", "GeneralTypeIssues", "OptionalMemberAccess", "OptionalSubscript", "OptionalIterable", "OptionalCall", "OptionalOperand", "PossiblyUnbound", "RedeclaredClass", "TypedDictNotRequiredAccess", "PrivateImportUsage", "FunctionMemberAccess", "IncompatibleMethodOverride", "IncompatibleVariableOverride"].map((r) => ["report" + r, "warning"])) },
       } },
     }),
-    mend: { "textDocument/signatureHelp": signatures },
   },
   // Formatting, imports, and the few checks that catch real mistakes rather than taste.
   ruff: { tool: "ruff", async launch(p) { return { cmd: (await p.tools.ensure("ruff")).path, args: ["server"], init: { settings: { configurationPreference: "filesystemFirst", showSyntaxErrors: false, lint: { select: ["F5", "F63", "F70", "F811", "B006", "B023", "PLE"] } } } }; } },
@@ -112,6 +122,8 @@ export const specs: Record<string, Spec> = {
       p.memo.source = await p.tools.rustSource().catch(() => undefined); // offline: everything but the insides of std still works
       const bin = join(p.memo.sysroot, "bin"); return { cmd, args: [], env: { PATH: path(bin) }, init: this.settings!(p)["rust-analyzer"] };
     },
+    // The path and the declaration come as two blocks. One is enough.
+    mend: { "textDocument/hover": (r) => { const v = r.contents?.value; return v ? { ...r, contents: { kind: "markdown", value: v.replace(/^\s*```rust\n(\S+)\n```\n+```rust\n/, "```rust\n// $1\n") } } : r; } },
     settings(p) {
       const cargo = existsSync(join(p.dir, "Cargo.toml")) || p.files().some((f) => basename(f) === "Cargo.toml"), roots = cargo ? [] : rustRoots(p.files());
       return { "rust-analyzer": {

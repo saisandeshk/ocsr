@@ -20,8 +20,8 @@ export function syntaxTheme(name: string, type: "dark" | "light", c: Colors, ui:
 }
 /** Files by name. Languages without an entry open as plain text. */
 export const langOf = (path: string): string => {
-  const n = path.split("/").pop()!.toLowerCase(), x = n.includes(".") ? n.split(".").pop()! : "";
-  return ({ c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp", py: "python", rs: "rust", zig: "zig", go: "go", js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx", ts: "typescript", tsx: "tsx", java: "java", sh: "bash", bash: "bash", sql: "sql", md: "markdown", json: "json", yaml: "yaml", yml: "yaml", toml: "toml", s: "asm", asm: "asm", html: "html", css: "css", mk: "make", cu: "cpp", ipynb: "json", xml: "xml", svelte: "svelte" } as Record<string, string>)[x] || (/^(gnu)?makefile$/.test(n) ? "make" : n === "dockerfile" ? "docker" : "text");
+  const n = path.split("/").pop()!.toLowerCase(), x = n.includes(".") ? n.split(".").pop()! : ""; if (/^\/.*\/c\+\+\//.test(path)) return "cpp"; // the C++ library's own files have no ending
+  return ({ c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp", hh: "cpp", hxx: "cpp", tcc: "cpp", inl: "cpp", py: "python", pyi: "python", rs: "rust", zig: "zig", go: "go", js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx", ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx", java: "java", sh: "bash", bash: "bash", sql: "sql", md: "markdown", json: "json", yaml: "yaml", yml: "yaml", toml: "toml", s: "asm", asm: "asm", html: "html", css: "css", mk: "make", cu: "cpp", ipynb: "json", xml: "xml", svelte: "svelte" } as Record<string, string>)[x] || (/^(gnu)?makefile$/.test(n) ? "make" : n === "dockerfile" ? "docker" : "text");
 };
 export const langName: Record<string, string> = { c: "C", cpp: "C++", python: "Python", rust: "Rust", zig: "Zig", go: "Go", javascript: "JavaScript", typescript: "TypeScript", java: "Java", bash: "Shell", sql: "SQL", markdown: "Markdown", asm: "Assembly", make: "Makefile", json: "JSON", text: "Text" };
 /** Two letters for the little sign beside a file. */
