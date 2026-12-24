@@ -8,8 +8,8 @@ export type Spot = { id: string; x: number; y: number; r: number; path: string; 
 export type Track = { key: string; from: string; to: string; path: string; kind: "line" | "feed" | "need" | "help" | "way"; pts: Float32Array };
 /** A line's name: at its end, or above the station where the way changes to it. */
 export type Tag = { path: string; x: number; y: number; above?: boolean };
-export type Scene = { kind: "system" | "line" | "way"; key: string; w: number; h: number; spots: Map<string, Spot>; tracks: Track[]; tags: Tag[]; stages: { x: number; text: string }[] };
-export type Size = { w: number; h: number };
+export type Scene = { kind: "system" | "line" | "way"; key: string; w: number; h: number; spots: Map<string, Spot>; tracks: Track[]; tags: Tag[]; stages: { x: number; text: string }[]; /** Height of the band at the top that holds the stages. */ head: number };
+export type Size = { w: number; h: number; /** Pixels at the top that something lies over. */ head?: number };
 export type Measure = (text: string) => number;
 
 export const LINE = 16, POINTS = 64;
@@ -58,14 +58,14 @@ export function system(a: Atlas, size: Size, measure: Measure): Scene {
   for (let pass = 0; pass < 40; pass++) for (const l of on.values()) for (const t of pass % 2 ? l.toReversed() : l) { const p = prev.get(t), n = next.get(t), low = Math.max(p ? slot.get(p)! + 1 : 0, ...a.topics[t].needs.filter((x) => a.topics[x]).map((x) => slot.get(x)! + 1)), high = Math.min(n ? slot.get(n)! - 1 : last, ...a.topics[t].opens.filter((x) => a.topics[x]).map((x) => slot.get(x)! - 1)); slot.set(t, Math.max(low, Math.min(high, p && n ? (slot.get(p)! + slot.get(n)!) / 2 : slot.get(t)!))); }
   const feeds = Object.values(a.topics).flatMap((t) => t.needs.filter((n) => a.topics[n] && home(n) !== home(t.id)).map((n) => ({ from: n, to: t.id })));
   const lane = lanes(lines.filter((l) => on.get(l)!.length), feeds.map((f) => ({ a: home(f.from), b: home(f.to), x: slot.get(f.from)! })), new Map(lines.map((l) => { const s = on.get(l)!.map((t) => slot.get(t)!); return [l, [Math.min(...s), Math.max(...s)] as Pt]; })));
-  const n = lane.length, left = 26, right = 132, top = 34, bottom = 30, steps = Math.max(...slot.values()), dx = Math.max(12, (size.w - left - right) / steps), dy = Math.max(30, Math.min(64, (size.h - top - bottom) / Math.max(1, n - 1))), y0 = Math.max(top, (size.h - dy * (n - 1)) / 2);
+  const n = lane.length, left = 26, right = 132, top = 34 + (size.head ?? 0), bottom = 30, steps = Math.max(...slot.values()), dx = Math.max(12, (size.w - left - right) / steps), dy = Math.max(30, Math.min(64, (size.h - top - bottom) / Math.max(1, n - 1))), y0 = Math.max(top, (size.h + top - bottom - dy * (n - 1)) / 2);
   const X = (t: string) => left + slot.get(t)! * dx, Y = (t: string) => y0 + lane.indexOf(home(t)) * dy, r = Math.min(4.6, Math.max(3.1, dx * 0.2)), tracks: Track[] = [], tags: Tag[] = [];
   for (const [l, ts] of on) { ts.forEach((t, i) => { if (i) tracks.push({ key: `${ts[i - 1]}>${t}`, from: ts[i - 1], to: t, path: l, kind: "line", pts: trace([[X(ts[i - 1]), Y(t)], [X(t), Y(t)]], 0) }); }); if (ts.length) tags.push({ path: l, x: X(ts.at(-1)!), y: Y(ts[0]) }); }
   // The line's own beginning is drawn as strongly as the line; whatever else feeds it stays quiet.
   const lead = new Map<string, string>(); for (const [l, ts] of on) { const first = feeds.filter((f) => f.to === ts[0]).sort((p, q) => slot.get(q.from)! - slot.get(p.from)!)[0]; if (first) lead.set(l, first.from + ">" + first.to); }
   for (const { from, to } of feeds) { const [x1, y1, x2, y2] = [X(from), Y(from), X(to), Y(to)], turn = Math.min(x2 - 2, x1 + Math.abs(y2 - y1) * 0.55), key = `${from}>${to}`; tracks.push({ key, from, to, path: home(to), kind: lead.get(home(to)) === key ? "line" : "feed", pts: trace([[x1, y1], [turn, y2], [x2, y2]], 12) }); }
   const spots = new Map(Object.values(a.topics).map((t) => { const { lines, w } = wrap(t.title, 1e4, measure); return [t.id, { id: t.id, x: X(t.id), y: Y(t.id), r: t.paths.length > 1 ? r * 1.28 : r, path: home(t.id), hub: t.paths.length > 1, name: { lines, w, dx: 0, dy: -r - 7, center: true } } satisfies Spot]; }));
-  return { kind: "system", key: "system", w: left + steps * dx + right, h: y0 * 2 + dy * (n - 1), spots, tracks, tags, stages: [] };
+  return { kind: "system", key: "system", w: left + steps * dx + right, h: y0 + dy * (n - 1) + Math.max(bottom, y0 - top + bottom), spots, tracks, tags, stages: [], head: 0 };
 }
 
 /** The order of the lanes that keeps connections short and out of each other's way: move one lane at a time while it helps. */
@@ -102,7 +102,7 @@ export function layers(ids: string[], edges: Edge[]) {
 
 export function line(a: Atlas, id: string, size: Size, measure: Measure): Scene {
   const { own, guests } = around(a, id), ids = [...guests, ...own], mine = new Set(own), edges = links(a, ids, mine), at = layers(ids, edges), count = Math.max(0, ...at.values()) + 1;
-  const left = 34, right = 26, top = 100, bottom = 58, gutter = 62, col = Math.min(360, Math.max(188, (size.w - left - right + gutter * 0.5) / count)), r = 6.5;
+  const left = 34, right = 26, top = size.head ?? 100, bottom = 58, gutter = 62, col = Math.min(360, Math.max(188, (size.w - left - right + gutter * 0.5) / count)), r = 6.5;
   const names = new Map(ids.map((t) => [t, wrap(a.topics[t].title, col - gutter - 4, measure, 3)]));
   // What runs past a stage gets a place of its own there, so nothing runs through a name. All that leaves one station shares it, like a trunk, and branches off where it is needed.
   type Cell = { id: string; up: number; down: number }; const rows: Cell[][] = Array.from({ length: count }, () => []), cell = new Map<string, Cell>(), to = new Map<string, string[]>(), from = new Map<string, string[]>(), chains: { e: Edge; via: string[] }[] = [];
@@ -116,7 +116,7 @@ export function line(a: Atlas, id: string, size: Size, measure: Measure): Scene 
   // Everything is straight beside the names and bends only in the gaps between stages.
   const tracks = chains.map(({ e, via }) => { const pts: Pt[] = [[X(at.get(e.from)!), Y(e.from)]], first = at.get(e.from)!; for (let i = 1; i < via.length; i++) { const x1 = X(first + i) - gutter + 8, x2 = X(first + i) - 10, y1 = Y(via[i - 1]), y2 = Y(via[i]); pts.push(...ease([x1, y1], [x2, y2])); } pts.push([X(at.get(e.to)!), Y(e.to)]); return { key: `${e.from}>${e.to}`, from: e.from, to: e.to, path: e.soft ? id : mine.has(e.from) ? id : a.topics[e.from].paths[0], kind: e.soft ? "help" : "need", pts: even(pts) } satisfies Track; });
   const spots = new Map(ids.map((t) => { const { lines, w } = names.get(t)!, guest = !mine.has(t); return [t, { id: t, x: X(at.get(t)!), y: Y(t), r: guest ? 4.5 : r, path: guest ? a.topics[t].paths[0] : id, guest, name: { lines, w, dx: -(guest ? 4.5 : r), dy: -r - 6, center: false } } satisfies Spot]; }));
-  return { kind: "line", key: "line:" + id, w: Math.max(w, size.w), h: Math.max(h + top + bottom, size.h), spots, tracks, tags: [], stages: rows.map((_, l) => ({ x: X(l) - r, text: `Stage ${l + 1}` })) };
+  return { kind: "line", key: "line:" + id, w: Math.max(w, size.w), h: Math.max(h + top + bottom, size.h), spots, tracks, tags: [], stages: rows.map((_, l) => ({ x: X(l) - r, text: `Stage ${l + 1}` })), head: top };
 }
 const ease = (p: Pt, q: Pt): Pt[] => { const m = (p[0] + q[0]) / 2; return Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return [u * u * u * p[0] + 3 * u * u * t * m + 3 * u * t * t * m + t * t * t * q[0], u * u * u * p[1] + 3 * u * u * t * p[1] + 3 * u * t * t * q[1] + t * t * t * q[1]] as Pt; }); };
 
@@ -149,11 +149,11 @@ function settle(rows: Rows, to: Adj, from: Adj, gap: number) {
 /* ── The way: one line from here to the goal, turning at the edge of the window ──────────────────────── */
 
 export function route(a: Atlas, ids: string[], key: string, size: Size, measure: Measure): Scene {
-  const left = 96, right = 96, top = 150, bottom = 70, across = Math.max(2, Math.min(ids.length, Math.floor((size.w - left - right) / 176) + 1)), rows = Math.ceil(ids.length / across), dx = Math.min(240, (size.w - left - right) / Math.max(1, across - 1)), names = ids.map((t) => wrap(a.topics[t].title, dx - 26, measure, 3)), tall = Math.max(1, ...names.map((n) => n.lines.length)) * LINE;
+  const left = 96, right = 96, top = 50 + (size.head ?? 100), bottom = 70, across = Math.max(2, Math.min(ids.length, Math.floor((size.w - left - right) / 176) + 1)), rows = Math.ceil(ids.length / across), dx = Math.min(240, (size.w - left - right) / Math.max(1, across - 1)), names = ids.map((t) => wrap(a.topics[t].title, dx - 26, measure, 3)), tall = Math.max(1, ...names.map((n) => n.lines.length)) * LINE;
   const dy = Math.max(tall + 84, Math.min(168, rows > 1 ? (size.h - top - bottom - tall) / (rows - 1) : 0)), h = (rows - 1) * dy + tall, x0 = (size.w - dx * (across - 1)) / 2, y0 = Math.max(top, (size.h - h) / 2), r = 8;
   const at = (i: number): Pt => { const row = Math.floor(i / across), c = i % across; return [x0 + (row % 2 ? across - 1 - c : c) * dx, y0 + row * dy]; };
   const spots = new Map(ids.map((t, i) => { const [x, y] = at(i), end = i === ids.length - 1; return [t, { id: t, x, y, r: end ? r * 1.35 : r, path: a.topics[t].paths[0], no: i + 1, end, name: { ...names[i], dx: 0, dy: r + 9, center: true } } satisfies Spot]; }));
   const tracks = ids.slice(1).map((t, i) => { const [p, q] = [at(i), at(i + 1)], out = p[0] + (Math.floor(i / across) % 2 ? -1 : 1) * Math.min(62, left - 24); return { key: `${ids[i]}>${t}`, from: ids[i], to: t, path: a.topics[t].paths[0], kind: "way", pts: trace(p[1] === q[1] ? [p, q] : [p, [out, p[1]], [out, q[1]], q], 26) } satisfies Track; });
   const tags = ids.flatMap((t, i): Tag[] => (i && a.topics[ids[i - 1]].paths[0] === a.topics[t].paths[0] ? [] : [{ path: a.topics[t].paths[0], x: at(i)[0], y: at(i)[1], above: true }]));
-  return { kind: "way", key, w: size.w, h: Math.max(size.h, y0 + h + bottom), spots, tracks, tags, stages: [] };
+  return { kind: "way", key, w: size.w, h: Math.max(size.h, y0 + h + bottom), spots, tracks, tags, stages: [], head: 0 };
 }

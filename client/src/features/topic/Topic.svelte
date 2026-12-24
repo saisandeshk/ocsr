@@ -1,9 +1,9 @@
 <script lang="ts">
   // Everything about one topic: where it sits, what it is, what to do next, and all there is to learn, build, solve, read and watch.
-  import { ArrowRight, BookOpen, Check, ChevronRight, Circle, FileText, Globe, Map, Play, Undo2 } from "@lucide/svelte";
+  import { ArrowRight, BookOpen, Check, ChevronRight, Circle, FileText, Globe, Play, Undo2 } from "@lucide/svelte";
   import type { Resource, Topic } from "../../../../shared/types";
   import { finished, made } from "../../../../shared/progress";
-  import { isDone, mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
+  import { mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";

@@ -1,6 +1,6 @@
 // The roadmap, loaded once: lines, stations and what is in each. And what the reader has done with them.
 import type { Atlas, Path, Topic } from "../../../shared/types";
-import { apply, finished, standing, type Change, type Mark, type Marks, type Standing } from "../../../shared/progress";
+import { apply, standing, type Change, type Mark, type Marks, type Standing } from "../../../shared/progress";
 import { api, type ApiError } from "./api";
 import { desk } from "./desk.svelte";
 import { on } from "./events.svelte";
@@ -29,7 +29,6 @@ export const standingOf = (id: string) => standings.get(id) ?? nothing;
 /** Where the reader is: the topic opened last that is still underway. */
 const last = $derived.by(() => { let id = "", at = 0; for (const [t, s] of standings) { const o = progress.marks[t]?.opened ?? 0; if (s.state === "underway" && o > at) { id = t; at = o; } } return id; });
 export const latest = () => last;
-export const isDone = (ref: string) => finished(progress.marks[ref]);
 
 // What the server says, with whatever is still on its way to it laid on top.
 const take = (marks: Record<string, Mark | null>) => { for (const [ref, m] of Object.entries(marks)) { const now = queue[ref] ? apply(m ?? undefined, queue[ref]) : m; if (now) progress.marks[ref] = now; else delete progress.marks[ref]; } };

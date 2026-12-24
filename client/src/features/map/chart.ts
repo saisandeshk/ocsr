@@ -8,7 +8,7 @@ import { LINE, POINTS, type Name, type Scene, type Spot, type Track } from "./la
 export type Hit = { topic?: string; path?: string };
 type Box = [number, number, number, number];
 type Place = { x: number; y: number; r: number; a: number };
-type Shown = { spots: Map<string, Place>; tracks: Map<string, { track: Track; pts: Float32Array; a: number }>; tags: Map<string, Place>; names: number };
+export type Shown = { spots: Map<string, Place>; tracks: Map<string, { track: Track; pts: Float32Array; a: number }> };
 
 const SANS = '"Inter Variable", "Inter", system-ui, sans-serif', MONO = '"JetBrains Mono Variable", monospace', MOVE = 620, INTRO = 1100, AWAY = 2.4;
 export const font = { system: `500 11.5px ${SANS}`, line: `500 13px ${SANS}`, way: `500 13px ${SANS}` };
@@ -22,7 +22,7 @@ export class Chart {
   state: (id: string) => State = () => "new"; here = ""; selected = ""; cursor = ""; hover: Hit = {}; cover = 0; signs: Record<string, { code: string; short: string }> = {}; still = false;
   onframe: () => void = () => {};
   private canvas: HTMLCanvasElement; private g: CanvasRenderingContext2D; private atlas: Atlas; private w = 0; private h = 0; private dpr = 1; private frame = 0; private last = 0;
-  private was: Shown | null = null; private now: Shown = { spots: new Map(), tracks: new Map(), tags: new Map(), names: 1 }; private began = 0; private intro = 0; private warp = { ax: 0, ay: 0, bx: 0, by: 0, z: 1 };
+  private was: Shown | null = null; now: Shown = { spots: new Map(), tracks: new Map() }; private began = 0; private intro = 0; private warp = { ax: 0, ay: 0, bx: 0, by: 0, z: 1 };
   private lit: { spots: Set<string>; tracks: Set<string>; paths: Set<string> } | null = null; private litKey = ""; private glow = new Map<string, number>(); private boxes: { id: string; box: Box }[] = []; private tagBoxes: { path: string; box: Box }[] = []; private named = new Map<string, number>(); private under = new Set<string>();
   private c: Record<string, string> = {}; private hue = new Map<string, string>(); private tints = new Map<string, string>();
 
@@ -36,14 +36,18 @@ export class Chart {
 
   /** Shows a scene. Unless `still`, everything travels from where it is now to where it belongs. */
   show(scene: Scene, o: { still?: boolean; intro?: boolean } = {}) {
-    const first = !this.scene; this.scene = scene; this.litKey = ""; this.under.clear(); this.aim = this.natural(); this.cam = { ...this.aim };
+    // The same stations drawn again, because one of them is known now: nothing has to move.
+    const old = this.scene, first = !old && !this.now.spots.size; if (old && !o.still && old.key === scene.key && old.spots.size === scene.spots.size && [...scene.spots.keys()].every((id) => old.spots.has(id))) { this.scene = scene; this.litKey = ""; this.draw(); return; }
+    this.scene = scene; this.litKey = ""; this.under.clear(); this.aim = this.natural(); this.cam = { ...this.aim };
     if (first || o.still || this.still) { this.was = null; this.intro = o.intro && !this.still ? performance.now() : 0; this.draw(); return; }
-    this.was = this.now; this.now = { spots: new Map(), tracks: new Map(), tags: new Map(), names: 1 }; this.began = performance.now(); this.intro = 0;
+    this.was = this.now; this.now = { spots: new Map(), tracks: new Map() }; this.began = performance.now(); this.intro = 0;
     // What the two scenes share says how the rest should move: towards the reader when zooming in, away when zooming out.
     const both = [...scene.spots.values()].filter((s) => (this.was!.spots.get(s.id)?.a ?? 0) > 0.2), n = Math.max(1, both.length), a = both.map((s) => this.was!.spots.get(s.id)!), sum = (l: number[]) => l.reduce((x, y) => x + y, 0) / n, goal = both.map((s) => this.project(s, this.aim));
     const ax = both.length ? sum(a.map((p) => p.x)) : this.w / 2, ay = both.length ? sum(a.map((p) => p.y)) : this.h / 2, bx = both.length ? sum(goal.map((p) => p[0])) : ax, by = both.length ? sum(goal.map((p) => p[1])) : ay;
     this.warp = { ax, ay, bx, by, z: scene.kind === "system" ? 1 / AWAY : AWAY }; this.draw();
   }
+  /** Takes over what another map showed, so that the change from one to the other is a movement too. */
+  adopt(from: Shown, dx: number, dy: number) { const at = (p: Place): Place => ({ ...p, x: p.x + dx, y: p.y + dy }); this.now = { spots: new Map([...from.spots].map(([id, p]) => [id, at(p)])), tracks: new Map([...from.tracks].map(([key, t]) => [key, { ...t, pts: t.pts.map((v, i) => v + (i % 2 ? dy : dx)) }])) }; }
   private project(s: { x: number; y: number }, c = this.cam): [number, number] { return [s.x * c.k + c.x, s.y * c.k + c.y]; }
   get moving() { return !!this.was || !!this.intro; }
 
@@ -94,21 +98,19 @@ export class Chart {
     const pull = this.still ? 1 : 1 - Math.exp(-dt / 52); for (const k of ["x", "y", "k"] as const) { const d = this.aim[k] - this.cam[k]; if (Math.abs(d) > (k === "k" ? 0.0004 : 0.08)) { this.cam[k] += d * pull; more = true; } else this.cam[k] = this.aim[k]; }
     let e = 1; if (this.was) { e = clamp((t - this.began) / MOVE, 0, 1); if (e >= 1) this.was = null; else more = true; e = ease(e); } let front = Infinity; if (this.intro) { const p = (t - this.intro) / INTRO; if (p >= 1) this.intro = 0; else { front = mix(-40, this.w + 60 + this.h * 0.4, 1 - (1 - clamp(p, 0, 1)) ** 2); more = true; } }
     const middle = this.now.spots.get(this.atlas.paths[0]?.topics[0])?.y ?? this.h / 2; this.trace(); const fade = this.still ? 1 : 1 - Math.exp(-dt / 60), glowOf = (key: string, on: boolean, low: number) => { const goal = on ? 1 : low, v = this.glow.get(key) ?? 1, n = Math.abs(goal - v) < 0.01 ? goal : v + (goal - v) * fade; if (n !== goal) more = true; this.glow.set(key, n); return n; };
-    const { was, now, warp: q } = this, k = this.cam.k, size = clamp(k < 1 ? k : k ** 0.45, 0.6, 1.5); now.names = e;
+    const { was, now, warp: q } = this, k = this.cam.k, size = clamp(k < 1 ? k : k ** 0.45, 0.6, 1.5);
 
     now.spots.clear();
     for (const p of s.spots.values()) { const [x, y] = this.project(p), r = p.r * size, w = was?.spots.get(p.id); if (!was) now.spots.set(p.id, { x, y, r, a: 1 }); else { const f = w ?? { x: q.ax + (x - q.bx) / q.z, y: q.ay + (y - q.by) / q.z, r, a: 0 }; now.spots.set(p.id, { x: mix(f.x, x, e), y: mix(f.y, y, e), r: mix(f.r, r, e), a: mix(f.a, 1, w ? e : clamp(e * 2 - 1, 0, 1)) }); } }
     if (was) for (const [id, w] of was.spots) if (!s.spots.has(id)) { const a = w.a * clamp(1 - e * 1.7, 0, 1); if (a > 0.01) now.spots.set(id, { x: mix(w.x, q.bx + (w.x - q.ax) * q.z, e), y: mix(w.y, q.by + (w.y - q.ay) * q.z, e), r: w.r, a }); }
 
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.w, this.h); g.lineJoin = "round"; g.lineCap = "round"; g.textBaseline = "alphabetic";
-    if (s.stages.length) { g.font = `500 11px ${MONO}`; g.textAlign = "left"; g.fillStyle = this.c["ink-4"]; g.globalAlpha = clamp(e * 2 - 1, 0, 1); (g as any).letterSpacing = "0.04em"; for (const c of s.stages) g.fillText(c.text, c.x * k + this.cam.x, 90); (g as any).letterSpacing = "0px"; }
-
     // Tracks follow their two stations: a connection stretches with them, whether it is arriving, staying or leaving.
     const old = was?.tracks, order = { feed: 0, help: 1, need: 2, line: 3, way: 4 }; now.tracks.clear();
     const follow = (track: Track, pts: Float32Array, home: (id: string) => [number, number] | null, a: number) => { const p = now.spots.get(track.from), n = now.spots.get(track.to), hp = home(track.from), hn = home(track.to), out = new Float32Array(POINTS * 2), d = p && n && hp && hn ? [p.x - hp[0], p.y - hp[1], n.x - hn[0], n.y - hn[1]] : [0, 0, 0, 0]; for (let i = 0; i < POINTS; i++) { const u = i / (POINTS - 1); out[i * 2] = pts[i * 2] + mix(d[0], d[2], u); out[i * 2 + 1] = pts[i * 2 + 1] + mix(d[1], d[3], u); } now.tracks.set(track.key, { track, pts: out, a }); };
     const seen = (v: Float32Array) => { const out = new Float32Array(v.length); for (let i = 0; i < v.length; i += 2) { out[i] = v[i] * k + this.cam.x; out[i + 1] = v[i + 1] * k + this.cam.y; } return out; };
-    for (const track of s.tracks) { const pts = seen(track.pts), w = old?.get(track.key); if (!was) now.tracks.set(track.key, { track, pts, a: 1 }); else if (w) { for (let i = 0; i < pts.length; i++) pts[i] = mix(w.pts[i], pts[i], e); now.tracks.set(track.key, { track, pts, a: mix(w.a, 1, e) }); } else follow(track, pts, (id) => { const p = s.spots.get(id); return p ? this.project(p) : null; }, clamp(e * 1.8 - 0.8, 0, 1)); }
-    if (old) for (const [key, w] of old) if (!now.tracks.has(key)) { const a = w.a * clamp(1 - e * 2.2, 0, 1); if (a > 0.01) { now.tracks.set(key, w); follow(w.track, w.pts, (id) => { const p = was!.spots.get(id); return p ? [p.x, p.y] : null; }, a); } }
+    for (const track of s.tracks) { const pts = seen(track.pts), w = old?.get(track.key); if (!was) now.tracks.set(track.key, { track, pts, a: 1 }); else if (w) { for (let i = 0; i < pts.length; i++) pts[i] = mix(w.pts[i], pts[i], e); now.tracks.set(track.key, { track, pts, a: mix(w.a, 1, e) }); } else follow(track, pts, (id) => { const p = s.spots.get(id); return p ? this.project(p) : null; }, clamp(e * 1.6 - 0.45, 0, 1)); }
+    if (old) for (const [key, w] of old) if (!now.tracks.has(key)) { const a = w.a * clamp(1 - e * 1.9, 0, 1); if (a > 0.01) { now.tracks.set(key, w); follow(w.track, w.pts, (id) => { const p = was!.spots.get(id); return p ? [p.x, p.y] : null; }, a); } }
     const low = this.hover.topic || this.hover.path || this.cursor ? 0 : 0.14, frontAt = (y: number) => front - Math.abs(y - middle) * 0.5, isLit = (t: Track) => !!this.lit?.tracks.has(t.key);
     for (const { track, pts, a } of [...now.tracks.values()].sort((x, y) => Number(isLit(x.track)) - Number(isLit(y.track)) || order[x.track.kind] - order[y.track.kind])) {
       const quiet = track.kind === "feed" || track.kind === "help", on = !this.lit || isLit(track), v = glowOf(track.key, on, low + (track.kind === "feed" ? 0.02 : 0.13)), guest = s.spots.get(track.from)?.guest;
@@ -126,7 +128,10 @@ export class Chart {
       if (chosen) { g.globalAlpha = p.a; g.strokeStyle = this.c.ink; g.lineWidth = 1.75; g.beginPath(); g.arc(p.x, p.y, r + 6, 0, 7); g.stroke(); }
       if (s.kind === "way" && spot?.no) { g.globalAlpha = p.a * 0.9; g.fillStyle = this.c["ink-4"]; g.font = `500 11px ${MONO}`; g.textAlign = "center"; g.fillText(String(spot.no), p.x, p.y - r - 11); }
     }
-    more = this.write(s, e, size, frontAt, low, fade, glowOf) || more; g.globalAlpha = 1; this.onframe(); if (more) this.draw();
+    more = this.write(s, e, size, frontAt, low, fade, glowOf) || more;
+    // The stages stay in sight on a band of their own, and the drawing goes under it.
+    if (s.stages.length) { const a = clamp(e * 2 - 1, 0, 1), band = g.createLinearGradient(0, s.head - 7, 0, s.head + 3); band.addColorStop(0, this.c.bg); band.addColorStop(1, this.c.bg + "00"); g.globalAlpha = a; g.fillStyle = band; g.fillRect(0, 0, this.w, s.head + 3); g.font = `500 11px ${MONO}`; g.textAlign = "left"; g.fillStyle = this.c["ink-4"]; (g as any).letterSpacing = "0.04em"; for (const c of s.stages) g.fillText(c.text, c.x * k + this.cam.x, s.head - 10); (g as any).letterSpacing = "0px"; }
+    g.globalAlpha = 1; this.onframe(); if (more) this.draw();
   }
 
   /** Names. The most important go first and one that would touch another is left out until there is room, so no two ever collide. */

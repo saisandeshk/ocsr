@@ -2,6 +2,9 @@
 import type { Component } from "svelte";
 import type { Source, SourceKind } from "../../../shared/types";
 type Lazy<P extends Record<string, any>> = () => Promise<{ default: Component<P> }>;
+/** Fetches a part before it is shown. Once here, it appears without a gap. */
+export const prepare = (load: Lazy<any>) => (ready.has(load) ? Promise.resolve(ready.get(load)!) : load().then((m) => (ready.set(load, m.default), m.default))), prepared = (load: Lazy<any>) => ready.get(load);
+const ready = new WeakMap<Lazy<any>, Component<any>>();
 
 /** Something that can be open on the reading side. The component stays mounted while its tab is open; `active` says whether it is the one showing. */
 export type SourceView = { kind: SourceKind; label: string; icon: Component<any>; load: Lazy<{ source: Source; active: boolean }>; /** Turns a pasted address into this kind, or returns nothing. Higher `rank` is asked first. */ claim?: (url: URL) => Partial<Source> | undefined | Promise<Partial<Source> | undefined>; rank?: number };

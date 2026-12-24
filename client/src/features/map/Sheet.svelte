@@ -1,6 +1,6 @@
 <script lang="ts">
   // A topic beside the map: what it is, what is in it, and the way in.
-  import { ArrowRight, Check, Route, X } from "@lucide/svelte";
+  import { ArrowRight, Route, X } from "@lucide/svelte";
   import type { Topic } from "../../../../shared/types";
   import { mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { go } from "../../core/router.svelte";
