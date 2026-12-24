@@ -1,0 +1,47 @@
+// A machine by itself: updating, backing up, and saying what is wrong.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { clone, free, place, run } from "./lib/setup.ts";
+
+const read = (f: string) => readFileSync(f, "utf8"), answers = (port: number) => fetch(`http://127.0.0.1:${port}/health`).then((r) => r.ok, () => false);
+
+describe("a machine by itself", { concurrency: false, timeout: 60_000 }, () => {
+  let dir: string, code: ReturnType<typeof clone>, m: ReturnType<typeof place>, port: number; const ocsr = (...a: string[]) => run(m.env, join(code.here, "ocsr"), a);
+  before(async () => { dir = mkdtempSync(join(tmpdir(), "ocsr-machine-")); code = clone(dir); m = place(join(dir, "m"), "git node npm"); port = await free(); m.env.OCSR_PORT = String(port); }); after(async () => { await ocsr("down"); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
+  const version = () => code.git(code.here, "log", "-1", "--format=%s"), outcome = () => read(join(m.home, ".cache/ocsr/update.outcome"));
+
+  test("an update is built and tried beside the running desk, then takes its place", async () => {
+    assert.equal((await ocsr()).code, 0); assert.match((await ocsr("update")).out, /newest version/);
+    code.publish("A better desk", { "server/better.ts": "export {};\n" }); const r = await ocsr("update"); assert.equal(r.code, 0, r.all); assert.match(r.out, /A better desk/); assert.equal(version(), "A better desk"); assert.match(outcome(), /^updated /); assert.ok(await answers(port));
+  });
+  test("a version that does not start is never switched to", async () => {
+    const main = read(join(code.origin, "server/main.ts")); code.publish("A broken desk", { "server/main.ts": "throw new Error('broken');\n" }); const r = await ocsr("update"); assert.equal(r.code, 1); assert.match(r.err, /Nothing was changed/); assert.equal(version(), "A better desk"); assert.ok(await answers(port)); code.publish("Repaired", { "server/main.ts": main });
+  });
+  test("a version that fails only on this desk goes back by itself, with the work as it was", async () => {
+    // It starts on an empty desk, damages the database of a real one, and gives up.
+    mkdirSync(join(m.home, "ocsr/workspaces/mine"), { recursive: true }); const main = read(join(code.origin, "server/main.ts")), before = read(join(m.home, "ocsr/config.json"));
+    code.publish("Fails here", { "server/main.ts": `const fs = process.getBuiltinModule("node:fs");\nif (fs.existsSync(process.env.OCSR_HOME + "/workspaces/mine")) { fs.writeFileSync(process.env.OCSR_HOME + "/desk.db", "damaged"); process.exit(1); }\n${main}` });
+    const r = await ocsr("update"); assert.equal(r.code, 1, r.all); assert.match(r.err, /the one you had is back/); assert.equal(version(), "A better desk"); assert.ok(await answers(port)); assert.match(outcome(), /^failed The new version did not start/); assert.equal(read(join(m.home, "ocsr/config.json")), before); assert.match(read(join(m.home, "ocsr/desk.db")), /^SQLite format 3/);
+  });
+  test("changes of your own are not overwritten", async () => { writeFileSync(join(code.here, "LICENSE"), "mine\n"); const r = await ocsr("update"); assert.equal(r.code, 1); assert.match(r.err, /LICENSE/); assert.equal(read(join(code.here, "LICENSE")), "mine\n"); });
+
+  test("a backup made while the desk is in use brings everything back", async () => {
+    const auth = { Authorization: "Bearer " + JSON.parse(read(join(m.home, "ocsr/config.json"))).key }, api = (method: string, path: string, body?: object) => fetch(`http://127.0.0.1:${port}/api${path}`, { method, headers: auth, body: body && JSON.stringify(body) }).then((r) => r.json());
+    await api("PATCH", "/prefs", { fontSize: 17 }); const ws = await api("POST", "/workspaces", { name: "Kept" }); await api("PUT", `/workspaces/${ws.id}/file/a%20b/é.c`, { text: "int x;\n" });
+    const file = join(dir, "desk.tar.gz"); assert.equal((await ocsr("backup", file)).code, 0); await api("PATCH", "/prefs", { fontSize: 11 }); await api("DELETE", `/workspaces/${ws.id}`);
+    const r = await ocsr("restore", file); assert.equal(r.code, 0, r.all); assert.equal((await api("GET", "/prefs")).fontSize, 17); assert.equal((await api("GET", `/workspaces/${ws.id}/file/a%20b/é.c`)).text, "int x;\n"); assert.match(r.out, /before is in ~\/ocsr\.before-/);
+    assert.equal((await ocsr("backup", join(m.home, "ocsr/x.tar.gz"))).code, 1, "not into itself");
+  });
+  test("only a backup can be restored", async () => {
+    const bad = join(dir, "bad.tar.gz"); for (const args of [["-czf", bad, "-C", code.here, "docs"], ["-czf", bad, "-C", code.here, "--transform=s,docs,ocsr/../..,", "docs"]]) { execFileSync("tar", args, { stdio: "ignore" }); const r = await ocsr("restore", bad); assert.equal(r.code, 1); assert.match(r.err, /not a backup/); }
+    writeFileSync(bad, "nonsense"); assert.equal((await ocsr("restore", bad)).code, 1); assert.ok(await answers(port));
+  });
+  test("it says what is wrong, in words", async () => {
+    assert.equal((await ocsr("doctor")).code, 0); await ocsr("down"); assert.equal((await ocsr("status")).code, 3); const f = join(m.home, "ocsr/config.json"), good = read(f);
+    writeFileSync(f, good.replace("{", "{,")); const r = await ocsr(); assert.equal(r.code, 1); assert.match(r.all, /config\.json is not valid JSON/); assert.match((await ocsr("doctor")).out, /Settings +damaged/); writeFileSync(f, good); assert.equal((await ocsr()).code, 0); assert.equal((await ocsr("nonsense")).code, 1);
+  });
+});

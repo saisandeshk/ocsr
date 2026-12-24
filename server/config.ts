@@ -21,6 +21,10 @@ export type Config = {
   sources: Record<string, Partial<SourceRepo>>;
   /** Folders whose PDFs appear in the library. */
   books: string[];
+  /** What to call this machine, instead of its hostname. */
+  name?: string;
+  /** How a laptop reaches this machine, "you@host" or "you@host:2222", when ./ocsr guesses it wrong. */
+  address?: string;
 };
 
 export const expand = (p: string) => resolve(p.replace(/^~(?=\/|$)/, homedir()));
@@ -28,7 +32,8 @@ const file = join(home, "config.json");
 
 export function loadConfig(): Config {
   for (const d of [home, join(home, "workspaces"), join(home, "library"), cache]) mkdirSync(d, { recursive: true, mode: 0o700 });
-  const saved: Partial<Config> = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  let saved: Partial<Config> = {};
+  try { if (existsSync(file)) saved = JSON.parse(readFileSync(file, "utf8")); } catch (e: any) { console.error(`${file} is not valid JSON (${e.message}). Correct it, or delete it to start with a new key.`); process.exit(1); }
   const config: Config = { port: 4747, key: randomBytes(24).toString("base64url"), sources: {}, books: [], ...saved };
   if (process.env.OCSR_PORT) config.port = Number(process.env.OCSR_PORT);
   if (!saved.key) saveConfig(config);

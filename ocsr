@@ -1,0 +1,340 @@
+#!/usr/bin/env bash
+# ocsr, on the machine it runs on. `./ocsr` sets everything up and says what to paste on the laptop; after that it only
+# reports. Your work is in ~/ocsr. Everything in ~/.cache/ocsr can be deleted and comes back.
+# The laptop has a command of the same name: laptop/ocsr.ps1 (Windows) and laptop/ocsr.sh (Linux).
+set -uo pipefail
+
+root=$(readlink -f "${BASH_SOURCE[0]}") root=${root%/*}
+home=$(realpath -ms "${OCSR_HOME:-$HOME/ocsr}") cache=$(realpath -ms "${OCSR_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/ocsr}") name=${OCSR_SERVICE:-ocsr}
+unit=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$name.service link=$HOME/.local/bin/$name
+log=$cache/$name.log pidfile=$cache/$name.pid keys=$HOME/.ssh/authorized_keys node=
+
+# ── Saying things ────────────────────────────────────────────────────────────
+
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then live=1 B=$'\e[1m' D=$'\e[2m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' X=$'\e[0m'; else live='' B='' D='' G='' Y='' R='' X=''; fi
+row() { printf '  %s%-11s%s%s\n' "$D" "$1" "$X" "$2"; }
+line() { printf '  %s\n' "$@" | sed 's/ *$//'; }
+# The first sentence says what happened, the others what to do about it.
+die() { printf '\n  %s%s%s\n' "$R" "$1" "$X" >&2; shift; [ $# = 0 ] || printf '  %s\n' "$@" >&2; echo >&2; exit 1; }
+tilde() { case $1 in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
+# What to type to get this script again: its name when it is on the PATH, otherwise the way it was started.
+me() { if [ "$(readlink -f "$(command -v "$name" || true)")" = "$root/ocsr" ]; then echo "$name"; else echo ./ocsr; fi; }
+
+# step LABEL DOING DONE command…: one line, rewritten when the command ends. Its output goes to a log, shown only if it fails.
+step() {
+  local label=$1 doing=$2 done=$3 out=$cache/setup.log t=$SECONDS pid; shift 3
+  "$@" >"$out" 2>&1 </dev/null & pid=$!
+  trap 'kill "$pid" 2>/dev/null; echo; exit 130' INT TERM
+  while [ "$live" ] && kill -0 "$pid" 2>/dev/null; do printf '\r  %s%-11s%s%s %s%d s%s ' "$D" "$label" "$X" "$doing" "$D" $((SECONDS - t)) "$X"; sleep .1; done
+  wait "$pid"; local code=$?; trap - INT TERM; [ -z "$live" ] || printf '\r\e[K'
+  if [ $code = 0 ]; then row "$label" "$done$([ $((SECONDS - t)) -lt 2 ] || printf ' %s%d s%s' "$D" $((SECONDS - t)) "$X")"; return; fi
+  row "$label" "${R}failed$X"; echo; tail -n 14 "$out" | sed 's/^/    /'; echo; line "All of it: $(tilde "$out")"; return 1
+}
+
+# ── What this copy knows about itself ────────────────────────────────────────
+
+# A setting from ~/ocsr/config.json. They are plain words and numbers, so this works before there is a Node to ask.
+conf() { grep -oE "\"$1\" *: *\"?[^\",}]*" "$home/config.json" 2>/dev/null | head -n 1 | sed -E "s/^\"$1\" *: *\"?//; s/ *\$//"; }
+port() { local p=${OCSR_PORT:-$(conf port)}; echo "${p:-4747}"; }
+busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+free_port() { local p=$1; while busy "$p"; do p=$((p + 1)); done; echo "$p"; }
+# Is it our own desk that answers? On a shared machine someone else's could be on that port. (The key goes through stdin:
+# arguments can be seen by everyone here.)
+answers() { local k; k=$(conf key); [ "$k" ] && curl -fsS -m 3 --noproxy '*' -o /dev/null -K - "http://127.0.0.1:$(port)/api/about" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null; }
+# newer MARK place…: has anything in these places changed since MARK was written?
+newer() { local mark=$1 p found=(); shift; for p; do [ ! -e "$p" ] || found+=("$p"); done; [ ! -e "$mark" ] || [ "$(find "${found[@]}" -newer "$mark" -print -quit)" ]; }
+
+find_node() { # Node 24 or later with npm beside it, wherever it was put
+  local c
+  for c in "$(command -v node || true)" "$cache/node/bin/node" "${NVM_DIR:-$HOME/.nvm}"/versions/node/*/bin/node \
+    "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"/installs/node/*/bin/node "${FNM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fnm}"/node-versions/*/installation/bin/node \
+    "${VOLTA_HOME:-$HOME/.volta}"/tools/image/node/*/bin/node /usr/local/bin/node /usr/bin/node; do
+    [ -x "$c" ] || continue
+    c=$("$c" -p 'parseInt(process.versions.node) >= 24 ? process.execPath : ""' 2>/dev/null) && [ "$c" ] && [ -e "${c%/*}/npm" ] && node=$c && return
+  done; return 1
+}
+fetch_node() { # a private copy, checked against the sums nodejs.org publishes
+  local from=https://nodejs.org/dist/latest-v24.x arch sum file new=$cache/node.new
+  case $(uname -sm) in 'Linux x86_64') arch=linux-x64 ;; 'Linux aarch64') arch=linux-arm64 ;; *) echo "Node has no ready build for $(uname -sm). Install Node 24 yourself, then run this again."; return 1 ;; esac
+  if ldd --version 2>&1 | grep -qi musl; then echo "Node's ready builds do not run on this system. Install its own packages (apk add nodejs npm), then run this again."; return 1; fi
+  rm -rf "$new" && mkdir -p "$new" && curl -fsSL --retry 3 -o "$new/sums" "$from/SHASUMS256.txt" || { echo "nodejs.org does not answer. Is this machine online?"; return 1; }
+  read -r sum file < <(grep -- "-$arch.tar.gz\$" "$new/sums") && curl -fsSL --retry 3 -o "$new/$file" "$from/$file" || { echo "The download from nodejs.org broke off. Run this again."; return 1; }
+  echo "$sum  $new/$file" | sha256sum -c --status || { echo "What arrived from nodejs.org is damaged: its checksum is wrong. Run this again."; return 1; }
+  tar -xzf "$new/$file" -C "$new" --strip-components=1 && rm "$new/$file" "$new/sums" && rm -rf "$cache/node" && mv "$new" "$cache/node"
+}
+npm_in() { cd "$1" && shift && PATH=${node%/*}:$PATH exec npm "$@"; }
+
+prepare() { # DIR: its packages and the built app, each only when what it is made from has changed
+  local dir=$1 lock mark; lock=$(sha256sum <"$dir/package-lock.json" | cut -c1-16) mark=$dir/node_modules/.ocsr
+  if [ ! -L "$dir/node_modules" ] && [ "$(cat "$mark" 2>/dev/null)" != "$lock" ]; then
+    # Packages someone installed by hand count, when npm's own note says they match.
+    if [ -e "$mark" ] || newer "$dir/node_modules/.package-lock.json" "$dir/package-lock.json"; then step Packages installing installed npm_in "$dir" ci --include=dev --no-audit --no-fund || return 1; fi
+    echo "$lock" >"$mark"
+  fi
+  if newer "$dir/client/dist/index.html" "$dir"/client/{src,public,index.html,vite.config.ts,svelte.config.js,compress.ts} "$dir/shared" "$dir/package-lock.json"; then step App building built npm_in "$dir" run build || return 1; fi
+}
+
+# ── Running ──────────────────────────────────────────────────────────────────
+
+sc() { systemctl --user "$@"; }
+has_systemd() { [ "${XDG_RUNTIME_DIR:-}" ] || export XDG_RUNTIME_DIR="/run/user/$(id -u)"; [ "$(command -v systemctl)" ] && sc show-environment >/dev/null 2>&1; }
+lingers() { [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ]; }
+pid() { local p; p=$(cat "$pidfile" 2>/dev/null) && grep -qa server/main.ts "/proc/$p/cmdline" 2>/dev/null && echo "$p"; }
+
+service_path() { # The desk runs your compilers, so it needs this terminal's PATH, not the bare one a service gets. Folders it knew before stay.
+  local d seen=: known; known=$(sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "$unit" 2>/dev/null | sed 's/%%/%/g')
+  while IFS= read -r -d : d; do case $d in *node_modules/.bin | *fnm_multishells* | [!/]* | '') ;; *) if [ -d "$d" ] && [ "${seen#*:"$d":}" = "$seen" ]; then seen+=$d:; fi ;; esac
+  done < <(if [ -t 0 ]; then printf '%s:%s:' "$PATH" "$known"; else printf '%s:%s:' "$known" "$PATH"; fi)
+  seen=${seen#:}; echo "${seen%:}"
+}
+write_unit() {
+  local v text; mkdir -p "${unit%/*}"
+  text="# Written by $root/ocsr. Change the settings in $home/config.json instead.
+[Unit]
+Description=ocsr, a learning desk
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+ExecStart=\"$root/ocsr\" _serve
+Environment=\"PATH=$(service_path)\"
+$(for v in "OCSR_HOME=$home" "OCSR_CACHE=$cache" "OCSR_SERVICE=$name" ${OCSR_PORT:+"OCSR_PORT=$OCSR_PORT"} ${LANG:+"LANG=$LANG"}; do echo "Environment=\"$v\""; done)
+StandardOutput=append:$log
+StandardError=append:$log
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target"
+  text=${text//%/%%}; [ "$text" = "$(cat "$unit" 2>/dev/null)" ] || printf '%s\n' "$text" >"$unit"
+}
+serve() { # what the service runs. Finding Node each time means an updated or removed one does not break it.
+  mkdir -p "$cache"; find_node || fetch_node || exit 1
+  if [ "$(stat -c %s "$log" 2>/dev/null || echo 0)" -gt 4000000 ]; then tail -c 500000 "$log" >"$log.old" && cat "$log.old" >"$log"; rm -f "$log.old"; fi
+  echo $$ >"$pidfile"; touch "$cache/$name.started"; cd "$root" && export OCSR_HOME="$home" OCSR_CACHE="$cache" && exec "$node" server/main.ts
+}
+halt() {
+  local p i; if has_systemd && [ -e "$unit" ]; then sc stop "$name" 2>/dev/null; fi
+  p=$(pid) || return 0; kill "$p"; for ((i = 0; i < 100; i++)); do kill -0 "$p" 2>/dev/null || return 0; sleep .1; done; kill -9 "$p"
+}
+start() { # and wait until it answers; fails as soon as it has clearly given up
+  local i
+  if has_systemd; then write_unit; { sc daemon-reload && sc enable --quiet "$name" && sc restart "$name"; } 2>>"$log" || return 1
+  else halt; setsid nohup "$root/ocsr" _serve >>"$log" 2>&1 </dev/null 9>&- & fi
+  for ((i = 0; i < 150; i++)); do answers && return; sleep .1; if [ $i -gt 15 ] && ! pid >/dev/null; then return 1; fi; done; return 1
+}
+ensure() { # everything up to a desk that answers; only says what it had to do
+  local tool; for tool in curl git tar gzip sha256sum; do [ "$(command -v $tool)" ] || die "ocsr needs $tool, which is not installed." "$(how "$tool")"; done
+  mkdir -p "$cache" "$home" "${link%/*}" || die "Cannot create $home and $cache."
+  chmod 700 "$home" "$cache"; [ -e "$cache/CACHEDIR.TAG" ] || printf 'Signature: 8a477f597d28d172789f06886806bc55\n# Made by ocsr. This folder can be deleted.\n' >"$cache/CACHEDIR.TAG"
+  if [ "$(command -v flock)" ]; then exec 9>"$cache/lock"; flock -n 9 || { line "Another ./ocsr is at work. Waiting for it."; flock 9; }; fi
+  find_node || { step Node "fetching a private copy" "a private copy, in $(tilde "$cache")" fetch_node && find_node; } || die "ocsr needs Node 24 or later." "Install it from https://nodejs.org, then run this again."
+  prepare "$root" || die "ocsr is not ready." "What went wrong is above."
+  if [ -L "$link" ] || [ ! -e "$link" ]; then [ "$(readlink "$link")" = "$root/ocsr" ] || ln -sfn "$root/ocsr" "$link"; else die "$(tilde "$link") is a different program." "The laptop looks for ocsr there. Move that file away, then run this again."; fi
+  if [ -z "$(conf key)" ] && [ -z "${OCSR_PORT:-}" ] && busy "$(port)"; then printf '{\n  "port": %s\n}\n' "$(free_port $(($(port) + 1)))" >"$home/config.json"; fi
+  answers && ! newer "$cache/$name.started" "$root/server" "$root/shared" "$root/package-lock.json" && return
+  start || { echo; tail -n 12 "$log" | sed 's/^/    /'; die "ocsr does not start." "Its last words are above; all of them: $(me) logs"; }
+  row Desk started
+}
+
+# ── The laptop ───────────────────────────────────────────────────────────────
+
+address() { # how a laptop reaches this machine: what config.json says, or the address your own SSH came in on
+  local a c; a=$(conf address); if [ "$a" ]; then echo "$a"; return; fi
+  read -r -a c <<<"${SSH_CONNECTION:-}"
+  case ${c[2]:-} in '' | 127.* | ::1 | fe80:*) ;; *:*) a="$(id -un)@[${c[2]}]" ;; *) a="$(id -un)@${c[2]}" ;; esac
+  if [ "$a" ]; then [ "${c[3]}" = 22 ] || a+=:${c[3]}; echo "$a" | tee "$cache/address" 2>/dev/null; return; fi
+  cat "$cache/address" 2>/dev/null || echo "$(id -un)@$(hostname -I 2>/dev/null | cut -d' ' -f1 | grep . || uname -n)"
+}
+lines() { # windows=… and linux=…: the one line to paste on each kind of laptop
+  local from to; from=$(git -C "$root" remote get-url origin 2>/dev/null | sed -nE 's#^(https://|git@|ssh://git@)github\.com[:/]([^/]+/[^/]+)$#\2#p')
+  from=https://raw.githubusercontent.com/${from:-saisandeshk/ocsr}; from=${from%.git}/main/laptop
+  if [ "${WSL_DISTRO_NAME:-}" ]; then echo "windows=\$ocsr='wsl:$WSL_DISTRO_NAME'; irm $from/ocsr.ps1 | iex"; return; fi
+  to=$(address); echo "windows=\$ocsr='$to'; irm $from/ocsr.ps1 | iex"; echo "linux=curl -fsSL $from/ocsr.sh | bash -s add $to"
+}
+laptops() { sed -n 's/^restrict,port-forwarding ssh-ed25519 [^ ]* ocsr@//p' "$keys" 2>/dev/null; }
+paste_this() {
+  local l; line "${B}On your laptop, paste this once.$X" ""
+  while IFS= read -r l; do case $l in windows=*) line "${D}Windows, in PowerShell$X" "${l#*=}" "" ;; linux=*) line "${D}Linux$X" "${l#*=}" "" ;; esac; done < <(lines)
+  if [ -z "${SSH_CONNECTION:-}${WSL_DISTRO_NAME:-}" ] && [ "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then line "${D}To use it on this computer itself$X" "$(me) icon" ""; fi
+}
+facts() {
+  local how; printf '\n  %socsr is running%s\n\n' "$G$B" "$X"; row Address "http://127.0.0.1:$(port)"; row "Your work" "$(tilde "$home")"
+  if ! has_systemd; then how="in the background until this machine restarts; $(me) starts it again"; elif lingers; then how="as a service that starts with the machine"; else how="as a service that starts when you log in"; fi
+  row Runs "$how"; if has_systemd && ! lingers; then row "" "${D}To keep it running after you log out: loginctl enable-linger$X"; fi
+}
+report() {
+  local who; facts; who=$(laptops | paste -sd, | sed 's/,/, /g')
+  if [ "$who" ]; then row Laptops "$who"; echo; line "Open it from the ocsr icon on your laptop. For another laptop: $(me) laptop" ""; else echo; paste_this; fi
+}
+laptop() {
+  case ${1:-} in
+    remove) [ "${2:-}" ] || die "Which laptop?" "$(me) laptop remove NAME, one of: $(laptops | paste -sd' ')"; laptops | grep -qxF -- "$2" || die "No laptop called $2 is set up."
+      drop_key " ocsr@$2"; line "" "$2 can no longer reach this machine with ocsr's key." "If it was lost, also run: $(me) key new" "" ;;
+    '') echo; paste_this; if [ "$(laptops)" ]; then row "Set up" "$(laptops | paste -sd, | sed 's/,/, /g')"; row "" "${D}To lock one out: $(me) laptop remove NAME$X"; echo; fi ;;
+    *) die "$(me) laptop takes no '$1'." ;;
+  esac
+}
+drop_key() { [ ! -e "$keys" ] || { grep -vF -- "$1" "$keys" >"$keys.ocsr"; cat "$keys.ocsr" >"$keys"; rm -f "$keys.ocsr"; }; }
+bundle_version() { cd "$root" && find helper laptop -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
+bundle() { # everything the laptop needs, as this machine has it: the helper, the laptop's own command, the icon
+  local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -r "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
+  cp "$root"/laptop/* "$t" && bundle_version >"$t/version"
+  # Chromium derives an extension's id from its public key: the first half of its hash, in letters a to p.
+  [ ! -f "$t/helper/manifest.json" ] || sed -nE 's/.*"key": *"([^"]+)".*/\1/p' "$t/helper/manifest.json" | base64 -d 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p >"$t/helper-id"
+  tar -C "$t" -czf - . ; rm -rf "$t"
+}
+# What a laptop says over SSH: here is my key, start the desk if it is down (unless --still), and tell me how to open it.
+hello() {
+  if [ "${1:-}" = --still ]; then shift; else ensure >&2; fi
+  if [[ ${1:-} =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+\ ocsr@[A-Za-z0-9._-]+$ ]]; then
+    mkdir -p "${keys%/*}" && chmod 700 "${keys%/*}" && touch "$keys" && chmod 600 "$keys" || die "Cannot write $keys."
+    if ! grep -qF -- "$1" "$keys"; then [ -z "$(tail -c1 "$keys")" ] || echo >>"$keys"; echo "restrict,port-forwarding $1" >>"$keys"; fi
+  fi
+  printf 'ocsr-laptop 1\nname %s\nport %s\nkey %s\nversion %s\n' "$(conf name | grep . || uname -n | cut -d. -f1)" "$(port)" "$(conf key)" "$(bundle_version)"
+}
+
+# ── Commands ─────────────────────────────────────────────────────────────────
+
+status() {
+  local p; p=$(pid); if ! answers; then printf '\n  %socsr is not running%s\n\n' "$Y$B" "$X"; [ -z "$p" ] || line "A process is there (pid $p) but does not answer. See: $(me) logs"; line "Start it with: $(me)" ""; return 3; fi
+  facts; row Laptops "$(laptops | paste -sd, | sed 's/,/, /g' | grep . || echo "none yet: $(me) laptop")"; [ ! "$(command -v ps)" ] || row Since "$(ps -o lstart= -p "$p"), using $(($(ps -o rss= -p "$p") / 1024)) MB"
+  row Version "$(sed -nE 's/^  "version": "(.*)",/\1/p' "$root/package.json"), $(git -C "$root" log -1 --format='%h of %cd' --date=short 2>/dev/null)"; row Disk "$(du -sh "$home" 2>/dev/null | cut -f1) of your work, $(du -sh "$cache" 2>/dev/null | cut -f1) that can be rebuilt"; echo
+}
+down() { halt; line "" "Stopped. $(me) starts it again; so does opening it from the laptop." ""; }
+logs() { [ -e "$log" ] || die "There is no log yet."; if [ -t 1 ]; then line "${D}$(tilde "$log"), Ctrl+C to leave$X" ""; exec tail -n 100 -F "$log"; else tail -n 200 "$log"; fi; }
+open() { ensure >&2; echo "http://127.0.0.1:$(port)/?key=$(conf key)"; [ ! -t 1 ] || line "" "${D}The key in it opens your desk and runs code as you: keep it to yourself.$X" "${D}From another computer it needs a tunnel: ssh -N -L $(port):127.0.0.1:$(port) $(address)$X"; }
+new_key() {
+  [ "${1:-}" = new ] || die "To replace the key that opens this desk: $(me) key new"; ensure >&2
+  "$node" -e 'const fs = require("fs"), [, f] = process.argv, c = JSON.parse(fs.readFileSync(f, "utf8")); c.key = require("crypto").randomBytes(24).toString("base64url"); fs.writeFileSync(f + ".new", JSON.stringify(c, null, 2) + "\n", { mode: 0o600 }); fs.renameSync(f + ".new", f);' "$home/config.json" || die "Cannot change $home/config.json."
+  start || die "ocsr does not start with the new key." "See: $(me) logs"; line "" "The desk has a new key. Laptops with the ocsr icon fetch it by themselves; old addresses stop working." ""
+}
+icon() { # for sitting in front of this machine: the laptop's window, without the tunnel
+  [ -z "${WSL_DISTRO_NAME:-}" ] || { echo; paste_this; return; }; ensure >&2; exec bash "$root/laptop/ocsr.sh" add here
+}
+
+backup() { # FILE, or - for a stream: all of ~/ocsr. The database is copied by SQLite itself, so it is whole even while in use.
+  local to=${1:-ocsr-$(date +%Y-%m-%d).tar.gz} t code; [ -d "$home" ] || die "There is nothing in $(tilde "$home") yet."; find_node || die "ocsr is not set up here yet." "Run: $(me)"
+  umask 077; if [ "$to" != - ]; then case $(readlink -f -- "$to") in "$(readlink -f "$home")"/*) die "Put the backup outside $(tilde "$home"), or it would contain itself." ;; esac; fi
+  mkdir -p "$cache" && t=$(mktemp -d "$cache/backup.XXXXXX") || die "Cannot write in $(tilde "$cache")."; trap 'rm -rf "$t"' EXIT
+  if [ -e "$home/desk.db" ]; then "$node" -e 'const [, from, to] = process.argv; new (require("node:sqlite").DatabaseSync)(from).prepare("vacuum into ?").run(to)' "$home/desk.db" "$t/copy.db" || die "The database in $(tilde "$home") cannot be read."; fi
+  pack() { local db=(); [ ! -e "$t/copy.db" ] || db=(-C "$t" ./copy.db); tar -czf - --transform='flags=rSH;s,^\.,ocsr,;s,^ocsr/copy\.db$,ocsr/desk.db,' --warning=no-file-changed --exclude='./desk.db*' -C "$home" . "${db[@]}"; }
+  if [ "$to" = - ]; then pack; [ $? -le 1 ]; return; fi
+  if [ -d "$to" ]; then to=${to%/}/ocsr-$(date +%Y-%m-%d).tar.gz; fi
+  pack >"$to.part"; code=$?; { [ $code -le 1 ] && mv -f "$to.part" "$to"; } || { rm -f "$to.part"; die "The backup could not be written to $to."; }
+  line "" "Backed up to $to ($(du -h "$to" | cut -f1))." "It holds your key: keep it private. To use it: $(me) restore $to" ""
+}
+restore() {
+  local file=${1:-} new=$home.restoring old; [ "$file" ] || die "Which backup?" "$(me) restore FILE"; [ -r "$file" ] || die "Cannot read $file."
+  # Anyone can hand you a file: look before unpacking, and unpack beside the desk, not over it.
+  tar -tzf "$file" 2>/dev/null | awk '!/^ocsr\// || /(^|\/)\.\.(\/|$)/ { bad = 1 } END { exit !NR || bad }' || die "$file is not a backup made by ocsr."
+  mkdir -p "$cache"; find_node || step Node "fetching a private copy" fetched fetch_node && find_node || die "ocsr needs Node 24 or later."
+  rm -rf "$new"; mkdir -p -m 700 "$new"; tar -xzf "$file" -C "$new" --strip-components=1 || { rm -rf "$new"; die "$file could not be unpacked." "Is there room on the disk?"; }
+  if [ -e "$new/desk.db" ]; then "$node" -e 'const r = new (require("node:sqlite").DatabaseSync)(process.argv[1]).prepare("pragma quick_check").get(); process.exit(r.quick_check === "ok" ? 0 : 1)' "$new/desk.db" 2>/dev/null || { rm -rf "$new"; die "The database in $file is damaged. Nothing was changed."; }; fi
+  halt; if [ "$(ls -A "$home" 2>/dev/null)" ]; then old=$home.before-$(date +%Y%m%d-%H%M%S); mv "$home" "$old" || die "Cannot move $(tilde "$home") aside."; else rm -rf "$home"; fi
+  mv "$new" "$home"; row Restored "$(find "$home/workspaces" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) workspaces, from $file"; [ -z "${old:-}" ] || row "" "What was there before is in $(tilde "$old")"
+  ensure; report
+}
+
+try() { # DIR: does this version answer, on a desk of its own that is thrown away?
+  local dir=$1 h p port k i ok=1; h=$(mktemp -d "$cache/try.XXXXXX") port=$(free_port 4800)
+  (cd "$dir" && OCSR_HOME=$h OCSR_PORT=$port exec "$node" server/main.ts) & p=$!
+  for ((i = 0; i < 100 && ok; i++)); do sleep .1; kill -0 $p 2>/dev/null || break; k=$(home=$h conf key); [ -z "$k" ] || ! curl -fsS -m 3 --noproxy '*' -K - "http://127.0.0.1:$port/" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null | grep -q 'id="app"' || ok=; done
+  kill $p 2>/dev/null; wait $p 2>/dev/null; rm -rf "$h"; [ -z "$ok" ] || { echo "The new version does not answer."; return 1; }
+}
+swap() { # take DIR's built app and packages; what they replace goes to PREV
+  local dir=$1 prev=$2 p; for p in client/dist node_modules; do [ -L "$dir/$p" ] || [ ! -e "$dir/$p" ] || { mkdir -p "$prev/${p%/*}"; rm -rf "${prev:?}/$p"; if [ -e "$root/$p" ]; then mv "$root/$p" "$prev/$p"; fi; mv "$dir/$p" "$root/$p"; } || return 1; done
+}
+outcome() { printf '%s\n' "$*" >"$cache/update.outcome"; } # the app shows this once it is back
+update() {
+  local old new next=$cache/next prev=$cache/previous g=(git -C "$root") f n; mkdir -p "$cache"; rm -f "$cache/update.outcome"
+  fail() { outcome "failed $1"; die "$@"; }
+  "${g[@]}" rev-parse HEAD >/dev/null 2>&1 || fail "This folder is not a git clone, so it cannot update itself." "Clone the repository somewhere, and run ./ocsr there: your work in $(tilde "$home") is picked up."
+  new=$("${g[@]}" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null) || fail "This copy is on $("${g[@]}" branch --show-current), which follows no branch on the server." "Follow the main one with: git switch main"
+  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -o BatchMode=yes' step Fetch looking "looked for a new version" "${g[@]}" fetch --quiet || fail "The new version cannot be fetched." "Is this machine online, and may it read $("${g[@]}" remote get-url origin)?"
+  old=$("${g[@]}" rev-parse HEAD) new=$("${g[@]}" rev-parse "$new") n=$("${g[@]}" rev-list --count "$old..$new")
+  if [ "$n" = 0 ]; then outcome "same $old"; line "" "This is the newest version." ""; return; fi
+  "${g[@]}" merge-base --is-ancestor "$old" "$new" || fail "This copy has commits of its own, so it cannot simply move forward." "Put them on top of the new ones with: git -C $(tilde "$root") pull --rebase"
+  f=$("${g[@]}" status --porcelain --untracked-files=no | cut -c4- | paste -sd' '); [ -z "$f" ] || fail "Some of ocsr's own files are changed here: $f" "Commit the changes, or drop them with: git -C $(tilde "$root") checkout ."
+  echo; "${g[@]}" log --reverse --format='    %s' "$old..$new" | tail -n 15; [ "$n" -le 15 ] || line "  and $((n - 15)) before these"; echo
+  # Built and tried beside the running one, which goes on until the new one is known to work.
+  if [ "$(command -v flock)" ]; then exec 9>"$cache/lock"; flock -n 9 || fail "Another ./ocsr is at work." "Try again when it is done."; fi
+  find_node || fail "Node 24 or later is missing." "Run: $(me)"; rm -rf "$next" "$prev"; mkdir -p "$next"; "${g[@]}" archive "$new" | tar -x -C "$next" || fail "The new version cannot be unpacked in $(tilde "$cache")." "Is there room on the disk?"
+  if cmp -s "$root/package-lock.json" "$next/package-lock.json" && [ -d "$root/node_modules" ]; then ln -s "$root/node_modules" "$next/node_modules"; fi
+  prepare "$next" && step Try "starting it on the side" "the new one answers" try "$next" || { rm -rf "$next"; fail "The new version does not work here. Nothing was changed; the one you had is still running."; }
+  halt; mkdir -p "$prev"; cp -p "$home"/desk.db* "$prev/" 2>/dev/null
+  if "${g[@]}" merge --quiet --ff-only "$new" >>"$log" 2>&1 && swap "$next" "$prev"; then
+    touch "$root/client/dist/index.html"; rm -rf "$next"
+    # From here on it is the new version's own script that knows how to start it. It must answer, or everything goes back.
+    if "$root/ocsr" _start; then rm -rf "$prev"; outcome "updated $old $new"; row Desk "running the new version, $("${g[@]}" log -1 --format='%h of %cd' --date=short)"; echo; return; fi
+  fi
+  halt; "${g[@]}" reset --quiet --keep "$old"; swap "$prev" "$next"; touch "$root/client/dist/index.html"; if [ -e "$prev/desk.db" ]; then rm -f "$home"/desk.db*; cp -p "$prev"/desk.db* "$home/"; fi; rm -rf "$next" "$prev"
+  start || fail "The new version did not start, and neither does the one you had." "See: $(me) logs"
+  fail "The new version did not start, so the one you had is back and running." "What went wrong is in: $(me) logs"
+}
+# The app's own Update button. The update stops the desk, so it must not be the desk's child.
+update_apart() {
+  local out=$cache/update.log e=("PATH=$PATH" "HOME=$HOME" "OCSR_HOME=$home" "OCSR_CACHE=$cache" "OCSR_SERVICE=$name" ${OCSR_PORT:+"OCSR_PORT=$OCSR_PORT"} ${XDG_CONFIG_HOME:+"XDG_CONFIG_HOME=$XDG_CONFIG_HOME"}); : >"$out"
+  if has_systemd; then sc reset-failed "$name-update" 2>/dev/null; systemd-run --user --quiet --collect --unit="$name-update" -p "StandardOutput=append:$out" -p "StandardError=append:$out" "${e[@]/#/--setenv=}" "$root/ocsr" update
+  else setsid nohup env "${e[@]}" "$root/ocsr" update >"$out" 2>&1 </dev/null & fi
+}
+
+how() { # how to install something here
+  if [ "$(command -v apt)" ]; then echo "sudo apt install $1"; elif [ "$(command -v dnf)" ]; then echo "sudo dnf install $1"; elif [ "$(command -v pacman)" ]; then echo "sudo pacman -S $1"; elif [ "$(command -v apk)" ]; then echo "sudo apk add $1"; else echo "Install $1 with this system's package manager"; fi
+}
+doctor() {
+  local bad=0 free t; ok() { row "$1" "$G$2$X${3:+  $D$3$X}"; }; no() { row "$1" "$R$2$X"; row "" "$3"; bad=1; }; hm() { row "$1" "$Y$2$X"; row "" "$3"; }; echo
+  if find_node; then ok Node "$("$node" --version)" "$(tilde "$node")"; else no Node missing "$(me) fetches a private copy"; fi
+  for t in git curl tar; do if [ "$(command -v $t)" ]; then ok "$t" "$($t --version | grep -oE '[0-9]+\.[0-9.]+' | head -n 1)"; else no "$t" missing "$(how $t)"; fi; done
+  if answers; then ok Desk running "port $(port)"; elif [ -e "$home/config.json" ] && [ "$node" ] && ! "$node" -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$home/config.json" 2>/dev/null; then no Settings damaged "$(tilde "$home/config.json") is not valid JSON. Correct it, or delete it to start with a new key."; elif busy "$(port)" && ! pid >/dev/null; then no Desk "port $(port) belongs to another program" "Choose another \"port\" in $(tilde "$home/config.json"), then run: $(me)"; else hm Desk "not running" "Start it with: $(me)"; fi
+  if ! has_systemd; then hm Service "none: this system has no systemd for you" "The desk runs in the background and stops with the machine. $(me), or opening it from the laptop, starts it."; elif lingers; then ok Service "starts with the machine"; else hm Service "starts when you log in" "To start with the machine and go on after you log out: loginctl enable-linger"; fi
+  if [ "$(command -v sshd)" ] || [ -x /usr/sbin/sshd ]; then ok "SSH server" installed; else hm "SSH server" "not found" "Only needed to reach this machine from another one: $(how openssh-server)"; fi
+  free=$(df -Pk "$home" 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }'); if [ "${free:-9}" -ge 3 ]; then ok Disk "${free:-?} GB free"; else hm Disk "$free GB free" "Compilers and language servers need about 3 GB. $(tilde "$cache") can be emptied."; fi
+  [ -z "$node" ] || { echo; line "${D}What the desk can run$X"; "$node" "$root/server/modules/system.ts" | while IFS=$'\x1f' read -r t v h; do if [ "$v" ]; then ok "$t" "$v"; else hm "$t" missing "$h"; fi; done; }
+  echo; return $bad
+}
+uninstall() {
+  halt; if [ -e "$unit" ]; then sc disable --quiet "$name" 2>/dev/null; rm -f "$unit"; sc daemon-reload 2>/dev/null; fi
+  if [ "$(readlink "$link")" = "$root/ocsr" ]; then rm -f "$link"; fi; drop_key " ocsr@"; if [ -e "$cache/CACHEDIR.TAG" ]; then rm -rf "$cache"; fi
+  line "" "ocsr is off this machine: the service, the laptops' keys and everything downloaded are gone." "Your work is still in $(tilde "$home"). This folder, $(tilde "$root"), can be deleted." ""
+}
+help() {
+  cat <<END
+
+  ${B}ocsr$X  a learning desk: any lesson, video or book beside a real IDE
+
+  ${B}./ocsr$X              set everything up, or say how it is
+  ${B}./ocsr laptop$X       what to paste on a laptop; ${D}laptop remove NAME$X locks one out
+  ${B}./ocsr icon$X         an icon on this computer, when you sit in front of it
+  ${B}./ocsr open$X         the address that opens the desk, with its key
+
+  ${B}./ocsr status$X       is it running, since when, how large
+  ${B}./ocsr logs$X         what it says
+  ${B}./ocsr down$X         stop       ${B}up$X  start       ${B}restart$X
+  ${B}./ocsr doctor$X       check every tool, and how to get what is missing
+  ${B}./ocsr update$X       get the new version; goes back by itself if it fails
+
+  ${B}./ocsr backup$X [FILE]     everything in $(tilde "$home"), as one file
+  ${B}./ocsr restore$X FILE      put a backup in place; what was there is kept
+  ${B}./ocsr key new$X           a new key, if the old one got out
+  ${B}./ocsr uninstall$X         remove it; your work in $(tilde "$home") stays
+
+  Settings are in $(tilde "$home/config.json"), explained in docs/SETUP.md.
+
+END
+}
+
+main() {
+  local cmd=${1:-up}; [ $# = 0 ] || shift
+  case $cmd in
+    up) ensure; report ;; down) down ;; restart) halt; ensure; report ;; status) status ;; logs) logs ;; open) open ;;
+    laptop) laptop "$@" ;; icon) icon ;; key) new_key "$@" ;; backup) backup "$@" ;; restore) restore "$@" ;; update) update ;; doctor) doctor ;; uninstall) uninstall ;; help | -h | --help) help ;;
+    _serve) serve ;; _start) start ;; _hello) hello "$@" ;; _bundle) bundle ;; _lines) lines; laptops | sed 's/^/laptop=/' ;; _version) bundle_version ;; _forget) drop_key "${1:?}" ;; _update) update_apart ;;
+    # These belong to the laptop's command. On a computer that is both, pass them on.
+    use | stop | add | forget | browser) if [ -x "$HOME/.local/share/ocsr/ocsr.sh" ]; then exec "$HOME/.local/share/ocsr/ocsr.sh" "$cmd" "$@"; fi; die "$cmd is a command of ocsr on the laptop, not here." "What there is here: $(me) help" ;;
+    *) die "There is no '$cmd'." "What there is: $(me) help" ;;
+  esac
+}
+main "$@"; exit $?
