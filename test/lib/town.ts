@@ -1,0 +1,26 @@
+// A small website with what makes opening sites in a frame hard: policies against it, sign-ins, pages that change their own
+// address or want the whole window, links that open windows, code worth copying, a long text.
+import { website } from "./helper.ts";
+
+const long = Array.from({ length: 120 }, (_, i) => `<p id="p${i}">Paragraph ${i}. A linked list keeps each value in a node of its own, with the address of the next one.</p>`).join("");
+const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><style>body{font:16px/1.6 sans-serif;margin:0;padding:24px;background:#fff;color:#111}pre{background:#eee;padding:12px}</style></head><body>${body}</body></html>`;
+const code = `<pre class="language-python"><code>def push(xs, x):\n    xs.append(x)\n    return xs\n</code></pre>`;
+
+export const town = () =>
+  website((q, r) => {
+    const { pathname } = new URL(q.url!, "http://x"), cookies = q.headers.cookie || "";
+    const html = (body: string, headers: Record<string, string | string[]> = {}) => { r.writeHead(200, { "Content-Type": "text/html", ...headers }); r.end(body); };
+    switch (pathname) {
+      case "/": return html(page("The first page", `<h1>First</h1><a id="two" href="/two">Two</a> <a id="blank" target="_blank" href="/three">Three</a> <a id="tube" href="https://youtu.be/aaaaaaaaaaa?t=12">Film</a> <a id="top" target="_top" href="/two">Top</a> <a id="pdf" href="/paper.pdf">Paper</a> <button id="push" onclick="history.pushState(1,'','/app/view');document.title='A view'">Push</button> <input id="name">${code}${long}`));
+      case "/two": return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
+      case "/three": return html(page("Page three", `<h1>Three</h1>${long}`));
+      case "/icon.svg": r.writeHead(200, { "Content-Type": "image/svg+xml" }); return r.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="tomato"/></svg>`);
+      case "/login": return html(page("Signed in", "<h1>Signed in</h1>"), { "Set-Cookie": ["lax=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=9999", "strict=1; Path=/; HttpOnly; SameSite=Strict; Max-Age=9999", "plain=1; Path=/; Max-Age=9999"] });
+      case "/me": return html(page("Me", `<h1 id="me">${cookies}</h1>`), { "X-Frame-Options": "DENY" });
+      case "/deny": return html(page("Denied", `<h1>Shown all the same</h1>`), { "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": "frame-ancestors 'none'; script-src 'self'" });
+      case "/strict": return html(page("Strict", `<h1>Strict</h1><script>document.title="A script ran"</script>`), { "Content-Security-Policy": "script-src 'self'" });
+      case "/bust": return html(page("Wants the window", `<h1>Buster</h1><script>try{if(top!==self)top.location=self.location}catch(e){document.title="Could not leave"}</script>`));
+      case "/paper.pdf": r.writeHead(200, { "Content-Type": "application/pdf" }); return r.end("%PDF-1.4\n");
+      default: r.writeHead(404, { "Content-Type": "text/html" }); r.end(page("Not here", "<h1>404</h1>"));
+    }
+  });

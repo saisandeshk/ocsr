@@ -2,6 +2,7 @@
 // own (engine.ts), fetched while nothing else is going on: opening the notes then waits for nothing.
 import { tick } from "svelte";
 import type { Capture } from "../../../../shared/notes";
+import { can, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
@@ -42,6 +43,8 @@ class Notes {
     const text = line || last > pick.startLine ? Array.from({ length: last - pick.startLine + 1 }, (_, i) => model.getLineContent(pick.startLine + i)).join("\n") : pick.text; if (!text.trim()) return null;
     return { kind: "code", title: name, ref: path, lang: ide.lang === "text" ? "" : ide.lang, text, at: { line: pick.startLine, endLine: last } };
   }
-  async addSelection() { const c = this.selection(); if (!c) return void toast("Select something first, then add it to the notes."); if (ide.tab?.virtual && c.kind === "code") { c.ref = undefined; c.kind = "output"; } await (await engine()).capture(c); }
+  async addSelection() { const c = this.selection();
+    // Nothing is selected in the desk itself, but perhaps in the website beside the code: it is asked, and answers with a capture.
+    if (!c) return can("site.note") ? void run("site.note") : void toast("Select something first, then add it to the notes."); if (ide.tab?.virtual && c.kind === "code") { c.ref = undefined; c.kind = "output"; } await (await engine()).capture(c); }
 }
 export const notes = new Notes();
