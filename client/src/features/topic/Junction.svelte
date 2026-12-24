@@ -8,7 +8,7 @@
   const list = (ids: string[], soft = false): End[] => ids.map((i) => roadmap.topic(i)).filter((t) => !!t).map((t) => ({ t, soft }));
   const MOST = 6, into = $derived([...list(topic.needs), ...list(topic.helps, true)]), opens = $derived(list(topic.opens)), shown = $derived(opens.length > MOST ? opens.slice(0, MOST - 1) : opens), more = $derived(opens.length - shown.length);
   const wide = $derived(w >= 600), ROW = 30, outs = $derived(shown.length + (more ? 1 : 0)), rows = $derived(Math.max(into.length, outs, 1)), h = $derived(wide ? rows * ROW + 26 : (into.length + outs + 1) * ROW + (into.length ? 24 : 0) + (outs ? 30 : 0));
-  const reach = $derived(Math.min(118, w * 0.14)), mid = $derived(w / 2), y0 = $derived(26 + (rows * ROW) / 2);
+  const reach = $derived(Math.min(118, w * 0.14)), /* With nothing on one side it moves over, so that no half stands empty. */ mid = $derived(!into.length ? 11 : !outs ? Math.min(w - 11, 330 + reach) : w / 2), y0 = $derived(26 + (rows * ROW) / 2);
   const side = (i: number, n: number) => y0 + (i - (n - 1) / 2) * ROW;
   // In the narrow drawing the trunk runs down the left; the lines in join it above the station, the lines out leave it below.
   const trunk = 9, stop = 30, own = $derived((into.length ? 24 + into.length * ROW : 0) + ROW / 2), above = (i: number) => 24 + i * ROW + ROW / 2, below = (i: number) => own + ROW / 2 + 30 + i * ROW + ROW / 2;
@@ -25,7 +25,7 @@
     {#if into.length}<h3 class="label" style={wide ? `right:${w - mid + reach - 7}px;top:0` : "left:46px;top:0"}>{topic.needs.length ? "Comes after" : "Helped by"}</h3>{/if}
     {#if outs}<h3 class="label" style={wide ? `left:${mid + reach - 7}px;top:0` : `left:46px;top:${own + ROW / 2 + 7}px`}>Opens</h3>{/if}
     {#each into as e, i (e.t.id)}{@render name(e, wide ? `right:${w - mid + reach - 7}px;max-width:${mid - reach + 7}px;top:${side(i, into.length) - 13}px` : `left:${stop - 7}px;max-width:${w - stop + 7}px;top:${above(i) - 13}px`, wide)}{/each}
-    {#each shown as e, i (e.t.id)}{@render name(e, wide ? `left:${mid + reach - 7}px;max-width:${mid - reach + 7}px;top:${side(i, outs) - 13}px` : `left:${stop - 7}px;max-width:${w - stop + 7}px;top:${below(i) - 13}px`, false)}{/each}
+    {#each shown as e, i (e.t.id)}{@render name(e, wide ? `left:${mid + reach - 7}px;max-width:${w - mid - reach + 7}px;top:${side(i, outs) - 13}px` : `left:${stop - 7}px;max-width:${w - stop + 7}px;top:${below(i) - 13}px`, false)}{/each}
     {#if more}<button class="name rest" style={wide ? `left:${mid + reach + 14}px;top:${side(outs - 1, outs) - 13}px` : `left:${stop + 14}px;top:${below(outs - 1) - 13}px`} onclick={onmore}>and {more} more on the map</button>{/if}
     <span class="here" style={wide ? `left:${mid - 11}px;top:${y0 - 11}px` : `left:${trunk - 11}px;top:${own - 11}px`}><Station state={standingOf(topic.id).state} size={22} ground="var(--surface)" /></span>{#if !wide}<b class="cut" style="left:46px;top:{own - 10}px;max-width:{w - 46}px">{topic.title}</b>{/if}
   {/if}
