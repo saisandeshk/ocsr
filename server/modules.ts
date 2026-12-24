@@ -11,5 +11,7 @@ import library from "./modules/library.ts";
 import history from "./modules/history.ts";
 import git from "./modules/git.ts";
 import find from "./modules/find.ts";
+import run from "./modules/run/index.ts";
+import terminal from "./modules/terminal.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library, history, git, find, run, terminal };

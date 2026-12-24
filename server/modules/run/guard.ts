@@ -1,0 +1,69 @@
+// Starting a program under guard.c, and reading what it reports.
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { freemem, homedir } from "node:os";
+import { delimiter, join } from "node:path";
+import { cache } from "../../config.ts";
+
+/** What guard.c wrote. `why`: "" it ended by itself, "stopped" we asked, "memory" it took too much, "start" it could not be started. */
+export type Report = { code: number; signal: number; why: "" | "stopped" | "memory" | "start"; errno: number; ms: number; cpuMs: number; peakKb: number; sicode: number; addr: string; where?: Where };
+/** What where.py saw: the frames of a program that stands at its crash. */
+export type Where = { frames: { name: string; file: string | null; line: number; depth: number; values: { name: string; arg: boolean; text: string; null?: boolean; later?: boolean }[] }[]; depth: number; more?: boolean; sp: number; stackEnd: number | null; /** The instruction it stands at. */ insn?: string; thread?: boolean; divisor?: { expr: string; value: string }; nulls?: string[]; outside?: { expr: string; name: string; index: number; length: number }[] };
+
+// A service starts with a bare PATH. These are where people's own tools live.
+const extra = [".cargo/bin", ".local/bin", "go/bin", ".zig", ".local/share/mise/shims"].map((d) => join(homedir(), d)).concat("/usr/local/bin", "/usr/local/go/bin", "/usr/bin", "/bin", "/snap/bin");
+export const PATH = [...new Set([...(process.env.PATH || "").split(delimiter), ...extra])].filter(Boolean).join(delimiter);
+const found = new Map<string, string>();
+/** Where a command is, or "". */
+export function which(name: string) {
+  const old = found.get(name); if (old && existsSync(old)) return old;
+  const p = PATH.split(delimiter).map((d) => join(d, name)).find((f) => existsSync(f)) || ""; if (p) found.set(name, p); return p;
+}
+
+export type Out = { code: number; out: string; err: string; ms: number };
+/** Runs a tool to its end. Killed with its children when `signal` fires. */
+export function tool(file: string, args: string[], o: { cwd?: string; env?: Record<string, string>; input?: string; signal?: AbortSignal; limit?: number } = {}): Promise<Out> {
+  return new Promise((done, fail) => {
+    const t = performance.now(), p = spawn(file, args, { cwd: o.cwd, env: { ...process.env, PATH, ...o.env }, detached: true, stdio: [o.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] }), parts: [Buffer[], Buffer[]] = [[], []]; let size = 0;
+    const stop = () => { try { process.kill(-p.pid!, "SIGKILL"); } catch {} };
+    [p.stdout!, p.stderr!].forEach((s, i) => s.on("data", (b: Buffer) => { size += b.length; if (size <= (o.limit ?? 32 << 20)) parts[i].push(b); else stop(); }));
+    if (o.signal?.aborted) stop(); o.signal?.addEventListener("abort", stop); p.on("error", fail); if (o.input !== undefined) { p.stdin!.on("error", () => {}); p.stdin!.end(o.input); }
+    p.on("close", (code) => { o.signal?.removeEventListener("abort", stop); if (o.signal?.aborted) return fail(new DOMException("", "AbortError")); done({ code: code ?? -1, out: Buffer.concat(parts[0]).toString(), err: Buffer.concat(parts[1]).toString(), ms: performance.now() - t }); });
+  });
+}
+
+let ready: Promise<string> | undefined;
+/** The compiled guard, or "" on a machine without a C compiler, where programs run without it. */
+export const guard = () => (ready ??= (async () => {
+  const source = join(import.meta.dirname, "guard.c"), text = readFileSync(source), dir = join(cache, "run"), exe = join(dir, "guard-" + createHash("sha1").update(text).digest("hex").slice(0, 10)); if (existsSync(exe)) return exe;
+  const gcc = which("gcc") || which("cc") || which("clang"); if (!gcc) return ""; mkdirSync(dir, { recursive: true }); const part = `${exe}.${process.pid}`, r = await tool(gcc, ["-O2", "-o", part, source]);
+  if (r.code) { console.error("The run guard did not compile:\n" + r.err); return ""; } renameSync(part, exe); return exe;
+})());
+
+export type Launch = { file: string; args: string[]; report: () => Report | null; env: Record<string, string> };
+const word = (text: string) => { try { return JSON.parse(text); } catch { return null; } };
+/** The command line that runs `file` under the guard. `watch`: stay at a crash and look at it. */
+export async function launch(file: string, args: string[], o: { stdin?: string; /** What the program is told it is called. */ name?: string; fixed?: boolean; watch?: boolean; env?: Record<string, string>; dir: string }): Promise<Launch> {
+  const g = await guard(), base = join(cache, "run", randomUUID().slice(0, 12)), report = base + ".json", where = base + ".where.json", input = base + ".in"; mkdirSync(join(cache, "run"), { recursive: true }); if (o.stdin !== undefined) writeFileSync(input, o.stdin);
+  const env: Record<string, string> = { ...(process.env as Record<string, string>), PATH, OCSR_WHERE: where, OCSR_DIR: o.dir, ...o.env }; for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "TMUX", "TMUX_PANE", "STY", "NODE_OPTIONS"]) delete env[k];
+  const tidy = () => { for (const f of [report, where, input]) rmSync(f, { force: true }); };
+  if (!g) return { file: "/bin/sh", args: ["-c", o.stdin === undefined ? 'exec "$@"' : 'exec "$@" < "$OCSR_IN"', "sh", file, ...args], env: { ...env, OCSR_IN: input }, report: () => { tidy(); return null; } };
+  // Room for everything but the machine itself.
+  const limit = Math.max(512 << 10, Math.round((available() * 0.6) / 1024));
+  return { file: g, args: ["-o", report, "-m", String(limit), ...(o.name ? ["-n", o.name] : []), ...(o.fixed ? ["-s"] : []), ...(o.stdin === undefined ? [] : ["-i", input]), ...(o.watch && which("gdb") ? ["-w", join(import.meta.dirname, "where.py")] : []), file, ...args], env,
+    report: () => { const r = existsSync(report) ? (word(readFileSync(report, "utf8")) as Report | null) : null; if (r && existsSync(where)) r.where = word(readFileSync(where, "utf8")) ?? undefined; tidy(); return r; } };
+}
+function available() { try { return Number(/MemAvailable:\s+(\d+)/.exec(readFileSync("/proc/meminfo", "utf8"))![1]) * 1024; } catch { return freemem(); } }
+
+/** The same without a terminal, for tests and checks: standard output and standard error apart. */
+export function pipes(l: Launch, cwd: string, o: { out: (b: Buffer) => void; err: (b: Buffer) => void; exit: (code: number) => void }): ChildProcess {
+  const p = spawn(l.file, l.args, { cwd, env: l.env, detached: true, stdio: ["ignore", "pipe", "pipe"] }); p.stdout!.on("data", o.out); p.stderr!.on("data", o.err); p.on("error", () => o.exit(127)); p.on("close", (c) => o.exit(c ?? -1)); return p;
+}
+
+/** Splits a line of arguments the way a shell does: quotes and backslashes, nothing else. */
+export function words(line = ""): string[] {
+  const out: string[] = []; let w = "", any = false, q = "";
+  for (let i = 0; i < line.length; i++) { const c = line[i]; if (q) { if (c === q) q = ""; else if (c === "\\" && q === '"' && /["\\$`]/.test(line[i + 1] || "")) w += line[++i]; else w += c; } else if (c === "'" || c === '"') { q = c; any = true; } else if (c === "\\" && i + 1 < line.length) { w += line[++i]; any = true; } else if (/\s/.test(c)) { if (any || w) out.push(w); w = ""; any = false; } else w += c; }
+  if (any || w) out.push(w); return out;
+}

@@ -56,7 +56,9 @@ export type FoundLine = { line: number; from: number; text: string; spans: { sta
 export type Findings = { files: { path: string; lines: FoundLine[] }[]; count: number; /** There were more than are listed. */ cut: boolean };
 
 export type Severity = "error" | "warning" | "info" | "hint";
-export type Problem = { path: string; line: number; column: number; endLine?: number; endColumn?: number; severity: Severity; message: string; source: string; code?: string };
+/** `notes` are the places a message refers to ("declared here"); `fixes` are changes that would settle it. */
+export type Problem = { path: string; line: number; column: number; endLine?: number; endColumn?: number; severity: Severity; message: string; source: string; code?: string; notes?: { message: string; path?: string; line?: number; column?: number }[]; fixes?: Fix[] };
+export type Fix = { title: string; edits: { path: string; line: number; column: number; endLine: number; endColumn: number; text: string }[] };
 
 export type Lang = "c" | "cpp" | "python" | "rust" | "zig" | "go" | "javascript" | "typescript" | "java" | "bash" | "sql" | "markdown" | "asm" | "make" | "json" | "text";
 
@@ -116,8 +118,31 @@ export type Doc = {
 export type RunRequest = {
   /** The file to run, inside the workspace. */
   path: string;
-  args?: string; stdin?: string;
-  /** Language options: { std: "c17", opt: "-O0", sanitize: true, flags: "-lm" }. */
-  options?: Record<string, any>;
+  args?: string;
+  /** Standard input. Without it the program reads what is typed. */
+  stdin?: string;
+  options?: RunOptions;
 };
-export type RunState = { id: string; path: string; phase: "building" | "running" | "done"; ok?: boolean; code?: number | null; signal?: string | null; buildMs?: number; runMs?: number; peakKb?: number; message?: string };
+/** `fixed`: the same addresses in every run. */
+export type RunOptions = { std?: string; opt?: string; sanitize?: "" | "address" | "thread"; flags?: string; fixed?: boolean };
+/** One call that was open when a program stopped. `path` is set for the reader's own files. */
+export type Frame = { name: string; path?: string; line?: number; column?: number; values?: { name: string; text: string; null?: boolean }[] };
+/** Why a program stopped: "Segmentation fault", "`n` is null.", and where, innermost call first. */
+export type Crash = { what: string; why?: string; path?: string; line?: number; frames: Frame[] };
+export type RunState = {
+  id: string; path: string; lang: string; phase: "building" | "running" | "done";
+  /** True when it ran to its end and said all went well (status 0). */
+  ok?: boolean; code?: number | null; signal?: string | null;
+  /** What happened, in words: "Finished", "Did not build", "Stopped by a segmentation fault". */
+  message?: string;
+  crash?: Crash; problems?: Problem[];
+  /** When it began to run, how long it took, and the most memory it held. `cached`: nothing had to be built. */
+  began?: number; buildMs?: number; cached?: boolean; runMs?: number; peakKb?: number;
+  /** Set while it prints faster than anyone can read: how much so far. */
+  flood?: { bytes: number; lines: number };
+  /** The files it was built from. */
+  files?: string[];
+  /** SQL asked for tables that do not exist here, but do in this example database. */
+  offer?: "bookshop";
+};
+export type TerminalInfo = { id: string; name: string; began: number };

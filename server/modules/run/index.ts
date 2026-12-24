@@ -1,0 +1,102 @@
+// Run: build a file, start it, show what it prints, and say how it ended. The windows of a workspace share one run,
+// over /ws/run/:workspace. Other modules use `app.use<Run>("run")` and get the same without a window.
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import type { WebSocket } from "ws";
+import { langOf } from "../../../shared/syntax.ts";
+import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
+import type { App } from "../../app.ts";
+import { Fail, inside } from "../../http.ts";
+import type { Workspaces } from "../workspaces.ts";
+import asm from "./asm.ts";
+import { Builder, checked, type Build } from "./build.ts";
+import { guard, launch, pipes, words } from "./guard.ts";
+import { bookshop, Postgres } from "./sql.ts";
+import { Files, fromText, fromTsc } from "./problems.ts";
+import { Show, Tty } from "./tty.ts";
+import { verdict } from "./verdict.ts";
+
+export type RunEvent = { state: RunState } | { out: Buffer; err?: boolean };
+type Live = { id: string; workspace: string; state: RunState; show: Show; tty?: Tty; stop: () => void; stopped: boolean; done: Promise<RunState> };
+export type StartOptions = { cols?: number; rows?: number; /** Without a terminal: standard error comes apart, marked `err`. */ plain?: boolean; /** SQL: only this part of the file. */ only?: [number, number] };
+export type Run = {
+  build(workspace: string, request: RunRequest, signal?: AbortSignal): Promise<Build>;
+  /** Builds and starts. `on` hears every change of state and all output. */
+  start(workspace: string, request: RunRequest, on: (e: RunEvent) => void, o?: StartOptions): { id: string; done: Promise<RunState>; write(text: string): void; resize(cols: number, rows: number): void };
+  stop(id: string): Promise<void>;
+};
+const says = (s: string) => Buffer.from(s.replace(/\r?\n/g, "\r\n"));
+
+export default function (app: App) {
+  const spaces = app.use<Workspaces>("workspaces"), builder = new Builder(app), pg = new Postgres(app), live = new Map<string, Live>(); void guard();
+
+  function start(workspace: string, request: RunRequest, on: (e: RunEvent) => void, o: StartOptions = {}): Live {
+    const dir = spaces.dir(workspace), entry = inside(dir, request.path), lang = langOf(request.path), abort = new AbortController(), id = randomUUID().slice(0, 8);
+    const l: Live = { id, workspace, state: { id, path: request.path, lang, phase: "building" }, stopped: false, stop: () => {}, done: undefined!, show: new Show({ skip: true, onFlood: (flood) => set({ flood }), onBehind: (b) => l.tty?.hold(b) }) };
+    const set = (change: Partial<RunState>) => { l.state = { ...l.state, ...change }; on({ state: l.state }); }, out = (b: Buffer, err?: boolean) => { l.show.push(b); on({ out: b, err }); };
+    l.stop = () => { l.stopped = true; abort.abort(); };
+
+    const run = async (): Promise<Partial<RunState>> => {
+      if (lang === "sql") return sql(l, dir, entry, o, set, out);
+      const b = await builder.build(workspace, request, abort.signal), built = { buildMs: b.ms, cached: b.cached, files: b.files, problems: b.problems };
+      if (!b.ok) { out(says(b.text)); const n = b.problems.filter((p) => p.severity === "error").length; return { ...built, ok: false, code: null, message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build") }; }
+      const native = ["c", "cpp", "asm", "rust", "zig"].includes(lang), sanitize = native ? checked(request.options) : "", args = [...b.args, ...words(request.args)], files = new Files(dir, b.cwd);
+      // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
+      const how = await launch(b.file, args, { stdin: request.stdin, name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""), watch: native && !sanitize, fixed: request.options?.fixed, env: b.env, dir }); if (l.stopped) throw new DOMException("", "AbortError"); set({ ...built, phase: "running", began: Date.now() });
+      const types = lang === "typescript" ? builder.types(workspace, request.path, abort.signal).then((r) => (r ? fromTsc(r.out, files) : []), () => [] as Problem[]) : null;
+      const exit = await new Promise<{ code: number; signal: number }>((done) => {
+        if (o.plain) { const p = pipes(how, b.cwd, { out: (x) => out(x), err: (x) => out(x, true), exit: (code) => done({ code, signal: 0 }) }); l.stop = () => { l.stopped = true; p.kill("SIGTERM"); }; return; }
+        l.tty = new Tty({ file: how.file, args: how.args, cwd: b.cwd, env: how.env, cols: o.cols, rows: o.rows, show: l.show, onExit: (code, signal) => done({ code, signal }) }); l.stop = () => { l.stopped = true; l.tty!.kill("SIGTERM"); };
+      });
+      const text = l.show.tape.text().toString(), end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped }), more = lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
+      if (types) void types.then((p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] })); return { ...end, problems: [...b.problems, ...end.problems, ...more] };
+    };
+    on({ state: l.state });
+    l.done = run().catch((e): Partial<RunState> => { if (e?.name === "AbortError") return { ok: false, code: null, message: "Stopped" }; if (!(e instanceof Fail)) console.error(e); out(says((e instanceof Fail ? e.message : `ocsr could not run this: ${e?.message || e}`) + "\n")); return { ok: false, code: null, message: "Could not run" }; })
+      .then((end) => { l.show.end(); set({ ...end, phase: "done", flood: undefined }); live.delete(id); return l.state; });
+    live.set(id, l); return l;
+  }
+
+  async function sql(l: Live, dir: string, entry: string, o: StartOptions, set: (c: Partial<RunState>) => void, out: (b: Buffer) => void): Promise<Partial<RunState>> {
+    const text = readFileSync(entry, "utf8"), only = o.only && o.only[1] > o.only[0] ? o.only : null, code = only ? text.slice(0, only[0]).replace(/[^\n]/g, " ") + text.slice(...only) : text, first = !existsSync(join(dir, ".ocsr", "pg")); l.stop = () => { l.stopped = true; pg.stop(l.workspace); };
+    set({ phase: "running", began: Date.now(), ...(first ? { message: "Making a PostgreSQL database for this workspace" } : {}) });
+    const r = await pg.do(l.workspace, dir, { t: "run", sql: code, cols: o.cols || 80, cwd: dirname(entry) }, (t) => out(says(t))); if (r.t !== "done") return { ok: false, code: null, message: l.stopped ? "Stopped" : `PostgreSQL stopped: ${r.t === "broken" ? r.text : ""}` };
+    const at = (i: number) => { const before = text.slice(0, i).split("\n"); return { line: before.length, column: before.at(-1)!.length + 1 }; }, problems = r.errors.map((e): Problem => { const a = at(e.from), b = at(e.to); return { path: l.state.path, ...a, endLine: b.line, endColumn: b.column, severity: "error", message: e.message + (e.detail ? `\n${e.detail}` : "") + (e.hint ? `\n${e.hint}` : ""), source: "postgres", code: e.code }; });
+    const n = r.errors.length, missing = !r.bookshop && r.errors.some((e) => bookshop.has(/^(?:relation|schema) "(?:\w+\.)?(\w+)" does not exist/.exec(e.message)?.[1] || ""));
+    return { ok: !n, code: n ? 1 : 0, runMs: r.ms, problems, message: n ? `Finished, with ${n} ${n === 1 ? "error" : "errors"}` : "Finished", ...(missing && pg.bookshop() ? { offer: "bookshop" as const } : {}) };
+  }
+
+  // A program that listens on a port must be gone before its next version starts, so this waits for the end.
+  const stop = async (id: string) => { const l = live.get(id); if (!l) return; l.stop(); await l.done; };
+  const api: Run = { build: (w, r, s) => builder.build(w, r, s), stop, start: (w, r, on, o) => { const l = start(w, r, on, o); return { id: l.id, done: l.done, write: (t) => l.tty?.write(t), resize: (c, r) => l.tty?.resize(c, r) }; } };
+  app.offer("run", api); app.onClose(() => Promise.all([...live.keys()].map(stop))); asm(app, builder);
+
+  /* ── The windows of a workspace ────────────────────────────────────────── */
+  type Seat = { ws: WebSocket; watching?: ReturnType<Show["watch"]> }; type Room = { seats: Set<Seat>; now?: Live; turn: number };
+  const rooms = new Map<string, Room>(), room = (id: string) => { let r = rooms.get(id); if (!r) rooms.set(id, (r = { seats: new Set(), turn: 0 })); return r; };
+  app.socket("/ws/run/:workspace", (ws, c) => {
+    const id = c.params.workspace; try { spaces.dir(id); } catch { return ws.close(); } const r = room(id), seat: Seat = { ws }, all = (m: object) => { const s = JSON.stringify(m); for (const x of r.seats) x.ws.send(s); };
+    r.seats.add(seat); const sit = (s: Seat) => { s.watching?.leave(); s.watching = r.now?.show.watch(s.ws); }; if (r.now) { ws.send(JSON.stringify({ state: r.now.state })); sit(seat); }
+    ws.on("close", () => { seat.watching?.leave(); r.seats.delete(seat); });
+    const begin = async (make: () => Live) => { const turn = ++r.turn; if (r.now) await stop(r.now.id); if (turn !== r.turn) return; try { r.now = make(); } catch (e: any) { ws.send(JSON.stringify({ error: e.message })); return; } r.seats.forEach(sit); };
+    ws.on("message", (raw) => {
+      let m: any; try { m = JSON.parse(String(raw)); } catch { return; } const l = r.now;
+      if (m.drawn) seat.watching?.drawn(m.drawn); else if (m.in !== undefined) l?.tty?.write(String(m.in)); else if (m.size) l?.tty?.resize(m.size[0], m.size[1]);
+      else if (m.do === "run") void begin(() => start(id, m.request, (e) => "state" in e && all({ state: e.state }), { cols: m.cols, rows: m.rows, only: m.only }));
+      else if (m.do === "stop") { r.turn++; l?.stop(); }
+      // Building when a file is saved makes the next run immediate and keeps its problems up to date.
+      else if (m.do === "build") void builder.build(id, m.request).then((b) => all({ built: { path: m.request.path, problems: b.problems, ok: b.ok } }), () => {});
+      else if (m.do === "bookshop" || m.do === "empty") void begin(() => database(id, m.do, String(m.path || ""), (e) => "state" in e && all({ state: e.state })));
+    });
+  });
+  function database(workspace: string, what: "bookshop" | "empty", path: string, on: (e: RunEvent) => void): Live {
+    const dir = spaces.dir(workspace), id = randomUUID().slice(0, 8), l: Live = { id, workspace, show: new Show({ skip: true }), stopped: false, stop: () => { l.stopped = true; pg.stop(workspace); }, done: undefined!, state: { id, path, lang: "sql", phase: "running", began: Date.now(), message: what === "empty" ? "Emptying the database" : "Loading the Bookshop" } }, set = (s: Partial<RunState>) => { l.state = { ...l.state, ...s }; on({ state: l.state }); }, out = (t: string) => l.show.push(says(t));
+    const go = async (): Promise<Partial<RunState>> => {
+      if (what === "empty") { pg.empty(workspace, dir); out("The database of this workspace is empty.\n"); return { ok: true, message: "Emptied" }; }
+      const script = pg.bookshop(); if (!script) { out("The Bookshop's script comes with the Databases course, which is not on this machine.\n"); return { ok: false, message: "Could not load" }; }
+      const r = await pg.do(workspace, dir, { t: "load", name: "bookshop", sql: script }, out); return r.t === "done" ? { ok: !r.errors.length, runMs: r.ms, message: r.errors.length ? "Did not load" : "Loaded" } : { ok: false, message: l.stopped ? "Stopped" : "PostgreSQL stopped" };
+    };
+    on({ state: l.state }); l.done = go().then((s) => { l.show.end(); set({ ...s, phase: "done" }); live.delete(id); return l.state; }); live.set(id, l); return l;
+  }
+}
