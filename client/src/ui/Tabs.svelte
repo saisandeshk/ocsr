@@ -38,7 +38,7 @@
     onkeep?: (id: string) => void;
     onmenu?: (id: string, e: MouseEvent) => void;
     soft?: (t: T) => boolean;
-    /** Has no close button. */ fixed?: (t: T) => boolean;
+    /** Stays: no close button, no closing with the middle button. */ fixed?: (t: T) => boolean;
   } = $props();
   let strip: HTMLElement;
   let held = $state("");
@@ -58,7 +58,7 @@
       onpick(items[n].id);
       requestAnimationFrame(() => (strip.querySelectorAll('[role="tab"]')[n] as HTMLElement)?.focus());
     }
-    if (e.key === "Delete" && onclose) onclose(items[i].id);
+    if (e.key === "Delete" && !fixed(items[i])) onclose?.(items[i].id);
   }
   const mine = (e: DragEvent) => !!held || (!!type && e.dataTransfer!.types.includes(type));
   // Before the tab under the pointer, or after it once past its middle.
@@ -120,7 +120,7 @@
         onauxclick={(e) => {
           if (e.button === 1) {
             e.preventDefault();
-            onclose?.(t.id);
+            if (!fixed(t)) onclose?.(t.id);
           }
         }}
         onkeydown={(e) => key(e, i)}

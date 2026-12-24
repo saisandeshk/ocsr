@@ -13,6 +13,7 @@
     RotateCcw,
     Trash2,
   } from "@lucide/svelte";
+  import { untrack } from "svelte";
   import type { Entry } from "../../../shared/types";
   import { langOf, langSign } from "../../../shared/syntax";
   import { api, enc } from "../core/api";
@@ -115,7 +116,7 @@
     const p = ide.active;
     if (p && ide.tab && !ide.tab.virtual) {
       ide.tree;
-      if (ide.known.has(p) && p !== at) reveal(p);
+      untrack(() => ide.known.has(p) && p !== at && reveal(p));
     }
   });
 
@@ -484,6 +485,7 @@
               style:padding-left={8 + r.depth * 14 + "px"}
               draggable="true"
               title={e.dir ? undefined : `${e.path} · ${size(e.size)}`}
+              onfocus={() => list?.focus({ preventScroll: true })}
               onclick={(m) => press(m, e)}
               ondblclick={() => {
                 if (!e.dir) {

@@ -124,7 +124,7 @@
           })),
         };
         if (mode === "commands" || text.startsWith(">")) {
-          groups = [commandRows];
+          groups = c.length ? [commandRows] : [];
           return done(q);
         }
         const link = text ? await identify(text) : null;

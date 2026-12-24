@@ -21,10 +21,7 @@
     const n = find.asked;
     if (active && n !== seen) {
       seen = n;
-      void tick().then(() => {
-        box?.focus();
-        box?.select();
-      });
+      void tick().then(() => box?.select());
     }
   });
   const again = () => find.soon();

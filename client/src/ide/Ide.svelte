@@ -14,7 +14,7 @@
   import { desk } from "../core/desk.svelte";
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
-  import { fail } from "../core/toast.svelte";
+  import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu from "../ui/Menu.svelte";
@@ -51,6 +51,11 @@
   };
   const zoom = (by: number) => setPref("fontSize", by ? Math.max(9, Math.min(28, prefs.fontSize + by)) : 13.5);
   const some = () => !!ide.active;
+  const close = () => {
+    const { tab: t, group: g } = ide;
+    if (!t!.pinned) return ide.close(t!.path, g);
+    toast(`${t!.title} is pinned`, { action: { label: "Close it", run: () => void ide.close(t!.path, g) } });
+  };
   // What was worked on last, for a workspace with files but nothing open.
   const here = $derived(
     blank
@@ -125,7 +130,7 @@
         group: "File",
         keys: "Alt+W Mod+W Mod+F4",
         when: some,
-        run: () => ide.close(ide.active!, ide.group),
+        run: close,
       },
       {
         id: "ide.reopen",
