@@ -7,5 +7,6 @@ import files from "./modules/files.ts";
 import content from "./modules/content/index.ts";
 import progress from "./modules/progress.ts";
 import notes from "./modules/notes.ts";
+import library from "./modules/library.ts";
 
-export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes };
+export const modules: Record<string, Module> = { prefs, workspaces, files, content, progress, notes, library };

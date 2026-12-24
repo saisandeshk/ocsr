@@ -5,3 +5,4 @@ import "./map";
 import "./topic";
 import "./rail";
 import "./notes";
+import "./pdf";
