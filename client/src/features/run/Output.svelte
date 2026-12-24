@@ -15,14 +15,14 @@
   import { runner } from "./run.svelte";
   import { amount, code, took } from "./words";
   let { active }: { active: boolean } = $props();
-  let host: HTMLElement, screen = $state.raw<Screen>(), finding = $state(false), now = $state(0);
+  let host: HTMLElement, screen = $state.raw<Screen>(), finding = $state(false), now = $state(0), started = $state(0);
   const s = $derived(runner.state), done = $derived(s?.phase === "done"), kept = $derived(runner.kept()), crash = $derived(done ? s?.crash : undefined), mine = $derived((crash?.frames || []).filter((f) => f.path));
   const hint = $derived(done && s ? hintFor(s) : null), native = $derived(s && ["c", "cpp"].includes(s.lang)), check = $derived(done && native && !kept.options?.sanitize && ["SIGSEGV", "SIGABRT", "SIGBUS"].includes(s?.signal || "") && !/assert|stack overflow|uncaught/i.test(crash?.what || ""));
   const tone = $derived(!s || !done ? "on" : s.ok ? "ok" : /^Stopped( with Ctrl\+C)?$/.test(s.message || "") ? "" : s.code && !crash && !s.problems?.length ? "warn" : /^Finished, but/.test(s.message || "") ? "warn" : "bad");
   const says = $derived(!s ? "" : done ? s.message || "Finished" : s.phase === "building" ? "Building" : s.waiting ? "Waiting for input" : s.message || "Running");
   const clock = $derived(!done && s ? Math.max(0, now - (s.phase === "running" ? runner.began : started)) : 0);
   const facts = $derived(!s ? [] : done ? [s.runMs !== undefined && took(s.runMs), s.peakKb && amount(s.peakKb * 1024), s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`].filter(Boolean) : [clock > 700 && took(clock, true), s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`].filter(Boolean));
-  let started = $state(0), old = "";
+  let old = "";
   $effect(() => { if (s && s.phase === "building" && old !== "building") started = now = performance.now(); old = s?.phase || ""; });
   $effect(() => { if (!s || done) return; const t = setInterval(() => (now = performance.now()), 100); return () => clearInterval(t); });
   onMount(() => {

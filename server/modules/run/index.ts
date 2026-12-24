@@ -38,7 +38,7 @@ export default function (app: App) {
     l.stop = () => { l.stopped = true; abort.abort(); };
 
     const run = async (): Promise<Partial<RunState>> => {
-      if (lang === "sql") return sql(l, dir, entry, o, set, out);
+      if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
       const b = await builder.build(workspace, request, abort.signal), built = { buildMs: b.ms, cached: b.cached, files: b.files, problems: b.problems };
       if (!b.ok) { out(says(b.text)); const n = b.problems.filter((p) => p.severity === "error").length; return { ...built, ok: false, code: null, message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build") }; }
       const native = ["c", "cpp", "asm", "rust", "zig"].includes(lang), sanitize = native ? checked(request.options) : "", args = [...b.args, ...words(request.args)], files = new Files(dir, b.cwd);
@@ -59,10 +59,10 @@ export default function (app: App) {
     live.set(id, l); return l;
   }
 
-  async function sql(l: Live, dir: string, entry: string, o: StartOptions, set: (c: Partial<RunState>) => void, out: (b: Buffer) => void): Promise<Partial<RunState>> {
-    const text = readFileSync(entry, "utf8"), only = o.only && o.only[1] > o.only[0] ? o.only : null, code = only ? text.slice(0, only[0]).replace(/[^\n]/g, " ") + text.slice(...only) : text, first = !existsSync(join(dir, ".ocsr", "pg")); l.stop = () => { l.stopped = true; pg.stop(l.workspace); };
+  async function sql(l: Live, dir: string, entry: string, request: RunRequest, o: StartOptions, set: (c: Partial<RunState>) => void, out: (b: Buffer) => void): Promise<Partial<RunState>> {
+    const text = readFileSync(entry, "utf8"), only = o.only && o.only[1] > o.only[0] ? o.only : null, code = only ? text.slice(0, only[0]).replace(/[^\n]/g, " ") + text.slice(...only) : text, own = request.options?.db, name = own ? `${l.workspace}:lesson` : l.workspace, first = !own && !existsSync(join(dir, ".ocsr", "pg")), job = { t: "run" as const, sql: code, cols: o.cols || 80, cwd: dirname(entry), setup: request.options?.setup }; l.stop = () => { l.stopped = true; pg.stop(name); };
     set({ phase: "running", began: Date.now(), ...(first ? { message: "Making a PostgreSQL database for this workspace" } : {}) });
-    const r = await pg.do(l.workspace, dir, { t: "run", sql: code, cols: o.cols || 80, cwd: dirname(entry) }, (t) => out(says(t))); if (r.t !== "done") return { ok: false, code: null, message: l.stopped ? "Stopped" : `PostgreSQL stopped: ${r.t === "broken" ? r.text : ""}` };
+    const r = await (own ? pg.once(name, own, job, (t) => out(says(t))) : pg.do(name, dir, job, (t) => out(says(t)))); if (r.t !== "done") return { ok: false, code: null, message: l.stopped ? "Stopped" : `PostgreSQL stopped: ${r.t === "broken" ? r.text : ""}` };
     const at = (i: number) => { const before = text.slice(0, i).split("\n"); return { line: before.length, column: before.at(-1)!.length + 1 }; }, problems = r.errors.map((e): Problem => { const a = at(e.from), b = at(e.to); return { path: l.state.path, ...a, endLine: b.line, endColumn: b.column, severity: "error", message: e.message + (e.detail ? `\n${e.detail}` : "") + (e.hint ? `\n${e.hint}` : ""), source: "postgres", code: e.code }; });
     const n = r.errors.length, missing = !r.bookshop && r.errors.some((e) => bookshop.has(/^(?:relation|schema) "(?:\w+\.)?(\w+)" does not exist/.exec(e.message)?.[1] || ""));
     return { ok: !n, code: n ? 1 : 0, runMs: r.ms, problems, message: n ? `Finished, with ${n} ${n === 1 ? "error" : "errors"}` : "Finished", ...(missing && pg.bookshop() ? { offer: "bookshop" as const } : {}) };
@@ -91,6 +91,8 @@ export default function (app: App) {
       else if (m.do === "bookshop" || m.do === "empty") void begin(() => database(id, m.do, String(m.path || ""), (e) => "state" in e && all({ state: e.state })));
     });
   });
+  /** What the last run printed, as text: a lesson lays it beside what it promised. */
+  app.route("GET", "/api/run/:workspace/output", (c) => { const l = rooms.get(c.params.workspace)?.now; if (!l) throw new Fail(404, "Nothing has run here yet."); return { id: l.id, path: l.state.path, text: l.show.tape.text().toString() }; });
   function database(workspace: string, what: "bookshop" | "empty", path: string, on: (e: RunEvent) => void): Live {
     const dir = spaces.dir(workspace), id = randomUUID().slice(0, 8), l: Live = { id, workspace, show: new Show({ skip: true }), stopped: false, stop: () => { l.stopped = true; pg.stop(workspace); }, done: undefined!, state: { id, path, lang: "sql", phase: "running", began: Date.now(), message: what === "empty" ? "Emptying the database" : "Loading the Bookshop" } }, set = (s: Partial<RunState>) => { l.state = { ...l.state, ...s }; on({ state: l.state }); }, out = (t: string) => l.show.push(says(t));
     const go = async (): Promise<Partial<RunState>> => {

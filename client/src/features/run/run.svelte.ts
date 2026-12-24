@@ -4,7 +4,7 @@ import type { Fix, Problem, RunOptions, RunState } from "../../../../shared/type
 import { langOf } from "../../../../shared/syntax";
 import { socket } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
-import { on } from "../../core/events.svelte";
+import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
@@ -71,6 +71,7 @@ class Runner {
     if (s.phase !== "building" && (fresh || s.problems !== was?.problems || s.phase !== was?.phase)) this.report(s.problems ?? [], s.phase === "done" ? s : undefined);
     // A program that asks for input gets the keyboard, unless you have gone on typing somewhere else. Afterwards you have it back.
     if (s.waiting && !was?.waiting && !this.lent && performance.now() - this.pressed < 4000 && this.touched < this.pressed + 60) { this.lent = true; this.sink?.focus(); }
+    if (s.phase === "done" && (fresh || was?.phase !== "done")) emit("ran", s);
     if (s.phase === "done" && this.lent) { this.lent = false; if (document.activeElement?.closest(".xterm")) ide.editor?.focus(); }
   }
 

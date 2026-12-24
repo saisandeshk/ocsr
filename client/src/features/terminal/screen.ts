@@ -54,6 +54,8 @@ export class Screen {
   look() { this.term.options.theme = theme(); this.term.options.fontSize = size(); this.fit(); }
   focus() { this.term.focus(); }
   get focused() { return this.host.contains(document.activeElement); }
+  /** Something has taken the whole screen: vim, htop, less. */
+  get full() { return this.term.buffer.active.type === "alternate"; }
 
   /** What the server sent. Unpacking takes a moment, so everything waits its turn. */
   receive(data: string | ArrayBuffer) {
