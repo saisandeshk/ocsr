@@ -88,7 +88,8 @@ const wishes = {
     // Around small things (a tooltip, a message) the app keeps only their places, so the rest of the page can still be used.
     const box = ([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`; app.style.clipPath = m.over === true || !m.over.length ? "" : `path(evenodd, "${[[0, 0, innerWidth, innerHeight], ...Object.values(m.sites), ...m.over].map(box).join("")}")`;
   },
-  focus({ id }) { (id ? sites.get(id)?.frame : app)?.focus(); },
+  // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
+  focus({ id }) { const f = id ? sites.get(id)?.frame : app; if (id && f === document.activeElement) f?.blur(); f?.focus(); },
   ask({ id, ask }) { const s = sites.get(id); if (!s) return; if (ask.ask === "mute") { s.quiet = ask.on; for (const p of [s.port, ...s.inner]) p?.postMessage(ask); } else if (s.port) s.port.postMessage(ask); else if (ask.ask === "reload") wishes.go({ do: "go", id, url: s.url, replace: true }); },
 };
 addEventListener("message", (e) => { if (e.source === app?.contentWindow && e.origin === config.origin && e.data?.ocsr) wishes[e.data.do]?.(e.data); });
@@ -112,7 +113,7 @@ chrome.runtime.onConnect.addListener(async (port) => {
   if (port.sender.tab?.id !== tab) return; const frameId = port.sender.frameId; let gone = false; port.onDisconnect.addListener(() => (gone = true));
   // A new frame carries the name we gave it. It is read before any script of the page has run, so it can be believed.
   for (const s of sites.values()) if (s.frame.name === port.name && !s.port) s.frameId = frameId;
-  const main = byFrame(frameId);
+  const main = byFrame(frameId), wrote = main && cookies(port);
   if (main) { const s = port.site = main[1]; s.port = port; s.url = port.sender.url; size(s); port.onDisconnect.addListener(() => { if (s.port === port) s.port = null; }); }
   else {
     // A frame within a page, or within the app (a video player): find whose it is.
@@ -121,12 +122,25 @@ chrome.runtime.onConnect.addListener(async (port) => {
   }
   port.onMessage.addListener((m) => {
     const id = main?.[0] ?? [...sites].find(([, s]) => s === port.site)?.[0];
-    if (m.say === "key") tell({ on: "key", chord: m.chord, id }); else if (m.say === "captions") { if (!port.site) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines }); }
+    if (m.say === "wrote") wrote?.(m); else if (m.say === "key") tell({ on: "key", chord: m.chord, id }); else if (m.say === "captions") { if (!port.site) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines }); }
     else if (!id) return; else if (m.say === "icon") void picture(m.url).then((data) => report(id, { say: "icon", data }));
     else if (main || ["open", "zoom", "note", "code"].includes(m.say)) report(id, m);
   });
   settle(port);
 });
+/** Cookies for the scripts of a page, which the browser sends from here but does not show (see cookies.js). They go to that
+    page alone, never to the app. Returns what to do when the page wrote one. @param {any} port */
+function cookies(port) {
+  const url = port.sender.url, host = hostOf(url), wrote = new Map(); let timer = 0;
+  const bring = async () => {
+    timer = 0; const mine = new Map(wrote), all = (await chrome.cookies.getAll({ url })).filter((c) => !c.httpOnly); wrote.clear();
+    try { port.postMessage({ ask: "cookies", list: all.map((c) => c.name + "=" + c.value) }); } catch {}
+    for (const { name, value, path, storeId, expirationDate, hostOnly, domain, sameSite } of all) if (sameSite === "no_restriction" && mine.has(name)) await chrome.cookies.set({ url, name, value, path, storeId, expirationDate, ...(hostOnly ? {} : { domain }), ...mine.get(name) }).catch(() => {});
+  };
+  const soon = () => (timer ||= setTimeout(bring, 40)), moved = ({ cookie }) => { if (("." + host).endsWith("." + cookie.domain.replace(/^\./, ""))) soon(); };
+  chrome.cookies.onChanged.addListener(moved); port.onDisconnect.addListener(() => chrome.cookies.onChanged.removeListener(moved)); void bring();
+  return ({ name, secure, sameSite }) => { if (/^(lax|strict|unspecified)$/.test(sameSite)) wrote.set(name, { secure, sameSite }); soon(); };
+}
 /** Style sheets from other addresses, for the recoloring. Without the reader's sign-in, since the page could read the result. */
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m?.drawing && sender.tab?.id === tab) { void kind(m.drawing).then(reply); return true; } if (!m?.sheet || sender.tab?.id !== tab) return;
@@ -166,9 +180,10 @@ chrome.webNavigation.onBeforeNavigate.addListener((d) => {
 /** @param {(id: string, s: Site, d: any) => void} f */
 const watch = (f) => (/** @type {any} */ d) => { const at = d.tabId === tab && d.frameId !== 0 && byFrame(d.frameId); if (at) f(at[0], at[1], d); };
 chrome.webNavigation.onCommitted.addListener(watch((_, s, d) => { s.url = d.url; size(s); }));
-chrome.webNavigation.onCompleted.addListener(watch((id) => report(id, { say: "loaded" })));
+// Readable is enough: pictures and advertisements may take as long as they like.
+for (const when of ["onDOMContentLoaded", "onCompleted"]) chrome.webNavigation[when].addListener(watch((id) => report(id, { say: "loaded" })));
 // "Aborted" is a page that was left before it arrived, or a file that was saved instead.
-chrome.webNavigation.onErrorOccurred.addListener(watch((id, s, d) => { if (d.error === "net::ERR_ABORTED") return report(id, { say: "loaded" }); s.url = d.url; report(id, { say: "failed", url: d.url, error: d.error.replace("net::", "") }); }));
+chrome.webNavigation.onErrorOccurred.addListener(watch((id, s, d) => { if (d.error === "net::ERR_ABORTED") return report(id, { say: "loaded" }); s.url = d.url; report(id, { say: "failed", url: d.url, error: d.error.replace("net::ERR_", "") }); }));
 
 await reach();
 // The launcher may move the desk to another port, or bring a new key, while this window is open.

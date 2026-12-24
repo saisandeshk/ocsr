@@ -4,17 +4,21 @@
 const desk = chrome.runtime.getURL("desk.html"), lift = (header) => ({ header, operation: "remove" });
 
 async function settle() {
-  const open = await chrome.runtime.getContexts({ contextTypes: ["TAB"] }), tabIds = [...new Set(open.filter((c) => c.documentUrl.startsWith(desk)).map((c) => c.tabId))], frames = { tabIds, resourceTypes: ["sub_frame"] };
+  const open = await chrome.runtime.getContexts({ contextTypes: ["TAB"] }), tabIds = [...new Set(open.filter((c) => c.documentUrl.startsWith(desk)).map((c) => c.tabId))];
+  // Some sites answer for themselves from the second visit on: their service worker fetches the page, and belongs to no tab.
+  const frames = { tabIds, resourceTypes: ["sub_frame"] }, workers = { tabIds: [chrome.tabs.TAB_ID_NONE], resourceTypes: ["xmlhttprequest"] };
   const { origin, key } = (await fetch("config.json", { cache: "no-store" }).then((r) => r.json()).catch(() => null)) || {}, host = origin && new URL(origin).hostname;
-  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [1, 2, 3], addRules: tabIds.length ? [
-    { id: 1, action: { type: "modifyHeaders", responseHeaders: [lift("x-frame-options")] }, condition: frames },
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [1, 2, 3, 4, 5], addRules: tabIds.length ? [
     // A site's security policy is lifted only when it is the part that forbids framing. All others stay in force.
-    { id: 2, action: { type: "modifyHeaders", responseHeaders: [lift("content-security-policy")] }, condition: { ...frames, responseHeaders: [{ header: "content-security-policy", values: ["*frame-ancestors*"] }] } },
+    ...[frames, workers].flatMap((where, i) => [
+      { id: 2 * i + 1, action: { type: "modifyHeaders", responseHeaders: [lift("x-frame-options")] }, condition: where },
+      { id: 2 * i + 2, action: { type: "modifyHeaders", responseHeaders: [lift("content-security-policy")] }, condition: { ...where, responseHeaders: [{ header: "content-security-policy", values: ["*frame-ancestors*"] }] } },
+    ]),
     // The browser leaves cookies out of a WebSocket opened inside an extension's window. The app's own sockets, to the desk's own address, carry the key instead.
-    ...(host ? [{ id: 3, action: { type: "modifyHeaders", requestHeaders: [{ header: "authorization", operation: "set", value: "Bearer " + key }] }, condition: { tabIds, resourceTypes: ["websocket"], initiatorDomains: [host], urlFilter: `|${origin.replace("http", "ws")}/` } }] : []),
+    ...(host ? [{ id: 5, action: { type: "modifyHeaders", requestHeaders: [{ header: "authorization", operation: "set", value: "Bearer " + key }] }, condition: { tabIds, resourceTypes: ["websocket"], initiatorDomains: [host], urlFilter: `|${origin.replace("http", "ws")}/` } }] : []),
   ] : [] });
   const has = (await chrome.scripting.getRegisteredContentScripts()).length > 0;
-  if (tabIds.length && !has) await chrome.scripting.registerContentScripts([{ id: "site", js: ["site.js", "study.js"], matches: ["http://*/*", "https://*/*"], allFrames: true, runAt: "document_start", persistAcrossSessions: false }]);
+  if (tabIds.length && !has) await chrome.scripting.registerContentScripts([{ id: "site", js: ["site.js", "study.js"] }, { id: "cookies", js: ["cookies.js"], world: "MAIN" }].map((s) => ({ ...s, matches: ["http://*/*", "https://*/*"], allFrames: true, runAt: "document_start", persistAcrossSessions: false })));
   if (!tabIds.length && has) await chrome.scripting.unregisterContentScripts();
 }
 // One at a time: two windows may open together.

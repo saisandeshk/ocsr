@@ -23,7 +23,7 @@
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { hostOf, pretty, siteName, split, titleOf, trouble, typed } from "./address";
   import { toFile } from "./code";
-  import { helper, hostPrefs, setHost, site, writing } from "./helper.svelte";
+  import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
   import { arrive, start, walkable } from "./trail";
 
@@ -61,7 +61,7 @@
   async function fell(at: string, error: string) { if (/BLOCKED|ABORTED/.test(error) && pdf(at, await ask(at), trail.i < 0)) { if (trail.i >= 0) site.go(id, url, true); return; } url = at; failed = { url: at, error }; }
   let kin = id; // the last tab opened from here, so that several opened in a row keep their order
   async function beside(href: string, quiet = false) { const s = await identify(href); if (!s) return; if (!desk.sources.some((x) => x.id === kin)) kin = id; kin = desk.add(s, { after: kin, quiet })?.id ?? id; }
-  async function keep(text: string, hints: Parameters<typeof toFile>[1]) { const f = toFile(text, hints, new Set(ide.files().map((x) => x.path))); await ide.write({ [f.name]: f.text }); site.focus(); }
+  async function keep(text: string, hints: Parameters<typeof toFile>[1]) { const f = toFile(text, hints, new Set(ide.files().map((x) => x.path))); await ide.write({ [f.name]: f.text }); toEditor(); }
 
   /* ── And is spoken to ── */
   function walk(d: 1 | -1) {
@@ -76,7 +76,7 @@
     if (s && s.kind !== "site") desk.add(s, { after: id }); else visit(to); site.focus(id);
   }
   const seek = (step?: 1 | -1) => site.ask(id, { ask: "find", text: q, step });
-  function find() { finding = true; requestAnimationFrame(() => box?.select()); if (q) seek(); }
+  function find() { finding = true; requestAnimationFrame(() => { box?.focus(); box?.select(); }); if (q) seek(); }
   function done() { finding = false; found = { n: 0, i: 0 }; site.ask(id, { ask: "find", text: "" }); site.focus(id); }
   const tab = () => void window.open(url, "_blank", "noopener"), copy = () => navigator.clipboard.writeText(url).then(() => toast("Copied the address"), fail);
   /** For sites that insist on a window of their own: one that covers the reading side and leaves the code in view. */
@@ -87,7 +87,8 @@
   $effect(() => { if (helper.ready) site.ask(id, { ask: "mute", on: !active }); });
   // Something that points at a passage (a note, a citation) sends it here.
   $effect(() => { const text = source.at?.passage as string | undefined; if (text && trail.i >= 0) { site.ask(id, { ask: "passage", text }); untrack(() => desk.mark(id, { passage: undefined })); } });
-  $effect(() => { if (failed?.error !== "INTERNET_DISCONNECTED") return; const again = () => reload(); addEventListener("online", again); return () => removeEventListener("online", again); });
+  // The browser says it is online a little before anything gets through, so once is not enough.
+  $effect(() => { if (failed?.error !== "INTERNET_DISCONNECTED") return; const t = setInterval(() => navigator.onLine && reload(), 1500); return () => clearInterval(t); });
 
   /* ── In an ordinary window ── */
   async function peek() { const to = url; seen = null; loading = true; const l = await ask(to); if (to !== url || pdf(to, l, true)) return; loading = false; seen = l || { frame: "yes", title: "", icon: "", type: "" }; if (l?.title) call(l.title); if (l?.icon) patch({ icon: l.icon }); }
@@ -95,11 +96,11 @@
 
   $effect(() => { if (!active) return; const page = () => live && !writing.on; return command(
     { id: "site.back", title: "Back in this page", group: "Page", keys: "Alt+ArrowLeft", icon: ArrowLeft, when: () => page() && trail.i > 0, run: () => walk(-1) }, { id: "site.forward", title: "Forward in this page", group: "Page", keys: "Alt+ArrowRight", icon: ArrowRight, when: () => page() && trail.i < trail.steps.length - 1, run: () => walk(1) },
-    { id: "site.reload", title: "Load this page again", group: "Page", keys: "Mod+R", icon: RotateCw, when: () => !writing.on, run: reload }, { id: "site.address", title: "Edit this page's address", group: "Page", keys: "Alt+D", when: () => !writing.on, run: () => { site.focus(); field?.focus(); } },
-    { id: "site.find", title: "Find on this page", group: "Page", keys: "Mod+F", icon: Search, when: page, run: () => { site.focus(); find(); } }, { id: "site.dark", title: "Turn the dark look of this site on or off", group: "Page", icon: Moon, when: () => live && look.dark, run: () => setHost(host, { dark: !dark }) },
+    { id: "site.reload", title: "Load this page again", group: "Page", keys: "Mod+R", icon: RotateCw, when: () => !writing.on, run: reload }, { id: "site.address", title: "Edit this page's address", group: "Page", keys: "Alt+D", when: () => !writing.on, run: () => field?.focus() },
+    { id: "site.find", title: "Find on this page", group: "Page", keys: "Mod+F", icon: Search, when: page, run: find }, { id: "site.dark", title: "Turn the dark look of this site on or off", group: "Page", icon: Moon, when: () => live && look.dark, run: () => setHost(host, { dark: !dark }) },
     { id: "site.larger", title: "Larger page", group: "Page", keys: "Mod+= Mod+Shift++", icon: ZoomIn, when: page, run: () => scale(1) }, { id: "site.smaller", title: "Smaller page", group: "Page", keys: "Mod+-", icon: ZoomOut, when: page, run: () => scale(-1) }, { id: "site.size", title: "Page at its own size", group: "Page", keys: "Mod+0", when: page, run: () => scale(0) },
     { id: "site.note", title: "Add the selected text to notes", group: "Page", icon: StickyNote, when: () => live, run: () => site.ask(id, { ask: "take", what: "note" }) }, { id: "site.code", title: "Open the selected code in the editor", group: "Page", icon: FileCode, when: () => live, run: () => site.ask(id, { ask: "take", what: "code" }) },
-    { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab }, { id: "source.focus", title: "Go between the page and the code", group: "View", keys: "F6", when: () => live, run: () => (document.hasFocus() ? site.focus(id) : (site.focus(), ide.editor?.focus())) },
+    { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab }, { id: "source.focus", title: "Go between the page and the code", group: "View", keys: "F6", when: () => live, run: () => (pressedIn() ? toEditor() : site.focus(id)) },
   ); });
   const items = (): Item[] => [...(live ? ([{ label: "Find on this page", icon: Search, keys: "Mod+F", run: find }, { label: "Larger", icon: ZoomIn, keys: "Mod+=", note: zoom === 1 ? undefined : Math.round(zoom * 100) + "%", run: () => scale(1) }, { label: "Smaller", icon: ZoomOut, keys: "Mod+-", run: () => scale(-1) }, ...(look.dark ? [{ label: "Dark look", icon: dark ? undefined : Moon, checked: dark, note: "this site", run: () => run("site.dark") }] : []), "line"] as Item[]) : []), { label: "Copy address", icon: Copy, run: copy }, { label: "Open in a browser tab", icon: ExternalLink, run: tab }];
 </script>
