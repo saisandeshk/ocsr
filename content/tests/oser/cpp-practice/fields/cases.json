@@ -1,0 +1,5 @@
+[
+  { "name": "The example", "stdin": "a,,b,\n", "stdout": "[a] [] [b] []\n", "code": 0 },
+  { "name": "One field", "stdin": "red gold\n", "stdout": "[red gold]\n", "code": 0 },
+  { "name": "An empty record", "stdin": "\n", "stdout": "[]\n", "code": 0 }
+]

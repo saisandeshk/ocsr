@@ -1,4 +1,4 @@
-/* check.h: tests for C, small enough to read.
+/* check.h: tests for C, and for C++ from 20 on, small enough to read.
 
        #include "check.h"
 
@@ -55,9 +55,25 @@ static void check_places(const void *a, const void *b, const char *w, int l) { c
 static void check_strings(const char *a, const char *b, const char *w, int l) { if (a == b || (a && b && !strcmp(a, b))) return; check_fail(l, w, "is", a ? a : "NULL", b ? b : "NULL"); }
 static void check_bytes(const void *a, const void *b, size_t n, const char *w, int l) { char x[200] = "", y[200] = ""; if (!memcmp(a, b, n)) return; size_t i = 0; while (((const unsigned char *)a)[i] == ((const unsigned char *)b)[i]) i++; size_t from = i > 4 ? i - 4 : 0; for (size_t k = from; k < n && k < from + 16; k++) { sprintf(x + strlen(x), "%02x ", ((const unsigned char *)a)[k]); sprintf(y + strlen(y), "%02x ", ((const unsigned char *)b)[k]); } char op[64]; snprintf(op, sizeof op, "bytes %zu to %zu are", from, from + 15 < n ? from + 15 : n - 1); check_fail(l, w, op, x, y); }
 
+#ifdef __cplusplus
+#include <ranges>
+#include <sstream>
+#include <string>
+/* Anything that can be written to a stream, and rows of such things: [a] [] [b]. */
+template <class T> std::string check_shown(const T &x)
+{
+    std::ostringstream o; if constexpr (requires { o << x; }) o << std::boolalpha << x; else if constexpr (std::ranges::range<const T>) for (const auto &y : x) o << (o.tellp() ? " [" : "[") << check_shown(y) << "]"; else o << "a value that is different"; return o.str();
+}
+template <class A, class B> void check_same(const A &a, const B &b, const char *w, int l) { if (!(a == b)) check_fail(l, w, "==", check_shown(a).c_str(), check_shown(b).c_str()); }
+#endif
+
 #define CHECK(condition) check_true(!!(condition), #condition, __LINE__)
+#ifdef __cplusplus
+#define CHECK_EQ(got, want) check_same((got), (want), #got, __LINE__)
+#else
 /* Whole numbers of any type, characters, real numbers and pointers. */
 #define CHECK_EQ(got, want) _Generic((got), float: check_reals, double: check_reals, unsigned char: check_uints, unsigned short: check_uints, unsigned: check_uints, unsigned long: check_uints, unsigned long long: check_uints, bool: check_ints, char: check_ints, signed char: check_ints, short: check_ints, int: check_ints, long: check_ints, long long: check_ints, default: check_places)((got), (want), #got, __LINE__)
+#endif
 #define CHECK_STR(got, want) check_strings((got), (want), #got, __LINE__)
 #define CHECK_MEM(got, want, size) check_bytes((got), (want), (size), #got, __LINE__)
 #define CHECK_NEAR(got, want, within) do { double check_g = (got), check_w = (want); if (!(fabs(check_g - check_w) <= (within))) { char x[40], y[40]; snprintf(x, sizeof x, "%.12g", check_g); snprintf(y, sizeof y, "%.12g", check_w); check_fail(__LINE__, #got, "is close to", x, y); } } while (0)

@@ -1,4 +1,4 @@
-// Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c or tests.py.
+// Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c, tests.cpp or tests.py.
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,14 +16,23 @@ type Work = { workspace: string; dir: string; path: string; base: Partial<Checke
 const spoken = (s: string) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()), SIGNALS: Record<number, string> = { 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 4: "SIGILL", 13: "SIGPIPE", 15: "SIGTERM" }, means: Record<string, string> = { SIGSEGV: "Your code read or wrote memory that is not its own.", SIGABRT: "Your code was stopped by abort: a failed assert, or a heap that was damaged.", SIGFPE: "Your code divided a whole number by zero.", SIGBUS: "Your code reached for an address that cannot be." };
 const run = (cmd: string, args: string[], o: { cwd: string; env?: Record<string, string>; signal: AbortSignal; ms: number }) => new Promise<{ code: number | null; out: string; late: boolean }>((done) => { const p = spawn(cmd, args, { cwd: o.cwd, detached: true, env: { ...process.env, ...o.env }, stdio: ["ignore", "pipe", "pipe"] }); let out = "", late = false; const kill = () => { try { process.kill(-p.pid!, "SIGKILL"); } catch {} }, t = setTimeout(() => { late = true; kill(); }, o.ms); o.signal.addEventListener("abort", kill); for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { if (out.length < 200_000) out += d; }); p.on("error", (e) => { clearTimeout(t); done({ code: 127, out: String(e.message), late }); }); p.on("close", (code) => { clearTimeout(t); done({ code, out, late }); }); });
 
-const FLAGS = ["-std=gnu17", "-g", "-O0", "-Wall", "-Wextra", "-Wno-unused-function", "-fdiagnostics-color=never"];
+const FLAGS = ["-g", "-O0", "-Wall", "-Wextra", "-Wno-unused-function", "-fdiagnostics-color=never"];
+/** Tests in C++ include the reader's file (YOURS), so that they can use its classes and types. Those in C are linked with it. */
+async function buildCpp(at: string, w: Pick<Work, "dir" | "path" | "signal">): Promise<{ exe: string } | Partial<Checked>> {
+  const cc = which("g++") || which("clang++"); if (!cc) return { broken: "There is no C++ compiler here." }; const entry = inside(w.dir, w.path), folder = dirname(entry), exe = join(at, "check"), flags = ["-std=gnu++23", ...FLAGS], rest = program(entry, w.dir).files.slice(1);
+  const [mine, all] = await Promise.all([run(cc, [...flags, "-fsyntax-only", basename(entry)], { cwd: folder, signal: w.signal, ms: 30_000 }), run(cc, [...flags, "-w", "-fmax-errors=3", "-I" + join(root, "native/include"), "-I" + at, "-I" + folder, `-DYOURS="${entry}"`, "-o", exe, "tests.cpp", ...rest, "-pthread"], { cwd: at, signal: w.signal, ms: 60_000 })]);
+  if (mine.code) return { problems: fromText(mine.out, new Files(w.dir, folder)), broken: "It does not compile yet. The Problems panel says where." };
+  if (all.code) { const why = /error: (.+)/.exec(all.out)?.[1] ?? /undefined reference to `(.+?)'/.exec(all.out)?.[0]; return { broken: why ? `The tests cannot use your file yet: ${why.replace(/[‘’`']/g, "`")}.` : all.out.replaceAll(at + "/", "").slice(0, 2000) }; }
+  return { exe };
+}
 /** Builds the tests of a C file together with it, in a folder of their own. */
 async function build(file: string, at: string, w: Pick<Work, "dir" | "path" | "signal">): Promise<{ exe: string } | Partial<Checked>> {
-  const cc = which("gcc") || which("clang"); if (!cc) return { broken: "There is no C compiler here." }; const entry = inside(w.dir, w.path), folder = dirname(entry), exe = join(at, "check");
+  if (extname(file) === ".cpp") return buildCpp(at, w);
+  const cc = which("gcc") || which("clang"), flags = ["-std=gnu17", ...FLAGS]; if (!cc) return { broken: "There is no C compiler here." }; const entry = inside(w.dir, w.path), folder = dirname(entry), exe = join(at, "check");
   // The reader's main steps aside for the one of the tests. Their file is compiled first, so that its mistakes are theirs and the tests' are ours.
   // The files it needs come along, as they do when it runs.
-  const parts = program(entry, w.dir).files.filter((f) => f.endsWith(".c")), mine = await run(cc, [...FLAGS, "-Dmain=your_main", ...(parts.length > 1 ? ["-r", "-nostdlib"] : ["-c"]), "-o", join(at, "yours.o"), ...parts.map((f) => relative(folder, f))], { cwd: folder, signal: w.signal, ms: 30_000 }), files = new Files(w.dir, folder); if (mine.code) return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
-  const more = readdirSync(at).filter((f) => f.endsWith(".c") && f !== "tests.c"), link = await run(cc, [...FLAGS, "-w", "-I" + join(root, "native/include"), "-I" + at, "-I" + folder, "-o", exe, "tests.c", ...more, "yours.o", "-lm", "-pthread"], { cwd: at, signal: w.signal, ms: 30_000 });
+  const parts = program(entry, w.dir).files.filter((f) => f.endsWith(".c")), mine = await run(cc, [...flags, "-Dmain=your_main", ...(parts.length > 1 ? ["-r", "-nostdlib"] : ["-c"]), "-o", join(at, "yours.o"), ...parts.map((f) => relative(folder, f))], { cwd: folder, signal: w.signal, ms: 30_000 }), files = new Files(w.dir, folder); if (mine.code) return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
+  const more = readdirSync(at).filter((f) => f.endsWith(".c") && f !== "tests.c"), link = await run(cc, [...flags, "-w", "-I" + join(root, "native/include"), "-I" + at, "-I" + folder, "-o", exe, "tests.c", ...more, "yours.o", "-lm", "-pthread"], { cwd: at, signal: w.signal, ms: 30_000 });
   if (link.code) { const need = [...new Set([...link.out.matchAll(/undefined reference to `(\w+)'/g)].map((m) => m[1]))], twice = /multiple definition of `(\w+)'/.exec(link.out)?.[1]; return { broken: need.length ? `The tests call ${need.slice(0, 6).map((n) => "`" + n + "`").join(", ")}, which ${need.length > 1 ? "are" : "is"} not in your file yet.` : twice ? `\`${twice}\` is defined twice.` : link.out.replaceAll(at + "/", "").slice(0, 2000) }; }
   return { exe };
 }

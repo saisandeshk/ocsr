@@ -1,0 +1,5 @@
+[
+  { "name": "The example", "stdin": "Cleo 5\nBen 8\nAna 8\nDan 1\n", "stdout": "Ana 8\nBen 8\nCleo 5\n", "code": 0 },
+  { "name": "Only one record", "stdin": "Ana 8\n", "stdout": "Ana 8\n", "code": 0 },
+  { "name": "No records", "stdin": "", "stdout": "", "code": 0 }
+]
