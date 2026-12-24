@@ -22,7 +22,7 @@ before(async () => {
   const { createServer } = await import("node:net"), port = await new Promise<number>((done) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as any).port; s.close(() => done(p)); }); }); process.env.OCSR_PORT = String(port);
   const [{ App }, { loadConfig }, h, { Store }, { modules }] = await Promise.all([import("../server/app.ts"), import("../server/config.ts"), import("../server/http.ts"), import("../server/store.ts"), import("../server/modules.ts")]);
   const config = loadConfig(); http = new h.Http(config.port, config.key); app = new App(config, http, new Store()); const dist = join(root, "client/dist");
-  app.route("GET", "/api/atlas", () => served); for (const load of Object.values(modules)) await load(app); app.offer("content", { atlas }); progress = app.use("progress");
+  app.route("GET", "/api/atlas", () => served); for (const load of Object.values(modules)) await load(app); let lib = {}; try { lib = app.use("content"); } catch {} app.offer("content", Object.defineProperty(lib, "atlas", { get: () => served })); progress = app.use("progress");
   http.fallback = (c: any) => { const f = join(dist, c.url.pathname); h.sendFile(c, c.url.pathname.length > 1 && existsSync(f) ? f : join(dist, "index.html")); };
   await http.listen(); const base = `http://127.0.0.1:${port}`;
   const api: Desk["api"] = async (method, path, body) => { const r = await fetch(base + "/api" + path, { method, headers: { Authorization: "Bearer " + config.key }, body: body === undefined ? undefined : JSON.stringify(body) }), t = await r.text(); return { status: r.status, data: t && JSON.parse(t) }; };
