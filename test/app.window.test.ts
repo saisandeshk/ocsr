@@ -12,6 +12,21 @@ import { type Desk, patience, root, startDesk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 import { town } from "./lib/town.ts";
 
+test("a window that was on a screen which is gone now opens on the one that is there", { skip: noApp }, async () => {
+  const dir = join(scratch("ocsr-app"), "ocsr");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "app.json"), JSON.stringify({ x: 2900, y: 1300, width: 2400, height: 1300, full: false }));
+  const h = await openInApp(null, { dir });
+  const past = await h.page.evaluate(() => [
+    -screenX,
+    -screenY,
+    screenX + outerWidth - screen.availWidth,
+    screenY + outerHeight - screen.availHeight,
+  ]);
+  await h.close();
+  assert.ok(Math.max(...past) <= 8, `past the sides of the screen by ${past}`);
+});
+
 describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   let d: Desk;
   let t: Awaited<ReturnType<typeof town>>;
