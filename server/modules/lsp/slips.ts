@@ -52,7 +52,7 @@ export const offers = (asked: { textDocument: { uri: string }; context: { diagno
   );
 
 /** How many letters are wrong, missing, too many or in each other's place. */
-function apart(a: string, b: string) {
+export function apart(a: string, b: string) {
   const rows = [Array.from({ length: b.length + 1 }, (_, i) => i)];
   for (let i = 1; i <= a.length; i++) {
     rows[i] = [i];
@@ -230,10 +230,8 @@ export function python<T extends Said>(list: T[], text: string): T[] {
 
 /* ── C and C++ ───────────────────────────────────────────────────────────── */
 
-const cHeaders =
-  /^'((?:assert|ctype|errno|fcntl|float|limits|locale|math|pthread|setjmp|signal|stdarg|stdbool|stddef|stdint|stdio|stdlib|string|time|unistd))' file not found$/;
 /** Where the names of the C++ library that one meets first are declared. */
-const headerOf = new Map(
+export const headerOf = new Map(
   Object.entries({
     algorithm:
       "all_of any_of binary_search clamp copy count count_if equal fill find find_if for_each lower_bound max max_element min min_element none_of remove remove_if replace reverse rotate shuffle sort stable_sort transform unique upper_bound",
@@ -317,9 +315,6 @@ function meantInC<T extends Said>(list: T[], text: string, path: string): T[] {
   const better = list.map((d): T | null => {
     const { line: n, character: p } = d.range.start;
     const line = all[n] ?? "";
-    const file = cHeaders.exec(d.message)?.[1];
-    const at = file ? line.indexOf(file) : -1;
-    if (file && at > 0) return say(d, d.message, change(n, at, at + file.length, file + ".h", `Change to ${file}.h`));
     if (/^Expected expression/.test(d.message) && /^else\b/.test(line.slice(p)))
       return say(d, "This else belongs to no if.");
     const own = /'(\w+)'/.exec(d.message)?.[1] ?? "";
@@ -333,16 +328,18 @@ function meantInC<T extends Said>(list: T[], text: string, path: string): T[] {
       if (near)
         return say(d, `${d.message}; did you mean '${near}'?`, change(n, p, p + own.length, near, `Change to ${near}`));
     }
+    // A name that it knows a better spelling of is no other library's.
+    const near = d.relatedInformation?.some((r) => /^Did you mean/.test(r.message));
+    const lacks = near ? undefined : missing(d.message, all, n, plus);
+    if (lacks) {
+      // Of a type that is not known, the name it was to give is not known either.
+      const made = new RegExp(`\\b${lacks.name}\\b[\\w:<>]*\\s+\\**\\s*(\\w+)`).exec(line)?.[1];
+      if (made) unmade.add(made);
+      if (told.has(lacks.header)) return null;
+      told.add(lacks.header);
+      return say(d, lacks.message, lacks.fix);
+    }
     if (!plus) {
-      const lacks = missing(d.message, all);
-      if (lacks) {
-        // Of a type that is not known, the name it was to give is not known either.
-        const made = new RegExp(`\\b${lacks.name}\\s+\\**\\s*(\\w+)`).exec(line)?.[1];
-        if (made) unmade.add(made);
-        if (told.has(lacks.header)) return null;
-        told.add(lacks.header);
-        return say(d, lacks.message, lacks.fix);
-      }
       if (!/^Use of undeclared identifier 'string'/.test(d.message)) return d;
       settled.add(n);
       const to = p + /^string\s*/.exec(line.slice(p))![0].length;

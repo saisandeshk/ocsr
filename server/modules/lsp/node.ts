@@ -2,9 +2,9 @@
 // names that are not imported yet with the line that brings them, and what a package is. The server does the types.
 import { readFileSync, statSync } from "node:fs";
 import { builtinModules, isBuiltin } from "node:module";
-import { basename, dirname, extname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { about, above, here, imports, listed, missing, popular } from "../../packages.ts";
+import { above, here, imports, listed, missing, popular } from "../../packages.ts";
 import { absent } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
 import type { Message, Session } from "./session.ts";
@@ -91,6 +91,23 @@ export async function problems({ session, place, path, text }: Omit<Around, "par
   return r.result?.items && [...r.result.items, ...more];
 }
 
+/** Modules that Node does not have. The server knows that only in TypeScript. */
+const slip = (text: string) =>
+  [...text.matchAll(/^(?!\s*(?:\/\/|\*)).*?\b(?:from|import|require\()\s*(["'])(node:[\w/]+)\1/gm)].flatMap((m) => {
+    if (isBuiltin(m[2])) return [];
+    const to = m.index + m[0].length - 1;
+    const [start, end] = [spot(text, to - m[2].length), spot(text, to)];
+    const meant = slips.closest(
+      m[2],
+      builtins.map((n) => "node:" + n),
+    );
+    return {
+      range: { start, end },
+      severity: 1,
+      message: `Node has no module ${m[2]}.${meant ? ` Did you mean ${meant}?` : ""}`,
+      fixes: meant ? [slips.change(start.line, start.character, end.character, meant, `Change to ${meant}`)] : [],
+    };
+  });
 /** What the server says, and which packages are not here: of those it knows only in some files, and in words about types. */
 export function told(list: any[], text: string, path: string, p: Place) {
   const lacks = missing(text, path, p.dir).map(({ name, at, end }) => ({
@@ -102,24 +119,9 @@ export function told(list: any[], text: string, path: string, p: Place) {
     const { line, character } = d.range.start;
     if (lacks.some((l) => l.range.start.line === line && Math.abs(l.range.start.character - character) < 2)) return [];
     const name = /^(?:Cannot find module|Could not find a declaration file for module) '([^']+)'/.exec(d.message)?.[1];
-    if (name && /^node:/.test(name) && !isBuiltin(name)) {
-      const meant = slips.closest(
-        name,
-        builtins.map((n) => "node:" + n),
-      );
-      const { start, end } = d.range;
-      const fix = slips.change(start.line, start.character + 1, end.character - 1, meant, `Change to ${meant}`);
-      return [
-        {
-          ...d,
-          message: `Node has no module ${name}.${meant ? ` Did you mean ${meant}?` : ""}`,
-          fixes: meant ? [fix] : [],
-        },
-      ];
-    }
     // The types of Node are the desk's own business. They may not have been fetched yet.
     if (
-      (name && isBuiltin(name)) ||
+      (name && (isBuiltin(name) || /^node:/.test(name))) ||
       (/ type definitions for node\?/.test(d.message) && !above(path, p.dir, "tsconfig.json"))
     )
       return [];
@@ -138,7 +140,7 @@ export function told(list: any[], text: string, path: string, p: Place) {
     // In JavaScript it only hints at a name that is one letter from the right one.
     return [d.code === 2568 ? { ...d, severity: 2 } : d];
   });
-  return [...absent("node", lacks, path, p.dir, near), ...rest];
+  return [...absent("node", lacks, path, p.dir, near), ...slip(text), ...rest];
 }
 
 /** npm and its like write one of these last. What they have fetched stands beside it. */

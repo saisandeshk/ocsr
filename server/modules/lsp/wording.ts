@@ -4,6 +4,7 @@ import { change } from "./slips.ts";
 /** `said`: the message it came with. A server finds its fixes by it. */
 type Said = {
   code?: any;
+  severity?: number;
   message: string;
   range: { start: { line: number; character: number } };
   relatedInformation?: { message: string }[];
@@ -55,6 +56,20 @@ function added({ message, range: { start } }: Said) {
 }
 /** Without what it would write there, when that is said already or comes in pieces: "add `;` here: `;`". */
 export const brief = (s: string) => s.replace(/(`[^`]+`)(.*): \1$/, "$1$2").replace(/: `[^`]*`(, `[^`]*`)+$/, "");
+/** Labels that repeat the message, or are true of any mistake. */
+export const idle =
+  /^(not found in this scope|use of undeclared type .+|unexpected token|expected one of \d+ possible tokens|closing delimiter possibly meant for this)$/;
+/** How rustc itself works, and where to read more. */
+export const aside =
+  / on by default$|^(this (error|warning) originates in|for more information|the full (name|type)|consider using `--verbose)/;
+
+/** A way out as it stands under the light bulb: "Import std::collections::HashMap". */
+export const wayOut = (s: string) =>
+  brief(s)
+    .replace(/^consider importing [^`]*: `use ([^;`]+);\s*`$/i, "import $1")
+    .replace(/^(?:there is an? .*|an? .* exists.*)`(\w+)`(?: with a similar name)?$/i, "change to $1")
+    .replace(/^remove the whole `use` item$/i, "remove this import")
+    .replaceAll("`", "");
 /**
  * What is wrong with the grammar comes from rust-analyzer at once, and after a save from the compiler again, which says it
  * better. Of a mistake in the brackets of `println!` it also tells the way through the macro: nobody wants to go there.
@@ -65,6 +80,8 @@ export function rust<T extends Said>(list: T[]): T[] {
   const met = new Set<string>();
   return list
     .filter((d) => {
+      // What the compiler proposes comes once more by itself, as if it were wrong as well.
+      if (d.severity === 4 && d.relatedInformation?.some((n) => n.message === "original diagnostic")) return false;
       if (!ours.test(d.message)) return true;
       // Where it has lost its place it expects one thing after the other.
       const { line, character } = d.range.start;
@@ -80,7 +97,11 @@ export function rust<T extends Said>(list: T[]): T[] {
         )
         .map((n) => ({ ...n, message: brief(n.message) })),
       // "the following other types implement trait `Add<Rhs>`", and nine of them.
-      message: d.message.replace(/\nthe following (other )?types implement [^]*/, ""),
+      message: d.message
+        .replace(/\nthe following (other )?types implement [^]*/, "")
+        .split("\n")
+        .filter((l, i) => !i || !(idle.test(l) || aside.test(l)))
+        .join("\n"),
       said: d.message,
       ...(ours.test(d.message) && {
         message: d.message.replace(ours, "").replace(/\b[A-Z_]{2,}\b/g, (s) => signs[s] ?? s),

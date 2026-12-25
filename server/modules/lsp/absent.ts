@@ -1,7 +1,16 @@
 // A package that a file names and that is not here: said the same way in every language, as Run says it, with the way to get it.
 import { pathToFileURL } from "node:url";
 import { byHand, offered, type Kind } from "../../packages.ts";
+import type { Place } from "./servers.ts";
 import { change, closest, type Fix, type Range } from "./slips.ts";
+
+/** What the system's own packages have, a header or ":program", comes with one click, or by whoever may install things for all. */
+export function getting(what: string, title: string, p: Place): Fix[] {
+  if (p.libs.able) return [{ title, edits: [], command: { command: "ocsr.library", arguments: [what] } }];
+  const line = p.libs.command(what);
+  const command = { command: "ocsr.write", arguments: [line] };
+  return line ? [{ title: "Write the command that installs it", edits: [], command }] : [];
+}
 
 const list = (names: string[]) => new Intl.ListFormat("en-GB").format(names);
 /** `lacks`: what the file names, and where. `near`: names that may have been meant instead. */
@@ -21,7 +30,8 @@ export function absent(
   });
   return lacks.map(({ name, range }) => {
     const comes = all.includes(name);
-    const meant = comes ? "" : closest(name, near);
+    // Go fetches from anywhere, so that any name may be one.
+    const meant = comes && kind !== "go" ? "" : closest(name, near);
     const { start, end } = range;
     const fixes: Fix[] = [];
     if (meant) fixes.push(change(start.line, start.character, end.character, meant, `Change to ${meant}`));
@@ -37,10 +47,10 @@ export function absent(
     return {
       range,
       severity: 1,
-      message: comes
-        ? `${name} is not installed here.`
-        : meant
-          ? `${name} is not installed here. Did you mean ${meant}?`
+      message: meant
+        ? `${name} is not installed here. Did you mean ${meant}?`
+        : comes
+          ? `${name} is not installed here.`
           : `${name} is not installed here, and the desk knows no package of that name.`,
       fixes,
     };

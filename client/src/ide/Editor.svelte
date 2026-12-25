@@ -108,7 +108,8 @@
         hideCursorInOverviewRuler: true,
         scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
         quickSuggestions: { other: true, comments: false, strings: false },
-        suggest: { preview: true, localityBonus: true },
+        // Without the last one Monaco takes another option's default for it, and is silent in what a call has to be given.
+        suggest: { preview: true, localityBonus: true, snippetsPreventQuickSuggestions: false },
         tabCompletion: "on",
         acceptSuggestionOnEnter: "smart", // of a word that is typed out, Enter begins the next line
         autoIndent: "full", // or it knows brackets, and none of the rules in indent.ts

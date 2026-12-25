@@ -48,6 +48,11 @@ const RUST = new Map(
       ];
     }),
 );
+/** Of Go: what an import line says. */
+const GO =
+  "github.com/gin-gonic/gin github.com/labstack/echo/v4 github.com/gofiber/fiber/v2 github.com/go-chi/chi/v5 github.com/gorilla/mux github.com/gorilla/websocket github.com/julienschmidt/httprouter github.com/spf13/cobra github.com/spf13/viper github.com/spf13/pflag github.com/urfave/cli/v2 gorm.io/gorm gorm.io/driver/sqlite gorm.io/driver/postgres gorm.io/driver/mysql github.com/jmoiron/sqlx github.com/go-sql-driver/mysql github.com/lib/pq github.com/jackc/pgx/v5 github.com/mattn/go-sqlite3 modernc.org/sqlite github.com/redis/go-redis/v9 go.mongodb.org/mongo-driver/mongo go.etcd.io/bbolt github.com/google/uuid github.com/google/go-cmp/cmp github.com/stretchr/testify/assert github.com/stretchr/testify/require github.com/stretchr/testify/mock github.com/sirupsen/logrus go.uber.org/zap github.com/rs/zerolog github.com/joho/godotenv github.com/golang-jwt/jwt/v5 github.com/charmbracelet/bubbletea github.com/charmbracelet/lipgloss github.com/fatih/color github.com/schollz/progressbar/v3 github.com/olekukonko/tablewriter golang.org/x/sync/errgroup golang.org/x/sync/semaphore golang.org/x/crypto/bcrypt golang.org/x/net/html golang.org/x/net/websocket golang.org/x/text/language golang.org/x/term golang.org/x/time/rate golang.org/x/exp/constraints golang.org/x/image/draw gonum.org/v1/gonum/mat gonum.org/v1/gonum/stat gonum.org/v1/plot github.com/hajimehoshi/ebiten/v2 github.com/PuerkitoBio/goquery github.com/gocolly/colly/v2 google.golang.org/grpc google.golang.org/protobuf/proto github.com/segmentio/kafka-go github.com/nats-io/nats.go github.com/samber/lo github.com/shopspring/decimal github.com/tidwall/gjson github.com/robfig/cron/v3 github.com/prometheus/client_golang/prometheus gopkg.in/yaml.v3 github.com/BurntSushi/toml github.com/fsnotify/fsnotify github.com/pkg/errors".split(
+    " ",
+  );
 
 const read = (f: string) => {
   try {
@@ -85,7 +90,7 @@ export function above(file: string, top: string, ...names: string[]) {
 const whole = (name: string) => /^(@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*(?=$|\/)/i.exec(name)?.[0] ?? "";
 const lost: Record<Kind, RegExp> = {
   node: /Cannot find (?:package|module) '([^'./][^']*)'(?: imported from|\r?\nRequire stack)/g,
-  rust: /(?:unresolved module or unlinked crate|can't find crate for|cannot find module or crate) `(\w+)`/g,
+  rust: /(?:unresolved module or unlinked crate|can't find crate for|cannot find module or crate|wanted to use a crate named) `(\w+)`/g,
   go: /(?:no required module provides package|cannot find package|cannot find module providing package|go\.sum entry for module providing package) "?([\w-]+\.[\w.-]+\/[\w./~-]+)/g,
 };
 /** The packages a tool says it did not find. A file of the project that is not there is none, nor is a part of the language. */
@@ -151,16 +156,18 @@ export function missing(text: string, file: string, top: string) {
 
 /* ── The desk's own projects for single files ────────────────────────────── */
 
-const kept = join(cache, "packages");
+export const kept = (kind: Kind) => join(cache, "packages", kind);
 /** The packages in the one for Rust: as a program writes them, as they are called, and as the project lists them. */
 const crates = () => {
-  const [, after = ""] = read(join(kept, "rust/Cargo.toml")).split("[dependencies]\n");
+  const [, after = ""] = read(join(kept("rust"), "Cargo.toml")).split("[dependencies]\n");
   return [...after.split(/^\[/m)[0].matchAll(/^([\w-]+)\s*=.+$/gm)].map((m) => ({
     name: m[1].replaceAll("-", "_"),
     package: m[1],
     line: m[0],
   }));
 };
+/** The crates that a single file can have at once. */
+export const fetched = () => crates().map((c) => c.name);
 /** Those of them that a program names. A module of its own, or one of `std`, may be called the same. */
 const uses = (text: string) =>
   crates().filter(
@@ -184,7 +191,7 @@ function parts(file: string, seen = new Set<string>()): string {
 export function lent(file: string, text = read(file)): string | undefined {
   const used = uses(text + parts(file));
   if (!used.length) return;
-  const dir = join(kept, "rust/programs", createHash("sha256").update(file).digest("hex").slice(0, 16));
+  const dir = join(kept("rust"), "programs", createHash("sha256").update(file).digest("hex").slice(0, 16));
   const name = basename(file, ".rs").replace(/\W/g, "_");
   // Cargo keeps some names for itself, and a name begins with a letter.
   const taken = !/^[a-z_]\w*$/i.test(name) || /^(build|deps|examples|incremental|test|core|std|alloc)$/.test(name);
@@ -209,20 +216,20 @@ ${used.map((c) => c.line).join("\n")}
   if (read(at) !== now || !existsSync(lock)) {
     put(at, now);
     // The versions are settled where all of them are kept, so that this needs no network.
-    if (existsSync(join(kept, "rust/Cargo.lock"))) copyFileSync(join(kept, "rust/Cargo.lock"), lock);
+    if (existsSync(join(kept("rust"), "Cargo.lock"))) copyFileSync(join(kept("rust"), "Cargo.lock"), lock);
   }
   return at;
 }
 /** Where the packages for single files in Rust are built: what one has needed is ready for the next. */
-export const workshop = join(kept, "rust/target");
+export const workshop = join(kept("rust"), "target");
 /** What makes Go look into the desk's own project, for a file that has none. */
 export function goWork(file: string, top: string): Record<string, string> {
-  const at = join(kept, "go/go.work");
+  const at = join(kept("go"), "go.work");
   return existsSync(at) && !above(file, top, "go.mod", "go.work") ? { GOWORK: at } : {};
 }
 /** What decides which packages a program in Go is built with. */
 export function goSum(file: string, top: string) {
-  const at = above(file, top, "go.mod") ?? join(kept, "go");
+  const at = above(file, top, "go.mod") ?? kept("go");
   return read(join(at, "go.mod")) + read(join(at, "go.sum"));
 }
 
@@ -241,7 +248,7 @@ export const offered = (kind: Kind, name: string, file: string, top: string) =>
   (kind === "rust" ? RUST.has(name) : NODE.has(name) || name.startsWith("@types/") || listed(file, top).includes(name));
 /** The packages of a language that the desk knows by name. */
 export const popular = (kind: Kind): string[] =>
-  kind === "node" ? [...NODE] : kind === "rust" ? [...RUST.keys()] : [];
+  kind === "node" ? [...NODE] : kind === "rust" ? [...RUST.keys()] : GO;
 /** For one that it does not know: what one types in the workspace to get it. */
 export function byHand(name: string, file: string, top: string) {
   const at = above(file, top, "package.json") ?? top;
@@ -342,7 +349,7 @@ export class Packages {
   private async rust(names: string[], file: string, top: string) {
     const { cargo, env } = await this.cargo();
     const project = above(file, top, "Cargo.toml");
-    const dir = project ?? join(kept, "rust");
+    const dir = project ?? kept("rust");
     const at = join(dir, "Cargo.toml");
     if (!project && !existsSync(at)) {
       put(join(dir, "lib.rs"), "");
@@ -367,7 +374,7 @@ export class Packages {
   async externs(text: string, fast = false, signal?: AbortSignal): Promise<string[]> {
     const used = uses(text);
     if (!used.length) return [];
-    const dir = join(kept, "rust");
+    const dir = kept("rust");
     const lock = read(join(dir, "Cargo.lock"));
     const { cargo, env } = await this.cargo();
     const key = [cargo, fast, lock, ...used.map((c) => c.line)].join("\n");
@@ -416,7 +423,7 @@ export class Packages {
   private async go(names: string[], file: string, top: string) {
     const go = (await this.tools.ensure("go")).path;
     const project = above(file, top, "go.mod");
-    const at = project ?? join(kept, "go");
+    const at = project ?? kept("go");
     const mod = join(at, "go.mod");
     if (!existsSync(mod)) {
       const version = /go(\d+\.\d+)/.exec(await this.run(go, ["version"], cache))![1];

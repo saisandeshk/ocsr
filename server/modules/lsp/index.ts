@@ -5,6 +5,8 @@ import { dirname, isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
+import type { Libs } from "../../libs.ts";
+import type { Packages } from "../../packages.ts";
 import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
 import { apart, format } from "../cells/checks.ts";
@@ -30,6 +32,8 @@ export default function (app: App) {
       name,
       dir,
       tools,
+      packages: app.use<Packages>("packages"),
+      libs: app.use<Libs>("libs"),
       async python({ front, open, all, folders }, now) {
         const pythons = app.use<Pythons>("pythons");
         const lacks = async (modules: string[], one?: string) => {
@@ -115,9 +119,10 @@ export default function (app: App) {
       if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
         void s.packages(e.paths);
   });
-  // clangd learns from its environment where headers are, and only when it starts.
+  // clangd learns from its environment where headers are, the shell's which programs there are, and only when they start.
   app.on("libs", (e) => {
-    if (e.phase === "ready") for (const s of sessions.values()) if (s.name === "clangd") void s.restart();
+    if (e.phase !== "ready") return;
+    for (const s of sessions.values()) if (/^(clangd|bash-language-server)$/.test(s.name)) void s.restart();
   });
   app.on("path", (e) => {
     for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);

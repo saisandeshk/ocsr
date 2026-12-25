@@ -2,6 +2,8 @@
 const markup = ["markdown", "plaintext"];
 const link = { linkSupport: true };
 export const capabilities = (pull: boolean) => ({
+  // rust-analyzer asks for this one when it has written a call, so that its parameters are there at once.
+  experimental: { commands: { commands: ["rust-analyzer.triggerParameterHints"] } },
   general: { positionEncodings: ["utf-16"] },
   window: { workDoneProgress: true, showDocument: { support: false } },
   workspace: {

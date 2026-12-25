@@ -162,7 +162,10 @@ export class Session {
   private lists = new Map<number, any[]>();
 
   constructor(
-    o: Pick<Place, "dir" | "tools" | "python" | "offers" | "byHand" | "files"> & { name: string; ended?: () => void },
+    o: Pick<Place, "dir" | "tools" | "packages" | "libs" | "python" | "offers" | "byHand" | "files"> & {
+      name: string;
+      ended?: () => void;
+    },
   ) {
     this.name = o.name;
     this.dir = o.dir;
@@ -172,6 +175,8 @@ export class Session {
     this.place = {
       dir: o.dir,
       tools: o.tools,
+      packages: o.packages,
+      libs: o.libs,
       python: o.python,
       offers: o.offers,
       byHand: o.byHand,
@@ -612,7 +617,14 @@ export class Session {
     const checked = [...(d?.checked.values() ?? [])].flat();
     // What is wrong with the grammar the compiler says better, of the text that it has read.
     const broken = d?.known === d?.version && checked.some((x) => x.severity === 1);
-    const theirs = (this.problems.get(path) ?? []).filter((x) => !(broken && /^Syntax Error: /.test(x.said ?? "")));
+    // So it does of anything that both have the same number for.
+    const known = d?.known === d?.version;
+    const numbers = new Set(checked.map((x) => known && /^E\d+$/.test(x.code) && `${x.range.start.line} ${x.code}`));
+    const theirs = (this.problems.get(path) ?? []).filter(
+      (x) =>
+        !(broken && /^Syntax Error: /.test(x.said ?? "")) &&
+        !numbers.has(`${x.range.start.line} ${x.code?.value ?? x.code}`),
+    );
     // What is said twice of a line stands there once, as the more serious of the two: rust-analyzer sends a hint for the
     // macro and then the error for what stands in its brackets.
     const once = new Map<string, any>();
@@ -799,11 +811,13 @@ export class Session {
       const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
       if (r.error && !ours.length) return this.send(w, { id: m.id, error: r.error });
       if (m.method !== "textDocument/codeAction") return this.send(w, { id: m.id, result });
-      const all = [...ours, ...(result ?? [])].map((a) => ({
-        ...a,
-        title: a.title[0].toUpperCase() + a.title.slice(1),
-      }));
-      this.send(w, { id: m.id, result: all });
+      // Compiler and server may both know a way: it stands there once.
+      const all = new Map<string, any>();
+      for (const a of [...ours, ...(result ?? [])]) {
+        const title = a.title[0].toUpperCase() + a.title.slice(1);
+        if (!all.has(title)) all.set(title, { ...a, title });
+      }
+      this.send(w, { id: m.id, result: [...all.values()] });
     };
     if (own)
       return void own(path!, p).then(
