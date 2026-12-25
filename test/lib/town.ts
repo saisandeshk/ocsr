@@ -76,6 +76,8 @@ export const town = () =>
         r.writeHead(401, { "Content-Type": "text/html", "WWW-Authenticate": 'Basic realm="Solutions of the course"' });
         return r.end(page("No", "<h1>Not without a name</h1>"));
       }
+      case "/pretender": // a picture that would like to have a password
+        return html(page("Pretender", `<h1>Pretender</h1><img src="/members">`));
       case "/noisy":
         return html(
           page("Noisy", `<h1>Noisy</h1><div class="ad-banner">Buy this</div><script src="/ads/tag.js"></script>`),

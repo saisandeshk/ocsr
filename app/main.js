@@ -8,7 +8,7 @@ import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
-import { guard, sites } from "./sites.js";
+import { guard, isPage, sites } from "./sites.js";
 
 const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
@@ -55,7 +55,7 @@ const helper = (() => {
 })();
 const types = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", txt: "text/plain" };
 const rules =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; frame-ancestors 'none'";
 /** @param {Request} r */
 function page(r) {
   const name = /^\/([\w-]+(?:\/[\w-]+)*\.(\w+))$/.exec(new URL(r.url).pathname);
@@ -241,6 +241,7 @@ let count = 0;
 const before = new Set();
 app.on("login", (e, by, d, who, done) => {
   e.preventDefault();
+  if (!who.isProxy && !isPage(d.url)) return done();
   const key = `${by?.id} ${who.host} ${who.realm}`,
     again = before.has(key);
   before.add(key);

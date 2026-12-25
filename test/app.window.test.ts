@@ -195,6 +195,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await box.getByLabel("Password").fill("engine");
     await box.getByRole("button", { name: "Sign in" }).click();
     await h.until(async () => (await tabs())[0] === "Members", "the page behind it");
+    await go(t.url.replace("town", "other") + "/pretender");
+    await h.until(async () => (await tabs())[0] === "Pretender", "another site");
+    await h.page.waitForTimeout(400);
+    assert.equal(await box.count(), 0, "a picture asks in vain");
   });
 
   test("advertising stays out, and comes back for a site where it is wanted", async () => {

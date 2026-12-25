@@ -5,7 +5,7 @@
 // what they would find there.
 const { contextBridge, ipcRenderer, webFrame } = require("electron");
 
-if (location.origin === "ocsr://window") {
+if (location.origin === "ocsr://window" && window === window.top) {
   const on = (name) => (f) => void ipcRenderer.on(name, (_, ...what) => f(...what));
   const tell =
     (name) =>
