@@ -1,6 +1,6 @@
 // Reads the debug information of a Linux program (ELF with DWARF 2 to 5, as gcc, clang, rustc and zig write it):
 // which addresses belong to which lines, where every variable lives, and what every type looks like.
-import type { Fn, Loc, Member, Program, Type, Var, View } from "./program.ts";
+import type { Fn, Loc, Member, Program, Type, Var, View, Whole } from "./program.ts";
 
 const text = new TextDecoder();
 class Reader {
@@ -67,6 +67,15 @@ class Reader {
     } while (b & 128);
     return b & 64 ? r - m : r;
   }
+  /** A coded number, exact also when a double cannot hold it. */
+  whole(signed: boolean): number | bigint {
+    const from = this.i;
+    const near = signed ? this.sleb() : this.leb();
+    if (Number.isSafeInteger(near)) return near;
+    let v = 0n;
+    for (let k = from; k < this.i; k++) v |= BigInt(this.d[k] & 127) << BigInt(7 * (k - from));
+    return signed ? BigInt.asIntN(7 * (this.i - from), v) : v;
+  }
   str() {
     const a = this.i;
     const e = this.d.indexOf(0, a);
@@ -78,6 +87,8 @@ class Reader {
     return this.d.subarray(this.i - n, this.i);
   }
 }
+
+const whole = (v: number | bigint): Whole => (typeof v === "bigint" ? String(v) : Number(v));
 
 /* ── The file ────────────────────────────────────────────────────────────── */
 
@@ -161,6 +172,7 @@ const AT: Record<number, string> = {
   0x02: "location",
   0x03: "name",
   0x0b: "size",
+  0x0c: "bitOffset",
   0x0d: "bitSize",
   0x10: "lines",
   0x11: "low",
@@ -170,7 +182,9 @@ const AT: Record<number, string> = {
   0x16: "discrValue",
   0x1b: "dir",
   0x1c: "value",
+  0x1d: "containing",
   0x22: "inline",
+  0x25: "producer",
   0x2f: "upper",
   0x31: "origin",
   0x34: "artificial",
@@ -191,6 +205,7 @@ const AT: Record<number, string> = {
   0x72: "strBase",
   0x73: "addrBase",
   0x74: "rangeBase",
+  0x8c: "placeBase",
 };
 const T = {
   array: 1,
@@ -214,6 +229,7 @@ const T = {
   const: 0x26,
   enumerator: 0x28,
   function: 0x2e,
+  inlined: 0x1d,
   templateType: 0x2f,
   variable: 0x34,
   volatile: 0x35,
@@ -234,6 +250,7 @@ type Unit = {
   strBase: number;
   addrBase: number;
   rangeBase: number;
+  placeBase: number;
 };
 type Die = { tag: number; at: number; kids: Die[]; parent: Die | null; unit: Unit; [attribute: string]: any };
 type Abbrev = { tag: number; kids: boolean; attrs: [string | undefined, number, number][] };
@@ -264,7 +281,17 @@ class Entries {
         abbrevs = r.u32();
         r.u8();
       }
-      this.units.push({ at, next: end, version, abbrevs, body: r.i, strBase: 8, addrBase: 8, rangeBase: 12 });
+      this.units.push({
+        at,
+        next: end,
+        version,
+        abbrevs,
+        body: r.i,
+        strBase: 8,
+        addrBase: 8,
+        rangeBase: 12,
+        placeBase: 12,
+      });
       r.i = end;
     }
   }
@@ -319,8 +346,10 @@ class Entries {
       case 0x01:
       case 0x20:
         return r.u64();
-      case 0x07:
-        return r.s64();
+      case 0x07: {
+        const v = r.v.getBigInt64((r.i += 8) - 8, true);
+        return Number.isSafeInteger(Number(v)) ? Number(v) : v;
+      }
       case 0x05:
         return r.u16();
       case 0x06:
@@ -330,9 +359,9 @@ class Entries {
       case 0x0c:
         return r.u8();
       case 0x0d:
-        return r.sleb();
+        return r.whole(true);
       case 0x0f:
-        return r.leb();
+        return r.whole(false);
       case 0x1e:
         return r.take(16);
       case 0x08:
@@ -427,6 +456,7 @@ class Entries {
         if (die.strBase) u.strBase = die.strBase;
         if (die.addrBase) u.addrBase = die.addrBase;
         if (die.rangeBase) u.rangeBase = die.rangeBase;
+        if (die.placeBase) u.placeBase = die.placeBase;
         if (onlyRoot) {
           die.partial = true;
           return (u.root = die);
@@ -494,6 +524,52 @@ class Entries {
       } else return list;
     }
   }
+  /** What a variable's list of places says: from which address to which, and how to find it then. */
+  places(d: Die): [number, number, Uint8Array][] {
+    const u = d.unit;
+    const list: [number, number, Uint8Array][] = [];
+    let base = u.root?.low || 0;
+    if (u.version < 5) {
+      const r = this.section(".debug_loc");
+      r.i = d.location;
+      for (;;) {
+        const a = r.u64();
+        const b = r.u64();
+        if (!a && !b) return list;
+        if (a > 2 ** 63) base = b;
+        else list.push([base + a, base + b, r.take(r.u16())]);
+      }
+    }
+    const r = this.section(".debug_loclists");
+    const index = (i: number) => {
+      const o = this.section(".debug_addr");
+      o.i = u.addrBase + i * 8;
+      return o.u64();
+    };
+    if (typeof d.location === "object") {
+      r.i = u.placeBase + d.location.index * 4;
+      r.i = u.placeBase + r.u32();
+    } else r.i = d.location;
+    for (;;) {
+      const k = r.u8();
+      let a = 0;
+      let b = 0;
+      if (k === 0) return list;
+      if (k === 1) base = index(r.leb());
+      else if (k === 6) base = r.u64();
+      else if (k === 9) (r.leb(), r.leb());
+      else {
+        if (k === 2) [a, b] = [index(r.leb()), index(r.leb())];
+        else if (k === 3) b = (a = index(r.leb())) + r.leb();
+        else if (k === 4) [a, b] = [base + r.leb(), base + r.leb()];
+        else if (k === 5) b = Infinity;
+        else if (k === 7) [a, b] = [r.u64(), r.u64()];
+        else if (k === 8) b = (a = r.u64()) + r.leb();
+        else return list;
+        list.push([a, b, r.take(r.leb())]);
+      }
+    }
+  }
   /** An attribute of the entry, or of the declaration it completes. */
   get(d: Die | undefined, name: string): any {
     for (let n = 0; d && n < 5; n++) {
@@ -508,7 +584,8 @@ class Entries {
 
 /* ── Lines ───────────────────────────────────────────────────────────────── */
 
-type Row = { at: number; file: string; line: number; end: boolean };
+/** `starts`: a statement begins here. Between those the compiler goes back and forth. */
+type Row = { at: number; file: string; line: number; end: boolean; starts: boolean };
 const joined = (dir: string, name: string) => {
   const parts: string[] = [];
   for (const p of (name.startsWith("/") ? name : dir + "/" + name).split("/"))
@@ -527,7 +604,7 @@ function readLines(elf: Elf, offset: number, home: string): { rows: Row[]; files
   const program = r.u32() + r.i;
   const step = r.u8();
   if (version >= 4) r.u8();
-  r.u8();
+  const usual = !!r.u8();
   const base = r.s8();
   const range = r.u8();
   const first = r.u8();
@@ -593,7 +670,8 @@ function readLines(elf: Elf, offset: number, home: string): { rows: Row[]; files
   let at = 0;
   let file = 1;
   let line = 1;
-  const row = (last = false) => rows.push({ at, file: files[file] ?? "", line, end: last });
+  let starts = usual;
+  const row = (last = false) => rows.push({ at, file: files[file] ?? "", line, end: last, starts });
   while (r.i < end) {
     const op = r.u8();
     if (op >= first) {
@@ -610,12 +688,14 @@ function readLines(elf: Elf, offset: number, home: string): { rows: Row[]; files
         at = 0;
         file = 1;
         line = 1;
+        starts = usual;
       } else if (sub === 2) at = r.u64();
       r.i = next;
     } else if (op === 1) row();
     else if (op === 2) at += r.leb() * step;
     else if (op === 3) line += r.sleb();
     else if (op === 4) file = r.leb();
+    else if (op === 6) starts = !starts;
     else if (op === 8) at += Math.floor((255 - first) / range) * step;
     else if (op === 9) at += r.u16();
     else for (let n = lengths[op - 1]; n > 0; n--) r.leb();
@@ -913,10 +993,13 @@ class Types {
     switch (d.tag) {
       case T.base: {
         const enc = d.encoding;
-        const bits = { name, size };
+        const bits = { name, size, ...(d.bitSize && d.bitSize < size * 8 ? { width: Number(d.bitSize) } : {}) };
         if (enc === 2) return { k: "bool", ...bits };
-        if (enc === 3) return { k: "complex", ...bits };
-        if (enc === 4) return { k: "float", ...bits };
+        const quad = /128$/.test(name) ? ({ format: "quad" } as const) : {};
+        if (enc === 3 || enc === 0x80) return { k: "complex", name, size, ...(enc === 3 ? quad : { format: "int" }) };
+        if (enc === 4)
+          return { k: "float", name, size, ...(size === 2 && /bf/i.test(name) ? { format: "brain" } : quad) };
+        if (enc === 0x0f) return { k: "float", name, size, format: "decimal" };
         if (enc === 0x10 || ((enc === 6 || enc === 8) && /^(char|char8_t)$/.test(name)))
           return { k: "char", signed: enc === 6, ...bits };
         return { k: "int", signed: enc === 5 || enc === 6, ...bits };
@@ -967,8 +1050,10 @@ class Types {
           reference: d.tag !== T.pointer || undefined,
         };
       }
-      case T.memberPointer:
-        return { k: "opaque", name: "member pointer", size: 8 };
+      case T.memberPointer: {
+        const method = e.find(d.type)?.tag === T.subroutine || undefined;
+        return { k: "member", name: "member pointer", size: method ? 16 : 8, of: this.of(d.containing), method };
+      }
       case T.subroutine:
         return { k: "function", name: this.signature(d, ""), size: 1 };
       case T.unspecified:
@@ -977,12 +1062,12 @@ class Types {
         const under = this.strip(this.of(d.type));
         const names = d.kids
           .filter((k) => k.tag === T.enumerator)
-          .map((k): [string, number] => [String(e.get(k, "name")), Number(k.value)]);
+          .map((k): [string, Whole] => [String(e.get(k, "name")), whole(k.value)]);
         return {
           k: "enum",
           name: tidy(name) || "enum",
           size,
-          signed: under?.k === "int" ? !!under.signed : names.some((n) => n[1] < 0),
+          signed: under?.k === "int" ? !!under.signed : names.some((n) => Number(n[1]) < 0),
           names,
         };
       }
@@ -1059,10 +1144,15 @@ class Types {
       ) {
         const type = this.of(k.type);
         const bits = k.bitSize !== undefined ? Number(k.bitSize) : 0;
-        const bit = k.dataBit !== undefined ? Number(k.dataBit) : 0;
-        const unit = this.size(type) || 1;
         const offset = typeof k.offset === "number" ? k.offset : 0;
-        const from = bits ? Math.floor(bit / 8 / unit) * unit : offset;
+        // Older debug information counts a bitfield from the other end of its unit.
+        const bit =
+          k.dataBit !== undefined
+            ? Number(k.dataBit)
+            : k.bitOffset !== undefined
+              ? (offset + Number(k.size ?? this.size(type))) * 8 - Number(k.bitOffset) - bits
+              : offset * 8;
+        const from = bits ? Math.floor(bit / 8) : offset;
         t.members.push({
           name: String(e.get(k, "name") ?? ""),
           type,
@@ -1071,8 +1161,15 @@ class Types {
         });
       } else if (k.tag === T.inheritance) {
         const type = this.of(k.type);
-        if (this.size(type) > 0 && typeof k.offset === "number")
-          t.members.push({ name: this.name(type), type, at: k.offset, base: true });
+        const base = { name: this.name(type), type, at: 0, base: true };
+        if (this.size(type) > 0 && typeof k.offset === "number") t.members.push({ ...base, at: k.offset });
+        else if (k.offset instanceof Uint8Array) {
+          // "the number that lies n bytes in front of where the object's table begins"
+          const [, , op, n] = k.offset;
+          const back =
+            op >= 0x30 && op < 0x50 ? op - 0x30 : op === 0x08 ? n : op === 0x10 ? new Reader(k.offset, 3).leb() : 0;
+          if (back) t.members.push({ ...base, virtual: back });
+        }
       } else if (k.tag === T.variantPart) {
         const which = e.at.get(k.discr);
         const of = k.kids
@@ -1081,7 +1178,7 @@ class Types {
             const m = v.kids.find((x) => x.tag === T.member);
             return (
               m && {
-                is: v.discrValue === undefined ? null : Number(v.discrValue),
+                is: v.discrValue === undefined ? null : whole(v.discrValue),
                 member: { name: String(e.get(m, "name") ?? ""), type: this.of(m.type), at: Number(m.offset ?? 0) },
               }
             );
@@ -1458,7 +1555,8 @@ const flat = (types: Types, i: number, at = 0, out: { at: number; float: boolean
   else if (t.k === "array") {
     const n = types.size(i) / (types.size(t.of) || 1);
     for (let k = 0; k < Math.min(n, 4); k++) flat(types, t.of, at + k * types.size(t.of), out);
-  } else out.push({ at, float: t.k === "float" || t.k === "complex", wide: t.size === 16 && t.k === "float" });
+  } else
+    out.push({ at, float: t.k === "float" || t.k === "complex", wide: t.k === "float" && t.size === 16 && !t.format });
   return out;
 };
 
@@ -1499,11 +1597,23 @@ export function describe(
     if (op === 0x91) {
       l = under(frameBase ?? { in: "frame", at: 0 }, r.sleb());
     } else if (op === 0x03) l = { in: "fixed", at: r.u64() };
-    else if (op >= 0x50 && op <= 0x6f) l = { in: "register", at: op - 0x50 };
+    else if (
+      (op >= 0x30 && op <= 0x4f) ||
+      (op >= 0x08 && op <= 0x11 && op !== 0x0e && op !== 0x0c && op !== 0x10) ||
+      op === 0x9e
+    ) {
+      if (op === 0x9e) return { in: "constant", at: 0, bytes: [...r.take(r.leb())] };
+      const n =
+        op >= 0x30
+          ? op - 0x30
+          : [r.u8, r.s8, r.u16, r.s16, r.u32, r.s32, r.u64, r.s64, r.leb, r.sleb][op - 0x08].call(r);
+      return r.u8() === 0x9f && r.end ? constant(n) : undefined;
+    } else if (op >= 0x50 && op <= 0x6f) l = { in: "register", at: op - 0x50 };
     else if (op === 0x90) l = { in: "register", at: r.leb() };
     else if (op === 0x0e || op === 0x0c || op === 0x10) {
       const n = op === 0x0e ? r.u64() : op === 0x0c ? r.u32() : r.leb();
       const next = r.u8();
+      if (next === 0x9f && r.end) return constant(n);
       if (next !== 0xe0 && next !== 0x9b) return;
       l = { in: "thread", at: n };
     } else if (op >= 0x70 && op <= 0x8f) {
@@ -1515,20 +1625,30 @@ export function describe(
     while (!r.end) {
       const o = r.u8();
       if (o === 0x06) then.push("*");
-      else if (o === 0x23) then.push(r.leb());
+      else if (o === 0x23 && then.length) then.push(r.leb());
+      else if (o === 0x23) l = under(l, r.leb());
+      else if (o === 0x9f && r.end) l.value = true;
       else return;
     }
     if (then.length) l.then = [...(l.then || []), ...then];
     return l;
   };
+  const constant = (n: number | bigint): Loc => {
+    const b = new DataView(new ArrayBuffer(8));
+    b.setBigInt64(0, BigInt(n), true);
+    return { in: "constant", at: 0, bytes: [...new Uint8Array(b.buffer)] };
+  };
   let registers = 0;
+  const uses = (l: Loc) => {
+    if (l.in === "register") registers += (registers / 2 ** l.at) & 1 ? 0 : 2 ** l.at;
+    return l;
+  };
   /** What rbp, the stack pointer and the frame's base are in the function that is being read. */
   let current: { base?: Loc; held?: (reg: number) => Loc | undefined } = {};
   // An array whose length only the program knows has a type of its own, and the length is found like a variable.
   const types = new Types(e, (x) => {
     const l = locate(x, current.base, current.held);
-    if (l?.in === "register") registers |= 1 << l.at;
-    return l;
+    return l && uses(l);
   });
   const functions: Fn[] = [];
   const globals: Var[] = [];
@@ -1571,6 +1691,7 @@ export function describe(
             vars: [],
             returns: types.of(e.get(k, "type")),
             saved: [],
+            back: -8,
           };
           bases.push({ fn, base: k.frame, die: k });
           functions.push(fn);
@@ -1595,12 +1716,16 @@ export function describe(
     visit(full);
   }
   // Lines first: a function counts as the user's when its code comes from the user's files.
-  const own_: Row[] = rows.filter((x) => !x.end && x.line > 0 && fileOf(x.file) >= 0).sort((a, b) => a.at - b.at);
+  const own_: Row[] = rows
+    .filter((x) => !x.end && x.starts && x.line > 0 && fileOf(x.file) >= 0)
+    .sort((a, b) => a.at - b.at);
   const byAt = new Map<number, Row>();
   for (const x of own_) byAt.set(x.at, x);
   const lines = [...byAt.values()].sort((a, b) => a.at - b.at);
   const sorted = functions.sort((a, b) => a.low - b.low);
   const mine: Fn[] = [];
+  /** The library's, compiled into the program: templates, generics and inline functions. */
+  const others: Fn[] = [];
   const points: Program["points"] = { at: [], line: [], file: [], fn: [], quiet: [] };
   let next = 0;
   for (const f of sorted) {
@@ -1608,7 +1733,10 @@ export function describe(
     while (next < lines.length && lines[next].at < f.low) next++;
     const from = next;
     while (next < lines.length && lines[next].at < f.high) next++;
-    if (next === from || lines[from].at !== f.low) continue;
+    if (next === from || lines[from].at !== f.low) {
+      others.push(f);
+      continue;
+    }
     const fn = mine.push(f) - 1;
     f.file = fileOf(lines[from].file);
     const opening = lines[from].line;
@@ -1638,9 +1766,10 @@ export function describe(
   };
   const rounds = new Map<Fn, Opening>();
   const plan: string[] = [];
+  const numbers = new Map(mine.map((f, i) => [f, i]));
   for (const { fn: f, base, die } of bases) {
-    if (!mine.includes(f)) continue;
-    const firstLine = points.at.findIndex((x, i) => x > f.low && points.fn[i] === mine.indexOf(f));
+    if (!numbers.has(f)) continue;
+    const firstLine = points.at.findIndex((x, i) => x > f.low && points.fn[i] === numbers.get(f));
     const inside = ruleAt(f, firstLine >= 0 ? points.at[firstLine] : f.high - 1);
     const list = rules.get(f.low) ?? [inside];
     const settled =
@@ -1648,7 +1777,10 @@ export function describe(
     const opening = openingOf(codeAt(f.low));
     const round = opening?.mask ? opening : undefined;
     if (round) rounds.set(f, round);
-    f.saved = round ? [[6, round.fp ?? null]] : settled.saved.filter((x) => x[0] !== 16);
+    f.saved = round
+      ? [[f.low + 1, [[6, round.fp ?? null]]]]
+      : list.filter((x) => x.at > f.low).map((x) => [x.at, x.saved.filter((y) => y[0] !== 16)]);
+    if (round) f.back = round.fp === undefined ? null : round.fp + 8;
     // Once the function has begun, rbp or the stack pointer is the frame's top less a constant.
     const held = (reg: number): Loc | undefined => {
       const fixed = round
@@ -1671,25 +1803,47 @@ export function describe(
         : op !== undefined && op >= 0x50 && op <= 0x6f
           ? held(op - 0x50)
           : undefined;
+    const rust = die.unit.root?.language === 0x1c;
+    let closure: Loc | undefined;
+    const fixedValue = (d: Die): Loc | undefined => {
+      const v = e.get(d, "value");
+      return v instanceof Uint8Array
+        ? { in: "constant", at: 0, bytes: [...v] }
+        : v === undefined || typeof v === "string"
+          ? undefined
+          : constant(v);
+    };
+    const placesOf = (d: Die) =>
+      e.places(d).flatMap(([a, b, x]): [number, number, Loc][] => {
+        const l = locate(x, frameBase, held);
+        return l && b > a ? [[a, b, uses(l)]] : [];
+      });
     const walk = (d: Die, scope?: [number, number][]) => {
       for (const k of d.kids) {
         if (k.tag === T.param || k.tag === T.variable) {
           const name = String(e.get(k, "name") ?? "");
-          const l = locate(k.location, frameBase, held);
-          if (!name || (!l && k.location === undefined)) continue;
-          if (!l) continue;
-          if (l.in === "register") registers |= 1 << l.at;
-          if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg)/.test(name)) continue;
+          if (!name || k.declaration || e.get(k, "external")) continue;
+          if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)/.test(name))
+            continue;
+          const listed = k.location !== undefined && !(k.location instanceof Uint8Array);
+          const known =
+            locate(k.location instanceof Uint8Array ? k.location : undefined, frameBase, held) ?? fixedValue(k);
+          const l = known && uses(known);
+          if (name === "__closure") closure = l;
+          // What a lambda or a closure has captured was there before it was called.
+          const captured = l?.then?.[0] === "*" && (rust || (closure && l.in === "frame" && l.at === closure.at));
           f.vars.push({
             name,
             type: types.of(e.get(k, "type")),
-            loc: l,
+            loc: l ?? { in: "constant", at: 0 },
             line: Number(e.get(k, "line") ?? 0),
-            ...(k.tag === T.param ? { param: true } : {}),
-            ...(l.in === "fixed" || l.in === "thread" ? { fixed: true } : {}),
+            ...(k.tag === T.param || captured ? { param: true } : {}),
+            ...(l?.in === "fixed" || l?.in === "thread" ? { fixed: true } : {}),
+            ...(l ? {} : { where: listed ? placesOf(k) : [] }),
             ...(scope ? { scope } : {}),
+            ...(rust ? { late: true } : {}),
           });
-        } else if (k.tag === T.block) {
+        } else if (k.tag === T.block || k.tag === T.inlined) {
           const r = e.ranges(k);
           walk(k, r.length ? r : scope);
         }
@@ -1698,6 +1852,12 @@ export function describe(
     current = { base: frameBase, held };
     walk(die);
     current = {};
+    // Rust's lists are the only sign there: it does not say how it was built.
+    if (
+      / -O[1-3sgz]| -Ofast/.test(String(e.get(die.unit.root, "producer") ?? "")) ||
+      (!rust && f.vars.some((v) => v.where?.length))
+    )
+      f.optimised = true;
     const back =
       f.returns < 0
         ? 0
@@ -1710,6 +1870,7 @@ export function describe(
       `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
     );
   }
+  for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)}`);
   types.finish();
   // Statics inside functions belong to them, not to the globals.
   const inner = new Set(mine.flatMap((f) => f.vars.filter((v) => v.fixed).map((v) => v.loc.in + v.loc.at)));

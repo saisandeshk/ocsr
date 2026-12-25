@@ -244,6 +244,9 @@ static void step(const regs_t *r, int point, int function, uint64_t cfa, bool wi
     if (with_stack && !functions[function].unsure) strange_lo = SP(r) - RED_ZONE - below, strange_hi = frames[frame_count - 1].sp;
     frames[frame_count - 1].sp = SP(r); differences(cfa, SP(r), with_stack, below); strange_hi = 0; compared += nanoseconds() - from;
     for (int i = 0; register_mask >> i; i++) if (register_mask >> i & 1 && i < REGS) { const uint64_t v = reg_value(r, i); compare(256 + 8 * i, (const uint8_t *)&v, (uint8_t *)&register_copy[i], 8); }
+    if (register_mask >> REGS) {   // the ones for floating numbers, from 17 on
+        static uint8_t copy[16 * 16]; uint8_t now[16 * 16]; if (vectors(pid, now)) for (int i = 0; i < 16; i++) if (register_mask >> (REGS + i) & 1) compare(512 + 16 * i, now + 16 * i, copy + 16 * i, 16);
+    }
     for (int i = 0; i < wrote_count; i++) if (wrote[i].size) { byte(&out, T_WROTE); signed_number(&out, (int64_t)(wrote[i].at - cfa)); number(&out, wrote[i].size); }
     wrote_count = 0;
     byte(&out, 128 | (cfa != last_cfa) | (changes.count > 0) << 1 | (leftovers.count > 0) << 2); number(&out, point); if (cfa != last_cfa) signed_number(&out, (int64_t)(cfa - last_cfa));
@@ -332,7 +335,7 @@ static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
         if (s->point >= 0 || (s->after >= 0 && (cfa != last_cfa || s->function != last_function))) step(r, s->point >= 0 ? s->point : s->after, s->function, cfa, true);
         for (uint32_t i = s->stores; i < s->stores_end; i++) add_wrote(stores[i].fixed ? (uint64_t)stores[i].at : cfa + stores[i].at, stores[i].size, shared->written);
         if (s->store) add_wrote(store_address(&s->insn, r, s->at), store_size(&s->insn, r), shared->written);
-        if (s->result) { uint8_t v[64]; const int mask = functions[s->function].result, n = mask ? results(tid, r, mask, v) : 0; byte(&out, T_RESULT); byte(&out, n); bytes(&out, v, n); }
+        if (s->result) { uint8_t v[80]; const int mask = functions[s->function].result, n = mask ? results(tid, r, mask, v) : 0; byte(&out, T_RESULT); byte(&out, n); bytes(&out, v, n); }
         if (steps - resumed_at >= limit || sent + out.n - resumed_bytes > BYTES_LIMIT || compared > SECONDS_LIMIT * 1000000000ULL) {   // a lot of steps, a lot to send, or a lot of memory to look at
             byte(&out, T_PAUSE); flush(); char c = 0; while (read(3, &c, 1) < 0 && errno == EINTR) ;
             if (c != 'm') { kill(pid, SIGKILL); exit(0); }

@@ -1,10 +1,25 @@
 // What a recorded program is made of. The server reads this from the debug information (dwarf.ts); the browser uses
 // it to turn recorded bytes back into values (native.ts).
 
-/** Where something lives: in the frame (from its top), at a fixed address, in a register, or in the thread's own storage. `then` adds a number or, for "*", follows the pointer found there. */
-export type Loc = { in: "frame" | "fixed" | "register" | "thread"; at: number; then?: (number | "*")[] };
-/** `bits`: the offset and width of a bitfield. `base`: the part inherited from another class. */
-export type Member = { name: string; type: number; at: number; bits?: [number, number]; base?: boolean };
+/** Where something lives: in the frame (from its top), at a fixed address, in a register, or in the thread's own storage. `then` adds a number or, for "*", follows the pointer found there. An optimised program may keep only the value: then the way leads to that (`value`), or it is a constant (`bytes`). */
+export type Loc = {
+  in: "frame" | "fixed" | "register" | "thread" | "constant";
+  at: number;
+  then?: (number | "*")[];
+  value?: boolean;
+  bytes?: number[];
+};
+/** `bits`: the offset and width of a bitfield. `base`: the part inherited from another class. `virtual`: a part whose place each object keeps in its table of virtual functions, that far in front of where the table begins. */
+export type Member = {
+  name: string;
+  type: number;
+  at: number;
+  bits?: [number, number];
+  base?: boolean;
+  virtual?: number;
+};
+/** A whole number: as text when a double cannot hold it. */
+export type Whole = number | string;
 /** How to read a library type the way its user thinks of it. Offsets were worked out from the debug information. */
 export type View =
   | { as: "string"; data: number; length: number }
@@ -33,22 +48,28 @@ export type View =
   | { as: "same"; of: number; at: number }
   | { as: "parts"; parts: Member[] }
   | { as: "variant"; which: number; size: number; options: number[] };
-export type Type = { name: string; size: number } & (
-  | { k: "int" | "char" | "bool" | "float" | "complex"; signed?: boolean }
-  | { k: "enum"; signed: boolean; names: [string, number][] }
-  | { k: "pointer"; to: number; reference?: boolean }
-  | { k: "array"; of: number; counts: (number | Loc)[] }
-  | {
-      k: "struct";
-      members: Member[];
-      union?: boolean;
-      view?: View;
-      byReference?: boolean;
-      cases?: { at: number; size: number; of: { is: number | null; member: Member }[] };
-    }
-  | { k: "alias"; to: number }
-  | { k: "function" | "opaque" }
-);
+export type Type = { name: string; size: number } &
+  /** `width`: how many of its bits count, when not all do. */
+  (
+    | { k: "int" | "char" | "bool"; signed?: boolean; width?: number }
+    /** Without a format it is the usual one for its size. "int" is a complex number made of whole ones. */
+    | { k: "float" | "complex"; format?: "int" | "brain" | "quad" | "decimal" }
+    | { k: "enum"; signed: boolean; names: [string, Whole][] }
+    /** A pointer to a member of class `of`: how far in it lies, or which method it is. */
+    | { k: "member"; of: number; method?: boolean }
+    | { k: "pointer"; to: number; reference?: boolean }
+    | { k: "array"; of: number; counts: (number | Loc)[] }
+    | {
+        k: "struct";
+        members: Member[];
+        union?: boolean;
+        view?: View;
+        byReference?: boolean;
+        cases?: { at: number; size: number; of: { is: Whole | null; member: Member }[] };
+      }
+    | { k: "alias"; to: number }
+    | { k: "function" | "opaque" }
+  );
 
 export type Var = {
   name: string;
@@ -57,6 +78,12 @@ export type Var = {
   line: number;
   param?: boolean;
   fixed?: boolean;
+  /** Its scope begins only when it already has its value, as in Rust. */ late?: boolean;
+  /** An optimised program moves it about: from which address to which it is where. Anywhere else nobody can tell. */ where?: [
+    number,
+    number,
+    Loc,
+  ][];
   /** The addresses where it exists, when not the whole function. */ scope?: [number, number][];
 };
 export type Fn = {
@@ -67,10 +94,11 @@ export type Fn = {
   high: number;
   vars: Var[];
   returns: number;
-  /** Registers this function saves, and where in its frame. `null`: where its own rbp points. */ saved: [
-    number,
-    number | null,
-  ][];
+  /** From which address on this function has put which of its caller's registers where in its frame. `null`: where its own rbp points. */
+  saved: [number, [number, number | null][]][];
+  /** Where in the frame the address lies that it returns to, or null: next to where its own rbp points. */
+  back: number | null;
+  /** The compiler has moved its lines about. */ optimised?: boolean;
 };
 /** Points are the places where the program can stop, as columns. `quiet` ones only open a function. */
 export type Points = { at: number[]; line: number[]; file: number[]; fn: number[]; quiet: number[] };

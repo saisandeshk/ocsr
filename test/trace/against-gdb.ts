@@ -18,14 +18,13 @@ const { recorderTools } = await import("../../server/modules/trace/native.ts");
 
 type Leaf = [path: string, at: number, size: number, bit: number, bits: number, kind: string, names: Record<string, string> | null];
 type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number];
-type Stop = { pc: number; frames: [low: number, line: number, inlined: number, vars: Var[]][]; globals: [string, number | null, number][]; memory: string[] };
+type Stop = { pc: number; sp: number; frames: [low: number, line: number, inlined: number, vars: Var[]][]; globals: [string, number | null, number][]; memory: string[] };
 /** `kind`: what is wrong. The rest says where, and what each of the two shows. */
 export type Difference = { kind: string; where: string; what: string; here: string; there: string; times: number };
 /** `varies`: values that differ from run to run by themselves, such as the time. */
 export type Report = { name: string; stops: number; values: number; varies: number; problem?: string; differences: Difference[]; ms: number };
 
 const here = import.meta.dirname;
-const show_times = process.argv.includes("--times");
 const scratch = mkdtempSync(join(tmpdir(), "ocsr-gdb-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const poison = join(scratch, "poison.so");
@@ -57,7 +56,7 @@ async function underGdb(job: object, cwd: string, stdin: string, env: Record<str
     try { r = JSON.parse(line); } catch { continue; }
     if (r[0] === "t") types[r[1]] = r[2];
     else if (r[0] === "v") contents[r[1]] = { type: r[2], values: r[3] };
-    else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], memory: [] });
+    else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], sp: r[4], memory: [] });
     else if (r[0] === "m") stops.at(-1)!.memory = r[1];
     else if (r[0] === "e") why = r[1];
   }
@@ -185,32 +184,36 @@ export async function against(name: string, files: Record<string, string>, o: { 
       if (s && !same.some((s) => s.met) && !cut.some(([lo, hi]) => at >= lo && at < hi)) differ("a part is missing here", n, frame, v.name + s.leaf[0], "", s.said);
     }
   };
+  let sp = 0;
+  let now = 0;
+  const word = (said: string) => said.slice(1);
   /** What is wrong with a simple value, if anything is. */
   const unlike = (x: Value, at: number, said: string, leaf: Leaf): string | undefined => {
     if (said === "o" || said === "!") return;
-    if (said === "~") return x.set ? "shown, but never written" : undefined;
-    if (!x.set) return "unknown here, but written";
+    // An array of variable length is released before its function ends, and what it held is still there.
+    if (said === "~") return x.set && !(at < sp && at > sp - 2 ** 24) ? "shown, but never written" : undefined;
+    if (!x.set) return t.written(at, leaf[2], 0, now) < 0 ? "unknown here, but written" : "unknown here, and written before it began";
+    if (leaf[5] === "m") return Buffer.compare(t.memory.read(at, leaf[2]), Buffer.from(word(said), "hex")) ? "VALUE DIFFERS" : undefined;
     if (said[0] === "~") {
       const mine: Uint8Array = t.memory.read(at, leaf[2]);
       return Buffer.from(said.slice(1), "hex").every((b, i) => b === 0xa5 || b === mine[i]) ? undefined : "VALUE DIFFERS";
     }
-    const word = said.slice(1);
     let same = true;
     if (said[0] === "i") {
-      const n = BigInt(word);
+      const n = BigInt(word(said));
       if (/&( const)?$/.test(x.type)) same = BigInt(t.word(at)) === n;
       else if (x.kind === "bool") same = x.text === (n ? "true" : "false");
       else if (x.kind === "char") same = BigInt(x.num!) === n || BigInt.asUintN(leaf[2] * 8, BigInt(x.num!)) === BigInt.asUintN(leaf[2] * 8, n);
-      else if (x.kind === "pointer" || x.to) same = BigInt(t.word(at)) === n || n > 2n ** 53n;
-      else if (x.kind === "enum" && leaf[6]) same = BigInt(x.num ?? x.text) === n && (!(word in leaf[6]) || r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word)));
-      else if (x.kind === "number") same = x.text === word;
+      else if (x.kind === "pointer" || x.to) same = x.text.startsWith("0x") ? BigInt(x.text) === n : BigInt(t.word(at)) === n;
+      else if (x.kind === "enum" && leaf[6]) same = BigInt(x.num ?? x.text) === n && (!(word(said) in leaf[6]) || r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word(said))));
+      else if (x.kind === "number") same = x.text === word(said);
       else return "not shown";
     } else if (said[0] === "f") {
-      const n = Number(word.replace("inf", "Infinity"));
+      const n = Number(word(said).replace("inf", "Infinity"));
       same = Object.is(Number(x.text.replace("inf", "Infinity")), n) || (leaf[2] < 8 && Object.is(x.num, n));
-    } else if (said[0] === "L") same = near(x.text, word) || (/nan/i.test(word) && x.text === "nan") || word === x.text;
+    } else if (said[0] === "L") same = near(x.text, word(said)) || (/nan/i.test(word(said)) && x.text === "nan") || word(said) === x.text;
     else if (said[0] === "c") {
-      const [a, b, a2, b2] = [...x.text.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g), ...word.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g)].map((m) => (m[1] === "-" ? "-" : "") + m[2]);
+      const [a, b, a2, b2] = [...x.text.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g), ...word(said).matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g)].map((m) => (m[1] === "-" ? "-" : "") + m[2]);
       same = a2 !== undefined && (near(a, a2) || Math.fround(+a) === Math.fround(+a2)) && (near(b, b2) || Math.fround(+b) === Math.fround(+b2));
     } else return "not shown";
     return same ? undefined : "VALUE DIFFERS";
@@ -227,6 +230,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
     t.seek(n);
     again.seek(Math.min(n, again.length - 1));
     const s = states[n];
+    now = n;
+    sp = stop.sp;
     const quiet = !!t.program.points.quiet[point];
     stops++;
     // Inlined functions are part of the one they stand in.

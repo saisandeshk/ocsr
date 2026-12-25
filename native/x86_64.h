@@ -21,12 +21,14 @@ static uint64_t reg_value(const regs_t *r, int n) {
     return n >= 0 && n < REGS ? v[n] : 0;
 }
 
-// Where functions leave their result: rax, rdx, then xmm0 and xmm1, then the top of the x87 stack for long double.
+static bool vectors(int tid, uint8_t *out) { struct user_fpregs_struct f; if (ptrace(PTRACE_GETFPREGS, tid, 0, &f)) return false; memcpy(out, f.xmm_space, 256); return true; }
+
+// Where functions leave their result: rax, rdx, then xmm0 and xmm1, then the top two of the x87 stack for long double.
 enum { RESULT_INT = 1, RESULT_FLOAT = 2, RESULT_LONG = 4 };
 static int results(int tid, const regs_t *r, int mask, uint8_t *out) {
     struct user_fpregs_struct f; memcpy(out, &r->rax, 8); memcpy(out + 8, &r->rdx, 8);
     if (!(mask & (RESULT_FLOAT | RESULT_LONG)) || ptrace(PTRACE_GETFPREGS, tid, 0, &f)) return 16;
-    memcpy(out + 16, f.xmm_space, 32); memcpy(out + 48, f.st_space, 16); return 64;
+    memcpy(out + 16, f.xmm_space, 32); memcpy(out + 48, f.st_space, 32); return 80;
 }
 
 typedef struct {
@@ -138,7 +140,8 @@ static insn_t decode(const uint8_t *code) {
         i.base = 5; i.repeat = prefix == 0xF3;
     }
     if (i.near_target) { int32_t d = (int8_t)*p; if (imm == 4) memcpy(&d, p, 4); i.target = p - code + imm + d; }
-    i.len = p - code + imm; return i;
+    i.len = p - code + imm; if (op == 0x83 && map == 0 && (code[i.modrm] >> 3 & 7) == 1 && !code[i.len - 1]) i.store = 0;   // "or $0" only makes sure that a page of the stack is there
+    return i;
 }
 
 // The address an instruction at `pc` is about to store to.
