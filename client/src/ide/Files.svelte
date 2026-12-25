@@ -63,6 +63,8 @@
   let asking = $state(false);
   /** What the server said about the first of them. */ let why = $state("");
   let focused = $state(false);
+  /** A row that only says that there is more. */
+  const blind = (e: Entry) => !!(e.more || e.odd);
   const rows = $derived.by(() => {
     const out: Row[] = [];
     const n = naming;
@@ -94,7 +96,7 @@
       const a = index(from || p);
       const b = index(p);
       chosen = new Set(
-        rows.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap((r) => ("e" in r && !r.e.more ? [r.e.path] : [])),
+        rows.slice(Math.min(a, b), Math.max(a, b) + 1).flatMap((r) => ("e" in r && !blind(r.e) ? [r.e.path] : [])),
       );
     } else {
       from = p;
@@ -130,7 +132,7 @@
   });
 
   function press(m: MouseEvent, e: Entry) {
-    if (e.more) return;
+    if (blind(e)) return;
     if (m.shiftKey) return go(e.path, true);
     if (m.ctrlKey || m.metaKey) {
       const s = new Set(chosen.size ? chosen : at ? [at] : []);
@@ -349,7 +351,7 @@
   }
   // Rows come and go while scrolling, so the list has the focus, not a row. Taking it at the press of the button would stop a drag.
   const hold = () => list?.focus({ preventScroll: true });
-  const target = (r: Row) => ("e" in r && !r.e.more ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
+  const target = (r: Row) => ("e" in r && !blind(r.e) ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
   let typed = "";
   let when = 0;
   function key(k: KeyboardEvent) {
@@ -359,7 +361,7 @@
     const entry = (n: number) => {
       for (let j = n; j >= 0 && j < rows.length; j += n > i ? 1 : -1) {
         const r = rows[j];
-        if ("e" in r && !r.e.more) return r.e.path;
+        if ("e" in r && !blind(r.e)) return r.e.path;
       }
     };
     const move = (n: number) => {
@@ -387,14 +389,14 @@
     else if (k.key === "F2" && e) rename(at);
     else if (k.key === "Delete" || (k.key === "Backspace" && k.metaKey)) void remove(picked()).catch(fail);
     else if (k.key.toLowerCase() === "a" && (k.ctrlKey || k.metaKey))
-      chosen = new Set(rows.flatMap((r) => ("e" in r && !r.e.more ? [r.e.path] : [])));
+      chosen = new Set(rows.flatMap((r) => ("e" in r && !blind(r.e) ? [r.e.path] : [])));
     else if (k.key === "Escape") {
       if (chosen.size) chosen = new Set();
       else ide.editor?.focus();
     } else if (k.key.length === 1 && /\S/.test(k.key) && !k.ctrlKey && !k.altKey && !k.metaKey) {
       typed = Date.now() - when < 700 ? typed + k.key.toLowerCase() : k.key.toLowerCase();
       when = Date.now();
-      const all = rows.flatMap((r) => ("e" in r && !r.e.more ? [r.e] : []));
+      const all = rows.flatMap((r) => ("e" in r && !blind(r.e) ? [r.e] : []));
       const s = all.findIndex((x) => x.path === at) + (typed.length > 1 ? 0 : 1);
       const hit = [...all.slice(s), ...all.slice(0, s)].find((x) => x.name.toLowerCase().startsWith(typed));
       if (hit) go(hit.path);
@@ -489,7 +491,7 @@
                 }}
               />{#if wrong}<p class="why" role="alert">{wrong}</p>{/if}
             </div>
-          {:else if r.e.more}<div
+          {:else if blind(r.e)}<div
               class="row more"
               style:top={i * ROW + "px"}
               style:padding-left={8 + r.depth * 14 + 23 + "px"}

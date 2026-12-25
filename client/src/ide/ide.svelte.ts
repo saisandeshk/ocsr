@@ -117,7 +117,8 @@ class Ide {
   /** Every file by its name, in a tree that does not hold them all. */
   private names = $state.raw<Entry[] | null>(null);
   private listed = $derived.by(() => {
-    const flat = (l: Entry[]): Entry[] => l.flatMap((e) => (e.dir ? flat(e.children || []) : e.more ? [] : [e]));
+    const flat = (l: Entry[]): Entry[] =>
+      l.flatMap((e) => (e.dir ? flat(e.children || []) : e.more || e.odd ? [] : [e]));
     return this.names ?? flat(this.tree);
   });
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });

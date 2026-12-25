@@ -74,6 +74,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** Stands for this many whose names cannot be shown: a program made them out of whatever was in its memory. */ odd?: number;
   /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */

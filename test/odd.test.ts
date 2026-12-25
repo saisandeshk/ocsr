@@ -67,6 +67,23 @@ test("what is no file is not read, and says what it is", async () => {
   assert.deepEqual(names.sort(), ["main.c", "secret.txt"], "only files are offered by their names");
 });
 
+test("a name made of whatever was in memory is counted, since it cannot be shown", async () => {
+  const made = join(dir, "made");
+  mkdirSync(made);
+  writeFileSync(join(made, "plain \u2603.txt"), "");
+  writeFileSync(Buffer.concat([Buffer.from(made + "/"), Buffer.from([0xff, 0x80, 0x41])]), "");
+  const tree = (await ask("GET", `/workspaces/${id}/tree`))[2];
+  const { children } = tree.find((e: any) => e.name === "made");
+  assert.deepEqual(
+    children.map((e: any) => [e.name, e.odd]),
+    [
+      ["plain \u2603.txt", undefined],
+      ["1 more, with a name that is no text", 1],
+    ],
+  );
+  assert.equal((await act({ do: "delete", path: "made" }))[0], 200);
+});
+
 test("what nobody may read says so, and how to change that", { skip: root }, async () => {
   const [status, says] = await ask("GET", file("secret.txt"));
   assert.equal(status, 403);
