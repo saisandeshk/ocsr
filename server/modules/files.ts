@@ -6,18 +6,21 @@ import {
   closeSync,
   constants,
   cpSync,
+  createReadStream,
   existsSync,
   fdatasyncSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
   writeSync,
+  type Dirent,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
@@ -41,44 +44,63 @@ export const skip = new Set([
   ".pytest_cache",
   ".cache",
 ]);
-const LIMIT = 20000;
-const FOLDER = 3000;
+const LIMIT = 60_000;
 const TEXT = 8 << 20;
+const order = new Intl.Collator("en", { numeric: true });
 
-export function tree(dir: string, base = dir, count = { n: 0 }): Entry[] {
-  const all = readdirSync(dir, { withFileTypes: true }).filter((e) => !skip.has(e.name) && !e.isSymbolicLink());
-  const order = new Intl.Collator("en", { numeric: true });
-  const sorted = all.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || order.compare(a.name, b.name));
-  const shown = sorted.slice(0, Math.max(0, Math.min(FOLDER, LIMIT - count.n)));
-  const more = sorted.length - shown.length;
-  count.n += shown.length;
-  const out: Entry[] = shown.flatMap((e) => {
-    const full = join(dir, e.name);
-    const s = statSync(full, { throwIfNoEntry: false });
-    return s
-      ? [
-          {
-            name: e.name,
-            path: relative(base, full),
-            dir: e.isDirectory(),
-            size: s.size,
-            at: s.mtimeMs,
-            ...(e.isDirectory() ? { children: tree(full, base, count) } : {}),
-          },
-        ]
-      : [];
-  });
-  if (more)
-    out.push({
-      name: `${more.toLocaleString("en")} more`,
-      path: relative(base, join(dir, "\0")),
-      dir: false,
-      size: 0,
-      at: 0,
-      more,
-    });
-  return out;
+export function tree(dir: string): Entry[] {
+  const root: Entry[] = [];
+  let left = LIMIT;
+  // Level by level: what no longer fits is the deepest, not whatever comes last in the alphabet.
+  for (let level: [string, Entry[]][] = [["", root]]; level.length;) {
+    const next: typeof level = [];
+    for (const [at, out] of level) {
+      let all: Dirent[] = [];
+      try {
+        all = readdirSync(join(dir, at), { withFileTypes: true });
+      } catch (e) {
+        if (!at) throw e; // a folder that may not be read is shown empty, and hides nothing else
+      }
+      all = all.filter((e) => !skip.has(e.name) && !e.isSymbolicLink());
+      all.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || order.compare(a.name, b.name));
+      const shown = all.slice(0, left);
+      const more = all.length - shown.length;
+      left -= shown.length;
+      for (const e of shown) {
+        const path = at + e.name;
+        const s = statSync(dir + "/" + path, { throwIfNoEntry: false });
+        if (!s) continue;
+        const entry: Entry = { name: e.name, path, dir: e.isDirectory(), size: s.size, at: s.mtimeMs };
+        if (entry.dir) next.push([path + "/", (entry.children = [])]);
+        out.push(entry);
+      }
+      if (more)
+        out.push({ name: `${more.toLocaleString("en")} more`, path: at + "\0", dir: false, size: 0, at: 0, more });
+    }
+    level = next;
+  }
+  return root;
 }
+/** For a text too long to be loaded: where every 500th line begins, from a place where one is known to begin. If none does any more, from the start. */
+async function lines(file: string, from: number) {
+  if (from) {
+    const fd = openSync(file, "r");
+    const b = Buffer.alloc(1);
+    if (!readSync(fd, b, 0, 1, from - 1) || b[0] !== LF) from = 0;
+    closeSync(fd);
+  }
+  const at: number[] = [];
+  let n = 0;
+  let end = from;
+  let last = LF;
+  for await (const b of createReadStream(file, { start: from, highWaterMark: 1 << 20 }) as AsyncIterable<Buffer>) {
+    for (let i = b.indexOf(LF); i >= 0; i = b.indexOf(LF, i + 1)) if (++n % 500 === 0) at.push(end + i + 1);
+    end += b.length;
+    last = b[b.length - 1];
+  }
+  return { from, at, rest: (n % 500) + (last === LF ? 0 : 1), end };
+}
+const LF = 10;
 
 export type Encoding = "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" | "latin1";
 /** The text in a file, or null when it holds something else. The encoding comes along so that saving does not change it. */
@@ -316,6 +338,7 @@ export default function (app: App) {
     const s = statSync(f);
     const info = { size: s.size, at: s.mtimeMs };
     if (s.isDirectory()) throw new Fail(400, "That is a folder.");
+    if (c.query("lines")) return lines(f, Number(c.query("lines")) || 0);
     const anyway = !!c.query("text");
     if (s.size > (anyway ? 4 : 1) * TEXT) return { binary: true, large: true, ...info };
     const b = readFileSync(f);

@@ -113,6 +113,23 @@ command(
     run: () => runner.database("empty"),
   },
   {
+    id: "run.output",
+    title: "Output",
+    also: "console panel",
+    group: "Run",
+    when: here,
+    run: () => ide.toggle("output"),
+  },
+  {
+    id: "problems.show",
+    title: "Problems",
+    also: "errors warnings diagnostics panel",
+    group: "Run",
+    keys: "Mod+Shift+M",
+    when: here,
+    run: () => ide.toggle("problems"),
+  },
+  {
     id: "problems.next",
     title: "Next problem",
     also: "error warning",

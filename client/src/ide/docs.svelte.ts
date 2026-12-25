@@ -57,6 +57,18 @@ export class Doc {
   }
 }
 
+/** Texts with a line longer than anyone reads: what a bundler or a program wrote. What is drawn into a line costs too much there. */
+export const dense = new WeakSet<M.editor.ITextModel>();
+/** How long the longest line is. */
+const longest = (text: string) => {
+  let most = 0;
+  for (let i = 0; i < text.length;) {
+    const end = (text.indexOf("\n", i) + 1 || text.length + 1) - 1;
+    most = Math.max(most, end - i);
+    i = end + 1;
+  }
+  return most;
+};
 export class Docs {
   ws = "";
   monaco = $state.raw<typeof M | null>(null);
@@ -91,6 +103,13 @@ export class Docs {
     d.base = d.text();
     this.all.set(path, d);
     model.updateOptions({ tabSize: prefs.tabSize, insertSpaces: lang !== "make" && lang !== "go" });
+    // Its brackets alone are more than can be colored in a second.
+    if (longest(text) > 50_000) {
+      dense.add(model);
+      model.updateOptions({
+        bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+      });
+    }
     if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
     void this.color(d, lang);
     model.onDidChangeContent(() => {
@@ -299,6 +318,15 @@ export class Docs {
       return [p.lineNumber, p.column] as const;
     };
     const eol = m.getEOL();
+    // Who stands at the end of a text that a program goes on writing stays there, as with `tail -f`.
+    const last = m.getPositionAt(m.getValueLength());
+    const there = this.monaco!.editor.getEditors().filter(
+      (e) =>
+        e.getModel() === m &&
+        last.equals(e.getPosition()!) &&
+        m.getValueLength() &&
+        e.getVisibleRanges().some((r) => r.endLineNumber === last.lineNumber),
+    );
     m.pushStackElement();
     m.pushEditOperations(
       [],
@@ -330,6 +358,7 @@ export class Docs {
       () => null,
     );
     m.pushStackElement();
+    for (const e of there) e.revealLine(m.getLineCount(), 1); // at once: a glide would end at the height the text had before
   }
   /** Looks at the disk again, unless `at` says there is nothing new. */
   async look(path: string, at?: number) {
