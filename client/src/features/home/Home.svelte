@@ -121,7 +121,8 @@
                   {roadmap.path(last.path)!.name}
                 </span><i></i>{/if}<span>{ago(last.opened)}</span>
             </p>
-            <h1>{last.name}</h1>
+            <!-- The button below is for the keyboard; a hand goes to the name first. -->
+            <h1><button tabindex="-1" onclick={resume}>{last.name}</button></h1>
             <ul>
               {#if was}<li>
                   <Kind size={16} strokeWidth={1.75} /><span class="cut">{named(last, was)}</span>{#if place(was)}<span
@@ -238,6 +239,12 @@
     font: var(--t-title);
     letter-spacing: -0.026em;
     overflow-wrap: anywhere;
+  }
+  h1 button {
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    overflow-wrap: inherit;
   }
   .ask {
     margin: 0 0 -10px;
