@@ -539,9 +539,13 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
         await wait(300);
       }
       assert.deepEqual(m.tried, ["key"]);
-      // Signing in once more is the whole remedy.
-      l.link.add(s.to!);
+      // Signing in once more is the whole remedy. The icon may be clicked again while one is typing.
+      l.link.retry(true);
       await l.asked("password");
+      const { connections } = m;
+      l.link.start();
+      await wait(200);
+      assert.equal(m.connections, connections);
       l.link.answer(["right"]);
       await l.is("up");
       assert.equal(l.link.machines().length, 1);
@@ -617,6 +621,31 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       l.link.start();
       await l.is("up");
       assert.equal(l.link.status.name, "atlas-2");
+    });
+
+    test("someone impatient clicks everything many times", async () => {
+      const m = await there();
+      const l = laptop();
+      const often = (f: () => void) => Array.from({ length: 12 }, f);
+      often(() => l.link.add(`me@127.0.0.1:${m.port}`));
+      await l.asked("host");
+      often(() => l.link.answer([]));
+      await l.asked("password");
+      often(() => l.link.answer(["right"]));
+      often(() => l.link.retry(true));
+      await l.is("up");
+      assert.deepEqual(
+        m.tried.filter((x) => x !== "key"),
+        ["password right"],
+      );
+      often(() => l.link.use("atlas"));
+      often(() => l.link.retry(true));
+      often(() => l.link.start());
+      await l.is("up");
+      await until("the desk", async () => (await l.desk()) === 200);
+      await wait(500);
+      assert.equal(m.live.size, 1, "one connection is left of all of them");
+      assert.equal(m.keys().length, 1);
     });
 
     /* ── What the machine sends ──────────────────────────────────────────── */
