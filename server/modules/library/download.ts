@@ -108,7 +108,9 @@ export const said = (e: any, address: string) =>
     ? e
     : e?.code === "ENOTFOUND" || e?.code === "EAI_AGAIN"
       ? new Fail(502, `${new URL(address).hostname} could not be found.`)
-      : new Fail(502, "The download stopped before it was complete. Try again.");
+      : /^(ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH)$/.test(e?.code)
+        ? new Fail(502, `${new URL(address).hostname} does not answer.`)
+        : new Fail(502, "The download stopped before it was complete. Try again.");
 
 /** The text of a page, or nothing: only used for names and for finding the PDF behind a page. */
 export async function page(address: string, limit = 3 << 20): Promise<string> {

@@ -380,7 +380,7 @@
     z-index: 3;
     top: var(--h-tabs);
     height: 40px;
-    background: linear-gradient(var(--bg) 86%, transparent);
+    background: linear-gradient(var(--bg) 37px, transparent); /* as far as the headings that stay below it */
     color: var(--ink);
     font: 600 14px/1 var(--sans);
     letter-spacing: -0.012em;

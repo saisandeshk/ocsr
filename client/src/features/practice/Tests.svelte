@@ -25,6 +25,7 @@
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
   import { fetchDoc } from "../lesson/docs";
+  import { runs } from "../run/run.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
   let { active }: { active: boolean } = $props();
@@ -236,7 +237,7 @@
               </p>{/if}
           </div>{/if}
       </div>{/each}
-    {#if checker.path && (own.length || !checker.what)}<section>
+    {#if checker.path && (own.length || (!checker.what && runs.has(langOf(checker.path))))}<section>
         <h3>Your own cases</h3>
         {#each own as c, i}<div class="case">
             <button class="head" onclick={() => (editing = editing === i ? -1 : i)}>

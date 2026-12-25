@@ -83,12 +83,10 @@ function once(url: URL, { limit = 512 << 10, want = /./, may = allowed }: Option
         else if (o.all) found(null, ok);
         else found(null, ok[0].address, ok[0].family);
       });
-    // By itself Node gives each address of a name a quarter of a second, which is too short for the other side of the world.
     const how = {
       agent: false as const,
       signal,
       lookup,
-      autoSelectFamilyAttemptTimeout: 2500,
       headers: {
         "User-Agent": "ocsr/1.0",
         Accept: "text/html,application/xhtml+xml,*/*;q=0.8",

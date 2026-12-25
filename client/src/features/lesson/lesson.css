@@ -135,6 +135,13 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+/* In a table of what a program should print, two spaces are two. */
+.lesson td code {
+  white-space: pre;
+}
+.lesson td code.long {
+  white-space: pre-wrap;
+}
 .lesson .katex {
   font-size: 1.13em;
   color: var(--ink);

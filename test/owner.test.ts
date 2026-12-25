@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { search } from "../client/src/features/map/search.ts";
 import { App } from "../server/app.ts";
+import { said } from "../server/modules/library/download.ts";
 import { unended } from "../server/modules/lsp/servers.ts";
 import { Pythons } from "../server/python.ts";
 import { scratch } from "./lib/scratch.ts";
@@ -48,6 +49,12 @@ test("the first Python program runs while numpy and its friends are still on the
   assert.equal(await Promise.race([needs, new Promise((r) => setTimeout(r, 300, "waits"))]), "waits");
   tools.settled = true;
   assert.equal((await pythons.pick(dir, [], true)).python, "/full/python");
+});
+
+test("a server that never answered is not a download that broke off", async () => {
+  const nobody = Object.assign(new AggregateError([]), { code: "ETIMEDOUT" });
+  assert.equal(said(nobody, "https://far.example/a.zip").message, "far.example does not answer.");
+  assert.match(said(new Error("short"), "https://far.example/a.zip").message, /^The download stopped/);
 });
 
 test("a missing semicolon is missing at the end of its line, not at the word that follows it", () => {
