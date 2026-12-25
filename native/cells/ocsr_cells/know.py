@@ -11,6 +11,7 @@ import inspect
 import itertools
 import json
 import keyword
+import linecache
 import os
 import re
 import sys
@@ -329,10 +330,21 @@ def many(n, what):
     return f"{n:,} {what}" + ("" if n == 1 else "s")
 
 
-def number(x):
+def number(x, digits=4):
+    """A number in a few digits, all of those before the point: 26880, not 2.688e+04."""
     if type(x) is float:
-        return f"{x:.4g}"
+        return f"{x:.0f}" if 10**digits - 0.5 <= abs(x) < 1e12 else f"{x:.{digits}g}"
     return say(x, 24)
+
+
+def lined(column, digits=4):
+    """Numbers that stand below each other, with as many digits behind the point as the one that has the most."""
+    words = [cell(x, digits) for x in column]
+    real = [type(x) is float and x - x == 0 for x in column]
+    behind = [w.partition(".")[2] for w, r in zip(words, real) if r]
+    if any("e" in w for w, r in zip(words, real) if r):
+        return words
+    return [f"{x:.{max(map(len, behind))}f}" if r else w for x, w, r in zip(column, words, real)]
 
 
 def say(v, room=80, deep=0):
@@ -343,7 +355,7 @@ def say(v, room=80, deep=0):
     if t is int:
         return cut(repr(v), room) if v.bit_length() < 2000 else f"a number of {v.bit_length():,} bits"
     if t is float:
-        return f"{v:.6g}" if deep else repr(v)
+        return number(v, 6) if deep else repr(v)
     if t in (str, bytes):
         return repr(v) if len(v) <= room else repr(v[:room]) + "…"
     if t in (list, tuple, set, frozenset, dict) or t in (collected("deque"), collected("OrderedDict")):
@@ -527,15 +539,15 @@ def first(v, high=3, wide=6):
     return {
         "columns": [cell(c) for c in columns],
         "types": [str(d).lower() for d in types_],
-        "rows": [[cell(x) for x in r] for r in zip(*cells)],
+        "rows": [list(r) for r in zip(*(lined(c, 6) for c in cells))],
         **({"index": index} if index else {}),
         "high": v.shape[0],
         "wide": v.shape[1],
     }
 
 
-def cell(x):
-    return cut(" ".join(x[:200].split()), 28) if type(x) is str else number(x) if type(x) is float else say(x, 28, 1)
+def cell(x, digits=6):
+    return cut(" ".join(x[:200].split()), 28) if type(x) is str else number(x, digits) if type(x) is float else say(x, 28, 1)
 
 
 def about_column(v, what):
@@ -583,11 +595,11 @@ def laid(some, shape):
         return number(some)
     if len(shape) == 1:
         return "[" + ", ".join(number(x) for x in some) + (", …]" if shape[0] > len(some) else "]")
-    words = [[number(x) for x in r] for r in some]
-    wide = [max(len(r[i]) for r in words) for i in range(len(words[0]))]
-    end = ", …]" if shape[1] > len(words[0]) else "]"
-    lines = ["[" + ", ".join(w.rjust(n) for w, n in zip(r, wide)) + end for r in words]
-    return "[" + ",\n ".join(lines) + (",\n …]" if shape[0] > len(words) else "]")
+    columns = [lined(c) for c in zip(*some)]
+    columns = [[w.rjust(max(map(len, c))) for w in c] for c in columns]
+    end = ", …]" if shape[1] > len(columns) else "]"
+    lines = ["[" + ", ".join(r) + end for r in zip(*columns)]
+    return "[" + ",\n ".join(lines) + (",\n …]" if shape[0] > len(some) else "]")
 
 
 def network(v, what, out):
@@ -679,13 +691,13 @@ def about(v, name, source=False):
     out = {**tell(v), "name": name}
     out.pop("rest", None)
     of = v if k in ("function", "class", "module") else type(v)
-    text = module_doc(v) if k == "module" else "" if k == "plain" else doc(of)
+    # What a list or a dictionary is, everybody knows; of this one there is something to say.
+    text = module_doc(v) if k == "module" else doc(of) if of is v or top(of) != "builtins" else ""
     out["doc"] = cut(text, 100_000)
     if of is v or top(of) != "builtins":
         try:
             of = inspect.unwrap(inner(of) if name_of(type(of)) == "partial" else of)
-            path = inspect.getsourcefile(of) or ""
-            lines, line = inspect.getsourcelines(of)
+            path, lines, line = source_of(of)
         except (OSError, TypeError, ValueError):  # written in C, or in a place that is gone
             path = ""
         cell = re.match(r"<cell (\d+)>$", path)
@@ -696,6 +708,19 @@ def about(v, name, source=False):
         if path and source and k != "module":
             out["source"] = cut(inspect.cleandoc("\n" + "".join(lines)) if lines[0][:1].isspace() else "".join(lines), 200_000)
     return out
+
+
+def source_of(f):
+    """The file of a function or a class, its lines, and the number of the first."""
+    if kind(f) == "class" and home_of(f) == "__main__":  # Python looks for a class in the file of its module, and a cell is none
+        begins = re.compile(rf"[ \t]*class[ \t]+{name_of(f)}\b")
+        for path, entry in reversed(list(linecache.cache.items())):
+            if path[:6] == "<cell " and len(entry) == 4:
+                for i, text in enumerate(entry[2]):
+                    if begins.match(text):
+                        return path, inspect.getblock(entry[2][i:]), i + 1
+    lines, line = inspect.getsourcelines(f)
+    return inspect.getsourcefile(f) or "", lines, line
 
 
 def module_doc(v):
@@ -726,21 +751,21 @@ FIRST = re.compile(r"^\s*(?:[\w.]+\s*=\s*)?[\w.]*?(\w+)\((.*?)\)\s*(?:->.*)?$", 
 WORDS = {"annotation_format": __import__("annotationlib").Format.STRING} if sys.version_info >= (3, 14) else {}
 
 
+def called(v):
+    """What runs when something that is no function is called: of a network its `forward`."""
+    raw = static(type(v), "forward" if kind(v) == "network" else "__call__")[0]
+    return raw.__get__(v, type(v)) if type(raw) is types.FunctionType else unknown()
+
+
 def signature(f):
     """How it is called, as (text, [(part of the text, name)]). What is written in C often has it in its description alone."""
     k, t = kind(f), type(f)
     name = name_of(f) if k == "class" else named(f)
-    if k == "network":  # calling it is calling its forward
-        name = name_of(t)
-        raw = static(t, "forward")[0]
-        f = raw.__get__(f, t) if type(raw) is types.FunctionType else unknown()
-    elif k == "class":
+    if k == "class":
         if type(f) is not type and home_of(type(f)) not in ("abc", "enum"):
             return None  # its class decides what a call does
     elif k != "function":
-        raw = static(t, "__call__")[0]
-        f = raw.__get__(f, t) if type(raw) is types.FunctionType else unknown()
-        name = name_of(t)
+        name, f = name_of(t), called(f)
     elif name_of(t) == "partial":
         name = named(inner(f))
     try:
@@ -790,14 +815,17 @@ def written(text, name):
     return f"{name}({', '.join(x for x, _ in out)})", out
 
 
-def call(v, at):
-    """The parameters of what is being called, and the one that is written: `at` counts them, or is a name."""
+def call(v, at, of):
+    """The parameters of what is being called, and the one that is written: `at` counts them, or is a name. `of`: how it is written."""
     if type(v) is Like:
         unknown()
+    function = kind(v) in ("function", "class")
     sign = signature(v)
     if not sign:
         unknown()
     label, params = sign
+    if not function and of.rpartition(".")[2].isidentifier():
+        label = of.rpartition(".")[2] + label[label.index("(") :]
     real = [i for i, (_, n) in enumerate(params) if n]
     active = -1
     if type(at) is str:
@@ -811,7 +839,7 @@ def call(v, at):
             active = before[at]
         elif star is not None:
             active = star
-    text = summary(doc(v))[0] if kind(v) in ("function", "class") else ""
+    text = summary(doc(v if function else called(v)))[0]
     return {"label": label, "parts": [x for x, _ in params], "active": active, "doc": text}
 
 
@@ -863,7 +891,7 @@ def members(v, typed):
             if foreign or shown is not None and n not in shown and not hidden:
                 continue
             add(n, inner if inner in ("module", "class", "function") else "field", short(x))
-        return out
+        return sorted(out, key=lambda r: (r[0][0] == "_", r[0].lower()))
     if k == "class":
         of = v
         entries = space_of_class(v, "_member_map_")
@@ -890,7 +918,8 @@ def members(v, typed):
                 add(n, "property", "property")
             else:
                 add(n, "field", short(x))
-    return out
+    # What stands in the thing itself keeps its order, what its class gives is found by the alphabet.
+    return [r for r in out if r[3]] + sorted((r for r in out if not r[3]), key=lambda r: (r[0][0] == "_", r[0].lower()))
 
 
 def columns(v):
@@ -962,18 +991,21 @@ def choices(all_, typed, quoted):
 FILES = {"file", "filename", "file_name", "filepath", "file_path", "fname", "path", "filepath_or_buffer", "path_or_buf", "path_or_buffer", "dir", "directory", "folder", "dirname", "root", "root_dir", "data_dir", "src", "dst", "pathname"}  # fmt: skip
 # Methods of tables whose words are names of columns, those where only the keys of a dict are, and the arguments that take one.
 OF_COLUMNS = {"groupby", "group_by", "sort_values", "sort", "drop", "set_index", "merge", "join", "pivot", "pivot_table", "melt", "nlargest", "nsmallest", "plot", "scatter", "line", "bar", "barh", "area", "pie", "hexbin", "hist", "boxplot", "box", "value_counts", "dropna", "drop_duplicates", "duplicated", "explode", "pop", "select", "reindex", "unique", "filter"}  # fmt: skip
+OF_ONE_KEY = {"get", "pop", "setdefault"}  # of a dictionary, and the first two of a table
 OF_KEYS = {"agg", "aggregate", "rename", "astype", "fillna", "replace"}
 NAMES = {"by", "x", "y", "z", "c", "s", "column", "columns", "subset", "on", "left_on", "right_on", "index", "values", "id_vars", "value_vars", "items", "labels", "keys", "hue", "size", "style", "col", "row", "color", "names", "weights", "yerr", "xerr"}  # fmt: skip
 
 
 def in_call(m, space):
-    """The table whose columns a word among the arguments of a call may name: `df.groupby("`, `sns.scatterplot(data=df, x="`."""
+    """The table or the dictionary whose keys a word among the arguments of a call may name: `df.groupby("`, `d.get("`,
+    `sns.scatterplot(data=df, x="`."""
     for c in m.get("calls", ()):
         of, _, does = c["of"].rpartition(".")
         named_ = type(c["at"]) is str
         if named_ and c["at"] not in NAMES:
             continue
-        tables = [of[:-5] if of.endswith(".plot") else of] if does in OF_COLUMNS or does in OF_KEYS and m.get("braces") else []
+        one = does in OF_ONE_KEY and c["at"] == 0
+        tables = [of[:-5] if of.endswith(".plot") else of] if one or does in OF_COLUMNS or does in OF_KEYS and m.get("braces") else []
         if c.get("data") and (named_ or c.get("named")):
             tables.append(c["data"])
         for table in filter(None, tables):
@@ -982,7 +1014,7 @@ def in_call(m, space):
             except (Unknown, SyntaxError):
                 continue
             v = v.value if type(v) is Like else v
-            if kind(v) in ("frame", "polars", "group"):
+            if kind(v) in ("frame", "polars", "group") or one and kind(v) == "dict":
                 return v
     return None
 
@@ -1013,7 +1045,7 @@ class Know:
 
         heard, warnings.showwarning = warnings.showwarning, lambda *_, **__: None
         try:
-            return json.dumps({"list": self.list, "tell": self.tell, "call": self.call, "about": self.about}[m["want"]](m))
+            return json.dumps({"list": self.list, "tell": self.tell, "call": self.call, "about": self.about, "magics": self.magics}[m["want"]](m))
         except Exception:  # Unknown, half a line that is no Python yet, or something odder than anything foreseen here
             return "null"
         finally:
@@ -1047,9 +1079,9 @@ class Know:
                 return {"list": rows_, "more": more}
             table = in_call(m, space)
             if table is not None:
-                rows_, more = choices(columns(table), typed, True)
+                rows_, more = choices(keys(table, 0, typed), typed, True)
                 return {"list": rows_, "more": more}
-            if m.get("calls") and takes_file(m["calls"][0], space) or m.get("asked"):
+            if m.get("calls") and takes_file(m["calls"][0], space) or m.get("file"):
                 return {"files": os.getcwd()}
             return None
         out = []
@@ -1073,7 +1105,7 @@ class Know:
             return find(m["of"], space)
         if not m.get("of"):
             table = in_call(m, space)
-            return unknown() if table is None else column(table, m["key"])
+            return unknown() if table is None else item(table, m["key"])
         v = find(m["of"], space)
         if kind(v) == "loc":
             return column(v.obj, m["key"]) if m.get("place") == 1 else unknown()
@@ -1085,8 +1117,12 @@ class Know:
     def about(self, m):
         return {"about": about(self.value(m), m.get("name") or m["of"], m.get("source"))}
 
+    def magics(self, _):
+        own = self.session.magics.own
+        return {"list": [[n, k, summary(inspect.getdoc(f) or "")[0].partition("\n")[0], 1] for k in own for n, f in own[k].items()]}
+
     def call(self, m):
-        return {"call": call(find(m["of"], self.space(m)), m["arg"])}
+        return {"call": call(find(m["of"], self.space(m)), m["arg"], m["of"])}
 
 
 def made_in(source):

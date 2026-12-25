@@ -28,10 +28,12 @@ export type Spot = Around &
     quote?: string;
   };
 export type Question =
-  | (Spot & { want: "list"; /** Ctrl+Space, and not only a letter. */ asked?: boolean })
+  | (Spot & { want: "list"; /** A file may be meant, if it is no column. */ file?: boolean })
   | (Around & Meant & { want: "tell" })
   | (Around & Meant & { want: "about"; name: string; source?: boolean })
   | (Around & { want: "call"; of: string; arg: number | string })
+  /** Magics that the session has learned. */
+  | { want: "magics" }
   /** Names of files alone: from the folder of the session, or from that of the file while there is none. */
   | { want: "files"; typed: string };
 
@@ -45,6 +47,8 @@ export type Table = {
   high: number;
   wide: number;
 };
+/** Whether a column is one of numbers. */
+export const numeric = (type: string) => /int|float|decimal|complex/i.test(type);
 /** What something is now. */
 export type Told = {
   /** "Tensor", "float32", "(4, 8)" */ what: string[];
@@ -363,6 +367,8 @@ const wordsOf = (m: Meant) => [m.of, ...(m.calls ?? []).flatMap((c) => [c.of, c.
 
 /** Magics whose words are Python. */
 const RUNS = /^(\s*%(?:time|timeit|prun|memit|lprun)\b(?:\s+-\w+(?:\s*\d+)?)*\s*)\S/;
+/** One writes an option of them: nothing but options stands before it. */
+const OPTION = /^\s*%\w+(?:\s+-\w+(?:\s*\d+)?)*\s+-\w*$/;
 /** The code of a cell with nothing in it but Python, every letter where it was; null when another language is meant. */
 function python(lines: string[]): string | null {
   const m = cellMagic(lines.join("\n"));
@@ -459,4 +465,34 @@ export function callAt(lines: string[], line: number, column: number) {
   const ring = !r.comment && rings(r.all).find((x) => x.s === "(" && follows(r.all, x));
   const call = ring && called(code, r.all, ring);
   return call ? { of: call.of, arg: call.at, ...around(code, r.outer ?? r.all, at, call.of) } : null;
+}
+
+/* ── Files, and what is not Python ───────────────────────────────────────── */
+
+const FILES =
+  /(?:^|\.)(?:open|(?:read|scan|write|sink)_(?!sql|html|clipboard|gbq|database)\w+|to_(?:csv|excel|parquet|json|pickle|feather)|imread|imsave|imwrite|savefig|savetxt|savez\w*|save|load|loadtxt|loadmat|savemat|load_model|load_workbook|genfromtxt|fromfile|tofile|memmap|Path|PurePath|listdir|scandir|walk|makedirs|mkdir|rmdir|remove|unlink|rmtree|exists|isfile|isdir|getsize|glob|iglob|chdir|copy2?|copyfile|copytree|move|run_path|Image|Audio|Video|VideoCapture|ImageFolder|CDLL)$/;
+/** Whether a function takes the name of a file there, by what it is called: that needs no session. */
+export const takesFile = (c?: Called) =>
+  !!c && FILES.test(c.of) && (typeof c.at === "number" ? c.at < 1 : /file|path|^f?name$|^dir/.test(c.at));
+
+/** A place that is not Python's: the name of a magic, one of its options, or a word of a command. */
+export type Aside = {
+  at: "magic" | "option" | "word";
+  typed: string;
+  /** `%cd` is "cd", `!ls` is "!". */ name: string;
+  /** Magics for a whole cell can stand there. */ first?: boolean;
+};
+export function asideAt(lines: string[], line: number, column: number): Aside | null {
+  const text = lines[line - 1].slice(0, column - 1);
+  const first = lines.slice(0, line - 1).every((l) => !l.trim());
+  const sign = /^\s*(%%?[\w.]*)$/.exec(text)?.[1];
+  if (sign !== undefined) return sign[1] === "%" && !first ? null : { at: "magic", typed: sign, name: "", first };
+  const cell = cellMagic(lines.join("\n"));
+  // `!cat da`, `files = !ls da`, `%cd da`, `%%writefile da`: the last word, or what stands between open quotes.
+  const own = specials(lines).find((s) => s.line <= line && line <= s.to);
+  const name = first && cell ? cell.name : own?.sign === "!" ? "!" : own?.sign === "%" ? own.name : "";
+  if (!name || (RUNS.test(text) && !OPTION.test(text))) return null;
+  const typed = /["']([^"']*)$/.exec(text.replace(/"[^"]*"|'[^']*'/g, (q) => " ".repeat(q.length)))?.[1] ?? /\S*$/.exec(text)![0].replace(/^[<>|;&!=]+/, ""); // prettier-ignore
+  if (typed[0] === "%") return null;
+  return { at: typed[0] === "-" && name !== "!" ? "option" : "word", typed, name };
 }

@@ -86,10 +86,10 @@ export class Win {
     });
   }
   /** What may be written at the end of a text. */
-  async list(text: string, asked = false) {
+  async list(text: string, file = false) {
     const lines = text.split("\n");
     const spot = spotAt(lines, lines.length, lines.at(-1)!.length + 1);
-    return (spot && (await this.ask({ want: "list", asked, ...spot }))?.list) ?? [];
+    return (spot && (await this.ask({ want: "list", file, ...spot }))?.list) ?? [];
   }
   async tell(of: string) {
     return (await this.ask({ want: "tell", of, mine: [], made: {} }))?.tell;

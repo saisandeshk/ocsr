@@ -96,6 +96,8 @@ describe("a session", { concurrency: true }, () => {
     same(rows(await w.list('d["')), { lr: "float 0.1", net: "dict of 1 key" });
     same(rows(await w.list("d['net']['")), { in: "int 4" });
     same(rows(await w.list("d.get('net')['")), { in: "int 4" });
+    same(names(await w.list("d.get('")), ["lr", "net"]);
+    same(await w.list("d.get('lr', '"), []);
     same((await w.list("d[")).at(-1), ["3", "key", "str 'x'", 1, "3"]);
     same(rows(await w.list("hid")).hidden, "int 7");
     same((await w.tell("d"))?.what, ["dict", "3 keys"]);
@@ -126,6 +128,8 @@ def mix(size: int, name="x", *, deep=False):
     At length."""
 class Net:
     def fit(self, x, lr=1e-3): pass
+    def __call__(self, x, twice=False):
+        """Runs it."""
 net = Net()`,
     );
     const call = async (of: string, arg: number | string) => {
@@ -136,6 +140,7 @@ net = Net()`,
     same(await call("mix", 1), [sign, "name='x'", "Mixes it."]);
     same(await call("mix", "deep"), [sign, "deep=False", "Mixes it."]);
     same(await call("net.fit", 1), ["fit(x, lr=0.001)", "lr=0.001", ""]);
+    same(await call("net", 0), ["net(x, twice=False)", "x", "Runs it."]);
     same((await call("math.atan2", 1))?.slice(0, 2), ["atan2(y, x, /)", "x"]);
     same(await w.tell("mix"), { what: ["function"], name: "mix", sign, doc: "Mixes it.", rest: true });
     same(names((await w.list("mix(")).slice(0, 3)), ["size=", "name=", "deep="]);
@@ -168,6 +173,10 @@ x = np.arange(12.).reshape(3, 4)`,
     const { what, table } = (await w.tell("df"))!;
     same(what, ["DataFrame", "2 rows × 3 columns"]);
     same([table!.index, table!.rows[1]], [["a", "b"], ["2", "nan", "m"]]); // prettier-ignore
+    // Numbers of a column have as many digits behind the point, and none is written as 2.688e+04.
+    await w.run("costs = pd.DataFrame({'charge': [26880.0, 9714.25]})");
+    await w.until(() => w.session.phase === "idle");
+    same((await w.tell("costs"))!.table!.rows, [["26880.00"], ["9714.25"]]);
     same((await w.tell("df['height m']"))?.what, ["Series", "float64", "2 values", "1 missing", "1.5 to 1.5"]);
     const { what: about, value } = (await w.tell("x"))!;
     same(about, ["ndarray", "float64", "(3, 4)", "0 to 11"]);
@@ -236,6 +245,12 @@ x = np.arange(12.).reshape(3, 4)`,
     const { cell, ...about } = w.about!;
     same(about, { what: ["function"], name: "f", sign: "f(a)", doc: "Does it.", line: 1, source });
     same([cell, other.about], [w.id(0), undefined]);
+    await w.run("class Net:\n    size = 1", "class Net:\n    size = 2\n\nx = [1]", "x?");
+    await w.until(() => w.about?.name === "x");
+    // What a list is needs no words. This one has some.
+    same([w.about!.value, w.about!.doc], ["[1]", ""]);
+    const net = (await w.ask({ want: "about", of: "Net", name: "Net", source: true, mine: [], made: {} }))!.about!;
+    same([net.source, net.line, net.cell], ["class Net:\n    size = 2\n", 1, w.id(3)]);
     await w.run("*_load?");
     await w.until(() => w.about?.names);
     same(w.about, { name: "*_load", what: ["2 names"], names: ["first_load", "last_load"] });
@@ -243,6 +258,18 @@ x = np.arange(12.).reshape(3, 4)`,
     assert.match(b.wrong[0].text, /^nothing is not known here/);
     w.close();
     other.close();
+  });
+
+  test("magics that the session has learned", async () => {
+    const w = await session(
+      "magics.py",
+      `def double(line):
+    "Twice as much."
+    return 2 * int(line)
+get_ipython().register_magic_function(double, "line")`,
+    );
+    same((await w.ask({ want: "magics" }))?.list, [["double", "line", "Twice as much.", 1]]);
+    w.close();
   });
 
   test("an answer comes at once, however much there is", async () => {

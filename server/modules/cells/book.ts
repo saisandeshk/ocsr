@@ -866,8 +866,8 @@ export class Book {
     const got = !rests || q.want === "files" ? null : await this.question(kernel, q);
     if (got?.about) got.about = this.located(got.about);
     if (got?.files) this.where = got.files;
-    if (!got?.files && q.want !== "files") return got;
-    return { list: await files(this.where || dirname(this.file), (q as { typed: string }).typed) };
+    const typed = got?.files || (!got && (q.want === "files" || (q.want === "list" && q.file)));
+    return typed ? { list: await files(this.where || dirname(this.file), (q as { typed: string }).typed) } : got;
   }
   private question(kernel: Kernel, q: Question) {
     const ask = ++this.asked;

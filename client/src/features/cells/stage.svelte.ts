@@ -650,12 +650,8 @@ export class Stage {
       place: (call) => {
         const c = call.cell === undefined ? undefined : book.cells.find((c) => c.id === call.cell);
         if (!c) return null;
-        const i = book.cells.indexOf(c);
         const line = c.at.from + (call.line ?? 1) - 1;
-        return {
-          name: c === cell ? "line" : `${c.at.title || (c.facts.n ? `cell [${c.facts.n}]` : `cell ${i + 1}`)}, line`,
-          line,
-        };
+        return { name: c === cell ? "line" : `${this.nameOf(c.id)}, line`, line };
       },
       open: (call) => this.visit(call),
       table: (id, about) => openTable(book.path, id, about),
@@ -675,7 +671,13 @@ export class Stage {
       },
     };
   }
-  private visit(call: Call) {
+  /** How a cell is called. */
+  nameOf(id?: string) {
+    const i = this.book.cells.findIndex((c) => c.id === id);
+    const c = this.book.cells[i];
+    return c && (c.at.title || (c.facts.n ? `cell [${c.facts.n}]` : `cell ${i + 1}`));
+  }
+  visit(call: Call) {
     const line = call.line ?? 1;
     if (call.cell === undefined) return void ide.open(call.path!, { line, column: (call.from ?? 0) + 1 });
     const c = this.book.cells.find((c) => c.id === call.cell);

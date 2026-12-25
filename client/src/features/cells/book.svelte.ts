@@ -17,9 +17,11 @@ import {
   type Said,
   type SessionState,
 } from "../../../../shared/cells";
+import type { About, Answer, Question } from "../../../../shared/know";
 import { socket } from "../../core/api";
 import { toast } from "../../core/toast.svelte";
 import type { Doc } from "../../ide/docs.svelte";
+import { ide } from "../../ide/ide.svelte";
 import { dialectOf, type Dialect } from "../lesson/dialects";
 import { Controls } from "./widgets/controls.svelte";
 
@@ -61,6 +63,7 @@ export class Book {
   /** Where on the web its file was taken from: pictures beside it are still there. */ from = $state("");
   /** How its texts are to be read, when they are not everybody's Markdown. */ words = $state.raw<Dialect>();
   /** The desk has said what it knows of the cells. */ ready = $state(false);
+  /** What `name?` asked for last. */ about = $state.raw<About | null>(null);
   private ws?: WebSocket;
   private open = false;
   private told = new Map<string, string>();
@@ -141,6 +144,7 @@ export class Book {
     ws.onclose = (e) => {
       this.open = false;
       this.controls.lost();
+      for (const f of this.asks.values()) f(null);
       if (!this.closed && e.code !== 4004) this.retry = window.setTimeout(() => this.connect(workspace), 1000);
     };
   }
@@ -210,6 +214,8 @@ export class Book {
       this.session = m.session;
     }
     if (m.names) this.names = m.names;
+    if (m.knows) this.asks.get(m.knows.n)?.(m.knows.a);
+    if (m.about) this.tellAbout(m.about);
     if (m.at && this.doc.at === m.at[0]) this.doc.at = m.at[1];
     if (m.fail) toast(m.fail, { kind: "bad" });
     if (m.all) {
@@ -258,6 +264,29 @@ export class Book {
   }
   answer(text: string) {
     this.say({ do: "answer", text });
+  }
+  /** What the session knows of what is being written, or null: there is none, it is at work, or the answer would take long. */
+  ask(ask: Question): Promise<Answer | null> {
+    const file = ask.want === "files" || (ask.want === "list" && ask.file);
+    if (!this.open || (this.session.phase !== "idle" && !file)) return Promise.resolve(null);
+    const n = ++this.asked;
+    return new Promise((done) => {
+      const answer = (a: Answer | null) => {
+        clearTimeout(late);
+        this.asks.delete(n);
+        done(a);
+      };
+      // The desk answers in time, but the line to it may be slow.
+      const late = setTimeout(answer, ask.want === "about" ? 3000 : 500, null);
+      this.asks.set(n, answer);
+      this.say({ do: "know", n, ask });
+    });
+  }
+  private asked = 0;
+  private asks = new Map<number, (a: Answer | null) => void>();
+  tellAbout(about: About) {
+    this.about = about;
+    ide.show("about");
   }
   watchNames(on: boolean) {
     this.wants = on;

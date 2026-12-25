@@ -1,8 +1,10 @@
 // What the text of a cell says about the place where somebody writes: what stands before it, and what the session is to be
 // asked. The | is the cursor.
 import { deepStrictEqual as same, ok } from "node:assert";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { callAt, namedAt, spotAt } from "../shared/know.ts";
+import { cell, line as ofLine } from "../client/src/features/cells/magics.ts";
+import { asideAt, callAt, namedAt, spotAt, takesFile } from "../shared/know.ts";
 import { patience } from "./lib/desk.ts";
 
 /** Lines, and the place of the | in them. */
@@ -124,6 +126,35 @@ test("the call one writes the arguments of", () => {
   same(at("net.fit(x, lr=|"), ["net.fit", "lr"]);
   same(at("f(1, ", "  'a, b|"), ["f", 1]);
   for (const none of ["f(1)|", "(1, |", "def f(|", "class A(|", "x[|", "# f(|"]) same(at(none), null, none);
+});
+test("magics, their options, and the words of a command", () => {
+  const at = (...cell: string[]) => {
+    const a = asideAt(...place(...cell));
+    return a && [a.at, a.name, a.typed];
+  };
+  same(at("%|"), ["magic", "", "%"]);
+  same(at("", "%%ti|"), ["magic", "", "%%ti"]);
+  same(at("%timeit -|"), ["option", "timeit", "-"]);
+  same(at("%cd da|"), ["word", "cd", "da"]);
+  same(at('%cd "my da|'), ["word", "cd", "my da"]);
+  same(at("!head -3 data/tr|"), ["word", "!", "data/tr"]);
+  same(at("files = !ls da|"), ["word", "!", "da"]);
+  same(at("%%writefile -a no|", "text"), ["word", "writefile", "no"]);
+  for (const none of ["x = 5 %|", "%time df.|", "%timeit f(x|", "df.|"]) same(at(none), null, none);
+  same(at("x = 1", "%%ti|"), null);
+});
+test("a call that takes the name of a file", () => {
+  const takes = (cell: string) => takesFile(spotAt(...place(cell))?.calls?.[0]);
+  for (const yes of ['open("|', 'pd.read_csv("da|', 'np.load("|', 'Path("|', 'plt.savefig(fname="|', 'df.to_csv("|'])
+    ok(takes(yes), yes);
+  for (const no of ['print("|', 'open("a", "|', 'pd.read_csv("a", sep="|', 'df.groupby("|']) ok(!takes(no), no);
+});
+test("each magic of the list is one that the session has", () => {
+  const source = readFileSync(new URL("../native/cells/ocsr_cells/magics.py", import.meta.url), "utf8");
+  const quiet = /^QUIET = .*$/m.exec(source)![0];
+  for (const [kind, all] of Object.entries({ line: ofLine, cell }))
+    for (const name of Object.keys(all))
+      ok(new RegExp(`${kind}_${name}\\b|magic == "${name}"`).test(source) || quiet.includes(`"${name}"`), name);
 });
 test("odd text is read without an end or an error, and a long one at once", () => {
   const odd = ['f"{', 'f"{{', '"""', "((((", "))))", "\\", 'f"{x!r:{', "[", "lambda", "for", "import", "from x import (", "async", "é.", "🙂.", "x = = .", '"\\']; // prettier-ignore
