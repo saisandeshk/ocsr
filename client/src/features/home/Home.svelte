@@ -423,6 +423,9 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       row-gap: 16px;
     }
+    .next h2 .cut {
+      white-space: normal;
+    }
     .next li:nth-child(2)::before {
       background: linear-gradient(90deg, var(--path) 30%, transparent);
     }

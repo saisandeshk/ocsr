@@ -38,7 +38,8 @@
     end ? { kind: "way", goal, ids: left } : path ? { kind: "line", path: path.id } : { kind: "system" },
   );
   const wide = $derived(w >= 860);
-  const narrow = $derived(w > 0 && w < 760);
+  /** The buttons stand below the title. Beside a way there are more of them. */
+  const narrow = $derived(w > 0 && w < (end ? 1080 : 760));
   const head = $derived(view.kind === "system" ? (narrow ? 84 : 0) : narrow ? 134 : 100);
   const cover = $derived(topic && wide ? 388 : 0);
   const peek = $derived(
@@ -102,7 +103,7 @@
 </script>
 
 <svelte:window onkeydown={escape} />
-<div class={["map", { sheeted: !!topic }]} bind:clientWidth={w} data-path={path?.id ?? "none"}>
+<div class={["map", { sheeted: !!topic, narrow }]} bind:clientWidth={w} data-path={path?.id ?? "none"}>
   {#if atlas}
     {#key atlas}<Lines
         bind:this={map}
@@ -176,7 +177,7 @@
           onclick={() => (mine.id ? go(mine.address(), { still: true }) : ask())}
         >
           {mine.id ? "My goal" : "Choose a goal"}
-        </Button>{/if}{#if !marking}<Find onpick={find} onlook={(m) => (looked = m)} />{/if}
+        </Button>{/if}{#if !marking && !(end && w < 620)}<Find onpick={find} onlook={(m) => (looked = m)} />{/if}
     </div>
     <footer class="key" aria-hidden="true">
       {#each [["new", "New"], ["underway", "Underway"], ["known", "Known"], ["fading", "Fading"]] as const as [s, label]}<span>
@@ -315,14 +316,15 @@
       }
     }
   }
+  .narrow header {
+    max-width: calc(100% - 40px);
+  }
+  .narrow .tools {
+    left: 20px;
+    right: auto;
+    top: 66px;
+  }
   @container (width < 760px) {
-    header {
-      max-width: calc(100% - 40px);
-    }
-    .tools {
-      left: 20px;
-      top: 66px;
-    }
     .key {
       display: none;
     }
