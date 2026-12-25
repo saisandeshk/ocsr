@@ -4,18 +4,21 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { WebSocketServer } from "ws";
 import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
-import { openHelped } from "./lib/helper.ts";
+import { openHelped, website } from "./lib/helper.ts";
 
 // A web server that the reader writes, open beside its code: in the desk's own window, and in an ordinary one.
 let d: Desk;
 let front: http.Server;
 let back: http.Server;
+let stranger: Awaited<ReturnType<typeof website>>;
+const told: http.IncomingHttpHeaders[] = [];
 let port = 0;
 let other = 0;
 const page =
   () => `<!doctype html><title>My server</title><h1>It works</h1><a id="abs" href="http://localhost:${port}/next">on</a><ul></ul><script>
   const say = (t) => document.querySelector("ul").append(Object.assign(document.createElement("li"), { textContent: t }));
   document.cookie = "seen=1";
+  fetch("/away").catch(() => {});
   fetch("/data").then((r) => r.text()).then((t) => say("data " + t), (e) => say("data failed " + e));
   fetch("http://localhost:${other}/api").then((r) => r.text()).then((t) => say("other " + t), (e) => say("other failed " + e));
   fetch("http://localhost:${other}/api", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
@@ -29,6 +32,7 @@ const listen = (s: http.Server, at = 0) =>
   new Promise<number>((done) => s.listen(at, "127.0.0.1", () => done((s.address() as AddressInfo).port)));
 function begin() {
   front = http.createServer((req, res) => {
+    if (req.url === "/away") return void res.writeHead(302, { Location: stranger.url + "/" }).end();
     if (req.url === "/data") return void res.end(req.headers.cookie ?? "no cookie");
     res.setHeader("Content-Type", "text/html").end(req.url === "/next" ? "<title>Next</title><h1>Next</h1>" : page());
   });
@@ -36,6 +40,10 @@ function begin() {
 }
 before(async () => {
   d = await startDesk();
+  stranger = await website((req, res) => {
+    told.push(req.headers);
+    res.end();
+  });
   // It lets one page in, by the name the reader knows it under.
   back = http.createServer((req, res) =>
     res
@@ -50,6 +58,7 @@ before(async () => {
   port = await listen(front);
 });
 after(async () => {
+  stranger.close();
   front.closeAllConnections();
   front.close();
   back.closeAllConnections();
@@ -86,6 +95,9 @@ test("in the desk's window: the page, its data, its socket, another program of t
     await has("socket hi there");
     await has(`other GET asked by http://localhost:${port}`);
     await has(`sent, POST asked by http://localhost:${port}`);
+    await h.until(() => told.length, "the site their page sends on to");
+    const said = JSON.stringify(told);
+    assert.ok(!said.includes(d.key) && !/x-ocsr|ocsr-port/.test(said), "it learns nothing of the desk's keys");
     const address = () => app().locator('.on input[aria-label="Address"]').inputValue();
     await h.until(async () => (await address()).includes(`localhost:${port}`), "the address people know");
     assert.doesNotMatch(await address(), /p\d+\.localhost/);

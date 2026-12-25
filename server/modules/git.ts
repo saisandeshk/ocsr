@@ -441,7 +441,7 @@ export default function (app: App) {
       const r = await look(id, root);
       if (!r.branch) throw new Fail(409, "No branch is checked out. Make one for these commits first.");
       if (!r.remote) throw new Fail(409, "This repository knows no other place yet.");
-      await act(at, r.upstream ? ["push"] : ["push", "-u", r.remote, r.branch], { ms: 180_000 });
+      await act(at, r.upstream ? ["push"] : ["push", "-u", "--", r.remote, r.branch], { ms: 180_000 });
     },
     async pull({ at }) {
       await act(at, ["pull", "--ff-only"], { ms: 180_000 });
