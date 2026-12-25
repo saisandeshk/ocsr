@@ -271,6 +271,8 @@ const folderOf = (file: string) => {
     recursive: true,
     filter: (p) => !/^(reference|start\.\w+|about\.md|cases\.json)$/.test(basename(p)),
   });
+  // What several tests in Python share, such as connections to the reader's server.
+  if (extname(file) === ".py") cpSync(join(root, "content/tests/lib"), at, { recursive: true });
   return at;
 };
 /** One C test, ready to run by itself under a recorder. */
