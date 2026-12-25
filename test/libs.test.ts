@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, symlinkSy
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { packagesIn, wanted } from "../client/src/features/run/packages.ts";
-import { choose, mend, merge, parcels } from "../server/libs.ts";
+import { choose, mend, merge, parcels, whole } from "../server/libs.ts";
 import { bringsMain } from "../server/modules/run/belong.ts";
 import { lacks } from "../server/modules/run/lacks.ts";
 import type { RunState } from "../shared/types.ts";
@@ -89,6 +89,13 @@ test("what a page tells one to install", () => {
     wanted("sudo apt install nasm bochs").map((w) => w.what),
     ["=nasm,bochs"],
   );
+});
+
+test("a package that was divided since the course named it comes with both halves", async () => {
+  const course = ["git", "qemu-system-misc"];
+  assert.deepEqual(await whole(course, async () => true), [...course, "qemu-system-riscv"]);
+  assert.deepEqual(await whole(course, async () => false), course, "an older system has all of it in one");
+  assert.deepEqual(await whole([...course, "qemu-system-riscv"], async () => true), [...course, "qemu-system-riscv"]);
 });
 
 const put = (file: string, text: string) => {

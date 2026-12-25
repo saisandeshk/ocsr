@@ -119,6 +119,8 @@ test("a new name reaches files whose tabs were not looked at yet, letters typed 
   for (const [path, was] of Object.entries(files))
     await until(path, async () => (await text(id, path)) === was.replace(/\bsum\(/, "add("));
   await a.page.locator(".toast button", { hasText: "Undo" }).click();
+  const inCode = () => a.page.evaluate(() => !!document.activeElement?.closest(".monaco-editor"));
+  assert.ok(await inCode(), "the code keeps the keyboard");
   for (const [path, was] of Object.entries(files)) await until(path, async () => (await text(id, path)) === was);
   assert.deepEqual(a.errors, []);
 });

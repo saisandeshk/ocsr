@@ -93,6 +93,14 @@ export function choose(what: string, lines: Line[]): { package: string; dir?: st
   );
   return { package: first.split("/").at(-1)!, ...(best.dir ? { dir: best.dir } : {}) };
 }
+/** What a package had in it when courses wrote down what to install, and what has become one of its own since: the machine that
+ *  xv6 runs on. `there`: whether this system has a package of that name. */
+const parted: Record<string, string> = { "qemu-system-misc": "qemu-system-riscv" };
+export async function whole(names: string[], there: (name: string) => Promise<boolean>) {
+  const out = [...names];
+  for (const n of names) if (parted[n] && !out.includes(parted[n]) && (await there(parted[n]))) out.push(parted[n]);
+  return out;
+}
 /** "'http://…/x_1.2_amd64.deb' x_1.2_amd64.deb 180250 SHA256:…", for each package that is to be fetched. */
 export const parcels = (said: string) =>
   [...said.matchAll(/^'\S+' ([^\s_]+)_\S+ (\d+)/gm)].map((m) => ({ name: m[1], size: Number(m[2]) }));
@@ -292,10 +300,10 @@ export class Libs {
 
   /* ── Which package ───────────────────────────────────────────────────── */
 
-  /** Every header and library of the distribution, with the package it is in. */
+  /** Every header, library and program of the distribution, with the package it is in. */
   private async index() {
     const { name, suite, ubuntu } = this.system;
-    const file = join(cache, "tools", `libs-${suite}-${arch}.gz`);
+    const file = join(cache, "tools", `packages-${suite}-${arch}.gz`);
     if (Date.now() - (statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) < 90 * DAY) return file;
     if (!suite) throw new Fail(501, `The desk does not know where ${name} keeps its packages.`);
     // From where this machine gets its packages, which may be a copy nearby.
@@ -378,7 +386,7 @@ export class Libs {
     const work = join(cache, "tools", `libs-${process.pid}`);
     try {
       if (name) {
-        const names = name.split(",");
+        const names = await whole(name.split(","), async (n) => !(await run("apt-cache", ["show", n])).code);
         const asked = await run("apt-get", ["-qq", "--print-uris", "--no-install-recommends", "install", ...names]);
         if (asked.code)
           throw new Fail(
