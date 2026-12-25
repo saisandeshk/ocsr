@@ -240,7 +240,7 @@ icon() { # for sitting in front of this machine: the laptop's window, without th
 }
 
 backup() { # FILE, or - for a stream: all of ~/ocsr. Its databases are copied by SQLite itself, so they are whole even while in use.
-  local to=${1:-ocsr-$(date +%Y-%m-%d).tar.gz} t code f dbs=() not=(--anchored --no-wildcards); [ -d "$home" ] || die "There is nothing in $(tilde "$home") yet."; find_node || die "ocsr is not set up here yet." "Run: $(me)"
+  local to=${1:-ocsr-$(date +%Y-%m-%d).tar.gz} t code f dbs=() not=(--anchored --no-wildcards --exclude=./desk.sock); [ -d "$home" ] || die "There is nothing in $(tilde "$home") yet."; find_node || die "ocsr is not set up here yet." "Run: $(me)"
   umask 077; if [ "$to" != - ]; then case $(readlink -f -- "$to") in "$(readlink -f "$home")"/*) die "Put the backup outside $(tilde "$home"), or it would contain itself." ;; esac; fi
   mkdir -p "$cache" && t=$(mktemp -d "$cache/backup.XXXXXX") || die "Cannot write in $(tilde "$cache")."; trap 'rm -rf "$t"' EXIT
   for f in "$home"/*.db; do [ -f "$f" ] || continue; f=${f##*/}; [ ${#dbs[@]} != 0 ] || dbs=(-C "$t"); dbs+=("./$f.whole") not+=(--exclude="./$f" --exclude="./$f-wal" --exclude="./$f-shm" --exclude="./$f-journal")
