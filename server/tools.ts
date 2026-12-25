@@ -33,6 +33,7 @@ import type { App } from "./app.ts";
 import { cache, home } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { pins as pinned, python as wanted, type Arch, type Pack, type Tool } from "./pins.ts";
+import { bins } from "./libs.ts";
 
 /** `path` is the program to run. For servers written in JavaScript it is the script to give to Node; for debugpy, the folder for PYTHONPATH. */
 export type Found = { path: string; version: string };
@@ -54,6 +55,7 @@ export const searchPath = [
     join(homedir(), "go/bin"),
     "/usr/local/go/bin",
     "/usr/local/bin",
+    ...bins,
   ]),
 ].filter(Boolean);
 export function which(cmd: string) {

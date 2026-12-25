@@ -1,0 +1,103 @@
+.cost-gutter {
+  position: absolute;
+  top: 0;
+  z-index: 4;
+  width: 170px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cost-row {
+  position: absolute;
+  right: 0;
+  display: grid;
+  grid-template-columns: auto 56px 34px;
+  align-items: center;
+  gap: 8px;
+  padding-left: 34px;
+  background: linear-gradient(to right, transparent, var(--cost-ground, var(--bg)) 26px);
+  color: var(--ink-4);
+  font: 400 11px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  cursor: default;
+}
+.cost-row b {
+  grid-column: 2;
+  font-weight: 400;
+  text-align: right;
+}
+.cost-row span {
+  grid-column: 3;
+  height: 5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--path) 45%, transparent);
+}
+.cost-row i {
+  grid-column: 1;
+  font-style: normal;
+}
+.cost-row [data-better="true"] {
+  color: var(--ok);
+}
+.cost-row [data-better="false"] {
+  color: var(--warn);
+}
+.cost-row:is([data-heat="2"], [data-heat="3"], [data-heat="4"]) {
+  color: var(--ink-2);
+}
+.cost-row[data-heat="4"] {
+  color: var(--ink);
+}
+.cost-row:is([data-heat="3"], [data-heat="4"]) span {
+  background: var(--path);
+}
+.cost-row:hover b {
+  color: var(--ink);
+}
+.cost-row.stale {
+  color: var(--ink-4);
+  opacity: 0.55;
+}
+.cost-row.stale span,
+.cost-row.stale i {
+  visibility: hidden;
+}
+.cost-gutter.narrow span {
+  display: none;
+}
+.cost-gutter.narrow .cost-row {
+  grid-template-columns: auto 56px;
+}
+.monaco-editor .cost-heat-1 {
+  background: color-mix(in srgb, var(--path) 4%, transparent);
+}
+.monaco-editor .cost-heat-2 {
+  background: color-mix(in srgb, var(--path) 8%, transparent);
+}
+.monaco-editor .cost-heat-3 {
+  background: color-mix(in srgb, var(--path) 13%, transparent);
+}
+.monaco-editor .cost-heat-4 {
+  background: color-mix(in srgb, var(--path) 20%, transparent);
+}
+.cost-card {
+  position: fixed;
+  inset: auto;
+  max-width: min(420px, 92vw);
+  margin: 0;
+  padding: 10px 13px 11px;
+  border: 0;
+  border-radius: var(--r-3);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--ink-2);
+  font: 400 13px/1.5 var(--sans);
+  text-wrap: pretty;
+  pointer-events: none;
+}
+.cost-card p + p {
+  margin-top: 5px;
+}
+.cost-card p:first-child {
+  color: var(--ink);
+}

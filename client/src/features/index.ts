@@ -17,6 +17,7 @@ import "./cells";
 import "./page";
 import "./practice";
 import "./trace";
+import "./cost";
 import "./debug";
 import "./terminal";
 import "./find";

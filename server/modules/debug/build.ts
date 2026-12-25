@@ -8,6 +8,7 @@ import { langOf } from "../../../shared/syntax.ts";
 import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { bins } from "../../libs.ts";
 import { keepNewest } from "../../newest.ts";
 import { bringsMain } from "../run/belong.ts";
 import { steady } from "../run/guard.ts";
@@ -39,6 +40,7 @@ const PATH = [
     join(homedir(), ".local/bin"),
     "/usr/local/bin",
     "/usr/bin",
+    ...bins,
   ]),
 ].filter(Boolean);
 export const which = (name: string) =>
