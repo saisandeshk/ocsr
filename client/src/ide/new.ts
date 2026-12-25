@@ -18,12 +18,14 @@ export const free = (name: string) => {
 };
 export async function create(s: Starter, lang = langOf(s.name)) {
   const name = free(s.name);
+  ide.ahead.expect(name);
   if (starters[lang] && lang !== "notebook") setPref("lang", lang);
   try {
     await ide.write({ [name]: s.text }, { open: false });
     await ide.open(name, s.at ? { line: s.at[0], column: s.at[1] } : {});
     return name;
   } catch (e) {
+    ide.ahead.end();
     fail(e);
   }
 }

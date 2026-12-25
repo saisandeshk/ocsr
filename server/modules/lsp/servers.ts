@@ -261,6 +261,11 @@ export const specs: Record<string, Spec> = {
     diagnose: complaint,
     mend: {
       "textDocument/hover": cHover,
+      // Whoever has typed out "else" goes on in the next line. This would leave a semicolon there.
+      "textDocument/completion": (r: any) => {
+        const some = (list: any[]) => list.filter((i) => !/^\s*else\s*\$0;$/.test(i.textEdit?.newText ?? ""));
+        return Array.isArray(r) ? some(r) : r?.items ? { ...r, items: some(r.items) } : r;
+      },
       "textDocument/codeAction": (r: any[]) =>
         r.map((a) => ({ ...a, title: a.title.replace(/^'(.+)' declared here$/, "Change to $1") })),
     },

@@ -95,10 +95,11 @@ export class Docs {
     return () => void this.changed.delete(f);
   }
 
-  /** Makes a text. Colors come when their grammar has loaded; the text does not wait for them. */
+  /** Makes a text. Colors come when their grammar has loaded; the text does not wait for them, and is in its language from the start. */
   make(path: string, text: string, o: { lang?: string; uri?: M.Uri; virtual?: boolean } = {}) {
     const m = this.monaco!;
     const lang = o.lang || langOf(path);
+    void this.ensure(grammarOf(lang)).catch(() => {}); // `color` says so when it fails
     const model = m.editor.createModel(text, grammarOf(lang), o.uri ?? this.uri(path));
     const d = new Doc(path, model);
     d.lang = lang;

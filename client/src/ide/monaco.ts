@@ -14,6 +14,7 @@ import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { syntaxTheme, tokenNames, type Colors } from "../../../shared/syntax";
 import { look } from "../core/prefs.svelte";
 import { grammars } from "./grammars";
+import { indentation } from "./indent";
 import "./widgets.css";
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
@@ -217,20 +218,25 @@ export async function repaint() {
     if (c) seat[i] = at.get(hex(c)) ?? 1;
   });
 }
-/** Makes a language's colors ready. Safe to call often. */
+/** Makes a language's colors ready. How it closes brackets and begins a line is known at once. Safe to call often. */
 export function ensureLang(lang: string) {
   if (!grammars[lang]) return Promise.resolve();
-  if (!ready.has(lang))
+  if (!ready.has(lang)) {
+    if (!monaco.languages.getLanguages().some((l) => l.id === lang)) monaco.languages.register({ id: lang });
+    configure(lang);
+    const colors = async () => {
+      await repaint();
+      await shiki!.loadLanguage(await grammars[lang]());
+      color(lang);
+    };
     ready.set(
       lang,
-      (async () => {
-        await repaint();
-        if (!monaco.languages.getLanguages().some((l) => l.id === lang)) monaco.languages.register({ id: lang });
-        await shiki!.loadLanguage(await grammars[lang]());
-        configure(lang);
-        color(lang);
-      })(),
+      colors().catch((e) => {
+        ready.delete(lang); // the next text in it tries again
+        throw e;
+      }),
     );
+  }
   return ready.get(lang)!;
 }
 
@@ -274,34 +280,7 @@ function configure(lang: string) {
       ["`", "`"],
       ["*", "*"],
     ].map(([open, close]) => ({ open, close })),
-    indentationRules:
-      lang === "python"
-        ? undefined
-        : { increaseIndentPattern: /^.*(\{[^}"']*|\([^)"']*|\[[^\]"']*)$/, decreaseIndentPattern: /^\s*[}\])].*$/ },
-    onEnterRules:
-      lang === "python"
-        ? [
-            {
-              beforeText:
-                /^\s*(?:def|class|for|if|elif|else|while|try|with|finally|except|async|match|case)\b.*:\s*(#.*)?$/,
-              action: { indentAction: monaco.languages.IndentAction.Indent },
-            },
-            {
-              beforeText: /^\s*(?:return|pass|break|continue|raise)\b.*$/,
-              action: { indentAction: monaco.languages.IndentAction.Outdent },
-            },
-          ]
-        : [
-            {
-              beforeText: /^\s*\/\*\*(?!\/)([^*]|\*(?!\/))*$/,
-              afterText: /^\s*\*\/$/,
-              action: { indentAction: monaco.languages.IndentAction.IndentOutdent, appendText: " * " },
-            },
-            {
-              beforeText: /^(\t|[ ])*[ ]\*([ ]([^*]|\*(?!\/))*)?$/,
-              action: { indentAction: monaco.languages.IndentAction.None, appendText: "* " },
-            },
-          ],
+    ...indentation(lang),
     folding: lang === "python" ? { offSide: true } : undefined,
   });
 }

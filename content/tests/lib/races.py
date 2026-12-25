@@ -36,7 +36,9 @@ def _in_place():
 
 def _run(folder, *args, **more):
     env = {**os.environ, "TSAN_OPTIONS": "halt_on_error=1 exitcode=66"}
-    return subprocess.run([pathlib.Path(folder) / "test", *args], cwd=folder, env=env, capture_output=True, text=True, timeout=10, preexec_fn=_in_place, **more)
+    # Threads that hand something to and fro wait for their turn each time, and on a machine with much to do that is long.
+    long = 60 if os.getloadavg()[0] > (os.cpu_count() or 1) else 10
+    return subprocess.run([pathlib.Path(folder) / "test", *args], cwd=folder, env=env, capture_output=True, text=True, timeout=long, preexec_fn=_in_place, **more)
 
 
 def _works():

@@ -255,9 +255,23 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       again.link.start();
       await again.is("up");
       await again.see("the socket", () => /^socket=/m.test(again.file("atlas")) && n.desk!.came.socket > 0);
+      const visit = () =>
+        new Promise<void>((done, fail) => {
+          const q = http.get(again.link.config!.origin + "/health", { agent: false }, (r) =>
+            r.resume().once("end", done),
+          );
+          q.once("error", fail);
+        });
+      // The answer from there has to reach the laptop first. Then whoever comes goes that way.
+      await again.see("a visitor by the socket", async () => {
+        const { port } = n.desk!.came;
+        await visit();
+        return n.desk!.came.port === port;
+      });
       const { port } = n.desk!.came;
-      assert.equal(await again.desk(), 200);
+      for (let i = 0; i < 3; i++) await visit();
       assert.equal(n.desk!.came.port, port, "from then on");
+      assert.equal(await again.desk(), 200);
     });
 
     test("a wrong password is said, three are the end of it, and the next one starts from the front", async () => {

@@ -392,3 +392,117 @@ test("a bad line: what is typed into a shell arrives whole and once, a terminal 
     line.close();
   }
 });
+
+test("whoever opens a file and writes at once writes in that file", async () => {
+  const id = await space("Quick", { "a.c": "// a\n", "b.c": "// b\n", "c.c": "// c\n", "d.c": "// d\n" }, ["a.c"]);
+  const { keyboard } = a.page;
+  await a.page.locator(".view-line").first().click();
+  const open = async (f: string) => {
+    await keyboard.press("Control+P");
+    await keyboard.type(f);
+    await a.page.locator("#found [aria-selected=true]", { hasText: f }).waitFor();
+    await keyboard.press("Enter");
+  };
+  const is = (f: string, stands: string) =>
+    until(f, async () => (await text(id, f)) === stands).catch(async () => assert.equal(await text(id, f), stands));
+  await open("b.c");
+  await keyboard.type("int n;");
+  await keyboard.press("Enter");
+  await is("b.c", "int n;\n// b\n");
+  // Moving about in it, and what is pasted, too.
+  await a.page.evaluate(() => navigator.clipboard.writeText("int pasted;"));
+  await open("c.c");
+  await keyboard.press("Control+End");
+  await keyboard.press("Control+V");
+  await keyboard.press("Enter");
+  await keyboard.type("in");
+  await keyboard.press("Backspace");
+  await is("c.c", "// c\nint pasted;\ni");
+  // Vim takes the letters as what they are to it.
+  await d.api("PATCH", "/prefs", { vim: true });
+  await a.page.locator(".vimline", { hasText: "NORMAL" }).waitFor();
+  await open("d.c");
+  await keyboard.type("oint n;");
+  await keyboard.press("Escape");
+  await keyboard.type("ddp");
+  await is("d.c", "// d\n\nint n;");
+  await d.api("PATCH", "/prefs", { vim: false });
+  await a.page.locator(".vimline").waitFor({ state: "detached" });
+  await is("a.c", "// a\n");
+  // The first file of a new workspace, asked for by its name.
+  await a.go("/");
+  await a.page.getByRole("combobox").first().fill("quick.py");
+  await keyboard.press("Enter");
+  await a.page.waitForURL(/\/w\//);
+  await keyboard.type("n = 1");
+  const made = a.page.url().split("/w/")[1].split(/[/?#]/)[0];
+  await until("quick.py", async () => /n = 1/.test(await text(made, "quick.py")));
+  assert.deepEqual(a.errors, []);
+});
+
+test("the next line begins where one would put it, without a bracket too", async () => {
+  // What is typed, with Enter for each new line, and what then stands there.
+  const cases: [file: string, begins: string, typed: string[], stands: string][] = [
+    [
+      "a.c",
+      "int main(void)\n{\n    \n}\n",
+      ["for (int i = 0; i < 3; i++)", "f(i);", "if (a)", "b();", "else", "c();", "if (d) {", "e();"],
+      "int main(void)\n{\n    for (int i = 0; i < 3; i++)\n        f(i);\n    if (a)\n        b();\n    else\n        c();\n    if (d) {\n        e();\n    }\n}\n",
+    ],
+    [
+      "b.c",
+      "int f(int n)\n{\n    \n}\n",
+      ["while (n)", "{", "n--;"],
+      "int f(int n)\n{\n    while (n)\n    {\n        n--;\n    }\n}\n",
+    ],
+    [
+      "c.c",
+      "int f(int n)\n{\n    \n}\n",
+      ["switch (n) {", "case 1:", "a();", "break;", "default:", "b();"],
+      "int f(int n)\n{\n    switch (n) {\n    case 1:\n        a();\n        break;\n    default:\n        b();\n    }\n}\n",
+    ],
+    [
+      "d.js",
+      "function f() {\n  let n = 0;\n  \n}\n",
+      ["for (const x of xs)", "g(x);", "return n;"],
+      "function f() {\n  let n = 0;\n  for (const x of xs)\n    g(x);\n  return n;\n}\n",
+    ],
+    [
+      "e.py",
+      "def f(x):\n    \n",
+      ["if x:", "g()", "else:", "h()", "for y in x:", "try:", "g(y)", "except ValueError:", "h()"],
+      "def f(x):\n    if x:\n        g()\n    else:\n        h()\n        for y in x:\n            try:\n                g(y)\n            except ValueError:\n                h()\n",
+    ],
+    [
+      "g.sh",
+      "main() {\n    \n}\n",
+      ['for f in *; do', 'if [ -f "$f" ]; then', "a", "else", "b", "fi", "done", "case $1 in", "x)", "c", ";;", "esac", "d"],
+      'main() {\n    for f in *; do\n        if [ -f "$f" ]; then\n            a\n        else\n            b\n        fi\n    done\n    case $1 in\n        x)\n            c\n            ;;\n    esac\n    d\n}\n',
+    ],
+    ["Makefile", "\n", ["all: main.o", "gcc -o all main.o"], "all: main.o\n\tgcc -o all main.o\n"],
+  ]; // prettier-ignore
+  const files = Object.fromEntries(cases.map(([f, begins]) => [f, begins]));
+  const id = await space("Lines", files, ["a.c"]);
+  const { keyboard } = a.page;
+  for (const [f, begins, typed, stands] of cases) {
+    await keyboard.press("Control+P");
+    await keyboard.type(f);
+    await a.page.locator("#found [aria-selected=true]", { hasText: f }).waitFor();
+    await keyboard.press("Enter");
+    await a.page.locator('.tabs [role=tab][aria-selected="true"], [role=tab][aria-selected="true"]', { hasText: f }).first().waitFor(); // prettier-ignore
+    await until("the keys in " + f, () => a.page.evaluate(() => !!document.activeElement?.closest(".monaco-editor")));
+    await keyboard.press("Control+Home");
+    const row = begins.split("\n").findIndex((l) => !l.trim());
+    for (let i = 0; i < row; i++) await keyboard.press("ArrowDown");
+    await keyboard.press("End");
+    for (const [i, l] of typed.entries()) {
+      if (i) await keyboard.press("Enter");
+      await keyboard.type(l);
+      await keyboard.press("Escape"); // no suggestion takes the Enter
+    }
+    await until(`${f}: ${JSON.stringify(await text(id, f))}`, async () => (await text(id, f)) === stands).catch(
+      async () => assert.equal(await text(id, f), stands),
+    );
+  }
+  assert.deepEqual(a.errors, []);
+});

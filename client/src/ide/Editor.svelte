@@ -1,6 +1,6 @@
 <script lang="ts">
   // The text editor of one group. It is made once and shows whichever text is in front.
-  import { onMount } from "svelte";
+  import { flushSync, onMount } from "svelte";
   import type * as M from "monaco-editor/editor/editor.api.js";
   import { prefs, setPref, look } from "../core/prefs.svelte";
   import { keysOf, run } from "../core/commands.svelte";
@@ -13,6 +13,8 @@
   let host: HTMLElement;
   let ed: M.editor.IStandaloneCodeEditor | undefined;
   let ready = $state(false);
+  /** Loaded for those who use it. */
+  let vim = $state.raw<typeof import("./vim")>();
   const act = (id: string, label: string, keys?: string): Item[] => {
     const a = ed!.getAction(id);
     return a?.isSupported()
@@ -76,8 +78,9 @@
     let gone = false;
     const g = group;
     (async () => {
-      const { monaco, repaint } = await import("./monaco");
+      const [{ monaco, repaint }, { follow }] = await Promise.all([import("./monaco"), import("./indent")]);
       await repaint();
+      if (prefs.vim) vim = await import("./vim");
       if (gone) return;
       ed = monaco.editor.create(host, {
         ...options(),
@@ -107,6 +110,8 @@
         quickSuggestions: { other: true, comments: false, strings: false },
         suggest: { preview: true, localityBonus: true },
         tabCompletion: "on",
+        acceptSuggestionOnEnter: "smart", // of a word that is typed out, Enter begins the next line
+        autoIndent: "full", // or it knows brackets, and none of the rules in indent.ts
         linkedEditing: true,
         formatOnPaste: false,
         occurrencesHighlight: "singleFile",
@@ -136,8 +141,10 @@
         spot = { line: at.lineNumber, column: at.column };
         menu.openAt(e.event.browserEvent.clientX, e.event.browserEvent.clientY);
       });
-      ide.attach(g, ed);
+      follow(ed);
       ready = true;
+      flushSync(); // Vim is there before the first text, which may have keys waiting for it
+      ide.attach(g, ed);
       void import("./snippets").then((s) => s.install(monaco));
     })().catch(fail);
     // Ctrl and the wheel change the size of the code, not of the page.
@@ -162,18 +169,11 @@
     look.dark;
     if (ready) void import("./monaco").then((m) => m.repaint());
   });
-  // Vim is loaded for those who use it. Its line for modes and commands sits in the status bar.
+  // Its line for modes and commands sits in the status bar.
   $effect(() => {
     if (!prefs.vim || !ready) return;
-    let off: (() => void) | undefined;
-    let live = true;
-    void import("./vim").then((v) => {
-      if (live) off = v.attach(ed!, group);
-    }, fail);
-    return () => {
-      live = false;
-      off?.();
-    };
+    if (vim) return vim.attach(ed!, group);
+    void import("./vim").then((v) => (vim = v), fail);
   });
 </script>
 

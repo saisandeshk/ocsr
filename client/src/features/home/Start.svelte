@@ -59,7 +59,7 @@
     if (await openLink(name)) return;
     const { id } = await api.post("/workspaces", { name: first.replace(/\.\w+$/, "") || name });
     if (first) {
-      const { starters } = await import("../../ide/starters");
+      const [{ starters }, { ide }] = await Promise.all([import("../../ide/starters"), import("../../ide/ide.svelte")]);
       const s = /\.h(pp)?$/.test(first) ? undefined : starters[langOf(first)];
       await api.put(`/workspaces/${id}/file/${encodeURIComponent(first)}`, { text: s?.text ?? "" });
       const group = { tabs: [first], active: first, places: s?.at ? { [first]: [...s.at, 1] } : {} };
@@ -67,6 +67,7 @@
         ide: { tabs: [first], active: first, groups: [group] },
         side: "code",
       });
+      ide.ahead.expect(first);
     }
     go("/w/" + id);
   }

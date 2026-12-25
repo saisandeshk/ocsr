@@ -13,6 +13,7 @@ import { emit, on } from "../core/events.svelte";
 import { panels } from "../core/registry";
 import { fail, toast } from "../core/toast.svelte";
 import type { Item } from "../ui/Menu.svelte";
+import { Ahead } from "./ahead";
 import { Doc, Docs } from "./docs.svelte";
 import { drafts } from "./drafts";
 import { bytesOf, viewOf } from "./views";
@@ -92,6 +93,8 @@ const GAP = "\u00a0".repeat(4);
 
 class Ide {
   docs = new Docs();
+  /** What is typed while a file is on its way. */
+  ahead = new Ahead();
   groups = $state<Group[]>([new Group()]);
   /** Which group has the focus, and whether the second is below the first or beside it. */
   at = $state(0);
@@ -537,6 +540,7 @@ class Ide {
       else if (o.as) t.shows = view;
       else if (!t.doc) t.shows ??= (t.text ?? this.plain.has(path)) ? null : view;
       if (!t.shows && !t.doc) {
+        if (o.focus !== false && !o.still) this.ahead.expect(path, () => g.active === path && this.group === g);
         const d = await this.doc(path, o.as === "text");
         if (!g.tabs.includes(t)) return this.release(d);
         if (d) {
@@ -545,7 +549,10 @@ class Ide {
         } else t.shows = bytesOf(path);
       }
       if (g.active !== path || (turn !== this.turns && !o.still)) {
-        if (g.active === path) this.put(g);
+        if (g.active === path) {
+          this.put(g);
+          if (g.editor && !t.shows) this.ahead.give(path, g.editor);
+        }
         return this.keep();
       }
       const here = !!t.doc && g.editor?.getModel() === t.doc.model;
@@ -554,6 +561,7 @@ class Ide {
       if (o.focus !== false) this.enter(g, from, () => g.active === path && this.group === g && !t!.shows);
       this.keep();
     } catch (e) {
+      this.ahead.end();
       if (fresh) {
         const i = g.tabs.indexOf(t);
         if (i >= 0) g.tabs.splice(i, 1);
@@ -674,7 +682,9 @@ class Ide {
         const moved = now.at !== from.at || now.given !== from.given;
         // Somebody has begun to write elsewhere meanwhile: in a field, or in the notes.
         const writes = now.at?.matches("input, textarea, [contenteditable]") && !now.at.closest(".monaco-editor");
-        if (still() && !(moved && writes)) g.editor?.focus();
+        if (!still()) return;
+        if (!(moved && writes)) g.editor?.focus();
+        if (g.editor && g.active) this.ahead.give(g.active, g.editor);
       }),
     );
   }
