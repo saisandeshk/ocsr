@@ -77,6 +77,20 @@ test("the page of one's own server follows when the server is started again", as
   await inside.filter({ hasText: "Second" }).waitFor();
 });
 
+test("a page that a click in the bar has opened has the keyboard: Enter goes on, the arrows walk the map", async () => {
+  const id = await space("Tonight", { "a.txt": "" });
+  await a.go("/w/" + id);
+  await shown(a.page, line());
+  await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
+  await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
+  await a.page.getByRole("button", { name: "Map", exact: true }).click();
+  await a.page.waitForFunction(() => document.activeElement?.closest(".map"));
+  await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
+  await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
+  await a.page.keyboard.press("Enter");
+  await a.page.waitForURL("**/#/w/" + id);
+});
+
 test("back from the map, a workspace runs its programs, and shows what the last one said", async () => {
   const id = await space("Evening", { "a.sh": "echo hello $1\n" });
   const other = await space("Other", { "b.sh": "echo other\n" });

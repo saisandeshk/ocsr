@@ -197,9 +197,11 @@
     if (!r || !el) return;
     const book = r;
     book.el = el;
-    const see = new ResizeObserver(() => {
+    // On a screen at 150% the pane is a fraction of a pixel wide. clientWidth rounds that up, and a page of that width would
+    // have a scrollbar under it.
+    const see = new ResizeObserver(([{ contentRect: room }]) => {
       const was = book.w;
-      book.resize(el!.clientWidth, el!.clientHeight);
+      book.resize(Math.floor(room.width), Math.floor(room.height));
       if (was === book.w && el!.scrollTop !== book.top) book.settle();
     });
     see.observe(el);

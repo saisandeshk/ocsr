@@ -88,7 +88,8 @@
     blank
       ? ide
           .files()
-          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md") // the notes have a place of their own
+          // The notes have a place of their own, and what git ignores was made by a program.
+          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md" && !git.dim(f.path))
           .sort((a, b) => b.at - a.at)
           .slice(0, 4)
       : [],
