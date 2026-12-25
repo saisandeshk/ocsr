@@ -2,6 +2,8 @@
 // that jumps or says "empty" before it knows, and a layout that survives whatever the connection does.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, patience, root, shown, startDesk, type Desk } from "./lib/desk.ts";
@@ -43,7 +45,7 @@ test("every ink, state, line and syntax color can be read on every ground it sta
 
 test("colors come from the tokens, and sentences do not shout", () => {
   // Pages that are paper on every theme, and masks, whose black only means "show this".
-  const paper = /pdf[\\/]Page\.svelte$|print\.css$|Site\.svelte$|Video\.svelte$/;
+  const paper = /pdf[\\/]Page\.svelte$|print\.css$|Video\.svelte$/;
   const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(svelte|css)$/.test(f));
   for (const f of files) {
     const text = readFileSync(join(src, f), "utf8");
@@ -190,6 +192,42 @@ test("the page before stays until the next one is there", async () => {
   await a.page.unroute(slow);
 });
 
+test("a site is dark like the desk until it answers, and then has the white it was made for", async () => {
+  let answer = () => {};
+  const site = http.createServer((req, res) => {
+    const page = () => res.setHeader("Content-Type", "text/html").end("<title>Plain</title><p>Black on white");
+    if (req.headers["sec-fetch-dest"] === "iframe") answer = page;
+    else page();
+  });
+  await new Promise<void>((r) => site.listen(0, "127.0.0.1", r));
+  try {
+    await d.api("PATCH", "/prefs", { theme: "dark" });
+    const url = `http://localhost:${(site.address() as AddressInfo).port}/`;
+    const sources = [{ id: "s", kind: "site", title: "Plain", url }];
+    await a.go("/w/" + (await d.api("POST", "/workspaces", { name: "Site", sources })).data.id);
+    const frame = a.page.locator("iframe");
+    await frame.waitFor();
+    await a.page.waitForTimeout(250); // the turn of the page is over by then
+    // How light the middle of it is, from 0 to 255, as the reader sees it. A picture rounds colors.
+    const shade = async () => {
+      const png = (await frame.screenshot()).toString("base64");
+      return a.page.evaluate(async (png) => {
+        const image = await createImageBitmap(await (await fetch("data:image/png;base64," + png)).blob());
+        const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        c.drawImage(image, 0, 0);
+        return c.getImageData(image.width / 2, image.height / 2, 1, 1).data[1];
+      }, png);
+    };
+    assert.ok((await shade()) < 20, "dark while it waits");
+    answer();
+    await a.page.frameLocator("iframe").getByText("Black on white").waitFor();
+    assert.ok((await shade()) > 250, "white under a page without a color");
+  } finally {
+    site.closeAllConnections();
+    site.close();
+  }
+});
+
 test("keys pressed faster than a page turns end where the last one points", async () => {
   await a.go("/");
   for (const key of ["m", "r", "h", "m", "r", "h"]) await a.page.keyboard.press("Alt+" + key);
@@ -247,6 +285,14 @@ test("with less motion nothing moves", async () => {
   );
   assert.deepEqual(slow, []);
   await a.page.keyboard.press("Escape");
+  // What a script animates does not listen to the style sheet.
+  await a.go("/w/" + (await d.api("POST", "/workspaces", { name: "Still" })).data.id);
+  await a.page.keyboard.press("Control+Enter");
+  const toast = await a.page.waitForFunction(() => {
+    const e = document.querySelector(".toast");
+    return e && { moves: e.getAnimations().map((m) => m.effect!.getComputedTiming().endTime) };
+  });
+  assert.deepEqual((await toast.jsonValue())!.moves.filter(Boolean), []);
 });
 
 test("nothing went wrong in the window", () =>
