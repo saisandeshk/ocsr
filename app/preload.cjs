@@ -33,6 +33,8 @@ if (location.origin === "ocsr://window") {
     get: ask("get"),
     look: tell("look"),
     mind: tell("mind"),
+    place: tell("place"),
+    veil: tell("veil"),
     app: tell("app"),
     onDesk: on("desk"),
     opened: tell("opened"),

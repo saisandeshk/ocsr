@@ -475,7 +475,7 @@
         when: () => live,
         run: () => site.ask(id, { ask: "take", what: "code" }),
       },
-      { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab },
+      { id: "site.tab", title: "Open this page in your browser", group: "Page", icon: ExternalLink, run: tab },
       {
         id: "source.focus",
         title: "Go between the page and the code",
@@ -527,7 +527,7 @@
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: helper.app ? "Open in the browser" : "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
 </script>
 
@@ -660,14 +660,14 @@
             Archived copy
           </Button>{/if}
         <Button look={bad.retry || bad.plain ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>
-          {bad.old ? "Browser tab" : "Open in a browser tab"}
+          {bad.old ? "Your browser" : "Open in your browser"}
         </Button>
       </Notice>
     {:else if helper.old}<Notice
         title="The helper is older than the desk"
-        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in a browser tab."
+        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in your browser."
       >
-        <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
+        <Button icon={ExternalLink} onclick={tab}>Open in your browser</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
           src={enter(url, location.origin)}

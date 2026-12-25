@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
-import { menu } from "./menu.js";
+import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
 import { guard, sites } from "./sites.js";
 
@@ -14,6 +14,8 @@ const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
 const LEVEL = 1;
 const BAR = 43; // the desk's top bar, which is the window's title bar here
+/** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
+const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
 
 app.setPath("userData", join(laptop, "app"));
 app.setName("ocsr");
@@ -29,8 +31,14 @@ const link = new Link(laptop);
 const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url));
 /** @type {BrowserWindow | null} */
 let win = null;
-/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, look?: { dark: boolean, bg: string, ink: string } }} */
-const kept = { width: 1440, height: 900, full: true, ...JSON.parse(read(join(laptop, "app.json")) || "{}") };
+/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, place?: string, look?: { dark: boolean, bg: string, ink: string } }} */
+const kept = {
+  width: 1440,
+  height: 900,
+  full: true,
+  look: { dark: true, bg: "#09090b", ink: "#c9c9d0" },
+  ...JSON.parse(read(join(laptop, "app.json")) || "{}"),
+};
 const keep = (/** @type {Partial<typeof kept>} */ change) => {
   Object.assign(kept, change);
   save(join(laptop, "app.json"), JSON.stringify(kept, null, 2) + "\n");
@@ -74,7 +82,7 @@ function preload() {
 }
 
 function open() {
-  const look = kept.look ?? { dark: true, bg: "#09090b", ink: "#c9c9d0" };
+  const { look } = kept;
   nativeTheme.themeSource = look.dark ? "dark" : "light";
   const w = (win = new BrowserWindow({
     ...{ x: kept.x, y: kept.y, width: kept.width, height: kept.height },
@@ -118,8 +126,8 @@ function open() {
   w.on("focus", () => link.retry());
   w.on("closed", () => (win = null));
   guard(w, link);
-  menu(w.webContents);
-  void w.loadURL("ocsr://window/desk.html");
+  menu(w.webContents, (m) => desk({ on: "menu", ...m }));
+  void w.loadURL("ocsr://window/desk.html" + (kept.place ?? ""));
 }
 /** Only the page of the window may ask for anything here. */
 const ours = (/** @type {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} */ e) =>
@@ -134,12 +142,33 @@ const answer = (/** @type {string} */ name, /** @type {(...a: any[]) => any} */ 
 const tell = (/** @type {string} */ name, /** @type {any[]} */ ...what) =>
   win && !win.isDestroyed() && win.webContents.mainFrame.send(name, ...what);
 
+let veiled = false;
+function dress() {
+  const { dark, bg, ink } = kept.look,
+    { over, much } = VEIL[dark ? "dark" : "light"];
+  const under = (/** @type {string} */ color) =>
+    !veiled
+      ? color
+      : "#" +
+        [1, 3, 5]
+          .map((at, i) => Math.round(parseInt(color.slice(at, at + 2), 16) * (1 - much) + over[i] * much))
+          .map((n) => n.toString(16).padStart(2, "0"))
+          .join("");
+  win?.setTitleBarOverlay({ color: under(bg), symbolColor: under(ink), height: BAR });
+}
 on("look", ({ dark, bg, ink }) => {
   if (![bg, ink].every((c) => /^#[\da-f]{6}$/i.test(c))) return;
   nativeTheme.themeSource = dark ? "dark" : "light";
-  win?.setTitleBarOverlay({ color: bg, symbolColor: ink, height: BAR });
-  win?.setBackgroundColor(bg);
   keep({ look: { dark: !!dark, bg, ink } });
+  win?.setBackgroundColor(bg);
+  dress();
+});
+on("veil", (is) => {
+  veiled = !!is;
+  dress();
+});
+on("place", (hash) => {
+  if (/^(#\/[\w\-./?=&%~+:]{0,300})?$/.test(hash) && hash !== kept.place) keep({ place: hash });
 });
 
 /* ── What the desk can ask of the app, and hears from it ─────────────────── */
@@ -161,6 +190,7 @@ function state() {
   });
 }
 on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
+  if (m.app === "pick") return pick(m.n);
   if (m.app === "zoom") {
     const i = steps.indexOf(kept.zoom ?? 1);
     const zoom = m.by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(m.by)))] : 1;

@@ -217,7 +217,7 @@ export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./lin
       wanted.add(url);
       view.downloadURL(url);
     };
-    menu(view, tell, save);
+    menu(view, (m) => tell({ at: "menu", menu: m }), tell, save);
     view.on("before-input-event", (e, k) => {
       if (k.type !== "keyDown" || !(k.key === "F12" || (k.control && k.shift && k.key.toLowerCase() === "i"))) return;
       e.preventDefault();

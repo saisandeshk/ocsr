@@ -35,27 +35,43 @@ const display = () =>
     server.once("exit", () => fail(new Error("Xvfb did not start")));
   }));
 
-export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: string[]; dir?: string } = {}) {
+/** Starts the app beside a desk, and nothing more. `place`: where in the desk; `before`: what has to be on its screen first. */
+export async function startApp(
+  d: Pick<Desk, "base" | "key">,
+  o: { args?: string[]; dir?: string; place?: string; before?: (display: string) => unknown } = {},
+) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
   mkdirSync(join(dir, "machines"), { recursive: true });
   const port = new URL(d.base).port;
   writeFileSync(join(dir, "settings"), "use=here\n");
   writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
-  const log: string[] = [];
-  const p = spawn(
-    electron,
-    [
-      "--no-sandbox", // this machine may forbid it to programs that are not installed
-      "--remote-debugging-port=0",
-      "--host-resolver-rules=MAP *.test 127.0.0.1",
-      ...(o.args ?? []),
-      ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
-    ],
-    {
-      env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
-      stdio: ["ignore", "pipe", "pipe"],
+  if (o.place) writeFileSync(join(dir, "app.json"), JSON.stringify({ place: o.place }));
+  const on = await display();
+  await o.before?.(on);
+  const env = { ...process.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never" };
+  const args = [
+    "--no-sandbox", // this machine may forbid it to programs that are not installed
+    "--host-resolver-rules=MAP *.test 127.0.0.1",
+    ...(o.args ?? []),
+    ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+  ];
+  const p = spawn(electron, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  return {
+    p,
+    dir,
+    display: on,
+    env,
+    close: async () => {
+      const gone = new Promise((done) => p.once("exit", done));
+      if (p.exitCode === null) p.kill();
+      await gone;
     },
-  );
+  };
+}
+/** The same, with what is inside in reach. */
+export async function openInApp(d: Pick<Desk, "base" | "key">, o: Parameters<typeof startApp>[1] = {}) {
+  const { p, dir, env, close } = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
+  const log: string[] = [];
   let at = "";
   for (const s of [p.stdout!, p.stderr!])
     s.on("data", (b) => {
@@ -96,10 +112,7 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     /** Starts it once more, as an icon or a link does. */
     again: async (...words: string[]) => {
       const args = ["--no-sandbox", ...(process.env.OCSR_APP ? [] : [join(root, "app")]), ...words];
-      const second = spawn(electron, args, {
-        env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
-        stdio: "ignore",
-      });
+      const second = spawn(electron, args, { env, stdio: "ignore" });
       await new Promise((done) => second.once("exit", done));
     },
     dir,
@@ -122,9 +135,7 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});
-      const gone = new Promise((done) => p.once("exit", done));
-      if (p.exitCode === null) p.kill();
-      await gone;
+      await close();
     },
   };
 }

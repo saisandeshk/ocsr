@@ -715,7 +715,7 @@
           look="quiet"
           onclick={() => window.open(source.url, "_blank", "noopener")}
         >
-          Open in a browser tab
+          Open in your browser
         </Button>
       </div>
     </div>
@@ -763,7 +763,7 @@
             look="quiet"
             onclick={() => window.open(source.url, "_blank", "noopener")}
           >
-            Open in a browser tab
+            Open in your browser
           </Button>{/if}
       </div>
     </div>

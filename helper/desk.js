@@ -173,6 +173,7 @@ const wishes = {
   },
   place({ hash }) {
     if (hash !== location.hash) history.replaceState(null, "", hash || "#/");
+    host.place(hash);
   },
   keys({ chords, links, files }) {
     keys = { chords, links, files };
@@ -229,6 +230,7 @@ const wishes = {
       }
     }
     document.body.classList.toggle("under", m.over === true || m.over.length > 0);
+    host.veil(!!m.veil);
     // Around small things (a tooltip, a message) the app keeps only their places, so the rest of the page can still be used.
     const box = ([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`;
     app.style.clipPath =
@@ -336,7 +338,7 @@ host.listen({
     };
     settle(p);
   },
-  move(view, { at, url, error, name }) {
+  move(view, { at, url, error, name, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
     if (at === "loading") report(id, { say: "loading", url });
@@ -355,6 +357,7 @@ host.listen({
       led.add(url);
       report(id, { say: "open", url, quiet: false });
     } else if (at === "runs") tell({ on: "run", id: name, site: id });
+    else if (at === "menu") tell({ on: "menu", ...menu, site: id });
     else {
       s.url = url;
       report(id, { say: "failed", url, error });

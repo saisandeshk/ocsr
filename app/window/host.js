@@ -23,6 +23,11 @@ export const ask = shell.app;
 export const hear = shell.onDesk;
 /** The desk is there and listens. */
 export const opened = shell.opened;
+/** Where the reader is: the next start opens there. */
+export const place = shell.place;
+let veiled = false;
+/** A dialog has darkened the window, and the system's buttons are to go along. */
+export const veil = (/** @type {boolean} */ on) => void (on !== veiled && shell.veil((veiled = on)));
 export const mind = shell.mind;
 
 /* ── The element that shows a site ───────────────────────────────────────── */

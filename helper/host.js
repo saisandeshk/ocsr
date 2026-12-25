@@ -33,6 +33,8 @@ export const app = undefined;
 export const ask = (/** @type {import("../shared/helper.ts").AppAsk} */ _) => {};
 export const hear = (/** @type {(m: import("../shared/helper.ts").FromHelper) => void} */ _) => {};
 export const opened = () => {};
+export const place = (/** @type {string} */ _) => {};
+export const veil = (/** @type {boolean} */ _) => {};
 /** What the reader chose for single sites. */
 export const mind = (/** @type {Record<string, import("../shared/helper.ts").Host>} */ _) => {};
 /** What has to be in force before the app opens. */

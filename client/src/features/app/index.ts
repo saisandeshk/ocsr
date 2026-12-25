@@ -1,11 +1,14 @@
 // What only the application on the laptop can do, and a browser does by itself: the size of everything, the whole screen, and what
 // belongs to the laptop and not to the desk. In a browser there is nothing of this.
 import { AppWindow, Maximize, ZoomIn, ZoomOut } from "@lucide/svelte";
+import { mount } from "svelte";
 import { command, run } from "../../core/commands.svelte";
 import { registerSlot } from "../../core/registry";
 import { helper, shell } from "../site/helper.svelte";
+import Menu from "./Menu.svelte";
 
 if (helper.app) {
+  mount(Menu, { target: document.body });
   registerSlot({ place: "settings", id: "app", order: 80, title: "This app", load: () => import("./Settings.svelte") });
   registerSlot({
     place: "bar",
