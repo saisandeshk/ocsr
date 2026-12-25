@@ -321,7 +321,8 @@ export function words(t: Told, said = ""): string {
     const same = names.length > 12 ? names.some(has) : names.every(has);
     const known = /\(.*\(/s.test(code) && same && (!names.length || !open.test(code));
     // What is left without code and links: whether it has described it.
-    const described = said.replace(/```[^]*?```|!?\[[^\]]*\]\([^)]*\)/g, "").trim().length > 40;
+    const rest = said.replace(/```[^]*?```|!?\[[^\]]*\]\([^)]*\)/g, "").trim();
+    const described = rest.length > 40 || rest.includes((t.doc ?? "").slice(0, 30));
     return [t.sign && !known ? python(t.sign) : "", t.doc && !described ? prose(t.doc) : ""].filter(Boolean).join("\n\n"); // prettier-ignore
   }
   if (t.what[0] === "module") return t.what[1] ? `Now **${plain(t.name ?? "")}**, ${plain(t.what[1])}` : "";
