@@ -26,9 +26,11 @@ export class Ahead {
     }
     this.still = still;
     clearTimeout(this.late);
-    this.late = window.setTimeout(this.end, 20_000);
+    this.late = window.setTimeout(() => this.end(), 20_000);
   }
-  end = () => {
+  /** The file does not come, or is nothing to write in. */
+  end = (path = this.path) => {
+    if (path !== this.path) return; // by now another one is asked for
     this.path = "";
     this.keys = [];
     removeEventListener("keydown", this.key, true);

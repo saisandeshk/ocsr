@@ -546,7 +546,10 @@ class Ide {
         if (d) {
           t.doc = d;
           if (d.virtual) t.virtual = { title: t.title, readonly: true };
-        } else t.shows = bytesOf(path);
+        } else {
+          t.shows = bytesOf(path);
+          this.ahead.end(path);
+        }
       }
       if (g.active !== path || (turn !== this.turns && !o.still)) {
         if (g.active === path) {
@@ -561,7 +564,7 @@ class Ide {
       if (o.focus !== false) this.enter(g, from, () => g.active === path && this.group === g && !t!.shows);
       this.keep();
     } catch (e) {
-      this.ahead.end();
+      this.ahead.end(path);
       if (fresh) {
         const i = g.tabs.indexOf(t);
         if (i >= 0) g.tabs.splice(i, 1);

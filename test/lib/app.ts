@@ -118,6 +118,12 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
     throw e;
   };
   await until(() => at, "the app to start").catch(orEnd);
+  // Whoever joins while the desk's page is on its way can miss its arrival, and then waits for it forever.
+  const there = async () => {
+    const all: { type: string; url: string }[] = await (await fetch(`http://${new URL(at).host}/json/list`)).json();
+    return all.some((x) => x.type === "iframe" && x.url.startsWith(d!.base));
+  };
+  if (d) await until(there, "the desk's page", 4000).catch(() => {});
   const browser: Browser = await chromium.connectOverCDP(at).catch(orEnd);
   const errors: string[] = [];
   const page: Page = await until(

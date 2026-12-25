@@ -25,7 +25,7 @@ export async function create(s: Starter, lang = langOf(s.name)) {
     await ide.open(name, s.at ? { line: s.at[0], column: s.at[1] } : {});
     return name;
   } catch (e) {
-    ide.ahead.end();
+    ide.ahead.end(name);
     fail(e);
   }
 }
