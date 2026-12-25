@@ -91,6 +91,12 @@ function fills(/** @type {string} */ host) {
   note.showPopover();
   setTimeout(() => note.remove(), 5000);
 }
+// Of the two, the one that came last lies above the other, and that is often the page.
+document.addEventListener("fullscreenchange", () => {
+  if (!full?.isConnected) return;
+  full.hidePopover();
+  full.showPopover();
+});
 export function close(/** @type {any} */ v) {
   views.delete(v);
   v.remove();

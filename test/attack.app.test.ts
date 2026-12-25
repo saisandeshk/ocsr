@@ -129,7 +129,10 @@ describe("a website in the app", { skip: noApp, timeout: 90_000 * patience }, ()
     const field = h.app().locator('.on input[aria-label="Address"]');
     await field.fill(evil.url + path);
     await field.press("Enter");
-    return h.site(evil.url + path);
+    const page = await h.site(evil.url + path);
+    // The desk has to know as well: else what is typed next is taken for an old address.
+    await h.app().locator("[role=tab]", { hasText: path }).first().waitFor();
+    return page;
   };
   /** Runs in the app itself, and not in one of its pages. `E`: what `electron` has there. */
   const inside = async (js: string) => {
@@ -251,10 +254,22 @@ describe("a website in the app", { skip: noApp, timeout: 90_000 * patience }, ()
       [false, true].map((more) => ["town.test says", "ocsr: type your password", more]),
       "and no more of them once the reader has had enough",
     );
-    await page.locator("h1").click();
-    await evil.run("/looks", `document.documentElement.requestFullscreen()`);
-    await h.page.getByText(/^town\.test:\d+ fills the window\. Esc leads back\.$/).waitFor();
-    await evil.run("/looks", `await document.exitFullscreen(); document.title = "ocsr"`);
+    // Whichever of the two comes up last lies above the other. It is not always the same one, so more than once.
+    await h.page.evaluate(() => {
+      const came = ((window as any).came = [] as string[]);
+      addEventListener("fullscreenchange", () => came.push(document.fullscreenElement ? "page" : "end"), true);
+      addEventListener("beforetoggle", (e) => (e as ToggleEvent).newState === "open" && came.push("note"), true);
+    });
+    const came = () => h.page.evaluate(() => (window as any).came as string[]);
+    for (let i = 1; i < 6; i++) {
+      await page.locator("h1").click();
+      await evil.run("/looks", `await document.documentElement.requestFullscreen()`);
+      await h.page.getByText(/^town\.test:\d+ fills the window\. Esc leads back\.$/).waitFor();
+      await h.until(async () => (await came()).filter((x) => x === "page").length === i, "a full window");
+      await h.until(async () => (await came()).at(-1) === "note", "the note above the page", 1500 * patience);
+      await evil.run("/looks", `await document.exitFullscreen()`);
+      await h.until(async () => (await came()).filter((x) => x === "end").length === i, "the window as it was");
+    }
     await page.locator("h1").click();
     await evil.run("/looks", `window.open("/pop", "", "popup,width=300,height=200")`);
     const small = await h.site("/pop");
