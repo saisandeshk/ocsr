@@ -280,6 +280,8 @@ class Line:
             return False
         except TimeoutError:
             return True
+        except OSError:
+            return False  # it was broken off
 
     def finish(self):
         """Nothing more will be sent, but answers are still read."""
