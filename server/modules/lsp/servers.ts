@@ -236,6 +236,7 @@ export const specs: Record<string, Spec> = {
           "--header-insertion=iwyu",
           "--header-insertion-decorators=0",
           "--limit-results=100",
+          "--rename-file-limit=1000",
           "--use-dirty-headers",
           "--pch-storage=memory",
           "--log=error",
