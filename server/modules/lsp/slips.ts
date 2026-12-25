@@ -1,6 +1,9 @@
 // The slips one makes in a hurry, or in a language that is new. A server says what it did not expect, often three times over;
 // here it is said once, as what was meant, and with the change that puts it right.
 
+import { unended } from "./clang.ts";
+import { classic, missing, wanted } from "./classics.ts";
+
 type Spot = { line: number; character: number };
 export type Range = { start: Spot; end: Spot };
 /** `unsure`: one of several ways, or a guess. */
@@ -16,6 +19,7 @@ type Said = {
   /** Where it is shown, when that is not where the server found it. */
   at?: Range;
   relatedInformation?: { message: string }[];
+  /** It says nothing that another does not say better. */ gone?: boolean;
 };
 export const change = (line: number, from: number, to: number, newText: string, title: string): Fix => ({
   title,
@@ -274,12 +278,33 @@ const nameless =
 
 export function c<T extends Said>(list: T[], text: string, path: string): T[] {
   const all = text.split("\n");
+  /** What only follows from a slip: on its line, or where a name is used that it should have declared. */
+  const follows: { line: number; what: RegExp; by: T }[] = [];
+  const lineOf = (d: T) => (d.at ?? unended(d, text) ?? d.range).start.line;
+  const meant = list.flatMap((d): T[] => {
+    if (/fall.?through/i.test(d.message) && wanted(d.range, all)) return [];
+    const m = classic(d.message, d.range, all);
+    if (!m) return [d];
+    const better = say(d, m.message, m.fix);
+    if (m.follows) follows.push({ line: m.declares ? -1 : lineOf(d), what: m.follows, by: better });
+    return [better];
+  });
+  for (const f of follows)
+    for (const d of meant)
+      if (d !== f.by && !f.by.gone && [-1, lineOf(d)].includes(f.line) && f.what.test(d.said ?? d.message)) {
+        // It is as grave as the gravest of what it stands for.
+        f.by.severity = Math.min(f.by.severity ?? 1, d.severity ?? 1);
+        d.gone = true;
+      }
+  list = meant.filter((d) => !d.gone);
   const plus = !/\.[ch]$/.test(path);
   const using = /^\s*using\s+namespace\s+std\b/m.test(text);
   const letters = (s: string) => [...s].sort().join("");
   const told = new Set<string>();
   /** Lines of which more is said than what they lack: the rest follows from that. */
   const settled = new Set<number>();
+  /** Names that would be there, were it not for a slip in the line that declares them. */
+  const unmade = new Set<string>();
   const better = list.map((d): T | null => {
     const { line: n, character: p } = d.range.start;
     const line = all[n] ?? "";
@@ -300,6 +325,15 @@ export function c<T extends Said>(list: T[], text: string, path: string): T[] {
         return say(d, `${d.message}; did you mean '${near}'?`, change(n, p, p + own.length, near, `Change to ${near}`));
     }
     if (!plus) {
+      const lacks = missing(d.message, all);
+      if (lacks) {
+        // Of a type that is not known, the name it was to give is not known either.
+        const made = new RegExp(`\\b${lacks.name}\\s+\\**\\s*(\\w+)`).exec(line)?.[1];
+        if (made) unmade.add(made);
+        if (told.has(lacks.header)) return null;
+        told.add(lacks.header);
+        return say(d, lacks.message, lacks.fix);
+      }
       if (!/^Use of undeclared identifier 'string'/.test(d.message)) return d;
       settled.add(n);
       const to = p + /^string\s*/.exec(line.slice(p))![0].length;
@@ -331,12 +365,12 @@ export function c<T extends Said>(list: T[], text: string, path: string): T[] {
       change(last, 0, 0, include + (last || !all[0].trim() ? "\n" : "\n\n"), `Add ${include}`),
     );
   });
-  if (!settled.size) return better as T[];
+  if (!settled.size && !unmade.size) return better.filter((d): d is T => !!d);
   const theirs = new Set([...settled].flatMap((n) => all[n].match(/\b\w+\b/g) ?? []));
   return better.filter((d, i): d is T => {
     if (!d || d !== list[i]) return !!d;
     const name = /^Use of undeclared identifier '(\w+)'/.exec(d.message)?.[1];
-    return !settled.has(d.range.start.line) && !(name && (name === "std" || theirs.has(name)));
+    return !settled.has(d.range.start.line) && !(name && (name === "std" || theirs.has(name) || unmade.has(name)));
   });
 }
 

@@ -119,8 +119,47 @@ test("C and C++: a missing #include is said once for all it would bring, and swa
   ) as Said[];
   assert.deepEqual(both.map((d) => d.fixes?.[0].edits[0].newText), ["return", "next"]); // prettier-ignore
   assert.deepEqual(said(c([at(0, 0, 1, "Use of undeclared identifier 'j'")], "j = 1; i = 2;", "a.c")), [
-    [1, "Use of undeclared identifier 'j'"],
+    [1, "'j' is new here, and needs its type: 'int j'"], // and not "did you mean 'i'?"
   ]);
+});
+test("C: the slips everybody makes once are said as what was meant, and the fix makes a program", () => {
+  const early = "; ISO C99 and later do not support implicit function declarations (fix available)";
+  type Case = [body: string, said: [line: number, from: number, to: number, message: string][], meant: string, right: string | null]; // prettier-ignore
+  const cases: Case[] = [
+    ["if (n = 3)", [[0, 4, 9, "Using the result of an assignment as a condition without parentheses (fixes available)"]], "'=' gives 'n' a new value. To compare, write '=='.", "if (n == 3)"],
+    ["while (n =! 0)", [[0, 7, 13, "Using the result of an assignment as a condition without parentheses (fixes available)"]], "'=!' gives 'n' a new value. To compare, write '!='.", "while (n != 0)"],
+    ['scanf("%d", n);', [[0, 12, 13, "Format specifies type 'int *' but the argument has type 'int'"], [0, 12, 13, "Variable 'n' is uninitialized when used here (fix available)"]], "'scanf' has to know where to put it: '&n'", 'scanf("%d", &n);'],
+    ["char *s = 'hello';", [[0, 10, 17, "Multi-character character constant"], [0, 10, 17, "Character constant too long for its type"], [0, 6, 7, "Incompatible integer to pointer conversion initializing 'char *' with an expression of type 'int'"]], "Single quotes hold one character. A text stands in double quotes.", 'char *s = "hello";'],
+    ['if (s == "a")', [[0, 6, 8, "Result of comparison against a string literal is unspecified (use an explicit string comparison function instead)"]], "This compares where the two texts lie, not what they say. 'strcmp' compares texts: 0 means equal.", '#include <string.h>\n\nif (strcmp(s, "a") == 0)'],
+    ["for (i = 0; i < 3; i++)\n    f(i);", [[0, 5, 6, "Use of undeclared identifier 'i'"], [0, 12, 13, "Use of undeclared identifier 'i'"], [1, 6, 7, "Use of undeclared identifier 'i'"]], "'i' is new here, and needs its type: 'int i'", "for (int i = 0; i < 3; i++)\n    f(i);"],
+    ["mean = 0.5;", [[0, 0, 4, "Use of undeclared identifier 'mean'"]], "'mean' is new here, and needs its type: 'double mean'", "double mean = 0.5;"],
+    ["for (int i = 0; i < 3; i++);", [[0, 27, 28, "For loop has empty body"]], "The 'for' ends at this ';'. What stands below runs once, after it.", "for (int i = 0; i < 3; i++)"],
+    ["if (n == 2);", [[0, 11, 12, "If statement has empty body"]], "The 'if' ends at this ';'. What stands below runs in any case.", "if (n == 2)"],
+    ["a = {1, 2, 3};", [[0, 4, 5, "Expected expression"]], "Values in braces can only be given where the variable is declared", null],
+    ["return a[3];", [[0, 7, 8, "Array index 3 is past the end of the array (that has type 'int[3]')"]], "'a' has 3 elements, counted from 0: the last one is 'a[2]'", null],
+    ['s = "abc";', [[0, 2, 3, "Array type 'char[4]' is not assignable"]], "A text is copied into an array, not assigned: 'strcpy(s, \"abc\")'", '#include <string.h>\n\nstrcpy(s, "abc");'],
+    ["double x = 1 / 2;", [[0, 11, 12, "Result of integer division used in a floating point context; possible loss of precision"]], "Between whole numbers, '1 / 2' is 0. Write '1.0 / 2'.", "double x = 1.0 / 2;"],
+    ["elif (n == 2)\n    n--;", [[0, 0, 4, "Call to undeclared function 'elif'" + early], [1, 4, 5, "Expected ';' after expression (fix available)"]], "In C it is 'else if'", "else if (n == 2)\n    n--;"],
+    ["bool b = true;\nf(b);", [[0, 0, 4, "Use of undeclared identifier 'bool'"], [1, 2, 3, "Use of undeclared identifier 'b'"]], "'bool' needs '#include <stdbool.h>'", "#include <stdbool.h>\n\nbool b = true;\nf(b);"],
+    ["int *p = malloc(4);", [[0, 9, 15, "Call to undeclared library function 'malloc' with type 'void *(__size_t)' (aka 'void *(unsigned long)')" + early]], "'malloc' needs '#include <stdlib.h>'", "#include <stdlib.h>\n\nint *p = malloc(4);"],
+    ["if (3 <= x <= 5)", [[0, 11, 13, "Chained comparison 'X <= Y <= Z' does not behave the same as a mathematical expression"], [0, 11, 13, "Result of comparison of constant 5 with boolean expression is always true"]], "'3 <= x' is 0 or 1, and that is compared with '5'. Write '3 <= x && x <= 5'.", "if (3 <= x && x <= 5)"],
+    ["case 1:\n    f();\ncase 2:", [[2, 0, 4, "Unannotated fall-through between switch labels (fixes available)"]], "There is no 'break' above this, so it runs after the case before it as well", "case 1:\n    f();\n    break;\ncase 2:"],
+    ['puts("hello);', [[0, 5, 13, "Missing terminating '\"' character"], [0, 5, 13, "Expected expression"]], "This text has no closing '\"'.", 'puts("hello");'],
+    ["return &x;", [[0, 8, 9, "Address of stack memory associated with local variable 'x' returned"]], "'x' is gone when the function has returned, and its address leads nowhere", null],
+  ]; // prettier-ignore
+  for (const [body, all, meant, right] of cases) {
+    const got = c(all.map(([line, from, to, message]) => at(line, from, to, message)), body, "a.c") as Said[]; // prettier-ignore
+    assert.deepEqual(got.map((d) => d.message), [meant], body); // prettier-ignore
+    assert.equal(after(got, body) ?? null, right, body);
+  }
+  // What may well be meant is left alone: a value that is taken and looked at, a case that says that it goes on.
+  const taken = "Using the result of an assignment as a condition without parentheses";
+  assert.equal(c([at(0, 4, 17, taken)], "if (p = malloc(4))", "a.c")[0].message, taken);
+  const goes = "case 1:\n    f();\n    /* fall through */\ncase 2:";
+  assert.deepEqual(c([at(3, 0, 4, "Unannotated fall-through between switch labels")], goes, "a.c"), []);
+  // Of the two, the graver stays: a program that cannot be built is no warning.
+  const quote = [at(0, 5, 13, "Missing terminating '\"' character", undefined, 2), at(0, 5, 13, "Expected expression")];
+  assert.equal((c(quote, 'puts("hello);', "a.c") as Said[])[0].severity, 1);
 });
 test("Shell: what is missing is put where it belongs, and one mistake is told once", () => {
   const stop = "Unexpected keyword/token. Fix any mentioned problems and try again.";

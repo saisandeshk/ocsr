@@ -63,6 +63,8 @@ const read = (f: string) => {
 
 const cpp = /\.(cc|cpp|cxx|hpp|hh|hxx|cu)$/i;
 const header = /\.(h|hpp|hh|hxx)$/i;
+/** What gcc says under Run with -Wall -Wextra. Clang leaves out the case that has no break. */
+const checks = ["-Wall", "-Wextra", "-Wimplicit-fallthrough"];
 /** GNU's own dialect, which is also gcc's default: with plain -std=c17 the C library hides fork, pid_t and most of POSIX. */
 export const standard = { c: "-std=gnu17", cpp: "-std=gnu++23" };
 /** Flags a Makefile gives the compiler. It is read, never run: opening a file must not execute anything. */
@@ -133,7 +135,7 @@ function compileCommands(p: Place) {
         ? theirs
             .filter((t) => !t.startsWith("-std=") || t.includes("++") === plus)
             .map((t) => (t.startsWith("-I") ? "-I" + resolve(p.dir, t.slice(2)) : t))
-        : ["-Wall", "-Wextra"];
+        : checks;
     out[f] = {
       workingDirectory: p.dir,
       compilationCommand: [
@@ -180,7 +182,8 @@ export function rustRoots(files: string[], text = read) {
 /** The compiler's word on a program without Cargo. */
 async function rustCheck(p: Place, file: string) {
   for (let d = dirname(file); d.startsWith(p.dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return;
-  const roots = rustRoots(p.files());
+  // One that has only now been made is not in the list yet.
+  const roots = rustRoots([...new Set([...p.files(), file])]);
   // The file itself when it is a program; otherwise the nearest program that could include it.
   const near = roots.filter((r) => file.startsWith(dirname(r) + "/")).sort((a, b) => b.length - a.length)[0];
   const program = roots.includes(file) ? file : (near ?? file);
@@ -248,7 +251,7 @@ export const specs: Record<string, Spec> = {
           ...(drivers.length ? ["--query-driver=" + drivers.join(",")] : []),
         ],
         env: { XDG_CACHE_HOME: cache },
-        init: { compilationDatabaseChanges: compileCommands(p), fallbackFlags: ["-Wall", "-Wextra"] },
+        init: { compilationDatabaseChanges: compileCommands(p), fallbackFlags: checks },
       };
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),

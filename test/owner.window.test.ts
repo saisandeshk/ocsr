@@ -83,8 +83,11 @@ test("a page that a click in the bar has opened has the keyboard: Enter goes on,
   await shown(a.page, line());
   await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
   await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
-  await a.page.getByRole("button", { name: "Map", exact: true }).click();
-  await a.page.waitForFunction(() => document.activeElement?.closest(".map"));
+  // Without the courses, as on GitHub, there is no map to walk.
+  if ((await d.api("GET", "/atlas")).data.paths?.length) {
+    await a.page.getByRole("button", { name: "Map", exact: true }).click();
+    await a.page.waitForFunction(() => document.activeElement?.closest(".map"));
+  }
   await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
   await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
   await a.page.keyboard.press("Enter");
