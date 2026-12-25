@@ -1,7 +1,7 @@
 // ocsr as an application on the laptop: one window with the desk in it, and the way to the machine it runs on. The window's page is
 // the helper's (helper/desk.html), the same as in a browser; what differs is in window/host.js. The desk itself, with all that it
 // knows and can do, comes from the machine, so this program stays small and seldom changes.
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { laptop, read, save } from "./folder.js";
@@ -278,7 +278,7 @@ app.on("before-quit", (e) => {
   e.preventDefault();
   void Promise.race([link.stop(), new Promise((done) => setTimeout(done, 1500))]).then(() => app.quit());
 });
-void app.whenReady().then(async () => {
+const begin = async () => {
   if (await update.begin()) return app.exit();
   Menu.setApplicationMenu(null); // its keys would come before the desk's
   protocol.handle("ocsr", page);
@@ -290,4 +290,12 @@ void app.whenReady().then(async () => {
   received(process.argv);
   powerMonitor.on("resume", () => link.retry());
   powerMonitor.on("unlock-screen", () => link.retry());
-});
+};
+// Without a window it would run on where nobody sees it.
+void app
+  .whenReady()
+  .then(begin)
+  .catch((e) => {
+    dialog.showErrorBox("ocsr cannot open its window", `Install it once more: something of it is missing.\n\n${e}`);
+    app.exit(1);
+  });

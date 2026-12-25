@@ -68,9 +68,9 @@
       throw 'What arrived is damaged. Paste the line again.'
     }
 
-    # The app takes the place of an ocsr that opened in a browser (browser.ps1).
+    # The app takes the place of an ocsr that opened in a browser (browser.ps1). Where the app has run, the folder is its own.
     $old = Join-Path $home_ 'ocsr\ocsr.ps1'
-    if (Test-Path -LiteralPath $old) {
+    if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath (Join-Path $home_ 'ocsr\app'))) {
       $shell = Join-Path $PSHOME $(if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell.exe' })
       $null = & $shell -NoProfile -ExecutionPolicy Bypass -File $old uninstall
       if (Test-Path -LiteralPath $old) { throw 'The ocsr of before is still open. Close its window, then paste the line again.' }

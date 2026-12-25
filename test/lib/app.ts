@@ -18,7 +18,7 @@ const xvfb = [...(process.env.PATH ?? "").split(delimiter), join(libs, "bin")]
   .map((p) => join(p, "Xvfb"))
   .find((p) => existsSync(p));
 export const noApp =
-  (!existsSync(electron) && "Electron is not here: npm install in app/") ||
+  (!built && !existsSync(electron) && "Electron is not here: npm install in app/") ||
   (!process.env.DISPLAY && !xvfb && process.platform === "linux" && "there is no screen, and no Xvfb");
 
 let screen: Promise<string> | undefined;
@@ -79,8 +79,13 @@ export async function openInApp(
       await new Promise((r) => setTimeout(r, 40));
     }
   };
-  await until(() => at, "the app to start");
-  const browser: Browser = await chromium.connectOverCDP(at);
+  /** One that does not get as far as its window must not keep the tests waiting. */
+  const orEnd = (e: unknown) => {
+    p.kill("SIGKILL");
+    throw e;
+  };
+  await until(() => at, "the app to start").catch(orEnd);
+  const browser: Browser = await chromium.connectOverCDP(at).catch(orEnd);
   const errors: string[] = [];
   const page: Page = await until(
     () =>
@@ -89,7 +94,7 @@ export async function openInApp(
         .flatMap((c) => c.pages())
         .find((x) => x.url().startsWith(APP_ORIGIN)),
     "the window",
-  );
+  ).catch(orEnd);
   page.setDefaultTimeout(10_000 * patience);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on(

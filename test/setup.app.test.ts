@@ -150,6 +150,15 @@ describe("the line for Windows", { skip: !pwsh && "pwsh is not here", timeout: 1
     assert.equal(read(l.file("said")).trim(), "uninstall");
     assert.ok(existsSync(app()));
   });
+  test("a folder that the app has worked in is the app's, whatever lies in it", async () => {
+    const own = l.file(".local/share/ocsr");
+    mkdirSync(join(own, "app"), { recursive: true });
+    writeFileSync(join(own, "key"), "the way in");
+    writeFileSync(join(own, "ocsr.ps1"), `Remove-Item -Recurse '${own}'`);
+    assert.match((await paste({ version: "1.0.3" })).out, /opens now/);
+    assert.equal(read(l.file("installed")).trim(), "/S");
+    assert.equal(read(join(own, "key")), "the way in");
+  });
   test("an address stays an address, whatever is in it", async () => {
     await paste({ to: 'a b" --x=1 & calc @ü' });
     assert.equal(read(l.file("opened")), "--\nocsr://add?to=a%20b%22%20--x%3D1%20%26%20calc%20%40%C3%BC\n");
@@ -233,4 +242,15 @@ describe("the line for Linux", { timeout: 60_000 * patience }, () => {
       assert.ok(existsSync(join(share(), "ocsr.AppImage")));
     },
   );
+  test("a folder that the app has worked in is the app's, whatever lies in it", async () => {
+    mkdirSync(join(share(), "app"), { recursive: true });
+    writeFileSync(join(share(), "key"), "the way in");
+    script(join(share(), "ocsr.sh"), `rm -rf '${share()}'`);
+    for (const yes of noFuse ? [false] : [false, true]) {
+      allows(yes);
+      await paste();
+      assert.equal(read(join(share(), "key")), "the way in");
+    }
+    assert.match(read(l.file("package")), /^a package/);
+  });
 });

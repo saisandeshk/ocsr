@@ -37,8 +37,8 @@ fetch() { # NAME: whole and checked, as $file. What broke off is kept, and goes 
   [ "$(sha512sum <"$file")" = "$sum  -" ] || { rm -f "$file"; fail "What arrived is damaged. Paste the line again."; }
 }
 
-before() { # an ocsr that opened in a browser (browser.sh): the app takes its place
-  [ -e "$dir/ocsr.sh" ] || return 0
+before() { # an ocsr that opened in a browser (browser.sh): the app takes its place. Where the app has run, the folder is its own.
+  [ -e "$dir/ocsr.sh" ] && [ ! -e "$dir/app" ] || return 0
   "$dir/ocsr.sh" uninstall >/dev/null 2>&1
   [ ! -e "$dir/ocsr.sh" ] || fail "The ocsr of before is still open. Close its window, then paste the line again."
 }

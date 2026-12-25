@@ -17,7 +17,7 @@ files:
 extraResources:
   - from: ../helper
     to: helper
-    filter: ["**/*", "!{config,status,tsconfig,manifest}.json", "!*.d.ts", "!{background,cookies,rules,host}.js"]
+    filter: ["**/*", "!{config,status,tsconfig}.json", "!*.d.ts", "!{background,cookies,rules,host}.js"]
 
 # What lets other programs use this one as their Node, or put code into it. `electronFuses` turns it off in the program itself.
 asar: true
