@@ -30,7 +30,7 @@ registerSlot({ place: "bar", id: "make-card", order: 0, load: () => import("./Ma
 command(
   {
     id: "review.start",
-    title: "Review what is about to fade",
+    title: "Review what you have learned",
     group: "Review",
     keys: "Alt+R",
     icon: GalleryVerticalEnd,

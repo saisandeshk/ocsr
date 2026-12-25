@@ -21,6 +21,7 @@
     let tries = 0;
     let timer = 0;
     let look_ = 0;
+    let quiet = 0;
     let gone = false;
     const waiting: string[] = [];
     const send = (m: object) => {
@@ -59,8 +60,6 @@
         away = false;
         t.announce();
         for (const s of waiting.splice(0)) w.send(s);
-        const first = terminals.typed(id);
-        if (first) setTimeout(() => send({ in: first }), 250);
       };
       w.onmessage = (e) => {
         if (typeof e.data === "string" && e.data.startsWith('{"ended"')) {
@@ -69,6 +68,13 @@
         }
         t.receive(e.data);
         where();
+        // What is to be typed waits for the prompt: a shell that is still starting would show it twice.
+        if (typeof e.data === "string") return;
+        clearTimeout(quiet);
+        quiet = window.setTimeout(() => {
+          const first = terminals.typed(id);
+          if (first) send({ in: first });
+        }, 120);
       };
       w.onclose = () => {
         if (gone || ws !== w) return;
@@ -82,6 +88,7 @@
       gone = true;
       clearTimeout(timer);
       clearTimeout(look_);
+      clearTimeout(quiet);
       ws?.close();
       terminals.screens.delete(id);
       t.end();

@@ -312,7 +312,13 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
-  /** A Python module it could not find, and that can be installed. */
+  /** A Python module it could not find. */
   missing?: string;
+  /** For one the desk does not know, and so does not install by itself: the command that does. */
+  install?: string;
+  /** What it drew with matplotlib so far. */
+  plots?: Plot[];
 };
+/** A figure: its name under /api/run/:workspace/plots/, and when it was drawn. */
+export type Plot = { name: string; at: number };
 export type TerminalInfo = { id: string; name: string; began: number };

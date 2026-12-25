@@ -1,12 +1,13 @@
 // Running from the desk: one run for each workspace, seen by every window that has it open. This holds the connection,
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
-import type { Fix, Problem, RunOptions, RunState } from "../../../../shared/types";
+import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
 import { api, socket } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
+import { terminals } from "../terminal/terminals.svelte";
 
 /** How a file is run, remembered with the workspace. `box`: its input comes from `stdin`, not from typing. */
 export type Kept = {
@@ -122,6 +123,7 @@ class Runner {
     this.state = null;
     this.problems = [];
     this.last = null;
+    this.plots = null;
     this.early = [];
     this.waiting = [];
     this.away = false;
@@ -209,13 +211,23 @@ class Runner {
   async install(module: string) {
     this.installing = true;
     try {
-      await api.post("/python/add", { modules: [module] });
+      await api.post("/python/add", { modules: [module], workspace: desk.ws!.id, path: this.state!.path });
       await this.run(this.state?.path);
     } catch (e) {
       fail(e);
     } finally {
       this.installing = false;
     }
+  }
+  /** Puts a command into a new terminal. You press Enter. */
+  async byHand(command: string) {
+    await terminals.open({ type: command });
+    ide.show("terminal");
+  }
+  /** The last figures drawn, and by what. They stay until the same program has run again. */
+  plots = $state.raw<{ path: string; list: Plot[] } | null>(null);
+  showPlots() {
+    ide.openView("plots", { title: "Plots", beside: true, focus: false, load: () => import("./Plots.svelte") });
   }
   /** Puts the example database in, or takes everything out. */
   database(what: "bookshop" | "empty") {
@@ -228,6 +240,9 @@ class Runner {
     const fresh = was?.id !== s.id;
     this.state = s;
     this.last ??= s.path;
+    if (s.plots) this.plots = { path: s.path, list: s.plots };
+    else if (s.phase === "done" && s.path === this.plots?.path) this.plots = null;
+    if (s.plots && !was?.plots && !fresh) this.showPlots();
     if (s.phase === "running" && (fresh || was?.phase !== "running")) this.began = performance.now();
     if (fresh) {
       ide.unmark("run");

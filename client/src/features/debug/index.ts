@@ -100,6 +100,23 @@ command(
     run: () => dbg.toggle(ide.active!, ide.cursor.line),
   },
   {
+    id: "debug.when",
+    title: "Stop at this line only when …",
+    also: "conditional breakpoint condition hit count",
+    group: "Debug",
+    keys: "Shift+F9",
+    when: mine,
+    run: () => dbg.shape(ide.active!, ide.cursor.line),
+  },
+  {
+    id: "debug.print",
+    title: "Print something at this line instead of stopping",
+    also: "logpoint breakpoint",
+    group: "Debug",
+    when: mine,
+    run: () => dbg.shape(ide.active!, ide.cursor.line, true),
+  },
+  {
     id: "debug.to",
     title: "Run to this line",
     also: "run to cursor",

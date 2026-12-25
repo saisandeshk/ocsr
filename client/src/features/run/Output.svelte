@@ -1,11 +1,11 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { emit } from "../../core/events.svelte";
-  import { BookOpen, Bug, Hand, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
+  import { emit } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
@@ -168,6 +168,12 @@
             }}
           >
             Check memory
+          </Button>{/if}{#if s.plots && !ide.isOpen("plots")}<Button
+            size="s"
+            icon={ChartSpline}
+            onclick={() => runner.showPlots()}
+          >
+            Plots
           </Button>{/if}
         {#if done && s.ok === false && can("ask.open")}<Button
             look="quiet"
@@ -205,10 +211,15 @@
         <Button size="s" onclick={() => runner.database("bookshop")}>Load the Bookshop</Button>
       </div>{/if}
     {#if s.missing && done}<div class="offer">
-        <p><code>{s.missing}</code> is not installed here.</p>
-        <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
-          {runner.installing ? "Installing" : "Install it and run again"}
-        </Button>
+        {#if s.install}<p>
+            <code>{s.missing}</code> is not installed here, and the desk knows no package of that name. If it is spelled right,
+            install it from a terminal.
+          </p>
+          <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(s!.install!)}>Write the command</Button>
+        {:else}<p><code>{s.missing}</code> is not installed here.</p>
+          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
+            {runner.installing ? "Installing" : "Install it and run again"}
+          </Button>{/if}
       </div>{/if}
     {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}>
         <BookOpen size={14} strokeWidth={1.75} /><span class="cut">

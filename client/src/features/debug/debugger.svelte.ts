@@ -419,16 +419,21 @@ class Debugger {
   }
   private taught = false;
   edit = $state.raw<Point | null>(null);
+  /** Asks when to stop at a line, or what to print there. */
+  shape(path: string, line: number, prints = false) {
+    const p = this.at(path, line) ?? { id: crypto.randomUUID().slice(0, 8), kind: "line", path, line };
+    this.edit = { ...p, ...(prints ? { log: p.log ?? "" } : {}) };
+  }
   private menu(path: string, line: number) {
     const p = this.at(path, line);
-    const fresh = (): Point => p ?? { id: crypto.randomUUID().slice(0, 8), kind: "line", path, line };
     return [
       { label: p ? "Remove the breakpoint" : "Stop here (breakpoint)", keys: "F9", run: () => this.toggle(path, line) },
       {
         label: p?.if || p?.hits ? "Change its condition" : "Stop here only when…",
-        run: () => (this.edit = { ...fresh() }),
+        keys: "Shift+F9",
+        run: () => this.shape(path, line),
       },
-      { label: "Print something here instead", run: () => (this.edit = { ...fresh(), log: p?.log ?? "" }) },
+      { label: "Print something here instead", run: () => this.shape(path, line, true) },
       ...(this.stopped
         ? [
             { label: "Run to this line", keys: "Mod+F10", run: () => this.to(path, line) },

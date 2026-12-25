@@ -16,6 +16,7 @@ const tidy = (s: string) =>
     .replace(/<(function|generator object|built-in function|bound method) ([\w.<>]+)[^>]*>/g, "$1 $2");
 
 export class Python implements Engine {
+  always = "uncaught";
   can = {
     data: false,
     jump: true,
@@ -23,10 +24,7 @@ export class Python implements Engine {
     registers: false,
     signals: false,
     commands: false,
-    exceptions: [
-      { name: "uncaught", label: "When an exception is not caught" },
-      { name: "raised", label: "When any exception is raised" },
-    ],
+    exceptions: [{ name: "raised", label: "When any exception is raised, caught or not" }],
   };
   private p?: ChildProcess;
   private dap!: Dap;
@@ -108,7 +106,11 @@ export class Python implements Engine {
       redirectOutput: false,
       subProcess: false,
       variablePresentation: { special: "hide", function: "hide", class: "hide", protected: "inline" },
-      env: { PYDEVD_DISABLE_FILE_VALIDATION: "1", PYTHONDONTWRITEBYTECODE: "1" },
+      env: {
+        PYDEVD_DISABLE_FILE_VALIDATION: "1",
+        PYTHONDONTWRITEBYTECODE: "1",
+        PYTHONPATH: [join(import.meta.dirname, "python"), o.env.PYTHONPATH].filter(Boolean).join(":"),
+      },
     });
     await Promise.race([ready, launched]);
     await ready;
