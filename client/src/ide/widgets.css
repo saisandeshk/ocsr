@@ -1,4 +1,4 @@
-/* Monaco's small boxes in our clothes: the new name, the fixes, a short message, the bulb. Monaco measures them without
+/* Monaco's small boxes in our clothes: the new name, the fixes, what a name is, a short message, the bulb. Monaco measures them without
    their padding, so they do not follow the app's box-sizing. */
 .monaco-editor .rename-box,
 .monaco-editor .rename-box *,
@@ -57,4 +57,27 @@
 .monaco-editor .lightBulbWidget::before,
 .monaco-editor .glyph-margin-widgets .cgmr[class*="codicon-gutter-lightbulb"]::before {
   color: var(--ink-4);
+}
+/* What a name is comes as a page of Markdown, whose headings are no titles in so small a box. */
+.monaco-editor .monaco-resizable-hover {
+  border-radius: var(--r-3);
+}
+.monaco-hover .hover-contents:not(.html-hover-contents) {
+  padding: 6px 10px;
+}
+.monaco-hover .hover-contents :is(p, ul, ol, pre, .code) {
+  margin: 6px 0;
+}
+.monaco-hover .hover-contents :is(h1, h2, h3, h4, h5, h6) {
+  margin: 12px 0 4px;
+  font: var(--t-strong);
+}
+.monaco-hover .hover-contents hr {
+  margin: 8px -10px;
+}
+.monaco-hover .hover-contents :first-child {
+  margin-top: 0;
+}
+.monaco-hover .hover-contents :last-child {
+  margin-bottom: 0;
 }

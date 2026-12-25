@@ -6,7 +6,8 @@ import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
-import { clang, rust, shell, unended } from "./wording.ts";
+import { cHover, complaint } from "./clang.ts";
+import { brief, python, rust, shell, spelled } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -154,49 +155,6 @@ function cStyle() {
     );
 }
 
-/** Comments written for Doxygen, as people would write them. */
-const plainDoc = (s: string) =>
-  s
-    .replace(/^\s*@(ingroup|headerfile|since|brief\s*$).*\n?/gm, "")
-    .replace(/@(brief|details|note|remarks?)\s+/g, "")
-    .replace(/^\s*@t?param(?:\[\w+\])?\s+(\S+)\s*/gm, "\n- `$1` ")
-    .replace(/^\s*@returns?\s+/gm, "\nReturns ")
-    .replace(/[@\\][cp]\s+(\S+)/g, "`$1`")
-    .replace(/\\?<a [^>]*>([\s\S]*?)\\?<\/a>/g, "$1")
-    .replace(/%(?=\w)/g, "")
-    .replace(/^ {1,3}/gm, "")
-    .trim();
-/** clangd's hover, arranged like the synopsis of a manual page: what to include, the declaration, then the words. */
-export function cHover(r: any) {
-  const v: string = r?.contents?.value || "";
-  const code = /\n?```cpp\n([\s\S]*?)\n```\s*$/.exec(v);
-  if (!code) return r;
-  const from = /^provided by `(.+)`$/m.exec(v)?.[1];
-  const text = v
-    .slice(0, code.index)
-    .replace(/^### .*\n/, "")
-    .replace(/^provided by .*\n/m, "")
-    .replace(/^→ .*\n/m, "")
-    .replace(/^Parameters:\n\n(?:- .*\n)+/m, "")
-    .replace(/^---$/gm, "")
-    .replace(/^Type: .*$/m, "");
-  const facts = [...text.matchAll(/^(?:Value = .+|Size: .+|Offset: .+)$/gm)].map((m) => m[0].trim());
-  const words = plainDoc(text.replace(/^(?:Value = |Size: |Offset: ).*$/gm, ""));
-  return {
-    ...r,
-    contents: {
-      kind: "markdown",
-      value: [
-        "```cpp\n" + (from && !/^#define/.test(code[1]) ? `#include ${from}\n` : "") + code[1] + "\n```",
-        facts.join(" · "),
-        words,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    },
-  };
-}
-
 /* ── Rust ────────────────────────────────────────────────────────────────── */
 
 /** The files that are programs or libraries of their own: every .rs that no other file includes with `mod`. */
@@ -265,27 +223,7 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
-    // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
-    // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
-    diagnose(d, all, text) {
-      const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
-      const notes = d.relatedInformation as any[] | undefined;
-      if (/^In included file: /.test(d.message) && inside(notes?.[0]))
-        if (all.some((o) => /^In template: /.test(o.message))) return;
-      return {
-        ...d,
-        said: d.message,
-        at: unended(d, text),
-        message: clang(d.message),
-        relatedInformation: notes?.filter(
-          (n) =>
-            !/^(In instantiation|Candidate template ignored)/.test(n.message) ||
-            !(inside(n) || n.location.range.start.line === d.range.start.line),
-        ),
-        // An include you have not used yet is not worth a warning; it only fades.
-        ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}),
-      };
-    },
+    diagnose: complaint,
     mend: { "textDocument/hover": cHover },
   },
 
@@ -293,6 +231,7 @@ export const specs: Record<string, Spec> = {
     tool: "basedpyright",
     seen,
     fitting: (list, text, path) => certain(fitting(list, text, path), text),
+    diagnose: (d) => ({ ...d, said: d.message, message: python(d.message) }),
     mend: {
       "textDocument/inlayHint": (r: any[]) => r.filter(telling),
       // To be quiet about a complaint is offered last, and only for those that one sees.
@@ -394,8 +333,9 @@ export const specs: Record<string, Spec> = {
       const bin = join(p.memo.sysroot, "bin");
       return { cmd, args: [], env: { PATH: path(bin) }, init: this.settings!(p)["rust-analyzer"] };
     },
-    // The path and the declaration come as two blocks. One is enough.
     mend: {
+      "textDocument/codeAction": (r: any[]) => r.map((a) => ({ ...a, title: brief(a.title) })),
+      // The path and the declaration come as two blocks. One is enough.
       "textDocument/hover": (r) => {
         const v = r.contents?.value;
         return v
@@ -561,15 +501,18 @@ export const specs: Record<string, Spec> = {
       p.files().some((f) => /([jt]sconfig\.json|\.html)$/.test(f))
         ? ""
         : "\nexport {};\n",
-    mend: Object.fromEntries(
-      ["textDocument/formatting", "textDocument/rangeFormatting", "textDocument/onTypeFormatting"].map((m) => [
-        m,
-        (edits: any[], text: string) => {
-          const last = text.split("\n").length - 1;
-          return edits.filter((e) => e.range.end.line <= last);
-        },
-      ]),
-    ),
+    mend: {
+      "textDocument/codeAction": spelled,
+      ...Object.fromEntries(
+        ["formatting", "rangeFormatting", "onTypeFormatting"].map((m) => [
+          "textDocument/" + m,
+          (edits: any[], text: string) => {
+            const last = text.split("\n").length - 1;
+            return edits.filter((e) => e.range.end.line <= last);
+          },
+        ]),
+      ),
+    },
     async launch(p) {
       return {
         cmd: (await p.tools.ensure("typescript")).path,

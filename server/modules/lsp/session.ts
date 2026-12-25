@@ -473,11 +473,14 @@ export class Session {
   }
   private publish(path: string, only?: Window) {
     const d = this.docs.get(path);
-    const seen = new Set<string>();
-    const diagnostics = [...(d?.checked || []), ...(this.problems.get(path) || [])].filter((x) => {
+    // What is said twice of a line stands there once, as the more serious of the two: rust-analyzer sends a hint for the
+    // macro and then the error for what stands in its brackets.
+    const once = new Map<string, any>();
+    for (const x of [...(d?.checked || []), ...(this.problems.get(path) || [])]) {
       const k = `${x.range.start.line} ${x.message}`;
-      return seen.has(k) ? false : seen.add(k);
-    });
+      if (!((once.get(k)?.severity ?? 5) <= (x.severity ?? 1))) once.set(k, x);
+    }
+    const diagnostics = [...once.values()];
     for (const w of only ? [only] : this.windows)
       if (!d || w.texts.get(path) === d.text)
         this.send(w, { method: "textDocument/publishDiagnostics", params: { uri: link(path), diagnostics } });

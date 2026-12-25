@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { telling } from "../server/modules/lsp/certain.ts";
-import { rust, shell } from "../server/modules/lsp/wording.ts";
+import { cHover, complaint } from "../server/modules/lsp/clang.ts";
+import { python, rust, shell } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -85,6 +86,14 @@ async function server(name: string, path: string, languageId: string, text: stri
               m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length,
           )?.params.diagnostics,
       ),
+    /** One that is like this, of the last ones said. */
+    problem: (like: (x: any) => boolean) =>
+      until(() =>
+        said
+          .findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri)
+          ?.params.diagnostics.find(like),
+      ),
+    save: () => send({ method: "textDocument/didSave", params: { textDocument: { uri }, text } }),
     /** Nothing is wrong any more. */
     clean: () =>
       until(() => {
@@ -325,6 +334,63 @@ test("a mistake is said once, where it was made, in types as one writes them, an
   ];
   assert.deepEqual(said(shell(quote)), [["Couldn't parse this double quoted string.", 10]]);
 });
+test("C++: a name says its type where the declaration does not, and a call that fits nothing says why, once", () => {
+  const says = (kind: string, fact: string, code = "") => {
+    const value = `### variable \`${kind}\`\n\n---\n${fact}\n${code && "\n---\n```cpp\n" + code + "\n```"}`;
+    return cHover({ contents: { value } })
+      .contents.value.replace(/```(cpp)?\n?/g, "")
+      .trim();
+  };
+  const pair =
+    "std::pair<const std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::vector<int, std::allocator<int>>>";
+  assert.equal(
+    says(
+      "it",
+      "Type: `iterator (aka __gnu_cxx::__normal_iterator<int *, vector<int, std::allocator<int>>>)`",
+      "auto it = x.begin()",
+    ),
+    "auto it = x.begin()\n\nType `std::vector<int>::iterator`",
+  );
+  assert.equal(
+    says("found", `Type: \`iterator (aka _Rb_tree_iterator<${pair}>)\``, "auto found = m.find(k)"),
+    "auto found = m.find(k)\n\nAn iterator to `std::pair<const std::string, std::vector<int>>`",
+  );
+  assert.equal(
+    says("v", `Type: \`std::tuple_element<1UL, ${pair}>::type (aka std::vector<int>)\``),
+    "std::vector<int> v",
+  );
+  assert.equal(says("add", "→ `int`", "auto add = [](int a, int b) {}").split("\n").at(-1), "Returns `int`");
+  const plain = "const std::string s";
+  assert.equal(says("s", "Type: `const std::string (aka const basic_string<char>)`", plain), plain);
+
+  const range = { start: { line: 6, character: 4 }, end: { line: 6, character: 9 } };
+  const note = (message: string, file = "/usr/include/c++/13/bits/stl_vector.h") => ({
+    message,
+    location: { uri: "file://" + file, range: { ...range, start: { line: 90, character: 0 } } },
+  });
+  const why = "Candidate function not viable: no known conversion from 'const char[2]' to";
+  const list = (message: string, ...relatedInformation: any[]) =>
+    complaint({ message, range, relatedInformation }, [], "").relatedInformation.map((n: any) => n.message);
+  assert.deepEqual(
+    list(
+      "No matching member function for call to 'push_back'",
+      note(why + " 'const value_type' (aka 'const int') for 1st argument"),
+      note(why + " 'value_type' (aka 'int') for 1st argument"),
+      note("Candidate function not viable: requires 2 arguments, but 1 was provided", "/work/a.cpp"),
+    ),
+    [why + " 'const int' for 1st argument", "Candidate function not viable: requires 2 arguments, but 1 was provided"],
+  );
+  assert.deepEqual(list("Invalid operands to binary expression", note(why + " 'char' for 2nd argument")), []);
+});
+test("Python: below a complaint stands what its first line does not say", () => {
+  const no = 'Argument of type "str | None" cannot be assigned to parameter "x" of type "str" in function "f"';
+  assert.equal(
+    python(no + '\n  Type "str | None" is not assignable to type "str"\n    "None" is not assignable to "str"'),
+    no + '\n    "None" is not assignable to "str"',
+  );
+  const item = 'Cannot access attribute "item" for class "int"';
+  assert.equal(python(item + '\n  Attribute "item" is unknown'), item);
+});
 test("a package that a cell installs is there at once, and the checker knows it", async (t) => {
   const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
   here.dir = (await d.api("GET", "/workspaces/" + here.id)).data.dir;
@@ -392,6 +458,16 @@ test("a notebook: nothing in its cells is underlined that runs, and each is form
   assert.deepEqual(wrong.map((x: any) => x.message), ['"nowhere" is not defined']); // prettier-ignore
   p.close();
 });
+test("TypeScript: a word that is spelled wrong comes with the right one", async (t) => {
+  const code = 'const word: string = "a";\nconsole.log(word.toUppercase());\n';
+  const s = await server("typescript", "spelled.ts", "typescript", code);
+  if (!s) return t.skip("TypeScript is not here yet");
+  const wrong = await s.problem((x) => x.severity === 1);
+  assert.match(wrong?.message, /'toUppercase' does not exist/);
+  const [fix] = await s.ask("codeAction", 1, 17, { range: wrong.range, context: { diagnostics: [wrong] } });
+  assert.deepEqual([fix.title, fix.edit.changes[s.uri][0].newText], ["Change to toUpperCase", "toUpperCase"]);
+  s.close();
+});
 test("Rust: the method you mean is in the list", async (t) => {
   const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n");
   if (!s) return t.skip("rust-analyzer is not here yet");
@@ -401,6 +477,18 @@ test("Rust: the method you mean is in the list", async (t) => {
     if (!l.includes("sort")) await new Promise((r) => setTimeout(r, 500));
   }
   assert.ok(l.includes("sort"), l.slice(0, 10).join());
+  s.close();
+});
+test("Rust: a value that was moved away is an error also in the brackets of println!", async (t) => {
+  const code = 'fn main() {\n    let a = String::from("x");\n    let b = a;\n    println!("{a} {b}");\n}\n';
+  const s = await server("rust-analyzer", "moved.rs", "rust", code);
+  if (!s) return t.skip("rust-analyzer is not here yet");
+  s.save();
+  const moved = await s.problem((x) => x.severity === 1);
+  assert.match(moved?.message, /^borrow of moved value: `a`/);
+  assert.equal(moved.range.start.line, 3);
+  const notes = moved.relatedInformation.map((n: any) => n.location.range.start.line);
+  assert.deepEqual(notes, [2, 1, 2], "and none about the insides of println!");
   s.close();
 });
 test("a file of a library opens to read, and nothing else does", async () => {
