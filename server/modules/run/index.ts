@@ -10,11 +10,13 @@ import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
+import type { Libs } from "../../libs.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
 import { guard, launch, PATH, pipes, which, words } from "./guard.ts";
+import { lacks } from "./lacks.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Plots } from "./plots.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
@@ -96,6 +98,12 @@ export default function (app: App) {
       abort.abort();
     };
 
+    /** What the compiler or the linker did not find on this machine, and how it can be had. */
+    const wanting = (text: string) => {
+      const what = lacks(text);
+      const libs = app.use<Libs>("libs");
+      return what ? { library: what, ...(libs.able ? {} : { libraryBy: libs.command(what) }) } : {};
+    };
     const run = async (): Promise<Partial<RunState>> => {
       if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
       const b = await builder.build(workspace, request, abort.signal);
@@ -105,6 +113,7 @@ export default function (app: App) {
         const n = b.problems.filter((p) => p.severity === "error").length;
         return {
           ...built,
+          ...wanting(b.text),
           ok: false,
           code: null,
           message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build"),
@@ -201,21 +210,26 @@ export default function (app: App) {
       const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped });
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
-      const lacks =
+      const module =
         lang === "python" && end.code
           ? // Not `sklearn.cross_validation`: sklearn is there, and has no such part any more.
             /ModuleNotFoundError: No module named '(\w+)'/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
           : undefined;
       const pythons = app.use<Pythons>("pythons");
-      const missing = lacks && {
-        missing: lacks,
-        ...(pythons.offers(lacks) ? {} : { install: pythons.command([lacks], dirname(entry), dir) }),
+      const missing = module && {
+        missing: module,
+        ...(pythons.offers(module) ? {} : { install: pythons.command([module], dirname(entry), dir) }),
       };
       if (types)
         void types.then(
           (p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] }),
         );
-      return { ...end, ...missing, problems: [...b.problems, ...end.problems, ...more] };
+      return {
+        ...end,
+        ...missing,
+        ...(lang === "make" && end.code ? wanting(text) : {}),
+        problems: [...b.problems, ...end.problems, ...more],
+      };
     };
     on({ state: l.state });
     l.done = run()

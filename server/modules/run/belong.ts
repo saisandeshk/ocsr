@@ -107,6 +107,7 @@ function read(path: string): Unit | null {
     const v = /([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*(?:=[\s\S]*)?$/.exec(h.replace(/=[\s\S]*$/, ""));
     if (v && /\s/.test(h)) u.defines.add(v[1]);
   }
+  u.main ||= bringsMain(raw);
   known.set(path, u);
   if (known.size > 4000) known.clear();
   return u;
@@ -233,3 +234,7 @@ export function starter(path: string, root: string, last = ""): string | null {
   return null;
 }
 export const hasMain = (path: string) => !!read(path)?.main;
+/** Tests that leave main to their library: GoogleTest and Catch2 have one ready. */
+export const bringsMain = (text: string) =>
+  /^\s*#\s*include\s*[<"](gtest|gmock|catch2)\//m.test(text) &&
+  /^\s*(TEST|TEST_F|TEST_P|TYPED_TEST|TEST_CASE|SCENARIO)\s*\(/m.test(text);

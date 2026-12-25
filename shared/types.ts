@@ -351,6 +351,10 @@ export type RunState = {
   missing?: string;
   /** For one the desk does not know, and so does not install by itself: the command that does. */
   install?: string;
+  /** What a C or C++ program wants and this machine lacks: a header, "-lname", or "-m32" for C for 32-bit machines. `libraryBy`:
+   *  what an administrator would type, where the desk cannot get it alone. */
+  library?: string;
+  libraryBy?: string;
   /** What it drew with matplotlib so far. */
   plots?: Plot[];
 };

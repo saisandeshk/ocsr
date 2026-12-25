@@ -4,6 +4,7 @@ type Module = (app: App) => unknown | Promise<unknown>;
 import prefs from "./modules/prefs.ts";
 import workspaces from "./modules/workspaces.ts";
 import tools from "./tools.ts";
+import libs from "./libs.ts";
 import history from "./modules/history.ts";
 import files from "./modules/files.ts";
 import git from "./modules/git.ts";
@@ -34,6 +35,7 @@ export const modules: Record<string, Module> = {
   prefs,
   workspaces,
   tools,
+  libs,
   history,
   files,
   git,

@@ -31,6 +31,8 @@ export default function (app: App) {
 
 `http.ts` already checks the host, the key and the origin for every route and socket. Paths from the client go through `inside(folder, path)`. `app.use<Workspaces>("workspaces").dir(id)` gives a workspace's folder. Child processes are killed as a group (`detached: true`, then `process.kill(-pid)`), and nothing outlives the server.
 
+**Libraries without an administrator** (`server/libs.ts`). When a C or C++ program misses a header, a library or 32-bit C, `run/lacks.ts` reads that from what the compiler said, and the output offers it. Which package has it comes from a short list or from the distribution's index of all files. apt says what belongs to it, fetches and checks it, which it does for anybody; the packages are unpacked into `<cache>/tools/libs` and mended to work beside a system that has the other half. Compilers, linkers, programs, terminals and clangd find them through the environment that the server sets for itself.
+
 ## The client
 
 Features plug in through `core/registry.ts` from their `features/<name>/index.ts`, imported in `features/index.ts`:

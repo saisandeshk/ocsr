@@ -7,6 +7,7 @@ import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
+import { linked } from "../run/build.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { tool, which } from "./build.ts";
 import { Session, type Tools } from "./session.ts";
@@ -28,6 +29,7 @@ export default function (app: App) {
   let fetching: Promise<string> | undefined;
   const tools: Tools = {
     python: (...of) => app.use<Pythons>("pythons").start(...of),
+    linked: (systems: Iterable<string>) => linked(app, systems),
     zig: async () =>
       which("zig") ??
       (await other("tools")?.ensure?.("zig"))?.path ??

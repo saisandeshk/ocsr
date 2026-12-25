@@ -10,6 +10,7 @@ import { Fail } from "../../http.ts";
 import type { Pythons, Start } from "../../python.ts";
 import { build, NotBuilt, which, type Built } from "../debug/build.ts";
 import type { Trial } from "../practice/index.ts";
+import { linked } from "../run/build.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { flagsFor, packets, recordNative, TraceError } from "./native.ts";
 import { lines, recordPython, textOf } from "./python.ts";
@@ -24,6 +25,7 @@ export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
   const running = new Set<Recorder>();
   const tools = {
+    linked: (systems: Iterable<string>) => linked(app, systems),
     zig: async () =>
       which("zig") ??
       (await app.use("tools").ensure?.("zig"))?.path ??
