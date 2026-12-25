@@ -294,7 +294,7 @@ export const specs: Record<string, Spec> = {
           "--completion-style=bundled",
           "--header-insertion=iwyu",
           "--header-insertion-decorators=0",
-          "--limit-results=100",
+          "--limit-results=400", // after one letter printf is not among the first hundred
           "--rename-file-limit=1000",
           "--use-dirty-headers",
           "--pch-storage=memory",

@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readdirSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { libraries, libraryOf, libraryWith, proper } from "../server/headers.ts";
+import { headersOf, libraries, libraryOf, libraryWith, proper } from "../server/headers.ts";
 import { pkg } from "../server/libs.ts";
 import { declared, natural, plainDoc } from "../server/modules/lsp/clang.ts";
-import { included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
+import { declarations, included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
 import { bare } from "../server/modules/lsp/shell.ts";
 import { byHand, imports, lacking, missing } from "../server/packages.ts";
+import { which } from "../server/tools.ts";
 import type { RunState } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { here, packaged, put } from "./lib/packages.ts";
@@ -70,6 +71,29 @@ test("C: types of the library by the names under which one writes them", () => {
   assert.equal(natural("void qsort(void *base, __compar_fn_t __compar)"), "void qsort(void *base, int (*compar)(const void *, const void *))"); // prettier-ignore
   assert.equal(natural("double _Complex z"), "double complex z");
   assert.equal(natural("__FILE *stream"), "FILE *stream");
+});
+
+test("C: what a function takes, as the compiler writes its header out", async (t) => {
+  if (!which("gcc") && !which("clang")) return t.skip("no compiler is here");
+  const dir = scratch("ocsr-headers");
+  const [own, lib] = [join(dir, "c.c"), join(dir, "lib.c")];
+  put(own, "");
+  put(lib, "#include <some/lib.h>\n");
+  const said: Record<string, string> = {
+    [own]:
+      "extern void *memcpy (void *__restrict __dest, const void *__restrict __src,\n   size_t __n) __attribute__ ((__nothrow__ , __leaf__)) __attribute__ ((__nonnull__ (1, 2)));\nextern int printf (const char *__restrict __format, ...);\nextern __pid_t fork (void) __attribute__ ((__nothrow__));\nstatic __inline int twice (int __x) { return memset (__x, 2); }\n",
+    [lib]:
+      "__attribute__((__warn_unused_result__)) int lib_open(const char *name, void (*done)(int, void *), int flags);\nint printf(int);\n",
+  };
+  const run = async (_: string, args: string[]) => said[args.at(-1)!];
+  const all = await declarations({ memo: { readers: [own, lib] }, tools: { run } } as any);
+  assert.deepEqual([...all.keys()], ["memcpy", "printf", "fork", "twice", "lib_open"], "what is only called is none");
+  assert.deepEqual(all.get("memcpy")!.takes, ["void *__restrict dest", "const void *__restrict src", "size_t n"]);
+  assert.deepEqual(all.get("printf"), { gives: "int", takes: ["const char *__restrict format, ..."], from: undefined });
+  assert.deepEqual(all.get("fork"), { gives: "pid_t", takes: [], from: undefined });
+  assert.deepEqual(all.get("lib_open"), { gives: "int", takes: ["const char *name", "void (*done)(int, void *)", "int flags"], from: "some/lib.h" }); // prettier-ignore
+  const readline = libraryOf("readline/readline.h")!;
+  assert.deepEqual(headersOf(readline), ["readline/readline.h", "readline/history.h"]);
 });
 
 test("C and C++: a library says how it is used", () => {
@@ -355,6 +379,10 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(first, "with the name of what it takes");
     assert.equal(first.label.trim(), "strlen", "before strlcat, which hardly anybody uses");
     assert.match(first.textEdit.newText, /^strlen\(\$\{1:s\}\)/);
+    // One letter leaves hundreds, and the server sends only some.
+    const names = await s.offered("#include <stdio.h>\n\nint main(void)\n{\n    p¦\n}\n", "printf");
+    const place = (n: string) => names.findIndex((i) => i.label.trim() === n);
+    assert.ok(place("printf") < place("pclose"), "which hardly anybody uses");
     s.ws.close();
   });
 
@@ -370,6 +398,19 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(await until(async () => said.test(await hover())), await hover());
     const names = await s.offered(code.replace("v.push_back(1);", "v.¦"), "push_back");
     assert.ok(!names.some((i) => i.label.trim().startsWith("_")), "nothing of the library's insides");
+    // The functions of C are in std:: by `using`, and the server does not say what they are.
+    const copy = "#include <cstring>\n\nint main()\n{\n    std::memcp¦\n}\n";
+    const c = await until(async () => {
+      const [i] = await s.offered(copy, "memcpy");
+      return i.textEdit?.newText === "memcpy(${1:dest}, ${2:src}, ${3:n})" && i;
+    });
+    assert.ok(c, "a call with its names");
+    assert.equal(c.detail, "void *");
+    const roots = await s.offered("#include <cmath>\n\nint main()\n{\n    sqr¦\n}\n", "sqrt");
+    const [plain, wide] = ["sqrt", "sqrtf128"].map((n) => roots.findIndex((i) => i.label.trim() === n));
+    assert.ok(wide < 0 || plain < wide, "before those for numbers that hardly anybody uses");
+    const [root] = await s.offered("#include <cmath>\n\nint main()\n{\n    std::sqr¦\n}\n", "sqrt");
+    assert.doesNotMatch(root.documentation?.value ?? "", /complex/, "it is described for every number");
     s.ws.close();
   });
 
