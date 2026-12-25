@@ -2,12 +2,13 @@
   // The names of the terminals, at the right of the panel's bar.
   import { Plus, Search, X } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import { terminals } from "./terminals.svelte";
   const many = $derived(terminals.list.length > 1);
 </script>
 
-<div class="names" role="tablist" aria-label="Terminals">
+<div class="names" role="tablist" aria-label="Terminals" {@attach arrows}>
   {#each terminals.list as t (t.id)}{const here = $derived(t.id === terminals.shown?.id)}
     {#if terminals.renaming === t.id}<!-- svelte-ignore a11y_autofocus --><input
         autofocus
@@ -28,6 +29,7 @@
     {:else}<span class={["name", { here: here && many }]}>
         <button
           role="tab"
+          tabindex={here ? 0 : -1}
           aria-selected={here}
           class="cut"
           onclick={() => terminals.pick(t.id)}
@@ -110,7 +112,7 @@
     width: 110px;
     height: 24px;
     padding: 0 8px;
-    border: 1px solid var(--path-mid);
+    border: 1px solid var(--path-line);
     border-radius: var(--r-2);
     background: var(--bg);
     outline: none;

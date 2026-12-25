@@ -1,0 +1,18 @@
+/* The two versions a merge leaves in a file. */
+.monaco-editor .conflict.first {
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+}
+.monaco-editor .conflict.second {
+  background: color-mix(in srgb, var(--info) 11%, transparent);
+}
+/* The choice above them. */
+.monaco-editor .codelens-decoration {
+  color: var(--ink-4) !important;
+  font-family: var(--sans) !important;
+}
+.monaco-editor .codelens-decoration > a {
+  color: var(--ink-2);
+}
+.monaco-editor .codelens-decoration > a:hover {
+  color: var(--path-strong) !important;
+}

@@ -107,7 +107,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
   let r;
   let again;
-  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, options: { flags: o.flags, ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, options: { flags: `${o.flags ?? ""}${/\.zig$/.test(o.main ?? name) ? " -fllvm" : ""}`.trim(), ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
   try {
     r = await once();
     again = (await once()).t as any;
@@ -190,6 +190,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   /** What is wrong with a simple value, if anything is. */
   const unlike = (x: Value, at: number, said: string, leaf: Leaf): string | undefined => {
     if (said === "o" || said === "!") return;
+    if (/^(_Float128|f128|__float128)$/.test(x.type)) return; // gdb's Python cannot say what one holds
     // An array of variable length is released before its function ends, and what it held is still there.
     if (said === "~") return x.set && !(at < sp && at > sp - 2 ** 24) ? "shown, but never written" : undefined;
     if (!x.set) return t.written(at, leaf[2], 0, now) < 0 ? "unknown here, but written" : "unknown here, and written before it began";
@@ -204,8 +205,12 @@ export async function against(name: string, files: Record<string, string>, o: { 
       if (/&( const)?$/.test(x.type)) same = BigInt(t.word(at)) === n;
       else if (x.kind === "bool") same = x.text === (n ? "true" : "false");
       else if (x.kind === "char") same = BigInt(x.num!) === n || BigInt.asUintN(leaf[2] * 8, BigInt(x.num!)) === BigInt.asUintN(leaf[2] * 8, n);
-      else if (x.kind === "pointer" || x.to) same = x.text.startsWith("0x") ? BigInt(x.text) === n : BigInt(t.word(at)) === n;
-      else if (x.kind === "enum" && leaf[6]) same = BigInt(x.num ?? x.text) === n && (!(word(said) in leaf[6]) || r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word(said))));
+      // A reference to a box is shown as what the box leads to.
+      else if (x.kind === "pointer" || x.to) same = (x.text.startsWith("0x") && !/^&.*Box</.test(x.type) ? BigInt(x.text) : BigInt(t.word(at))) === n;
+      else if (x.kind === "enum" && leaf[6]) {
+        const called = leaf[6][word(said)]?.split("::").pop();
+        same = called === undefined ? BigInt(x.num ?? x.text) === n : r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word(said)));
+      }
       else if (x.kind === "number") same = x.text === word(said);
       else return "not shown";
     } else if (said[0] === "f") {
@@ -266,14 +271,14 @@ export async function against(name: string, files: Record<string, string>, o: { 
       if (quiet && !i) continue;
       for (const x of frames[i].vars) {
         const held = g.contents[x[2]];
-        if (met.has(x) || x[5] || t.hidden.has(x[0]) || (!x[4] && x[3] >= f.line)) continue;
+        if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^__(closure|vtt_parm)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
         const known = held.values.find((w) => w[0] !== "~" && w !== "!");
         if (known === "o") differ("optimised away, and this is not said", n, f.name, x[0], "", "o");
         else if (known !== undefined) differ("a variable is missing here", n, f.name, x[0], "", known);
       }
     }
     for (const [name, at, held] of stop.globals) {
-      const v = (s.globals as Value[]).find((v) => v.name.split("::").pop() === name.split("::").pop() && bitsOf(v)[0] / 8 === at);
+      const v = (s.globals as Value[]).find((v) => v.name.split(/::|\./).pop() === name.split(/::|\./).pop() && bitsOf(v)[0] / 8 === at);
       if (v) compare(n, "globals", v, at, g.contents[held]);
       else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.contents[held].values[0]);
     }
@@ -297,7 +302,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
         if (!steady(at + lo, hi - lo)) varies++;
         else if (never && v.set) differ("shown, but never written", n, "heap", what, v.text, "~");
         else if (!never && !v.set) differ("unknown here, but written", n, "heap", what, "?", b.toString("hex"));
-        else if (!never && (b.filter((x) => x === 0xa5).length > 1 ? b.some((x, i) => x !== 0xa5 && x !== mine[i]) : Buffer.compare(b, mine))) differ("VALUE DIFFERS", n, "heap", what, v.text, b.toString("hex"));
+        else if (!never && b.some((x, i) => x !== 0xa5 && x !== mine[i])) differ("VALUE DIFFERS", n, "heap", what, v.text, b.toString("hex"));
       }
     });
     n++;

@@ -1,0 +1,8 @@
+[
+  { "name": "An array in an arena", "args": "arena abcdef", "stdout": "length=6 capacity=8 data=abcdef\n", "code": 0 },
+  { "name": "An array in a free list", "args": "freelist abcdef", "stdout": "length=6 capacity=8 data=abcdef\n", "code": 0 },
+  { "name": "The second request fails in a free list", "args": "freelist abcdef --fail-second", "stdout": "growth failed length=4 capacity=4 data=abcd\n" },
+  { "name": "The second request fails in an arena", "args": "arena abcdef --fail-second", "stdout": "growth failed length=4 capacity=4 data=abcd\n" },
+  { "name": "Four bytes need no second request", "args": "arena abcd --fail-second", "stdout": "length=4 capacity=4 data=abcd\n", "code": 0 },
+  { "name": "It grows more than once", "args": "freelist abcdefghi", "stdout": "length=9 capacity=16 data=abcdefghi\n", "code": 0 }
+]

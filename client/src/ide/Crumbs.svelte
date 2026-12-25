@@ -58,7 +58,12 @@
       onclick={() => ide.reveal(s.line, s.column, undefined, undefined, group.editor)}
     >
       {s.name}
-    </button>{:else}{#if list.length}<i>›</i><button onclick={() => run("go.symbol")}>…</button>{/if}{/each}
+    </button>{:else}{#if list.length}<i>›</i><button
+        aria-label="Go to a function or a type"
+        onclick={() => run("go.symbol")}
+      >
+        …
+      </button>{/if}{/each}
 </nav>
 
 <style>
@@ -66,18 +71,18 @@
     display: flex;
     align-items: center;
     flex: none;
-    height: var(--h-status);
-    padding: 0 12px 0 10px;
+    height: var(--h-tool);
+    padding: 0 12px 0 9px;
     border-bottom: 1px solid var(--line);
     overflow: hidden;
-    font: 400 11.5px/1 var(--sans);
+    font: 400 12.5px/1 var(--sans);
     color: var(--ink-4);
     white-space: nowrap;
   }
   button {
     flex: none;
-    height: 20px;
-    padding: 0 4px;
+    height: 24px;
+    padding: 0 5px;
     border-radius: 4px;
     color: var(--ink-4);
   }
@@ -90,12 +95,11 @@
   }
   .sym {
     flex: 0 1 auto;
-    font: 400 11.5px/20px var(--mono);
+    font: 400 12px/24px var(--mono);
     color: var(--ink-3);
   }
   i {
     font-style: normal;
-    color: var(--ink-4);
-    opacity: 0.7;
+    color: var(--line-3);
   }
 </style>

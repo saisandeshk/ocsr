@@ -1,0 +1,16 @@
+[
+  {"name": "Three numbers", "stdin": "ifz(0,7,8)\n", "stdout": "0 PUSH 0\n1 JZ 4\n2 PUSH 8\n3 JMP 5\n4 PUSH 7\n5 RET\n", "code": 0},
+  {"name": "The example of the exercise", "stdin": "ifz(0,7,9/0)\n", "stdout": "0 PUSH 0\n1 JZ 6\n2 PUSH 9\n3 PUSH 0\n4 DIV\n5 JMP 7\n6 PUSH 7\n7 RET\n", "code": 0},
+  {"name": "Something follows", "stdin": "ifz(1,2,3)+4\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 3\n3 JMP 5\n4 PUSH 2\n5 PUSH 4\n6 ADD\n7 RET\n", "code": 0},
+  {"name": "Something comes before", "stdin": "10-ifz(1,2,3)\n", "stdout": "0 PUSH 10\n1 PUSH 1\n2 JZ 5\n3 PUSH 3\n4 JMP 6\n5 PUSH 2\n6 SUB\n7 RET\n", "code": 0},
+  {"name": "Arms of different lengths", "stdin": "ifz(1,2*3-4,5)\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 5\n3 JMP 9\n4 PUSH 2\n5 PUSH 3\n6 MUL\n7 PUSH 4\n8 SUB\n9 RET\n", "code": 0},
+  {"name": "One in the first arm", "stdin": "ifz(1,ifz(2,3,4),5)\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 5\n3 JMP 9\n4 PUSH 2\n5 JZ 8\n6 PUSH 4\n7 JMP 9\n8 PUSH 3\n9 RET\n", "code": 0},
+  {"name": "One in the second arm", "stdin": "ifz(1,2,ifz(3,4,5))\n", "stdout": "0 PUSH 1\n1 JZ 8\n2 PUSH 3\n3 JZ 6\n4 PUSH 5\n5 JMP 7\n6 PUSH 4\n7 JMP 9\n8 PUSH 2\n9 RET\n", "code": 0},
+  {"name": "One in the test", "stdin": "ifz(ifz(1,2,3),4,5)\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 3\n3 JMP 5\n4 PUSH 2\n5 JZ 8\n6 PUSH 5\n7 JMP 9\n8 PUSH 4\n9 RET\n", "code": 0},
+  {"name": "One in every place", "stdin": "ifz(ifz(1,2,3),ifz(4,5,6),ifz(7,8,9))\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 3\n3 JMP 5\n4 PUSH 2\n5 JZ 12\n6 PUSH 7\n7 JZ 10\n8 PUSH 9\n9 JMP 11\n10 PUSH 8\n11 JMP 17\n12 PUSH 4\n13 JZ 16\n14 PUSH 6\n15 JMP 17\n16 PUSH 5\n17 RET\n", "code": 0},
+  {"name": "Two, one after the other", "stdin": "ifz(1,2,3)*ifz(4,5,6)\n", "stdout": "0 PUSH 1\n1 JZ 4\n2 PUSH 3\n3 JMP 5\n4 PUSH 2\n5 PUSH 4\n6 JZ 9\n7 PUSH 6\n8 JMP 10\n9 PUSH 5\n10 MUL\n11 RET\n", "code": 0},
+  {"name": "Bindings inside the arms", "stdin": "let x=1 in ifz(x,let y=2 in y+x,let y=3 in x-y)\n", "stdout": "0 PUSH 1\n1 BIND\n2 GET 0\n3 JZ 11\n4 PUSH 3\n5 BIND\n6 GET 1\n7 GET 0\n8 SUB\n9 UNBIND\n10 JMP 17\n11 PUSH 2\n12 BIND\n13 GET 0\n14 GET 1\n15 ADD\n16 UNBIND\n17 UNBIND\n18 RET\n", "code": 0},
+  {"name": "A binding of a result", "stdin": "let x=ifz(0,1,2) in x\n", "stdout": "0 PUSH 0\n1 JZ 4\n2 PUSH 2\n3 JMP 5\n4 PUSH 1\n5 BIND\n6 GET 0\n7 UNBIND\n8 RET\n", "code": 0},
+  {"name": "Without ifz nothing changes", "stdin": "let x=5 in x-2\n", "stdout": "0 PUSH 5\n1 BIND\n2 GET 0\n3 PUSH 2\n4 SUB\n5 UNBIND\n6 RET\n", "code": 0},
+  {"name": "A name is checked in both arms", "stdin": "ifz(0,4,z)\n", "stdout": "resolve 8\n", "code": 0}
+]

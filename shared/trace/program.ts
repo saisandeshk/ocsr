@@ -43,7 +43,9 @@ export type View =
       map: boolean;
     }
   | { as: "swiss"; of: number; control: number; mask: number; count: number; map: boolean }
-  | { as: "optional"; of: number; has: number; at: number }
+  | { as: "optional"; of: number; has: number; at: number; none?: string }
+  /** Either the name of an error or what was wanted. */
+  | { as: "result"; of: number; at: number; error: number; errors: number }
   | { as: "pointer"; to: number; at: number; count?: number }
   | { as: "same"; of: number; at: number }
   | { as: "parts"; parts: Member[] }
@@ -53,10 +55,10 @@ export type Type = { name: string; size: number } &
   (
     | { k: "int" | "char" | "bool"; signed?: boolean; width?: number }
     /** Without a format it is the usual one for its size. "int" is a complex number made of whole ones. */
-    | { k: "float" | "complex"; format?: "int" | "brain" | "quad" | "decimal" }
+    | { k: "float" | "complex"; format?: "int" | "brain" | "quad" | "decimal"; signed?: boolean }
     | { k: "enum"; signed: boolean; names: [string, Whole][] }
-    /** A pointer to a member of class `of`: how far in it lies, or which method it is. */
-    | { k: "member"; of: number; method?: boolean }
+    /** `&Point::x` and `&Point::length`: which part of any Point, not where one is. */
+    | { k: "member"; of: number; function: boolean }
     | { k: "pointer"; to: number; reference?: boolean }
     | { k: "array"; of: number; counts: (number | Loc)[] }
     | {

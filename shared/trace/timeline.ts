@@ -67,7 +67,9 @@ export type Call = {
   depth: number;
   start: number;
   end: number;
-  /** The caller's step that made this call. */ from: number;
+  /** The caller's own step that made this call, not one of an earlier call it made on the same line. */
+  from: number;
+  /** Its own last step so far. */ now: number;
   open: boolean;
 };
 export type Event = {
@@ -129,7 +131,6 @@ export abstract class Timeline {
   protected outputs: { step: number; error: boolean; from: number; to: number }[] = [];
   protected top = -1;
   /** The last step of every call that was its own, not one of a call it made. */
-  private lastOwn: number[] = [];
 
   get length() {
     return this.lines.n;
@@ -166,7 +167,7 @@ export abstract class Timeline {
     this.lines.push(line);
     this.fileOf.push(file);
     this.callOf.push(call);
-    this.lastOwn[call] = n;
+    if (this.calls[call]) this.calls[call].now = n;
     for (let c = this.calls[call]; c; c = this.calls[c.parent]) {
       if (c.end === n) break;
       c.end = n;
@@ -195,6 +196,7 @@ export abstract class Timeline {
   protected enter(name: string) {
     const parent = this.top;
     const id = this.calls.length;
+    const from = parent < 0 ? this.length - 1 : this.calls[parent].now;
     this.calls.push({
       id,
       name,
@@ -202,8 +204,8 @@ export abstract class Timeline {
       depth: parent < 0 ? 0 : this.calls[parent].depth + 1,
       start: this.length,
       end: this.length,
-      // not simply the step before: a library may call back several times from one line
-      from: this.lastOwn[parent] ?? -1,
+      from,
+      now: this.length,
       open: true,
     });
     return (this.top = id);

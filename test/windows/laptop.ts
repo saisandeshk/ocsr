@@ -43,6 +43,11 @@ const titles = () =>
 const state = () => (existsSync(join(local, "state")) ? readFileSync(join(local, "state"), "utf8").trim() : "");
 const close = (pids: number[]) =>
   pids.forEach((p) => look(`Stop-Process -Id ${p} -Force -ErrorAction SilentlyContinue`));
+/** Asks the desk through the tunnel, as the window does. */
+const desk = async (path: string): Promise<any> => {
+  const { origin, key } = JSON.parse(readFileSync(join(local, "helper", "config.json"), "utf8"));
+  return (await fetch(origin + path, { headers: { Authorization: "Bearer " + key } })).json();
+};
 const place = (name: string) => look(`[Environment]::GetFolderPath('${name}')`);
 
 /** Someone at a PowerShell window, as it is on a new laptop: no script files allowed. */
@@ -115,6 +120,103 @@ test("Enter goes on with the last workspace: a website beside the code", { timeo
   assert.match(titles(), /Linked lists/);
 });
 
+test(
+  "working there: find a file, run it, record it, and Ctrl+W closes a tab and not the window",
+  { timeout: 150_000 },
+  async (t) => {
+    /** `codes`: the way a keyboard sends keys. Without, the way touch keyboards and other programs do: they never say where on the keyboard a key is. */
+    const press = async (keys: string | number[], then = 1200) => {
+      const send =
+        typeof keys === "string"
+          ? `[Windows.Forms.SendKeys]::SendWait('${keys}')`
+          : `$k = Add-Type -PassThru -Name Keys -Namespace Real -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte place, uint how, UIntPtr more); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint key, uint kind);'; $all = ${keys.join(", ")}; foreach ($x in $all) { $k::keybd_event($x, $k::MapVirtualKey($x, 0), 0, [UIntPtr]::Zero) }; [array]::Reverse($all); foreach ($x in $all) { $k::keybd_event($x, $k::MapVirtualKey($x, 0), 2, [UIntPtr]::Zero) }`;
+      look(
+        `Add-Type -AssemblyName System.Windows.Forms; $w = Get-Process | Where-Object { $_.MainWindowTitle -match 'Linked lists' } | Select-Object -First 1; $null = (New-Object -ComObject WScript.Shell).AppActivate($w.Id); Start-Sleep -Milliseconds 300; ${send}`,
+      );
+      await wait(then);
+    };
+    const [ctrl, enter, w] = [0x11, 0x0d, 0x57];
+    const here = async () => (await desk("/api/workspaces")).find((x: { name: string }) => x.name === "Linked lists");
+    try {
+      await press("^p");
+      await press("reverse.c");
+      await press("{ENTER}", 6000);
+      const { id, file } = await here();
+      assert.equal(file, "reverse.c", "the file is open");
+      await press([ctrl, enter], 8000);
+      const said = (await desk(`/api/run/${id}/said`)).text;
+      t.diagnostic(said);
+      assert.match(said, /25\s+16\s+9\s+4\s+1/, "it ran");
+    } finally {
+      picture("3-run");
+    }
+    await press("^+{ENTER}", 8000);
+    await press("{RIGHT}".repeat(14), 1500);
+    picture("4-recorded");
+    await press([ctrl, w], 3500);
+    picture("5-tab-closed");
+    t.diagnostic(titles());
+    assert.match(titles(), /Linked lists/, "the window is still there");
+    assert.notEqual((await here()).file, "reverse.c", "the tab is closed");
+  },
+);
+
+/** A web server someone writes to see how one works. Its page tells it how long each connection took to come about. */
+const server = `#include <arpa/inet.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+int main(void)
+{
+    struct sockaddr_in at = { .sin_family = AF_INET, .sin_port = htons(8089), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    int s = socket(AF_INET, SOCK_STREAM, 0), on = 1;
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+    if (bind(s, (struct sockaddr *)&at, sizeof at) || listen(s, 16)) return 1;
+    for (int c; (c = accept(s, 0, 0)) >= 0; close(c)) {
+        char said[4096] = "";
+        if (read(c, said, sizeof said - 1) <= 0) continue;
+        printf("%.*s\\n", (int)strcspn(said, "\\r\\n"), said);
+        fflush(stdout);
+        dprintf(c, "HTTP/1.1 200 OK\\r\\nContent-Type: text/html\\r\\nConnection: close\\r\\n\\r\\n"
+            "<title>Mine</title><h1>Mine</h1><img src=/a><img src=/b><img src=/c><script>addEventListener('load', () => {"
+            "const took = (e) => Math.round(e.connectEnd - e.connectStart);"
+            "fetch('/told?page=' + took(performance.getEntriesByType('navigation')[0]) + '&rest=' +"
+            "performance.getEntriesByType('resource').map(took)) })</script>");
+    }
+}
+`;
+test("a web server of one's own opens beside its code", { timeout: 120_000 }, async (t) => {
+  const press = async (keys: string, then: number) => {
+    look(
+      `Add-Type -AssemblyName System.Windows.Forms; $w = Get-Process | Where-Object { $_.MainWindowTitle -match 'Linked lists' } | Select-Object -First 1; $null = (New-Object -ComObject WScript.Shell).AppActivate($w.Id); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('${keys}')`,
+    );
+    await wait(then);
+  };
+  const { id } = (await desk("/api/workspaces")).find((x: { name: string }) => x.name === "Linked lists");
+  const { origin, key } = JSON.parse(readFileSync(join(local, "helper", "config.json"), "utf8"));
+  await fetch(`${origin}/api/workspaces/${id}/file/server.c`, {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + key },
+    body: JSON.stringify({ text: server }),
+  });
+  try {
+    await press("^p", 1200);
+    await press("server.c", 1200);
+    await press("{ENTER}", 5000);
+    await press("^{ENTER}", 7000);
+    picture("8-server-offered");
+    await press("^k", 1200);
+    await press("localhost:8089", 2500);
+    await press("{ENTER}", 8000);
+    const said = (await desk(`/api/run/${id}/said`)).text;
+    t.diagnostic(said);
+    assert.match(said, /GET \/told\?page=\d+/, "the page came, and told so");
+  } finally {
+    picture("9-server-beside");
+  }
+});
+
 test("the command says how things are, and the icon opens the same desk again", { timeout: 90_000 }, async (t) => {
   ps.type("ocsr status");
   const said = await ps.hears(/Folder[\s\S]*PS .*>/);
@@ -122,7 +224,7 @@ test("the command says how things are, and the icon opens the same desk again", 
   assert.match(said, /Tunnel\s+up/);
   look(`Invoke-Item '${join(place("Desktop"), "ocsr.lnk")}'`);
   await wait(8000);
-  picture("3-from-the-icon");
+  picture("6-from-the-icon");
   assert.equal(keepers().length, 1, "one keeper however many windows");
   assert.equal(tunnels().length, 1, "one tunnel however many windows");
 });
@@ -151,7 +253,7 @@ test("without a second computer: ocsr in WSL opens the same way", { timeout: 180
   await until("the desk", () => state().startsWith("up"));
   await until("the window", () => windows().length);
   await wait(10_000);
-  picture("4-wsl");
+  picture("10-wsl");
   assert.match(titles(), /ocsr/i);
   close(windows());
 });

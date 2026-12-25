@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, functools, inspect, io, json, os, re, resource, select, signal, sys, time, types
+import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, types
 
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:
@@ -161,9 +161,13 @@ def main():
                         for x in running.values():
                             if x["id"] == q["stop"]: kill(x)
                         continue
-                    r, w = os.pipe(); pid = os.fork()
+                    r, w = os.pipe(); here = os.getpid(); pid = os.fork()
                     if not pid:
                         os.close(r)
+                        # However this process ends, the test ends with it: PR_SET_PDEATHSIG.
+                        try: ctypes.CDLL(None).prctl(1, signal.SIGKILL)
+                        except (OSError, AttributeError): pass
+                        if os.getppid() != here: os._exit(1)
                         try: work(q, w)
                         except BaseException as e:  # noqa: BLE001
                             try: os.write(w, (json.dumps({"id": q["id"], "broken": f"{type(e).__name__}: {e}"}) + "\n").encode())

@@ -1,7 +1,7 @@
 // Running code: the Run button, the output, the problems, and the assembly beside the code.
 import { CircleAlert, SquareTerminal } from "@lucide/svelte";
 import { langOf } from "../../../../shared/syntax";
-import { command } from "../../core/commands.svelte";
+import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
@@ -36,9 +36,22 @@ registerSlot({
 });
 
 const here = () => !!desk.ws;
+/** A file that only holds tests does nothing when it runs, so running it means running them. */
+const tests = () => {
+  const p = ide.active;
+  const text = p && /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(p) && ide.model(p)?.getValue();
+  return !!text && /^\s*(async )?def test|^class Test/m.test(text) && !text.includes("__main__");
+};
 const sql = () => !!runner.path && langOf(runner.path) === "sql";
 command(
-  { id: "run.go", title: "Run this file", group: "Run", keys: "Mod+Enter", when: here, run: () => runner.run() },
+  {
+    id: "run.go",
+    title: "Run this file",
+    group: "Run",
+    keys: "Mod+Enter",
+    when: here,
+    run: () => (tests() ? run("check") : runner.run()),
+  },
   {
     id: "run.stop",
     title: "Stop the program",

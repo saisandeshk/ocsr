@@ -1,0 +1,6 @@
+[
+  { "name": "A total", "stdin": "12\n-5\n3\n", "stdout": "10\n", "stderr": "", "code": 0 },
+  { "name": "An amount that is none", "stdin": "12\noops\n", "stdout": "", "stderr": "error on line 2\n", "code": 1 },
+  { "name": "A total that is too large", "stdin": "2147483647\n\n1\n", "stdout": "", "stderr": "overflow on line 3\n", "code": 1 },
+  { "name": "An empty ledger", "stdin": "", "stdout": "0\n", "stderr": "", "code": 0 }
+]

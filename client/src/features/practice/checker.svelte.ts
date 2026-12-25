@@ -79,7 +79,12 @@ class Checker {
             afterClass: "crash-says",
           },
         ]);
-      if (r.ref && r.total && r.passed === r.total && was?.passed !== was?.total)
+      if (r.again)
+        toast(`Built again. ${r.title ?? "It"} comes back in ${r.again.in}`, {
+          kind: "ok",
+          action: { label: "Then and now", run: async () => (await import("../review/again")).compareAgain(path) },
+        });
+      else if (r.ref && r.total && r.passed === r.total && was?.passed !== was?.total)
         toast(`${r.title ?? "It"} is done`, { kind: "ok" });
     } catch (e: any) {
       if (e?.name !== "AbortError" && this.stop === stop) this.failed = e.message;
@@ -133,7 +138,7 @@ class Checker {
   async install(modules: string[]) {
     this.busy = true;
     try {
-      await api.post("/python/add", { modules });
+      await api.post("/python/add", { modules, workspace: desk.ws!.id, path: this.path });
       this.busy = false;
       await this.check();
     } catch (e) {

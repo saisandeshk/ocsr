@@ -10,6 +10,7 @@
     minB = min,
     column = false,
     px = false,
+    less = 0,
     show = "both",
     label = "Resize",
     onchange,
@@ -22,6 +23,7 @@
     minB?: number;
     column?: boolean;
     /** `at` is the size of the first pane in pixels: it stays when the window changes. */ px?: boolean;
+    /** Pixels at the end that do not count, so that two of unequal length side by side divide at one line. */ less?: number;
     show?: "both" | "a" | "b";
     label?: string;
     onchange?: (at: number) => void;
@@ -33,17 +35,25 @@
       ? Math.max(min, Math.min(size - minB, to))
       : size < min + minB
         ? 0.5
-        : Math.max(min, Math.min(size - minB, to)) / size;
-  function drag(e: PointerEvent) {
+        : Math.max(min, Math.min(size - minB, to)) / (size - less);
+  // An edge that comes near one beside it stops there: lines that nearly meet look like a mistake.
+  const near = (y: number, edge: Element) => {
+    for (const x of document.querySelectorAll(".split.column > .edge")) {
+      const r = x.getBoundingClientRect();
+      if (x !== edge && r.width && Math.abs(r.top + 4 - y) < 6) return r.top + 4;
+    }
+    return y;
+  };
+  function drag(e: PointerEvent & { currentTarget: Element }) {
     const r = el.getBoundingClientRect();
-    at = column ? clamp(e.clientY - r.top, r.height) : clamp(e.clientX - r.left, r.width);
+    at = column ? clamp(near(e.clientY, e.currentTarget) - r.top, r.height) : clamp(e.clientX - r.left, r.width);
   }
   function key(e: KeyboardEvent) {
     const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
     if (!d && e.key !== "Enter") return;
     e.preventDefault();
     const s = column ? el.clientHeight : el.clientWidth;
-    at = d ? clamp((px ? at : at * s) + d * (e.shiftKey ? 60 : 16), s) : start;
+    at = d ? clamp((px ? at : at * (s - less)) + d * (e.shiftKey ? 60 : 16), s) : start;
     onchange?.(at);
   }
 </script>
@@ -52,7 +62,7 @@
   bind:this={el}
   class={["split", { column, dragging }]}
   data-show={show}
-  style:--at={px ? at + "px" : at * 100 + "%"}
+  style:--at={px ? at + "px" : `calc((100% - ${less}px) * ${at})`}
 >
   <div class="pane one" inert={show === "b"}>{@render a()}</div>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

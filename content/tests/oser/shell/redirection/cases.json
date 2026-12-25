@@ -1,0 +1,8 @@
+[
+  { "name": "Lines are sorted from file to file", "args": "in.txt out.txt sort", "files": { "in.txt": "plum\nfig\npear\n" }, "stdout": "", "code": 0, "expect": { "in.txt": "plum\nfig\npear\n", "out.txt": "fig\npear\nplum\n" } },
+  { "name": "The arguments after the files belong to the program", "args": "in.txt out.txt tr a-z A-Z", "files": { "in.txt": "quiet\n" }, "stdout": "", "code": 0, "expect": { "out.txt": "QUIET\n" } },
+  { "name": "What the program says on standard error is still seen", "args": "/dev/null out.txt sh -c 'echo trouble >&2; echo fine'", "stdout": "", "stderr": "trouble\n", "code": 0, "expect": { "out.txt": "fine\n" } },
+  { "name": "The status is the one of the program", "args": "in.txt out.txt grep plum", "files": { "in.txt": "pear\n" }, "stdout": "", "code": 1, "expect": { "out.txt": "" } },
+  { "name": "The program finds no descriptors but its three", "args": "/dev/null out.txt sh -c 'for n in 3 4 5 6 7 8 9; do if { true >&$n; } 2>/dev/null; then echo $n; fi; done; echo looked'", "stdout": "", "code": 0, "expect": { "out.txt": "looked\n" } },
+  { "name": "A folder that does not exist", "args": "in.txt missing/out.txt cat", "files": { "in.txt": "hello\n" }, "stdout": "", "code": 1 }
+]

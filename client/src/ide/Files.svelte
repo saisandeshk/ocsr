@@ -324,6 +324,8 @@
       fail(x);
     }
   }
+  // Rows come and go while scrolling, so the list has the focus, not a row. Taking it at the press of the button would stop a drag.
+  const hold = () => list?.focus({ preventScroll: true });
   const target = (r: Row) => ("e" in r && !r.e.more ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
   let typed = "";
   let when = 0;
@@ -496,8 +498,10 @@
               style:padding-left={8 + r.depth * 14 + "px"}
               draggable="true"
               title={e.dir ? undefined : `${e.path} · ${size(e.size)}`}
-              onfocus={() => list?.focus({ preventScroll: true })}
-              onclick={(m) => press(m, e)}
+              onclick={(m) => {
+                hold();
+                press(m, e);
+              }}
               ondblclick={() => {
                 if (!e.dir) {
                   void ide.open(e.path);
@@ -505,11 +509,13 @@
                 }
               }}
               oncontextmenu={() => {
+                hold();
                 if (!chosen.has(e.path)) {
                   at = from = e.path;
                   chosen = new Set();
                 }
               }}
+              ondragend={hold}
               ondragstart={(d) => {
                 const l = chosen.has(e.path) ? outer(picked()).map((x) => x.path) : [e.path];
                 d.dataTransfer!.setData("ocsr/paths", JSON.stringify(l));
@@ -537,7 +543,7 @@
             </div>{/if}
         {/each}
       </div>
-    {:else}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
+    {:else if ide.ready}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
   </div>
 </div>
 <Menu bind:this={menu} {items} width={216} />
@@ -550,7 +556,7 @@
       .join(", ")}{doomed.flatMap(heavy).length > 3 ? " and more" : ""}
     {doomed.flatMap(heavy).length === 1 ? "is" : "are"} too large to keep a copy of. This cannot be undone.
   </p>
-  {#snippet footer()}<Button onclick={() => (asking = false)}>Keep</Button><Button
+  {#snippet footer()}<Button autofocus onclick={() => (asking = false)}>Keep</Button><Button
       look="solid"
       onclick={() => {
         asking = false;
@@ -631,7 +637,8 @@
     background: var(--path-soft);
   }
   .row.dim {
-    opacity: 0.5;
+    color: var(--ink-4);
+    font-style: italic;
   }
   .more {
     color: var(--ink-4);
@@ -660,7 +667,7 @@
     letter-spacing: -0.03em;
   }
   .active .mark {
-    color: var(--path);
+    color: var(--path-strong);
   }
   .cut {
     flex: 0 1 auto;

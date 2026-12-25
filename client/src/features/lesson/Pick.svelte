@@ -253,7 +253,4 @@
     outline: none;
     scrollbar-width: none;
   }
-  textarea::placeholder {
-    color: var(--ink-4);
-  }
 </style>

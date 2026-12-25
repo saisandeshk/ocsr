@@ -18,12 +18,19 @@ registerSlot({
   load: () => import("./Home.svelte"),
   when: () => review.waiting > 0,
 });
+registerSlot({
+  place: "home",
+  id: "again",
+  order: 12,
+  load: () => import("./Again.svelte"),
+  when: () => !!review.build,
+});
 registerSlot({ place: "settings", id: "review", order: 40, title: "Reviews", load: () => import("./Settings.svelte") });
 registerSlot({ place: "bar", id: "make-card", order: 0, load: () => import("./Make.svelte") });
 command(
   {
     id: "review.start",
-    title: "Review what is about to fade",
+    title: "Review what you have learned",
     group: "Review",
     keys: "Alt+R",
     icon: GalleryVerticalEnd,

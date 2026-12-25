@@ -6,3 +6,4 @@ native/build/
 .env
 helper/config.json
 helper/status.json
+__pycache__

@@ -87,12 +87,31 @@ samp {
 ::selection {
   background: color-mix(in srgb, var(--path) 34%, transparent);
 }
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--line-2) transparent;
+/* A bar that can be taken hold of and otherwise keeps out of the way: no arrows, no track. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
-*:hover {
-  scrollbar-color: var(--line-3) transparent;
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: var(--line-2) content-box;
+}
+:hover::-webkit-scrollbar-thumb {
+  background-color: var(--line-3);
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+  background-color: var(--ink-4);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-3) transparent;
+  }
 }
 .sr {
   position: absolute;
@@ -128,6 +147,189 @@ samp {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Above a title: where it belongs. An <i> between two parts is a dot. */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-3);
+  font: var(--t-ui);
+}
+.eyebrow > i {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ink-4);
+}
+
+/* A strip that scrolls sideways fades on the side where there is more. */
+@property --more-before {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --more-after {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.fades {
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-padding: 0 28px;
+  mask: linear-gradient(90deg, transparent, #000 var(--more-before), #000 calc(100% - var(--more-after)), transparent);
+  /* One by one: put together, the build makes a line of them that no browser reads. */
+  animation-name: more;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+}
+@keyframes more {
+  0% {
+    --more-after: 28px;
+  }
+  8%,
+  92% {
+    --more-before: 28px;
+    --more-after: 28px;
+  }
+  100% {
+    --more-before: 28px;
+  }
+}
+
+/* A line that opens something: its sign, its name, and what to know about it at the far end. */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% + 20px);
+  height: 40px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: var(--r-3);
+  color: var(--ink-2);
+  font: 400 14px/1.4 var(--sans);
+}
+.entry:hover {
+  background: var(--hover);
+}
+.entry > svg {
+  flex: none;
+  margin: 0 2px;
+  color: var(--ink-4);
+}
+.entry b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.entry small {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink-4);
+  font-size: 12.5px;
+}
+
+/* On what is chosen the ground is lighter or darker, so the faintest ink steps up to stay readable. */
+[aria-selected="true"],
+[aria-pressed="true"],
+[aria-current]:not([aria-current="false"]) {
+  --ink-4: var(--ink-3);
+}
+
+/* Something to type in: alone, or around an input with an icon before it and what helps after it. */
+.field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-2);
+  background: var(--bg);
+  color: var(--ink-4);
+  transition: border-color var(--fast);
+}
+.field:hover {
+  border-color: var(--line-3);
+}
+.field:focus,
+.field:focus-within {
+  border-color: var(--path-line);
+  outline: none;
+}
+input.field,
+textarea.field,
+select.field {
+  width: 100%;
+}
+input.field,
+textarea.field,
+select.field,
+.field input {
+  color: var(--ink);
+  font: 400 13px/1.45 var(--sans);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+}
+.field > svg {
+  flex: none;
+}
+/* Where typing is what the page is for. */
+.field.big {
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-3);
+}
+.field.big input {
+  font-size: 14.5px;
+}
+::placeholder {
+  color: var(--ink-4);
+  opacity: 1;
+}
+
+/* On or off. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 19px;
+  margin: 0;
+  border-radius: 10px;
+  appearance: none;
+  background: var(--line-3);
+  transition: background var(--fast);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate var(--fast) var(--ease);
+}
+.switch:checked {
+  background: var(--path);
+}
+.switch:checked::after {
+  translate: 13px 0;
 }
 
 /* A line's sign: two letters on its color. Also used for languages. */
@@ -174,9 +376,10 @@ dialog::backdrop {
   background: var(--veil);
 }
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 180ms;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: var(--fast);
   }
   @starting-style {
     [popover].sheet:popover-open,
@@ -184,6 +387,12 @@ dialog::backdrop {
       opacity: 0;
       transform: translateY(-4px) scale(0.985);
     }
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  dialog::backdrop {
+    transition: opacity var(--fast) var(--ease);
   }
   [popover].sheet,
   dialog.sheet {
@@ -197,6 +406,7 @@ dialog::backdrop {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; /* or what goes on for ever would flicker */
     transition-duration: 0.01ms !important;
   }
 }
@@ -216,8 +426,8 @@ dialog::backdrop {
 }
 .tip kbd {
   margin-left: 8px;
-  font: 500 10.5px/1 var(--mono);
-  opacity: 0.6;
+  font: 500 11px/1 var(--mono);
+  opacity: 0.7;
 }
 /* While an edge is dragged, frames must not swallow the pointer. */
 [data-dragging] iframe {

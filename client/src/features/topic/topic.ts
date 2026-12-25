@@ -66,10 +66,12 @@ export async function openTopic(topic: Topic, o: { path?: string; thing?: Thing 
     });
     if (o.thing) {
       const s = w.sources.find((x) => same(x, o.thing!));
-      const added = s ?? { ...o.thing, id: id() };
+      const front = s ? { ...s, at: { ...s.at, ...o.thing.at } } : { ...o.thing, id: id() };
       await api.patch(`/workspaces/${w.id}`, {
-        active: added.id,
-        ...(s ? {} : { sources: [...w.sources, added] }),
+        active: front.id,
+        ...(s && !o.thing.at
+          ? {}
+          : { sources: s ? w.sources.map((x) => (x === s ? front : x)) : [...w.sources, front] }),
         ...(w.view === "code" ? { view: "both" } : {}),
       });
     }

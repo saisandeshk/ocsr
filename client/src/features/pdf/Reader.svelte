@@ -148,13 +148,16 @@
   };
   let kept = "";
   let timer = 0;
-  function keepPlace() {
+  function keepPlace(leaving = false) {
     const at = spotNow();
     if (!r?.info || !r.h || !at || kept === at.join()) return;
     kept = at.join();
     if (desk.sources.some((s) => s.id === source.id)) desk.patch(source.id, { at: { spot: at } });
-    void api.patch("/library/" + r.id, { at: { page: at[0], y: at[1], on: r.here.page } }).catch(() => (kept = ""));
+    void api
+      .patch("/library/" + r.id, { at: { page: at[0], y: at[1], on: r.here.page } }, { keepalive: leaving })
+      .catch(() => (kept = ""));
   }
+  $effect(() => on("leaving", () => keepPlace(true)));
   $effect(() => {
     if (!r?.info || !active) return;
     void r.top;
@@ -1034,7 +1037,7 @@
     border-color: var(--line-3);
   }
   .page input:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .page .num {
     font-size: 11.5px;
@@ -1073,9 +1076,6 @@
     color: var(--ink);
     font: 400 13px var(--sans);
     outline: none;
-  }
-  .find input::placeholder {
-    color: var(--ink-4);
   }
   .find .num {
     padding: 5px 7px;
@@ -1165,7 +1165,7 @@
     outline: none;
   }
   .say input:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .bar {
     width: min(280px, 80%);

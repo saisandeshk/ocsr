@@ -18,8 +18,16 @@ class Asking {
   who = $state.raw<Answerers | null>(null);
   using = $derived<string>(prefs.ask?.using ?? "");
   how = $derived<How>(prefs.ask?.how ?? "balanced");
-  open = $derived(!!this.using && desk.ws?.sizes.ask === 1 && desk.ws.view !== "code");
+  /** On the screen. The notes lie over it while they are open in the same place. */
+  open = $derived(
+    !!this.using &&
+      desk.ws?.sizes.ask === 1 &&
+      desk.ws.view !== "code" &&
+      !(desk.ws.sizes.notes === 1 && desk.source?.kind !== "notes"),
+  );
   turns = $state<Turn[]>([]);
+  /** What was asked before in this workspace is here. */
+  ready = $state(false);
   /** Words that were selected for this question. */
   passage = $state.raw<Part | null>(null);
   /** Sights the reader took away. They stay away until they are put back. */
@@ -53,12 +61,14 @@ class Asking {
     if (!ws || this.of === ws) return;
     this.stop();
     this.of = ws;
+    this.ready = false;
     this.turns = [];
     this.passage = null;
     this.thread = id();
     const list = await api.get<Asked[]>("/ask/" + ws).catch(() => []);
     if (this.of !== ws) return;
     this.turns = [...list, ...this.turns];
+    this.ready = true;
     // Someone who comes back within the hour goes on where they were.
     const last = list.at(-1);
     if (last && Date.now() - last.at < 3600e3) this.thread = last.thread;
@@ -133,7 +143,7 @@ class Asking {
         signal: stop.signal,
       });
       if (!r.ok || !r.body)
-        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine did not answer.");
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let rest = ""; ;) {
         const { value, done } = await reader.read();

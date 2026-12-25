@@ -25,6 +25,7 @@
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
@@ -166,6 +167,7 @@
     desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) });
     last = desk.sources.find((s) => s.id === id)?.at;
   }
+  $effect(() => on("leaving", mark));
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
   function call(title: string, by?: string) {
     if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
@@ -473,9 +475,10 @@
     {#if parts.length}
       <section class="beside">
         <div class="heads">
-          <div role="tablist" aria-label="About this video">
+          <div role="tablist" aria-label="About this video" {@attach arrows}>
             {#each parts as [p, label]}<button
                 role="tab"
+                tabindex={part === p ? 0 : -1}
                 aria-selected={part === p}
                 onclick={() => setPref("videoPart", p)}
               >
@@ -674,9 +677,6 @@
     outline: none;
     color: var(--ink);
     font: 400 12.5px/1 var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   .part {
     position: relative;

@@ -299,7 +299,7 @@
     bind:this={pulse}
     data-path={here ? (view.kind === "line" ? view.path : atlas.topics[here]?.paths[0]) : undefined}
   ></i>
-  <ul class="sr">
+  <ul class="sr" role="none">
     {#each names as t (t)}<li id="{id}-{t}" role="option" aria-selected={t === selected}>
         {atlas.topics[t].title}, {standingOf(t).why.toLowerCase()}
       </li>{/each}
@@ -315,6 +315,11 @@
     outline: none;
     touch-action: none;
     user-select: none;
+  }
+  /* Reached with the keyboard and not on a station yet: the arrows start from here. */
+  .lines:focus-visible:not([aria-activedescendant]) {
+    outline: 2px solid var(--path);
+    outline-offset: -2px;
   }
   .over {
     cursor: pointer;

@@ -6,6 +6,7 @@ export function address(text: string) {
   const t = text.trim();
   if (/\s/.test(t)) return null;
   if (/^https?:\/\//i.test(t)) return URL.parse(t);
+  if (/^:\d{2,5}(\/|$)/.test(t)) return URL.parse("http://localhost" + t);
   const host = /^[^/?#:]*/.exec(t)![0].toLowerCase();
   const end = host.split(".").at(-1)!;
   const number = /^\d+(\.\d+){3}$/.test(host);

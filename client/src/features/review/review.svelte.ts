@@ -1,17 +1,34 @@
 // A review session: the questions of today, one after another, each fetched before it is needed.
 import { SvelteSet } from "svelte/reactivity";
-import type { Asked, Card, Grade, Session, Summary } from "../../../../shared/review";
+import type { Asked, Card, Grade, Rebuild, Session, Summary } from "../../../../shared/review";
 import { api } from "../../core/api";
 import { on } from "../../core/events.svelte";
 import { fail } from "../../core/toast.svelte";
 
+export const solvedOn = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+
 class Review {
   summary = $state.raw<Summary | null>(null);
+  /** Something solved before that could be built once more. */
+  build = $state.raw<Rebuild | null>(null);
   load() {
+    void this.look();
     return api.get<Summary>("/review").then(
       (s) => void (this.summary = s),
       () => {},
     );
+  }
+  look() {
+    return api.get<{ build: Rebuild | null }>("/again").then(
+      (r) => void (this.build = r.build),
+      () => {},
+    );
+  }
+  /** Not today, or never again for this one. */
+  put(what: "later" | "never") {
+    const b = this.build;
+    this.build = null;
+    if (b) void api.post<{ build: Rebuild | null }>("/again", { ref: b.ref, do: what }).catch(fail);
   }
   get waiting() {
     return (this.summary?.due ?? 0) + (this.summary?.fresh ?? 0);
@@ -19,6 +36,7 @@ class Review {
   listen() {
     on("reviews", (s) => (this.summary = s));
     on("reconnected", () => void this.load());
+    on("again", () => void this.look());
     on("graded", (g) => void api.post("/review/grade", { id: g.id, grade: g.grade }).then((r) => g.told?.(r), fail));
     requestIdleCallback(() => void this.load(), { timeout: 4000 });
     setInterval(() => !document.hidden && void this.load(), 5 * 60_000);
@@ -27,7 +45,14 @@ class Review {
 export const review = new Review();
 
 type Done = { card: Asked; grade: Grade };
-export class Sitting {
+let left: Sitting | null = null;
+/** The sitting you left in the middle today, to look something up; otherwise a new one. */
+export function sitting(o: { check: string; topic: string }) {
+  if (!left?.now || left.day !== new Date().toDateString() || left.check !== o.check || left.topic !== o.topic)
+    left = new Sitting(o);
+  return left;
+}
+class Sitting {
   cards = $state.raw<Card[]>([]);
   at = $state(0);
   later = $state(0);
@@ -37,22 +62,23 @@ export class Sitting {
   now = $state.raw<Asked | null>(null);
   done = $state.raw<Done[]>([]);
   said = $state("");
+  /** The answer you wrote to this one. */
+  words = $state("");
   /** Trying what is known of a topic, without putting anything on the calendar. */
   check: string;
-  private topic: string;
-  private more = false;
+  topic: string;
+  day = new Date().toDateString();
   private texts = new Map<string, Promise<Asked>>();
   private since = 0;
   private turn = 0;
   /** Missed in this session and not known since. */
   again = new SvelteSet<string>();
   second = $derived(!!this.now && this.done.some((d) => d.card.id === this.now!.id));
-  constructor(o: { check?: string; topic?: string } = {}) {
-    this.check = o.check ?? "";
-    this.topic = o.topic ?? "";
+  constructor(o: { check: string; topic: string }) {
+    this.check = o.check;
+    this.topic = o.topic;
   }
   async begin(more = false) {
-    this.more = more;
     this.ready = false;
     this.failed = "";
     this.at = 0;
@@ -84,6 +110,7 @@ export class Sitting {
     const n = ++this.turn;
     const c = this.cards[this.at];
     this.open = false;
+    this.words = "";
     if (!c) {
       this.now = null;
       return;

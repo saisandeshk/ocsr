@@ -41,7 +41,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "@lucide/svelte": "^1.96.0",
-    "@shikijs/monaco": "^4.8.2",
+    "@shikijs/vscode-textmate": "^10.1.0",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.12",

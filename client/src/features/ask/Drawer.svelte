@@ -1,24 +1,14 @@
 <script lang="ts">
   // Questions about what is in front of you, and their answers. Under the question stands what went along with it.
   import { onMount, tick, untrack } from "svelte";
-  import {
-    ArrowUp,
-    Copy,
-    Hand,
-    NotebookPen,
-    PanelBottom,
-    PanelRight,
-    RotateCw,
-    Square,
-    Trash2,
-    X,
-  } from "@lucide/svelte";
+  import { ArrowUp, Copy, NotebookPen, PanelBottom, PanelRight, RotateCw, Square, Trash2, X } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import { onColor, paint } from "../notes/color";
@@ -159,15 +149,10 @@
             /><Button look="quiet" size="s" icon={Trash2} label="Forget this" onclick={() => asking.forget(t)} />
           </div>{/if}
       </article>
-    {:else}
-      <div class="empty">
-        <Hand size={20} strokeWidth={1.5} />
-        <p>
+    {:else}{#if asking.ready}<Blank>
           Ask about what you read, your code, or a test that fails. For exercises you get hints, and the solution only
           when you ask for it.
-        </p>
-      </div>
-    {/each}
+        </Blank>{/if}{/each}
   </div>
   <form
     onsubmit={(e) => {
@@ -201,7 +186,9 @@
         bind:this={asking.field}
         bind:value={asking.draft}
         rows="1"
-        placeholder={asking.turns.some((t) => t.thread === asking.thread) ? "Ask on" : "What do you want to know?"}
+        placeholder={asking.turns.some((t) => t.thread === asking.thread)
+          ? "Ask something more"
+          : "What do you want to know?"}
         aria-label="Your question"
         onkeydown={key}
         {@attach grow}></textarea>
@@ -223,7 +210,7 @@
           disabled={!asking.draft.trim()}
         />{/if}
     </div>
-    {#if offers.length}<div class={["offers", { off: asking.draft || asking.busy }]}>
+    {#if offers.length}<div class={["offers fades", { off: asking.draft || asking.busy }]}>
         {#each offers as o (o)}<button type="button" onclick={() => asking.send(o)}>{o}</button>{/each}
       </div>{/if}
     {#if !asking.using}<p class="nobody">
@@ -279,7 +266,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 14px 24px 0;
+    scrollbar-gutter: stable both-edges; /* its text stands over the box, whether it scrolls or not */
+    padding: 14px 14px 0;
   }
   article {
     position: relative;
@@ -292,12 +280,10 @@
     margin-bottom: 0;
     padding-bottom: 12px;
   }
-  article.old {
-    opacity: 0.62;
-  }
-  article.old:hover,
-  article.old:focus-within {
-    opacity: 1;
+  article.old:not(:hover, :focus-within) {
+    --ink: var(--ink-4);
+    --ink-2: var(--ink-4);
+    --ink-3: var(--ink-4);
   }
   h3 {
     color: var(--ink);
@@ -353,20 +339,7 @@
   article:last-child .acts {
     opacity: 1;
   }
-  .empty {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 10px;
-    height: 100%;
-    color: var(--ink-4);
-    text-align: center;
-  }
-  .empty p {
-    max-width: 340px;
-    font: var(--t-ui);
-    line-height: 1.55;
-  }
+
   form {
     flex: none;
     width: 100%;
@@ -417,7 +390,7 @@
     background: var(--bg);
   }
   .box:focus-within {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   textarea {
     flex: 1;
@@ -432,15 +405,12 @@
     outline: none;
     scrollbar-width: none;
   }
-  textarea::placeholder {
-    color: var(--ink-4);
-  }
+  /* One line, whatever is offered: the box above it stays where it is when you turn to another page. */
   .offers {
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    margin-top: 8px;
-    padding-left: 12px;
+    gap: 14px;
+    margin: 8px 0 0 12px;
+    white-space: nowrap;
   }
   .offers.off {
     visibility: hidden;
@@ -466,7 +436,7 @@
   }
   @container (width < 420px) {
     .log {
-      padding: 14px 14px 0;
+      padding: 14px 2px 0;
     }
     form {
       padding: 8px 12px 12px;

@@ -15,6 +15,7 @@
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
+  import { arrows, follow } from "../ui/strip";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu from "../ui/Menu.svelte";
@@ -38,7 +39,7 @@
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
-  const blank = $derived(!two && !ide.groups[0].tabs.length);
+  const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
   $effect(() => {
@@ -69,7 +70,7 @@
     blank
       ? ide
           .files()
-          .filter((f) => !f.name.startsWith("."))
+          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md") // the notes have a place of their own
           .sort((a, b) => b.at - a.at)
           .slice(0, 4)
       : [],
@@ -350,7 +351,7 @@
     onchange={(v) => desk.resize(ide.down ? "groupsy" : "groups", v)}
   />
   {#if blank}<div class="blank">
-      <p>Start writing in</p>
+      <p class="first">Start writing in</p>
       <div>
         {#each Object.keys(starters).slice(0, 6) as l}<button
             class={[{ last: l === prefs.lang }]}
@@ -359,25 +360,29 @@
             <span class="sign lang">{langSign[l]}</span>{langName[l]}
           </button>{/each}
       </div>
-      {#if here.length}<ul>
-          {#each here as f (f.path)}<li>
-              <button onclick={() => ide.open(f.path)}>
-                <span class="cut">{f.path}</span><small class="faint">{ago(f.at)}</small>
-              </button>
-            </li>{/each}
-        </ul>{/if}
-      <p class="faint">
-        or paste code{#if here.length}, or find a file with <kbd>{pretty("Mod+P")}</kbd>{/if}
-      </p>
+      <section>
+        <p>
+          or paste code{#if here.length}, or find a file with {pretty("Mod+P")}{/if}
+        </p>
+        {#if here.length}<ul>
+            {#each here as f (f.path)}<li>
+                <button title={f.path} onclick={() => ide.open(f.path)}>
+                  <span>{f.name}</span><small class="cut">{f.path.slice(0, -f.name.length - 1)}</small>
+                  <small>{ago(f.at)}</small>
+                </button>
+              </li>{/each}
+          </ul>{/if}
+      </section>
     </div>{/if}
 {/snippet}
 {#snippet panel()}
   <div class="panel">
     <div class="bar">
-      <div class="picks" role="tablist" aria-label="Panel">
+      <div class="picks fades" role="tablist" aria-label="Panel" {@attach arrows} {@attach follow}>
         {#each list as p (p.id)}{const n = $derived(p.badge?.())}{const on = $derived(p.id === ide.panel)}<button
             role="tab"
             class="pick"
+            tabindex={on ? 0 : -1}
             aria-selected={on}
             onclick={() => ide.show(p.id)}
             {@attach (node) => {
@@ -481,16 +486,30 @@
     padding-left: 5px;
     display: inline-flex;
   }
+  /* The languages stand on the line of the box for a link, on the reading side. */
   .blank {
     position: absolute;
     inset: var(--h-tabs) 0 0;
     display: grid;
-    place-content: center;
+    grid-template: 1fr auto 1.15fr / minmax(0, 1fr);
     justify-items: center;
     gap: 14px;
-    padding: 16px;
+    padding: 0 16px;
     color: var(--ink-3);
     container-type: inline-size;
+    overflow: auto;
+  }
+  .first {
+    align-self: end;
+  }
+  .blank section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 14px;
+    width: min(400px, 100%);
+    color: var(--ink-4);
   }
   .blank div {
     display: grid;
@@ -523,25 +542,24 @@
     background: var(--path);
     color: var(--on-path);
   }
-  kbd {
-    font: 500 11.5px/1 var(--mono);
-    color: var(--ink-3);
-  }
   ul {
-    display: grid;
-    width: 400px;
-    max-width: 100%;
+    width: 100%;
   }
   .blank li button {
     width: 100%;
     height: 30px;
     border: 0;
-    justify-content: space-between;
     font: 400 12.5px/1.4 var(--mono);
+    white-space: nowrap;
   }
   small {
     flex: none;
-    font: 400 12px/1 var(--sans);
+    color: var(--ink-3);
+    font: 400 12px/1.4 var(--sans);
+  }
+  small.cut {
+    flex: 1;
+    font: 400 11.5px/1.4 var(--mono);
   }
   @container (max-width: 410px) {
     .blank div {
@@ -560,8 +578,6 @@
     gap: 2px;
     align-self: stretch;
     min-width: 0;
-    overflow: auto hidden;
-    scrollbar-width: none;
   }
   .pick {
     flex: none;

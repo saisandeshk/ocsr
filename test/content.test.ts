@@ -49,6 +49,10 @@ test("a lesson, a part, an exercise, a project and a problem all open", async (t
   assert.match(lesson.html, /<section class="sec"/);
   assert.ok(lesson.prev && lesson.next);
   assert.ok(!("faults" in lesson));
+  // How a word is said stands beside it only where that is not how it is written.
+  const words = (await doc("mathematics-from-scratch/what-probability-means")).html;
+  assert.match(words, /id="w-dutch-book">.*<td><\/td><\/tr>/);
+  assert.match(words, /id="w-odds">.*three to seven/);
   const part = await doc("computer-systems/part-04");
   assert.match(part.html, /data-ref="computer-systems\/linked-structures"/);
   const project = await doc("oser/lru-cache");

@@ -12,10 +12,10 @@ before(async () => {
   dir = (await d.api("GET", "/workspaces/" + w)).data.dir;
 });
 after(() => d.stop());
-async function server(name: string, path: string, languageId: string, text: string) {
-  await d.api("PUT", `/workspaces/${w}/file/${path}`, { text });
-  const uri = `file://${dir}/${path}`;
-  const ws = new WebSocket(`${d.base.replace("http", "ws")}/ws/lsp/${w}/${name}`, {
+async function server(name: string, path: string, languageId: string, text: string, here = { id: w, dir }) {
+  await d.api("PUT", `/workspaces/${here.id}/file/${path}`, { text });
+  const uri = `file://${here.dir}/${path}`;
+  const ws = new WebSocket(`${d.base.replace("http", "ws")}/ws/lsp/${here.id}/${name}`, {
     headers: { Authorization: "Bearer " + d.key },
   } as any);
   const wait = new Map<number, (r: any) => void>();
@@ -185,4 +185,18 @@ test("a file of a library opens to read, and nothing else does", async () => {
   assert.match((await d.api("GET", "/source?path=/usr/include/stdio.h")).data.text ?? "#", /#/);
   assert.ok((await d.api("GET", "/source?path=relative.h")).status >= 400);
   assert.ok((await d.api("GET", "/source?path=/no/such/file.h")).status >= 400);
+});
+test("a new name asked for at once reaches every file, also those the server has not read yet", async (t) => {
+  const { id } = (await d.api("POST", "/workspaces", { name: "Many files" })).data;
+  const here = (await d.api("GET", "/workspaces/" + id)).data;
+  const files: Record<string, string> = { "sum.h": "int sum(int a, int b);\n" };
+  for (let i = 0; i < 150; i++)
+    files[`part${i}.c`] =
+      `#include <math.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <unistd.h>\n#include "sum.h"\nint part${i}(void) { return sum(${i}, 2); }\n`;
+  await d.api("POST", `/workspaces/${here.id}/files`, { do: "write", path: "", files });
+  const s = await server("clangd", "sum.c", "c", '#include "sum.h"\nint sum(int a, int b) { return a + b; }\n', here);
+  if (!s) return t.skip("clangd is not here yet");
+  const r = await s.ask("rename", 1, 5, { newName: "add" });
+  assert.equal(Object.keys(r.changes ?? {}).length, 152);
+  s.close();
 });

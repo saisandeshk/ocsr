@@ -10,6 +10,7 @@ import {
   type SiteSays,
   type ToHelper,
 } from "../../../../shared/helper";
+import { enter, plain } from "../../../../shared/ports";
 import { commands, keysOf, press, strong } from "../../core/commands.svelte";
 import { emit } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
@@ -39,7 +40,7 @@ export const site = {
   /** Opens a site in the room `hole` leaves for it. What it says comes to `hear`. */
   open(id: string, url: string, hole: HTMLElement, hear: Page["hear"]) {
     pages.set(id, { hole, shown: false, hear });
-    tell({ do: "open", id, url });
+    tell({ do: "open", id, url: enter(url, location.origin) });
     size.observe(hole);
     return () => {
       size.unobserve(hole);
@@ -55,7 +56,7 @@ export const site = {
       measure();
     }
   },
-  go: (id: string, url: string, replace = false) => tell({ do: "go", id, url, replace }),
+  go: (id: string, url: string, replace = false) => tell({ do: "go", id, url: enter(url, location.origin), replace }),
   ask: (id: string, ask: SiteAsk) => tell({ do: "ask", id, ask }),
   focus: (id?: string) => tell({ do: "focus", id }),
 };
@@ -196,7 +197,7 @@ export function start() {
       helper.old = false;
       document.body.style.background = "transparent";
       waiting.splice(0).forEach(tell);
-    } else if (m.on === "site") pages.get(m.id)?.hear(m.say);
+    } else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
     else if (m.on === "captions") emit("captions", m);

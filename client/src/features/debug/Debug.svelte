@@ -18,6 +18,8 @@
   import { desk } from "../../core/desk.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/strip";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
@@ -237,7 +239,8 @@
     disabled={!stopped}
     onclick={() => dbg.go("out")}
   />
-  <Button
+{/snippet}
+{#snippet ends()}<Button
     look="quiet"
     size="s"
     icon={RotateCcw}
@@ -257,7 +260,7 @@
 {/snippet}
 <div class="debug">
   {#if s.phase !== "idle"}<div class="row">
-      <i
+      <span class="go">{@render controls()}</span><i
         class={[
           "lamp",
           {
@@ -273,19 +276,21 @@
         >
           {detail}
         </span>{/if}{#if dbg.away}<span class="away">Connecting again</span>{/if}<span class="end">
-        {@render controls()}
+        {@render ends()}
       </span>
     </div>{/if}
   <div class={["body", { idle: s.phase === "idle" }]}>
-    {#if s.phase === "idle"}<div class="start">
-        <p>Stop a program in the middle and look around.</p>
-        <p class="faint">Click beside a line number to choose where. Without a choice it stops at the first line.</p>
-        <Button look="path" icon={Play} onclick={() => dbg.launch()} keys="F5">
-          Debug {ide.active?.split("/").pop() ?? "this file"}
-        </Button>
-      </div>
+    {#if s.phase === "idle"}<Blank title="Stop a program in the middle and look around">
+        Click beside a line number to choose where. Without a choice it stops at the first line.{#snippet action()}<Button
+            look="path"
+            icon={Play}
+            onclick={() => dbg.launch()}
+          >
+            Debug {ide.active?.split("/").pop() ?? "this file"}<kbd>F5</kbd>
+          </Button>{/snippet}
+      </Blank>
     {:else}<div class="col values">
-        <h3>
+        <h3 class="label">
           <span>Variables</span><Menu items={more} align="end" width={210}>
             {#snippet button({ toggle })}<button class="opt" onclick={toggle}>Show</button>{/snippet}
           </Menu>
@@ -295,16 +300,16 @@
           />{#if unset.length}<p class="unset">
               Not set yet: <span>{unset.map((v) => v.name).join(", ")}</span>
             </p>{:else if !set.length}<p class="none">Nothing here has a name.</p>{/if}
-          {#if Array.isArray(shot.globals)}<h3><span>Global</span></h3>
-            <Tree rows={shot.globals} />{/if}{#if shot.registers}<h3><span>Registers</span></h3>
-            <Tree rows={shot.registers} />{/if}{#if shot.code}<h3><span>Machine code</span></h3>
+          {#if Array.isArray(shot.globals)}<h3 class="label"><span>Global</span></h3>
+            <Tree rows={shot.globals} />{/if}{#if shot.registers}<h3 class="label"><span>Registers</span></h3>
+            <Tree rows={shot.registers} />{/if}{#if shot.code}<h3 class="label"><span>Machine code</span></h3>
             <div class="code">
               {#each shot.code.rows as r (r.at)}<div class={{ now: r.at === shot.code.pc }}>
                   <span>{r.at}</span>{r.text}
                 </div>{/each}
             </div>{/if}
         {:else}<p class="none">{dbg.live ? "They are shown when the program stands still." : ""}</p>{/if}
-        <h3><span>Watched</span></h3>
+        <h3 class="label"><span>Watched</span></h3>
         {#if shot && stopped}{#each shot.watches as w, i (w.id)}<div class="watched">
               <div><Tree rows={[w]} fixed /></div>
               <button aria-label="Stop watching" onclick={() => dbg.unwatch(dbg.watches[i])}><X size={12} /></button>
@@ -328,7 +333,7 @@
         </form>
       </div>{/if}
     <div class="col calls">
-      {#if shot && stopped}{#if many}<h3><span>Threads</span></h3>
+      {#if shot && stopped}{#if many}<h3 class="label"><span>Threads</span></h3>
           {#each shot.threads as t (t.id)}<button
               class={["item", "thread", { sel: t.id === shot.thread, tied: shot.knot?.includes(t.id) }]}
               onclick={() => dbg.pick({ thread: t.id })}
@@ -339,7 +344,7 @@
                   {t.path.split("/").pop()}:{t.line}
                 </small>{/if}{#if t.waits}<em>{waits(t.waits)}</em>{/if}
             </button>{/each}{/if}
-        <h3><span>Calls</span></h3>
+        <h3 class="label"><span>Calls</span></h3>
         {#each shot.frames as f (f.level)}<button
             class={["item", { sel: f.level === shot.frame, theirs: !f.mine }]}
             onclick={() => dbg.pick({ frame: f.level })}
@@ -357,7 +362,7 @@
           >
             Show more calls
           </button>{/if}{/if}
-      <h3>
+      <h3 class="label">
         <span>Stops</span><Menu items={add} align="end" width={230}>
           {#snippet button({ toggle })}<button class="opt" onclick={toggle}>Add</button>{/snippet}
         </Menu>
@@ -385,9 +390,17 @@
         </div>{:else}<p class="none">Click beside a line number, or press F9.</p>{/each}
     </div>
     <div class={["col out", { hidden: s.phase === "idle" }]}>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected={side === "program"} onclick={() => (side = "program")}>Program</button><button
+      <div class="tabs" role="tablist" aria-label="Output" {@attach arrows}>
+        <button
           role="tab"
+          tabindex={side === "program" ? 0 : -1}
+          aria-selected={side === "program"}
+          onclick={() => (side = "program")}
+        >
+          Program
+        </button><button
+          role="tab"
+          tabindex={side === "ask" ? 0 : -1}
           aria-selected={side === "ask"}
           onclick={() => {
             side = "ask";
@@ -435,9 +448,14 @@
     gap: 9px;
     flex: none;
     height: var(--h-tool);
-    padding: 0 5px 0 13px;
+    padding: 0 5px;
     border-bottom: 1px solid var(--line);
     min-width: 0;
+  }
+  .go {
+    display: flex;
+    gap: 1px;
+    margin-right: 4px;
   }
   b {
     flex: 0 1 auto;
@@ -523,9 +541,6 @@
     height: 28px;
     padding: 0 6px 0 13px;
     background: var(--bg);
-    color: var(--ink-3);
-    font: var(--t-label);
-    letter-spacing: 0.04em;
   }
   .opt {
     height: 21px;
@@ -534,6 +549,7 @@
     color: var(--ink-4);
     font: 450 11.5px/1 var(--sans);
     letter-spacing: 0;
+    text-transform: none;
   }
   .opt:hover {
     background: var(--hover);
@@ -553,17 +569,7 @@
   .unset span {
     font: 400 12.5px/20px var(--mono);
   }
-  .start {
-    display: grid;
-    align-content: center;
-    justify-items: start;
-    gap: 9px;
-    padding: 16px 26px;
-    color: var(--ink-2);
-  }
-  .start :global(.b) {
-    margin-top: 5px;
-  }
+
   .item {
     position: relative;
     display: flex;
@@ -587,6 +593,7 @@
     font: 400 11.5px/1.4 var(--mono);
   }
   .sel {
+    --ink-4: var(--ink-3);
     background: var(--path-soft);
     color: var(--ink);
   }
@@ -725,7 +732,6 @@
     font: 400 12.5px/1 var(--mono);
   }
   input::placeholder {
-    color: var(--ink-4);
     font-family: var(--sans);
   }
   .code {

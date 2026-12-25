@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { RunState } from "../shared/types.ts";
 import { same } from "../shared/compare.ts";
@@ -16,10 +18,12 @@ async function open(path: string) {
   ws.binaryType = "arraybuffer";
   let text = "";
   let states: RunState[] = [];
+  const said: any[] = [];
   const listeners = new Set<() => void>();
   ws.onmessage = async (e) => {
     if (typeof e.data === "string") {
       const m = JSON.parse(e.data);
+      said.push(m);
       if (m.state) states.push(m.state);
       if (m.replay !== undefined) text = "";
     } else {
@@ -59,6 +63,7 @@ async function open(path: string) {
       states = [];
     },
     states: () => states,
+    said,
     send: (m: object) => ws.send(JSON.stringify(m)),
     close: () => ws.close(),
   };
@@ -92,6 +97,11 @@ after(async () => {
 test("programs in many languages build, run and say hello", async (t) => {
   const all: [string, string, string][] = [
     ["gcc", "a.c", '#include <stdio.h>\nint main(void) { puts("hello from C"); return 0; }\n'],
+    [
+      "gcc",
+      "posix.c", // what C itself does not have, as in the editor
+      '#include <stdio.h>\n#include <string.h>\n#include <netdb.h>\nint main(void) { struct addrinfo h = { 0 }; char *s = strdup("hello from C"); return h.ai_flags + !puts(s); }\n',
+    ],
     ["g++", "b.cpp", '#include <iostream>\nint main() { std::cout << "hello from C++\\n"; }\n'],
     ["python3", "c.py", 'print("hello from Python")\n'],
     ["bash", "d.sh", 'echo "hello from Bash"\n'],
@@ -155,6 +165,7 @@ test("a mistake is found where it is, and a crash says why", async () => {
   const py = await run("oops.py", 'def f(x):\n    return x["b"]\n\nf({"a": 1})\n');
   assert.match(py.message!, /KeyError/);
   assert.equal(py.crash!.line, 2);
+  assert.equal(py.crash!.why, "There is no key 'b'.");
   const asan = await run(
     "over.c",
     "#include <stdlib.h>\nint main(void)\n{\n    int *a = malloc(4 * sizeof *a);\n    a[4] = 1;\n    free(a);\n    return 0;\n}\n",
@@ -256,4 +267,45 @@ test("a terminal outlives the window that opened it", async () => {
   await new Promise((f) => setTimeout(f, 400));
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);
   b.close();
+});
+test("Python: an unknown module can be installed by hand, and the environment above a program is its own", async () => {
+  const dir = (await d.api("GET", "/workspaces/" + w)).data.dir as string;
+  await d.api("GET", `/workspaces/${w}/tree`); // from now on the folder is watched
+  const news = await open("/ws/events");
+  const s = await run("src/odd.py", "import madeup\nprint(madeup.word)\n");
+  assert.equal(s.missing, "madeup");
+  assert.match(s.install!, /^python3 -m venv .*\.venv && \.venv\/bin\/pip install madeup$/);
+  execFileSync("python3", ["-m", "venv", "--without-pip", ".venv"], { cwd: dir });
+  const lib = join(dir, ".venv/lib", readdirSync(join(dir, ".venv/lib"))[0], "site-packages");
+  await new Promise((f) => setTimeout(f, 100));
+  mkdirSync(join(lib, "madeup"));
+  writeFileSync(join(lib, "madeup/__init__.py"), 'word = "found"\n');
+  await news.until(() =>
+    news.said.some((m) => m.name === "packages" && m.paths.some((p: string) => p.includes("madeup"))),
+  );
+  assert.equal((await run("src/odd.py")).text, "found\n");
+  assert.ok(!JSON.stringify((await d.api("GET", `/workspaces/${w}/tree`)).data).includes("venv"));
+  assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.paths).includes("venv")));
+  rmSync(join(dir, ".venv"), { recursive: true });
+  news.close();
+});
+test("Python: figures are shown, one after the other and drawn again", async (t) => {
+  const s = await run(
+    "plot.py",
+    "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.pause(0.01)\nplt.plot([2, 1])\nplt.figure()\nplt.show()\nplt.plot([3])\nplt.show()\nprint('over')\n",
+  );
+  if (s.missing) return t.skip("no matplotlib");
+  assert.equal(s.text, "over\n");
+  assert.deepEqual(
+    s.plots!.map((p) => p.name),
+    ["1.png", "2.png", "3.png"],
+  );
+  const get = (name: string) =>
+    fetch(`${d.base}/api/run/${w}/plots/${name}`, { headers: { Authorization: "Bearer " + d.key } });
+  const png = await get("3.png");
+  assert.equal(png.headers.get("content-type"), "image/png");
+  assert.equal(Buffer.from(await png.arrayBuffer()).toString("latin1", 1, 4), "PNG");
+  assert.equal((await get("9.png")).status, 404);
+  assert.equal((await get("..%2f1.png")).status, 404);
+  assert.equal((await run("plain.py", "print(1)\n")).plots, undefined);
 });

@@ -310,8 +310,9 @@ def main():
     gdb.execute("starti", to_string=True)
     put(["i", inferior.pid])
     out.flush()
-    gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
-    gdb.execute("continue", to_string=True)
+    if gdb.newest_frame().pc() != job["entry"]:  # a program without libraries begins there
+        gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
+        gdb.execute("continue", to_string=True)
     for at in sorted(points | after):
         gdb.Breakpoint("*%#x" % at, internal=True).silent = True
     lows, last, stops = {f[0]: f[2] for f in functions}, None, 0

@@ -1,13 +1,14 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { emit } from "../../core/events.svelte";
-  import { BookOpen, Bug, Hand, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
+  import { emit } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
   import Find from "../terminal/Find.svelte";
@@ -162,6 +163,12 @@
             }}
           >
             Check memory
+          </Button>{/if}{#if s.plots && !ide.isOpen("plots")}<Button
+            size="s"
+            icon={ChartSpline}
+            onclick={() => runner.showPlots()}
+          >
+            Plots
           </Button>{/if}
         {#if done && s.ok === false && can("ask.open")}<Button
             look="quiet"
@@ -199,10 +206,15 @@
         <Button size="s" onclick={() => runner.database("bookshop")}>Load the Bookshop</Button>
       </div>{/if}
     {#if s.missing && done}<div class="offer">
-        <p><code>{s.missing}</code> is not installed here.</p>
-        <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
-          {runner.installing ? "Installing" : "Install it and run again"}
-        </Button>
+        {#if s.install}<p>
+            <code>{s.missing}</code> is not installed here, and the desk knows no package of that name. If it is spelled right,
+            install it from a terminal.
+          </p>
+          <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(s!.install!)}>Write the command</Button>
+        {:else}<p><code>{s.missing}</code> is not installed here.</p>
+          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
+            {runner.installing ? "Installing" : "Install it and run again"}
+          </Button>{/if}
       </div>{/if}
     {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}>
         <BookOpen size={14} strokeWidth={1.75} /><span class="cut">
@@ -227,12 +239,13 @@
       }}
     />{/if}
   <div class={["term", { blank: !s }]} bind:this={host}></div>
-  {#if !s}<div class="none">
-      <p>What your program prints appears here.</p>
-      {#if runner.path}<Button look="line" onclick={() => runner.run()} keys="Mod+Enter">
-          Run {runner.path.split("/").pop()}
-        </Button>{:else}<p class="faint">Open a program, then press {pretty("Mod+Enter")}</p>{/if}
-    </div>{/if}
+  {#if !s}<Blank over>
+      What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
+          "Mod+Enter",
+        )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
+            Run {runner.path.split("/").pop()}
+          </Button>{/if}{/snippet}
+    </Blank>{/if}
 </div>
 
 <style>
@@ -373,7 +386,7 @@
   .hint {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 5px;
     flex: none;
     height: 30px;
     padding: 0 13px 0 10px;
@@ -413,10 +426,7 @@
     outline: none;
   }
   textarea:focus {
-    border-color: var(--path-mid);
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
+    border-color: var(--path-line);
   }
   .term {
     flex: 1;
@@ -426,17 +436,7 @@
   .blank {
     visibility: hidden;
   }
-  .none {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 12px;
-    padding: 16px;
-    color: var(--ink-3);
-    text-align: center;
-  }
+
   @container (max-width: 420px) {
     .vals {
       display: none;

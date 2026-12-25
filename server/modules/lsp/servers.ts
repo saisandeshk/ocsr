@@ -9,6 +9,8 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 export type Place = {
   dir: string;
   tools: Tools;
+  /** The Python that runs this folder's programs. */
+  python: () => Promise<string>;
   files: () => string[];
   open: () => string[];
   memo: Record<string, any>;
@@ -25,6 +27,8 @@ export type Spec = {
   pull?: boolean;
   /** It learns of a file that changed or went while closed only by being shown it. */
   shown?: RegExp;
+  /** It says when it begins to read all files and when it is done, even when it knew them already. */
+  tells?: boolean;
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
   diagnose?: (d: any, all: any[]) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
@@ -236,6 +240,7 @@ export const specs: Record<string, Spec> = {
           "--header-insertion=iwyu",
           "--header-insertion-decorators=0",
           "--limit-results=100",
+          "--rename-file-limit=1000",
           "--use-dirty-headers",
           "--pch-storage=memory",
           "--log=error",
@@ -246,6 +251,7 @@ export const specs: Record<string, Spec> = {
       };
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
+    tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
@@ -278,7 +284,7 @@ export const specs: Record<string, Spec> = {
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
     async later(p) {
-      p.memo.python = await p.tools.python(p.dir);
+      p.memo.python = await p.python();
     },
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },

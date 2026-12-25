@@ -56,7 +56,7 @@
 <div bind:this={el} popover="manual" class="sheet peek" onpointerenter={onenter} onpointerleave={onleave}>
   {#if at?.word}<p class="term">{at.word.term}</p>
     <p class="lesson small">{@html at.word.html}</p>
-    {#if at.word.say && at.word.say.replace(/"/g, "").toLowerCase() !== at.word.term.toLowerCase()}<p class="from">
+    {#if at.word.say}<p class="from">
         {at.word.say}
       </p>{/if}
   {:else if at && d}<p class="from">

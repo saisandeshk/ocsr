@@ -1,5 +1,5 @@
 // Everything the app can do, by name. The palette lists them, keys call them, buttons share them.
-import type { Component } from "svelte";
+import { untrack, type Component } from "svelte";
 import { fail } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
 export type Command = {
@@ -18,11 +18,17 @@ export type Command = {
 export const commands = $state<Record<string, Command>>({});
 export function command(...list: Command[]) {
   for (const c of list) commands[c.id] = c;
-  return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]);
+  // What the list holds is a proxy of what it was given, and only that is equal to itself later.
+  const held = untrack(() => list.map((c) => commands[c.id]));
+  return () => held.forEach((c) => commands[c.id] === c && delete commands[c.id]);
 }
 export const can = (id: string) => !!commands[id] && (commands[id].when?.() ?? true);
+let count = 0;
+/** How many commands were given so far: whoever finishes late can tell whether the owner has gone on to something else. */
+export const given = () => count;
 export async function run(id: string, ...args: any[]) {
   if (!can(id)) return;
+  count++;
   try {
     return await commands[id].run(...args);
   } catch (e) {
@@ -46,12 +52,16 @@ const named: Record<string, string> = {
 };
 /** Whoever returns true here keeps a key for itself before any command sees it: Vim, for the Ctrl keys it lives by. */
 export const claims = new Set<(chord: string, e: KeyboardEvent) => boolean>();
+/** The letter printed on the key, whatever the layout. Where it is no Latin letter, the key's place tells; a touch keyboard sends no place. */
 export function chord(e: KeyboardEvent) {
-  const k = e.code.startsWith("Key")
-    ? e.code.slice(3)
-    : e.code.startsWith("Digit")
-      ? e.code.slice(5)
-      : (named[e.code] ?? e.key);
+  if (e.key.length === 1 && e.getModifierState("AltGraph")) return e.key; // AltGr types a sign, though it also says Ctrl and Alt
+  const k = /^[a-z]$/i.test(e.key)
+    ? e.key.toUpperCase()
+    : e.code.startsWith("Key")
+      ? e.code.slice(3)
+      : e.code.startsWith("Digit")
+        ? e.code.slice(5)
+        : (named[e.code] ?? { " ": "Space", "`": "Backquote" }[e.key] ?? e.key);
   return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
 }
 /** Shortcuts that work while typing: with Ctrl or Alt, or a function key. */

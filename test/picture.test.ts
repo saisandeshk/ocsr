@@ -1,5 +1,6 @@
 // The picture of memory, without a screen: what is drawn, and that it stays put while someone is looking.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -50,6 +51,51 @@ test("a list being reversed: the nodes stay, the arrows turn", async () => {
     assert.ok([...f.s.boxes.values()].every((b) => b.kind === "node"));
     for (const a of f.s.arrows) assert.match(wire(a, f.s, f.l), /^M[-\d. ]+C[-\d. ]+$/);
   }
+});
+test("Rust: a tree of cases is drawn as a tree, a list of cases as a list, and what is empty takes no room", async (t_) => {
+  if (spawnSync("rustc", ["--version"]).status) return t_.skip("Rust is not here");
+  const { t } = await record({
+    "cases.rs": `enum Tree { Leaf, Node(Box<Tree>, i32, Box<Tree>) }
+enum List { Nil, Cons(i32, Box<List>) }
+fn grow(tree: Tree, v: i32) -> Tree {
+    match tree {
+        Tree::Leaf => Tree::Node(Box::new(Tree::Leaf), v, Box::new(Tree::Leaf)),
+        Tree::Node(l, k, r) if v < k => Tree::Node(Box::new(grow(*l, v)), k, r),
+        Tree::Node(l, k, r) => Tree::Node(l, k, Box::new(grow(*r, v))),
+    }
+}
+fn main() {
+    let mut tree = Tree::Leaf;
+    for v in [5, 2, 8, 6] { tree = grow(tree, v); }
+    let list = List::Cons(1, Box::new(List::Cons(2, Box::new(List::Nil))));
+    let ends = matches!(tree, Tree::Leaf) || matches!(list, List::Nil);
+    println!("{ends}");
+}
+`,
+  });
+  const f = [...film(t)].findLast((x) => x.state.line === 15)!;
+  const of = (kind: string) => [...f.s.boxes.values()].filter((b) => b.kind === kind);
+  assert.deepEqual(
+    of("tree")
+      .map((b) => words(f.s, b.id))
+      .sort(),
+    ["2", "5", "6", "8"],
+  );
+  assert.deepEqual(
+    of("node")
+      .map((b) => words(f.s, b.id))
+      .sort(),
+    ["1 •", "2 ∅"],
+  );
+  assert.equal(f.s.boxes.size, 6, "no boxes for Leaf and Nil");
+  const root = of("tree").find((b) => words(f.s, b.id) === "5")!;
+  assert.deepEqual(
+    root.below.map((x) => [words(f.s, x.to), x.side]),
+    [
+      ["2", -1],
+      ["8", 1],
+    ],
+  );
 });
 test("a tree grows downwards, smaller keys to the left, and a leaf is a node like any other", async () => {
   const t = await c("tree.c");

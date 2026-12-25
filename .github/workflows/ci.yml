@@ -42,6 +42,13 @@ jobs:
       - run: node --test --test-concurrency=2 "test/**/*.test.ts"
         env:
           OCSR_TOOLS: ${{ runner.temp }}/tools
+          OCSR_PICTURES: pictures
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
 
   # The tests run the laptop's script in PowerShell for Linux. This is the real one, as far as it goes without a machine to reach.
   windows:

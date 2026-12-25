@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { differ, type Checked } from "../shared/practice.ts";
-import { startDesk, root, type Desk } from "./lib/desk.ts";
+import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
 let w = "";
@@ -92,6 +92,11 @@ test("a program is held against its cases: output, status, files", async (t) => 
   assert.equal(r.passed, 1);
   assert.match(r.results[1].message!, /end of the output|line break/);
   assert.equal(r.results[2].ok, false);
+  if (process.platform === "linux") {
+    // One byte: a crash in a case leaves no core and starts no crash reporter.
+    await write({ "core.py": "import resource\nprint(resource.getrlimit(resource.RLIMIT_CORE)[0])\n" });
+    assert.equal((await check("core.py", [{ stdout: "1\n" }])).passed, 1);
+  }
   await write({ "no.c": "int main(void) { return x; }\n" });
   const bad = await check("no.c", [{ stdout: "" }]);
   assert.ok(bad.broken);
@@ -137,4 +142,48 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+/** The processes that carry this in their surroundings, other than one. */
+const holding = (mark: string, but: number) =>
+  readdirSync("/proc").filter((p) => {
+    try {
+      return /^\d+$/.test(p) && Number(p) !== but && readFileSync(`/proc/${p}/environ`, "utf8").includes(mark);
+    } catch {
+      return false;
+    }
+  });
+/** Seconds of the processor it has used, in hundredths. Nothing when it is gone by now. */
+const used = (p: string) => {
+  try {
+    return Number(readFileSync(`/proc/${p}/stat`, "utf8").split(") ")[1].split(" ")[11]);
+  } catch {
+    return 0;
+  }
+};
+async function until(what: string, f: () => boolean, ms = 15_000) {
+  for (const end = Date.now() + ms * patience; !f(); await new Promise((r) => setTimeout(r, 100)))
+    assert.ok(Date.now() < end, "waited in vain: " + what);
+}
+test("whoever runs a test may be killed: the test does not run on by itself", async (t) => {
+  const own = await startDesk();
+  t.after(own.stop);
+  const id = (await own.api("POST", "/workspaces", { name: "Killed" })).data.id;
+  const spin = "def test_spin():\n    while True:\n        pass\n";
+  await own.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files: { "test_spin.py": spin } });
+  const asked = own.api("POST", "/check/" + id, { path: "test_spin.py" }).catch(() => {});
+  await until("the test in Python runs", () => holding(own.home, own.pid).some((p) => used(p) > 60));
+  process.kill(own.pid, "SIGKILL");
+  await asked;
+  await until("nothing of it is left", () => !holding(own.home, own.pid).length);
+
+  const dir = mkdtempSync(join(tmpdir(), "ocsr-spin-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "t.c"), '#include "check.h"\nTEST_WITHIN(spins, 60) { for (volatile int i = 0;; i++) {} }\n');
+  execFileSync("gcc", ["-w", "-I" + join(root, "native/include"), join(dir, "t.c"), "-lm", "-o", join(dir, "t")]);
+  const p = spawn(join(dir, "t"), { stdio: "ignore" });
+  const child = () => readFileSync(`/proc/${p.pid}/task/${p.pid}/children`, "utf8").trim();
+  await until("the test in C runs", () => !!child() && used(child()) > 10);
+  const it = child();
+  p.kill("SIGKILL");
+  await until("nothing of it is left", () => !existsSync("/proc/" + it));
 });

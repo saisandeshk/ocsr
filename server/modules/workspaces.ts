@@ -52,7 +52,11 @@ export class Workspaces {
   }
   save(w: Workspace) {
     const f = this.file(w.id);
-    mkdirSync(join(base, w.id, ".ocsr"), { recursive: true });
+    const own = join(base, w.id, ".ocsr");
+    mkdirSync(own, { recursive: true });
+    // It leaves itself out of any repository the owner makes here, as .venv does.
+    if (!existsSync(join(own, ".gitignore")))
+      writeFileSync(join(own, ".gitignore"), "# What ocsr keeps for itself. It is no part of your repository.\n*\n");
     writeFileSync(f + ".new", JSON.stringify(w, null, 1));
     renameSync(f + ".new", f);
     return w;

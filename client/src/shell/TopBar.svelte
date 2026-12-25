@@ -17,9 +17,10 @@
   import { desk } from "../core/desk.svelte";
   import { link } from "../core/events.svelte";
   import { screens, slots } from "../core/registry";
-  import { go, route } from "../core/router.svelte";
+  import { coming, go, route } from "../core/router.svelte";
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
+  import Choice from "../ui/Choice.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu, { type Item } from "../ui/Menu.svelte";
@@ -29,13 +30,17 @@
   let renaming = $state(false);
   let name = $state("");
   const views = [
-    ["read", BookOpen, "Read", "Alt+1"],
-    ["both", Columns2, "Both", "Alt+2"],
-    ["code", Code, "Code", "Alt+3"],
+    { value: "read", icon: BookOpen, label: "Read", keys: "Alt+1" },
+    { value: "both", icon: Columns2, label: "Both", keys: "Alt+2" },
+    { value: "code", icon: Code, label: "Code", keys: "Alt+3" },
   ] as const;
+  // Asked for as the pointer comes near, so that the menu is there when it is pressed.
+  let asked: Promise<WorkspaceCard[]> | undefined;
+  const near = () => (asked = api.get<WorkspaceCard[]>("/workspaces").catch(() => []));
   const look = async (e: Event, toggle: (e?: Event) => void) => {
     const at = e.currentTarget;
-    recent = await api.get("/workspaces").catch(() => []);
+    recent = await (asked ?? near());
+    asked = undefined;
     toggle({ currentTarget: at } as any);
   };
   const items = (): Item[] => [
@@ -85,15 +90,20 @@
         pressed={desk.ws.sizes.rail !== 0}
         onclick={() => run("rail.toggle")}
       />{/if}
-    <button class="home" onclick={() => go("/")} aria-label="Home">
+    <button class="home" onclick={() => go("/")} aria-label="ocsr, go to the desk">
       <Mark />{#if !desk.ws}<b>ocsr</b>{/if}
     </button>
     {#if desk.ws}<Menu {items} width={270}>
-        {#snippet button({ toggle })}<button class="name" onclick={(e) => look(e, toggle)}>
-            <span class="cut">{desk.ws!.name}</span><ChevronDown size={13} />
+        {#snippet button({ toggle })}<button
+            class="name"
+            onpointerenter={near}
+            onfocus={near}
+            onclick={(e) => look(e, toggle)}
+          >
+            <span class="cut">{desk.ws!.name}</span><ChevronDown size={13} class="chev" />
           </button>{/snippet}
       </Menu>
-    {:else}<nav>
+    {:else}<nav aria-label="Screens">
         {#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button
             aria-current={route.view === v ? "page" : undefined}
             onclick={() => go(to)}
@@ -113,18 +123,15 @@
         Reconnecting
       </span>{/if}
     {#each slots.filter((s) => s.place === "bar" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}
-    {#if desk.ws}<div class="views" role="group" aria-label="What to show">
-        {#each views as [v, Icon, label, keys]}<button
-            aria-pressed={desk.ws.view === v}
-            aria-label={label}
-            {@attach tip([label, keys])}
-            onclick={() => desk.setView(v)}
-          >
-            <Icon size={15} strokeWidth={1.75} />
-          </button>{/each}
-      </div>{/if}
+    {#if desk.ws}<Choice
+        label="What to show"
+        options={views}
+        value={desk.ws.view}
+        onpick={(v) => desk.setView(v)}
+      />{/if}
     <Button look="quiet" icon={Settings} label="Settings" keys="Mod+," onclick={() => run("settings.open")} />
   </div>
+  {#if coming.path || desk.loading}<i class="coming"></i>{/if}
 </header>
 <Dialog bind:open={renaming} title="Rename workspace" width={400}>
   <form
@@ -134,22 +141,48 @@
       renaming = false;
     }}
   >
-    <!-- svelte-ignore a11y_autofocus --><input class="text" autofocus bind:value={name} aria-label="Name" />
+    <!-- svelte-ignore a11y_autofocus --><input class="field" autofocus bind:value={name} aria-label="Name" />
     <div class="end"><Button look="solid" type="submit">Rename</Button></div>
   </form>
 </Dialog>
 
 <style>
   nav i {
-    margin-left: 6px;
-    padding: 1px 5px;
+    min-width: 16px;
+    margin: 0 -2px 0 6px;
+    padding: 0 5px;
     border-radius: 8px;
     background: var(--press);
     color: var(--ink-2);
-    font: 600 10px/1.4 var(--mono);
-    font-style: normal;
+    font: 600 10px/16px var(--mono);
+    text-align: center;
+  }
+  /* Something is on its way. Nothing is said of it for the first third of a second. */
+  .coming {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    bottom: -1px;
+    width: 18%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--path);
+    animation: come 1.3s 0.3s var(--ease) infinite alternate backwards;
+  }
+  @keyframes come {
+    0% {
+      translate: -100% 0;
+    }
+    1% {
+      translate: 0 0;
+    }
+    100% {
+      translate: 456% 0;
+    }
   }
   header {
+    position: relative;
+    overflow: clip visible;
     display: grid;
     /* The search stands in the middle for as long as the sides leave it there, and gives way before anything touches. */
     grid-template-columns: minmax(max-content, 1fr) minmax(140px, 420px) minmax(max-content, 1fr);
@@ -199,6 +232,10 @@
     color: var(--ink);
     font: 550 13px/1 var(--sans);
   }
+  .name > :global(.chev) {
+    flex: none;
+    color: var(--ink-4);
+  }
   .name:hover {
     background: var(--hover);
   }
@@ -208,6 +245,8 @@
   }
   nav button {
     position: relative;
+    display: flex;
+    align-items: center;
     height: var(--h-bar);
     padding: 0 10px;
     color: var(--ink-3);
@@ -251,28 +290,6 @@
   kbd {
     font: 500 10.5px/1 var(--mono);
   }
-  .views {
-    display: flex;
-    padding: 2px;
-    gap: 1px;
-    border: 1px solid var(--line-2);
-    border-radius: 7px;
-  }
-  .views button {
-    display: grid;
-    place-items: center;
-    width: 27px;
-    height: 24px;
-    border-radius: 5px;
-    color: var(--ink-4);
-  }
-  .views button:hover {
-    color: var(--ink);
-  }
-  .views [aria-pressed="true"] {
-    background: var(--press);
-    color: var(--ink);
-  }
   .off {
     font: var(--t-control);
     color: var(--warn);
@@ -292,20 +309,6 @@
     nav button {
       padding: 0 8px;
     }
-  }
-  .text {
-    width: 100%;
-    height: 38px;
-    padding: 0 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-3);
-    background: var(--bg);
-    color: var(--ink);
-    font: 14px var(--sans);
-    outline: none;
-  }
-  .text:focus {
-    border-color: var(--path-mid);
   }
   .end {
     display: flex;

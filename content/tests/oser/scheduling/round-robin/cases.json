@@ -1,0 +1,15 @@
+[
+  {"name": "First come, first served: a task runs to its end", "args": "fcfs", "stdin": "A 0 3\nB 0 2\n", "stdout": "A A A B B\nA response 0 turnaround 3\nB response 3 turnaround 5\n", "code": 0},
+  {"name": "Round robin: turns of one tick", "args": "rr 1", "stdin": "A 0 3\nB 0 2\n", "stdout": "A B A B A\nA response 0 turnaround 5\nB response 1 turnaround 4\n", "code": 0},
+  {"name": "Turns of two ticks", "args": "rr 2", "stdin": "A 0 5\nB 0 3\n", "stdout": "A A B B A A B A\nA response 0 turnaround 8\nB response 2 turnaround 7\n", "code": 0},
+  {"name": "Response and turnaround count from the arrival", "args": "fcfs", "stdin": "A 0 5\nB 2 4\n", "stdout": "A A A A A B B B B\nA response 0 turnaround 5\nB response 3 turnaround 7\n", "code": 0},
+  {"name": "The order of arrival decides, not that of the input", "args": "fcfs", "stdin": "B 2 2\nC 1 1\nA 0 3\n", "stdout": "A A A C B B\nB response 2 turnaround 4\nC response 2 turnaround 3\nA response 0 turnaround 3\n", "code": 0},
+  {"name": "Who arrives together runs in the order of the input", "args": "fcfs", "stdin": "C 1 1\nA 1 1\nB 0 3\n", "stdout": "B B B C A\nC response 2 turnaround 3\nA response 3 turnaround 4\nB response 0 turnaround 3\n", "code": 0},
+  {"name": "Nobody runs when nobody is there", "args": "rr 2", "stdin": "A 2 1\nB 5 3\n", "stdout": "- - A - - B B B\nA response 0 turnaround 1\nB response 0 turnaround 3\n", "code": 0},
+  {"name": "A task that is alone begins its next turn at once", "args": "rr 1", "stdin": "A 0 3\n", "stdout": "A A A\nA response 0 turnaround 3\n", "code": 0},
+  {"name": "Who arrives as a turn ends comes before the task that had it", "args": "rr 2", "stdin": "A 0 4\nB 2 1\n", "stdout": "A A B A A\nA response 0 turnaround 5\nB response 0 turnaround 1\n", "code": 0},
+  {"name": "Who arrives during a turn waits for its end", "args": "rr 3", "stdin": "A 0 5\nB 1 1\n", "stdout": "A A A B A A\nA response 0 turnaround 6\nB response 2 turnaround 3\n", "code": 0},
+  {"name": "What a finished task leaves of its turn is not for the next one", "args": "rr 3", "stdin": "A 0 1\nB 0 4\nC 0 4\n", "stdout": "A B B B C C C B C\nA response 0 turnaround 1\nB response 1 turnaround 8\nC response 4 turnaround 9\n", "code": 0},
+  {"name": "A long turn makes it first come, first served", "args": "rr 100", "stdin": "A 0 4\nB 1 2\nC 1 3\n", "stdout": "A A A A B B C C C\nA response 0 turnaround 4\nB response 3 turnaround 5\nC response 5 turnaround 8\n", "code": 0},
+  {"name": "Five tasks", "args": "rr 2", "stdin": "A 0 5\nB 1 3\nC 4 1\nD 4 4\nE 20 2\n", "stdout": "A A B B A A C D D B A D D - - - - - - - E E\nA response 0 turnaround 11\nB response 1 turnaround 9\nC response 2 turnaround 3\nD response 3 turnaround 9\nE response 0 turnaround 2\n", "code": 0}
+]

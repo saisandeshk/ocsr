@@ -5,6 +5,7 @@ import { isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
+import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
 import { tree } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -28,6 +29,7 @@ export default function (app: App) {
       name,
       dir,
       tools,
+      python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
       files: () => flat(tree(dir)).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
@@ -70,6 +72,10 @@ export default function (app: App) {
   app.on("files", (e) => {
     for (const [key, s] of sessions)
       if (key.startsWith(e.workspace + "/")) s.files((e.paths as string[]).map((p) => join(s.dir, p)));
+  });
+  // Without a workspace, it is the desk's own Python, which is anybody's.
+  app.on("packages", (e) => {
+    for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
   });
   const drop = (gone: (s: Session) => boolean) =>
     Promise.all(

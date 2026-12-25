@@ -181,8 +181,8 @@ const AT: Record<number, string> = {
   0x15: "discr",
   0x16: "discrValue",
   0x1b: "dir",
+  0x1d: "container",
   0x1c: "value",
-  0x1d: "containing",
   0x22: "inline",
   0x25: "producer",
   0x2f: "upper",
@@ -424,6 +424,8 @@ class Entries {
         const i = r.leb();
         return { index: i };
       }
+      case 0x16:
+        return this.value(u, r.leb(), implicit, wanted);
       default:
         throw new Error(`The debug information uses a form this reader does not know (0x${form.toString(16)}).`);
     }
@@ -996,7 +998,9 @@ class Types {
         const bits = { name, size, ...(d.bitSize && d.bitSize < size * 8 ? { width: Number(d.bitSize) } : {}) };
         if (enc === 2) return { k: "bool", ...bits };
         const quad = /128$/.test(name) ? ({ format: "quad" } as const) : {};
-        if (enc === 3 || enc === 0x80) return { k: "complex", name, size, ...(enc === 3 ? quad : { format: "int" }) };
+        if (enc === 3) return { k: "complex", name, size, ...quad };
+        if (enc === 0x80 && /^complex /.test(name))
+          return { k: "complex", name, size, signed: !/unsigned/.test(name), format: "int" };
         if (enc === 4)
           return { k: "float", name, size, ...(size === 2 && /bf/i.test(name) ? { format: "brain" } : quad) };
         if (enc === 0x0f) return { k: "float", name, size, format: "decimal" };
@@ -1050,10 +1054,8 @@ class Types {
           reference: d.tag !== T.pointer || undefined,
         };
       }
-      case T.memberPointer: {
-        const method = e.find(d.type)?.tag === T.subroutine || undefined;
-        return { k: "member", name: "member pointer", size: method ? 16 : 8, of: this.of(d.containing), method };
-      }
+      case T.memberPointer:
+        return this.toMember(d);
       case T.subroutine:
         return { k: "function", name: this.signature(d, ""), size: 1 };
       case T.unspecified:
@@ -1091,9 +1093,17 @@ class Types {
         const n = this.name(of);
         const inner = /^(.*?)(\[.*)$/.exec(n);
         const dims = counts.map((c) => `[${typeof c === "number" && c >= 0 ? c : ""}]`).join("");
+        const language = this.language(d);
         return {
           k: "array",
-          name: inner ? inner[1] + dims + inner[2] : n + dims,
+          name:
+            language === "Zig"
+              ? dims + n
+              : language === "Rust"
+                ? counts.reduceRight<string>((s, c) => `[${s}; ${typeof c === "number" && c >= 0 ? c : "?"}]`, n)
+                : inner
+                  ? inner[1] + dims + inner[2]
+                  : n + dims,
           size: 0,
           of,
           counts: counts.length ? counts : [-1],
@@ -1107,8 +1117,16 @@ class Types {
         return { k: "opaque", name: tidy(name) || "?", size };
     }
   }
+  private toMember(d: Die): Type {
+    const of = this.of(d.container);
+    const what = d.type === undefined ? undefined : this.e.find(d.type);
+    const star = `${this.name(of)}::*`;
+    return what?.tag === T.subroutine
+      ? { k: "member", name: this.signature(what, `(${star})`), size: 16, of, function: true }
+      : { k: "member", name: `${this.name(this.of(d.type))} ${star}`, size: 8, of, function: false };
+  }
   private signature(d: Die, middle: string) {
-    const args = d.kids.filter((k) => k.tag === T.param).map((k) => this.name(this.of(k.type)));
+    const args = d.kids.filter((k) => k.tag === T.param && !k.artificial).map((k) => this.name(this.of(k.type)));
     return `${this.name(this.of(d.type))} ${middle}(${args.join(", ") || "void"})`;
   }
   private struct(d: Die, raw: string, size: number): Type {
@@ -1193,6 +1211,7 @@ class Types {
     const std = this.qualified(d);
     if (
       /^(std|__gnu_cxx|alloc|core)::/.test(std) ||
+      (t.members.length === 2 && t.members.some((m) => m.name === "payload") && this.language(d) === "Zig") ||
       name === "&str" ||
       name.startsWith("&[") ||
       name.startsWith("&mut [") ||
@@ -1209,6 +1228,15 @@ class Types {
     return this.list;
   }
   /** In C a structure's name comes with its keyword. */
+  /** Zig calls itself C there, and only says who wrote it. */
+  private language(d: Die): "Zig" | "Rust" | "C" {
+    const root = d.unit.root;
+    return Number(root?.language) === 0x1c
+      ? "Rust"
+      : String(this.e.get(root, "producer") ?? "").startsWith("zig")
+        ? "Zig"
+        : "C";
+  }
   private inC(d: Die) {
     return [1, 2, 0x0c, 0x1d, 0x2c, 0x3e].includes(Number(d.unit.root?.language));
   }
@@ -1270,6 +1298,25 @@ class Types {
       const a = this.align(type);
       return Math.ceil(header / a) * a;
     };
+    const payload = t.members.find((m) => m.name === "payload");
+    if (payload && t.members.length === 2 && this.language(d) === "Zig") {
+      const mark = t.members.find((m) => m !== payload)!;
+      const kinds = this.strip(mark.type);
+      const held = this.strip(payload.type);
+      if (mark.name === "some") return { as: "optional", of: payload.type, has: mark.at, at: payload.at, none: "null" };
+      if (mark.name === "error")
+        return { as: "result", of: payload.type, at: payload.at, error: mark.at, errors: mark.type };
+      if (mark.name === "tag" && kinds?.k === "enum" && held?.k === "struct")
+        t.cases = {
+          at: mark.at,
+          size: kinds.size,
+          of: kinds.names.map(([name, is]) => {
+            const m = held.members.find((x) => x.name === name);
+            return { is, member: { name, type: m?.type ?? -1, at: payload.at + (m?.at ?? 0) } };
+          }),
+        };
+      return;
+    }
     switch (head) {
       case "basic_string": {
         const s = p("_M_dataplus", "_M_p");
@@ -1829,7 +1876,10 @@ export function describe(
           const known =
             locate(k.location instanceof Uint8Array ? k.location : undefined, frameBase, held) ?? fixedValue(k);
           const l = known && uses(known);
-          if (name === "__closure") closure = l;
+          if (name === "__closure") {
+            closure = l;
+            continue;
+          }
           // What a lambda or a closure has captured was there before it was called.
           const captured = l?.then?.[0] === "*" && (rust || (closure && l.in === "frame" && l.at === closure.at));
           f.vars.push({

@@ -5,6 +5,7 @@
   import type { Problem } from "../../../../shared/types";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { listed, problems } from "./problems.svelte";
   import { runner } from "./run.svelte";
@@ -74,10 +75,7 @@
           </div>{/each}
       </div>
     {/each}
-  {:else}<div class="none">
-      <p>No problems.</p>
-      <p class="faint">What compilers and language servers find is listed here.</p>
-    </div>{/each}
+  {:else}<Blank>No problems. What compilers and language servers find is listed here.</Blank>{/each}
 </div>
 
 <style>
@@ -129,7 +127,7 @@
     align-items: baseline;
     gap: 10px;
     width: 100%;
-    padding: 4px 13px;
+    padding: 4px 13px 4px 10px;
     line-height: 1.5;
     color: var(--ink-2);
   }
@@ -143,7 +141,7 @@
   }
   .pick :global(svg) {
     align-self: start;
-    margin-top: 3px;
+    margin: 3px -5px 0 0;
     color: var(--ink-4);
   }
   .error .pick :global(svg) {
@@ -178,7 +176,7 @@
     grid-template-columns: minmax(0, 1fr) 80px;
     width: 100%;
     gap: 10px;
-    padding: 2px 13px 2px 37px;
+    padding: 2px 13px 2px 29px;
     color: var(--ink-3);
     font-size: 12.5px;
   }
@@ -190,7 +188,7 @@
     display: block;
   }
   .fix {
-    padding: 3px 13px 7px 37px;
+    padding: 3px 13px 7px 29px;
   }
   .fix :global(.b) {
     max-width: 100%;
@@ -198,17 +196,7 @@
     letter-spacing: 0;
     overflow: hidden;
   }
-  .none {
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 6px;
-    height: 100%;
-    min-height: 80px;
-    color: var(--ink-3);
-    text-align: center;
-    padding: 12px;
-  }
+
   @container (max-width: 460px) {
     .pick {
       grid-template-columns: 14px minmax(0, 1fr) 44px;

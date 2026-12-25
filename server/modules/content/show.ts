@@ -464,6 +464,8 @@ export class Show {
     const kind =
       BOXES.find(([p]) => low.startsWith(p))?.[1] ??
       (SPEAKERS.has(low) ? "voice" : /^["“]/.test(name) ? "myth" : meaning ? "term" : "note");
+    // How to run the code elsewhere. Here every block has a button for that.
+    if (kind === "setup" && /^\W*Copy the code in this lesson|Paste it into any Python/.test(plain(l.rest))) return "";
     const after = (re: RegExp) => {
       const t = l.text.replace(re, "");
       return t === l.text ? "" : this.line(drop(l.bold, l.text.length - t.length));
@@ -539,11 +541,33 @@ export class Show {
   }
   private table(n: Of<"table">): string {
     const words = this.section === "words" && n.head.length > 1;
+    // How a word is said is worth its place only where that isn't how it is written.
+    const bare = (c: { kids: Token[] }) =>
+      plain(c.kids)
+        .toLowerCase()
+        .replace(/\(.*?\)|^\W*(the|an?) /g, "")
+        .replace(/[^\p{L}\p{N}]/gu, "");
+    const plainly = (r: { kids: Token[] }[]) =>
+      words && r.length === 3 && [bare(r[0]), "aswritten", ""].includes(bare(r[2]));
+    const rows = n.rows.map((r) => (plainly(r) ? [r[0], r[1], { ...r[2], kids: [] }] : r));
+    const columns = words && n.rows.every(plainly) ? 2 : Infinity;
     const cell = (tag: string, c: { kids: Token[]; align: string }, attrs = "") =>
       `<${tag}${attrs}${c.align && c.align !== "left" ? ` data-align="${c.align}"` : ""}>${this.line(c.kids)}</${tag}>`;
     const row = (r: { kids: Token[]; align: string }[]) =>
-      `<tr>${r.map((c, i) => (words && !i ? cell("th", c, ` scope="row" id="${this.id("w-" + slugOf(plain(c.kids)))}"`) : cell("td", c))).join("")}</tr>\n`;
-    return `<div class="table"><table${words ? ' class="words"' : ""}>\n${n.head.some((c) => c.kids.length) ? `<thead><tr>${n.head.map((c) => cell("th", c, ' scope="col"')).join("")}</tr></thead>\n` : ""}<tbody>\n${n.rows.map(row).join("")}</tbody></table></div>\n`;
+      `<tr>${r
+        .slice(0, columns)
+        .map((c, i) =>
+          words && !i ? cell("th", c, ` scope="row" id="${this.id("w-" + slugOf(plain(c.kids)))}"`) : cell("td", c),
+        )
+        .join("")}</tr>\n`;
+    return `<div class="table"><table${words ? ' class="words"' : ""}>\n${
+      n.head.some((c) => c.kids.length)
+        ? `<thead><tr>${n.head
+            .slice(0, columns)
+            .map((c) => cell("th", c, ' scope="col"'))
+            .join("")}</tr></thead>\n`
+        : ""
+    }<tbody>\n${rows.map(row).join("")}</tbody></table></div>\n`;
   }
 
   /* ── "You will need" ── */
