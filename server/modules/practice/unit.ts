@@ -1,6 +1,6 @@
-// Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c, tests.cpp or tests.py.
+// Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c, tests.cpp, tests.rs or tests.py.
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
 import type { Checked, Result } from "../../../shared/practice.ts";
@@ -8,7 +8,7 @@ import { root } from "../../config.ts";
 import { inside } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
 import { program } from "../run/belong.ts";
-import { fromText, Files } from "../run/problems.ts";
+import { fromPanic, fromRust, fromText, Files } from "../run/problems.ts";
 import { which } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 
@@ -44,7 +44,7 @@ const run = (
   args: string[],
   o: { cwd: string; env?: Record<string, string>; signal: AbortSignal; ms: number },
 ) =>
-  new Promise<{ code: number | null; out: string; late: boolean }>((done) => {
+  new Promise<{ code: number | null; by: string | null; out: string; late: boolean }>((done) => {
     const p = spawn(cmd, args, {
       cwd: o.cwd,
       detached: true,
@@ -69,11 +69,11 @@ const run = (
       });
     p.on("error", (e) => {
       clearTimeout(t);
-      done({ code: 127, out: String(e.message), late });
+      done({ code: 127, by: null, out: String(e.message), late });
     });
-    p.on("close", (code) => {
+    p.on("close", (code, by) => {
       clearTimeout(t);
-      done({ code, out, late });
+      done({ code, by, out, late });
     });
   });
 
@@ -126,6 +126,78 @@ async function buildCpp(
   }
   return { exe };
 }
+/** Tests in Rust are a module at the end of a copy of the reader's file, so that they see what is private and lines keep their
+    numbers. The copy is a library, whose main nobody calls. */
+async function buildRust(
+  at: string,
+  w: Pick<Work, "dir" | "path" | "signal">,
+): Promise<{ exe: string } | Partial<Checked>> {
+  const rustc = which("rustc");
+  if (!rustc) return { broken: "There is no Rust compiler here." };
+  const entry = inside(w.dir, w.path);
+  const folder = dirname(entry);
+  const compile = (cwd: string, ...args: string[]) =>
+    run(rustc, ["--edition", "2024", "-g", "-A", "warnings", "--error-format=json", ...args], {
+      cwd,
+      signal: w.signal,
+      ms: 30_000,
+    });
+  const ours = '#[macro_use]\n#[path = "check.rs"]\nmod __check;\n#[path = "tests.rs"]\npub mod __tests;\n';
+  writeFileSync(join(at, "yours.rs"), `${readFileSync(entry, "utf8")}\n${ours}`);
+  writeFileSync(join(at, "main.rs"), "fn main() {\n    yours::__tests::__run()\n}\n");
+  cpSync(join(root, "native/include/check.rs"), join(at, "check.rs"));
+  // Panics and debug information name the reader's file, not the copy.
+  const both = await compile(at, "--crate-type=lib", `--remap-path-prefix=yours.rs=${entry}`, "yours.rs");
+  if (both.code) {
+    // By itself, the reader's file shows whether the mistake is in it or in what the tests find there.
+    const mine = await compile(folder, "--crate-type=lib", "--emit=metadata", "--out-dir", at, basename(entry));
+    if (mine.code)
+      return {
+        problems: fromRust(mine.out, new Files(w.dir, folder)).problems,
+        broken: "It does not compile yet. The Problems panel says where.",
+      };
+    const { problems, text } = fromRust(both.out, new Files(at));
+    return { broken: `The tests cannot use your file yet: ${problems[0]?.message ?? text.slice(0, 2000)}.` };
+  }
+  const exe = join(at, "check");
+  const link = await compile(at, "-o", exe, "--extern", "yours=libyours.rlib", "main.rs");
+  return link.code ? { broken: fromRust(link.out, new Files(at)).text.slice(0, 2000) } : { exe };
+}
+/** Runs each test in a process of its own, as check.h does for C. */
+async function runRust(exe: string, at: string, w: Work): Promise<Result[]> {
+  const results: Result[] = [];
+  const names = (await run(exe, [], { cwd: at, signal: w.signal, ms: 5000 })).out.split("\n").filter(Boolean);
+  let patience = 5000;
+  for (const id of names) {
+    const began = performance.now();
+    const end = join(at, `${id}.ok`);
+    const env = { CHECK_ONLY: id, CHECK_OUT: end, RUST_BACKTRACE: "0" };
+    const r = await run(exe, [], { cwd: at, env, signal: w.signal, ms: patience });
+    const res: Result = { name: spoken(id), id, ok: existsSync(end) && !r.code, ms: performance.now() - began };
+    const [told, call, got, want] =
+      /\u0001([^\u0001]*)\u0001(?:([^\u0001]*)\u0001([^\u0001]*)\u0001)?\n/.exec(r.out) ?? [];
+    const panic = fromPanic(r.out, new Files(w.dir), "rust")?.crash;
+    if (r.late) {
+      res.ok = false;
+      res.message = "It did not come to an end.";
+      patience = 1000;
+    } else if (told) Object.assign(res, got === undefined ? { asserted: call } : { call, op: "==", got, want });
+    else if (!res.ok && panic) {
+      Object.assign(res, { error: panic.what, message: panic.why });
+      if (panic.path) res.own = { path: panic.path, line: panic.line! };
+    } else if (/has overflowed its stack/.test(r.out))
+      Object.assign(res, {
+        error: "Stack overflow",
+        message: "Your functions called each other until the stack was full.",
+      });
+    else if (r.by) Object.assign(res, { error: r.by, message: `Stopped by ${r.by}.` });
+    else if (!res.ok) res.message = `Your code ended the program with status ${r.code}.`;
+    const said = r.out.replace(told ?? "", "").replace(/\n?^thread '.*panicked at [\s\S]*?\nnote: .*\n/m, "");
+    if (said.trim()) res.out = said;
+    results.push(res);
+  }
+  return results;
+}
 /** Builds the tests of a C file together with it, in a folder of their own. */
 async function build(
   file: string,
@@ -133,6 +205,7 @@ async function build(
   w: Pick<Work, "dir" | "path" | "signal">,
 ): Promise<{ exe: string } | Partial<Checked>> {
   if (extname(file) === ".cpp") return buildCpp(at, w);
+  if (extname(file) === ".rs") return buildRust(at, w);
   const cc = which("gcc") || which("clang");
   const flags = ["-std=gnu17", ...FLAGS];
   if (!cc) return { broken: "There is no C compiler here." };
@@ -237,8 +310,13 @@ export async function unit(file: string, w: Work): Promise<Checked> {
     }
     const b = await build(file, at, w);
     if (!("exe" in b)) return { ...out, ...b };
-    const results = join(at, "results.jsonl");
     const exe = b.exe as string;
+    if (extname(file) === ".rs") {
+      const results = await runRust(exe, at, w);
+      const passed = results.filter((x) => x.ok).length;
+      return { ...out, results, passed, total: results.length, ms: performance.now() - t0 };
+    }
+    const results = join(at, "results.jsonl");
     const r = await run(exe, [], { cwd: at, env: { CHECK_OUT: results }, signal: w.signal, ms: 120_000 });
     const said = existsSync(results)
       ? readFileSync(results, "utf8")
