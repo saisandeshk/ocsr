@@ -150,9 +150,13 @@ export async function openApp(
     context,
     page,
     errors,
-    go: (hash: string) =>
-      page.evaluate((h) => {
+    /** Goes to another screen, and waits until the page has turned to it. */
+    go: async (hash: string) => {
+      await page.evaluate(async (h) => {
         location.hash = h;
-      }, hash),
+        await new Promise((r) => setTimeout(r));
+      }, hash);
+      await page.waitForFunction(() => !document.querySelector("header .coming"));
+    },
   };
 }

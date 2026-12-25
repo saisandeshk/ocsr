@@ -5,6 +5,7 @@ export type Draft = {
   path: string;
   text: string;
   /** The text on disk the typing started from. */ base: string;
+  /** What was sent since and never confirmed. */ tried?: string[];
   at: number;
   owner: string;
 };
@@ -64,6 +65,13 @@ export const drafts = {
     } catch {
       void this.put(d);
     }
+  },
+  /** Calls `f` when another window has just left a text here. On a busy machine it can arrive after the news that the window
+   *  is gone. */
+  arrive(ws: () => string, f: () => void) {
+    addEventListener("storage", (e) => {
+      if (e.newValue && e.key?.startsWith(prefix + ws() + "\n")) f();
+    });
   },
   /** Drafts of a workspace that no open window is looking after. The browser may still count a window that was closed a moment
    *  ago, so `more` is called whenever one of the others is really gone. */

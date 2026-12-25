@@ -58,11 +58,13 @@ const key = async (...keys: string[]) => {
   for (const k of keys) await page.keyboard.press(k);
 };
 const type = (t: string, p = page) => p.keyboard.type(t);
+/** Clicks into the code that is on the screen. Its first line may be far above. */
 const code = async (p = page, n = 0) => {
   await panes(p)
     .nth(n)
-    .locator(".view-lines")
-    .click({ position: { x: 200, y: 12 } });
+    .locator(".monaco-editor .overflow-guard")
+    .first()
+    .click({ position: { x: 260, y: 12 } });
 };
 const file = (name: string) => page.getByRole("treeitem", { name });
 const go = async (what: string) => {
@@ -195,6 +197,24 @@ test("a window closed while the line is cut gives its text back, merged with wha
     "both changes on the disk",
   );
 });
+test("a save whose answer was lost is known again, also when the window closes and the file changes meanwhile", async () => {
+  await code();
+  await key("Control+End");
+  line.set("deaf");
+  await type("// written, and nobody was told\n");
+  await until(() => disk("main.c")!.endsWith("// written, and nobody was told\n"), "written");
+  line.set("cut");
+  await type("// and more\n");
+  await page.waitForTimeout(60);
+  await page.goto("about:blank");
+  writeFileSync(join(dir, "main.c"), "// from outside again\n" + disk("main.c"));
+  line.set("up");
+  await visit();
+  await until(
+    () => /^\/\/ from outside again\n[^]*\/\/ written, and nobody was told\n\/\/ and more\n$/.test(disk("main.c")!),
+    "all three changes on the disk",
+  );
+});
 test("a window closed beside another one leaves its text to that one, which is typing itself", async () => {
   const other = await app.context.newPage();
   other.setDefaultTimeout(6000 * patience);
@@ -214,6 +234,30 @@ test("a window closed beside another one leaves its text to that one, which is t
     "both on the disk",
     15_000,
   );
+});
+test("what another window leaves behind arrives, even when the browser says first that the window is gone", async () => {
+  // Two windows that nobody holds a lock for any more, and only then their texts, one while the other is being taken over.
+  const ghost = await app.context.newPage();
+  await ghost.goto(line.base + "/health");
+  const [main, list] = [disk("main.c")!, disk("src/list.h")!];
+  await ghost.evaluate(
+    ([ws, main, list]) => {
+      const leave = (path: string, base: string, owner: string) =>
+        localStorage.setItem(
+          `ocsr:draft:${ws}\n${path}\n${owner}`,
+          JSON.stringify({ ws, path, text: `// left in ${path}\n` + base, base, at: 0, owner }),
+        );
+      leave("main.c", main, "ghost-1");
+      setTimeout(() => leave("src/list.h", list, "ghost-2"), 3);
+    },
+    [ws.id, main, list],
+  );
+  await until(() => disk("main.c") === "// left in main.c\n" + main, "the first text");
+  await until(() => disk("src/list.h") === "// left in src/list.h\n" + list, "the second text");
+  await ghost.close();
+  writeFileSync(join(dir, "main.c"), main);
+  writeFileSync(join(dir, "src/list.h"), list);
+  await until(async () => !(await text()).includes("left in"), "the window follows the disk");
 });
 test("text that could not be saved is there again when its workspace is opened again", async () => {
   await page.locator(".ide .native-edit-context, .ide textarea.inputarea").first().focus();
@@ -447,8 +491,11 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
   await key("Enter");
   await until(() => disk("src/list.h")!.startsWith("int first;\n"), ":w");
 });
+// The last one is Monaco's own note: letters were typed while the language server was still coloring the text before them.
 test("nothing went wrong on the page", () =>
   assert.deepEqual(
-    app.errors.filter((e) => !/ERR_|WebSocket|not answering|Failed to fetch|status of 40[049]/.test(e)),
+    app.errors.filter(
+      (e) => !/ERR_|WebSocket|not answering|Failed to fetch|status of 40[049]|Invalid Semantic Tokens Data/.test(e),
+    ),
     [],
   ));

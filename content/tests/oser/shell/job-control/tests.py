@@ -27,6 +27,11 @@ def state(pid):
     return s and s[0]
 
 
+def goes_on(pid):
+    """Neither stopped nor ended. Whether it sleeps or computes at this very moment does not matter."""
+    return state(pid) in ("S", "R", "D")
+
+
 patience = 3  # seconds. After one wait in vain the others are shorter: it is often the same mistake.
 
 
@@ -156,7 +161,7 @@ def test_bg_lets_it_go_on_behind_the_prompt(terminal):
     terminal.type(CTRL_Z)
     terminal.prompt()
     terminal.do("bg")
-    assert soon(lambda: state(pid) == "S")
+    assert soon(lambda: goes_on(pid))
     terminal.is_ready()
 
 
@@ -167,7 +172,7 @@ def test_ctrl_c_at_the_prompt_ends_nothing(terminal):
     terminal.do("bg")
     terminal.type(CTRL_C)
     assert "still here" in terminal.do("echo still     here")
-    assert state(pid) == "S"
+    assert goes_on(pid)
 
 
 def test_fg_brings_it_back_from_the_background(terminal):
@@ -190,7 +195,7 @@ def test_fg_goes_on_with_a_stopped_job(terminal):
         terminal.prompt()
         assert state(pid) == "T"
         terminal.type("fg\n")
-        assert soon(lambda: terminal.in_front() == pid and state(pid) == "S")
+        assert soon(lambda: terminal.in_front() == pid and goes_on(pid))
     terminal.type(CTRL_C)
     terminal.prompt()
     assert state(pid) is None

@@ -167,6 +167,7 @@
     desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) });
     last = desk.sources.find((s) => s.id === id)?.at;
   }
+  $effect(() => on("leaving", mark));
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
   function call(title: string, by?: string) {
     if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
