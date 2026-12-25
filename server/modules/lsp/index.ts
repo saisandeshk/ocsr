@@ -1,13 +1,14 @@
 // Language servers for the editor. A window opens /ws/lsp/<workspace>/<server> and speaks the language server protocol,
 // without the introductions: those are made here, once, however many windows there are (session.ts).
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
 import type { Libs } from "../../libs.ts";
 import type { Packages } from "../../packages.ts";
 import type { Pythons } from "../../python.ts";
+import { onFirstRun } from "../../ran.ts";
 import type { Tools } from "../../tools.ts";
 import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
@@ -119,6 +120,8 @@ export default function (app: App) {
       if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
         void s.packages(e.paths);
   });
+  // What came with the files may be used from now on: its Python, its build scripts.
+  onFirstRun((dir) => app.emit("packages", { workspace: basename(dir), paths: [dir] }));
   // clangd learns from its environment where headers are, the shell's which programs there are, and only when they start.
   app.on("libs", (e) => {
     if (e.phase !== "ready") return;

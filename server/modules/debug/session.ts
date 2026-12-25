@@ -7,6 +7,7 @@ import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import type { Start } from "../../python.ts";
+import { ranHere } from "../../ran.ts";
 import { build, NotBuilt, reached, type Built } from "./build.ts";
 import type { Engine, Hooks, Look, Seen, Spot, Why } from "./engine.ts";
 import { Gdb } from "./gdb.ts";
@@ -189,6 +190,7 @@ export class Session {
   }
 
   private async launch() {
+    ranHere(this.dir);
     this.close();
     const run = ++this.run;
     const r = this.request!;

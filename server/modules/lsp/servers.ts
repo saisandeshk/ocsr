@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import type { Libs } from "../../libs.ts";
 import { goWork, type Packages } from "../../packages.ts";
+import { ran } from "../../ran.ts";
 import { imports } from "../../../shared/python.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
@@ -487,10 +488,28 @@ export const specs: Record<string, Spec> = {
     },
     settings(p) {
       const { cargo, linkedProjects } = crates.projects(p);
+      // To understand a project it builds it, and that runs its build scripts and macros: a stranger's programs, until the
+      // reader has run something here. Even to ask cargo what is in it starts the compiler, or what .cargo/config.toml calls so.
+      const reading = cargo && !ran(p.dir);
+      const own = join(p.memo.sysroot ?? "", "bin/rustc");
       return {
         "rust-analyzer": {
-          cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) },
-          checkOnSave: cargo,
+          cargo: {
+            targetDir: true,
+            ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}),
+            ...(reading
+              ? {
+                  buildScripts: { enable: false },
+                  extraEnv: {
+                    RUSTC_WRAPPER: "",
+                    RUSTC_WORKSPACE_WRAPPER: "",
+                    RUSTC: existsSync(own) ? own : p.memo.rustc,
+                  },
+                }
+              : {}),
+          },
+          ...(reading ? { procMacro: { enable: false } } : {}),
+          checkOnSave: cargo && !reading,
           completion: { postfix: { enable: true } },
           hover: { actions: { enable: false } },
           inlayHints: { closingBraceHints: { enable: false } },
@@ -538,7 +557,8 @@ export const specs: Record<string, Spec> = {
         zig_exe_path: p.memo.zig,
         enable_snippets: true,
         enable_argument_placeholders: true,
-        enable_build_on_save: existsSync(join(p.dir, "build.zig")),
+        // It runs the project's build.zig, which is a program too.
+        enable_build_on_save: existsSync(join(p.dir, "build.zig")) && ran(p.dir),
         inlay_hints_hide_redundant_param_names: true,
       },
     }),

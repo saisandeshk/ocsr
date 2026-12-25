@@ -25,6 +25,8 @@ export class Screen {
   full: () => boolean = () => false;
   /** Lines the runtime prints about being debugged. */
   hide?: RegExp;
+  /** Hears what `hide` takes out. */
+  onHide?: (text: string) => void;
 
   constructor(size: [number, number] | undefined, show: (data: string) => void) {
     this.size = size ?? [80, 24];
@@ -54,7 +56,7 @@ export class Screen {
     return this.child;
   }
   private take(d: string) {
-    if (this.hide) d = d.replace(this.hide, "");
+    if (this.hide) d = d.replace(this.hide, (m) => (this.onHide?.(m), ""));
     if (!d) return;
     this.pending += d;
     this.timer ??= setTimeout(() => this.flush(), 12);

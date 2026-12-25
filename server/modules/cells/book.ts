@@ -27,6 +27,7 @@ import {
 import type { About, Answer, Question } from "../../../shared/know.ts";
 import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { ranHere } from "../../ran.ts";
 import { markdown } from "../lsp/python/docstring.ts";
 import { usualFirst } from "../lsp/python/popular.ts";
 import { size } from "../run/tty.ts";
@@ -458,6 +459,7 @@ export class Book {
     });
   }
   private async start() {
+    ranHere(this.dir);
     this.state = { phase: "starting" };
     this.tell({ session: this.state });
     this.n = 0;

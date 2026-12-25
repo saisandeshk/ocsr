@@ -58,12 +58,20 @@ export class Node implements Engine {
     const command = [
       process.execPath,
       `--inspect-brk=127.0.0.1:${port}`,
-      "--inspect-publish-uid=http",
+      // Whoever knows the inspector's address can run programs as the owner. Over HTTP everybody on this machine could ask for it.
+      "--inspect-publish-uid=stderr",
       "--enable-source-maps",
       o.built.program,
       ...words(o.built.args),
     ];
-    o.screen.hide = /Debugger attached\.\r?\n|Waiting for the debugger to disconnect\.\.\.\r?\n/g;
+    // So it says it to us alone, and those lines are taken out of what the program shows.
+    let url = "";
+    o.screen.onHide = (t) => {
+      const m = /ws:\/\/\S+/.exec(t);
+      if (m && !url) url = m[0];
+    };
+    o.screen.hide =
+      /Debugger listening on ws:\/\/\S+\r?\n|For help, see: https:\/\/nodejs\.org[^\r\n]*\r?\n|Debugger attached\.\r?\n|Waiting for the debugger to disconnect\.\.\.\r?\n/g;
     const p = o.screen.spawn(
       o.stdin ? ["sh", "-c", `exec "$@" < ${shell(o.stdin)}`, "sh", ...command] : command,
       o.built.cwd,
@@ -77,16 +85,7 @@ export class Node implements Engine {
       this.over = true;
       this.hooks.ended({ code: signal ? null : exitCode, signal: signal ? `signal ${signal}` : null });
     });
-    let url = "";
-    for (let i = 0; i < 200 && !url && !this.over; i++) {
-      url = await fetch(`http://127.0.0.1:${port}/json/list`)
-        .then((r) => r.json())
-        .then(
-          (l: any) => l[0]?.webSocketDebuggerUrl ?? "",
-          () => "",
-        );
-      if (!url) await new Promise((r) => setTimeout(r, 25));
-    }
+    for (let i = 0; i < 400 && !url && !this.over; i++) await new Promise((r) => setTimeout(r, 25));
     if (this.over) return;
     if (!url) throw new Error("Node did not open its inspector.");
     const ws = (this.ws = new WebSocket(url, { perMessageDeflate: false, maxPayload: 256 << 20 }));

@@ -6,6 +6,7 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { TerminalInfo } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
+import { ranHere } from "../ran.ts";
 import { Once } from "../once.ts";
 import { venv, type Tools } from "../tools.ts";
 import type { Workspaces } from "./workspaces.ts";
@@ -158,6 +159,7 @@ export default function (app: App) {
   app.route("POST", "/api/terminals/:workspace", async (c) => {
     const { cols, rows } = await c.json();
     if (of(c.params.workspace).length >= 24) throw new Fail(400, "There are 24 terminals open here. Close one first.");
+    ranHere(spaces.dir(c.params.workspace));
     return info(open(c.params.workspace, cols, rows));
   });
   app.route("PATCH", "/api/terminals/:workspace/:id", async (c) => {

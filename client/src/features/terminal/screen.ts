@@ -13,6 +13,7 @@ import { chord } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { fail } from "../../core/toast.svelte";
+import { cleanPaste, cleanText } from "./paste";
 
 export type Place = { path: string; line?: number; column?: number };
 type Options = {
@@ -131,6 +132,16 @@ export class Screen {
     const box = host.appendChild(document.createElement("div"));
     box.style.height = "100%";
     t.open(box);
+    // xterm would take it as it is. From above, this comes before it.
+    box.addEventListener(
+      "paste",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.paste(e.clipboardData?.getData("text") ?? "");
+      },
+      true,
+    );
     t.textarea?.setAttribute("aria-label", o.label);
     // Two windows may show one shell. It has the size of the one that is used.
     t.textarea?.addEventListener("focus", () => this.announce());
@@ -147,7 +158,7 @@ export class Screen {
       if (this.old || text === "?") return true;
       try {
         const b = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-        void navigator.clipboard.writeText(new TextDecoder().decode(b)).catch(() => {});
+        void navigator.clipboard.writeText(cleanText(new TextDecoder().decode(b))).catch(() => {});
       } catch {}
       return true;
     });
@@ -209,6 +220,10 @@ export class Screen {
     this.term.options.theme = theme();
     this.term.options.fontSize = size();
     this.fit();
+  }
+  /** Text that comes in one piece. The shell shows it, and runs nothing. */
+  paste(text: string) {
+    if (!this.old) this.term.paste(cleanPaste(text));
   }
   focus() {
     this.term.focus();

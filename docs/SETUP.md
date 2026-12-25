@@ -213,4 +213,5 @@ If the laptop takes the app later, paste the line [from above](#on-the-laptop) a
 - Each laptop has a key of its own on the machine, limited to opening the tunnel (`restrict,port-forwarding`). It cannot start a shell.
 - The desk asks for its own key as well, on every request. Other people with an account on the machine can reach the port, but not get past that.
 - What your own programs serve on the machine (`localhost:8080`) reaches your laptop through the desk, behind the same two keys. No port is opened for it.
+- A repository or an archive that you bring from the web is only read at first. Its build scripts, its macros and a Python that lies in it are not started until you have run something in that workspace yourself.
 - Someone with both keys can run programs as you. If a laptop is lost, run `ocsr laptop remove NAME` and `ocsr key new` on the machine.

@@ -8,6 +8,7 @@ import { traced, type Ask, type Tell } from "../../../shared/trace/protocol.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
 import type { Pythons, Start } from "../../python.ts";
+import { ranHere } from "../../ran.ts";
 import { build, NotBuilt, which, type Built } from "../debug/build.ts";
 import type { Trial } from "../practice/index.ts";
 import { linked } from "../run/build.ts";
@@ -169,6 +170,7 @@ export default function (app: App) {
       const mine = ++turn;
       if (m.do !== "record") return;
       try {
+        ranHere(spaces.dir(id));
         const r = await record(ws, id, m, () => mine === turn && ws.readyState === 1);
         if (mine === turn) now = r;
         else r?.stop();

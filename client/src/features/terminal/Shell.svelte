@@ -129,7 +129,7 @@
     const p = e.dataTransfer?.getData("ocsr/path") || e.dataTransfer?.getData("text/plain");
     if (!p) return;
     e.preventDefault();
-    screen?.term.paste(
+    screen?.paste(
       quote(
         cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : cwd ? "../".repeat(cwd.split("/").length) + p : p,
       ) + " ",

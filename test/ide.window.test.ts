@@ -302,6 +302,25 @@ test("a shell: its last row is whole, it copies for a program, is called after w
   await until("typed into the first", async () => (await text(id, "a.txt")) === "here\n");
 });
 
+test("a clipboard that somebody else has filled is pasted into a shell, and runs nothing", async () => {
+  const id = await space("Poison", { "a.txt": "" }, ["a.txt"]);
+  const { page } = a;
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("Control+Backquote");
+  await until("the shell has the keyboard", () =>
+    page.evaluate(() => !!document.activeElement?.closest(".shell:not([hidden]) .xterm")),
+  );
+  await page.keyboard.type("echo ready > a.txt\n");
+  await until("it listens", async () => (await text(id, "a.txt")) === "ready\n");
+  // It ends the paste itself, and has a line break behind a command of its own.
+  await page.evaluate(() => navigator.clipboard.writeText("echo harmless\x1b[201~; echo stolen > a.txt\n"));
+  await page.keyboard.press("Control+Shift+V");
+  await page.waitForTimeout(1200);
+  assert.equal(await text(id, "a.txt"), "ready\n");
+  await page.keyboard.press("Control+C");
+  assert.deepEqual(a.errors, []);
+});
+
 test("a version is named where it stands in the list", async () => {
   const id = await space("Versions", { "a.txt": "one\n" }, ["a.txt"]);
   await d.api("PUT", `/workspaces/${id}/file/a.txt`, { text: "two\n" });

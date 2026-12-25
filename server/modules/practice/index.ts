@@ -13,6 +13,7 @@ import { Fail, inside } from "../../http.ts";
 import { odd, wipe } from "../../plain.ts";
 import { imports } from "../../../shared/python.ts";
 import { importsOf, looking, type Pythons } from "../../python.ts";
+import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
@@ -561,6 +562,7 @@ export default function (app: App) {
     return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution, langs: w.langs } : null;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
+    ranHere(spaces.dir(c.params.workspace));
     const { path, cases: own } = await c.json();
     const stop = new AbortController();
     c.req.on("close", () => !c.res.writableEnded && stop.abort());

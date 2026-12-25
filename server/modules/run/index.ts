@@ -16,6 +16,7 @@ import { kindOf, type Packages } from "../../packages.ts";
 import type { Counter } from "../cost/index.ts";
 import type { Kernel } from "../kernel/index.ts";
 import type { Pythons } from "../../python.ts";
+import { ranHere } from "../../ran.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
@@ -501,7 +502,8 @@ export default function (app: App) {
       if (m.drawn) seat.watching?.drawn(m.drawn);
       else if (m.in !== undefined) l?.tty?.write(String(m.in));
       else if (m.size) l?.tty?.resize(m.size[0], m.size[1]);
-      else if (m.do === "run")
+      else if (m.do === "run") {
+        ranHere(spaces.dir(id));
         void begin(() =>
           start(id, m.request, (e) => "state" in e && all({ state: e.state }), {
             cols: m.cols,
@@ -509,7 +511,7 @@ export default function (app: App) {
             only: m.only,
           }),
         );
-      else if (m.do === "stop") {
+      } else if (m.do === "stop") {
         r.turn++;
         l?.stop();
       }

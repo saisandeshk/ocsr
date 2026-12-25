@@ -33,6 +33,7 @@ import type { App } from "./app.ts";
 import { cache, home } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { pins as pinned, python as wanted, type Arch, type Pack, type Tool } from "./pins.ts";
+import { ran } from "./ran.ts";
 import { bins } from "./libs.ts";
 
 /** `path` is the program to run. For servers written in JavaScript it is the script to give to Node; for debugpy, the folder for PYTHONPATH. */
@@ -70,8 +71,11 @@ export function which(cmd: string) {
   }
   return null;
 }
-/** The environment a Python program lives in: the one in its folder, or in a folder above it, up to its workspace. */
+const spaces = join(home, "workspaces") + sep;
+/** The environment a Python program lives in: the one in its folder, or in a folder above it, up to its workspace. One that came with
+ *  somebody's files is a program of theirs, and counts only when the reader has run something there. */
 export function venv(dir: string) {
+  if (dir.startsWith(spaces) && !ran(join(spaces, dir.slice(spaces.length).split(sep)[0]))) return;
   for (let d = dir; ; d = dirname(d)) {
     const p = [".venv", "venv"].map((v) => join(d, v, "bin/python")).find((p) => existsSync(p));
     if (p || !dirname(d).startsWith(join(home, "workspaces") + sep)) return p;
