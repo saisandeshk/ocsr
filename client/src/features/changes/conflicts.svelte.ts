@@ -56,7 +56,13 @@ export function teach(m: typeof M) {
     const model = m.editor.getModel(uri);
     if (model) settle(model, line, keep);
   });
+  // An editor that loses the keys in the moment after a change gives up asking for these lines, so it is told to ask again.
+  const again = new m.Emitter<any>();
+  const hear = (ed: M.editor.ICodeEditor) => ed.onDidBlurEditorText(() => setTimeout(() => again.fire(null)));
+  m.editor.getEditors().forEach(hear);
+  m.editor.onDidCreateEditor(hear);
   m.languages.registerCodeLensProvider("*", {
+    onDidChange: again.event,
     provideCodeLenses: (model) => ({
       dispose() {},
       lenses: find(model).flatMap((c) =>

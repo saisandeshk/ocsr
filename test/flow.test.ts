@@ -172,6 +172,28 @@ test("a page can be left over a slow line, also while an answer for it is still 
   await a.page.unroute("**/api/search?*");
 });
 
+test("a workspace can be left while its language server is still answering", async () => {
+  const code = await space("Half read", { "main.c": "struct p { int x; };\nint main(void) {\n  return 0;\n}\n" });
+  const other = await space("Elsewhere", { "a.txt": "x\n" });
+  const page = await a.context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.routeWebSocket("**/ws/lsp/**", (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => void setTimeout(() => ws.send(m), 300));
+  });
+  await page.goto(`${d.base}/#/w/${code}`);
+  await page.waitForSelector(".view-line");
+  await page.waitForTimeout(1200); // it has said what it can do, and is asked for the colors
+  for (const to of [other, code, other, code, other]) {
+    await page.evaluate((h) => void (location.hash = h), "/w/" + to);
+    await page.waitForTimeout(to === code ? 150 : 400);
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("a line that has gone silent is said to be gone, without anyone closing it", async () => {
   const page = await a.context.newPage();
   await page.clock.install();
