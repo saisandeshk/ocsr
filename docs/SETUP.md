@@ -19,7 +19,7 @@ You need `git`, `curl`, `tar` and an SSH server. For C and C++, install a compil
 sudo apt install git curl openssh-server build-essential gdb manpages-dev
 ```
 
-Python, Rust, Go, Zig and the language servers are fetched when they are first needed, unless the machine has them already. `ocsr doctor` lists it all.
+Python, Rust, Go, Zig and the language servers are fetched when they are first needed, unless the machine has them already. `ocsr doctor` lists it all. The first Python file you open lets the desk get to know your packages, which takes a few seconds once; the line below the editor says so while it lasts.
 
 **Starting by itself.** The service starts when you log in. To have it start with the machine and go on after you log out, run `loginctl enable-linger` once. Without systemd ocsr runs in the background until the machine restarts, and opening it from the laptop starts it again.
 

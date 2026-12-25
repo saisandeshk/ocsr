@@ -101,7 +101,7 @@ It gets the question as plain text, with what you see around it, and writes the 
 
 The desk uses the compilers a terminal would. Open one on the machine, make sure `gcc --version`, or whatever you are changing, says what you want, and run `ocsr restart` there. The service takes over that `PATH`, and **Settings, This desk** shows what it found.
 
-- **Python:** a `.venv` in a workspace is used for the programs in it, before any other Python.
+- **Python:** a `.venv` in a workspace is used for the programs in it. Without one, ocsr takes the first that has what a program imports, also one that you made with conda, virtualenv or pyenv. The line below the editor says which that is; click it to choose another for the whole workspace. What is missing goes into that `.venv`, or into the one you chose; otherwise into an environment of the desk's own, never into another of yours.
 - **Rust, Go and Zig:** the machine's own come first. Only without one does ocsr fetch its own.
 
 ## Another language server
