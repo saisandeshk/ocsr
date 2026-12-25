@@ -14,6 +14,7 @@ import {
   type Said,
   type SessionState,
 } from "../../shared/cells.ts";
+import { spotAt, type About, type Answer, type Question } from "../../shared/know.ts";
 import { patience, type Desk } from "./desk.ts";
 
 /** A window on one file, without the window. */
@@ -27,6 +28,8 @@ export class Win {
   names: Named[] = [];
   fails: string[] = [];
   /** Each time results went into the file. */ at: [number, number][] = [];
+  /** What `name?` brought. */ about?: About;
+  private answers = new Map<number, (a: Answer | null) => void>();
   ws: WebSocket;
   private ids: string[] = [];
   private n = 0;
@@ -51,6 +54,8 @@ export class Win {
       if (m.names) this.names = m.names;
       if (m.fail) this.fails.push(m.fail);
       if (m.at) this.at.push(m.at);
+      if (m.about) this.about = m.about;
+      if (m.knows) this.answers.get(m.knows.n)?.(m.knows.a);
     });
   }
   /** `keys`: for cells that are not code. */
@@ -70,6 +75,24 @@ export class Win {
   say(m: Asks) {
     if (m.do === "cells") this.ws.once("message", () => (this.first = true));
     this.ws.send(JSON.stringify(m));
+  }
+  private asked = 0;
+  /** What the session knows, as the editor asks it. */
+  ask(ask: Question) {
+    const n = ++this.asked;
+    return new Promise<Answer | null>((done) => {
+      this.answers.set(n, done);
+      this.say({ do: "know", n, ask });
+    });
+  }
+  /** What may be written at the end of a text. */
+  async list(text: string, asked = false) {
+    const lines = text.split("\n");
+    const spot = spotAt(lines, lines.length, lines.at(-1)!.length + 1);
+    return (spot && (await this.ask({ want: "list", asked, ...spot }))?.list) ?? [];
+  }
+  async tell(of: string) {
+    return (await this.ask({ want: "tell", of, mine: [], made: {} }))?.tell;
   }
   /** The name of a control: the one that is called so, or of this kind. */
   named(what: string) {
