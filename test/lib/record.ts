@@ -11,6 +11,7 @@ process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
 const { flagsFor, packets, recordNative } = await import("../../server/modules/trace/native.ts");
 const { build, which } = await import("../../server/modules/debug/build.ts");
+const { alone } = await import("../../server/modules/practice/unit.ts");
 const kept = join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
 /** The Zig that is here, if one is. */
 export const zig = which("zig") ?? (existsSync(kept) ? kept : "");
@@ -44,6 +45,8 @@ export async function record(
     exact?: boolean;
     /** What the program is told it is called. */
     name?: string;
+    /** It is built already. */
+    exe?: string;
   } = {},
 ): Promise<Recording> {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "ocsr-trace-"));
@@ -52,15 +55,17 @@ export async function record(
     writeFileSync(join(dir, name), text);
   }
   const main = o.main ?? Object.keys(files)[0];
-  const built = await build(
-    join(mine, basename(dir)),
-    dir,
-    {
-      path: main,
-      options: { ...o.options, flags: o.exact ? o.options?.flags : flagsFor(langOf(main) ?? "", o.options?.flags) },
-    },
-    { python: async () => "python3", zig: async () => zig },
-  );
+  const built = o.exe
+    ? { program: o.exe, env: {} }
+    : await build(
+        join(mine, basename(dir)),
+        dir,
+        {
+          path: main,
+          options: { ...o.options, flags: o.exact ? o.options?.flags : flagsFor(langOf(main) ?? "", o.options?.flags) },
+        },
+        { python: async () => "python3", zig: async () => zig },
+      );
   const exe = built.program;
   const env = { ...built.env, ...o.env };
   const from = performance.now();
@@ -91,6 +96,20 @@ export async function record(
     });
   });
   return { t, program: r.program, dir, exe, env, ms: performance.now() - from, bytes, problem: r.problem() };
+}
+
+/** Builds one of the tests in the file `tests`, for the reader's `files`, the way the app does it to record that test. */
+export async function tested(tests: string, id: string, files: Record<string, string>) {
+  const dir = mkdtempSync(join(tmpdir(), "ocsr-tested-"));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  const t = await alone(tests, id, { dir, path: Object.keys(files)[0], signal: new AbortController().signal });
+  const end = () => {
+    t.end();
+    rmSync(dir, { recursive: true, force: true });
+  };
+  if ("exe" in t) return { dir, exe: t.exe as string, env: t.env, end };
+  end();
+  throw new Error("It does not build: " + t.broken);
 }
 
 /** Records a Python program from its source text. */

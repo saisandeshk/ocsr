@@ -363,12 +363,14 @@ def globals_of(frame):
     return out
 
 
-def look():
+def look(called):
     frames, f, top = [], gdb.newest_frame(), None
     while f is not None and len(frames) < DEEPEST:
         own = function_at(f.pc() - (f.level() > 0))
         if own:
-            frames.append([own[0], f.find_sal().line, int(f.type() == gdb.INLINE_FRAME), variables_of(f)])
+            # A call may be the last of its line. What it gave back belongs to that line still.
+            line = gdb.find_pc_line(f.pc() - 1).line if called and not f.level() else f.find_sal().line
+            frames.append([own[0], line, int(f.type() == gdb.INLINE_FRAME), variables_of(f)])
         try:
             f = f.older()
         except gdb.error:
@@ -435,7 +437,7 @@ def main():
                     inferior.write_memory(at, bytes([POISON]) * min(4096, sp - at))
                 except gdb.MemoryError:
                     pass
-        put(["s", pc, look(), globals_of(frame), int(frame.read_register("rsp"))])
+        put(["s", pc, look(pc not in points), globals_of(frame), int(frame.read_register("rsp"))])
         if stops < len(ask):
             put(["m", [(read(at, n) or b"").hex() for at, n in ask[stops]]])
         stops += 1

@@ -18,6 +18,11 @@ static struct { long held, taken, grants, bytes; } heap = { 0, 0, -1, 0 };
 extern "C" {
 #endif
 extern void *__libc_malloc(size_t); extern void __libc_free(void *);
+/* The time machine follows malloc. Under it this is there (native/shim.c), and hears of our blocks: what one replaces, where it is, how
+   large, how much of it is known already, and who asked. */
+extern void ocsr_heap(void *was, void *now, size_t size, size_t known, void *caller) __attribute__((weak));
+static void *heap_tell(void *was, void *now, size_t size, size_t known, void *caller) { if (ocsr_heap && (was || now)) ocsr_heap(was, now, size, known, caller); return now; }
+#define HEAP_CALLER __builtin_return_address(0)
 struct heap_block { void *base; size_t size; uint64_t pad, mark; };   /* right before the block, 32 bytes */
 #define HEAP_LIVE 0x6c6976652d626c6bu
 #define HEAP_DEAD 0x646561642d626c6bu
@@ -51,23 +56,24 @@ static struct heap_block *heap_block_of(void *p, const char *freed)
     if (heap_differs((char *)p + b->size, 0xFD, HEAP_TAIL)) heap_stop("Something was written behind the end of a block of %zu bytes.\n", b->size);
     return b;
 }
-void *malloc(size_t size) { return heap_take(size, 16); }
-void *calloc(size_t n, size_t size) { size_t all; if (__builtin_mul_overflow(n, size, &all)) { errno = ENOMEM; return 0; } void *p = heap_take(all, 16); return p ? memset(p, 0, all) : 0; }
-void *aligned_alloc(size_t align, size_t size) { return heap_take(size, align < 16 ? 16 : align); }
-void *memalign(size_t align, size_t size) { return heap_take(size, align < 16 ? 16 : align); }
-int posix_memalign(void **to, size_t align, size_t size) { void *p = heap_take(size, align < 16 ? 16 : align); if (!p) return ENOMEM; *to = p; return 0; }
-void free(void *p)
+void *malloc(size_t size) { return heap_tell(0, heap_take(size, 16), size, 0, HEAP_CALLER); }
+void *calloc(size_t n, size_t size) { size_t all; if (__builtin_mul_overflow(n, size, &all)) { errno = ENOMEM; return 0; } void *p = heap_take(all, 16); if (p) memset(p, 0, all); return heap_tell(0, p, all, all, HEAP_CALLER); }
+void *aligned_alloc(size_t align, size_t size) { return heap_tell(0, heap_take(size, align < 16 ? 16 : align), size, 0, HEAP_CALLER); }
+void *memalign(size_t align, size_t size) { return heap_tell(0, heap_take(size, align < 16 ? 16 : align), size, 0, HEAP_CALLER); }
+int posix_memalign(void **to, size_t align, size_t size) { void *p = heap_take(size, align < 16 ? 16 : align); if (!p) return ENOMEM; *to = heap_tell(0, p, size, 0, HEAP_CALLER); return 0; }
+static void heap_give(void *p)
 {
     if (!p) return;
     int e = errno; struct heap_block *b = heap_block_of(p, "A block of %zu bytes was freed twice.\n"); b->mark = HEAP_DEAD; memset(p, 0xDD, b->size);
     heap_enter(); heap.held--; heap.bytes -= (long)b->size; struct heap_block *old = b; if (b->size < 1 << 16) { old = heap_dead.block[heap_dead.at]; heap_dead.block[heap_dead.at] = b; heap_dead.at = (heap_dead.at + 1) % 256; } heap_leave();
     if (old) { heap_look(old); __libc_free(old->base); } errno = e;
 }
+void free(void *p) { heap_give(p); heap_tell(p, 0, 0, 0, HEAP_CALLER); }
 void *realloc(void *p, size_t size)
 {
-    if (!p) return malloc(size);
-    struct heap_block *b = heap_block_of(p, "A block of %zu bytes was given to realloc after it was freed.\n"); if (!size) { free(p); return 0; }
-    void *to = heap_take(size, 16); if (!to) return 0; memcpy(to, p, size < b->size ? size : b->size); free(p); return to;
+    if (!p) return heap_tell(0, heap_take(size, 16), size, 0, HEAP_CALLER);
+    struct heap_block *b = heap_block_of(p, "A block of %zu bytes was given to realloc after it was freed.\n"); if (!size) { heap_give(p); return heap_tell(p, 0, 0, 0, HEAP_CALLER); }
+    void *to = heap_take(size, 16); if (!to) return 0; size_t kept = size < b->size ? size : b->size; memcpy(to, p, kept); heap_give(p); return heap_tell(p, to, size, kept, HEAP_CALLER);
 }
 #ifdef __cplusplus
 }

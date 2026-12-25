@@ -3,6 +3,7 @@
 //
 //   node test/trace/against-gdb.ts [--flags "-O1"] [--limit 1500] [--only word] [--show 40] [--exact] FILE|FOLDER…
 //   node test/trace/against-gdb.ts --lessons programs.json      [{ source, attrs: { file, args, stdin, cflags }, files }]
+//   node test/trace/against-gdb.ts --exercises                  the references under content/tests, also test by test
 //
 // `--exact` keeps the flags that the time machine leaves out, such as -O2.
 //
@@ -13,10 +14,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { Type } from "../../shared/trace/program.ts";
 import type { Value } from "../../shared/trace/timeline.ts";
-import { record } from "../lib/record.ts";
+import { record, tested } from "../lib/record.ts";
 const { recorderTools } = await import("../../server/modules/trace/native.ts");
 const { launch } = await import("../../server/modules/run/guard.ts");
 
@@ -129,7 +130,7 @@ function bitsOf(v: Value): [number, number] {
   return bit === undefined ? [parseInt(at, 36) * 8, Number(size) * 8] : [parseInt(at, 36) * 8 + Number(bit), Number(bits)];
 }
 
-export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean } = {}): Promise<Report> {
+export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean; exe?: string; env?: Record<string, string> } = {}): Promise<Report> {
   const from = performance.now();
   const limit = o.limit ?? 1500;
   const found = new Map<string, Difference>();
@@ -139,7 +140,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
   let r;
   let again;
-  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, options: { flags: o.flags, ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, exe: o.exe, options: { flags: o.flags, ...o.options }, env: { ...o.env, LD_PRELOAD: poison, OCSR_POISON: "0" } });
   try {
     r = await once();
     again = (await once()).t as any;
@@ -385,9 +386,35 @@ export async function against(name: string, files: Record<string, string>, o: { 
 
 /* ── By hand ───────────────────────────────────────────────────────────────── */
 
+type Job = { name: string; files: Record<string, string>; o: NonNullable<Parameters<typeof against>[2]>; /** One test in a file of tests. */ test?: [string, string] };
 const isSource = /\.(c|cpp|cc|rs|zig)$/;
-function programs(paths: string[], flags: string) {
-  const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).flatMap((x) => walk(join(p, x))) : isSource.test(p) ? [p] : []);
+const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).flatMap((x) => walk(join(p, x))) : isSource.test(p) ? [p] : []);
+/** The solutions, and those that are wrong on purpose: with the input of a few cases, or called by a few of the tests. */
+function exercises(): Job[] {
+  const jobs: Job[] = [];
+  const top = join(here, "../../content/tests");
+  for (const at of new Set(walk(top).filter((f) => basename(dirname(f)) === "reference").map(dirname))) {
+    const home = dirname(at);
+    const all = Object.fromEntries(readdirSync(at).filter((f) => /\.(c|h|cpp|hpp|rs)$/.test(f)).map((f) => [f, readFileSync(join(at, f), "utf8")]));
+    const cases = existsSync(join(home, "cases.json")) ? JSON.parse(readFileSync(join(home, "cases.json"), "utf8")) : [];
+    const mains = Object.keys(all).filter((f) => /^(solution|wrong-.*)\.(c|cpp|rs)$/.test(f));
+    const others = Object.fromEntries(Object.entries(all).filter(([f]) => !mains.includes(f)));
+    for (const main of mains) {
+      const right = main.startsWith("solution");
+      const files = { [main]: all[main], ...others };
+      const name = `${relative(top, home)}/${main}:`;
+      const tests = join(home, "tests" + extname(main));
+      if (existsSync(tests)) {
+        const ids = [...readFileSync(tests, "utf8").matchAll(/^TEST\((\w+)\)/gm)].map((m) => m[1]);
+        for (const id of right ? ids.slice(0, 4) : ids.slice(1, 2)) jobs.push({ name: name + id, files, o: { main }, test: [tests, id] });
+      } else if (/\bmain\s*\(/.test(all[main]))
+        for (const c of cases.slice(0, right ? 3 : 1))
+          jobs.push({ name: name + c.name, files: { ...files, ...Object.fromEntries(Object.entries(c.files ?? {}).filter((x) => x[1] !== null)) }, o: { main, args: c.args ? c.args.split(/\s+/) : [], stdin: c.stdin ?? "", flags: main.endsWith(".rs") ? "" : "-pthread" } });
+    }
+  }
+  return jobs;
+}
+function programs(paths: string[], flags: string): Job[] {
   // A program is its file, the headers beside it, and the sources that belong to those.
   const beside = (p: string) => {
     const all = readdirSync(dirname(p));
@@ -405,7 +432,7 @@ if (process.argv[1] === import.meta.filename) {
   const many = Number(option("jobs") ?? 12);
   const save = option("save");
   const lessons = option("lessons");
-  const all: { name: string; files: Record<string, string>; o: Parameters<typeof against>[2] }[] = lessons
+  const all: Job[] = args.includes("--exercises") ? exercises() : lessons
     ? JSON.parse(readFileSync(lessons, "utf8")).flatMap((e: any, i: number) => {
         const a = e.attrs ?? {};
         const main = a.file || "main.c";
@@ -418,8 +445,13 @@ if (process.argv[1] === import.meta.filename) {
   await Promise.all(Array.from({ length: many }, async () => {
     while (next < chosen.length) {
       const p = chosen[next++];
-      try { reports.push(await against(p.name, p.files, { ...p.o, limit, exact: args.includes("--exact") })); }
+      let made: Awaited<ReturnType<typeof tested>> | undefined;
+      try {
+        made = p.test && (await tested(...p.test, p.files));
+        reports.push(await against(p.name, p.files, { ...p.o, limit, exact: args.includes("--exact"), dir: made?.dir, exe: made?.exe, env: made?.env }));
+      }
       catch (e: any) { reports.push({ name: p.name, stops: 0, values: 0, views: 0, varies: 0, differences: [], ms: 0, problem: "the tool failed: " + e.stack }); }
+      finally { made?.end(); }
     }
   }));
   const kinds = new Map<string, { programs: Set<string>; places: number; times: number }>();

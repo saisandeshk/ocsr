@@ -38,7 +38,7 @@
 #endif
 
 enum { PAGE = 4096, RED_ZONE = 128, WHOLE = 128 << 10, OUTPUT_LIMIT = 4 << 20, BYTES_LIMIT = 48 << 20, SECONDS_LIMIT = 8 };
-enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END, T_OTHERS, T_HELD };
+enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END, T_OTHERS, T_HELD, T_MADE };
 enum { NOTE_THREAD = 1, NOTE_FORK, NOTE_EXEC, NOTE_OUTPUT_CUT };
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -63,7 +63,7 @@ static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_al
 
 /* ── The program ─────────────────────────────────────────────────────────── */
 
-typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame, asked; int result, busy; bool library, fills, muted, unsure; } function_t;   // `round`: see Opening in dwarf.ts; `frame`: how far its frame reaches down; `busy`: how often it was stopped in for little since step `asked`; `fills`: it is a memcpy or memset of the program's own; `unsure`: some of its code was not understood
+typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame, asked, makes; int result, busy; bool library, calls, fills, muted, unsure; } function_t;   // `calls`: tests, which hand the reader's functions their own variables; `round`: see Opening in dwarf.ts; `frame`: how far its frame reaches down; `busy`: how often it was stopped in for little since step `asked`; `fills`: it is a memcpy or memset of the program's own; `unsure`: some of its code was not understood
 typedef struct { uint64_t at; int64_t off, round; int reg; } point_t;
 typedef struct { uint64_t at; int64_t off; int reg; } row_t;                             // from this address on, the frame's top is this register and that much
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
@@ -82,7 +82,8 @@ static char own_file[4096]; static uint64_t args_at, args_count, names_count, tl
 static int last_point = -1, last_function = -1, thread_count, muted_count; static uint64_t last_cfa; static bool begun, finished; static int crashed;   // `crashed`: the signal that ended it
 static struct { int function; uint64_t cfa, sp; } *frames; static int frame_count, frame_room;                // the main thread's active calls
 
-static bool peek(uint64_t at, void *to, size_t n) { const struct iovec l = {to, n}, r = {(void *)at, n}; return process_vm_readv(pid, &l, 1, &r, 1, 0) == (ssize_t)n; }
+static bool forked;   // the kernel copies the pages a child shares before it lets process_vm_readv read them. Through the file it does not.
+static bool peek(uint64_t at, void *to, size_t n) { const struct iovec l = {to, n}, r = {(void *)at, n}; return (forked ? pread(memory, to, n, at) : process_vm_readv(pid, &l, 1, &r, 1, 0)) == (ssize_t)n; }
 static void poke(int file, uint64_t at, const void *from, size_t n) { if (pwrite(file, from, n, at) != (ssize_t)n) die("The program's memory could not be changed: %s.", strerror(errno)); }
 
 /* ── Memory that is followed ─────────────────────────────────────────────── */
@@ -213,9 +214,9 @@ static void meet(range_t *r) {
         }
 }
 // `below`: how much of the stack under `sp` is about to be used. What lies there now was left by others.
-static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64_t below) {
+static void differences(uint64_t sp, bool with_stack, uint64_t below) {
     uint64_t lo = 0;
-    if (with_stack && sp - RED_ZONE - below >= stack.copy_lo && sp < stack.copy_hi) { stack.hi = MAX(stack.hi, frame_end); lo = sp - RED_ZONE - below; }
+    if (with_stack && sp - RED_ZONE - below >= stack.copy_lo && sp < stack.copy_hi) lo = sp - RED_ZONE - below;
     wanted_count = wanted_copy_count = 0; wanted_bytes = 0;
     if (lo) {   // below where the stack ended last time, nothing was compared then, so all of it is
         const uint64_t sure = by_page ? MIN(stack.hi, MAX(stack_seen, lo + 2 * PAGE)) : stack.hi; want(lo, sure, stack.copy + (lo - stack.copy_lo)); if (sure < stack.hi) want_pages(sure, stack.hi, stack.copy + (sure - stack.copy_lo), false); stack_seen = lo;
@@ -234,7 +235,7 @@ static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64
     uint8_t *to = fresh;
     for (int i = 0; i < wanted_count; ) {
         const int n = MIN(wanted_count - i, 1024); size_t want_n = 0; for (int k = 0; k < n; k++) want_n += wanted[i + k].iov_len;
-        const struct iovec l = {to, want_n}; const bool whole = process_vm_readv(pid, &l, 1, wanted + i, n, 0) == (ssize_t)want_n;
+        const struct iovec l = {to, want_n}; const bool whole = !forked && process_vm_readv(pid, &l, 1, wanted + i, n, 0) == (ssize_t)want_n;
         for (int k = 0; k < n; k++, i++) {
             const uint64_t at = (uint64_t)wanted[i].iov_base, size = wanted[i].iov_len; if (whole || peek(at, to, size)) compare(at, to, wanted_copy[i], size);
             else for (uint64_t a = 0, b; a < size; a = b) { b = MIN(size, ((at + a) & -PAGE) + PAGE - at); if (peek(at + a, to + a, b - a)) compare(at + a, to + a, wanted_copy[i] + a, b - a); }   // part of it is gone
@@ -360,9 +361,12 @@ static void step(const regs_t *r, int point, int function, uint64_t cfa, bool wi
     const bool opens = point >= 0 && point < point_count && points[point].at == functions[function].lo; const uint64_t below = opens ? functions[function].frame : 0;
     while (frame_count && (frames[frame_count - 1].cfa < cfa || (frames[frame_count - 1].cfa == cfa && (opens || frames[frame_count - 1].function != function)))) frame_count--;
     if (!frame_count || frames[frame_count - 1].cfa != cfa) { if (frame_count == frame_room) frames = grow(frames, (frame_room = frame_room * 2 + 64) * sizeof *frames); frames[frame_count].function = function; frames[frame_count].sp = SP(r); frames[frame_count++].cfa = cfa; }
+    if (opens && functions[function].makes) { byte(&out, T_MADE); number(&out, FIRST_ARGUMENT(r)); number(&out, functions[function].makes); }
     // Below where the stack ended when this frame was last seen lies what calls have left. What the program has stored there since is known from its code.
     if (with_stack && !functions[function].unsure) strange_lo = SP(r) - RED_ZONE - below, strange_hi = frames[frame_count - 1].sp;
-    frames[frame_count - 1].sp = SP(r); differences(cfa, SP(r), with_stack, below); strange_hi = 0; compared += nanoseconds() - from;
+    // Above the first frame are those of its callers, who need not be the reader's: a test. What they stored before is known the same way.
+    if (!steps) stack.hi = args_at - 8, strange_lo = SP(r) - RED_ZONE - below, strange_hi = stack.hi;
+    frames[frame_count - 1].sp = SP(r); differences(SP(r), with_stack, below); strange_hi = 0; compared += nanoseconds() - from;
     for (int i = 0; register_mask >> i; i++) if (register_mask >> i & 1 && i < REGS) { const uint64_t v = reg_value(r, i); compare(256 + 8 * i, (const uint8_t *)&v, (uint8_t *)&register_copy[i], 8); }
     if (register_mask >> REGS) {   // the ones for floating numbers, from 17 on
         static uint8_t copy[16 * 16]; uint8_t now[16 * 16]; if (vectors(pid, now)) for (int i = 0; i < 16; i++) if (register_mask >> (REGS + i) & 1) compare(512 + 16 * i, now + 16 * i, copy + 16 * i, 16);
@@ -403,7 +407,7 @@ static void scan(const uint8_t *text, uint8_t *reached, int number_) {
         if (i.store) {
             const row_t rule = rule_at(f, at); const int64_t base = i.base >= 0 && i.base == rule.reg ? rule.off : i.base == 6 && rule.reg < 0 ? f->from_fp : i.base == 7 ? f->from_sp : 0; const bool plain = i.index < 0 && !i.thread_local_ && !i.repeat;
             if (now >= 0 && plain && (i.pc_relative || base)) { const store_t s = {i.pc_relative ? (int64_t)(at + i.len + i.offset) : i.offset - base, i.store, i.pc_relative}; PUSH(stores, store_count, s); stops[now].stores_end = store_count; }
-            else if (!f->library || !plain || (i.base != 6 && i.base != 7)) { stop_t *s = stop_for(at); s->store = true; s->function = number_; }
+            else if (!f->library || f->calls || !plain || (i.base != 6 && i.base != 7)) { stop_t *s = stop_for(at); s->store = true; s->function = number_; }
         }
         if (i.flow == RETURN && !f->library) { stop_t *s = stop_for(at); s->result = true; s->function = number_; }
         at += i.len;
@@ -503,8 +507,10 @@ static void at_event(int tid, int event) {
     unsigned long child = 0; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child);
     if (event == PTRACE_EVENT_CLONE || event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK) {
         int st; while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ;
-        if (begun && !finished) { byte(&out, T_NOTE); byte(&out, event == PTRACE_EVENT_CLONE ? NOTE_THREAD : NOTE_FORK); number(&out, event == PTRACE_EVENT_CLONE ? (unsigned long)++thread_count : child); if (event == PTRACE_EVENT_CLONE) tell_others(); }
+        const bool thread = event == PTRACE_EVENT_CLONE;
+        if (!finished && (begun || !thread)) { byte(&out, T_NOTE); byte(&out, thread ? NOTE_THREAD : NOTE_FORK); number(&out, thread ? (unsigned long)++thread_count : child); if (thread) tell_others(); }
         if (event == PTRACE_EVENT_FORK) {   // the child has its own copy of the code: take our marks out of it and let it go
+            forked = true;
             char path[64]; snprintf(path, sizeof path, "/proc/%lu/mem", child); const int f = open(path, O_RDWR | O_CLOEXEC);
             if (f >= 0) { for (int i = 0; i < stop_count; i++) if (pwrite(f, stops[i].code, TRAP_SIZE, stops[i].at) < 0) break; close(f); }
             ptrace(PTRACE_DETACH, child, 0, 0);
@@ -524,12 +530,12 @@ static void at_event(int tid, int event) {
 
 static uint64_t first_segment; static struct { uint64_t lo, hi; } *data; static int data_count;
 static void read_plan(const char *path) {
-    FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b; long c, d, g, h; int e;
+    FILE *f = fopen(path, "r"); char line[256]; if (!f) die("The plan could not be read."); uint64_t a, b, i; long c, d, g, h; int e;
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "at %lx %d %ld %ld", &a, &e, &c, &g) == 4) { const point_t p = {a, c, g, e}; PUSH(points, point_count, p); }
-        else if (sscanf(line, "fn %lx %lx %ld %ld %d %ld %ld", &a, &b, &c, &d, &e, &g, &h) == 7) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e, .round = g, .round_from = h}; PUSH(functions, function_count, p); }
+        else if (sscanf(line, "fn %lx %lx %ld %ld %d %ld %ld %lu", &a, &b, &c, &d, &e, &g, &h, &i) == 8) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e, .round = g, .round_from = h, .makes = i}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "row %lx %d %ld", &a, &e, &c) == 3) { const row_t p = {a, c, e}; PUSH(rows, row_count, p); }
-        else if (sscanf(line, "library %lx %lx", &a, &b) == 2) { const function_t p = {.lo = a, .hi = b, .round = -1, .library = true}; PUSH(functions, function_count, p); }
+        else if (sscanf(line, "library %lx %lx %d", &a, &b, &e) == 3) { const function_t p = {.lo = a, .hi = b, .round = -1, .library = true, .calls = e}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "fills %lx %lx", &a, &b) == 2) { const function_t p = {.lo = a, .hi = b, .round = -1, .library = true, .fills = true}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "data %lx %lx", &a, &b) == 2) { const __typeof__(*data) p = {a, b}; PUSH(data, data_count, p); }
         else if (sscanf(line, "const %lx %lx", &a, &b) == 2) { const __typeof__(*constants) p = {a, b}; PUSH(constants, constant_count, p); }

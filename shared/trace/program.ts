@@ -112,6 +112,8 @@ export type Program = {
   files: string[];
   points: Points;
   functions: Fn[];
+  /** Those of others, in the program's own file: a pointer may lead to one. Its name, and from where to where it is. */
+  others: [string, number, number][];
   globals: Var[];
   types: Type[];
   /** Classes with virtual functions, by the address of their table. */ classes: [number, number][];

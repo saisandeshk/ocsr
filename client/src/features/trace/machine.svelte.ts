@@ -190,7 +190,11 @@ class Machine {
         this.phase = "ready";
         if (!t?.length) {
           this.phase = "failed";
-          this.message = m.problem ? "It could not be recorded." : "It ended before the first line.";
+          this.message = m.problem
+            ? "It could not be recorded."
+            : t?.events.some((e) => e.kind === "fork")
+              ? "Your code ran in a process that this one started, and only this one is followed."
+              : "It ended before the first line.";
           this.log = m.problem ?? "";
         } else this.arrive();
         break;

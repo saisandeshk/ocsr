@@ -52,9 +52,9 @@ static size_t leftover(const char *p, size_t n) {
 }
 // The recorder gets a copy of that, or it would take it for something the program has stored. The first `own` bytes
 // are the program's: they were there before realloc made the block larger, or have just been filled.
-static void allocated(void *p, size_t size, uint64_t caller, size_t own) {
+static void given(void *p, size_t size, uint64_t caller, size_t own, size_t held) {
     if (!shared) return;
-    size_t held = leftover(p, size); held = held > own ? held - own : 0; const char *from = (char *)p + own;
+    held = held > own ? held - own : 0; const char *from = (char *)p + own;
     entry_t *e = place(); e->at = (uint64_t)p; e->size = size; e->more = caller; e->from = (uint64_t)from; e->held = held;
     if (held) {
         const uint64_t at = e->kept = __atomic_fetch_add(&shared->kept_written, held, __ATOMIC_ACQ_REL); const size_t start = at % KEPT_SIZE, first = held < KEPT_SIZE - start ? held : KEPT_SIZE - start;
@@ -63,6 +63,7 @@ static void allocated(void *p, size_t size, uint64_t caller, size_t own) {
     }
     __atomic_store_n(&e->op, LOG_ALLOC, __ATOMIC_RELEASE);
 }
+static void allocated(void *p, size_t size, uint64_t caller, size_t own) { given(p, size, caller, own, shared ? leftover(p, size) : 0); }
 static void filled(void *p, size_t size, uint64_t caller) { allocated(p, size, caller, size); note(LOG_WROTE, p, size, 0); }
 
 HOOK void *malloc(size_t n) { void *p = __libc_malloc(n); if (p) allocated(p, n, CALLER, 0); return p; }
@@ -84,12 +85,24 @@ HOOK void *reallocarray(void *old, size_t n, size_t m) { size_t all; if (__built
 HOOK void *memalign(size_t a, size_t n) { void *p = __libc_memalign(a, n); if (p) allocated(p, n, CALLER, 0); return p; }
 HOOK void *aligned_alloc(size_t a, size_t n) { void *p = __libc_memalign(a, n); if (p) allocated(p, n, CALLER, 0); return p; }
 HOOK int posix_memalign(void **out, size_t a, size_t n) { if (a % sizeof(void *) || !a || a & (a - 1)) return EINVAL; void *p = __libc_memalign(a, n); if (!p) return ENOMEM; allocated(p, n, CALLER, 0); *out = p; note(LOG_WROTE, out, sizeof p, 0); return 0; }
+// A program may bring a malloc of its own, and then a library's calls lead there too. The one of our tests (include/heap.h) says what it does.
+static void *(*theirs)(size_t); static __thread uint64_t asked __attribute__((tls_model("initial-exec"))); extern void *ours(size_t) __attribute__((alias("malloc"), copy(malloc), visibility("hidden")));
+HOOK void ocsr_heap(void *was, void *p, size_t n, size_t known, uint64_t caller) {
+    if (asked) caller = asked, asked = 0;
+    if (!p) { note(LOG_FREE, was, 0, caller); return; }
+    given(p, n, caller, known, n < KEPT_SIZE / 2 ? n : KEPT_SIZE / 2); if (was) note(LOG_MOVED, p, n, (uint64_t)was); else if (known) note(LOG_WROTE, p, known, 0);
+}
 // A copy of a text, and what `new` makes, belong to the line that asked for them, though a library calls malloc for it.
-static char *copy_of(const char *s, size_t n, uint64_t caller) { char *p = __libc_malloc(n + 1); if (p) { __mempcpy(p, s, n); p[n] = 0; filled(p, n + 1, caller); } return p; }
+static char *copy_of(const char *s, size_t n, uint64_t caller) {
+    if (theirs) asked = caller;
+    char *p = theirs ? theirs(n + 1) : __libc_malloc(n + 1); if (!p) return p;
+    __mempcpy(p, s, n); p[n] = 0; if (theirs) note(LOG_WROTE, p, n + 1, 0); else filled(p, n + 1, caller);
+    return p;
+}
 HOOK char *strdup(const char *s) { return copy_of(s, strlen(s), CALLER); }
 HOOK char *__strdup(const char *s) { return copy_of(s, strlen(s), CALLER); }
 HOOK char *strndup(const char *s, size_t most) { return copy_of(s, strnlen(s, most), CALLER); }
-#define NEW(name, params, args, got) HOOK void *name params { void *p = got; if (!p) return ((void *(*) params)dlsym(RTLD_NEXT, #name)) args; allocated(p, n, CALLER, 0); return p; }   // the library's own knows how to fail
+#define NEW(name, params, args, got) HOOK void *name params { void *p = theirs ? NULL : got; if (!p) { static void *(*own) params; if (!own) own = dlsym(RTLD_NEXT, #name); asked = CALLER; return own args; } allocated(p, n, CALLER, 0); return p; }   // the library's own knows how to fail
 NEW(_Znwm, (size_t n), (n), __libc_malloc(n + !n))
 NEW(_Znam, (size_t n), (n), __libc_malloc(n + !n))
 NEW(_ZnwmSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !n))
@@ -131,5 +144,6 @@ __attribute__((constructor)) static void begin(void) {
     // The program must find its surroundings as they would be without us.
     const char *before = getenv("OCSR_TRACE_PRELOAD"); if (before && *before) setenv("LD_PRELOAD", before, 1); else unsetenv("LD_PRELOAD");
     unsetenv("OCSR_TRACE_LOG"); unsetenv("OCSR_TRACE_PRELOAD"); setvbuf(stdout, NULL, _IOLBF, 0);
+    theirs = dlsym(RTLD_DEFAULT, "malloc"); if (theirs == ours) theirs = NULL;
     if (p != MAP_FAILED) { ((log_t *)p)->out = (uint64_t)&stdout; __atomic_store_n(&shared, p, __ATOMIC_RELEASE); pthread_atfork(NULL, NULL, forked); }
 }
