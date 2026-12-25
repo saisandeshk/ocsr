@@ -1,6 +1,6 @@
 // Runs a program and writes down everything it does, one line at a time.
 //
-//   recorder PLAN SHIM program args…      stdin: the program's   stdout: the recording   fd 3: "m" records more
+//   recorder PLAN SHIM program name args…      stdin: the program's   stdout: the recording   fd 3: "m" records more
 //
 // The plan (made by shared/trace/dwarf.ts from the debug information) lists the addresses where lines begin, the
 // functions they belong to and where the globals are. Every such address gets a breakpoint. At each one the program
@@ -38,7 +38,7 @@
 #endif
 
 enum { PAGE = 4096, RED_ZONE = 128, WHOLE = 128 << 10, OUTPUT_LIMIT = 4 << 20, BYTES_LIMIT = 48 << 20, SECONDS_LIMIT = 8 };
-enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END, T_OTHERS };
+enum { T_BEGIN = 1, T_POINT, T_OUTPUT, T_HEAP, T_WROTE, T_RESULT, T_SIGNAL, T_NOTE, T_PAUSE, T_LAST, T_END, T_OTHERS, T_HELD };
 enum { NOTE_THREAD = 1, NOTE_FORK, NOTE_EXEC, NOTE_OUTPUT_CUT };
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -71,7 +71,7 @@ typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; row_t rule; int poi
 typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present, shared, opened; uint8_t *seen; uint64_t unseen; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists; `shared`: others may change it; `opened`: it was reserved before; `seen`: of a mapped file, which pages the program has come to, and how many it has not
 
 static int go = PTRACE_CONT;   // or PTRACE_SYSCALL for a program without libraries: nothing else tells what memory it asks the system for
-static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen[2];
+static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen; static bool output_grew;
 static uint64_t bias, text_lo, text_hi, own_lo, own_hi, file_lo, file_hi, slots; static int32_t *stop_at;   // `own`: without the library functions that were compiled into it
 static point_t *points; static int point_count, after_count; static row_t *rows; static int row_count; static function_t *functions; static int function_count;
 static stop_t *stops; static int stop_count; static store_t *stores; static int store_count;
@@ -248,14 +248,33 @@ static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64
 
 /* ── What happened since the last stop ───────────────────────────────────── */
 
+// Both streams go to the end of one file, so what they say is in the order it was said. Whoever wrote last stands at the end of the file.
+static void said(int stream, uint64_t to) {
+    if (to <= output_seen) return;
+    const size_t n = to - output_seen; byte(&out, T_OUTPUT); byte(&out, stream + 1); number(&out, n); room(&out, n);
+    if (pread(output[0], out.data + out.n, n, output_seen) != (ssize_t)n) die("The program's output could not be read.");
+    out.n += n; output_seen = to;
+}
 static void drain_output(void) {
-    for (int i = 0; i < 2; i++) {
-        struct stat s; if (fstat(output[i], &s) || (uint64_t)s.st_size <= output_seen[i]) continue;
-        if (output_seen[i] >= OUTPUT_LIMIT) { output_seen[i] = s.st_size; continue; }
-        const size_t n = MIN((uint64_t)s.st_size, OUTPUT_LIMIT) - output_seen[i]; byte(&out, T_OUTPUT); byte(&out, i + 1); number(&out, n); room(&out, n);
-        const ssize_t k = pread(output[i], out.data + out.n, n, output_seen[i]); if (k != (ssize_t)n) die("The program's output could not be read."); out.n += n; output_seen[i] = s.st_size;
-        if ((uint64_t)s.st_size >= OUTPUT_LIMIT) byte(&out, T_NOTE), byte(&out, NOTE_OUTPUT_CUT), number(&out, 0);
+    struct stat s; if (fstat(output[0], &s) || (uint64_t)s.st_size == output_seen) return;
+    const uint64_t size = s.st_size, first = lseek(output[0], 0, SEEK_CUR), second = lseek(output[1], 0, SEEK_CUR); output_grew = true;
+    if (size < output_seen) output_seen = 0;   // it has emptied the file: /dev/stdout opened anew
+    if (output_seen >= OUTPUT_LIMIT) { output_seen = size; return; }
+    said(first > second, MIN(MIN(first, second), OUTPUT_LIMIT)); said(second > first, MIN(size, OUTPUT_LIMIT));
+    if (size >= OUTPUT_LIMIT) byte(&out, T_NOTE), byte(&out, NOTE_OUTPUT_CUT), number(&out, 0);
+}
+// What it has printed and not sent yet waits in the buffer of its stdout, and is lost if it dies before the line ends.
+static void held_output(void) {
+    static uint64_t from, to; const bool grew = output_grew; output_grew = false;
+    uint64_t file, f[15]; if (!shared || !shared->out || !peek(shared->out, &file, 8) || !file || !peek(file, f, sizeof f)) return;   // f[4], f[5]: from where to where; f[14]: the descriptor
+    if (f[5] < f[4] || f[5] - f[4] > 64 << 10 || (int)f[14] != 1) f[4] = f[5] = 0;
+    if (f[4] == from && f[5] == to && !grew) return;
+    if (from == to && f[4] != f[5]) {   // its output may go elsewhere by now
+        char path[64]; struct stat a, b; snprintf(path, sizeof path, "/proc/%d/fd/1", pid); if (stat(path, &a) || fstat(output[0], &b) || a.st_ino != b.st_ino || a.st_dev != b.st_dev) return;
     }
+    const bool more = !grew && f[4] == from && f[5] > to && to > from; const uint64_t at = more ? to : f[4], n = f[5] - at;
+    if (n || from != to) { byte(&out, T_HELD); byte(&out, more); number(&out, n); room(&out, n); if (peek(at, out.data + out.n, n)) out.n += n; else die("The program's memory could not be read."); }
+    from = f[4]; to = f[5];
 }
 static void add_wrote(uint64_t at, uint64_t size, uint64_t when) { if (size) { const __typeof__(*wrote) w = {at, size, when}; PUSH(wrote, wrote_count, w); } }
 // What a new block held is nothing the program has stored, and what was stored there before does not count any more.
@@ -337,7 +356,7 @@ static void step(const regs_t *r, int point, int function, uint64_t cfa, bool wi
         for (int i = 0; i < constant_count; i++) { const size_t n = constants[i].hi - constants[i].lo; uint8_t *now = reserve(n), *zero = reserve(n); if (peek(constants[i].lo, now, n)) compare(constants[i].lo, now, zero, n); munmap(now, n); munmap(zero, n); }
         if (tls_size) { const uint64_t n = (tls_size + tls_align - 1) & -tls_align; add_range(THREAD_BASE(r) - n, THREAD_BASE(r), n, false); }
     }
-    drain_output(); drain_log(); drain_calls(); const uint64_t from = nanoseconds();
+    drain_output(); held_output(); drain_log(); drain_calls(); const uint64_t from = nanoseconds();
     const bool opens = point >= 0 && point < point_count && points[point].at == functions[function].lo; const uint64_t below = opens ? functions[function].frame : 0;
     while (frame_count && (frames[frame_count - 1].cfa < cfa || (frames[frame_count - 1].cfa == cfa && (opens || frames[frame_count - 1].function != function)))) frame_count--;
     if (!frame_count || frames[frame_count - 1].cfa != cfa) { if (frame_count == frame_room) frames = grow(frames, (frame_room = frame_room * 2 + 64) * sizeof *frames); frames[frame_count].function = function; frames[frame_count].sp = SP(r); frames[frame_count++].cfa = cfa; }
@@ -524,13 +543,14 @@ static void read_plan(const char *path) {
 }
 static void start(const char *shim, char **argv) {
     const int log = memfd_create("log", 0), high = 900; if (ftruncate(log, sizeof(log_t))) die("No room for the log."); shared = mmap(NULL, sizeof(log_t), PROT_READ | PROT_WRITE, MAP_SHARED, log, 0); if (shared == MAP_FAILED) die("No room for the log.");
-    for (int i = 0; i < 2; i++) output[i] = fcntl(memfd_create("output", MFD_CLOEXEC), F_DUPFD_CLOEXEC, 100);
+    char same[64]; snprintf(same, sizeof same, "/proc/self/fd/%d", memfd_create("output", MFD_CLOEXEC));
+    for (int i = 0; i < 2; i++) if ((output[i] = fcntl(open(same, O_RDWR | O_APPEND | O_CLOEXEC), F_DUPFD_CLOEXEC, 100)) < 0) die("No room for the program's output.");
     pid = fork(); if (pid < 0) die("The program could not be started: %s.", strerror(errno));
     if (!pid) {
-        const struct rlimit none = {0, 0}; setrlimit(RLIMIT_CORE, &none); dup2(output[0], 1); dup2(output[1], 2);
+        const struct rlimit none = {0, 0}; setrlimit(RLIMIT_CORE, &none); dup2(output[0], 1); dup2(output[1], 2); setpgid(0, 0);   // what it sends to its group is not for us
         const char *before = getenv("LD_PRELOAD"); char number_[16], preload[4096]; snprintf(number_, sizeof number_, "%d", dup2(log, high)); snprintf(preload, sizeof preload, "%s%s%s", shim, before ? ":" : "", before ? before : "");
         close(3); if (log != high) close(log); setenv("OCSR_TRACE_LOG", number_, 1); setenv("OCSR_TRACE_PRELOAD", before ? before : "", 1); setenv("LD_PRELOAD", preload, 1);
-        personality(personality(0xffffffff) | ADDR_NO_RANDOMIZE); ptrace(PTRACE_TRACEME, 0, 0, 0); raise(SIGSTOP); execv(argv[0], argv); _exit(127);
+        personality(personality(0xffffffff) | ADDR_NO_RANDOMIZE); ptrace(PTRACE_TRACEME, 0, 0, 0); raise(SIGSTOP); execv(argv[0], argv + 1); _exit(127);
     }
     close(log); int st; waitpid(pid, &st, 0); if (!WIFSTOPPED(st)) die("The program could not be started.");
     if (ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_EXITKILL | PTRACE_O_TRACESYSGOOD | PTRACE_O_TRACEEXEC | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK | PTRACE_O_TRACEEXIT)) die("This machine does not let one program follow another (ptrace: %s).", strerror(errno));
@@ -558,7 +578,7 @@ static void start(const char *shim, char **argv) {
 static void on_alarm(int sig) { (void)sig; }
 
 int main(int argc, char **argv) {
-    if (argc < 4) die("recorder PLAN SHIM PROGRAM ARGS…");
+    if (argc < 5) die("recorder PLAN SHIM PROGRAM NAME ARGS…");
     prctl(PR_SET_PDEATHSIG, SIGKILL); read_plan(argv[1]); start(argv[2], argv + 3);
     // While the program is busy or waiting, what has been recorded must not wait with it.
     const struct sigaction a = {.sa_handler = on_alarm}; sigaction(SIGALRM, &a, NULL); const struct itimerval t = {{0, 20000}, {0, 20000}}; setitimer(ITIMER_REAL, &t, NULL);

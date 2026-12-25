@@ -132,7 +132,7 @@
     }
     // What it printed, and where something went wrong.
     for (const o of t.printed) {
-      const px = x(t.stopAt(o.step));
+      const px = x(t.stopAt(o.by));
       if (px < PAD - 1 || px > right + 1) continue;
       g.fillStyle = o.error ? css("--bad") : ink;
       g.globalAlpha = 0.55;

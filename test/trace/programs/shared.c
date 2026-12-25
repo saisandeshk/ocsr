@@ -22,12 +22,15 @@ int main(void) {
     pwrite(fd, "B", 1, 7);
     first = both[7];
     int *count = mmap(NULL, sizeof *count, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    int go[2];
+    pipe(go);
     if (fork() == 0) {
+        read(go[0], &first, 1); // not before its parent waits, or each run would see it at another line
         *count = 5;
         both[1] = 'A';
         _exit(0);
     }
-    wait(NULL);
+    waitpid(-1, NULL, write(go[1], "", 1) - 1); // in one line, with nowhere to stop between the two
     first = both[1];
     int seen = *count;
 

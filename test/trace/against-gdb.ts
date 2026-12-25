@@ -18,6 +18,7 @@ import type { Type } from "../../shared/trace/program.ts";
 import type { Value } from "../../shared/trace/timeline.ts";
 import { record } from "../lib/record.ts";
 const { recorderTools } = await import("../../server/modules/trace/native.ts");
+const { launch } = await import("../../server/modules/run/guard.ts");
 
 type Leaf = [path: string, at: number, size: number, bit: number, bits: number, kind: string, names: Record<string, string> | null];
 type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number, shown: string[] | null];
@@ -37,11 +38,15 @@ execFileSync("gcc", ["-O2", "-fPIC", "-shared", "-w", join(here, "poison.c"), "-
 const printers = (() => { try { return join(execFileSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).trim(), "lib/rustlib/etc"); } catch { return ""; } })();
 
 async function underGdb(job: object, cwd: string, stdin: string, env: Record<string, string>) {
+  // The surroundings the recorder gives a program, so that its stack begins at the same place.
+  const l = await launch("", [], { dir: cwd, env });
+  l.report();
+  const { OCSR_WHERE: _, OCSR_DIR: __, ...same } = l.env;
   const dir = mkdtempSync(join(scratch, "job-"));
   const out = join(dir, "out");
   writeFileSync(join(dir, "job.json"), JSON.stringify({ ...job, out }));
   const p = spawn("gdb", ["-nx", "-batch", ...(printers ? ["--directory=" + printers, "-iex", "add-auto-load-safe-path " + printers] : []), "-x", join(here, "against_gdb.py")], {
-    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, ...env, PYTHONPATH: printers, OCSR_JOB: join(dir, "job.json") },
+    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...same, PYTHONPATH: printers, OCSR_JOB: join(dir, "job.json") },
   });
   p.stdin.on("error", () => {});
   p.stdin.end(stdin);

@@ -10,6 +10,7 @@
 //   7 signal     number, flags (1 fatal, 2 in another thread, 4 with an address), address
 //   8 note       1 a thread began, 2 a child process, 3 became another program, 4 output cut; a number
 //   9 paused    10 last: the next step shows how things ended    11 end: 0 exit or 1 signal, number
+//   13 held      1 when it goes on where the last one ended, length, bytes: printed, but still in the buffer of stdout
 //   12 others    a count and that many times an address and a length: memory of the libraries, which is not followed
 //   128…  step   flags (1 the frame changed, 2 memory changed, 4 leftovers), point, [frame], [leftovers], [changes]
 // Leftovers and changes are a count and that many runs: distance from the run before (at first from the top of the frame
@@ -172,6 +173,7 @@ export class NativeTimeline extends Timeline {
   private fresh = true;
   private lastStop = { line: -1, call: -1 };
   private ends = [new TextDecoder(), new TextDecoder()];
+  private held8 = new TextDecoder();
   private last = false;
   private returning = false;
   private failed = false;
@@ -280,6 +282,12 @@ export class NativeTimeline extends Timeline {
         const e = d[i++] === 2;
         const size = number();
         this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true }));
+        i += size;
+      } else if (tag === 13) {
+        const more = !!d[i++];
+        const size = number();
+        if (!more) this.held8 = new TextDecoder();
+        this.addHeld(this.held8.decode(d.subarray(i, i + size), { stream: true }), more);
         i += size;
       } else if (tag === 4) {
         const what = d[i++];

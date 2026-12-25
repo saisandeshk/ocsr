@@ -128,7 +128,10 @@ export abstract class Timeline {
   /** More could be recorded: the program is waiting where the recording stopped. */
   paused = false;
   protected output = ["", ""];
-  protected outputs: { step: number; error: boolean; from: number; to: number }[] = [];
+  /** `step`: when it reached the screen. `by`: when it was printed, which is earlier for what had to wait in a buffer. */
+  protected outputs: { step: number; by: number; error: boolean; from: number; to: number }[] = [];
+  /** What waits in the program's buffer. An entry without `more` begins it anew. */
+  private waiting: { step: number; text: string; more: boolean }[] = [];
   protected top = -1;
 
   get length() {
@@ -158,7 +161,17 @@ export abstract class Timeline {
   printedBefore(n: number) {
     return this.outputs
       .filter((o) => o.step <= n)
-      .map((o) => ({ error: o.error, text: this.output[+o.error].slice(o.from, o.to), step: o.step }));
+      .map((o) => ({ error: o.error, text: this.output[+o.error].slice(o.from, o.to), step: o.step, by: o.by }));
+  }
+  /** What had been printed by then, but not reached the screen: at a terminal text waits for the end of its line. */
+  held(n: number) {
+    const pieces: { text: string; by: number }[] = [];
+    for (let k = this.waiting.findLastIndex((w) => w.step <= n); k >= 0; k--) {
+      const { step, text, more } = this.waiting[k];
+      if (text) pieces.push({ text, by: step });
+      if (!more) break;
+    }
+    return pieces.reverse();
   }
 
   protected addStep(line: number, file: number, call: number, stop: boolean) {
@@ -183,14 +196,33 @@ export abstract class Timeline {
     list.data.copyWithin(i + 2, i + 1, list.n - 1);
     list.data[i + 1] = step;
   }
+  /** It ended without a word from its recorder. */
+  broke(why: string) {
+    if (this.ending) return;
+    this.paused = false;
+    this.ending = { ok: false, code: null, text: why };
+    this.event("crash", why);
+  }
   protected addOutput(error: boolean, text: string) {
+    const held = error ? [] : this.held(Infinity);
+    if (held.length && text.startsWith(held.map((p) => p.text).join(""))) {
+      for (const p of held) this.addPiece(false, p.text, p.by);
+      text = text.slice(held.reduce((n, p) => n + p.text.length, 0));
+      this.addHeld("", false);
+    }
+    if (text) this.addPiece(error, text, this.length);
+  }
+  private addPiece(error: boolean, text: string, by: number) {
     const e = +error;
     const step = this.length;
     const last = this.outputs.at(-1);
     const from = this.output[e].length;
     this.output[e] += text;
-    if (last && last.step === step && last.error === error) last.to = this.output[e].length;
-    else this.outputs.push({ step, error, from, to: this.output[e].length });
+    if (last && last.step === step && last.by === by && last.error === error) last.to = this.output[e].length;
+    else this.outputs.push({ step, by, error, from, to: this.output[e].length });
+  }
+  protected addHeld(text: string, more: boolean) {
+    this.waiting.push({ step: this.length, text, more });
   }
   protected enter(name: string) {
     const parent = this.top;

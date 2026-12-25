@@ -42,6 +42,8 @@ export async function record(
     env?: Record<string, string>;
     /** Build with the flags as they are, also those the time machine leaves out. */
     exact?: boolean;
+    /** What the program is told it is called. */
+    name?: string;
   } = {},
 ): Promise<Recording> {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "ocsr-trace-"));
@@ -62,7 +64,7 @@ export async function record(
   const exe = built.program;
   const env = { ...built.env, ...o.env };
   const from = performance.now();
-  const r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env });
+  const r = await recordNative({ exe, name: o.name, dir, stdin: o.stdin, args: o.args, limit: o.limit, env });
   const t = new NativeTimeline(r.program, files);
   const state = { rest: Buffer.alloc(0) };
   let bytes = 0;
@@ -83,7 +85,10 @@ export async function record(
         } else r.stop();
       }
     });
-    r.process.on("close", () => done());
+    void r.ended.then((how) => {
+      if (how.why) t.broke(how.why);
+      done();
+    });
   });
   return { t, program: r.program, dir, exe, env, ms: performance.now() - from, bytes, problem: r.problem() };
 }
@@ -102,7 +107,7 @@ export async function recordPy(
   }
   const from = performance.now();
   const t = new ObjectTimeline(files);
-  const r = recordPython({
+  const r = await recordPython({
     python: o.python ?? "python3",
     dir,
     path: o.main ?? Object.keys(files)[0],
@@ -121,8 +126,10 @@ export async function recordPy(
       for (const text of lines(state, d)) t.add(text);
       if (t.paused) r.stop();
     });
-    r.process.on("close", (code, signal) => {
-      if (!t.paused) t.end(code, signal);
+    void r.ended.then((how) => {
+      t.add(r.rest());
+      if (how.why) t.broke(how.why);
+      else if (!t.paused) t.end(how.code, how.signal);
       done();
     });
   });

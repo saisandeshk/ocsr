@@ -16,7 +16,8 @@ export type Tell =
   /** Lines for ObjectTimeline.add. */
   | { say: "lines"; text: string }
   /** Nothing more will come. */
-  | { say: "end"; code: number | null; signal: string | null; problem?: string }
+  /** `why`: it was ended from outside, in words. */
+  | { say: "end"; code: number | null; signal: string | null; why?: string; problem?: string }
   /** There is nothing to show. `log`: what the compiler said. */
   | { say: "failed"; message: string; log?: string };
 

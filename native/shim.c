@@ -1,6 +1,6 @@
 // Loaded into the program being recorded. It keeps a log, in memory shared with the recorder, of what the heap
 // functions did and of what library functions wrote, because a zero written over a zero changes nothing one could
-// see from outside. It also makes output appear when it is printed instead of when a buffer happens to fill.
+// see from outside. It also makes stdout wait for the end of a line, and no longer, as it does at a terminal.
 #define _GNU_SOURCE
 #undef _FORTIFY_SOURCE   // some compilers turn it on, and the headers then define functions this file defines
 #include <dlfcn.h>
@@ -130,6 +130,6 @@ __attribute__((constructor)) static void begin(void) {
     const int n = atoi(fd); void *p = __mmap(NULL, sizeof(log_t), PROT_READ | PROT_WRITE, MAP_SHARED, n, 0); close(n);
     // The program must find its surroundings as they would be without us.
     const char *before = getenv("OCSR_TRACE_PRELOAD"); if (before && *before) setenv("LD_PRELOAD", before, 1); else unsetenv("LD_PRELOAD");
-    unsetenv("OCSR_TRACE_LOG"); unsetenv("OCSR_TRACE_PRELOAD"); setvbuf(stdout, NULL, _IONBF, 0);
-    if (p != MAP_FAILED) { __atomic_store_n(&shared, p, __ATOMIC_RELEASE); pthread_atfork(NULL, NULL, forked); }
+    unsetenv("OCSR_TRACE_LOG"); unsetenv("OCSR_TRACE_PRELOAD"); setvbuf(stdout, NULL, _IOLBF, 0);
+    if (p != MAP_FAILED) { ((log_t *)p)->out = (uint64_t)&stdout; __atomic_store_n(&shared, p, __ATOMIC_RELEASE); pthread_atfork(NULL, NULL, forked); }
 }

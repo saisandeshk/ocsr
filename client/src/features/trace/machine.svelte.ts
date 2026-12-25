@@ -182,7 +182,9 @@ class Machine {
         break;
       case "end": {
         // The program may have ended in a way its recorder could not write down.
-        if (t instanceof readers!.objects && !t.paused) t.end(m.code, m.signal);
+        if (m.why) t?.broke(m.why);
+        else if (t instanceof readers!.objects && !t.paused) t.end(m.code, m.signal);
+        else if (t?.length && !t.paused) t.broke(m.problem || "The recording broke off.");
         this.close();
         this.grown(true);
         this.phase = "ready";

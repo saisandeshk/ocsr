@@ -1,11 +1,12 @@
 // C, C++, Rust and Zig: read the debug information of a program and run it under the recorder.
-import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe } from "../../../shared/trace/dwarf.ts";
 import type { Program } from "../../../shared/trace/program.ts";
 import { cache, root } from "../../config.ts";
+import { start } from "./start.ts";
 
 const run = (file: string, args: string[], o: { cwd?: string; signal?: AbortSignal } = {}) =>
   new Promise<{ code: number; log: string }>((done) =>
@@ -82,6 +83,7 @@ const described = new Map<string, { program: Program; plan: string }>();
 /** Reads the debug information and starts the recorder. Its output comes through `data`, in whole records. */
 export async function recordNative(o: {
   exe: string;
+  /** What the program is told it is called. */ name?: string;
   dir: string;
   cwd?: string;
   args?: string[];
@@ -107,14 +109,14 @@ export async function recordNative(o: {
     if (described.size > 20) described.delete(described.keys().next().value!);
     writeFileSync(o.exe + ".plan", d.plan);
   }
-  const p: ChildProcess = spawn(recorder, [o.exe + ".plan", shim, o.exe, ...(o.args || [])], {
+  const name = o.name ?? o.exe;
+  const { process: p, ...r } = await start(recorder, [o.exe + ".plan", shim, o.exe, name, ...(o.args ?? [])], {
+    dir: o.dir,
     cwd: o.cwd || o.dir,
-    stdio: ["pipe", "pipe", "pipe", "pipe"],
-    detached: true,
-    env: { ...process.env, ...o.env },
+    stdin: o.stdin,
+    env: o.env,
+    stdio: ["ignore", "pipe", "pipe", "pipe"],
   });
-  p.stdin!.on("error", () => {});
-  p.stdin!.end(o.stdin || "");
   let problem = "";
   p.stderr!.on("data", (b) => (problem = (problem + b).slice(-2000)));
   const control = p.stdio[3] as import("node:stream").Writable;
@@ -122,12 +124,8 @@ export async function recordNative(o: {
   return {
     program: d.program,
     process: p,
+    ...r,
     more: () => control.write("m"),
-    stop: () => {
-      try {
-        process.kill(-p.pid!, "SIGKILL");
-      } catch {}
-    },
     problem: () => problem.trim(),
   };
 }

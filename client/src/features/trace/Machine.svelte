@@ -41,7 +41,7 @@
   const file = $derived(machine.path?.split("/").pop() ?? "");
   const kept = $derived(runner.kept(machine.path));
   const next = $derived(machine.can(runner.path) ? runner.path : machine.path);
-  const printed = $derived((void machine.version, !!t?.printed.length));
+  const printed = $derived((void machine.version, !!(t?.printed.length || t?.held(Infinity).length)));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
   const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
   // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.

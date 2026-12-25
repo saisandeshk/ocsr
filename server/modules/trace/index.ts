@@ -1,6 +1,6 @@
 // The time machine: runs a program once and sends everything it did to the window, which can then move through it.
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import type { ChildProcess } from "node:child_process";
 import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
@@ -10,15 +10,15 @@ import { Fail } from "../../http.ts";
 import { importsOf, type Pythons } from "../../python.ts";
 import { build, NotBuilt, which, type Built } from "../debug/build.ts";
 import type { Trial } from "../practice/index.ts";
+import { words } from "../run/guard.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { flagsFor, packets, recordNative, TraceError } from "./native.ts";
 import { lines, recordPython, textOf } from "./python.ts";
+import type { End } from "./start.ts";
 
-type Recorder = { process: ChildProcess; more: () => void; stop: () => void };
+type Recorder = { process: ChildProcess; ended: Promise<End>; more: () => void; stop: () => void };
 const STEPS = 50_000;
 const PYTHON_STEPS = 20_000;
-/** Splits arguments the way a shell does, without its magic. */
-const words = (s = "") => (s.match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) ?? []).map((w) => w.replace(/["']/g, ""));
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
@@ -56,6 +56,7 @@ export default function (app: App) {
       let recorder: Recorder;
       let source: NodeJS.ReadableStream;
       let problem = () => "";
+      let rest = () => "";
       const send = (d: string | Buffer) => {
         if (!current() || ws.readyState !== 1) return;
         ws.send(d);
@@ -76,7 +77,7 @@ export default function (app: App) {
             ? t.python
             : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
         if (!current()) return;
-        const p = recordPython({
+        const p = await recordPython({
           python,
           dir,
           path: r.path,
@@ -86,6 +87,7 @@ export default function (app: App) {
           cwd: place,
           test: t?.kind === "pytest" ? t : undefined,
         });
+        if (!current()) return void p.stop();
         say({ say: "python", path: r.path, sources: { [r.path]: readFileSync(file, "utf8") } });
         let said = "";
         p.process.stderr?.on("data", (d) => (said = (said + d).slice(-2000)));
@@ -95,6 +97,7 @@ export default function (app: App) {
         p.data.on("data", (d: string) => {
           for (const text of lines(state, d)) send(JSON.stringify({ say: "lines", text } satisfies Tell));
         });
+        rest = p.rest;
         recorder = p;
         source = p.data;
       } else {
@@ -108,6 +111,7 @@ export default function (app: App) {
         if (built.kind !== "native") throw new Fail(400, "This program cannot be recorded.");
         const p = await recordNative({
           exe: built.program,
+          name: "./" + basename(r.path, extname(r.path)),
           dir,
           cwd: place ?? built.cwd,
           args: [...words(built.args), ...args],
@@ -116,10 +120,7 @@ export default function (app: App) {
           env: built.env,
         });
         problem = p.problem;
-        if (!current()) {
-          p.stop();
-          return;
-        }
+        if (!current()) return void p.stop();
         say({ say: "native", path: r.path, program: p.program, sources: textOf(dir, p.program.files) });
         const state = { rest: Buffer.alloc(0) };
         p.process.stdout!.on("data", (d: Buffer) => {
@@ -131,10 +132,12 @@ export default function (app: App) {
       }
       running.add(recorder);
       recorder.process.on("error", (e) => say({ say: "failed", message: e.message }));
-      recorder.process.on("close", (code, signal) => {
+      void recorder.ended.then((how) => {
         running.delete(recorder);
         t?.end();
-        say({ say: "end", code, signal, problem: problem() || undefined });
+        const text = rest();
+        if (text) say({ say: "lines", text });
+        say({ say: "end", ...how, problem: problem() || undefined });
       });
       begun = true;
       return recorder;
