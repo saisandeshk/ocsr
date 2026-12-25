@@ -1,5 +1,5 @@
 // Opens the desk in the application (app/), on a screen that nobody sees. What is inside is reached as in a browser, through its
-// debugging port. OCSR_APP names a program that has been built; else it is Electron with the folder as it stands.
+// debugging port. OCSR_BUILT_APP names a program that has been built; else it is Electron with the folder as it stands.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,7 +10,10 @@ import { type Desk, patience, root } from "./desk.ts";
 import { scratch } from "./scratch.ts";
 
 const libs = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "tools/libs/usr");
-const electron = process.env.OCSR_APP || join(root, "app/node_modules/electron/dist/electron");
+const built = process.env.OCSR_BUILT_APP;
+const electron = built || join(root, "app/node_modules/electron/dist/electron");
+// Ubuntu forbids the sandbox to programs that are not installed. The one that is must run with it.
+const bare = process.platform === "linux" && !electron.startsWith("/opt/");
 const xvfb = [...(process.env.PATH ?? "").split(delimiter), join(libs, "bin")]
   .map((p) => join(p, "Xvfb"))
   .find((p) => existsSync(p));
@@ -45,11 +48,11 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
   const p = spawn(
     electron,
     [
-      "--no-sandbox", // this machine may forbid it to programs that are not installed
+      ...(bare ? ["--no-sandbox"] : []),
       "--remote-debugging-port=0",
       "--host-resolver-rules=MAP *.test 127.0.0.1",
       ...(o.args ?? []),
-      ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+      ...(built ? [] : [join(root, "app")]),
     ],
     { env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir }, stdio: ["ignore", "pipe", "pipe"] },
   );

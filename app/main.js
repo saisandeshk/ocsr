@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { guard, sites } from "./sites.js";
+import { Update } from "./update.js";
 
 const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
@@ -18,12 +19,20 @@ app.setName("ocsr");
 app.setAppUserModelId("io.github.saisandeshk.ocsr");
 // To a site this is the browser that it is, not a program it has never heard of.
 app.userAgentFallback = app.userAgentFallback.replace(/ (?:ocsr|Electron)\/\S+/g, "");
+// The built app encrypts its cookies. On Linux the key would come from the desktop's portal or its keyring, and while one of them is
+// locked, or does not answer, no request goes out at all. So the key there is Chromium's own, which anyone can know: what protects
+// the cookies on Linux is that the folder is the user's alone.
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("disable-features", "DbusSecretPortal");
+  app.commandLine.appendSwitch("password-store", "basic");
+}
 protocol.registerSchemesAsPrivileged([
   { scheme: "ocsr", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
 ]);
 if (!app.requestSingleInstanceLock()) app.exit();
 
 const link = new Link(laptop);
+const update = new Update(laptop);
 /** @type {BrowserWindow | null} */
 let win = null;
 /** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, look?: { dark: boolean, bg: string, ink: string } }} */
@@ -168,7 +177,8 @@ app.on("before-quit", (e) => {
   e.preventDefault();
   void Promise.race([link.stop(), new Promise((done) => setTimeout(done, 1500))]).then(() => app.quit());
 });
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  if (await update.begin()) return app.exit();
   Menu.setApplicationMenu(null); // its keys would come before the desk's
   protocol.handle("ocsr", page);
   sites({ window: () => win, ours, tell, link, helper });
