@@ -14,6 +14,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
 - **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
 - **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
+- **What does every line cost?** `Ctrl+Alt+Enter` counts the instructions, the cache misses and the wrong guesses of a compiled program and writes them beside the code, and for Python how often each line ran and how long. A sentence says why: "While `k` moves, `b[k][j]` goes from row to row: each step jumps over a whole row". Change the code, count again, and see what it has saved.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 
@@ -42,6 +43,7 @@ Click the icon. It opens the way to your machine, and closes it again after the 
 | `Ctrl+Enter` | run the file, or the cell you are in |
 | `Shift+Enter` | run the cell and go to the next |
 | `Ctrl+Shift+Enter` | record it for the time machine |
+| `Ctrl+Alt+Enter` | count what each line costs |
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |

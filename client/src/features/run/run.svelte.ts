@@ -173,7 +173,8 @@ class Runner {
   }
 
   /* ── Doing ─────────────────────────────────────────────────────────────── */
-  async run(path = this.path) {
+  /** `more`: options for this once. */
+  async run(path = this.path, more?: Partial<RunOptions>) {
     if (!desk.ws) return;
     if (!path)
       return void toast(
@@ -202,7 +203,7 @@ class Runner {
         path,
         args: k.args,
         stdin: k.box ? (k.stdin ?? "") : undefined,
-        options: k.options && $state.snapshot(k.options),
+        options: k.options || more ? { ...$state.snapshot(k.options), ...more } : undefined,
       },
       cols,
       rows,

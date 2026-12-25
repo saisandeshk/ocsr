@@ -14,6 +14,7 @@ import progress from "./modules/progress.ts";
 import marks from "./modules/marks.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
+import cost from "./modules/cost/index.ts";
 import run from "./modules/run/index.ts";
 import pythons from "./python.ts";
 import practice from "./modules/practice/index.ts";
@@ -45,6 +46,7 @@ export const modules: Record<string, Module> = {
   marks,
   notes,
   library,
+  cost,
   run,
   pythons,
   practice,

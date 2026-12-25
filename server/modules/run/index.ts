@@ -11,6 +11,7 @@ import type { App } from "../../app.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
 import type { Libs } from "../../libs.ts";
+import type { Counter } from "../cost/index.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
@@ -73,6 +74,18 @@ export default function (app: App) {
     const entry = inside(dir, request.path);
     const lang = langOf(request.path);
     const abort = new AbortController();
+    // Counting and checking exclude each other, and a lesson's surroundings have no room for either.
+    const counts = !!request.options?.count && ["c", "cpp", "asm", "rust", "zig", "python"].includes(lang);
+    if (counts)
+      request = {
+        ...request,
+        options: {
+          ...request.options,
+          sanitize: "",
+          lesson: undefined,
+          flags: request.options!.flags?.replace(/-fsanitize=\S+/g, ""),
+        },
+      };
     let drawing: ReturnType<Plots["begin"]> | undefined;
     const id = randomUUID().slice(0, 8);
     const l: Live = {
@@ -123,15 +136,30 @@ export default function (app: App) {
       const lesson = request.options?.lesson;
       const sanitize = native ? checked(request.options) : "";
       const args = [...b.args, ...words(request.args)];
+      const counting =
+        counts &&
+        (await app.use<Counter>("cost").wrap(
+          {
+            file: b.file,
+            args,
+            own: b.args.length - (b.args.at(-2) === "-m" ? 2 : 1),
+            lang,
+            path: request.path,
+            cwd: b.cwd,
+            dir,
+            options: request.options!,
+          },
+          (message) => set({ message }),
+        ));
       const files = new Files(dir, b.cwd);
       if (request.options?.warnings && b.text) out(says(b.text));
       if (lang === "python" && !lesson && !o.plain)
         drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
-      const how = await launch(b.file, args, {
+      const how = await launch(counting ? counting.file : b.file, counting ? counting.args : args, {
         stdin: request.stdin,
-        name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
-        watch: native && !sanitize,
+        name: counting ? undefined : b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
+        watch: native && !sanitize && !counting,
         // ThreadSanitizer keeps its notes at fixed addresses. Where the kernel scatters memory widely, it loses its way now and
         // then, and never ends.
         fixed: request.options?.fixed || !!lesson || sanitize === "thread",
@@ -147,7 +175,7 @@ export default function (app: App) {
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");
-      set({ ...built, phase: "running", began: Date.now() });
+      set({ ...built, phase: "running", began: Date.now(), message: counting ? "Counting" : undefined });
       const types =
         lang === "typescript"
           ? builder.types(workspace, request.path, abort.signal).then(
@@ -206,6 +234,9 @@ export default function (app: App) {
           look(60);
         }
       });
+      const cost = counting ? await counting.done() : null;
+      const trouble = counting && !cost ? counting.trouble() : "";
+      if (trouble) out(says(trouble + "\n"));
       const text = l.show.tape.text().toString();
       const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped });
       const more =
@@ -226,6 +257,7 @@ export default function (app: App) {
         );
       return {
         ...end,
+        ...(cost ? { cost } : {}),
         ...missing,
         ...(lang === "make" && end.code ? wanting(text) : {}),
         problems: [...b.problems, ...end.problems, ...more],

@@ -312,6 +312,7 @@ export type RunOptions = {
   /** SQL files of the same folder that go first, without a word. */ setup?: string[];
   /** A course: run it exactly as its lessons were recorded. The course's Python and environment, the same addresses, no terminal. */ lesson?: string;
   /** What the compiler said goes before what the program prints. */ warnings?: boolean;
+  /** Count what each line costs, with this machine's cache or a small one from a textbook. */ count?: "real" | "book";
 };
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
 export type Frame = {
@@ -358,6 +359,8 @@ export type RunState = {
    *  what an administrator would type, where the desk cannot get it alone. */
   library?: string;
   libraryBy?: string;
+  /** What each line cost, when that was asked for: under this name at /api/cost/. */
+  cost?: string;
   /** What it drew with matplotlib so far. */
   plots?: Plot[];
 };
