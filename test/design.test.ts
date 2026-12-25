@@ -190,7 +190,17 @@ test("the page before stays until the next one is there", async () => {
   await a.page.unroute(slow);
 });
 
+test("keys pressed faster than a page turns end where the last one points", async () => {
+  await a.go("/");
+  for (const key of ["m", "r", "h", "m", "r", "h"]) await a.page.keyboard.press("Alt+" + key);
+  await a.page.waitForTimeout(600);
+  assert.equal(await a.page.evaluate(() => location.hash), "#/");
+  assert.equal(await a.page.locator("header .coming").count(), 0);
+  await a.page.locator(".start input").waitFor();
+});
+
 test("the focus comes back from wherever it was sent", async () => {
+  await a.go("/w/" + id);
   const at = () => a.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
   const gear = a.page.getByRole("button", { name: "Settings" });
   for (const [keys, inside] of [

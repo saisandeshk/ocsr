@@ -232,7 +232,7 @@
       What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
           "Mod+Enter",
         )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
-            Run {runner.path.split("/").pop()}
+            <span class="cut">Run {runner.path.split("/").pop()}</span>
           </Button>{/if}{/snippet}
     </Blank>{/if}
 </div>
