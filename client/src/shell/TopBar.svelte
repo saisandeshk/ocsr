@@ -247,7 +247,7 @@
     padding: 0 8px;
     border-radius: var(--r-2);
     color: var(--ink);
-    font: 550 13px/1 var(--sans);
+    font: 550 13px/1.4 var(--sans);
   }
   .name > :global(.chev) {
     flex: none;

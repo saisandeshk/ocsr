@@ -1,4 +1,5 @@
 // Starting an exercise or a problem: its files in the workspace, open and ready to write in.
+import { langOf } from "../../../../shared/syntax";
 import type { Doc, Lang } from "../../../../shared/types";
 import { desk } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
@@ -44,6 +45,8 @@ export function langsOf(d: Doc): Lang[] {
 /** The language a page is about: that of its exercise, or of most of its programs. */
 export function tongue(d: Doc): string {
   if (d.kind === "exercise") return langsOf(d)[0];
+  const first = d.files?.find((f) => f.role === "starter");
+  if (first) return langOf(first.path);
   if (d.notebook) return d.notebook.lang;
   const count = new Map<string, number>();
   for (const c of d.cells) if (c.mode !== "show") count.set(c.lang, (count.get(c.lang) ?? 0) + 1);

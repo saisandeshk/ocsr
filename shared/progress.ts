@@ -56,16 +56,11 @@ export function standing(t: Topic, marks: Marks, now = Date.now()): Standing {
       (r) => (marks[r]?.due ?? Infinity) < now - LATE,
     );
   const state: State = late ? "fading" : known ? "known" : said?.opened || read || done ? "underway" : "new";
-  const parts = [
-    lessons.length && read
-      ? read === lessons.length
-        ? `All ${many(read, "lesson")} read`
-        : `${read} of ${many(lessons.length, "lesson")} read`
-      : "",
-    done ? `${many(done, "exercise")} done` : "",
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const all = many(lessons.length, "lesson");
+  const some = read ? (read === lessons.length ? `All ${all}` : `${read} of ${all}`) : "";
+  const tried = done ? many(done, "exercise") : "";
+  // Both in one line beside a button: then what was done with them goes without saying.
+  const parts = some && tried ? `${some}, ${tried}` : some ? some + " read" : tried && tried + " done";
   const why = late
     ? "You knew this, and its reviews are overdue"
     : said?.done

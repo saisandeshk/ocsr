@@ -380,6 +380,10 @@ class Runner {
       },
       true,
     );
+    // Its last run goes with the workspace, at once: the next one has none of its files.
+    on("desk", () => {
+      if (this.id && this.id !== desk.ws?.id) this.leave();
+    });
     on("ide", () => {
       if (this.id !== desk.ws?.id) {
         this.leave();

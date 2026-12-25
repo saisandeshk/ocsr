@@ -144,7 +144,8 @@ samp {
 }
 .cut {
   min-width: 0;
-  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 0.25em; /* where a line is as low as its capitals, the tails of g and y stay */
   text-overflow: ellipsis;
   white-space: nowrap;
 }

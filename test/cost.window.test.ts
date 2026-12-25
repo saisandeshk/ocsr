@@ -120,3 +120,15 @@ test("Python: how often and how long", async () => {
     .waitFor();
   assert.deepEqual(a.errors, []);
 });
+
+test("the next workspace knows nothing of it", async () => {
+  const { id } = (await d.api("POST", "/workspaces", { name: "Another" })).data;
+  writeFileSync(join(d.home, "workspaces", id, "b.py"), "print(1)\n");
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: ["b.py"], active: "b.py" } });
+  await a.page.evaluate((id) => void (location.hash = "#/w/" + id), id);
+  await a.page.locator(".view-lines", { hasText: "print(1)" }).waitFor();
+  await a.page.waitForTimeout(500);
+  assert.equal(await a.page.locator(".toast", { hasText: "no longer exists" }).count(), 0);
+  assert.equal(await a.page.locator(".cost-row").count(), 0);
+  assert.deepEqual(a.errors, []);
+});

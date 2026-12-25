@@ -103,6 +103,7 @@ export const roles: Record<string, string> = {
   practice: "Practice",
   secondary: "Fills a gap",
   reference: "To look things up",
+  build: "Build it yourself",
 };
 export const kinds: Record<string, string> = {
   book: "Book",
@@ -115,6 +116,7 @@ export const kinds: Record<string, string> = {
   docs: "Manual",
   article: "Article",
   paper: "Paper",
+  code: "Code",
 };
 export const said = (known: boolean, title: string, undo: () => void) =>
   toast(known ? `Marked ${title} as known` : `${title} is no longer marked as known`, {
