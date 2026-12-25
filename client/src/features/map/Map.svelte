@@ -104,7 +104,7 @@
         {atlas}
         {view}
         selected={looked && !looked.line ? looked.id : topic?.id}
-        here={end ? left[0] : latest()}
+        here={end && !left.includes(latest()) ? left[0] : latest()}
         {cover}
         {head}
         onpick={pick}
