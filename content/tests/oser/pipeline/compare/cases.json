@@ -1,0 +1,18 @@
+[
+  {"name": "Fill and drain", "stdin": "f000\n", "stdout": "1 3\n", "code": 0},
+  {"name": "No dependency", "stdin": "1003 1404 f000\n", "stdout": "3 5\n", "code": 0},
+  {"name": "Forward twice", "stdin": "1003 2000 2000 4009 f000\n", "stdout": "5 7\n", "code": 0},
+  {"name": "Load stall", "stdin": "1007 4003 3403 2500 f000\n", "stdout": "5 8\n", "code": 0},
+  {"name": "Squash", "stdin": "5002 ffff f000\n", "stdout": "2 5\n", "code": 0},
+  {"name": "Wait and redirect", "stdin": "3000 5003 ffff f000\n", "stdout": "3 7\n", "code": 0},
+  {"name": "The report on the program of the exercise", "args": "100", "stdin": "1007 4003 3403 2500 5410 4409 f000\n", "stdout": "halt\nretired 7\ncycles 10\nstalls 1\ndiscarded 0\n", "code": 0},
+  {"name": "One branch that is taken", "args": "100", "stdin": "5002 0000 f000\n", "stdout": "halt\nretired 2\ncycles 5\nstalls 0\ndiscarded 1\n", "code": 0},
+  {"name": "Waiting and jumping are counted apart", "args": "100", "stdin": "3000 5003 ffff f000\n", "stdout": "halt\nretired 3\ncycles 7\nstalls 1\ndiscarded 1\n", "code": 0},
+  {"name": "A loop", "args": "100", "stdin": "1001 2600 2b00 2c00 5401 f000\n", "stdout": "halt\nretired 14\ncycles 18\nstalls 0\ndiscarded 2\n", "code": 0},
+  {"name": "A fault is not retired", "args": "100", "stdin": "1007 4003 6000 f000\n", "stdout": "fault\nretired 2\ncycles 5\nstalls 0\ndiscarded 0\n", "code": 0},
+  {"name": "A word that is none on the way that is taken", "args": "100", "stdin": "5002 f000 ffff\n", "stdout": "fault\nretired 1\ncycles 5\nstalls 0\ndiscarded 1\n", "code": 0},
+  {"name": "A loop without end stops at the limit", "args": "3", "stdin": "5000\n", "stdout": "limit\nretired 3\ncycles 7\nstalls 0\ndiscarded 3\n", "code": 0},
+  {"name": "The limit is less than the program needs", "args": "3", "stdin": "0000 0000 0000 0000 f000\n", "stdout": "limit\nretired 3\ncycles 5\nstalls 0\ndiscarded 0\n", "code": 0},
+  {"name": "A HALT can be the last one that is allowed", "args": "3", "stdin": "1003 2000 f000\n", "stdout": "halt\nretired 3\ncycles 5\nstalls 0\ndiscarded 0\n", "code": 0},
+  {"name": "A long run", "args": "100000", "stdin": "5000\n", "stdout": "limit\nretired 100000\ncycles 200001\nstalls 0\ndiscarded 100000\n", "code": 0}
+]
