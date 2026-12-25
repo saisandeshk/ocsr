@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, types
+import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, traceback, types
 
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:
@@ -37,6 +37,14 @@ def show(v):
     return s if len(s) <= MOST else s[:MOST] + " …"
 
 
+def called(name, args):
+    """f(a, b), with the rows of an array under each other."""
+    s = name + "("
+    for i, a in enumerate(args):
+        s += ", " if i else ""; s += a.replace("\n", "\n" + " " * (len(s) - s.rfind("\n") - 1))
+    return s + ")"
+
+
 def spoken(name):
     """test_01_mean_of_two -> Mean of two."""
     base, _, case = name.partition("["); case = case.rstrip("]"); base = re.sub(r"^test_?(\d+_)?", "", base).replace("_", " ").strip()
@@ -45,7 +53,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own): self.send, self.folder, self.own, self.compared, self.calls, self.began = send, folder, own, None, [], 0
+    def __init__(self, send, folder, own): self.send, self.folder, self.own, self.compared, self.calls, self.began, self.cause = send, folder, own, None, [], 0, None
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -65,7 +73,7 @@ class Watch:
         @functools.wraps(f)
         def g(*a, **k):
             if len(self.calls) > 400: return f(*a, **k)
-            said = f"{f.__name__}({', '.join([show(x) for x in a] + [f'{n}={show(x)}' for n, x in k.items()])})"; me = [said, None]; self.calls.append(me)
+            me = [called(f.__name__, [show(x) for x in a] + [f"{n}={show(x)}" for n, x in k.items()]), None]; self.calls.append(me)
             r = f(*a, **k); me[1] = show(r); return r
         return g
 
@@ -84,8 +92,14 @@ class Watch:
             if text: t["out"] = text[-4000:]
             self.send({"test": t})
 
+    # A file that cannot be loaded: what Python said about it, without the way pytest got there.
+    def pytest_exception_interact(self, call, report):
+        if not isinstance(report, pytest.CollectReport): return
+        e = call.excinfo.value; e = e.__cause__ if isinstance(e, pytest.Collector.CollectError) and e.__cause__ else e
+        self.cause = "".join(traceback.format_exception(e, chain=False))
+
     def pytest_collectreport(self, report):
-        if report.failed: self.send({"broken": self.tidy(str(report.longreprtext if hasattr(report, "longreprtext") else report.longrepr))})
+        if report.failed: self.send({"broken": self.tidy(str(report.longreprtext if hasattr(report, "longreprtext") else report.longrepr)), "cause": self.cause}); self.cause = None
 
     def tidy(self, s): return s.replace(self.folder + "/", "")[-6000:]
 

@@ -275,7 +275,8 @@ class Runner {
   }
 
   /* ── In the editor ─────────────────────────────────────────────────────── */
-  private report(list: Problem[], s?: RunState) {
+  /** What the last build said, whether it was for a run or for the tests. */
+  report(list: Problem[], s?: RunState) {
     this.problems = list;
     ide.setProblems("build", list);
     const c = s?.crash;

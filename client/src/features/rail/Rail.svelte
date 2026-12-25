@@ -84,6 +84,12 @@
   const idle = $derived(!desk.source || desk.source.kind === "topic");
   const isOpen = (id: string) => desk.ws?.folds?.[id] ?? id === (where || (idle ? next : ""));
   const fold = (id: string, open: boolean) => desk.set({ folds: { ...desk.ws?.folds, [id]: open } });
+  /** What unfolds comes into view, as much of it as there is room for below its title. */
+  const unfold = async (id: string, title: HTMLElement) => {
+    fold(id, true);
+    await tick();
+    for (const e of [title.closest(".part"), title]) e?.scrollIntoView({ block: "nearest" });
+  };
   let last = "";
   $effect(() => {
     const now = front;
@@ -204,7 +210,7 @@
                 aria-selected={false}
                 tabindex="-1"
                 aria-expanded={wide}
-                onclick={() => fold(p.id, !wide)}
+                onclick={(e) => (wide ? fold(p.id, false) : unfold(p.id, e.currentTarget))}
                 {@attach tip(p.note ?? "")}
               >
                 <span class="two">{p.title}</span><small>
