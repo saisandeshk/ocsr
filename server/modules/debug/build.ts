@@ -172,7 +172,7 @@ export async function build(
   workspace: string,
   dir: string,
   r: RunRequest,
-  tools: { python(): Promise<string>; zig(): Promise<string> },
+  tools: { zig(): Promise<string> },
 ): Promise<Built> {
   const file = join(dir, r.path);
   const lang = langOf(r.path);
@@ -382,7 +382,7 @@ export async function build(
       ...(test
         ? {
             module: "pytest",
-            args: `-q -p no:cacheprovider ${JSON.stringify(relative(dir, file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}`,
+            args: `-q -p no:cacheprovider ${JSON.stringify(basename(file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}`,
           }
         : {}),
     });

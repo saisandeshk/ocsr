@@ -573,6 +573,7 @@ def main():
         os.register_at_fork(after_in_child=in_child)
     module = types.ModuleType("__main__")
     module.__file__, module.__builtins__ = PROGRAM, builtins
+    module.__package__ = os.environ.pop("OCSR_PACKAGE", None)  # what `from . import x` is relative to
     code, why, recorder = 0, None, sys.modules["__main__"]  # held, or everything above would be taken apart
     sys.modules["__main__"] = module
     try:

@@ -43,6 +43,7 @@ export const brings: Record<string, (text: string, has: (name: string) => boolea
   "go.mod": () => plain("go build ./...", "go test ./...", "go vet ./..."),
   "build.zig": () => plain("zig build", "zig build test", "zig build run"),
   justfile: (text) => [...text.matchAll(/^([a-zA-Z][\w-]*)[^:=\n]*:(?!=)/gm)].map((m) => ({ line: "just " + m[1] })),
+  "pyproject.toml": (text, has) => (has("tests") || has("test") ? plain("python3 -m pytest") : []),
   "pytest.ini": () => plain("python3 -m pytest"),
   "conftest.py": () => plain("python3 -m pytest"),
 };

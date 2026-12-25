@@ -2,7 +2,7 @@
 // that has everything the program imports. What is missing can be added to an environment of the desk's own.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, delimiter, dirname, join, relative, sep } from "node:path";
 import type { App } from "./app.ts";
 import { cache } from "./config.ts";
 import { Fail, inside } from "./http.ts";
@@ -28,6 +28,56 @@ export const imports = (text: string) => [
       .filter(Boolean),
   ),
 ];
+/** What a file imports, and what the files beside it do that it imports. Nothing if it cannot be read. */
+export function importsOf(file: string) {
+  const all = new Set<string>();
+  const read = new Set([file]);
+  // A set may grow while it is walked.
+  for (const f of read)
+    try {
+      for (const m of imports(readFileSync(f, "utf8"))) {
+        all.add(m);
+        const beside = join(dirname(file), m + ".py");
+        if (existsSync(beside)) read.add(beside);
+      }
+    } catch {}
+  return [...all];
+}
+/** The folder that holds a module, at a program's or above it: a project's own package, as its tests and its parts see it. */
+function holder(module: string, dir: string, top: string) {
+  for (let d = dir; ; d = dirname(d)) {
+    for (const at of [d, join(d, "src")]) {
+      if (existsSync(join(at, module + ".py"))) return at;
+      const inside = join(at, module);
+      if (statSync(inside, { throwIfNoEntry: false })?.isDirectory())
+        if (readdirSync(inside).some((f) => f.endsWith(".py"))) return at;
+    }
+    if (d === top || !d.startsWith(top + sep)) return;
+  }
+}
+/** A file that speaks to its package with dots (`from . import x`) runs only as a part of it: the package, and the folder that holds it. */
+function part(file: string, top: string) {
+  try {
+    if (!/^[ \t]*from[ \t]+\./m.test(readFileSync(file, "utf8"))) return;
+  } catch {
+    return;
+  }
+  const names: string[] = [];
+  let d = dirname(file);
+  do {
+    if (d === top || !/^[A-Za-z_]\w*$/.test(basename(d))) return;
+    names.unshift(basename(d));
+    d = dirname(d);
+  } while (existsSync(join(d, "__init__.py")));
+  return { package: names.join("."), from: d };
+}
+/** `above`: folders to look into for modules as well, which hold some of the project's own. */
+export type Pick = { python: string; missing: string[]; above: string[] };
+/** How a program starts. `package`: what it is a part of. */
+export type Start = { python: string; env: Record<string, string>; package?: string };
+/** Tells a Python to look into these as well. */
+export const looking = (dirs: string[]): Record<string, string> =>
+  dirs.length ? { PYTHONPATH: [...dirs, process.env.PYTHONPATH].filter(Boolean).join(delimiter) } : {};
 
 export class Pythons {
   private app: App;
@@ -84,7 +134,7 @@ export class Pythons {
           python,
           [
             "-c",
-            "import sys,json,importlib.util as u\nsys.path.insert(0,sys.argv[1]);o=[]\nfor m in sys.argv[2:]:\n try:\n  if not u.find_spec(m): o.append(m)\n except Exception: o.append(m)\nprint(json.dumps(o))",
+            "import sys,json,importlib.util as u\nsys.path[0]=sys.argv[1];o=[]\nfor m in sys.argv[2:]:\n try:\n  if not u.find_spec(m): o.append(m)\n except Exception: o.append(m)\nprint(json.dumps(o))",
             dir,
             ...modules,
           ],
@@ -105,11 +155,20 @@ export class Pythons {
     }
     return p;
   }
-  /** `dir`: the folder of the program, whose own modules count as present. */
-  async pick(dir: string, modules: string[] = []): Promise<{ python: string; missing: string[] }> {
+  /** `dir`: the folder of the program, whose own modules count as present, as do those of the folders above it up to `top`. */
+  async pick(dir: string, modules: string[] = [], top = dir): Promise<Pick> {
     const tools = this.app.use<Tools>("tools");
+    const look = async (python: string): Promise<Pick> => {
+      const dirs = new Set<string>();
+      const missing = (await this.lacks(python, modules, dir)).filter((m) => {
+        const at = holder(m, dir, top);
+        if (at) dirs.add(at);
+        return !at;
+      });
+      return { python, missing, above: [...dirs] };
+    };
     const local = venv(dir);
-    if (local) return { python: local, missing: await this.lacks(local, modules, dir) };
+    if (local) return look(local);
     const base = await tools.python();
     const content = (() => {
       try {
@@ -124,24 +183,31 @@ export class Pythons {
           .filter((p: string) => p?.startsWith("/"))
       : [];
     const all = [...new Set([...(this.own ? [this.own] : []), base, ...courses])];
-    if (!modules.length) return { python: all[0], missing: [] };
-    let best = { python: all[0], missing: modules };
+    if (!modules.length) return { python: all[0], missing: [], above: [] };
+    let best: Pick | undefined;
     for (const python of all) {
-      const missing = await this.lacks(python, modules, dir);
-      if (!missing.length) return { python, missing };
-      if (missing.length < best.missing.length) best = { python, missing };
+      const now = await look(python);
+      if (!now.missing.length) return now;
+      if (!best || now.missing.length < best.missing.length) best = now;
     }
-    return best;
+    return best!;
+  }
+  /** For a program of a workspace, whose folder is `top`. */
+  async start(file: string, top: string, also: string[] = []): Promise<Start> {
+    const { python, above } = await this.pick(dirname(file), [...importsOf(file), ...also], top);
+    const of = part(file, top);
+    return { python, env: looking([...new Set([...(of ? [of.from] : []), ...above])]), package: of?.package };
   }
   offers(module: string) {
     return module in KNOWN;
   }
-  /** For a module we do not offer: what one types in the workspace to install it, into an environment that may first be made. */
-  command(module: string, dir: string, workspace: string) {
+  /** For modules we do not offer: what one types in the workspace to install them, into an environment that may first be made. */
+  command(modules: string[], dir: string, workspace: string) {
+    const names = modules.map((m) => KNOWN[m] ?? m).join(" ");
     const local = venv(dir);
     const env = local ? relative(workspace, dirname(dirname(local))) : ".venv";
-    if (local && !existsSync(join(dirname(local), "pip"))) return `uv pip install --python ${env} ${module}`;
-    return `${local ? "" : `python3 -m venv --system-site-packages ${env} && `}${env}/bin/pip install ${module}`;
+    if (local && !existsSync(join(dirname(local), "pip"))) return `uv pip install --python ${env} ${names}`;
+    return `${local ? "" : `python3 -m venv --system-site-packages ${env} && `}${env}/bin/pip install ${names}`;
   }
   /** Adds packages to the environment of the program's folder, or to the desk's own, which sees everything the usual Python has. */
   add(modules: string[], dir?: string): Promise<void> {
@@ -195,11 +261,3 @@ export default function (app: App) {
     return { ok: true };
   });
 }
-/** The imports of a file, or none if it cannot be read. */
-export const importsOf = (file: string) => {
-  try {
-    return imports(readFileSync(file, "utf8"));
-  } catch {
-    return [];
-  }
-};

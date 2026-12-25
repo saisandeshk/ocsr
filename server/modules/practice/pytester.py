@@ -45,7 +45,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own): self.send, self.folder, self.own, self.compared, self.calls, self.began = send, folder, own, None, [], 0
+    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began = send, folder, own, top, None, [], 0
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -92,8 +92,10 @@ class Watch:
     def why(self, info, item):
         e, tb, frames = info.value, info.tb, []
         while tb: frames.append((tb.tb_frame, tb.tb_lineno)); tb = tb.tb_next
-        here = [(f, n) for f, n in frames if f.f_code.co_filename.startswith(self.folder + "/")]; t = {}
-        test = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) not in self.own), None); mine = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) in self.own), None)
+        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p]; t = {}
+        # What lies in another folder of the project is what the tests are about.
+        own = lambda f: not f.f_code.co_filename.startswith(self.folder + "/") or os.path.basename(f.f_code.co_filename) in self.own
+        test = next(((f, n) for f, n in reversed(here) if not own(f)), None); mine = next(((f, n) for f, n in reversed(here) if own(f)), None)
         if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
         if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
         if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
@@ -126,17 +128,17 @@ class Watch:
 def work(q, w):
     pipe = os.fdopen(w, "w", buffering=1); send = lambda m: pipe.write(json.dumps({"id": q["id"], **m}, default=str) + "\n"); folder = os.path.realpath(q["dir"])
     # A limit of 1 byte turns crash reports off: a program that crashes in a test leaves nothing behind, and takes no second to write it.
-    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path.insert(0, folder); null = os.open(os.devnull, os.O_RDWR)
+    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
-    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]))
+    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
     if os.path.exists("_load.py"):
         import _load; plain = _load.load_solution
 
         def load(ref):
             m = plain(ref); return watch.watched(m) if m.__name__ == "solution" else m
         _load.load_solution = load
-    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
 
 
 running = {}

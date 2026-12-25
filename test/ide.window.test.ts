@@ -176,6 +176,27 @@ test("a name in any file, the header beside a source, who calls it, and the proj
   );
 });
 
+test("two files are compared, each under its own name; what is typed on the right is in the file", async () => {
+  const files = { "a/sum.py": "one = 1\ntwo = 2\n", "a/other.py": "x = 1\n", "b/sum.py": "one = 1\ntwo = 3\n" };
+  const id = await space("Compare", files, ["a/sum.py"]);
+  const { page } = a;
+  const { keyboard } = page;
+  await keyboard.press("F1");
+  await page.locator("dialog[open] input").waitFor();
+  await keyboard.type("compare with another");
+  await shown(page, page.locator("dialog[open] [role=option]", { hasText: "Compare with another file" }));
+  await keyboard.press("Enter");
+  // The one of the same name stands first.
+  await shown(page, page.locator("dialog[open] [role=option]", { hasText: "sum.py" }));
+  await keyboard.press("Enter");
+  await shown(page, page.getByText("1 change", { exact: true }));
+  await shown(page, page.locator("b", { hasText: "b/sum.py" }));
+  await page.locator(".modified-in-monaco-diff-editor .view-line", { hasText: "two" }).click();
+  await keyboard.press("Control+Home");
+  await keyboard.type("zero = 0\n");
+  await until("the file", async () => (await text(id, "a/sum.py")) === "zero = 0\none = 1\ntwo = 2\n");
+});
+
 test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {
   const files = {
     "a.c": "#include <stdio.h>\nint main(void)\n{\n    \n}\n",

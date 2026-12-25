@@ -6,6 +6,7 @@ import { ide } from "./ide.svelte";
 /** `left` is what the file is compared with; `right` replaces the file by another fixed text. */
 export type Comparison = {
   path: string;
+  /** What the file itself is called here, when it is not a later version of the left side. */ name?: string;
   left: { label: string; text: string };
   right?: { label: string; text: string };
   line?: number;

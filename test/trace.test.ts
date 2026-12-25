@@ -451,6 +451,14 @@ test("over the wire: a compiled program, a Python program, one that does not bui
   assert.equal(c[1].sources["a.c"].split("\n").length, 5);
   const p = await ask("a.py");
   assert.deepEqual([...new Set(p.map((m) => m.say))], ["building", "python", "lines", "end"]);
+  // A part of a package, which speaks to it with dots.
+  await d.api("POST", `/workspaces/${ws}/files`, {
+    do: "write",
+    path: "",
+    files: { "pay/__init__.py": "", "pay/money.py": "two = 2\n", "pay/till.py": "from .money import two\nx = two\n" },
+  });
+  const part = (await ask("pay/till.py")).at(-1);
+  assert.deepEqual([part.say, part.code], ["end", 0], JSON.stringify(part));
   const b = await ask("bad.c");
   assert.equal(b.at(-1).say, "failed");
   assert.match(b.at(-1).log, /y.*undeclared/);

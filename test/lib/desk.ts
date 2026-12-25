@@ -43,6 +43,7 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
       ...process.env,
       OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"),
       OCSR_FETCH: "later",
+      HISTFILE: "", // what is typed into a shell here stays out of the history of whoever runs this
       ...o.env,
       OCSR_HOME: home,
       OCSR_PORT: String(port),

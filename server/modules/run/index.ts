@@ -205,7 +205,7 @@ export default function (app: App) {
       const pythons = app.use<Pythons>("pythons");
       const missing = lacks && {
         missing: lacks,
-        ...(pythons.offers(lacks) ? {} : { install: pythons.command(lacks, dirname(entry), dir) }),
+        ...(pythons.offers(lacks) ? {} : { install: pythons.command([lacks], dirname(entry), dir) }),
       };
       if (types)
         void types.then(
@@ -236,7 +236,16 @@ export default function (app: App) {
   /** The surroundings the programs of a course were recorded in: its Python first on the path, plain English, a home of their own. */
   async function recorded(lesson: string, cwd: string): Promise<Record<string, string>> {
     const c = builder.course(lesson);
-    const path = c?.path.length ? c.path : [dirname(await builder.python(lesson).catch(() => "/usr/bin/python3"))];
+    const path = c?.path.length
+      ? c.path
+      : [
+          dirname(
+            await builder.python(lesson).then(
+              (p) => p.python,
+              () => "/usr/bin/python3",
+            ),
+          ),
+        ];
     return {
       LANG: "C.UTF-8",
       LC_ALL: "C.UTF-8",

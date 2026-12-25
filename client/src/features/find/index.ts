@@ -5,6 +5,8 @@ import { langOf, langSign } from "../../../../shared/syntax";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
+import { fail } from "../../core/toast.svelte";
+import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
 import { create } from "../../ide/new";
 import { symbols, type Sym } from "../../ide/symbols";
@@ -165,6 +167,18 @@ function lines(q: string): Found[] {
   ];
 }
 
+const near = (p: string) => {
+  const here = ide.active ?? "";
+  return p.split("/").pop() === here.split("/").pop() ? 0 : folder(p) === folder(here) ? 1 : 2;
+};
+/** Another file on the left, and the one in front on the right, where it can be changed. */
+async function against(path: string) {
+  const here = ide.active!;
+  const [name, other] = [here, path].map((p) => p.split("/").pop()!);
+  const text = await ide.text(path);
+  compareWith(`with:${path}:${here}`, `${other} and ${name}`, { path: here, name: here, left: { label: path, text } });
+}
+
 registerLookup({
   id: "files",
   placeholder: "Find a file. Add :12 for a line, @ for what is in it, or # and a name",
@@ -187,6 +201,18 @@ registerLookup({
       list.push({ title: `Create ${name}`, icon: FilePlus, group: "New", run: () => create({ name, text: "" }) });
     return list;
   },
+});
+registerLookup({
+  id: "compare",
+  placeholder: "Find the file to compare it with",
+  none: "No file has a name like that.",
+  find: (q) =>
+    files(q, 60)
+      .map((f) => ({ ...f, path: [f.note, f.title].filter(Boolean).join("/") }))
+      .filter((f) => f.path !== ide.active)
+      // One of the same name in another folder is meant most often, then one beside it.
+      .sort((a, b) => (q ? 0 : near(a.path) - near(b.path)))
+      .map(({ path, ...f }) => ({ ...f, run: () => against(path).catch(fail) })),
 });
 registerLookup({
   id: "symbols",
@@ -239,6 +265,14 @@ command(
     keys: "Mod+P",
     when: () => !!desk.ws,
     run: open("files"),
+  },
+  {
+    id: "file.compare",
+    title: "Compare with another file",
+    also: "diff two files",
+    group: "File",
+    when: () => !!ide.tab?.doc && !ide.tab.virtual,
+    run: open("compare"),
   },
   {
     id: "go.symbol",
