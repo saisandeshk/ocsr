@@ -1,0 +1,427 @@
+1168867 1798209648.757041 execve("/home/me/desk/server", ["/home/me/desk/server"], 0x7ffd00000000 /* 9 vars */) = 0 <0.000209>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.757481 brk(NULL) = 0x5eac1f65f000 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.757694 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x790c67094000 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.758188 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.758362 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache> <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.758780 fstat(3</etc/ld.so.cache>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.758925 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x790c67083000 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.759418 close(3</etc/ld.so.cache>) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.759560 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.759747 read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.759906 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.760088 fstat(3</usr/lib/x86_64-linux-gnu/libc.so.6>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.760268 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.760380 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x790c66e00000 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.760869 mmap(0x790c66e28000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x790c66e28000 <0.000035>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.761670 mmap(0x790c66fc0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000) = 0x790c66fc0000 <0.000031>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.762276 mmap(0x790c6700e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000) = 0x790c6700e000 <0.000026>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.763008 mmap(0x790c67014000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x790c67014000 <0.000025>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.763801 close(3</usr/lib/x86_64-linux-gnu/libc.so.6>) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.764023 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x790c67080000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.764464 arch_prctl(ARCH_SET_FS, 0x790c67080740) = 0 <0.000191>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.764760 set_tid_address(0x790c67080d68) = 1168867 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.764953 set_robust_list(0x790c67080a20, 24) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.765058 rseq(0x790c67080680, 0x21, 0, 0x53053053) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.765260 mprotect(0x790c6700e000, 16384, PROT_READ) = 0 <0.000034>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.765821 mprotect(0x5eabf77bd000, 4096, PROT_READ) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.766284 mprotect(0x790c670d9000, 8192, PROT_READ) = 0 <0.000034>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.766753 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.767301 getrandom("\xfb\x90\x58\x85\x79\x3a\x04\x94", 8, GRND_NONBLOCK) = 8 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.767672 munmap(0x790c67083000, 66255) = 0 <0.000032>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168867 1798209648.768024 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 3<TCP:[42174007]> <0.000025>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x19]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.779403 bind(3<TCP:[42174007]>, {sa_family=AF_INET, sin_port=htons(0), sin_addr=inet_addr("127.0.0.1")}, 16) = 0 <0.000070>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1c]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.792180 listen(3<TCP:[127.0.0.1:47325]>, 16) = 0 <0.000456>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1d]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.796826 getsockname(3<TCP:[127.0.0.1:47325]>, {sa_family=AF_INET, sin_port=htons(47325), sin_addr=inet_addr("127.0.0.1")}, [16]) = 0 <0.000058>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1e]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.797232 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0 <0.000043>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.797727 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x790c67080a10) = 1168870 <0.000126>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.798060 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168870 1798209648.798082 set_robust_list(0x790c67080a20, 24 <unfinished ...>
+1168867 1798209648.798091 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.798259 <... set_robust_list resumed>) = 0 <0.000169>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.798943 rt_sigprocmask(SIG_BLOCK, ~[] <unfinished ...>
+1168870 1798209648.798967 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168867 1798209648.798979 <... rt_sigprocmask resumed>, [], 8) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.799241 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000264>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.799476 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD <unfinished ...>
+1168870 1798209648.799510 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=5000000} <unfinished ...>
+1168867 1798209648.799601 <... clone resumed>, child_tidptr=0x790c67080a10) = 1168871 <0.000110>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.799804 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168871 1798209648.799823 set_robust_list(0x790c67080a20, 24 <unfinished ...>
+1168867 1798209648.799833 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.799862 <... set_robust_list resumed>) = 0 <0.000032>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.800528 epoll_create1(0 <unfinished ...>
+1168871 1798209648.800543 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168867 1798209648.800555 <... epoll_create1 resumed>) = 4<anon_inode:[eventpoll]> <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x21]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.800746 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000192>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.800946 epoll_ctl(4<anon_inode:[eventpoll]>, EPOLL_CTL_ADD, 3<TCP:[127.0.0.1:47325]>, {events=EPOLLIN, data=0x3} <unfinished ...>
+1168871 1798209648.800972 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=10000000} <unfinished ...>
+1168867 1798209648.800987 <... epoll_ctl resumed>) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x23]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.801196 epoll_wait(4<anon_inode:[eventpoll]> <unfinished ...>
+1168870 1798209648.804609 <... clock_nanosleep resumed>, NULL) = 0 <0.005077>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xc]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.805116 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = 4<TCP:[42198279]> <0.000032>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xd]
+ > /home/me/desk/server(main) [0x1f]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.818808 <... clock_nanosleep resumed>, NULL) = 0 <0.017823>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xc]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.818898 connect(4<TCP:[42198279]>, {sa_family=AF_INET, sin_port=htons(47325), sin_addr=inet_addr("127.0.0.1")}, 16 <unfinished ...>
+1168871 1798209648.829494 socket(AF_INET, SOCK_STREAM, IPPROTO_IP <unfinished ...>
+1168867 1798209648.829596 <... epoll_wait resumed>, [{events=EPOLLIN, data=0x3}], 8, -1) = 1 <0.028387>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.829904 <... socket resumed>) = 4<TCP:[42187726]> <0.000389>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xd]
+ > /home/me/desk/server(main) [0x20]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.843912 <... connect resumed>) = 0 <0.014424>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xf]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.844247 accept(3<TCP:[127.0.0.1:47325]>, NULL, NULL <unfinished ...>
+1168871 1798209648.844271 connect(4<TCP:[42187726]>, {sa_family=AF_INET, sin_port=htons(47325), sin_addr=inet_addr("127.0.0.1")}, 16 <unfinished ...>
+1168867 1798209648.860232 <... accept resumed>) = 5<TCP:[127.0.0.1:47325->127.0.0.1:36010]> <0.015957>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x29]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.867708 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=20000000} <unfinished ...>
+1168867 1798209648.867761 epoll_ctl(4<anon_inode:[eventpoll]>, EPOLL_CTL_ADD, 5<TCP:[127.0.0.1:47325->127.0.0.1:36010]>, {events=EPOLLIN, data=0x5} <unfinished ...>
+1168871 1798209648.867804 <... connect resumed>) = 0 <0.007584>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0xf]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.867843 <... epoll_ctl resumed>) = 0 <0.000041>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2a]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.867908 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=20000000} <unfinished ...>
+1168867 1798209648.867922 epoll_wait(4<anon_inode:[eventpoll]>, [{events=EPOLLIN, data=0x3}], 8, -1) = 1 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.867991 accept(3<TCP:[127.0.0.1:47325]>, NULL, NULL) = 6<TCP:[127.0.0.1:47325->127.0.0.1:36014]> <0.000049>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x29]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.879073 epoll_ctl(4<anon_inode:[eventpoll]>, EPOLL_CTL_ADD, 6<TCP:[127.0.0.1:47325->127.0.0.1:36014]>, {events=EPOLLIN, data=0x6}) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2a]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.879168 epoll_wait(4<anon_inode:[eventpoll]> <unfinished ...>
+1168870 1798209648.887827 <... clock_nanosleep resumed>, NULL) = 0 <0.020062>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x10]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.888004 <... clock_nanosleep resumed>, NULL) = 0 <0.020079>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x10]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.888060 write(4<TCP:[127.0.0.1:36010->127.0.0.1:47325]>, "GET /one", 8 <unfinished ...>
+1168871 1798209648.897176 write(4<TCP:[127.0.0.1:36014->127.0.0.1:47325]>, "GET /two", 8 <unfinished ...>
+1168867 1798209648.906252 <... epoll_wait resumed>, [{events=EPOLLIN, data=0x5}], 8, -1) = 1 <0.027060>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.906309 <... write resumed>) = 8 <0.009146>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x11]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.906498 read(5<TCP:[127.0.0.1:47325->127.0.0.1:36010]> <unfinished ...>
+1168871 1798209648.906515 <... write resumed>) = 8 <0.000270>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x11]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.906533 <... read resumed>, "GET /one", 100) = 8 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2e]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.906668 read(4<TCP:[127.0.0.1:36010->127.0.0.1:47325]> <unfinished ...>
+1168867 1798209648.906676 write(5<TCP:[127.0.0.1:47325->127.0.0.1:36010]>, "200 OK\n", 7 <unfinished ...>
+1168871 1798209648.906683 read(4<TCP:[127.0.0.1:36014->127.0.0.1:47325]> <unfinished ...>
+1168867 1798209648.906721 <... write resumed>) = 7 <0.000038>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2f]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.906763 <... read resumed>, "200 OK\n", 100) = 7 <0.000089>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x13]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.906805 epoll_wait(4<anon_inode:[eventpoll]> <unfinished ...>
+1168870 1798209648.906814 close(4<TCP:[127.0.0.1:36010->127.0.0.1:47325]> <unfinished ...>
+1168867 1798209648.906820 <... epoll_wait resumed>, [{events=EPOLLIN, data=0x6}], 8, -1) = 1 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.906842 read(6<TCP:[127.0.0.1:47325->127.0.0.1:36014]> <unfinished ...>
+1168870 1798209648.906849 <... close resumed>) = 0 <0.000030>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x14]
+ > /home/me/desk/server(main) [0x1f]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.906972 <... read resumed>, "GET /two", 100) = 8 <0.000124>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2e]
+ > /home/me/desk/server() [0x0]
+1168870 1798209648.907100 exit_group(0 <unfinished ...>
+1168867 1798209648.907104 write(6<TCP:[127.0.0.1:47325->127.0.0.1:36014]>, "200 OK\n", 7 <unfinished ...>
+1168870 1798209648.907112 <... exit_group resumed>) = ?
+1168867 1798209648.907147 <... write resumed>) = 7 <0.000031>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2f]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.907196 <... read resumed>, "200 OK\n", 100) = 7 <0.000507>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x13]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907238 epoll_wait(4<anon_inode:[eventpoll]> <unfinished ...>
+1168870 1798209648.907255 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x15]
+ > /home/me/desk/server(main) [0x1f]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.907285 close(4<TCP:[127.0.0.1:36014->127.0.0.1:47325]> <unfinished ...>
+1168867 1798209648.907313 <... epoll_wait resumed>, [{events=EPOLLIN, data=0x5}], 8, -1) = 1 <0.000057>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.907347 <... close resumed>) = 0 <0.000036>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x14]
+ > /home/me/desk/server(main) [0x20]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907375 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1168870, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168871 1798209648.907419 exit_group(0 <unfinished ...>
+1168867 1798209648.907427 read(5<TCP:[127.0.0.1:47325->127.0.0.1:36010]> <unfinished ...>
+1168871 1798209648.907440 <... exit_group resumed>) = ?
+1168867 1798209648.907448 <... read resumed>, "", 100) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2e]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907481 close(5<TCP:[127.0.0.1:47325->127.0.0.1:36010]> <unfinished ...>
+1168871 1798209648.907520 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(client) [0x15]
+ > /home/me/desk/server(main) [0x20]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907542 <... close resumed>) = 0 <0.000050>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x31]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907624 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1168871, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x31]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907684 epoll_wait(4<anon_inode:[eventpoll]>, [{events=EPOLLIN, data=0x6}], 8, -1) = 1 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x25]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907755 read(6<TCP:[127.0.0.1:47325->127.0.0.1:36014]>, "", 100) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x2e]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907831 close(6<TCP:[127.0.0.1:47325->127.0.0.1:36014]>) = 0 <0.000028>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x31]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.907909 wait4(-1, NULL, 0, NULL) = 1168870 <0.000032>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x36]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.908145 wait4(-1, NULL, 0, NULL) = 1168871 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x36]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.908199 wait4(-1, NULL, 0, NULL) = -1 ECHILD (No child processes) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server(main) [0x36]
+ > /home/me/desk/server() [0x0]
+1168867 1798209648.908408 exit_group(0) = ?
+1168867 1798209648.908493 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/server() [0x0]

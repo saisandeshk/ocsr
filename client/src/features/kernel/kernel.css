@@ -1,0 +1,16 @@
+/* What the kernel panel draws in the editor: how many calls a line made, and the line of the call that is chosen. */
+.monaco-editor .kernel-count {
+  color: var(--ink-4);
+  font-style: normal;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+.monaco-editor .kernel-count:hover {
+  color: var(--path);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.monaco-editor .kernel-at {
+  background: color-mix(in srgb, var(--path) 13%, transparent);
+  box-shadow: inset 2px 0 var(--path);
+}

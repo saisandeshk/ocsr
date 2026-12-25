@@ -25,6 +25,7 @@ type Program = {
   lang: string;
   cwd: string;
   dir: string;
+  /** Which of 0, 1 and 2 are a terminal. */ terminal: boolean[];
   /** What it gets on top of the desk's own environment. */ env?: Record<string, string>;
 };
 export type Watching = {
@@ -35,8 +36,8 @@ export type Watching = {
   /** Once it has ended, by whatever way: all of its calls have been read. */ done(): Promise<void>;
   /** The guard saw how strace ended. This is how the program did. */ report(r: Report | null): Report | null;
 };
-/** What the panel asks before anything has run. */
-export type Able = { bar?: Bar; say?: string };
+/** What the panel asks before anything has run: why nothing can be watched, or that strace is fetched first. */
+export type Able = { say?: string; gets?: true };
 const says: Record<Bar, string> = {
   missing: "Watching a program needs strace, which is not on this machine.",
   forbidden:
@@ -62,7 +63,8 @@ export class Kernel {
   }
   async able(): Promise<Able> {
     const s = await strace();
-    return typeof s === "string" ? { bar: s, say: says[s] } : {};
+    if (typeof s !== "string") return {};
+    return s === "missing" && this.app.use<Libs>("libs").able ? { gets: true } : { say: says[s] };
   }
   /** A program as it is to be started for watching. `say`: something has to be fetched first. */
   async wrap(p: Program, say: (text: string) => void): Promise<Watching> {
@@ -84,6 +86,7 @@ export class Kernel {
         .pop()!
         .replace(native ? /\.\w+$/ : /^$/, ""),
       script: !native,
+      given: [0, 1, 2].map((n) => (p.terminal[n] ? "/dev/tty" : "")),
       busy: ["go", "javascript", "typescript", "java"].includes(p.lang),
     });
     const room = this.room(p.workspace);

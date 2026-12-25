@@ -18,6 +18,7 @@ import "./page";
 import "./practice";
 import "./trace";
 import "./cost";
+import "./kernel";
 import "./debug";
 import "./terminal";
 import "./find";

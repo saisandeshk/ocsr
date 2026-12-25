@@ -44,6 +44,7 @@ export type About = {
   /** What the first process is called. */ name?: string;
   /** The program is one that runs scripts: its own beginning lasts until it opens a file of the reader's. */ script?: boolean;
   /** The language brings something along that works on its own in between and has threads for it, as Go does. */ busy?: boolean;
+  /** What 0, 1 and 2 are at first, as far as that is known. */ given?: string[];
   /** How many calls are kept from the beginning, and from the end. */ keep?: [number, number];
 };
 type Row = { c: Call; sign: string; sent?: boolean };
@@ -61,7 +62,6 @@ type Life = {
   loop?: { rows: Row[]; next: number };
   end?: Row;
   /** An `execve` that found nothing. */ tried?: Call;
-  /** It has asked for something that is shown. */ seen?: true;
   /** Signals that the program has a function for. */ hears: Set<string>;
   /** Where the kernel tells of its end, which is what `pthread_join` waits at. */ tid?: string;
 };
@@ -81,7 +81,7 @@ const HOUSE = set(
 );
 /** The same for programs that are not the reader's. */
 const THEIRS = set(
-  "uname getuid geteuid getgid getegid getpid getppid getpgrp getpgid getsid statfs fstatfs sysinfo getcwd umask fcntl ioctl lseek readlink prctl capget fadvise64 futex clock_gettime getrusage",
+  "stat lstat access faccessat faccessat2 uname getuid geteuid getgid getegid getpid getppid getpgrp getpgid getsid statfs fstatfs sysinfo getcwd umask fcntl ioctl lseek readlink prctl capget fadvise64 futex clock_gettime getrusage",
 );
 const LEAST = 5;
 const LONGEST = 12;
@@ -112,6 +112,10 @@ export class Reader {
   private kills = new Map<string, number>();
   private dials = new Map<string, number[]>();
   private wakes = new Map<string, number>();
+  /** What a program wrote beside a descriptor when it gave it to `epoll`: only by this does it know it again. */
+  private listed = new Map<string, string>();
+  /** Descriptors nobody has opened here, and whose exact name only their first use tells. */
+  private guessed = new Set<Open>();
   private news = {
     calls: new Set<Row>(),
     gone: new Set<number>(),
@@ -232,13 +236,24 @@ export class Reader {
     } as unknown as Life;
     life.main = thread ? parent.main : life;
     if (!thread && parent) life.image = { ...parent.main.image, fold: undefined };
-    if (!parent)
-      for (const n of [0, 1, 2]) life.files.set(n, { name: "", by: 0, ...(n ? { end: "w" } : { end: "r" }) } as Open);
+    if (!parent) {
+      proc.given = this.about.given ?? ["", "", ""];
+      proc.given.forEach((name, n) => {
+        const open: Open = { name, end: n ? "w" : "r", by: 0 };
+        life.files.set(n, open);
+        this.guessed.add(open);
+      });
+    }
+    if (thread && this.theirs(life.main)) proc.house = true;
     this.lives.set(pid, life);
     this.news.procs.add(proc);
     return life;
   }
 
+  /** Whether the threads of a process are nothing the reader has asked for: those of Go or Node, or of a program like `sort`. */
+  private theirs(main: Life) {
+    return !!this.about.busy || (main.image.from > 1 && !this.sight.has(main.image.exe));
+  }
   private begin(life: Life, at: number, name: string): Row {
     // What was going on without an end will not have one: the thread was replaced, or this line belongs to a call it left.
     const row: Row = { c: { id: ++this.n, pid: life.proc.pid, at, name, args: [] }, sign: "" };
@@ -311,9 +326,13 @@ export class Reader {
       if (!f || (f !== undefined && c.name === "close" && c.back?.startsWith("-1"))) continue;
       const old = life.files.get(f.n);
       if (!old) this.put(life, c, f.n, { name: f.name, by: 0 });
-      else if (old.name === "") {
-        old.name = f.name; // open since the start: this is what it was all the time
-        for (const p of this.lives.values()) if (p.files.get(f.n) === old) this.news.procs.add(p.proc);
+      else if (this.guessed.delete(old)) {
+        const { proc } = this.lives.values().next().value!;
+        const given = proc.given!.slice();
+        for (const [n, open] of life.files) if (open === old && n < 3) given[n] = f.name;
+        old.name = f.name; // this is what it was all the time
+        proc.given = given;
+        this.news.procs.add(proc);
       } else if (old.name !== f.name) this.put(life, c, f.n, { ...old, name: f.name });
     }
   }
@@ -390,6 +409,11 @@ export class Reader {
     } else if (waits.has(name)) {
       const pid = name === "waitid" ? Number(field(args[2], "si_pid")) : n;
       if (pid) c.from = this.lives.get(pid)?.end?.c.id;
+    } else if (name === "epoll_ctl") {
+      const data = field(args[3], "data");
+      if (data) this.listed.set(life.main.proc.pid + args[0] + data, args[2]);
+    } else if (polls.has(name)) {
+      if (n) this.ready(life, c);
     } else if (locks.has(name)) {
       if (c.whom) c.from = this.lives.get(c.whom)?.end?.c.id;
       else if (/_WAIT/.test(args[1] ?? "")) c.from = this.wakes.get(life.main.proc.pid + args[0]);
@@ -409,7 +433,7 @@ export class Reader {
       }
       if (name === "accept" || name === "accept4") {
         const to = /\[(.+)->/.exec(f?.name ?? "")?.[1] ?? "";
-        c.from = this.dials.get(to)?.shift();
+        c.from = this.dialed(to)?.shift();
       }
     }
     if (n === undefined || !(reads.has(name) || writes.has(name))) return;
@@ -429,8 +453,46 @@ export class Reader {
       if (i >= 0) {
         c.from = flow.writes[i].id;
         flow.writes.splice(0, i);
-      }
+      } else c.from = this.giving(on);
     } else c.from = flow.shut;
+  }
+  /** Who wants to connect to an address. A server may listen at every address there is. */
+  private dialed(to: string) {
+    const all = this.dials.get(to);
+    if (all?.length || !/^(?:0\.0\.0\.0|\[::\]):/.test(to)) return all;
+    const port = to.slice(to.lastIndexOf(":"));
+    for (const [at, l] of this.dials) if (l.length && at.endsWith(port)) return l;
+  }
+  /** What has something for a program that waited for several at once, and who put it there. */
+  private ready(life: Life, c: Call) {
+    const { name, args } = c;
+    const said = items(/\((.*)\)$/s.exec(c.back ?? "")?.[1]);
+    const all: [string, string][] =
+      /poll$/.test(name) && !name.startsWith("epoll")
+        ? items(args[0]).flatMap((x) => {
+            const f = field(x, "fd") ?? "";
+            const y = said.find((y) => field(y, "fd") === f.split("<")[0]);
+            return y ? [[f, field(y, "revents") ?? ""] as [string, string]] : [];
+          })
+        : /^epoll/.test(name)
+          ? items(args[1]).map((x) => [
+              this.listed.get(life.main.proc.pid + args[0] + field(x, "data")) ?? "",
+              field(x, "events") ?? "",
+            ])
+          : [];
+    if (!all.length) return;
+    c.ready = all.slice(0, 8);
+    const f = fd(all[0][0])?.name;
+    const on = f && way(f, false);
+    if (on) {
+      const flow = this.flows.get(on);
+      c.from = flow?.writes.find((w) => w.to > flow.read)?.id ?? this.giving(on) ?? flow?.shut;
+    } else if (f) c.from = this.dialed(/\[(.+)\]$/.exec(f)?.[1] ?? "")?.[0];
+  }
+  /** A write that has not returned yet, though what it wrote has been read already. */
+  private giving(on: string) {
+    for (const { row } of this.lives.values())
+      if (row && writes.has(row.c.name) && way(about(row.c)?.name ?? "", true) === on) return row.c.id;
   }
   /** One less that could write there. The last one to go is why a reader is told that there is no more. */
   private shut(life: Life, open: Open | undefined, id: number) {
@@ -479,7 +541,7 @@ export class Reader {
       this.touch(open);
     }
     life.row = undefined;
-    if (life.main !== life && this.about.busy && !life.seen) {
+    if (life.proc.house) {
       c.house = true;
       if (open) open.c.house = true;
     }
@@ -510,7 +572,7 @@ export class Reader {
     if (s?.own.length) c.place = this.place(s.own);
     this.sorted(life, c, s, late.by);
     if (c.err && !mild.has(c.err) && !c.house && c.fold === undefined) this.sum.failed++;
-    if (s?.own.length && !c.house) {
+    if (s?.own.length && !c.house && c.name !== "signal") {
       const [path, line] = s.own[0];
       const key = path + ":" + line;
       let l = this.lines.get(key);
@@ -518,7 +580,10 @@ export class Reader {
       l[2]++;
       this.news.lines.add(l);
     }
-    if (!c.house && c.fold === undefined) life.seen = true;
+    if (life.proc.house && !c.house && c.fold === undefined) {
+      life.proc.house = false; // it does something that is shown
+      this.news.procs.add(life.proc);
+    }
     this.touch(row);
     this.join(life, row);
   }
@@ -538,7 +603,8 @@ export class Reader {
     if (name === "signal") {
       // To the one nobody listens. By the other, Go takes a thread its turn away.
       const [what] = c.args;
-      if ((what === "SIGCHLD" && !main.hears.has(what)) || (what === "SIGURG" && this.about.busy)) c.house = true;
+      const heard = main.hears.has(what) && this.sight.has(main.image.exe);
+      if ((what === "SIGCHLD" && !heard) || (what === "SIGURG" && this.about.busy)) c.house = true;
       return;
     }
     if (name === "execve" || name === "execveat") {
@@ -546,6 +612,9 @@ export class Reader {
       if (life.tried && life.tried.place === c.place) {
         life.tried.house = true;
         this.sum.failed--;
+        const at = this.places[c.place ?? -1]?.[0];
+        const l = at && this.lines.get(at[0] + ":" + at[1]);
+        if (l) l[2]--;
         this.news.calls.add(this.row(life.tried)!);
       }
       life.tried = c.err ? c : undefined;
@@ -576,18 +645,22 @@ export class Reader {
       return;
     }
     if (writes.has(name) && (about(c)?.n ?? 9) < 3) return;
-    if (starts.has(name) && !(this.about.busy && /CLONE_THREAD/.test(c.args.join()))) return;
+    if (starts.has(name) && !(/CLONE_THREAD/.test(c.args.join()) && this.theirs(main))) return;
     if (lines) {
       if (main === life && !this.about.busy && !loading && name !== "rt_sigreturn") return this.fold(life, c, "end");
       c.house = true;
       return;
     }
     const at = about(c)?.name ?? fd(c.back)?.name ?? text(c.args.find((a) => a[0] === '"')) ?? "";
+    // It looks for a file of the reader's that is not there.
+    if (c.err && /stat|access/.test(name) && !PARTS.test(at) && this.sight.mine(whole(c))) return;
+    // Some close everything once more, and ask for children until there are none.
+    const habit = (name === "close" && c.err) || c.err === "ECHILD";
     // Pipes from the time before its first own call are for its own threads.
     const inside = sort(at) === "pipe" && by > image.from && by < image.begun;
     const idle = (name === "poll" && c.args[2] === "0") || (/^epoll/.test(name) && c.args[3] === "0");
     const inner = starts.has(name) || HOUSE.has(name) || THEIRS.has(name) || memory.has(name);
-    if (loading || inner || inside || idle || PARTS.test(at) || (sort(at) === "events" && !polls.has(name)))
+    if (loading || inner || inside || idle || habit || PARTS.test(at) || (sort(at) === "events" && !polls.has(name)))
       c.house = true;
   }
   private row = (c: Call) => this.tail.findLast((r) => r.c === c) ?? this.head.findLast((r) => r.c === c);
@@ -716,7 +789,7 @@ export class Reader {
     // What somebody still waits for stays, however long ago it began.
     const stay = out.filter((r) => r.c.took === undefined);
     this.tail.unshift(...stay);
-    this.gap ??= { from: out[0].c.id, to: 0, calls: 0, fds: [] };
+    this.gap ??= { from: out[0].c.id, to: 0, calls: 0, stay: [], fds: [] };
     for (const r of out) {
       if (r.c.took === undefined) continue;
       this.gap.to = Math.max(this.gap.to, r.c.id);
@@ -731,7 +804,10 @@ export class Reader {
     this.news.gap = true;
   }
   private shape(): Gap | undefined {
-    return this.gap && { ...this.gap, fds: [...this.lost].map(([pid, l]) => [pid, [...l] as Change[]]) };
+    const g = this.gap;
+    if (!g) return;
+    const stay = this.tail.filter((r) => r.c.id < g.to).map((r) => r.c.id);
+    return { ...g, stay, fds: [...this.lost].map(([pid, l]) => [pid, [...l] as Change[]]) };
   }
   private call = (r: Row): Call => {
     r.sent = true;
@@ -784,6 +860,12 @@ export class Reader {
   }
 }
 
+/** The path a call names, from the folder it names. */
+const whole = (c: Call) => {
+  const path = text(c.args.find((a) => a[0] === '"')) ?? "";
+  const from = /^(?:\d+|AT_FDCWD)<(\/.*)>$/.exec(c.args[0])?.[1];
+  return path[0] === "/" || !from ? path : `${from}/${path}`;
+};
 const exec = (flags = "") => (/CLOEXEC/.test(flags) ? { exec: true as const } : {});
 /** "127.0.0.1:8080" out of a socket address. */
 function host(a: string | undefined) {

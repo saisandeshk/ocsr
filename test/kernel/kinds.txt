@@ -1,0 +1,548 @@
+1168695 1798209648.410319 execve("/home/me/desk/kinds", ["/home/me/desk/kinds"], 0x7ffd00000000 /* 9 vars */) = 0 <0.000281>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.410987 brk(NULL) = 0x564b1151a000 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.411388 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x716ac5f31000 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.411967 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.412267 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache> <0.000021>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.412959 fstat(3</etc/ld.so.cache>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.413227 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x716ac5f20000 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.413879 close(3</etc/ld.so.cache>) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.414155 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000019>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.414501 read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.414688 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.414848 fstat(3</usr/lib/x86_64-linux-gnu/libc.so.6>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.415062 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000036>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.415228 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x716ac5c00000 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.415777 mmap(0x716ac5c28000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x716ac5c28000 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.416311 mmap(0x716ac5dc0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000) = 0x716ac5dc0000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.416838 mmap(0x716ac5e0e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000) = 0x716ac5e0e000 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.417406 mmap(0x716ac5e14000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x716ac5e14000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.417938 close(3</usr/lib/x86_64-linux-gnu/libc.so.6>) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.418131 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x716ac5f1d000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.418604 arch_prctl(ARCH_SET_FS, 0x716ac5f1d740) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.418746 set_tid_address(0x716ac5f1dd68) = 1168695 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.418930 set_robust_list(0x716ac5f1da20, 24) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.419034 rseq(0x716ac5f1d680, 0x21, 0, 0x53053053) = 0 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.419286 mprotect(0x716ac5e0e000, 16384, PROT_READ) = 0 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.419806 mprotect(0x564af1c7f000, 4096, PROT_READ) = 0 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.420258 mprotect(0x716ac5f76000, 8192, PROT_READ) = 0 <0.000026>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.420727 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.421210 getrandom("\x62\xaf\x96\x25\xb6\x5f\x8d\x8d", 8, GRND_NONBLOCK) = 8 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.421516 munmap(0x716ac5f20000, 66255) = 0 <0.000040>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168695 1798209648.421883 openat(AT_FDCWD</home/me/desk>, "a \"b\", c.txt", O_RDWR|O_CREAT|O_TRUNC, 0644) = 3</home/me/desk/a \"b\", c.txt> <0.000032>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x1c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.422316 write(3</home/me/desk/a \"b\", c.txt>, "tab\there, quote\" and \\ and \1\303\251\n\0", 32) = 32 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x1d]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.422522 lseek(3</home/me/desk/a \"b\", c.txt>, 0, SEEK_SET) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x1e]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.422724 read(3</home/me/desk/a \"b\", c.txt>, "tab\there, ", 10) = 10 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x1f]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.422868 pread64(3</home/me/desk/a \"b\", c.txt>, "here,", 5, 4) = 5 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x20]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.422995 pwrite64(3</home/me/desk/a \"b\", c.txt>, "X", 1, 0) = 1 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x21]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.423147 writev(3</home/me/desk/a \"b\", c.txt>, [{iov_base="one ", iov_len=4}, {iov_base="two\n", iov_len=4}], 2) = 8 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x23]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.423438 fsync(3</home/me/desk/a \"b\", c.txt>) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x24]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.423704 ftruncate(3</home/me/desk/a \"b\", c.txt>, 20) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x25]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.423956 fstat(3</home/me/desk/a \"b\", c.txt>, {st_mode=S_IFREG|0644, st_size=20, ...}) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x27]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.424221 newfstatat(AT_FDCWD</home/me/desk>, "nothing", 0x7ffe5c1a5570, 0) = -1 ENOENT (No such file or directory) <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x28]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.424497 fchmod(3</home/me/desk/a \"b\", c.txt>, 0600) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x29]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.424759 flock(3</home/me/desk/a \"b\", c.txt>, LOCK_EX) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2a]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.425001 dup(3</home/me/desk/a \"b\", c.txt>) = 4</home/me/desk/a \"b\", c.txt> <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2b]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.425279 fcntl(4</home/me/desk/a \"b\", c.txt>, F_SETFD, FD_CLOEXEC) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.425614 fcntl(4</home/me/desk/a \"b\", c.txt>, F_GETFL) = 0x8002 (flags O_RDWR|O_LARGEFILE) <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2d]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.425705 close(4</home/me/desk/a \"b\", c.txt>) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2e]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.425950 close(77) = -1 EBADF (Bad file descriptor) <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x2f]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.426037 mkdir("d", 0755) = 0 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x30]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.426316 rename("a \"b\", c.txt", "d/new") = 0 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x31]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.426577 symlink("d/new", "link") = 0 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x32]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.426839 readlink("link", "d/new", 300) = 5 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x33]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.427085 link("d/new", "d/other") = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x34]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.427414 unlink("d/other") = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x35]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.427588 openat(AT_FDCWD</home/me/desk>, "d", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 4</home/me/desk/d> <0.000021>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x36]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.428001 fstat(4</home/me/desk/d>, {st_mode=S_IFDIR|0755, st_size=60, ...}) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x36]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.428165 brk(NULL) = 0x564b1151a000 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x36]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.428941 brk(0x564b11543000) = 0x564b11543000 <0.000021>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x36]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.429618 getdents64(4</home/me/desk/d>, 0x564b1151a040 /* 3 entries */, 32768) = 72 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x37]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.429858 getdents64(4</home/me/desk/d>, 0x564b1151a040 /* 0 entries */, 32768) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x37]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.429889 brk(0x564b1153b000) = 0x564b1153b000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x39]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.430465 close(4</home/me/desk/d>) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x39]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.430624 access("d/new", R_OK) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3a]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.430751 chdir("d") = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3b]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.431162 getcwd("/home/me/desk/d", 300) = 26 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3c]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.431507 chdir("..") = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3d]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.431601 openat(AT_FDCWD</home/me/desk>, "/etc/shadow", O_RDONLY) = -1 EACCES (Permission denied) <0.000018>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3e]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.431947 openat(AT_FDCWD</home/me/desk>, "d", O_WRONLY) = -1 EISDIR (Is a directory) <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x3f]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.432031 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x716ac5f2f000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x41]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.432558 mmap(NULL, 20, PROT_READ, MAP_SHARED, 3</home/me/desk/d/new>, 0) = 0x716ac5f2e000 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x42]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.433174 mprotect(0x716ac5f2f000, 4096, PROT_READ) = 0 <0.000020>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x43]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.433683 munmap(0x716ac5f2f000, 8192) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x44]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.434119 munmap(0x716ac5f2e000, 20) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x45]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.434589 mmap(NULL, 1052672, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x716ac5aff000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x46]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.435209 munmap(0x716ac5aff000, 1052672) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x46]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.435722 pipe2([4<pipe:[42204185]>, 5<pipe:[42204185]>], 0) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x49]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.435905 poll([{fd=4<pipe:[42204185]>, events=POLLIN}], 1, 5) = 0 (Timeout) <0.005082>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x4b]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.441334 fcntl(4<pipe:[42204185]>, F_SETFL, O_RDONLY|O_NONBLOCK) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x4c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.441559 read(4<pipe:[42204185]>, 0x7ffe5c1a56a0, 1) = -1 EAGAIN (Resource temporarily unavailable) <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x4d]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.441832 write(5<pipe:[42204185]>, "12345", 5) = 5 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x4e]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442029 poll([{fd=4<pipe:[42204185]>, events=POLLIN}], 1, -1) = 1 ([{fd=4, revents=POLLIN}]) <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x4f]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442118 read(4<pipe:[42204185]>, "12345", 300) = 5 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x50]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442197 close(4<pipe:[42204185]>) = 0 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x51]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442421 rt_sigaction(SIGPIPE, {sa_handler=SIG_IGN, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x716ac5c45d10}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x52]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442611 write(5<pipe:[42204185]>, "x", 1) = -1 EPIPE (Broken pipe) <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x53]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442699 --- SIGPIPE {si_signo=SIGPIPE, si_code=SI_USER, si_pid=1168695, si_uid=1000} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x53]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442720 close(5<pipe:[42204185]>) = 0 <0.000023>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x54]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442802 rt_sigaction(SIGUSR1, {sa_handler=0x564af1c7c849, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x716ac5c45d10}, NULL, 8) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x57]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.442868 getpid() = 1168695 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x58]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443074 kill(1168695, SIGUSR1) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x58]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443230 --- SIGUSR1 {si_signo=SIGUSR1, si_code=SI_USER, si_pid=1168695, si_uid=1000} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x58]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443262 rt_sigreturn({mask=[]}) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x58]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443312 rt_sigaction(SIGALRM, {sa_handler=0x564af1c7c849, sa_mask=[ALRM], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x716ac5c45d10}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5a]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443385 setitimer(ITIMER_REAL, {it_interval={tv_sec=0, tv_usec=0}, it_value={tv_sec=0, tv_usec=3000}}, NULL) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5b]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.443551 pause() = ? ERESTARTNOHAND (To be restarted if no handler) <0.002864>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.446668 --- SIGALRM {si_signo=SIGALRM, si_code=SI_KERNEL} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.446707 rt_sigreturn({mask=[]}) = -1 EINTR (Interrupted system call) <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.446742 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=2000000}, NULL) = 0 <0.002075>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x5d]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.449136 socketpair(AF_UNIX, SOCK_STREAM, 0, [4<UNIX-STREAM:[42201167->42201168]>, 5<UNIX-STREAM:[42201168->42201167]>]) = 0 <0.000029>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x60]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.449544 sendto(4<UNIX-STREAM:[42201167->42201168]>, "hi", 2, 0, NULL, 0) = 2 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x61]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.449723 recvfrom(5<UNIX-STREAM:[42201168->42201167]>, "hi", 300, 0, NULL, NULL) = 2 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x62]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.449871 shutdown(4<UNIX-STREAM:[42201167->42201168]>, SHUT_WR) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x63]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450001 recvfrom(5<UNIX-STREAM:[42201168->42201167]>, "", 300, 0, NULL, NULL) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x64]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450052 close(4<UNIX-STREAM:[42201167->42201168]>) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x65]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450106 close(5<UNIX-STREAM:[42201168->42201167]>) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x66]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450168 eventfd2(0, 0) = 4<{eventfd-count=0, eventfd-id=556, eventfd-semaphore=0}> <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x67]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450474 write(4<{eventfd-count=0, eventfd-id=556, eventfd-semaphore=0}>, "\3\0\0\0\0\0\0\0", 8) = 8 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x68]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450562 read(4<{eventfd-count=0x3, eventfd-id=556, eventfd-semaphore=0}>, "\3\0\0\0\0\0\0\0", 8) = 8 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x69]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450620 timerfd_create(CLOCK_MONOTONIC, 0) = 5<anon_inode:[timerfd]> <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x6a]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450767 timerfd_settime(5<anon_inode:[timerfd]>, 0, {it_interval={tv_sec=0, tv_nsec=0}, it_value={tv_sec=0, tv_nsec=1000000}}, NULL) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x6b]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.450895 read(5<anon_inode:[timerfd]>, "\1\0\0\0\0\0\0\0", 8) = 8 <0.000888>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x6c]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.451846 socket(AF_UNIX, SOCK_STREAM, 0) = 6<UNIX-STREAM:[42196578]> <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x6d]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452075 connect(6<UNIX-STREAM:[42196578]>, {sa_family=AF_UNIX, sun_path="nobody.sock"}, 110) = -1 ENOENT (No such file or directory) <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x6f]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452259 getppid() = 1168690 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x70]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452389 umask(022) = 002 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x71]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452513 ioctl(1<UNIX-STREAM:[42198210->42198209]>, TIOCGWINSZ, 0x7ffe5c1a5478) = -1 ENOTTY (Inappropriate ioctl for device) <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x73]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452667 unlink("link") = 0 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x74]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452802 rmdir("d") = -1 ENOTEMPTY (Directory not empty) <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x75]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.452931 fstat(1<UNIX-STREAM:[42198210->42198209]>, {st_mode=S_IFSOCK|0777, st_size=0, ...}) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x76]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.453302 write(1<UNIX-STREAM:[42198210->42198209]>, "done\n", 5) = 5 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x77]
+ > /home/me/desk/kinds() [0x0]
+1168695 1798209648.453791 exit_group(3) = ?
+1168695 1798209648.453960 +++ exited with 3 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/kinds(main) [0x77]
+ > /home/me/desk/kinds() [0x0]

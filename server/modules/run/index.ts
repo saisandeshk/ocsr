@@ -167,6 +167,7 @@ export default function (app: App) {
         (await app.use<Kernel>("kernel").wrap(
           {
             ...{ file: b.file, args, name, workspace, path: request.path, lang, cwd: b.cwd, dir },
+            terminal: lesson ? [] : [request.stdin === undefined, true, true],
             env: { ...b.env, ...drawing?.env, OCSR_WORKSPACE: workspace },
           },
           (message) => set({ message }),

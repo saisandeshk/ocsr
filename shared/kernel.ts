@@ -23,6 +23,8 @@ export type Call = {
   /** The last thing that began anywhere before this one returned. */ until?: number;
   /** What it was waiting for: the write whose bytes it got, the end of the process, the `kill`. */ from?: number;
   /** The thread whose end it waits for. */ whom?: number;
+  /** For `poll`, `select` and `epoll_wait`: the descriptors that have something, and what. */
+  ready?: [fd: string, events: string][];
   /** What it did to the table of open files: a number, and what it stands for from now on, or null. */ fds?: Change[];
 };
 /** `end`: of a pipe, which one. */
@@ -33,6 +35,7 @@ export type Proc = {
   /** Which process or thread started it, with which call. */ parent?: number;
   by?: number;
   /** The process that a thread belongs to. */ of?: number;
+  /** A thread that a library, or a program of somebody else, has for its own work. */ house?: boolean;
   /** What it is called, and from which call on: after `execve` a process has another name. */ names: [
     from: number,
     name: string,
@@ -41,6 +44,7 @@ export type Proc = {
   last?: number;
   code?: number;
   signal?: string;
+  /** What 0, 1 and 2 were when the first process began, as far as its calls have told. */ given?: string[];
 };
 /** What a program does before its own code begins, or after it has returned. */
 export type Fold = {
@@ -53,8 +57,14 @@ export type Fold = {
   libs: string[];
   /** Milliseconds from its first call to its last. */ ms: number;
 };
-/** What was left out of a long run, between the oldest and the newest. */
-export type Gap = { from: number; to: number; calls: number; fds: [pid: number, changes: Change[]][] };
+/** What was left out of a long run, between the oldest and the newest. `stay`: calls in there that have not returned. */
+export type Gap = {
+  from: number;
+  to: number;
+  calls: number;
+  stay: number[];
+  fds: [pid: number, changes: Change[]][];
+};
 export type Sum = {
   calls: number;
   failed: number;
@@ -260,6 +270,8 @@ export function cause(c: Pick<Call, "name" | "args" | "whom">): Cause | undefine
 export const mild = list(
   "EAGAIN EINPROGRESS EINTR ERESTARTSYS ERESTARTNOHAND ERESTARTNOINTR ERESTART_RESTARTBLOCK ECHILD ENOTTY ETIMEDOUT",
 );
+/** Signals that a program brings upon itself. By the others it is only told to end. */
+export const crashes = list("SIGSEGV SIGBUS SIGFPE SIGILL SIGABRT SIGSYS SIGTRAP");
 export type Kind = "files" | "network" | "processes" | "memory" | "waiting" | "failures";
 /** Under which headings a call is found. */
 export function kinds(c: Call): Set<Kind> {
@@ -272,6 +284,7 @@ export function kinds(c: Call): Set<Kind> {
   if ((moves && (s === "file" || s === "terminal")) || (files.has(c.name) && !moves)) out.add("files");
   if ((c.took === undefined || c.took >= 1) && cause(c)) out.add("waiting");
   if (c.err && !mild.has(c.err)) out.add("failures");
-  if (c.name === "end" && c.args[1]) out.add("failures");
+  if ((c.name === "end" && crashes.has(c.args[1])) || (c.name === "signal" && crashes.has(c.args[0])))
+    out.add("failures");
   return out;
 }
