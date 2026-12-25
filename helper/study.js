@@ -347,6 +347,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }); // keeps the selection
     dom.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (!e.isTrusted) return;
       const what = /** @type {Element} */ (e.target).closest("button")?.dataset.do;
       if (what === "note") note();
       else if (what === "code") {

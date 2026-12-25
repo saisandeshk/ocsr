@@ -94,6 +94,12 @@ const said = (text: string | RegExp) =>
 const row = (name: string) => a().locator('[role="treeitem"]').filter({ hasText: name }).first();
 const page = async () => await h.site("town.test");
 
+test("a page cannot press its links itself, as long as nobody has touched it", async () => {
+  await (await page()).evaluate("press()");
+  await said(/went to your laptop/); // as in any browser; the desk only offers it
+  assert.ok(!existsSync(at("data-lab")));
+});
+
 test("a click on a handout puts it into the workspace, and its README comes to the front", async () => {
   await (await page()).locator("#lab").click();
   await said("data-lab is in your workspace");
@@ -111,13 +117,6 @@ test("a click on a handout puts it into the workspace, and its README comes to t
   assert.ok(!existsSync(at("data-lab-2")));
 });
 
-test("a page cannot press its links itself", async () => {
-  asked = [];
-  await (await page()).evaluate("press()");
-  await said(/went to your laptop/); // as in any browser; the desk only offers it
-  assert.ok(!existsSync(at("data-lab-2")));
-});
-
 test("where one has to sign in, the file comes with the reader's own sign-in", async () => {
   asked = [];
   await (await page()).locator("#closed").click();
@@ -130,7 +129,10 @@ test("a paper for members opens in the reader, and stays in the library", async 
   await (await page()).locator("#paper").click();
   await a().locator(".reader canvas").first().waitFor();
   await a().locator(".pane [role=tab][draggable]").first().click();
-  const [, second] = (await d.api("GET", "/workspaces/" + ws)).data.sources;
+  const second = await h.until(async () => {
+    const [, s] = (await d.api("GET", "/workspaces/" + ws)).data.sources;
+    return s?.ref && s; // written down a moment later
+  }, "the paper among what is open");
   assert.deepEqual([second.kind, second.url], ["pdf", t.url + "/closed-paper.pdf"]);
   // Known by its address from now on: nobody is asked again.
   asked = [];
