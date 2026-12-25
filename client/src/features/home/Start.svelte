@@ -2,6 +2,7 @@
   // One box: a pasted link or a name starts a workspace, and what you already have, or a station, is found on the way.
   import { ArrowUpRight, Plus, Search } from "@lucide/svelte";
   import type { Source, WorkspaceCard } from "../../../../shared/types";
+  import { langName, langOf, langSign } from "../../../../shared/syntax";
   import { api } from "../../core/api";
   import { roadmap, standingOf } from "../../core/atlas.svelte";
   import { identify, openLink } from "../../core/desk.svelte";
@@ -49,8 +50,26 @@
         () => {},
       );
   });
+  /** The name of a program: whoever types "list.c" wants to write it. */
+  const file = $derived(/^\w[\w.+-]*\.\w+$/.test(text) && langOf(text) !== "text" ? text : "");
   /** Enter can come before a pasted link has been recognised as one. */
-  const begin = async () => (await openLink(text)) || go("/w/" + (await api.post("/workspaces", { name: text })).id);
+  async function begin() {
+    const name = text;
+    const first = file;
+    if (await openLink(name)) return;
+    const { id } = await api.post("/workspaces", { name: first.replace(/\.\w+$/, "") || name });
+    if (first) {
+      const { starters } = await import("../../ide/starters");
+      const s = /\.h(pp)?$/.test(first) ? undefined : starters[langOf(first)];
+      await api.put(`/workspaces/${id}/file/${encodeURIComponent(first)}`, { text: s?.text ?? "" });
+      const group = { tabs: [first], active: first, places: s?.at ? { [first]: [...s.at, 1] } : {} };
+      await api.patch("/workspaces/" + id, {
+        ide: { tabs: [first], active: first, groups: [group] },
+        side: "code",
+      });
+    }
+    go("/w/" + id);
+  }
   const rows = $derived.by((): Row[] => {
     if (!text) return [];
     if (link?.q === text)
@@ -87,7 +106,15 @@
     return [
       ...named.slice(0, 4).map(card),
       ...stations.filter(meant),
-      { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin },
+      file
+        ? {
+            id: "new",
+            title: file,
+            note: `Write it, in ${langName[langOf(file)]}`,
+            sign: langSign[langOf(file)],
+            run: begin,
+          }
+        : { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin },
       ...other.slice(0, 4).map(card),
       ...stations.filter((r) => !meant(r)),
     ];
