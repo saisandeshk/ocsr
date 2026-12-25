@@ -26,6 +26,7 @@ import { fail, toasts } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
 const around = [HELPER_ORIGIN, APP_ORIGIN].find((o) => parent !== window && o === location.ancestorOrigins?.[0]);
+if (around === APP_ORIGIN) document.documentElement.dataset.app = "";
 export const helper = $state({
   here: !!around,
   ready: false,
@@ -107,7 +108,12 @@ function measure() {
       const at = place(p.hole);
       if (at) sites[id] = at;
     }
-  const m: ToHelper = { do: "lay", sites, over: floating(Object.values(sites)) };
+  const m: ToHelper = {
+    do: "lay",
+    sites,
+    over: floating(Object.values(sites)),
+    veil: !!document.querySelector("dialog[open]"),
+  };
   const now = JSON.stringify(m);
   if (now !== last) {
     last = now;
@@ -278,6 +284,8 @@ export function start() {
     } else if (m.on === "app") helper.state = m.state;
     else if (m.on === "open") void openLink(m.url).catch(fail);
     else if (m.on === "run") inside(m.site, () => run(m.id));
+    else if (m.on === "menu") emit("app-menu", m);
+    else if (m.on === "files") emit("app-files", m);
     else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
@@ -312,7 +320,7 @@ export function start() {
       if (e.newState === "open" && (el.localName === "dialog" || el.popover === "auto")) {
         const m = JSON.parse(last || '{"do":"lay","sites":{}}');
         last = "";
-        tell({ ...m, over: true });
+        tell({ ...m, over: true, veil: el.localName === "dialog" });
       }
     },
     true,

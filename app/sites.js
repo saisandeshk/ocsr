@@ -11,6 +11,9 @@ const web = (/** @type {string} */ url) => /^https?:\/\//i.test(url);
 const sent = new Set();
 /** Files that the reader wants on the laptop, not in the workspace. @type {Set<string>} */
 const wanted = new Set();
+/** The last pages that were gone to. Only a page may ask for a name and a password: a picture in it could pretend to be one. */
+const pages = /** @type {string[]} */ ([]);
+export const isPage = (/** @type {string} */ url) => pages.includes(url);
 
 /**
  * @param {{ window: () => BrowserWindow | null, ours: (e: any) => boolean, tell: (name: string, ...what: any[]) => void, link: import("./link.js").Link, helper: string, quiet: import("./quiet.js").Quiet }} o
@@ -58,6 +61,7 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
   them.webRequest.onBeforeRequest((d, done) => {
     const at = desk(),
       to = URL.parse(d.url);
+    if (d.resourceType === "mainFrame") (pages.splice(0, pages.length > 60 ? 1 : 0), pages.push(d.url));
     if (!at || !to) return done({});
     // The desk is no website's business.
     if (to.host === at.host && !(d.resourceType === "mainFrame" && sent.has(d.url))) return done({ cancel: true });
@@ -103,7 +107,7 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
 
   /* ── The line between a page and the window ────────────────────────────── */
   /** @type {Map<string, Electron.WebFrameMain>} */
-  const pages = new Map();
+  const lines = new Map();
   /** @type {Map<string, (v?: any) => void>} */
   const waiting = new Map();
   const later = (/** @type {string} */ key, /** @type {number} */ ms) =>
@@ -127,18 +131,18 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     const view = whose(e),
       frame = e.senderFrame;
     if (view === undefined || !frame || typeof id !== "string" || typeof m?.say !== "string") return;
-    const known = pages.get(id);
+    const known = lines.get(id);
     // A name belongs to the page that came with it.
     if (known ? known !== frame : m.say !== "begun") return;
-    if (m.say === "gone") pages.delete(id);
-    else pages.set(id, frame);
+    if (m.say === "gone") lines.delete(id);
+    else lines.set(id, frame);
     tell("page", { view, top: !!view && frame === e.sender.mainFrame, url: frame.url }, id, m);
   });
   const post = (/** @type {string} */ id, /** @type {any} */ m) => {
     try {
-      pages.get(id)?.send("page", id, m);
+      lines.get(id)?.send("page", id, m);
     } catch {
-      pages.delete(id); // it is gone, and could not say so
+      lines.delete(id); // it is gone, and could not say so
     }
   };
   ipcMain.on("post", (e, id, m) => ours(e) && post(id, m));
@@ -217,7 +221,7 @@ export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./lin
       wanted.add(url);
       view.downloadURL(url);
     };
-    menu(view, tell, save);
+    menu(view, (m) => tell({ at: "menu", menu: m }), tell, save);
     view.on("before-input-event", (e, k) => {
       if (k.type !== "keyDown" || !(k.key === "F12" || (k.control && k.shift && k.key.toLowerCase() === "i"))) return;
       e.preventDefault();

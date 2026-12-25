@@ -28,7 +28,7 @@
   const trouble = {
     unsaved: "Not saved yet. Your machine is not answering.",
     unread: "Your notes have not arrived yet. What you write now is added to them.",
-    gone: "This workspace is gone. What you wrote stays in this browser.",
+    gone: "This workspace is gone. What you wrote stays on this laptop.",
   };
   const items = (): Item[] => [
     { label: "Find", icon: Search, keys: "Mod+F", run: () => openSearchPanel(engine.view) },

@@ -35,10 +35,18 @@ const display = () =>
     server.once("exit", () => fail(new Error("Xvfb did not start")));
   }));
 
-/** `d`: the desk that this laptop knows already; without one it is a new laptop. `words`: what another program calls it with. */
-export async function openInApp(
+/** Starts the app beside a desk, and nothing more. `d`: the desk that this laptop knows already; without one it is a new laptop.
+ *  `place`: where in the desk; `before`: what has to be on its screen first; `words`: what another program calls it with. */
+export async function startApp(
   d: Pick<Desk, "base" | "key"> | null,
-  o: { args?: string[]; words?: string[]; dir?: string; env?: Record<string, string> } = {},
+  o: {
+    args?: string[];
+    words?: string[];
+    dir?: string;
+    env?: Record<string, string>;
+    place?: string;
+    before?: (display: string) => unknown;
+  } = {},
 ) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
   if (d) {
@@ -47,22 +55,35 @@ export async function openInApp(
     writeFileSync(join(dir, "settings"), "use=here\n");
     writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
   }
-  const log: string[] = [];
-  const p = spawn(
-    electron,
-    [
-      "--no-sandbox", // this machine may forbid it to programs that are not installed
-      "--remote-debugging-port=0",
-      "--host-resolver-rules=MAP *.test 127.0.0.1",
-      ...(o.args ?? []),
-      ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
-      ...(o.words ?? []),
-    ],
-    {
-      env: { ...process.env, ...o.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
-      stdio: ["ignore", "pipe", "pipe"],
+  if (o.place) writeFileSync(join(dir, "app.json"), JSON.stringify({ place: o.place }));
+  const on = await display();
+  await o.before?.(on);
+  const env = { ...process.env, ...o.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never" };
+  const args = [
+    "--no-sandbox", // this machine may forbid it to programs that are not installed
+    "--host-resolver-rules=MAP *.test 127.0.0.1",
+    ...(o.args ?? []),
+    ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+    ...(o.words ?? []),
+  ];
+  const p = spawn(electron, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  return {
+    p,
+    dir,
+    display: on,
+    env,
+    close: async () => {
+      if (p.exitCode !== null || p.signalCode) return;
+      const gone = new Promise((done) => p.once("exit", done));
+      p.kill();
+      await gone;
     },
-  );
+  };
+}
+/** The same, with what is inside in reach. */
+export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Parameters<typeof startApp>[1] = {}) {
+  const { p, dir, env, close } = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
+  const log: string[] = [];
   let at = "";
   for (const s of [p.stdout!, p.stderr!])
     s.on("data", (b) => {
@@ -105,10 +126,7 @@ export async function openInApp(
     /** Starts it once more, as an icon or a link does. */
     again: async (...words: string[]) => {
       const args = ["--no-sandbox", ...(process.env.OCSR_APP ? [] : [join(root, "app")]), ...words];
-      const second = spawn(electron, args, {
-        env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
-        stdio: "ignore",
-      });
+      const second = spawn(electron, args, { env, stdio: "ignore" });
       await new Promise((done) => second.once("exit", done));
     },
     dir,
@@ -131,10 +149,7 @@ export async function openInApp(
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});
-      if (p.exitCode !== null || p.signalCode) return;
-      const gone = new Promise((done) => p.once("exit", done));
-      p.kill();
-      await gone;
+      await close();
     },
   };
 }

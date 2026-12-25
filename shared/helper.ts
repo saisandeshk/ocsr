@@ -47,7 +47,12 @@ export type ToHelper =
   | { do: "close"; id: string }
   | { do: "go"; id: string; url: string; replace?: boolean }
   /** Where the sites are. Those not named are hidden and stay alive. `over`: true while a menu or a dialog is open, or the places of small things that float over a site. */
-  | { do: "lay"; sites: Record<string, Rect>; over: true | Rect[] }
+  | {
+      do: "lay";
+      sites: Record<string, Rect>;
+      over: true | Rect[];
+      /** A dialog has darkened all the rest. */ veil?: boolean;
+    }
   /** Gives the keyboard to a site, or back to the app. */
   | { do: "focus"; id?: string }
   | { do: "ask"; id: string; ask: SiteAsk }
@@ -67,7 +72,10 @@ export type AppAsk =
   /** Closes the app and opens the new version that lies ready. */
   | { app: "renew" }
   | { app: "use" | "forget"; name: string }
-  | { app: "add" };
+  | { app: "add" }
+  /** What was chosen in the menu of the right button, or that nothing was. */
+  | { app: "pick"; n?: number };
+export type MenuLine = { n: number; label: string; keys?: string; off?: boolean } | "line";
 export type AppState = {
   version: string;
   zoom: number;
@@ -87,6 +95,10 @@ export type FromHelper =
   | { on: "app"; state: AppState }
   /** Something from outside the desk: a link that another program sends here. */
   | { on: "open"; url: string }
+  /** Files of the laptop that were opened with the app, or dropped on its icon. */
+  | { on: "files"; files: { name: string; data: Uint8Array<ArrayBuffer> }[] }
+  /** The right button was pressed, in a site or where the desk has no menu of its own: here is what there is to choose. */
+  | { on: "menu"; lines: MenuLine[]; x: number; y: number; site?: string }
   /** A command of the desk, chosen in the menu of a site. */
   | { on: "run"; id: string; site?: string }
   | { on: "place"; hash: string }
@@ -152,10 +164,12 @@ export type Page = {
   inked?: boolean;
 };
 /** Where a view is going. "left": it went away before it arrived, or the browser has saved a file instead. "file": here is one,
- *  and nobody has saved it. "opens": a page wants a new tab. "runs": the reader has chosen the desk's command `name` there. */
+ *  and nobody has saved it. "opens": a page wants a new tab. "runs": the reader has chosen the desk's command `name` there.
+ *  "menu": they have pressed the right button. */
 export type Move = {
-  at: "loading" | "arrived" | "ready" | "left" | "failed" | "file" | "opens" | "runs";
-  url: string;
+  at: "loading" | "arrived" | "ready" | "left" | "failed" | "file" | "opens" | "runs" | "menu";
+  url?: string;
+  menu?: { lines: MenuLine[]; x: number; y: number };
   error?: string;
   name?: string;
 };

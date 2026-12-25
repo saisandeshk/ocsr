@@ -158,7 +158,7 @@ test("what is typed while the line is cut or silent is saved when it is back", a
   line.set("cut");
   await type("// while away\n");
   await until(
-    async () => /Kept in this browser/.test(await page.locator("body").innerText()),
+    async () => /Kept on this laptop/.test(await page.locator("body").innerText()),
     "it says where the text is",
   );
   assert.doesNotMatch(disk("main.c")!, /while away/);
@@ -218,7 +218,7 @@ test("a save whose answer was lost is known again, also when the window closes a
 test("what is taken back while nobody answers is taken back on the disk too", async () => {
   await code();
   await key("Control+End");
-  await until(async () => !/Kept in this browser/.test(await page.locator("body").innerText()), "all is saved");
+  await until(async () => !/Kept on this laptop/.test(await page.locator("body").innerText()), "all is saved");
   const whole = disk("main.c")!;
   line.set("deaf");
   await type("//oops");

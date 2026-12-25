@@ -195,6 +195,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await box.getByLabel("Password").fill("engine");
     await box.getByRole("button", { name: "Sign in" }).click();
     await h.until(async () => (await tabs())[0] === "Members", "the page behind it");
+    await go(t.url.replace("town", "other") + "/pretender");
+    await h.until(async () => (await tabs())[0] === "Pretender", "another site");
+    await h.page.waitForTimeout(400);
+    assert.equal(await box.count(), 0, "a picture asks in vain");
   });
 
   test("advertising stays out, and comes back for a site where it is wanted", async () => {
@@ -216,6 +220,8 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => (await wide()) < was, "a larger window's page");
     await h.until(async () => (await f.evaluate(() => devicePixelRatio)) > inside, "a larger site");
     assert.equal(JSON.parse(readFileSync(join(h.dir, "app.json"), "utf8")).zoom, 1.1);
+    const bar = () => h.page.evaluate(() => (navigator as any).windowControlsOverlay.getTitlebarAreaRect().height);
+    await h.until(async () => Math.abs((await bar()) - 43) < 1.5, "the system's buttons grow with the bar");
     await choose("Everything at its own size");
     await h.until(async () => (await wide()) === was, "its own size");
   });
@@ -228,6 +234,23 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.again("ocsr://open?url=file:///etc/passwd", "ocsr://run?command=rm", "--", "http://not.ours.test/");
     await h.page.waitForTimeout(300);
     assert.equal((await tabs()).length, n + 1, "and nothing else that comes this way");
+  });
+
+  test("files dropped on the icon come into the workspace, and a book opens", async () => {
+    const dir = scratch("ocsr-dropped");
+    writeFileSync(join(dir, "from the laptop.c"), "int laptop;\n");
+    writeFileSync(
+      join(dir, "A small book.pdf"),
+      "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+    );
+    await h.again(join(dir, "from the laptop.c"), join(dir, "A small book.pdf"));
+    const file = join(d.home, "workspaces", ws, "from the laptop.c");
+    await h.until(
+      () => existsSync(file) && readFileSync(file, "utf8") === "int laptop;\n",
+      "the file in the workspace",
+    );
+    await a().locator(".view-lines", { hasText: "laptop" }).waitFor();
+    await h.until(async () => (await tabs()).some((x) => /small book/i.test(x)), "the book, open beside the code");
   });
 
   test("the top bar is the window's: its empty places move it, and the system's buttons have their room", async () => {

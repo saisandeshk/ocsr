@@ -2,19 +2,21 @@
 // the helper's (helper/desk.html), the same as in a browser; what differs is in window/host.js. The desk itself, with all that it
 // knows and can do, comes from the machine, so this program stays small and seldom changes.
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { bring, settle } from "./bring.js";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
-import { menu } from "./menu.js";
+import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
-import { guard, sites } from "./sites.js";
+import { guard, isPage, sites } from "./sites.js";
 
 const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
 const LEVEL = 1;
 const BAR = 43; // the desk's top bar, which is the window's title bar here
+/** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
+const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
 
 app.setPath("userData", join(laptop, "app"));
 app.setName("ocsr");
@@ -31,8 +33,14 @@ const link = new Link(laptop);
 const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url));
 /** @type {BrowserWindow | null} */
 let win = null;
-/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, look?: { dark: boolean, bg: string, ink: string } }} */
-const kept = { width: 1440, height: 900, full: true, ...JSON.parse(read(join(laptop, "app.json")) || "{}") };
+/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, place?: string, look?: { dark: boolean, bg: string, ink: string } }} */
+const kept = {
+  width: 1440,
+  height: 900,
+  full: true,
+  look: { dark: true, bg: "#09090b", ink: "#c9c9d0" },
+  ...JSON.parse(read(join(laptop, "app.json")) || "{}"),
+};
 const keep = (/** @type {Partial<typeof kept>} */ change) => {
   Object.assign(kept, change);
   save(join(laptop, "app.json"), JSON.stringify(kept, null, 2) + "\n");
@@ -57,7 +65,7 @@ const types = {
   ...{ png: "image/png", woff2: "font/woff2" },
 };
 const rules =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; frame-ancestors 'none'";
 /** @param {Request} r */
 function page(r) {
   const name = /^\/([\w-]+(?:\/[\w-]+)*\.(\w+))$/.exec(new URL(r.url).pathname);
@@ -84,7 +92,7 @@ function preload() {
 }
 
 function open() {
-  const look = kept.look ?? { dark: true, bg: "#09090b", ink: "#c9c9d0" };
+  const { look } = kept;
   nativeTheme.themeSource = look.dark ? "dark" : "light";
   const w = (win = new BrowserWindow({
     ...{ x: kept.x, y: kept.y, width: kept.width, height: kept.height },
@@ -95,7 +103,7 @@ function open() {
     backgroundColor: look.bg,
     icon: process.platform === "linux" ? join(own, "icons/128.png") : undefined,
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: look.bg, symbolColor: look.ink, height: BAR },
+    titleBarOverlay: { color: look.bg, symbolColor: look.ink, height: high() },
     webPreferences: {
       preload: preload(),
       sandbox: true,
@@ -125,11 +133,16 @@ function open() {
   for (const e of /** @type {const} */ (["enter-full-screen", "leave-full-screen"]))
     // @ts-ignore
     w.on(e, state);
+  // Ctrl and the wheel, over the desk. Over a site they are the site's (helper/site.js).
+  w.webContents.on("zoom-changed", (_, way) => {
+    zoom(way === "in" ? 1 : -1);
+    state();
+  });
   w.on("focus", () => link.retry());
   w.on("closed", () => (win = null));
   guard(w, link);
-  menu(w.webContents);
-  void w.loadURL("ocsr://window/desk.html");
+  menu(w.webContents, (m) => desk({ on: "menu", ...m }));
+  void w.loadURL("ocsr://window/desk.html" + (kept.place ?? ""));
 }
 /** Only the page of the window may ask for anything here. */
 const ours = (/** @type {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} */ e) =>
@@ -144,12 +157,35 @@ const answer = (/** @type {string} */ name, /** @type {(...a: any[]) => any} */ 
 const tell = (/** @type {string} */ name, /** @type {any[]} */ ...what) =>
   win && !win.isDestroyed() && win.webContents.mainFrame.send(name, ...what);
 
+/** The bar grows with everything else. */
+const high = () => Math.round(BAR * (kept.zoom ?? 1));
+let veiled = false;
+function dress() {
+  const { dark, bg, ink } = kept.look,
+    { over, much } = VEIL[dark ? "dark" : "light"];
+  const under = (/** @type {string} */ color) =>
+    !veiled
+      ? color
+      : "#" +
+        [1, 3, 5]
+          .map((at, i) => Math.round(parseInt(color.slice(at, at + 2), 16) * (1 - much) + over[i] * much))
+          .map((n) => n.toString(16).padStart(2, "0"))
+          .join("");
+  win?.setTitleBarOverlay({ color: under(bg), symbolColor: under(ink), height: high() });
+}
 on("look", ({ dark, bg, ink }) => {
   if (![bg, ink].every((c) => /^#[\da-f]{6}$/i.test(c))) return;
   nativeTheme.themeSource = dark ? "dark" : "light";
-  win?.setTitleBarOverlay({ color: bg, symbolColor: ink, height: BAR });
-  win?.setBackgroundColor(bg);
   keep({ look: { dark: !!dark, bg, ink } });
+  win?.setBackgroundColor(bg);
+  dress();
+});
+on("veil", (is) => {
+  veiled = !!is;
+  dress();
+});
+on("place", (hash) => {
+  if (/^(#\/[\w\-./?=&%~+:]{0,300})?$/.test(hash) && hash !== kept.place) keep({ place: hash });
 });
 
 /* ── What the desk can ask of the app, and hears from it ─────────────────── */
@@ -170,13 +206,17 @@ function state() {
     },
   });
 }
+function zoom(/** @type {number} */ by) {
+  const i = steps.indexOf(kept.zoom ?? 1),
+    to = by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(by)))] : 1;
+  win?.webContents.setZoomFactor(to);
+  keep({ zoom: to });
+  dress();
+}
 on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
-  if (m.app === "zoom") {
-    const i = steps.indexOf(kept.zoom ?? 1);
-    const zoom = m.by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(m.by)))] : 1;
-    win?.webContents.setZoomFactor(zoom);
-    keep({ zoom });
-  } else if (m.app === "full") win?.setFullScreen(!win.isFullScreen());
+  if (m.app === "pick") return pick(m.n);
+  if (m.app === "zoom") zoom(m.by);
+  else if (m.app === "full") win?.setFullScreen(!win.isFullScreen());
   else if (m.app === "quiet") {
     quiet.on = !!m.on;
     keep({ quiet: quiet.on });
@@ -189,9 +229,20 @@ on("mind", (hosts) => {
   state();
 });
 
-/** What another program sends here: a page to open (ocsr://open?url=…), or the machine to go to, from the line one pastes to
- *  install this (ocsr://add?to=you@machine). */
-function received(/** @type {string[]} */ words) {
+/** What another program sends here: a page to open (ocsr://open?url=…), the machine to go to, from the line one pastes to install
+ *  this (ocsr://add?to=you@machine), or files, which Windows gives as words when they are dropped on the icon. */
+function received(/** @type {string[]} */ words, /** @type {string} */ from) {
+  const files = words.slice(1).flatMap((w) => {
+    // A name that leads to another computer would send it who is asking.
+    if (/^-|^\w{2,}:|^[\\/]{2}/.test(w)) return [];
+    const at = resolve(from, w),
+      is = statSync(at, { throwIfNoEntry: false });
+    return is?.isFile() && is.size < 300 << 20 ? [at] : [];
+  });
+  if (files.length)
+    ready(() =>
+      desk({ on: "files", files: files.map((f) => ({ name: basename(f), data: new Uint8Array(readFileSync(f)) })) }),
+    );
   for (const w of words) {
     const u = /^ocsr:/i.test(w) && URL.parse(w);
     if (!u) continue;
@@ -221,6 +272,7 @@ let count = 0;
 const before = new Set();
 app.on("login", (e, by, d, who, done) => {
   e.preventDefault();
+  if (!who.isProxy && !isPage(d.url)) return done();
   const key = `${by?.id} ${who.host} ${who.realm}`,
     again = before.has(key);
   before.add(key);
@@ -270,8 +322,9 @@ link.on("config", () => tell("news"));
 
 /* ── Starting and ending ─────────────────────────────────────────────────── */
 
-app.on("second-instance", (_, words) => {
-  received(words);
+app.on("second-instance", (_, words, from) => {
+  link.start(); // the icon asks for a desk that was stopped, and for the machine that is in use by now
+  received(words, from);
   if (!win) return open();
   if (win.isMinimized()) win.restore();
   win.focus();
@@ -292,7 +345,7 @@ void app.whenReady().then(() => {
   sites({ window: () => win, ours, tell, link, helper, quiet });
   link.start();
   open();
-  received(process.argv);
+  received(process.argv, process.cwd());
   powerMonitor.on("resume", () => link.retry());
   powerMonitor.on("unlock-screen", () => link.retry());
 });

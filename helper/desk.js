@@ -78,10 +78,18 @@ let first;
 const connect = async (/** @type {Status} */ s, asked = false) =>
   (first ??= await import("./connect.js")).open(host.link, s, asked);
 /** Since when the desk is waited for. Most of the time it is here within a second, and there is nothing to say. */
-let since = 0;
+let since = 0,
+  later = 0;
+const standing = async () => stands(await host.link.status());
 function stands(/** @type {Status} */ s) {
-  if (s.state === "none" || s.add) return void connect(s);
-  if (!reaching || performance.now() - since < 1000) return;
+  if (s.state === "none" || s.add) {
+    since = performance.now(); // The waiting begins when the machine has been added.
+    return void connect(s);
+  }
+  if (!reaching) return;
+  const left = since + 1000 - performance.now();
+  clearTimeout(later);
+  if (left > 0) return void (later = window.setTimeout(standing, left + 1));
   first?.close();
   // What was open belongs to a desk that is not there any more.
   sites.forEach((_, id) => shut(id));
@@ -110,11 +118,9 @@ let wake = () => {},
 async function reach() {
   if (reaching) return wake();
   reaching = true;
-  const look = async () => stands(await host.link.status());
   if (host.link) {
     since = performance.now();
-    void look();
-    setTimeout(look, 1050);
+    void standing();
   }
   for (let n = 0; ; n++) {
     config = await host.known();
@@ -217,6 +223,7 @@ const wishes = {
   },
   place({ hash }) {
     if (hash !== location.hash) history.replaceState(null, "", hash || "#/");
+    host.place(hash);
   },
   keys({ chords, links, files }) {
     keys = { chords, links, files };
@@ -273,6 +280,7 @@ const wishes = {
       }
     }
     document.body.classList.toggle("under", m.over === true || m.over.length > 0);
+    host.veil(!!m.veil);
     // Around small things (a tooltip, a message) the app keeps only their places, so the rest of the page can still be used.
     const box = ([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`;
     app.style.clipPath =
@@ -383,7 +391,7 @@ host.listen({
     };
     settle(p);
   },
-  move(view, { at, url, error, name }) {
+  move(view, { at, url, error, name, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
     if (at === "loading") report(id, { say: "loading", url });
@@ -402,6 +410,7 @@ host.listen({
       led.add(url);
       report(id, { say: "open", url, quiet: false });
     } else if (at === "runs") tell({ on: "run", id: name, site: id });
+    else if (at === "menu") tell({ on: "menu", ...menu, site: id });
     else {
       s.url = url;
       report(id, { say: "failed", url, error });
