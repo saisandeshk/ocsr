@@ -231,7 +231,11 @@ mod tests {
   await write({
     "pkg/Cargo.toml": '[package]\nname = "pkg"\nversion = "0.1.0"\nedition = "2024"\n',
     "pkg/src/main.rs": main,
-    "pkg/src/bank.rs": bank,
+    // Here the others have their answers when it ends the program, there they do not.
+    "pkg/src/bank.rs": bank.replace(
+      "std::process::exit(3)",
+      "std::thread::sleep(std::time::Duration::from_millis(400)); std::process::exit(3)",
+    ),
     "loose/main.rs": main,
     "loose/bank.rs": bank,
     "alone.rs": "fn main() {}\n",

@@ -127,8 +127,9 @@ export async function langs(w: Work): Promise<Checked> {
       const r: Result = { name: spoken(id.split("::").at(-1)!), id, ok: null };
       let said = told.get(id);
       let done = how.get(id);
-      // One that brings the whole program down, or never ends, is found by running those without an answer by themselves.
-      if (!done && !w.signal.aborted && patience > 100) {
+      // One that brings the whole program down, or never ends, is found by running those without an answer by themselves. Those
+      // that had failed before it have lost their reasons with it: Rust tells them at the end.
+      if ((!done || (done === "FAILED" && said === undefined)) && !w.signal.aborted && patience > 100) {
         const x = await go([id, "--exact", "--color", "never"], patience, exe);
         const again = look(x.out);
         done = again.how.get(id);

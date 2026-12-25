@@ -28,8 +28,9 @@
 
   # -- Files and other programs ------------------------------------------------
 
-  function save($file, $text) { # whole or not at all; a reader may be holding the old one for a moment
-    [IO.File]::WriteAllText("$file.$PID", $text); foreach ($i in 1..20) { try { Move-Item -LiteralPath "$file.$PID" -Destination $file -Force; return } catch { Start-Sleep -Milliseconds 25 } }
+  function save($file, $text) { # whole or not at all, and never missing (as with Move-Item, which first deletes); a reader may be holding the old one for a moment
+    $file = [IO.Path]::GetFullPath($file); [IO.File]::WriteAllText("$file.$PID", $text)
+    foreach ($i in 1..20) { try { if ([IO.File]::Exists($file)) { [IO.File]::Replace("$file.$PID", $file, [NullString]::Value) } else { [IO.File]::Move("$file.$PID", $file) }; return } catch { Start-Sleep -Milliseconds 25 } }
   }
   function read($file) { foreach ($i in 1..20) { try { if (Test-Path -LiteralPath $file) { return [IO.File]::ReadAllText($file).Trim() }; return '' } catch { Start-Sleep -Milliseconds 25 } } }
   function get($file, $name) { foreach ($l in ("$(read $file)" -split "`r?`n")) { if ($l.StartsWith("$name=")) { return $l.Substring($name.Length + 1) } }; return '' }

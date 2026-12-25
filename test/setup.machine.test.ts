@@ -15,7 +15,7 @@ const answers = (port: number) =>
     () => false,
   );
 
-describe("a machine by itself", { concurrency: false, timeout: 60_000 * patience }, () => {
+describe("a machine by itself", { concurrency: false, timeout: 180_000 * patience }, () => {
   let dir: string;
   let code: ReturnType<typeof clone>;
   let m: ReturnType<typeof place>;

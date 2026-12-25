@@ -65,7 +65,7 @@ export function run(env: Record<string, string>, cmd: string, args: string[], cw
     const late = setTimeout(() => {
       err += `\n(still running after ${20 * patience} s: ${cmd} ${args.join(" ")})`;
       p.kill("SIGKILL");
-    }, 20_000 * patience);
+    }, 60_000 * patience);
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => {

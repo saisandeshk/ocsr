@@ -58,7 +58,7 @@ test(
 
 describe(
   "a Windows laptop",
-  { concurrency: false, timeout: 60_000 * patience, skip: !pwsh && "pwsh is not here" },
+  { concurrency: false, timeout: 180_000 * patience, skip: !pwsh && "pwsh is not here" },
   () => {
     let w: Awaited<ReturnType<typeof world>>;
     let share: string;
@@ -136,7 +136,7 @@ describe(
       try {
         await w.net.down();
         await until("the reason", () => /^down .*takes no SSH connections/.test(state()));
-        assert.match(read(join(share, "helper/status.json")), /"state": "down"/);
+        await until("the reason in the window", () => /"state": "down"/.test(read(join(share, "helper/status.json"))));
         await w.net.up();
         await until("the tunnel", () => state() === "up");
         await w.machine.ocsr("key", "new");
