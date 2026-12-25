@@ -73,6 +73,8 @@ export type AppAsk =
   | { app: "renew" }
   | { app: "use" | "forget"; name: string }
   | { app: "add" }
+  /** Try the way to the machine now, and do what it takes: start the desk, or ask to be let in again. */
+  | { app: "retry" }
   /** What was chosen in the menu of the right button, or that nothing was. */
   | { app: "pick"; n?: number };
 export type MenuLine = { n: number; label: string; keys?: string; off?: boolean } | "line";
@@ -84,6 +86,8 @@ export type AppState = {
   update: { state: "none" | "fetching" | "ready" | "failed"; version?: string };
   /** `to`: how each is reached; `used`: the one whose desk this is. */
   machines: { name: string; to: string; used: boolean }[];
+  /** Why the desk is out of reach, and what only a person can do about it: start it, or be let in again. */
+  lost?: { text: string; offer?: "start" | "again" };
 };
 
 /** The app that holds the window, when it is one. */

@@ -94,6 +94,7 @@ export async function firstScreen(
     { status, machines, light },
   );
   await page.goto("http://window.test/desk.html");
+  await page.addStyleTag({ path: join(root, "app/window/app.css") }); // as app/main.js does
   return {
     page,
     errors,

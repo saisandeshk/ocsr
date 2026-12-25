@@ -11,6 +11,7 @@ import { go } from "../../core/router.svelte";
 import { fail } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { helper, shell } from "../site/helper.svelte";
+import Lost from "./Lost.svelte";
 import Menu from "./Menu.svelte";
 
 /** Files that were dropped on the icon: books go to the library and open, everything else into the workspace. */
@@ -47,6 +48,13 @@ if (helper.app) {
   mount(Menu, { target: document.body });
   on("app-files", (m: { files: Sent[] }) => void receive(m.files).catch(fail));
   registerSlot({ place: "settings", id: "app", order: 80, title: "This app", load: () => import("./Settings.svelte") });
+  registerSlot({
+    place: "bar",
+    id: "lost",
+    order: 1,
+    load: async () => ({ default: Lost }), // it is here from the beginning: later there is no machine to load it from
+    when: () => !!helper.state?.lost?.offer,
+  });
   registerSlot({
     place: "bar",
     id: "app",

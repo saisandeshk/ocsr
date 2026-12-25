@@ -40,7 +40,7 @@ box.innerHTML = `<div>
   </form>
   <div class="way">
     <ol></ol>
-    <form class="ask"></form>
+    <form class="pane"></form>
     <pre></pre>
   </div>
 </div>`;
@@ -171,7 +171,7 @@ function line(/** @type {Adding} */ add) {
   below(add);
 }
 function below(/** @type {Adding} */ add) {
-  const form = $(".ask"),
+  const form = $(".pane"),
     q = is.ask,
     bad = add.failed,
     now = JSON.stringify([q, bad, add.waits, add.done]);
@@ -251,15 +251,15 @@ $(".to").onsubmit = (/** @type {SubmitEvent} */ e) => {
 };
 $("#to").oninput = () => note($("#to"), "", HINT);
 $(".leave").onclick = back;
-$(".ask").onsubmit = (/** @type {SubmitEvent} */ e) => {
+$(".pane").onsubmit = (/** @type {SubmitEvent} */ e) => {
   e.preventDefault();
   const { add, ask } = is;
   if (sent || !add) return;
   if (!ask) return add.failed?.code === "changed" ? link.anew(add.to) : link.add(add.to);
   sent = true;
-  const inputs = [...$(".ask").querySelectorAll("input")];
+  const inputs = [...$(".pane").querySelectorAll("input")];
   for (const i of inputs) i.readOnly = true;
-  write($(".ask .go"), words[ask.kind][1]);
+  write($(".pane .go"), words[ask.kind][1]);
   link.answer(inputs.map((i) => i.value));
 };
 box.addEventListener("keydown", (e) => {

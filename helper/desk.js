@@ -102,7 +102,7 @@ function stands(/** @type {Status} */ s) {
   else if (s.offer) show("Connect once more", s.text, s.to);
   else show("Your machine is not answering", `${s.text} Your desk opens by itself as soon as it can.`, s.to);
   go.textContent = s.offer === "start" ? "Start it" : s.offer ? "Connect" : "Try now";
-  go.onclick = () => (s.offer === "again" ? host.link.add(s.to) : host.link.retry(true));
+  go.onclick = () => host.link.retry(true);
   other.hidden = false;
   away.classList.toggle("opening", !down);
 }
@@ -515,6 +515,9 @@ host.hear(tell);
 host.follow(async () => {
   if (reaching) return wake();
   const now = await host.known();
-  if (now?.origin && !reaching && (now.origin !== config?.origin || now.key !== config?.key)) void reach();
+  if (reaching || !now?.origin) return;
+  if (now.origin !== config?.origin || now.key !== config?.key) void reach();
+  // Someone has signed in again, and the desk that is open is the right one.
+  else if (first && (await host.link.status()).state === "up") first.close();
 });
 await reach();

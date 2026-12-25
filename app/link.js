@@ -147,6 +147,7 @@ export class Link extends EventEmitter {
   }
   /** `asked`: by a person, and not only because the window came to the front. */
   retry(asked = false) {
+    if (asked && this.#is.offer === "again") return this.add(this.#is.to ?? "");
     if (asked) {
       this.#wanted = true;
       if (this.#is.state === "down") this.#tell({ state: "connecting" });

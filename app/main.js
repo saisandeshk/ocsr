@@ -194,6 +194,7 @@ const steps = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** @param {import("../shared/helper.ts").FromHelper} m */
 const desk = (m) => tell("desk", m);
 function state() {
+  const { state, text = "", offer } = link.status;
   desk({
     on: "app",
     state: {
@@ -203,6 +204,7 @@ function state() {
       quiet: quiet.on,
       update: { state: "none" },
       machines: link.machines(),
+      lost: state === "down" ? { text, offer } : undefined,
     },
   });
 }
@@ -222,6 +224,7 @@ on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
     keep({ quiet: quiet.on });
   } else if (m.app === "use") link.use(String(m.name));
   else if (m.app === "forget") link.forget(String(m.name));
+  else if (m.app === "retry") link.retry(true);
   state();
 });
 on("mind", (hosts) => {
@@ -312,11 +315,12 @@ let was = "";
 link.on("status", () => {
   tell("link", link.status);
   tell("news");
-  if (link.status.state === was) return;
-  was = link.status.state;
-  if (was !== "up" || !link.config) return;
-  state(); // there may be a machine more
-  bring(laptop, link.config.origin, link.config.key).catch((e) => console.error("Nothing new from the machine.", e));
+  const { state: is, text } = link.status;
+  if (is + text === was) return;
+  was = is + text;
+  state(); // there may be a machine more, or a reason why the desk is out of reach
+  if (is === "up" && link.config)
+    bring(laptop, link.config.origin, link.config.key).catch((e) => console.error("Nothing new from the machine.", e));
 });
 link.on("config", () => tell("news"));
 

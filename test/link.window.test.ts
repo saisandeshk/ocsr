@@ -1,7 +1,7 @@
 // The first screen of the app, where a machine is added, and what the window says while the desk is not here. First with a stand-in
 // for the app, then the app itself, from the line that one pastes to the desk.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium, type Browser } from "playwright-core";
@@ -57,7 +57,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     const top = await page.locator("ol").boundingBox();
     await say(at({ done: ["found"] }, host));
     assert.equal(await focus(), "Yes, go on");
-    assert.match(await page.locator(".ask").innerText(), /SHA256:abc/);
+    assert.match(await page.locator(".pane").innerText(), /SHA256:abc/);
     // An Enter that is held answers one question, not the next as well.
     await page.keyboard.down("Enter");
     await page.keyboard.down("Enter");
@@ -72,7 +72,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     await page.keyboard.press("Enter");
     assert.deepEqual(await asked(), [["answer", ["one word"]]], "however often it is pressed");
     await say(at({ done: ["found"] }));
-    assert.equal(await page.locator(".ask .go").textContent(), "Signing in");
+    assert.equal(await page.locator(".pane .go").textContent(), "Signing in");
     assert.deepEqual((await steps())[1], ["now", "Signing in"]);
     await say(at({ done: ["found"] }, password("That password was not accepted.")));
     assert.equal(await page.locator("#note").textContent(), "That password was not accepted.");
@@ -84,7 +84,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     await page.keyboard.press("Enter");
     await say(at({ done: ["found"] }));
     await say(at({ done: ["found"] }, password("That password was not accepted.")));
-    assert.equal(await page.locator(".ask .go").textContent(), "Sign in");
+    assert.equal(await page.locator(".pane .go").textContent(), "Sign in");
     await page.keyboard.type("three");
     await page.keyboard.press("Enter");
     assert.deepEqual(await asked(), [
@@ -93,7 +93,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     ]);
 
     await say(at({ done: ["found", "in"] }));
-    assert.equal(await page.locator(".ask").innerText(), "");
+    assert.equal(await page.locator(".pane").innerText(), "");
     await say(at({ done: ["found", "in", "key"] }));
     await say(at({ done: ["found", "in", "key", "up"] }));
     assert.deepEqual((await steps()).at(-1), ["done", "The desk is running"]);
@@ -126,9 +126,9 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     const { page, asked } = await firstScreen(b, {
       status: { state: "none", add: adding({ done: ["found"], failed }) },
     });
-    await page.locator(".ask .go").waitFor();
+    await page.locator(".pane .go").waitFor();
     assert.equal(await page.evaluate(() => document.activeElement!.textContent), "Another address");
-    await page.locator(".ask .go").click();
+    await page.locator(".pane .go").click();
     assert.deepEqual(await asked(), [["anew", "ada@atlas.cs.example.edu"]]);
     await page.close();
   });
@@ -140,7 +140,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
         { kind: "setup", title: "Set up ocsr on atlas?", text: "It takes a while.", fields: [] },
       ),
     });
-    await page.locator(".ask .go").click();
+    await page.locator(".pane .go").click();
     assert.deepEqual(await asked(), [["answer", []]]);
     await say(at({ done: ["found", "in"], sets: true, said: ["Packages   installed 12 s", "<b>Editor</b>"] }));
     assert.equal(await page.locator("pre").textContent(), "Packages   installed 12 s\n<b>Editor</b>");
@@ -180,7 +180,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     assert.deepEqual(await asked(), [
       ["retry", true],
       ["retry", true],
-      ["add", to],
+      ["retry", true],
     ]);
     // Another one: from before, or new.
     await page.getByRole("button", { name: "Another machine" }).click();
@@ -199,7 +199,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
     const { page, say, asked } = await firstScreen(b, {
       status: { ...up, add: adding({ to: "eve@mars", called: "mars", waits: true }) },
     });
-    await page.locator(".ask .go").click();
+    await page.locator(".pane .go").click();
     assert.deepEqual(await asked(), [["add", "eve@mars"]]);
     await page.getByRole("button", { name: "No", exact: true }).click();
     assert.deepEqual(await asked(), [["answer", null]]);
@@ -222,7 +222,7 @@ describe("the first screen", { timeout: 60_000 * patience, concurrency: 4 }, () 
           add: adding({ to, called: "n".repeat(63), done: ["found", "in"], sets: true, failed, said }),
         };
         const { page, say } = await firstScreen(b, { status, light, width, height });
-        await page.locator(".ask .go").waitFor();
+        await page.locator(".pane .go").waitFor();
         const wide = () => page.evaluate(() => document.querySelector("#connect")!.scrollWidth - innerWidth);
         assert.ok((await wide()) <= 0);
         await page.locator("pre").scrollIntoViewIfNeeded();
@@ -305,6 +305,27 @@ test(
         .evaluate(() => fetch("/health").then((r) => r.ok))
         .catch(() => false),
     );
+    // Its desk is stopped meanwhile: what is open stays, and has the reason and a button.
+    const { desk } = m;
+    m.desk = null;
+    m.up = async () => void (m.desk = desk);
+    m.live.forEach((s) => s.destroy());
+    const start = b.page.frameLocator("#app").getByRole("button", { name: "Start your desk" });
+    await start.waitFor();
+    assert.ok(await b.page.locator("#away").isHidden());
+    await start.click();
+    await start.waitFor({ state: "detached" });
+    await b.page.frameLocator("#app").getByText("Reconnecting").waitFor({ state: "detached" });
+    assert.ok(m.desk, "it was started");
+    // The machine forgets the key of this laptop: one signs in again, and what is open is still there.
+    await b.app().evaluate(() => ((window as any).mark = 1));
+    rmSync(join(m.home, ".ssh/authorized_keys"));
+    m.live.forEach((s) => s.destroy());
+    await b.page.frameLocator("#app").getByRole("button", { name: "Sign in again" }).click();
+    await b.page.locator("input[type=password]:visible").fill("right");
+    await b.page.keyboard.press("Enter");
+    await b.page.locator("#connect").waitFor({ state: "hidden" });
+    assert.equal(await b.app().evaluate(() => (window as any).mark), 1);
     await b.close();
   },
 );

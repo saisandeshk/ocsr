@@ -397,6 +397,7 @@ export class Ssh extends EventEmitter {
     this.client = client;
     this.sock = sock;
     this.h = h;
+    sock.setMaxListeners(0); // everyone who sends waits for it to drain
     let bytes = sock.bytesRead,
       tick = Date.now();
     this.beat = setInterval(() => {
@@ -439,7 +440,7 @@ export class Ssh extends EventEmitter {
   }
   /** Is more on its way to the machine than it can take in? Then a key that is pressed would wait behind it. */
   get full() {
-    return this.sock.writableLength > 128 * 1024;
+    return this.sock.writableNeedDrain;
   }
   /** Runs a command there. @param {string} line @param {{ hear?: (said: string) => void, ms?: number }} [o] */
   run(line, { hear, ms = 30_000 } = {}) {

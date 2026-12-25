@@ -33,7 +33,7 @@ export type Status = {
   text?: string;
   name?: string;
   to?: string;
-  /** What a person can do about it: "start" the desk (retry(true)), or get in "again" (add(to)). */
+  /** What a person can do about it, with retry(true): "start" the desk, or get in "again". */
   offer?: "start" | "again";
   ask?: Ask;
   add?: Adding;
@@ -46,7 +46,7 @@ export type Link = {
   add(to: string): void;
   /** Nothing: the person does not want to go on. */
   answer(words: string[] | null): void;
-  /** `asked`: by a person, so that a desk that was stopped is started. */
+  /** `asked`: by a person, so that a desk that was stopped is started, and a machine that lets nobody in is asked again. */
   retry(asked?: boolean): void;
   /** The machine there was set up anew: what is known about the old one is forgotten, and it is added again. */
   anew(to: string): void;

@@ -317,7 +317,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-#connect .ask:not(:empty) + pre {
+#connect .pane:not(:empty) + pre {
   margin-top: 22px;
 }
 @media (max-width: 420px) {
