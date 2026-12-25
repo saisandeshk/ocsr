@@ -63,6 +63,11 @@ function note(/** @type {HTMLInputElement} */ field, /** @type {string} */ wrong
 }
 const HINT = "What you write after ssh. On the machine, ./ocsr laptop prints it.";
 
+// Nobody sees it before it has its looks.
+await new Promise((done) => {
+  document.head.append(el("link", { rel: "stylesheet", href: "connect.css", onload: done, onerror: done }));
+});
+
 /** @type {Link} */
 let link;
 /** @type {Status} */
@@ -80,7 +85,6 @@ export function open(/** @type {Link} */ to, /** @type {Status} */ status, asked
   if (!link) {
     link = to;
     link.on(draw);
-    document.head.append(el("link", { rel: "stylesheet", href: "connect.css" }));
     document.body.append(box);
   }
   wanted ||= asked;

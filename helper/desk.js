@@ -75,8 +75,10 @@ function show(/** @type {string} */ title, /** @type {string} */ text, small = "
    is added here too (connect.js). */
 /** @type {typeof import("./connect.js") | undefined} */
 let first;
-const connect = async (/** @type {Status} */ s, asked = false) =>
-  (first ??= await import("./connect.js")).open(host.link, s, asked);
+async function connect(asked = false) {
+  first ??= await import("./connect.js");
+  first.open(host.link, await host.link.status(), asked);
+}
 /** Since when the desk is waited for. Most of the time it is here within a second, and there is nothing to say. */
 let since = 0,
   later = 0;
@@ -84,7 +86,7 @@ const standing = async () => stands(await host.link.status());
 function stands(/** @type {Status} */ s) {
   if (s.state === "none" || s.add) {
     since = performance.now(); // The waiting begins when the machine has been added.
-    return void connect(s);
+    return void connect();
   }
   if (!reaching) return;
   const left = since + 1000 - performance.now();
@@ -107,7 +109,7 @@ function stands(/** @type {Status} */ s) {
   away.classList.toggle("opening", !down);
 }
 if (host.link) {
-  away.querySelectorAll("button")[1].onclick = async () => connect(await host.link.status(), true);
+  away.querySelectorAll("button")[1].onclick = () => connect(true);
   host.link.on(stands);
   addEventListener("online", () => host.link.retry());
 }
@@ -296,8 +298,8 @@ const wishes = {
       Object.assign(g.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     }
   },
-  async app({ ask }) {
-    if (ask.app === "add") void connect(await host.link.status(), true);
+  app({ ask }) {
+    if (ask.app === "add") void connect(true);
     else host.ask(ask);
   },
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
