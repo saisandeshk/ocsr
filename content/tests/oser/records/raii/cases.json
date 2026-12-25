@@ -1,0 +1,5 @@
+[
+  { "name": "The program prints the size", "files": { "three": "red" }, "args": "three", "stdout": "3\n" },
+  { "name": "Several files", "files": { "three": "red", "four": "blue", "empty": "" }, "args": "three four empty", "stdout": "3\n4\n0\n" },
+  { "name": "A missing one does not keep the others", "files": { "three": "red", "four": "blue" }, "args": "three none four .", "stdout": "3\n4\n", "code": 1 }
+]

@@ -1,0 +1,7 @@
+[
+  { "name": "The program counts in a file", "files": { "six": "\u0000\u0002Hi\u0000\u0000" }, "args": "file six", "stdout": "2 records, 2 bytes\n" },
+  { "name": "It counts in memory", "files": { "six": "\u0000\u0002Hi\u0000\u0000" }, "args": "memory six", "stdout": "2 records, 2 bytes\n" },
+  { "name": "No records at all", "files": { "empty": "" }, "args": "file empty", "stdout": "0 records, 0 bytes\n" },
+  { "name": "The file ends inside of a record", "files": { "cut": "\u0000\u0002Hi\u0000\u0005red" }, "args": "file cut", "stdout": "1 records, 2 bytes\n", "code": 1 },
+  { "name": "The memory ends inside of a record", "files": { "cut": "\u0000\u0002Hi\u0000\u0005red" }, "args": "memory cut", "stdout": "1 records, 2 bytes\n", "code": 1 }
+]
