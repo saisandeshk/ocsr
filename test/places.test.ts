@@ -476,3 +476,33 @@ test(
     }
   },
 );
+
+test(
+  "what is marked or chosen in the last moment arrives, though the page goes at once",
+  { skip: !existsSync(join(root, "client/dist/index.html")) && "run npm run build first", timeout: 40_000 * patience },
+  async () => {
+    await desk.api("PATCH", "/progress", { [T.id]: { done: false } });
+    await desk.api("PATCH", "/prefs", { theme: "dark" });
+    const { browser, page, go } = await openApp(desk);
+    try {
+      await go("/topic/" + T.id);
+      await page.getByRole("button", { name: "I know this" }).waitFor();
+      await page.keyboard.press("Control+,");
+      await page.getByRole("button", { name: "Light", exact: true }).waitFor();
+      await page.evaluate(() => {
+        for (const name of ["I know this", "Light"])
+          [...document.querySelectorAll("button")].find((b) => b.innerText.trim() === name)!.click();
+        location.reload();
+      });
+      const there = async () => [
+        !!(await desk.api("GET", "/progress")).data.marks[T.id]?.done,
+        (await desk.api("GET", "/prefs")).data.theme,
+      ];
+      for (const end = Date.now() + 4000 * patience; Date.now() < end && !(await there())[0];)
+        await new Promise((r) => setTimeout(r, 50));
+      assert.deepEqual(await there(), [true, "light"]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

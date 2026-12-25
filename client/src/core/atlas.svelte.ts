@@ -106,7 +106,8 @@ async function send() {
   queue = {};
   if (!Object.keys(q).length) return;
   try {
-    take((await api.patch<{ marks: Record<string, Mark | null> }>("/progress", q)).marks);
+    // It arrives also when the page is closed right after.
+    take((await api.patch<{ marks: Record<string, Mark | null> }>("/progress", q, { keepalive: true })).marks);
   } catch (e: any) {
     if (e.status) {
       fail(e);

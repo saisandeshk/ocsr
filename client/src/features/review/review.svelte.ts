@@ -37,7 +37,9 @@ class Review {
     on("reviews", (s) => (this.summary = s));
     on("reconnected", () => void this.load());
     on("again", () => void this.look());
-    on("graded", (g) => void api.post("/review/grade", { id: g.id, grade: g.grade }).then((r) => g.told?.(r), fail));
+    on("graded", ({ id, grade, told }) => {
+      void api.post("/review/grade", { id, grade }, { keepalive: true }).then((r) => told?.(r), fail);
+    });
     requestIdleCallback(() => void this.load(), { timeout: 4000 });
     setInterval(() => !document.hidden && void this.load(), 5 * 60_000);
   }

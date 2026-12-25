@@ -135,7 +135,7 @@ export class Reading {
   }
   close() {
     this.gone = true;
-    clearTimeout(this.timer);
+    this.keep();
     void this.task?.destroy();
   }
 
@@ -304,10 +304,14 @@ export class Reading {
       this.hold = { ...this.hold, x: 0.5, vx: this.w / 2 };
     this.view = { ...this.view, ...change };
     clearTimeout(this.timer);
-    this.timer = window.setTimeout(
-      () => void api.patch("/library/" + this.id, { view: $state.snapshot(this.view) }).catch(() => {}),
-      500,
-    );
+    this.timer = window.setTimeout(() => this.keep(), 500);
+  }
+  /** Writes down how the book is looked at, if that has changed. */
+  keep() {
+    if (!this.timer) return;
+    clearTimeout(this.timer);
+    this.timer = 0;
+    void api.patch("/library/" + this.id, { view: $state.snapshot(this.view) }, { keepalive: true }).catch(() => {});
   }
   zoomBy(by: number, at?: { x: number; y: number }) {
     this.set({ zoom: between((this.percent / 100) * by, 0.2, 5) }, at);
@@ -523,7 +527,7 @@ export class Reading {
     this.marks = [...was.filter((x) => x.id !== m.id), m].sort(
       (a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1],
     );
-    api.put(`/library/${this.id}/marks/${m.id}`, m).catch((e) => {
+    api.put(`/library/${this.id}/marks/${m.id}`, m, { keepalive: true }).catch((e) => {
       this.marks = was;
       fail(e);
     });

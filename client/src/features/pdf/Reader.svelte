@@ -164,7 +164,12 @@
       .patch("/library/" + r.id, { at: { page: at[0], y: at[1], on: r.here.page } }, { keepalive: leaving })
       .catch(() => (kept = ""));
   }
-  $effect(() => on("leaving", () => keepPlace(true)));
+  $effect(() =>
+    on("leaving", () => {
+      keepPlace(true);
+      r?.keep();
+    }),
+  );
   $effect(() => {
     if (!r?.info || !active) return;
     void r.top;

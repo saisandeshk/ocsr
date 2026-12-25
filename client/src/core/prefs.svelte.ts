@@ -1,6 +1,7 @@
 // Preferences. Kept on the server; theme and color are mirrored here so the first paint is right.
 import { api } from "./api";
 import { on } from "./events.svelte";
+import { fail } from "./toast.svelte";
 export type Prefs = {
   theme: "dark" | "light" | "system";
   fontSize: number;
@@ -65,20 +66,31 @@ export async function loadPrefs() {
   Object.assign(prefs, await api.get("/prefs"));
   paint();
   on("prefs", (e) => {
-    Object.assign(prefs, e.prefs);
+    Object.assign(prefs, e.prefs, queued);
     paint();
   });
 }
+/** What was chosen and is not with the server yet. It goes out a moment later, with the page if that goes first; and again until it arrives. */
 let queued: Record<string, any> = {};
 let timer = 0;
+async function send() {
+  clearTimeout(timer);
+  const q = queued;
+  if (!Object.keys(q).length) return;
+  queued = {};
+  try {
+    await api.patch("/prefs", q, { keepalive: true });
+  } catch (e: any) {
+    if (e.status) return fail(e);
+    queued = { ...q, ...queued };
+    timer = window.setTimeout(send, 3000);
+  }
+}
+addEventListener("pagehide", () => void send());
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
   prefs[key] = value;
   queued[key as string] = $state.snapshot(value);
   if (key === "theme") paint();
   clearTimeout(timer);
-  timer = window.setTimeout(() => {
-    const q = queued;
-    queued = {};
-    api.patch("/prefs", q).catch(() => {});
-  }, 250);
+  timer = window.setTimeout(send, 250);
 }
