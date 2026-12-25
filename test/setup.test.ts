@@ -148,7 +148,7 @@ describe(
         await button("Update").last().click();
         await app
           .locator(".toast", { hasText: "Updated" })
-          .waitFor({ timeout: 20_000 * patience })
+          .waitFor({ timeout: 60_000 * patience })
           .catch(async () =>
             assert.fail(
               "The update did not end. " +

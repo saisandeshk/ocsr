@@ -5,7 +5,8 @@ import { allowed, fixFor, parse } from "./fixes.js";
 import * as host from "./host.js";
 /** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @import { Status } from "../shared/link.ts" */
-/** @typedef {{ view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, lost?: boolean }} Site */
+/** `needs`: how wide its page has to be for its text to be whole, or 0; `fit`: how large it can be here because of that; `scale`:
+    how large it is. @typedef {{ id: string, view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, needs: number, fit: number, scale: number, lost?: boolean }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
 /** @type {Awaited<ReturnType<typeof host.known>>} */
@@ -262,9 +263,9 @@ const wishes = {
     url = new URL(url).href;
     const view = host.view(url);
     view.className = "site";
-    const s = { view, url, page: null, inner: new Set(), quiet: false, rect: at };
+    const s = { id, view, url: "", page: null, inner: new Set(), quiet: false, rect: at, needs: 0, fit: 1, scale: 1 };
     sites.set(id, s);
-    size(s);
+    arrive(s, url);
     document.body.append(view);
   },
   close({ id }) {
@@ -336,7 +337,27 @@ function shut(id) {
     host.close(s.view);
   }
 }
-const size = (/** @type {Site} */ s) => s.rect && host.lay(s.view, s.rect, hosts.hosts[hostOf(s.url)]?.zoom);
+/** How wide the last page of a host had to be: the next one is made alike, most of the time. @type {Map<string, number>} */
+const widths = new Map();
+function arrive(/** @type {Site} */ s, /** @type {string} */ url) {
+  const name = hostOf(url);
+  if (name !== hostOf(s.url)) s.needs = widths.get(name) ?? 0;
+  s.url = url;
+  size(s);
+}
+/** Puts a page into its place, as large as the reader wants the pages of that site. Without a wish it is as large as it can be with
+    its text whole: smaller than usual where a page is wider than its place, as on a phone. */
+function size(/** @type {Site} */ s) {
+  if (!s.rect) return;
+  const fit = Math.max(0.6, Math.min(1, Math.floor((s.rect[2] / s.needs) * 100) / 100)),
+    scale = hosts.hosts[hostOf(s.url)]?.zoom ?? fit;
+  host.lay(s.view, s.rect, scale);
+  if (scale !== s.scale) {
+    s.scale = scale;
+    s.page?.post({ ask: "size", scale, needs: s.needs });
+  }
+  if (fit !== s.fit) report(s.id, { say: "fit", scale: (s.fit = fit) });
+}
 
 /* ── The pages ───────────────────────────────────────────────────────────── */
 
@@ -359,6 +380,8 @@ function settle(/** @type {Page} */ p) {
     dark,
     force: h === true,
     mute: !!s?.quiet,
+    scale: s?.scale,
+    needs: s?.needs,
     ...keys,
     colors: look.colors,
   });
@@ -374,9 +397,8 @@ host.listen({
     p.site = s;
     if (s && p.top) {
       s.page = p;
-      s.url = p.url;
       s.view.style.background = "";
-      size(s);
+      arrive(s, p.url);
       p.left = () => {
         if (s.page === p) s.page = null;
       };
@@ -392,7 +414,13 @@ host.listen({
         if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
       else if (m.say === "icon") void picture(m.url).then((data) => report(id, { say: "icon", data }));
-      else if (p.top || ["open", "take", "zoom", "note", "code"].includes(m.say)) {
+      else if (m.say === "wide") {
+        // A page that nobody sees may have the size of another tab of its host (app/window/host.js).
+        if (!p.top || !s.view.classList.contains("shown")) return;
+        widths.set(hostOf(s.url), (s.needs = Math.min(Number(m.needs) || 0, 1e4)));
+        size(s);
+        p.post({ ask: "size", scale: s.scale, needs: s.needs });
+      } else if (p.top || ["open", "take", "zoom", "note", "code"].includes(m.say)) {
         if (m.say === "take" || m.say === "open") led.add(m.url);
         report(id, m);
       }
@@ -405,10 +433,8 @@ host.listen({
     if (at === "loading") {
       s.lost = false;
       report(id, { say: "loading", url });
-    } else if (at === "arrived") {
-      s.url = url;
-      size(s);
-    } else if (at === "ready") report(id, { say: "loaded" });
+    } else if (at === "arrived") arrive(s, url);
+    else if (at === "ready") report(id, { say: "loaded" });
     else if (at === "left") {
       led.add(url);
       report(id, { say: "loaded", saved: url });

@@ -1,7 +1,9 @@
-import { CircleDot } from "@lucide/svelte";
+import { CircleDot, Flag } from "@lucide/svelte";
 import { roadmap } from "../../core/atlas.svelte";
+import { command } from "../../core/commands.svelte";
 import { registerFinder, registerScreen } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
+import { goal } from "./goal.svelte";
 import { search } from "./search";
 registerScreen({
   view: "map",
@@ -9,6 +11,24 @@ registerScreen({
   path: () => roadmap.path(route.id)?.id,
   load: () => import("./Map.svelte"),
 });
+command(
+  {
+    id: "map.goal",
+    title: "Choose a goal",
+    group: "Map",
+    also: "plan where to get what to learn",
+    icon: Flag,
+    run: () => go("/map?goal"),
+  },
+  {
+    id: "map.mine",
+    title: "The way to my goal",
+    group: "Map",
+    icon: Flag,
+    when: () => !!goal.id,
+    run: () => go(goal.address()),
+  },
+);
 registerFinder({
   id: "stations",
   heading: "Stations",

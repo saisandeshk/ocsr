@@ -19,6 +19,8 @@ const slug = (s: string) =>
 
 export class Workspaces {
   private made = 0;
+  /** Called when something in it stands in front of the reader, and again while they go on in it. */
+  onShow: (w: Workspace) => void = () => {};
   dir(id: string) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Fail(400, "That is not a workspace.");
     const d = join(base, id);
@@ -139,6 +141,7 @@ export default function (app: App) {
   app.route("GET", "/api/workspaces/:id", (c) => {
     const w = all.get(c.params.id);
     w.opened = Date.now();
+    all.onShow(w);
     return { ...all.save(w), dir: all.dir(w.id) };
   });
   // Two windows on one workspace: the last change to a field wins, and the other window hears about it.
@@ -146,6 +149,7 @@ export default function (app: App) {
     const { id: _, created: __, dir: ___, ...change } = await c.json();
     const w = all.save({ ...all.get(c.params.id), ...change });
     if (change.name) app.emit("workspaces");
+    if (change.sources || change.active) all.onShow(w);
     return { ok: true, name: w.name };
   });
   // Deleting moves the folder to ~/ocsr/trash, where it stays until you empty it.

@@ -12,6 +12,7 @@ import {
   type Session,
   type Summary,
 } from "../../../shared/review.ts";
+import { morning } from "../../../shared/days.ts";
 import { readable } from "../../../shared/tex.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
@@ -37,12 +38,6 @@ type Row = {
   suspended: number;
   front: string | null;
   back: string | null;
-};
-/** A day begins at four in the morning: whoever studies past midnight is still in yesterday. */
-const morning = (now = Date.now()) => {
-  const d = new Date(now);
-  d.setHours(4, 0, 0, 0);
-  return d.getTime() > now ? d.getTime() - DAY : d.getTime();
 };
 const revive = (s: string): State => {
   const c = JSON.parse(s);

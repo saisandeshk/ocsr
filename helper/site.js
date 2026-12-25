@@ -1,5 +1,5 @@
 // Runs in every page opened beside the code, before the page's own scripts, and does nothing in any other tab.
-// Here: where the page is, the keys, the links, the scroll, the sound and the dark look. In study.js: finding, notes, code.
+// Here: where the page is, the keys, the links, the scroll, the width, the sound and the dark look. In study.js: finding, notes, code.
 /** @import { Place } from "../shared/helper.ts" */
 // The app (app/preload.cjs) loads this only where it belongs.
 var ocsr =
@@ -46,7 +46,9 @@ function start() {
       if (m.role === "site") follow();
       if (m.role === "player") captions();
       else if (m.role === "site") {
+        size = { scale: m.scale ?? 1, needs: m.needs ?? 0 };
         scrolling();
+        width();
         addEventListener("DOMContentLoaded", paper);
       }
       listen();
@@ -344,6 +346,74 @@ function start() {
     });
   }
 
+  /* ── Its width: many course pages are made for a whole screen, and here they have half of one ── */
+  let size = { scale: 1, needs: 0 };
+  on("size", (m) => (size = m));
+  const tight = new CSSStyleSheet();
+  /** How wide the page has to be for its text to be whole, or 0 when it is. Only text counts: for a picture or a table that
+      sticks out, nobody wants to read everything smaller. What a page rolls or cuts off by itself is left to it. */
+  function needs() {
+    const root = document.documentElement,
+      body = document.body,
+      page = document.scrollingElement;
+    if (!body || !page || [root, body].some((e) => /hidden|clip/.test(getComputedStyle(e).overflowX))) return 0;
+    if (size.scale === 1 && page.scrollWidth <= page.clientWidth + 2) return 0;
+    const room = Math.round(innerWidth * size.scale) - (innerWidth - page.clientWidth);
+    // One that stands smaller already is measured as if it did not. Nothing is drawn in between.
+    if (size.scale !== 1) {
+      tight.replaceSync(`html { width: ${room}px !important }`);
+      document.adoptedStyleSheets.push(tight);
+    }
+    const known = new Map(),
+      apart = (/** @type {Element | null} */ e) => {
+        if (!e || e === body || e === root) return false;
+        if (!known.has(e)) {
+          const s = getComputedStyle(e);
+          known.set(e, s.overflowX !== "visible" || s.position === "fixed" || apart(e.parentElement));
+        }
+        return known.get(e);
+      },
+      walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT),
+      range = document.createRange(),
+      /** Where each text ends, and how long it is. @type {[number, number][]} */
+      ends = [];
+    let all = 0;
+    for (let n = 0, t; n < 3000 && (t = /** @type {Text | null} */ (walk.nextNode())); n++) {
+      const long = t.data.trim().length;
+      if (long < 2 || !t.parentElement.checkVisibility() || apart(t.parentElement)) continue;
+      range.selectNodeContents(t);
+      const r = range.getBoundingClientRect();
+      if (!r.width) continue;
+      ends.push([r.right + page.scrollLeft, long]);
+      all += long;
+    }
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== tight);
+    let past = 0;
+    const [end] = ends.sort((a, b) => b[0] - a[0]).find(([, long]) => (past += long) > all * 0.02) ?? [0];
+    return end > room + 2 ? Math.ceil(end) + 12 : 0;
+  }
+  /** Says so when it has changed. */
+  const check = () => {
+    const n = needs();
+    if (Math.abs(n - size.needs) < 3) return false;
+    say({ say: "wide", needs: n });
+    return true;
+  };
+  function width() {
+    let timer = 0;
+    const soon = () => {
+        clearTimeout(timer);
+        timer = setTimeout(check, 200);
+      },
+      begin = () => {
+        check();
+        new ResizeObserver(soon).observe(document.body);
+      };
+    document.readyState === "loading" ? addEventListener("DOMContentLoaded", begin) : begin();
+    addEventListener("load", check);
+    addEventListener("resize", soon);
+  }
+
   /* ── Sound: a page behind another tab keeps going, silently ── */
   const hushed = new Set();
   let silent = false;
@@ -442,6 +512,12 @@ function start() {
     await new Promise((done) => (document.hidden ? done(0) : requestAnimationFrame(done)));
     if (mine !== turn) return;
     if (now.force || !isDark()) wear();
+    // A page that becomes smaller does so before it is seen.
+    if (now.role === "site" && check())
+      await new Promise((done) => {
+        addEventListener("resize", done, { once: true });
+        setTimeout(done, 150);
+      });
     requestAnimationFrame(unveil);
   }
   // Pictures are looked at shortly before they come into view (inside a frame, the margin counts only from the document).

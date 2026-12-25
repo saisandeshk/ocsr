@@ -33,7 +33,7 @@
     /** Pixels at the right that something lies over. */ cover?: number;
     /** Pixels at the top that something lies over. */ head?: number;
     /** Only to look at and click: no zooming, no dragging. */ quiet?: boolean;
-    onpick?: (h: Hit) => void;
+    /** Says yes when there is more to choose: then the keyboard stays where it is. */ onpick?: (h: Hit) => unknown;
     onhover?: (h: Hit) => void;
     onback?: () => void;
   } = $props();
@@ -250,8 +250,7 @@
       }
     } else if (e.key === "Enter" && cursor) {
       const t = cursor;
-      cursor = "";
-      onpick?.({ topic: t });
+      if (onpick?.({ topic: t }) !== true) cursor = "";
     } else if (e.key === "Escape") {
       if (cursor) cursor = "";
       else onback?.();
