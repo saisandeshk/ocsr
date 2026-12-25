@@ -63,7 +63,11 @@
       try { fetch "$from/download/v$($new.version)/$name" $file $new.files.$name.size; break }
       catch { if ($i -eq 5) { throw }; Start-Sleep -Seconds $i }
     }
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA512).Hash -ne $new.files.$name.sha512) {
+    # Not with Get-FileHash: a Windows PowerShell that a newer PowerShell started does not find it.
+    $sum = [Security.Cryptography.SHA512]::Create()
+    $in = [IO.File]::OpenRead($file)
+    try { $hash = [BitConverter]::ToString($sum.ComputeHash($in)) -replace '-' } finally { $in.Close() }
+    if ($hash -ne $new.files.$name.sha512) {
       Remove-Item -LiteralPath $file -Force
       throw 'What arrived is damaged. Paste the line again.'
     }
