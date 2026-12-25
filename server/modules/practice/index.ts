@@ -450,7 +450,7 @@ export default function (app: App) {
     const w = await what(dir, path);
     const folder = dirname(inside(dir, path));
     if (w?.unit && !/^\d+$/.test(id)) {
-      const file = w.unit.find((f) => /\.(c|cpp)$/.test(f));
+      const file = w.unit.find((f) => /\.(c|cpp|rs)$/.test(f));
       if (!file || id.includes("::"))
         throw new Fail(400, "This test starts your program by itself. Record the program instead.");
       const t = await alone(file, id, { dir, path, signal: new AbortController().signal });

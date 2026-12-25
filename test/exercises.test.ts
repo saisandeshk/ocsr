@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { extname, join, relative } from "node:path";
+import { delimiter, extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
 import { root, startDesk, type Desk } from "./lib/desk.ts";
 
 const all = join(root, "content/tests");
 const found: string[] = [];
 const only = process.env.ONLY;
+const noRust = !process.env.PATH?.split(delimiter).some((d) => existsSync(join(d, "rustc"))) && "no rustc";
 const look = (dir: string) => {
   for (const e of readdirSync(dir, { withFileTypes: true }))
     if (e.isDirectory()) {
@@ -124,11 +125,44 @@ test("heap.h: a mistake with memory ends the test and says what it was", { skip:
   }
 });
 
+test("check.rs: whatever goes wrong in Rust, each test says what it was", { skip: !!only || noRust }, async () => {
+  const ref = "oser/rust-practice/longest";
+  const good = readFileSync(join(all, ref, "reference/solution.rs"), "utf8");
+  const begins = (body: string) =>
+    `//! Mine.\nfn longest(text: &str) -> Option<&str> {\n    ${body}\n}\nfn main() {}\n`;
+  const of = (text: string) => check(ref, text, ".rs", []);
+  const [paths, syntax, missing, type, panics, exits, deep, endless] = await Promise.all(
+    [
+      good.replace("longest(&text)", "crate::longest(&text)"),
+      good.replace("best.map", "best.mop"),
+      "fn main() {}\n",
+      "fn longest(text: &str) -> usize {\n    text.len()\n}\nfn main() {}\n",
+      begins('println!("so far"); assert_eq!(text, "?"); None'),
+      begins("std::process::exit(text.len() as i32 * 0)"),
+      begins("if text.len() > 9000 { None } else { longest(text).or(Some(text)) }"),
+      begins('while text == "fox" {} None'),
+    ].map(of),
+  );
+  assert.equal(told(paths), "");
+  assert.match(syntax.broken, /does not compile/);
+  assert.equal(syntax.problems[0].path, "projects/rust-practice/longest.rs");
+  assert.match(syntax.problems[0].message, /mop/);
+  assert.match(missing.broken, /cannot find function `longest`/);
+  assert.match(type.broken, /The tests cannot use your file yet: .*usize/);
+  const [p] = panics.results;
+  assert.deepEqual([p.error, p.own.line, p.out.trim()], ["Panic", 3, "so far"]);
+  assert.match(p.message, /left: "a green fox"\n +right: "\?"/);
+  assert.match(exits.results[0].message, /ended the program with status 0/);
+  assert.equal(exits.results[0].ok, false);
+  assert.equal(deep.results[0].error, "Stack overflow");
+  assert.match(endless.results[1].message, /did not come to an end/);
+});
+
 describe("each exercise", { concurrency: 4 }, () => {
   for (const dir of found) {
     const ref = relative(all, dir);
     if (only && !ref.includes(only)) continue;
-    it(ref, async () => {
+    it(ref, { skip: existsSync(join(dir, "tests.rs")) && noRust }, async () => {
       assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect");
       for (const code of readFileSync(join(dir, "about.md"), "utf8").matchAll(/^```[\s\S]*?^```/gm))
         for (const line of code[0].split("\n"))

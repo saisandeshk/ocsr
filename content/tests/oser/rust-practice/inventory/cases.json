@@ -1,0 +1,7 @@
+[
+  { "name": "The example", "stdin": "pear apple pear\n", "stdout": "apple 1\npear 2\n", "code": 0 },
+  { "name": "The same items in another order", "stdin": "apple pear pear\n", "stdout": "apple 1\npear 2\n", "code": 0 },
+  { "name": "Nothing in stock", "stdin": "\n", "stdout": "", "code": 0 },
+  { "name": "Names, not counts, decide the order", "stdin": "kiwi fig fig fig date date cherry banana lemon grape elder apple\n", "stdout": "apple 1\nbanana 1\ncherry 1\ndate 2\nelder 1\nfig 3\ngrape 1\nkiwi 1\nlemon 1\n", "code": 0 },
+  { "name": "Capital letters come first", "stdin": "fig Pear apple\n", "stdout": "Pear 1\napple 1\nfig 1\n", "code": 0 }
+]
