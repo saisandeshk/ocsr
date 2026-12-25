@@ -24,13 +24,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { createGunzip, inflateRawSync } from "node:zlib";
 import type { App } from "./app.ts";
-import { cache } from "./config.ts";
+import { cache, home } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { pins as pinned, python as wanted, type Arch, type Pack, type Tool } from "./pins.ts";
 
@@ -67,6 +67,13 @@ export function which(cmd: string) {
     }
   }
   return null;
+}
+/** The environment a Python program lives in: the one in its folder, or in a folder above it, up to its workspace. */
+export function venv(dir: string) {
+  for (let d = dir; ; d = dirname(d)) {
+    const p = [".venv", "venv"].map((v) => join(d, v, "bin/python")).find((p) => existsSync(p));
+    if (p || !dirname(d).startsWith(join(home, "workspaces") + sep)) return p;
+  }
 }
 const numbers = (v: string) => (/\d+(\.\d+)*/.exec(v)?.[0] || "0").split(".").map(Number);
 export function compare(a: string, b: string) {
@@ -419,7 +426,7 @@ export class Tools {
   /** What can run Python this moment: the folder's own environment, ours if it is finished, or the system's. */
   quickPython(dir?: string) {
     return (
-      (dir && [".venv", "venv"].map((v) => join(dir, v, "bin/python")).find((p) => existsSync(p))) ||
+      (dir && venv(dir)) ||
       this.best ||
       (existsSync(join(this.env, ".ready")) ? join(this.env, "bin/python") : which("python3"))
     );
@@ -429,7 +436,7 @@ export class Tools {
   }
   /** The Python to run programs with: the folder's own environment, the system's when it has numpy and friends, or one we make. */
   async python(dir?: string): Promise<string> {
-    const local = dir && [".venv", "venv"].map((v) => join(dir, v, "bin/python")).find((p) => existsSync(p));
+    const local = dir && venv(dir);
     if (local) return local;
     this.py ??= this.choosePython();
     try {

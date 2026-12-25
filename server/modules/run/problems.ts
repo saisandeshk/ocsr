@@ -450,7 +450,14 @@ export function fromPython(output: string, f: Files): Failure | null {
   const why = m[2]?.trim();
   const at = frames.find((x) => x.path);
   return {
-    crash: { what, why, path: at?.path, line: at?.line, frames: frames.map(({ end: _, ...x }) => x) },
+    // Of a KeyError, Python only says the key.
+    crash: {
+      what,
+      why: what === "KeyError" && why ? `There is no key ${why}.` : why,
+      path: at?.path,
+      line: at?.line,
+      frames: frames.map(({ end: _, ...x }) => x),
+    },
     problems: at ? [problem(f, at, why ? `${what}: ${why}` : what, "python", at.end, what)] : [],
   };
 }

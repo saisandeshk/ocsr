@@ -251,7 +251,7 @@ export class Session {
         ([k, v]) => v !== undefined && !/^(OCSR_(HOME|CACHE|PORT)|NODE_OPTIONS|INVOCATION_ID|JOURNAL_STREAM)$/.test(k),
       ),
     ) as Record<string, string>;
-    const points = this.points.filter((p) => p.kind !== "data" || p.lasting);
+    const points = this.stops.filter((p) => p.kind !== "data" || p.lasting);
     const start =
       this.first ??
       !points.some(
@@ -309,7 +309,7 @@ export class Session {
     this.n++;
     const run = this.run;
     const e = this.engine!;
-    const panic = this.points.find((p) => p.kind === "exception" && p.name === "panic");
+    const panic = this.stops.find((p) => p.kind === "exception" && p.name === "panic");
     const how = this.stepping;
     this.stepping = undefined;
     if (w.kind === "step" && how === "out") w.out = this.leaving;
@@ -374,16 +374,22 @@ export class Session {
       frames,
       threads,
       ...(rest.code ? { code: { ...rest.code, path: own(rest.code.path ?? undefined) } } : {}),
-      ...why(this.reason ?? { kind: "pause" }, seen, this.points, this.last, this.screen?.kept),
+      ...why(this.reason ?? { kind: "pause" }, seen, this.stops, this.last, this.screen?.kept),
     };
     this.tell({ say: "state", state: this.state });
     this.tell({ say: "shot", shot: this.shot });
     if (points) this.tell({ say: "points", list: this.ours(points) });
   }
+  /** Where the program stops: what was asked for, and always the failure nobody handles. */
+  private get stops(): Point[] {
+    const name = this.engine?.always;
+    if (!name || this.points.some((p) => p.kind === "exception" && p.name === name)) return this.points;
+    return [...this.points, { id: name, kind: "exception", name }];
+  }
   private async sync() {
     if (!this.engine || !["running", "stopped"].includes(this.state.phase)) return [];
     const list = await this.engine.points(
-      this.once ? [...this.points, this.once] : this.points,
+      this.once ? [...this.stops, this.once] : this.stops,
       this.state.phase === "stopped" ? this.spot() : {},
     );
     this.tell({ say: "points", list: this.ours(list) });

@@ -116,7 +116,7 @@ export class Session {
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
 
-  constructor(o: { name: string; dir: string; tools: Tools; files: () => string[]; ended?: () => void }) {
+  constructor(o: Pick<Place, "dir" | "tools" | "python" | "files"> & { name: string; ended?: () => void }) {
     this.name = o.name;
     this.dir = o.dir;
     this.tools = o.tools;
@@ -125,6 +125,7 @@ export class Session {
     this.place = {
       dir: o.dir,
       tools: o.tools,
+      python: o.python,
       memo: {},
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
@@ -488,6 +489,14 @@ export class Session {
     this.follow();
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
+  }
+
+  /** Python packages came or went, or a whole environment, which may change which Python this is. */
+  async packages(paths: string[]) {
+    if (!this.live || !this.spec.later) return;
+    await this.spec.later(this.place).catch(() => {});
+    this.follow();
+    this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */

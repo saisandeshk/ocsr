@@ -133,7 +133,7 @@ class Checker {
   async install(modules: string[]) {
     this.busy = true;
     try {
-      await api.post("/python/add", { modules });
+      await api.post("/python/add", { modules, workspace: desk.ws!.id, path: this.path });
       this.busy = false;
       await this.check();
     } catch (e) {

@@ -14,6 +14,7 @@ import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
 import { guard, launch, PATH, pipes, words } from "./guard.ts";
 import { bookshop, Postgres } from "./sql.ts";
+import { Plots } from "./plots.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
@@ -56,6 +57,7 @@ export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
   const builder = new Builder(app);
   const pg = new Postgres(app);
+  const plots = new Plots(app);
   const live = new Map<string, Live>();
   void guard();
 
@@ -64,6 +66,7 @@ export default function (app: App) {
     const entry = inside(dir, request.path);
     const lang = langOf(request.path);
     const abort = new AbortController();
+    let drawing: ReturnType<Plots["begin"]> | undefined;
     const id = randomUUID().slice(0, 8);
     const l: Live = {
       id,
@@ -108,6 +111,8 @@ export default function (app: App) {
       const args = [...b.args, ...words(request.args)];
       const files = new Files(dir, b.cwd);
       if (request.options?.warnings && b.text) out(says(b.text));
+      if (lang === "python" && !lesson && !o.plain)
+        drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
       const how = await launch(b.file, args, {
         stdin: request.stdin,
@@ -116,7 +121,7 @@ export default function (app: App) {
         fixed: request.options?.fixed || !!lesson,
         clean: !!lesson,
         exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined,
-        env: { ...b.env, ...(lesson ? await recorded(lesson, b.cwd) : {}) },
+        env: { ...b.env, ...drawing?.env, ...(lesson ? await recorded(lesson, b.cwd) : {}) },
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");
@@ -187,7 +192,11 @@ export default function (app: App) {
         lang === "python" && end.code
           ? /ModuleNotFoundError: No module named '(\w+)/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
           : undefined;
-      const missing = lacks && app.use<Pythons>("pythons").offers(lacks) ? { missing: lacks } : {};
+      const pythons = app.use<Pythons>("pythons");
+      const missing = lacks && {
+        missing: lacks,
+        ...(pythons.offers(lacks) ? {} : { install: pythons.command(lacks, dirname(entry), dir) }),
+      };
       if (types)
         void types.then(
           (p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] }),
@@ -203,6 +212,7 @@ export default function (app: App) {
         return { ok: false, code: null, message: "Could not run" };
       })
       .then((end) => {
+        drawing?.end();
         l.show.end();
         set({ ...end, phase: "done", flood: undefined, waiting: undefined });
         live.delete(id);
