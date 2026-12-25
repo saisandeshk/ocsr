@@ -173,12 +173,17 @@ on("mind", (hosts) => {
   state();
 });
 
-/** A link that another program sends here: ocsr://open?url=… */
+/** What another program sends here: a page to open (ocsr://open?url=…), or the machine to go to, from the line one pastes to
+ *  install this (ocsr://add?to=you@machine). */
 function received(/** @type {string[]} */ words) {
   for (const w of words) {
-    const u = /^ocsr:/i.test(w) && URL.parse(w),
-      url = u && u.hostname === "open" ? u.searchParams.get("url") : null;
+    const u = /^ocsr:/i.test(w) && URL.parse(w);
+    if (!u) continue;
+    const url = u.hostname === "open" && u.searchParams.get("url"),
+      to = u.hostname === "add" && u.searchParams.get("to");
     if (url && /^https?:\/\//i.test(url)) ready(() => desk({ on: "open", url }));
+    // Only an address, and nothing happens with it before the person has given their password.
+    if (to && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to);
   }
 }
 /** The desk takes nothing before it has opened. @type {(() => void)[] | null} */
