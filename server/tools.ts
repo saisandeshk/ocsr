@@ -525,7 +525,7 @@ export class Tools {
       env?: Record<string, string>;
       cwd?: string;
       ms?: number;
-      /** Fail with everything it said, not its last line. */ all?: boolean;
+      /** Everything it said, also when it fails: not its output alone, and not its last line. */ all?: boolean;
     } = {},
   ) {
     return new Promise<string>((done, fail) => {
@@ -547,7 +547,7 @@ export class Tools {
       p.on("close", (code) => {
         clearTimeout(late);
         this.children.delete(p);
-        if (code === 0) done(out);
+        if (code === 0) done(o.all ? out + err : out);
         else fail(new Error((o.all ? err : err.trim().split("\n").pop()) || `${cmd} stopped with ${code}.`));
       });
     });

@@ -147,6 +147,7 @@ class Languages {
       const uri = m.Uri.parse(p.uri);
       const model = m.editor.getModel(uri);
       const path = ide.pathOf(uri);
+      const pathOf = (u: string) => ide.pathOf(m.Uri.parse(u)) ?? m.Uri.parse(u).path;
       c.problems.set(uri.toString(), p.diagnostics);
       if (model)
         m.editor.setModelMarkers(
@@ -157,7 +158,7 @@ class Languages {
       if (path)
         ide.setProblems(
           c.name,
-          p.diagnostics.filter((d: any) => (d.severity || 1) < 4).map((d: any) => problem(d, path, c.name)),
+          p.diagnostics.filter((d: any) => (d.severity || 1) < 4).map((d: any) => problem(d, path, c.name, pathOf)),
           path,
         );
     } else if (method === "workspace/applyEdit")

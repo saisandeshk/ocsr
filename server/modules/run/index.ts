@@ -238,7 +238,9 @@ export default function (app: App) {
       const trouble = counting && !cost ? counting.trouble() : "";
       if (trouble) out(says(trouble + "\n"));
       const text = l.show.tape.text().toString();
-      const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped });
+      drawing?.look();
+      const drew = !!l.state.plots?.length;
+      const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped, drew });
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       const module =

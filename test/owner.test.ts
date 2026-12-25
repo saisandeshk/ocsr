@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { search } from "../client/src/features/map/search.ts";
 import { App } from "../server/app.ts";
 import { said } from "../server/modules/library/download.ts";
-import { unended } from "../server/modules/lsp/servers.ts";
+import { unended } from "../server/modules/lsp/clang.ts";
 import { Pythons } from "../server/python.ts";
 import { scratch } from "./lib/scratch.ts";
 

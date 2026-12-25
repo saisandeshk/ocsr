@@ -233,6 +233,21 @@ test("breakpoints: conditions, counts, messages, functions, changes, and ones th
   w.close();
 });
 
+test("a program that runs past its breakpoints says so at its end", async () => {
+  const w = await open();
+  const never = point("list.c", "total += p", { if: "value == 9" });
+  void w.launch("list.c", [never, point("list.c", "made++", { log: "made" })]);
+  const end = await w.ended();
+  assert.deepEqual([end.title, end.detail], ["Ended normally", `It never stopped at line ${never.line}.`]);
+  void w.launch("list.c", [never, { id: "f", kind: "function", name: "printf_nobody_calls" }]);
+  assert.equal((await w.ended()).detail, "It stopped at none of its 2 breakpoints.");
+  void w.launch("list.c", [point("list.c", "double half")]);
+  await w.shot();
+  w.go("continue");
+  assert.equal((await w.ended()).detail, undefined);
+  w.close();
+});
+
 test("a crash inside the library shows the reader's own line", async () => {
   const w = await open();
   void w.launch("crash.c", [point("crash.c", "puts never", { line: 1 })], {}, {});
@@ -267,8 +282,7 @@ test("a deadlock names the locks and the threads", async () => {
 test("an endless loop is paused, input is asked for, and children end with the session", async () => {
   const w = await open();
   void w.launch("spin.c", [point("spin.c", "printf")]);
-  await w.until("running", (m) => m.say === "state" && m.state.phase === "running");
-  await new Promise((r) => setTimeout(r, 200));
+  await w.says(/round and round/);
   await w.ask({ do: "pause" });
   const s = await w.shot();
   assert.equal(s.title, "Paused");

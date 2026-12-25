@@ -1,11 +1,16 @@
 // How each language server is started and set up, so that it understands a folder of loose files as well as a real project.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
+import { cHover, complaint } from "./clang.ts";
+import { fromRustc } from "./rustc.ts";
+import * as slips from "./slips.ts";
+import { brief, python, rust } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -37,12 +42,12 @@ export type Spec = {
   fitting?: (list: any[], text: string, path: string) => any[];
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
   diagnose?: (d: any, all: any[], text: string) => any;
-  /** Changes an answer on its way out. `text` is the document it is about. */
-  mend?: Record<string, (result: any, text: string) => any>;
+  /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
+  mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
-  /** A check with the real compiler after a save, for what the server does not notice itself. */
-  check?: (p: Place, path: string) => Promise<any[]>;
+  /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
+  check?: (p: Place, path: string) => Promise<{ program: string; found: any[] } | undefined>;
 };
 
 const path = (...first: string[]) => [...first, dirname(process.execPath), ...searchPath].join(":");
@@ -144,17 +149,6 @@ function compileCommands(p: Place) {
   return out;
 }
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
-/** Clang misses a `;` at the word that comes next, often on another line. To the reader it is missing where the line before ends. */
-export function unended(d: any, text: string) {
-  const { line, character } = d.range.start;
-  const all = text.split("\n");
-  if (!/^Expected ';'/.test(d.message) || all[line]?.slice(0, character).trim()) return;
-  const ends = (l: string) => l.replace(/\s*(\/\/[^"]*)?$/, "").length;
-  const i = all.slice(0, line).findLastIndex(ends);
-  if (i < 0) return;
-  const end = { line: i, character: ends(all[i]) };
-  return { start: end, end };
-}
 function cStyle() {
   const f = join(home, ".clang-format");
   if (!existsSync(f) && !existsSync(join(homedir(), ".clang-format")))
@@ -162,49 +156,6 @@ function cStyle() {
       f,
       "# How C and C++ are formatted. Yours to change. A .clang-format inside a workspace wins over this one.\nBasedOnStyle: LLVM\nIndentWidth: 4\nColumnLimit: 100\nBreakBeforeBraces: Linux\nAllowShortFunctionsOnASingleLine: Inline\nSortIncludes: Never\n",
     );
-}
-
-/** Comments written for Doxygen, as people would write them. */
-const plainDoc = (s: string) =>
-  s
-    .replace(/^\s*@(ingroup|headerfile|since|brief\s*$).*\n?/gm, "")
-    .replace(/@(brief|details|note|remarks?)\s+/g, "")
-    .replace(/^\s*@t?param(?:\[\w+\])?\s+(\S+)\s*/gm, "\n- `$1` ")
-    .replace(/^\s*@returns?\s+/gm, "\nReturns ")
-    .replace(/[@\\][cp]\s+(\S+)/g, "`$1`")
-    .replace(/\\?<a [^>]*>([\s\S]*?)\\?<\/a>/g, "$1")
-    .replace(/%(?=\w)/g, "")
-    .replace(/^ {1,3}/gm, "")
-    .trim();
-/** clangd's hover, arranged like the synopsis of a manual page: what to include, the declaration, then the words. */
-export function cHover(r: any) {
-  const v: string = r?.contents?.value || "";
-  const code = /\n?```cpp\n([\s\S]*?)\n```\s*$/.exec(v);
-  if (!code) return r;
-  const from = /^provided by `(.+)`$/m.exec(v)?.[1];
-  const text = v
-    .slice(0, code.index)
-    .replace(/^### .*\n/, "")
-    .replace(/^provided by .*\n/m, "")
-    .replace(/^→ .*\n/m, "")
-    .replace(/^Parameters:\n\n(?:- .*\n)+/m, "")
-    .replace(/^---$/gm, "")
-    .replace(/^Type: .*$/m, "");
-  const facts = [...text.matchAll(/^(?:Value = .+|Size: .+|Offset: .+)$/gm)].map((m) => m[0].trim());
-  const words = plainDoc(text.replace(/^(?:Value = |Size: |Offset: ).*$/gm, ""));
-  return {
-    ...r,
-    contents: {
-      kind: "markdown",
-      value: [
-        "```cpp\n" + (from && !/^#define/.test(code[1]) ? `#include ${from}\n` : "") + code[1] + "\n```",
-        facts.join(" · "),
-        words,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    },
-  };
 }
 
 /* ── Rust ────────────────────────────────────────────────────────────────── */
@@ -225,6 +176,34 @@ export function rustRoots(files: string[], text = read) {
         if (c !== f) parts.add(c);
   }
   return rs.filter((f) => !parts.has(f));
+}
+/** The compiler's word on a program without Cargo. */
+async function rustCheck(p: Place, file: string) {
+  for (let d = dirname(file); d.startsWith(p.dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return;
+  const roots = rustRoots(p.files());
+  // The file itself when it is a program; otherwise the nearest program that could include it.
+  const near = roots.filter((r) => file.startsWith(dirname(r) + "/")).sort((a, b) => b.length - a.length)[0];
+  const program = roots.includes(file) ? file : (near ?? file);
+  const kind = /\bfn\s+main\b/.test(read(program)) ? "bin" : "lib";
+  const out = join(cache, `check-${randomUUID()}.rmeta`);
+  const args = ["--edition", p.memo.edition, "--crate-type", kind, "--error-format=json", "--emit=metadata"];
+  const said = await p.tools
+    .run(p.memo.rustc, [...args, "-o", out, program], { cwd: p.dir, ms: 30_000, all: true })
+    .catch((e) => String(e.message));
+  rmSync(out, { force: true });
+  const texts = new Map<string, string[] | undefined>();
+  const lines = (f: string) => {
+    if (!texts.has(f)) texts.set(f, f.startsWith(p.dir + "/") ? read(f).split("\n") : undefined);
+    return texts.get(f);
+  };
+  const found = said.split("\n").flatMap((l) => {
+    try {
+      return fromRustc(JSON.parse(l), lines) ?? [];
+    } catch {
+      return [];
+    }
+  });
+  return { program, found: rust(found) };
 }
 const edition = (version: string) =>
   /^1\.(\d+)/.test(version) && Number(version.split(".")[1]) >= 85 ? "2024" : "2021";
@@ -275,35 +254,32 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
-    // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
-    // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
-    diagnose(d, all, text) {
-      const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
-      const notes = d.relatedInformation as any[] | undefined;
-      if (/^In included file: /.test(d.message) && inside(notes?.[0]))
-        if (all.some((o) => /^In template: /.test(o.message))) return;
-      return {
-        ...d,
-        said: d.message,
-        at: unended(d, text),
-        message: d.message.replace(/ \(fix(es)? available\)$/, ""),
-        relatedInformation: notes?.filter(
-          (n) =>
-            !/^(In instantiation|Candidate template ignored)/.test(n.message) ||
-            !(inside(n) || n.location.range.start.line === d.range.start.line),
-        ),
-        // An include you have not used yet is not worth a warning; it only fades.
-        ...(d.code === "unused-includes" ? { severity: 4, tags: [1] } : {}),
-      };
+    fitting: slips.c,
+    diagnose: complaint,
+    mend: {
+      "textDocument/hover": cHover,
+      "textDocument/codeAction": (r: any[]) =>
+        r.map((a) => ({ ...a, title: a.title.replace(/^'(.+)' declared here$/, "Change to $1") })),
     },
-    mend: { "textDocument/hover": cHover },
   },
 
   basedpyright: {
     tool: "basedpyright",
     seen,
-    fitting: (list, text, path) => certain(fitting(list, text, path), text),
-    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
+    fitting: (list, text, path) => slips.python(certain(fitting(list, text, path), text), text),
+    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: python(d.message) }),
+    mend: {
+      "textDocument/inlayHint": (r: any[]) => r.filter(telling),
+      // To be quiet about a complaint is offered last, and only for those that one sees.
+      "textDocument/codeAction": (r: any[], _, asked) => {
+        const quiet = (a: any) => /^Add `# pyright: ignore\[(\w+)\]`/.exec(a.title)?.[1];
+        const seen = new Set(asked.context.diagnostics.map((d: any) => d.code));
+        return [
+          ...r.filter((a) => !quiet(a)),
+          ...r.filter((a) => seen.has(quiet(a))).map((a) => ({ ...a, title: `Ignore ${quiet(a)} here` })),
+        ];
+      },
+    },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);
@@ -383,6 +359,7 @@ export const specs: Record<string, Spec> = {
 
   "rust-analyzer": {
     tool: "rust-analyzer",
+    fitting: rust,
     async launch(p) {
       const [{ path: cmd }, rustc] = await Promise.all([p.tools.ensure("rust-analyzer"), p.tools.ensure("rust")]);
       p.memo.edition = edition(rustc.version);
@@ -392,8 +369,9 @@ export const specs: Record<string, Spec> = {
       const bin = join(p.memo.sysroot, "bin");
       return { cmd, args: [], env: { PATH: path(bin) }, init: this.settings!(p)["rust-analyzer"] };
     },
-    // The path and the declaration come as two blocks. One is enough.
     mend: {
+      "textDocument/codeAction": (r: any[]) => r.map((a) => ({ ...a, title: brief(a.title) })),
+      // The path and the declaration come as two blocks. One is enough.
       "textDocument/hover": (r) => {
         const v = r.contents?.value;
         return v
@@ -413,13 +391,13 @@ export const specs: Record<string, Spec> = {
       return {
         "rust-analyzer": {
           cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) },
-          checkOnSave: true,
+          checkOnSave: cargo,
           completion: { postfix: { enable: true } },
           hover: { actions: { enable: false } },
           inlayHints: { closingBraceHints: { enable: false } },
           notifications: { cargoTomlNotFound: false },
           lens: { enable: false },
-          // Without Cargo each loose file is a program of its own, and the compiler itself checks it after a save: that is where borrow errors come from.
+          // Without Cargo each loose file is a program of its own.
           ...(cargo
             ? {}
             : {
@@ -436,24 +414,27 @@ export const specs: Record<string, Spec> = {
                     })),
                   },
                 ],
-                check: {
-                  overrideCommand: [
-                    process.execPath,
-                    join(import.meta.dirname, "rustcheck.ts"),
-                    p.memo.rustc,
-                    p.memo.edition,
-                    p.dir,
-                    "$saved_file",
-                  ],
-                },
               }),
         },
       };
     },
+    check: rustCheck,
   },
 
   zls: {
     tool: "zls",
+    mend: {
+      // For any place it offers every fix in the file.
+      "textDocument/codeAction": (r: any[], _, asked) =>
+        r.filter((a) => {
+          const edits: any[] = Object.values(a.edit?.changes ?? {}).flat();
+          const { start, end } = asked.range;
+          return (
+            a.kind !== "quickfix" || edits.some((e) => e.range.end.line >= start.line && e.range.start.line <= end.line)
+          );
+        }),
+    },
+    fitting: slips.zig,
     async launch(p) {
       const zig = (await p.tools.ensure("zig")).path;
       p.memo.zig = zig;
@@ -475,7 +456,7 @@ export const specs: Record<string, Spec> = {
     }),
     // zls checks grammar only. The compiler finds the rest, for a program it can start from.
     async check(p, file) {
-      if (existsSync(join(p.dir, "build.zig")) || !/\bpub\s+fn\s+main\b/.test(read(file))) return [];
+      if (existsSync(join(p.dir, "build.zig")) || !/\bpub\s+fn\s+main\b/.test(read(file))) return;
       const said = await p.tools
         .run(
           p.memo.zig,
@@ -492,10 +473,7 @@ export const specs: Record<string, Spec> = {
           ],
           { cwd: p.dir, ms: 30_000, all: true },
         )
-        .then(
-          () => "",
-          (e) => String(e.message),
-        );
+        .catch((e) => String(e.message));
       const out: any[] = [];
       for (const l of said.split("\n")) {
         const m = zigLine.exec(l);
@@ -509,12 +487,14 @@ export const specs: Record<string, Spec> = {
           out.push({ path: at, range, severity: 1, source: "zig", message: m[5], relatedInformation: [] });
         else out.at(-1)?.relatedInformation.push({ location: { uri: "file://" + at, range }, message: m[5] });
       }
-      return out;
+      return { program: file, found: slips.zig(out) };
     },
   },
 
   gopls: {
     tool: "gopls",
+    // Pages it would open in a browser on this machine, where nobody sits.
+    mend: { "textDocument/codeAction": (r: any[]) => r.filter((a) => !/^Browse /.test(a.title)) },
     async launch(p) {
       const go = (await p.tools.ensure("go")).path;
       p.memo.go = go;
@@ -525,6 +505,7 @@ export const specs: Record<string, Spec> = {
         init: this.settings!(p).gopls,
       };
     },
+    fitting: slips.go,
     // A folder of loose programs, each run on its own, is not one broken package.
     diagnose: (d) =>
       /^(main redeclared in this block|other declaration of main|C source files not allowed)/.test(d.message)
@@ -550,6 +531,7 @@ export const specs: Record<string, Spec> = {
   typescript: {
     tool: "typescript",
     pull: true,
+    fitting: slips.typescript,
     // Files without an import or export share one global scope: two exercises that both declare `sum` would clash and take each
     // other's types. Here each file is a program of its own, unless a project or a web page says how they belong together.
     tail: (p, text) =>
@@ -557,15 +539,17 @@ export const specs: Record<string, Spec> = {
       p.files().some((f) => /([jt]sconfig\.json|\.html)$/.test(f))
         ? ""
         : "\nexport {};\n",
-    mend: Object.fromEntries(
-      ["textDocument/formatting", "textDocument/rangeFormatting", "textDocument/onTypeFormatting"].map((m) => [
-        m,
-        (edits: any[], text: string) => {
-          const last = text.split("\n").length - 1;
-          return edits.filter((e) => e.range.end.line <= last);
-        },
-      ]),
-    ),
+    mend: {
+      ...Object.fromEntries(
+        ["formatting", "rangeFormatting", "onTypeFormatting"].map((m) => [
+          "textDocument/" + m,
+          (edits: any[], text: string) => {
+            const last = text.split("\n").length - 1;
+            return edits.filter((e) => e.range.end.line <= last);
+          },
+        ]),
+      ),
+    },
     async launch(p) {
       return {
         cmd: (await p.tools.ensure("typescript")).path,
@@ -589,6 +573,7 @@ export const specs: Record<string, Spec> = {
 
   "bash-language-server": {
     tool: "bash-language-server",
+    fitting: slips.shell,
     async launch(p) {
       const script = (await p.tools.ensure("bash-language-server")).path;
       p.memo.shellcheck = (await p.tools.ensure("shellcheck")).path;
@@ -608,7 +593,9 @@ export const specs: Record<string, Spec> = {
       "textDocument/codeAction": (r: any[]) => {
         const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
         const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
-        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+        // What the shell cannot read is not to be ignored.
+        const broken = (a: any) => /^SC10(?!9)/.test(quiet(a)?.[1] ?? "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter((a) => quiet(a) && !broken(a))].map((a) => {
           const [, rule, where] = quiet(a) ?? [];
           return {
             ...a,

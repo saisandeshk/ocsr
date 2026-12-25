@@ -97,7 +97,7 @@ export const marker = (d: any, uri: (u: string) => M.Uri): M.editor.IMarkerData 
     message: r.message,
   })),
 });
-export const problem = (d: any, path: string, server: string): Problem => {
+export const problem = (d: any, path: string, server: string, pathOf: (uri: string) => string): Problem => {
   const at = range(d.at || d.range);
   return {
     path,
@@ -109,6 +109,10 @@ export const problem = (d: any, path: string, server: string): Problem => {
     message: d.message,
     source: d.source || server,
     code: code(d),
+    notes: d.relatedInformation?.map((r: any) => {
+      const { startLineNumber: line, startColumn: column } = range(r.location.range);
+      return { message: r.message, path: pathOf(r.location.uri), line, column };
+    }),
   };
 };
 

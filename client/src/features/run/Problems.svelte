@@ -39,6 +39,10 @@
   }
 </script>
 
+{#snippet words(line: string)}{#each said(line) as [t, isCode]}{#if isCode}<code>
+        {t}
+      </code>{:else}{t}{/if}{/each}{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="problems" bind:this={box} onkeydown={key}>
   {#each files as [path, list] (path)}
@@ -55,9 +59,7 @@
       <div class={["item", p.severity, { now: problems.at && listed(problems.at, p) }]}>
         <button class="pick" aria-current={!!problems.at && listed(problems.at, p)} onclick={() => pick(p)}>
           <Icon size={14} strokeWidth={1.9} aria-label={p.severity} /><span class="say">
-            {#each said(first) as [t, isCode]}{#if isCode}<code>
-                  {t}
-                </code>{:else}{t}{/if}{/each}{#if rest.length}<small>{rest.join(" ")}</small>{/if}
+            {@render words(first)}{#each rest as l}<small>{@render words(l.trim())}</small>{/each}
           </span><span class="from num">{p.code && /^[^_]{1,25}$/.test(p.code) ? p.code : p.source}</span><span
             class="num pos"
           >
@@ -68,10 +70,10 @@
               class="note"
               onclick={() => void ide.open(n.path!, { line: n.line, column: n.column, focus: false })}
             >
-              <span class="cut">{n.message.replace(/[‘’]/g, "")}</span><span class="num pos">
+              <span class="why">{@render words(n.message)}</span><span class="num pos">
                 {n.path === p.path ? "" : n.path.split("/").pop() + ":"}{n.line}
               </span>
-            </button>{:else}<p class="note"><span>{n.message.replace(/[‘’]/g, "")}</span></p>{/if}{/each}
+            </button>{:else}<p class="note"><span>{@render words(n.message)}</span></p>{/if}{/each}
         {#each (p.fixes || []).slice(0, 2) as f}<div class="fix">
             <Button size="s" icon={Wrench} onclick={() => runner.fix(f).catch(fail)}>{f.title}</Button>
           </div>{/each}
@@ -167,6 +169,10 @@
     font: 500 0.93em/1.4 var(--mono);
     color: var(--ink);
   }
+  :is(small, .note) code {
+    font-weight: 400;
+    color: var(--ink-2);
+  }
   .pos {
     text-align: right;
   }
@@ -175,10 +181,10 @@
   }
   .note {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 80px;
+    grid-template-columns: minmax(0, 1fr) auto;
     width: 100%;
     gap: 10px;
-    padding: 2px 13px 2px 29px;
+    padding: 2px 13px 2px 34px;
     color: var(--ink-3);
     font-size: 12.5px;
   }
@@ -186,11 +192,20 @@
     background: var(--hover);
     color: var(--ink-2);
   }
+  /* A compiler's reason may name a type as long as a page. */
+  .why {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
   p.note {
     display: block;
   }
   .fix {
-    padding: 3px 13px 7px 29px;
+    padding: 3px 13px 7px 34px;
   }
   .fix :global(.b) {
     max-width: 100%;

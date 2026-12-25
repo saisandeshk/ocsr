@@ -3,6 +3,9 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { telling } from "../server/modules/lsp/certain.ts";
+import { cHover, complaint } from "../server/modules/lsp/clang.ts";
+import { shell } from "../server/modules/lsp/slips.ts";
+import { python, rust } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -84,6 +87,14 @@ async function server(name: string, path: string, languageId: string, text: stri
               m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length,
           )?.params.diagnostics,
       ),
+    /** One that is like this, of the last ones said. */
+    problem: (like: (x: any) => boolean) =>
+      until(() =>
+        said
+          .findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri)
+          ?.params.diagnostics.find(like),
+      ),
+    save: () => send({ method: "textDocument/didSave", params: { textDocument: { uri }, text } }),
     /** Nothing is wrong any more. */
     clean: () =>
       until(() => {
@@ -133,7 +144,7 @@ test("C: a mistake comes with its fix, and names are known in files that change 
     const r = await s.ask("codeAction", 0, 0, { range: one.range, context: { diagnostics: [one] } });
     return r.map((a: any) => a.title).join();
   };
-  assert.match(await offered(/Expected ';'/), /insert ';'/);
+  assert.match(await offered(/Expected ';'/), /Insert ';'/);
   assert.match(await offered(/strlen/), /Include <string\.h>/);
   const uses = async (right: string) => {
     let now = "";
@@ -216,6 +227,14 @@ def count(node, unused=0):
     while node.next.next:
         node = node.next
     return node.value + 1
+
+
+def flat(stack, rows=[]):
+    out = []
+    for r in rows:
+        out.append(r)
+    out = stack(out)
+    return out.shape, rows.shape
 `;
   const said = await lines("right.py", right);
   if (!said) return t.skip("basedpyright is not here yet");
@@ -262,8 +281,116 @@ def last(xs):
     for x in xs:
         found = x
     return found
+
+
+import json
+from collections import defaultdict
+
+times = defaultdict(int)
+with open("a.json") as f:
+    times.update(json.loads(f))
+print(times.item())
 `;
-  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36, 42]);
+  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36, 42, 50, 51]);
+});
+test("a mistake is said once, where it was made, in types as one writes them, and its fix is still found there", async (t) => {
+  const c = '#include <stdio.h>\nint main(void)\n{\n    int n = 2\n\n    printf("%d\\n", n);\n    return 0;\n}\n';
+  const s = await server("clangd", "semi.c", "c", c);
+  if (!s) return t.skip("clangd is not here yet");
+  const [semi] = (await s.problems())!;
+  assert.deepEqual([semi.message, semi.at.start], ["Expected ';' at end of declaration", { line: 3, character: 13 }]);
+  const fix = await s.ask("codeAction", 0, 0, { range: semi.range, context: { diagnostics: [semi] } });
+  assert.ok(
+    fix.some((a: any) => /insert ';'/i.test(a.title)),
+    JSON.stringify(fix),
+  );
+  s.close();
+  const plus = await server(
+    "clangd",
+    "out.cpp",
+    "cpp",
+    "#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\nint main() {\n  std::map<std::string, std::vector<int>> m;\n  for (auto [k, v] : m) std::cout << k << v;\n}\n",
+  );
+  const [out] = (await plus!.problems())!;
+  assert.equal(out.message, "Invalid operands to binary expression ('std::ostream' and 'std::vector<int>')");
+  plus!.close();
+  const said = (list: any[]) => list.map((d) => [d.message, d.range.start.line + 1]);
+  const at = (line: number, message: string, code = "") => ({
+    message,
+    code,
+    range: { start: { line, character: 0 }, end: { line, character: 1 } },
+  });
+  const both = [
+    at(4, "Syntax Error: expected SEMICOLON"),
+    at(4, "expected `;`, found `println`"),
+    at(9, "Syntax Error: expected R_PAREN"),
+  ];
+  assert.deepEqual(said(rust(both)), [
+    ["expected `;`, found `println`", 5],
+    ["expected )", 10],
+  ]);
+  const quote = [
+    at(9, "Couldn't parse this double quoted string. Fix to allow more checks.", "SC1073"),
+    at(9, "The mentioned syntax error was in this simple command.", "SC1009"),
+  ];
+  assert.deepEqual(said(shell(quote, "")), [["Couldn't parse this double quoted string.", 10]]);
+});
+test("C++: a name says its type where the declaration does not, and a call that fits nothing says why, once", () => {
+  const says = (kind: string, fact: string, code = "") => {
+    const value = `### variable \`${kind}\`\n\n---\n${fact}\n${code && "\n---\n```cpp\n" + code + "\n```"}`;
+    return cHover({ contents: { value } })
+      .contents.value.replace(/```(cpp)?\n?/g, "")
+      .trim();
+  };
+  const pair =
+    "std::pair<const std::basic_string<char, std::char_traits<char>, std::allocator<char>>, std::vector<int, std::allocator<int>>>";
+  assert.equal(
+    says(
+      "it",
+      "Type: `iterator (aka __gnu_cxx::__normal_iterator<int *, vector<int, std::allocator<int>>>)`",
+      "auto it = x.begin()",
+    ),
+    "auto it = x.begin()\n\nType `std::vector<int>::iterator`",
+  );
+  assert.equal(
+    says("found", `Type: \`iterator (aka _Rb_tree_iterator<${pair}>)\``, "auto found = m.find(k)"),
+    "auto found = m.find(k)\n\nAn iterator to `std::pair<const std::string, std::vector<int>>`",
+  );
+  assert.equal(
+    says("v", `Type: \`std::tuple_element<1UL, ${pair}>::type (aka std::vector<int>)\``),
+    "std::vector<int> v",
+  );
+  assert.equal(says("add", "→ `int`", "auto add = [](int a, int b) {}").split("\n").at(-1), "Returns `int`");
+  const plain = "const std::string s";
+  assert.equal(says("s", "Type: `const std::string (aka const basic_string<char>)`", plain), plain);
+
+  const range = { start: { line: 6, character: 4 }, end: { line: 6, character: 9 } };
+  const note = (message: string, file = "/usr/include/c++/13/bits/stl_vector.h") => ({
+    message,
+    location: { uri: "file://" + file, range: { ...range, start: { line: 90, character: 0 } } },
+  });
+  const why = "Candidate function not viable: no known conversion from 'const char[2]' to";
+  const list = (message: string, ...relatedInformation: any[]) =>
+    complaint({ message, range, relatedInformation }, [], "").relatedInformation.map((n: any) => n.message);
+  assert.deepEqual(
+    list(
+      "No matching member function for call to 'push_back'",
+      note(why + " 'const value_type' (aka 'const int') for 1st argument"),
+      note(why + " 'value_type' (aka 'int') for 1st argument"),
+      note("Candidate function not viable: requires 2 arguments, but 1 was provided", "/work/a.cpp"),
+    ),
+    [why + " 'const int' for 1st argument", "Candidate function not viable: requires 2 arguments, but 1 was provided"],
+  );
+  assert.deepEqual(list("Invalid operands to binary expression", note(why + " 'char' for 2nd argument")), []);
+});
+test("Python: below a complaint stands what its first line does not say", () => {
+  const no = 'Argument of type "str | None" cannot be assigned to parameter "x" of type "str" in function "f"';
+  assert.equal(
+    python(no + '\n  Type "str | None" is not assignable to type "str"\n    "None" is not assignable to "str"'),
+    no + '\n    "None" is not assignable to "str"',
+  );
+  const item = 'Cannot access attribute "item" for class "int"';
+  assert.equal(python(item + '\n  Attribute "item" is unknown'), item);
 });
 test("a package that a cell installs is there at once, and the checker knows it", async (t) => {
   const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
@@ -332,6 +459,16 @@ test("a notebook: nothing in its cells is underlined that runs, and each is form
   assert.deepEqual(wrong.map((x: any) => x.message), ['"nowhere" is not defined']); // prettier-ignore
   p.close();
 });
+test("TypeScript: a word that is spelled wrong comes with the right one", async (t) => {
+  const code = 'const word: string = "a";\nconsole.log(word.toUppercase());\n';
+  const s = await server("typescript", "spelled.ts", "typescript", code);
+  if (!s) return t.skip("TypeScript is not here yet");
+  const wrong = await s.problem((x) => x.severity === 1);
+  assert.match(wrong?.message, /'toUppercase' does not exist/);
+  const [fix] = await s.ask("codeAction", 1, 17, { range: wrong.range, context: { diagnostics: [wrong] } });
+  assert.deepEqual([fix.title, fix.edit.changes[s.uri][0].newText], ["Change to toUpperCase", "toUpperCase"]);
+  s.close();
+});
 test("Rust: the method you mean is in the list", async (t) => {
   const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n");
   if (!s) return t.skip("rust-analyzer is not here yet");
@@ -342,6 +479,30 @@ test("Rust: the method you mean is in the list", async (t) => {
   }
   assert.ok(l.includes("sort"), l.slice(0, 10).join());
   s.close();
+});
+test("Rust: borrow errors are there without a save, with a way out, and stay when another program is checked", async (t) => {
+  const code = (name: string) =>
+    `fn main() {\n    let ${name} = String::from("x");\n    let b = ${name};\n    println!("{${name}} {b}");\n}\n`;
+  const [one, two] = await Promise.all([
+    server("rust-analyzer", "one.rs", "rust", code("one")),
+    server("rust-analyzer", "two.rs", "rust", code("two")),
+  ]);
+  if (!one || !two) return t.skip("rust-analyzer is not here yet");
+  const wrong = (s: typeof one) => s!.problem((x) => x.severity === 1);
+  const moved = await wrong(one);
+  assert.match(moved?.message, /^borrow of moved value: `one`/);
+  assert.equal(moved.range.start.line, 3);
+  const notes = moved.relatedInformation.map((n: any) => n.location.range.start.line);
+  assert.deepEqual(notes, [2, 1, 2], "and none about the insides of println!");
+  const fixes = await one.ask("codeAction", 0, 0, { range: moved.range, context: { diagnostics: [moved] } });
+  assert.match(fixes[0].title, /^Consider cloning the value/);
+  assert.equal(fixes[0].edit.changes[one.uri][0].newText, ".clone()");
+  assert.match((await wrong(two))?.message, /`two`/);
+  two.save();
+  await new Promise((r) => setTimeout(r, 700));
+  assert.match((await wrong(one))?.message, /`one`/);
+  one.close();
+  two.close();
 });
 test("a file of a library opens to read, and nothing else does", async () => {
   assert.match((await d.api("GET", "/source?path=/usr/include/stdio.h")).data.text ?? "#", /#/);

@@ -13,6 +13,7 @@ import type { ServerState } from "../../../shared/lsp.ts";
 import { searchPath, type Tools } from "../../tools.ts";
 import { capabilities } from "./capabilities.ts";
 import { signatures, specs, type Place, type Spec } from "./servers.ts";
+import { offers } from "./slips.ts";
 
 export type Message = {
   id?: number | string;
@@ -27,7 +28,8 @@ type Doc = {
   version: number;
   lang: string;
   tail: string;
-  /** Found by the compiler after the last save. */ checked?: any[];
+  /** Found by the compiler after a save, for each program the file belongs to. */ checked: Map<string, any[]>;
+  /** The version it was at when the compiler read it. */ known?: number;
 };
 export type Window = { ws: WebSocket; texts: Map<string, string>; asked: Map<number | string, number> };
 const link = (path: string) => pathToFileURL(path).href;
@@ -56,6 +58,26 @@ export function applied(text: string, changes: { range?: any; text: string }[]) 
       ? text.slice(0, offset(text, c.range.start)) + c.text + text.slice(offset(text, c.range.end))
       : c.text;
   return text;
+}
+
+/** Where a complaint stands after changes elsewhere in the text. Nothing when they touch a line that it is about. */
+export function moved(d: any, changes: { range?: any; text: string }[]) {
+  d = structuredClone(d);
+  const all = [d, ...(d.fixes ?? []).flatMap((f: any) => f.edits)];
+  for (const { range: r, text } of changes) {
+    if (!r) return;
+    const by = text.split("\n").length - 1 - (r.end.line - r.start.line);
+    // Whole lines that come or go leave the next one as it is.
+    const whole = !r.end.character && (text.endsWith("\n") || (!text && !r.start.character));
+    for (const x of all)
+      if (x.range.start.line >= r.end.line + (whole ? 0 : 1))
+        x.range = {
+          start: { ...x.range.start, line: x.range.start.line + by },
+          end: { ...x.range.end, line: x.range.end.line + by },
+        };
+      else if (x.range.end.line >= r.start.line) return;
+  }
+  return d;
 }
 
 /** What a server calls the work of reading all files. */
@@ -248,7 +270,7 @@ export class Session {
     this.work.clear();
     for (const f of this.waiting.values()) f({ result: null });
     this.waiting.clear();
-    for (const d of this.docs.values()) d.checked = undefined;
+    for (const d of this.docs.values()) d.checked.clear();
   }
   private kill(p: ChildProcess) {
     try {
@@ -397,14 +419,7 @@ export class Session {
       textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.given + d.tail },
     });
     this.pull(path, 20);
-    if (this.name === "rust-analyzer")
-      this.soon(
-        "first" + path,
-        1500,
-        () =>
-          this.live && this.docs.has(path) && this.say("textDocument/didSave", { textDocument: { uri: link(path) } }),
-      );
-    else this.check(path);
+    this.check(path);
   }
   /** Gives the server one window's text, unless it has it already. */
   private front(w: Window, path: string) {
@@ -417,7 +432,11 @@ export class Session {
     const same = d.given === d.text;
     d.text = text;
     d.version++;
-    d.checked = undefined;
+    for (const [program, list] of d.checked)
+      d.checked.set(
+        program,
+        list.flatMap((x) => moved(x, contentChanges) ?? []),
+      );
     if (!this.live) return;
     d.given = this.spec.seen?.(text, path) ?? text;
     if (!same || d.given !== text) contentChanges = [{ text: d.given }];
@@ -451,14 +470,14 @@ export class Session {
       this.soon("check" + path, 50, async () => {
         const d = this.docs.get(path);
         const v = d?.version;
-        const all = d && (await this.spec.check!(this.place, path).catch(() => []));
-        if (!all || this.docs.get(path)?.version !== v) return;
+        const r = d && (await this.spec.check!(this.place, path).catch(() => undefined));
+        if (!r || this.docs.get(path)?.version !== v) return;
+        d.known = v;
         for (const [p, doc] of this.docs) {
-          const mine = all.filter((x) => x.path === p);
-          if (mine.length || doc.checked?.length || p === path) {
-            doc.checked = mine;
-            this.publish(p);
-          }
+          const mine = r.found.filter((x) => x.path === p);
+          if (!mine.length && !doc.checked.has(r.program)) continue;
+          doc.checked.set(r.program, mine);
+          this.publish(p);
         }
       });
   }
@@ -473,11 +492,18 @@ export class Session {
   }
   private publish(path: string, only?: Window) {
     const d = this.docs.get(path);
-    const seen = new Set<string>();
-    const diagnostics = [...(d?.checked || []), ...(this.problems.get(path) || [])].filter((x) => {
+    const checked = [...(d?.checked.values() ?? [])].flat();
+    // What is wrong with the grammar the compiler says better, of the text that it has read.
+    const broken = d?.known === d?.version && checked.some((x) => x.severity === 1);
+    const theirs = (this.problems.get(path) ?? []).filter((x) => !(broken && /^Syntax Error: /.test(x.said ?? "")));
+    // What is said twice of a line stands there once, as the more serious of the two: rust-analyzer sends a hint for the
+    // macro and then the error for what stands in its brackets.
+    const once = new Map<string, any>();
+    for (const x of [...checked, ...theirs]) {
       const k = `${x.range.start.line} ${x.message}`;
-      return seen.has(k) ? false : seen.add(k);
-    });
+      if (!((once.get(k)?.severity ?? 5) <= (x.severity ?? 1))) once.set(k, x);
+    }
+    const diagnostics = [...once.values()];
     for (const w of only ? [only] : this.windows)
       if (!d || w.texts.get(path) === d.text)
         this.send(w, { method: "textDocument/publishDiagnostics", params: { uri: link(path), diagnostics } });
@@ -606,7 +632,7 @@ export class Session {
         const alone = ![...this.windows].some((o) => o !== w && o.texts.has(path));
         w.texts.set(path, text);
         if (!d) {
-          const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "" };
+          const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "", checked: new Map() };
           this.docs.set(path, n);
           if (this.live) {
             this.follow();
@@ -637,12 +663,15 @@ export class Session {
     const own = this.own[m.method];
     const reply = (r: Message) => {
       w.asked.delete(m.id!);
-      this.send(
-        w,
-        r.error
-          ? { id: m.id, error: r.error }
-          : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null },
-      );
+      const result = (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null;
+      const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
+      if (r.error && !ours.length) return this.send(w, { id: m.id, error: r.error });
+      if (m.method !== "textDocument/codeAction") return this.send(w, { id: m.id, result });
+      const all = [...ours, ...(result ?? [])].map((a) => ({
+        ...a,
+        title: a.title[0].toUpperCase() + a.title.slice(1),
+      }));
+      this.send(w, { id: m.id, result: all });
     };
     if (own)
       return void own(path!, p).then(

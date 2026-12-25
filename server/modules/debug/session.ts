@@ -13,7 +13,7 @@ import { Gdb } from "./gdb.ts";
 import { Node } from "./node.ts";
 import { Python } from "./python.ts";
 import { Screen, sweep, waiting } from "./screen.ts";
-import { ending, why } from "./words.ts";
+import { ending, unreached, why } from "./words.ts";
 
 export type Tools = {
   python(file: string, dir: string, also: string[]): Promise<Start>;
@@ -48,6 +48,8 @@ export class Session {
   private once?: Point;
   /** How many of Rust's panics were seen on this screen. */
   private panics = 0;
+  /** Whether it has stopped anywhere yet. */
+  private halted = false;
   private libraries = false;
   private stepping?: Go;
   private leaving?: string;
@@ -219,6 +221,7 @@ export class Session {
     this.near = reached(built, this.dir);
     this.mark = randomUUID();
     this.panics = 0;
+    this.halted = false;
     const screen = (this.screen = new Screen(
       this.size,
       (data) => this.screen === screen && this.tell({ say: "out", data }),
@@ -262,12 +265,7 @@ export class Session {
       ),
     ) as Record<string, string>;
     const points = this.stops.filter((p) => p.kind !== "data" || p.lasting);
-    const start =
-      this.first ??
-      !points.some(
-        (p) =>
-          !p.off && !p.log && p.kind !== "exception" && (p.kind !== "line" || this.near.has(join(this.dir, p.path!))),
-      ); // a breakpoint in some other program is no reason to run past the reader
+    const start = this.first ?? !points.some((p) => this.expects(p));
     try {
       await engine.start({ built, screen, first: start, stdin, dir: this.dir, env, points, library: this.libraries });
       if (run === this.run && this.state.phase === "starting") this.running();
@@ -279,6 +277,11 @@ export class Session {
     }
   }
 
+  /** Whether the program is to stop there. A breakpoint in some other program is no reason to run past the reader. */
+  private expects(p: Point) {
+    if (p.off || p.log || p.kind === "exception") return false;
+    return p.kind !== "line" || this.near.has(join(this.dir, p.path!));
+  }
   private running() {
     this.set({ phase: "running" });
     clearInterval(this.poll);
@@ -343,6 +346,7 @@ export class Session {
       return void (await e.go("continue", w.thread));
     }
     this.state = { ...this.state, phase: "stopped", waiting: undefined };
+    this.halted = true;
     this.show(seen);
     if (w.gone) this.points = this.points.filter((p) => p.lasting || !w.points?.includes(p.id));
   }
@@ -424,9 +428,11 @@ export class Session {
   }
 
   private ended(e: { code: number | null; signal?: string | null }) {
-    const stopped = this.stopping;
     this.finish();
-    this.set({ phase: "ended", ...ending(e, stopped, this.screen?.kept) });
+    const end = ending(e, this.stopping, this.screen?.kept);
+    // A program that runs past all of its breakpoints looks as if the debugger did not work.
+    const passed = this.halted || end.bad || this.stopping ? [] : this.points.filter((p) => this.expects(p));
+    this.set({ phase: "ended", ...end, ...(passed.length && { detail: unreached(passed, this.state.path) }) });
   }
   private stop() {
     if (this.state.phase === "idle" || this.state.phase === "ended") return;

@@ -95,6 +95,36 @@ test("after a box was open, cut, copy and paste still work in the code", async (
   await until("the text is as it was", async () => (await text(id, "a.txt")) === lines);
 });
 
+test("a click on a tab leads into the code, and the cross of another tab leaves the keyboard there", async () => {
+  const id = await space("Tabs", { "a.txt": "one\n", "b.txt": "two\n", "c.txt": "three\n" }, [
+    "a.txt",
+    "b.txt",
+    "c.txt",
+  ]);
+  const { page } = a;
+  const { keyboard } = page;
+  const tab = (name: string) => page.getByRole("tab", { name });
+  const inCode = () => page.waitForFunction(() => document.activeElement?.closest(".monaco-editor"));
+  await tab("a.txt").click();
+  await page.locator(".view-line", { hasText: "one" }).waitFor();
+  await inCode();
+  await tab("b.txt").hover();
+  await tab("b.txt").locator("button").click();
+  await tab("b.txt").waitFor({ state: "detached" });
+  await keyboard.press("Control+Home");
+  await keyboard.type("so ");
+  await until("it is written", async () => (await text(id, "a.txt")) === "so one\n");
+  // The arrow keys go along the tabs, and Enter goes in.
+  await tab("a.txt").focus();
+  await keyboard.press("ArrowRight");
+  await page.locator(".view-line", { hasText: "three" }).waitFor();
+  await until("the next tab", async () =>
+    /c\.txt/.test(await page.evaluate(() => document.activeElement!.textContent!)),
+  );
+  await keyboard.press("Enter");
+  await inCode();
+});
+
 test("a new name reaches files whose tabs were not looked at yet, letters typed at once included; one Undo takes it back", async (t) => {
   const files = {
     "sum.h": "int sum(int a, int b);\n",

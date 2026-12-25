@@ -6,6 +6,7 @@ import type { Asm, AsmLine, AsmOptions } from "../../../shared/asm.ts";
 import { langOf } from "../../../shared/syntax.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
+import { plainly } from "../../cpp.ts";
 import { Fail, inside } from "../../http.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { program } from "./belong.ts";
@@ -214,20 +215,7 @@ function number(b: Block, lines: AsmLine[]) {
   };
 }
 
-const simpler = (s: string) =>
-  s
-    .replace(/\[[0-9a-f]{8,}\]/g, "")
-    .replace(
-      /, std::(?:allocator|char_traits|less|default_delete|equal_to|hash)<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>/g,
-      "",
-    )
-    .replace(
-      /std::(?:__cxx11::)?basic_(string|ostream|istream|iostream|ostringstream|istringstream|stringstream|ofstream|ifstream|string_view)<char ?>/g,
-      "std::$1",
-    )
-    .replace(/std::__cxx11::/g, "std::")
-    .replace(/ >/g, ">")
-    .replace(/\(anonymous namespace\)::/g, "");
+const simpler = (s: string) => plainly(s.replace(/\[[0-9a-f]{8,}\]/g, ""));
 async function demangle(lines: AsmLine[]) {
   const names = new Set<string>();
   const mangled = /(?<![\w.$])_[ZR][\w.$]+/g;

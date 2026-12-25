@@ -13,6 +13,7 @@ const plain = String.raw`(?:int|float|bool|${holds}|Literal\[[^|]*\])`;
 const builtin = "abs|chr|divmod|enumerate|hex|iter|len|next|oct|ord|reversed|round|sorted|sum|zip";
 /** True whatever the rest of the program does. */
 const surely = [
+  /^Expression cannot be (assignment target|deleted)/,
   /^"[^_"][^"]*" (is not a known attribute of module|is unknown import symbol)/,
   /^(Expected \d+ (more )?positional argument|Arguments? missing for parameter|No parameter named|Expected class but received)/,
   // A number may have been a tensor a line before: `loss = 0`, `loss += …`, `loss.backward()`.
@@ -23,6 +24,22 @@ const surely = [
   new RegExp(`^Argument of type "${plain}" cannot be assigned [^]*in function "(${builtin})"`),
   /^Expression with type "tuple\[[^|]*\]" cannot be assigned to target tuple/,
 ];
+
+/** Kinds of things that Python itself brings along, of which it is known what they have and where they fit. */
+const known = String.raw`(?:str|bytes|int|float|bool|(?:list|dict|set|frozenset|tuple|defaultdict|OrderedDict|Counter|deque|TextIOWrapper|BufferedReader|BufferedWriter)(?:\[.*\])?|Path|date|datetime|timedelta|Decimal|Fraction)`;
+const lacks = new RegExp(`^Cannot access attribute "[^"]+" for class "${known}"(?!\\w)`);
+const misfits = new RegExp(`^Argument of type "${known}" cannot be assigned [^]*in function "(\\w+)"`);
+/** Modules of Python itself whose functions say what they take, and mean it. */
+const library =
+  "json|math|os|re|shutil|subprocess|random|time|itertools|functools|csv|pickle|struct|hashlib|statistics|heapq|bisect|textwrap|glob";
+/** A name that gets its value in one place has the type that it got there. A parameter gets others from whoever calls. */
+function once(name: string, text: string) {
+  const bound = `(?<![\\w.])${name}\\b[^=\\n(]*=(?!=)|\\bas\\s+${name}\\b|\\bfor\\b[^\\n]*(?<![\\w.])${name}\\b[^\\n]*\\bin\\b`;
+  return (
+    text.match(new RegExp(bound, "g"))?.length === 1 &&
+    !new RegExp(`\\b(def|lambda|global|nonlocal)\\b[^\\n]*\\b${name}\\b`).test(text)
+  );
+}
 
 /** The head of the function that begins in this line, without what stands in brackets of its own. */
 function head(all: string[], line: number) {
@@ -65,7 +82,7 @@ function own(name: string, text: string, seen = new Set<string>()): boolean {
 type Said = {
   code?: unknown;
   message: string;
-  range: { start: { line: number }; end: { line: number; character: number } };
+  range: { start: { line: number; character: number }; end: { line: number; character: number } };
 };
 export function certain<T extends Said>(list: T[], text: string): T[] {
   const all = text.split("\n");
@@ -76,6 +93,19 @@ export function certain<T extends Said>(list: T[], text: string): T[] {
     // A loop at the top of a script or a cell is taken to run at least once: otherwise nothing after it would make sense.
     if (/is possibly unbound$/.test(d.message.split("\n")[0])) return within(all, d.range.start.line, true);
     if (!guesses.test(rule)) return true;
+    const line = d.range.start.line;
+    const code = all[line] ?? "";
+    const before = /(?:^|[^\w.\])}])(\w+)\.$/.exec(code.slice(0, d.range.start.character))?.[1];
+    if (before && lacks.test(d.message) && once(before, text)) return true;
+    const taken = misfits.exec(d.message)?.[1];
+    const given = code.slice(d.range.start.character, d.range.end.character);
+    if (
+      taken &&
+      new RegExp(`(?<![\\w.])(${library})\\.${taken}\\(`).test(code) &&
+      /^\w+$/.test(given) &&
+      once(given, text)
+    )
+      return true;
     // It could not find out itself.
     if (/\bUnknown\b/.test(d.message)) return false;
     // `import matplotlib.pyplot` brings the module `matplotlib.colors` with it.
@@ -83,7 +113,6 @@ export function certain<T extends Said>(list: T[], text: string): T[] {
     if (module && all[d.range.end.line]?.[d.range.end.character] === ".")
       return !new RegExp(`^\\s*(import|from)\\s+${module.replaceAll(".", "\\.")}\\.`, "m").test(text);
     if (surely.some((r) => r.test(d.message))) return true;
-    const line = d.range.start.line;
     const of = /^Cannot access attribute "[^"]+" for class "(?:type\[)?(\w+)\*?\]?"/.exec(d.message)?.[1];
     if (of && !open && own(of, text)) return true;
     if (/^\s*[\w.]+\s*:\s*[^=]+=/.test(all[line] ?? "") || within(all, line)) return true;
