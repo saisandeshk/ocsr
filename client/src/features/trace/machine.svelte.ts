@@ -90,7 +90,7 @@ class Machine {
 
   /** `test`: watch one of its tests. Left out, a program that is recorded again is recorded the way it was. */
   async record(
-    path = this.can(ide.active) && !ide.tab?.virtual ? ide.active : this.path,
+    path = this.can(runner.path) ? runner.path : this.path,
     test: Watched | null = path === this.path ? this.test : null,
   ) {
     if (!desk.ws) return;

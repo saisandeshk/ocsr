@@ -1,50 +1,41 @@
 <script lang="ts">
   import { prefs, setPref } from "../../core/prefs.svelte";
+  import Step from "../../ui/Step.svelte";
   import { review } from "./review.svelte";
   const most = $derived(prefs.reviewMost ?? 40);
   const fresh = $derived(prefs.reviewFresh ?? 10);
   const sure = $derived(prefs.reviewRetention ?? 0.9);
 </script>
 
-{#snippet number(
-  value: number,
-  set: (n: number) => void,
-  by: number,
-  min: number,
-  max: number,
-  show: (n: number) => string = String,
-)}<div class="step">
-    <button aria-label="Less" disabled={value <= min} onclick={() => set(Math.max(min, +(value - by).toFixed(2)))}>
-      −
-    </button><b>{show(value)}</b><button
-      aria-label="More"
-      disabled={value >= max}
-      onclick={() => set(Math.min(max, +(value + by).toFixed(2)))}
-    >
-      +
-    </button>
-  </div>{/snippet}
 <div class="row">
-  <span>Questions a day, at most</span>{@render number(most, (n) => setPref("reviewMost", n), 5, 5, 300)}
+  <span>Questions a day, at most</span><Step
+    label="Questions a day"
+    value={most}
+    by={5}
+    min={5}
+    max={300}
+    onset={(n) => setPref("reviewMost", n)}
+  />
 </div>
 <div class="row">
-  <span>New ones among them<small>They come from lessons you have read</small></span>{@render number(
-    fresh,
-    (n) => setPref("reviewFresh", n),
-    1,
-    0,
-    60,
-  )}
+  <span>New ones among them<small>They come from lessons you have read</small></span><Step
+    label="New ones a day"
+    value={fresh}
+    min={0}
+    max={60}
+    onset={(n) => setPref("reviewFresh", n)}
+  />
 </div>
 <div class="row">
-  <span>How sure you want to stay<small>Higher means more reviews</small></span>{@render number(
-    sure,
-    (n) => setPref("reviewRetention", n),
-    0.01,
-    0.75,
-    0.96,
-    (n: number) => `${Math.round(n * 100)}%`,
-  )}
+  <span>How sure you want to stay<small>Higher means more reviews</small></span><Step
+    label="How sure"
+    value={sure}
+    by={0.01}
+    min={0.75}
+    max={0.96}
+    show={(n) => `${Math.round(n * 100)}%`}
+    onset={(n) => setPref("reviewRetention", n)}
+  />
 </div>
 <div class="row">
   <span>Take them with you<small>{review.summary?.total ?? 0} questions, as a file that Anki reads</small></span><a
@@ -56,30 +47,6 @@
 </div>
 
 <style>
-  .step {
-    display: flex;
-    align-items: center;
-    padding: 2px;
-    border: 1px solid var(--line-2);
-    border-radius: 7px;
-  }
-  .step button {
-    width: 26px;
-    height: 25px;
-    border-radius: 5px;
-    color: var(--ink-3);
-    text-align: center;
-  }
-  .step button:hover:not(:disabled) {
-    background: var(--hover);
-    color: var(--ink);
-  }
-  b {
-    min-width: 42px;
-    text-align: center;
-    color: var(--ink);
-    font: 500 12px/1 var(--mono);
-  }
   a {
     padding: 7px 11px;
     border: 1px solid var(--line-2);

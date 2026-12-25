@@ -1,0 +1,5 @@
+[
+  { "name": "The example", "stdin": "red gold blue\n", "stdout": "gold\n", "code": 0 },
+  { "name": "Words on several lines", "stdin": "red\ngold silver\nblue\n", "stdout": "silver\n", "code": 0 },
+  { "name": "No words", "stdin": " \n\n", "stdout": "", "code": 0 }
+]

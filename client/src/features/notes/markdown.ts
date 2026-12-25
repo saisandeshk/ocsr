@@ -75,7 +75,7 @@ const marked = new Marked({
     },
     image: ({ href, text }: Tokens.Image) => `<img src="${esc(imageAt(whose, href))}" alt="${esc(text)}">`,
     checkbox: ({ checked }: Tokens.Checkbox) =>
-      `<i class="note-check" role="img" aria-label="${checked ? "Done" : "Not done"}"${checked ? " data-on" : ""}></i>`,
+      `<i class="check" role="img" aria-label="${checked ? "Done" : "Not done"}"${checked ? " data-on" : ""}></i>`,
     // HTML shows as it was written, as it does in the editor.
     html: ({ text }: Tokens.HTML | Tokens.Tag) => (/^\s*<!--[^]*-->\s*$/.test(text) ? "" : esc(text)),
     code: ({ text, lang }: Tokens.Code) =>

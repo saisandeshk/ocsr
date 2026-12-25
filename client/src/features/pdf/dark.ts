@@ -15,6 +15,7 @@ export async function pictureOf(
   signal: AbortSignal,
   w = 0,
 ): Promise<ImageBitmap> {
+  if (dark) ready();
   const res = await fetch(`/api/library/${id}/page/${n}${w ? "?w=" + w : ""}`, { signal });
   if (!res.ok) throw new Error("No picture.");
   const b = await createImageBitmap(await res.blob());
@@ -23,21 +24,24 @@ export async function pictureOf(
   signal.throwIfAborted();
   return out;
 }
-/** Takes the picture over. `images`: six numbers for each image on the page, three of its corners as fractions. */
-export async function darken(page: ImageBitmap, images: ArrayLike<number>): Promise<ImageBitmap> {
-  if (!worker) {
-    worker = new Recolor();
-    worker.onmessage = (e) => {
+/** The worker takes a moment to start; it can do so while the picture is on its way. */
+export function ready() {
+  worker ??= Object.assign(new Recolor(), {
+    onmessage: (e: MessageEvent) => {
       waiting.get(e.data.n)?.(e.data.page);
       waiting.delete(e.data.n);
-    };
-  }
+    },
+  });
+  return worker;
+}
+/** Takes the picture over. `images`: six numbers for each image on the page, three of its corners as fractions. */
+export async function darken(page: ImageBitmap, images: ArrayLike<number>): Promise<ImageBitmap> {
   // Ink a little softer than the interface's own: a page is a great deal of text.
   const n = next++;
   const ink = hex("--ink");
   const soft = hex("--ink-2");
   const done = new Promise<ImageBitmap | null>((f) => waiting.set(n, f));
-  worker.postMessage(
+  ready().postMessage(
     { n, page, images: Array.from(images), surface: hex("--surface"), ink: ink.map((v, i) => (v + soft[i]) / 2) },
     [page],
   );

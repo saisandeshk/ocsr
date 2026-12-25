@@ -150,11 +150,11 @@ const load = async () => {
   mine = (await api.get<Own>("/snippets")).list;
 };
 
-export function install(monaco: typeof M) {
-  if (done) return;
-  done = true;
-  load().catch(() => {});
-  monaco.languages.registerCompletionItemProvider("*", {
+/** The words that stand for a snippet in a language. */
+export const snippetWords = (lang: string) => new Set(Object.keys({ ...own[lang], ...mine.all, ...mine[lang] }));
+/** The editor asks the providers that fit a file best and stops at the first answer, so whoever completes a language offers these too. */
+export const offerSnippets = (monaco: typeof M, files: M.languages.LanguageSelector) =>
+  monaco.languages.registerCompletionItemProvider(files, {
     provideCompletionItems(m, p) {
       const w = m.getWordUntilPosition(p);
       const before = m.getLineContent(p.lineNumber).slice(0, w.startColumn - 1);
@@ -168,9 +168,12 @@ export function install(monaco: typeof M) {
         endColumn: w.endColumn,
       };
       return {
+        // Asked again at every letter: a snippet comes first once its whole word is there, and last until then.
+        incomplete: true,
         suggestions: Object.entries(all).map(([word, body]) => ({
           label: word,
           kind: monaco.languages.CompletionItemKind.Snippet,
+          sortText: word === w.word ? "!" : "~",
           detail: mine[lang]?.[word] || mine.all?.[word] ? "Your snippet" : "Snippet",
           documentation: {
             value:
@@ -191,6 +194,11 @@ export function install(monaco: typeof M) {
       };
     },
   });
+export function install(monaco: typeof M) {
+  if (done) return;
+  done = true;
+  load().catch(() => {});
+  offerSnippets(monaco, "*");
 }
 // Problems in the file are underlined while it is written; what parses is used at once.
 async function check(r: Own) {

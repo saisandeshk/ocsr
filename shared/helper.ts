@@ -54,19 +54,23 @@ export type SiteAsk =
   | { ask: "passage"; text: string }
   | { ask: "find"; text: string; step?: 1 | -1 }
   | { ask: "mute"; on: boolean }
-  | { ask: "take"; what: "note" | "code" };
+  | { ask: "take"; what: "note" | "code" }
+  /** For a question about it: what is selected, or else what is on the screen. */
+  | { ask: "look" };
 
 export type SiteSays =
   | { say: "loading"; url: string }
   | { say: "loaded" }
   | { say: "failed"; url: string; error: string }
-  /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there. */
-  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload" }
+  /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there; `status` is what the
+   *  server answered, when it was asked. */
+  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload"; status?: number }
   | { say: "title"; title: string }
   | { say: "icon"; data: string }
   | { say: "scroll"; at: Place }
   | { say: "open"; url: string; quiet: boolean }
   | { say: "note"; text: string; url: string }
+  | { say: "looks"; text: string }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 };

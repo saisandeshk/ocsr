@@ -1,6 +1,6 @@
 // Checks someone's work: the tests of a problem, the cases of an exercise, test files of their own.
 // GET /api/check/:workspace?path=… says whether there is something to check a file with; POST does it.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import { root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
 import { imports, importsOf, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
+import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
@@ -99,6 +100,9 @@ export type Trial = { end: () => void } & (
 );
 
 export default function (app: App) {
+  // A program that crashes would start the system's crash reporter, which takes a second each time. A core limit of one
+  // byte is how the kernel is told not to, and all that we start inherits it.
+  if (process.platform === "linux") execFile("prlimit", ["--core=1:", "--pid", String(process.pid)], () => {});
   const spaces = app.use<Workspaces>("workspaces");
   const lib = app.use<Content>("content");
   const runs = app.use<Run>("run");
@@ -438,7 +442,10 @@ export default function (app: App) {
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
     }
-    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) app.use<Progress>("progress").mark(r.ref, "passed");
+    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) {
+      app.use<Progress>("progress").mark(r.ref, "passed");
+      r.again = app.use<Again>("again").passed(r.ref, workspace, path);
+    }
     return r;
   }
   async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
@@ -446,7 +453,7 @@ export default function (app: App) {
     const w = await what(dir, path);
     const folder = dirname(inside(dir, path));
     if (w?.unit && !/^\d+$/.test(id)) {
-      const file = w.unit.find((f) => /\.(c|cpp)$/.test(f));
+      const file = w.unit.find((f) => /\.(c|cpp|rs)$/.test(f));
       if (!file || id.includes("::"))
         throw new Fail(400, "This test starts your program by itself. Record the program instead.");
       const t = await alone(file, id, { dir, path, signal: new AbortController().signal });

@@ -13,6 +13,7 @@
     RotateCcw,
     Trash2,
   } from "@lucide/svelte";
+  import { untrack } from "svelte";
   import type { Entry } from "../../../shared/types";
   import { langOf, langSign } from "../../../shared/syntax";
   import { api, enc } from "../core/api";
@@ -115,7 +116,7 @@
     const p = ide.active;
     if (p && ide.tab && !ide.tab.virtual) {
       ide.tree;
-      if (ide.known.has(p) && p !== at) reveal(p);
+      untrack(() => ide.known.has(p) && p !== at && reveal(p));
     }
   });
 
@@ -238,14 +239,25 @@
     const l = picked();
     const e = l.length === 1 ? l[0] : null;
     const where = e ? (e.dir ? e.path : parent(e.path)) : "";
-    const many = l.length > 1;
+    if (l.length > 1)
+      return [
+        {
+          label: `Copy ${l.length} paths`,
+          icon: ClipboardCopy,
+          run: () => void navigator.clipboard.writeText(l.map((e) => e.path).join("\n")),
+        },
+        "line",
+        {
+          label: `Delete ${l.length} items`,
+          icon: Trash2,
+          keys: "Delete",
+          danger: true,
+          run: () => void remove(l).catch(fail),
+        },
+      ];
     return [
-      ...(many
-        ? []
-        : [
-            { label: "New file", icon: FilePlus, run: () => add("file", where) },
-            { label: "New folder", icon: FolderPlus, run: () => add("folder", where) },
-          ]),
+      { label: "New file", icon: FilePlus, run: () => add("file", where) },
+      { label: "New folder", icon: FolderPlus, run: () => add("folder", where) },
       ...(e
         ? ([
             "line",
@@ -268,7 +280,7 @@
         ? ([
             "line",
             {
-              label: many ? `Delete ${l.length} items` : "Delete",
+              label: "Delete",
               icon: Trash2,
               keys: "Delete",
               danger: true,
@@ -312,6 +324,8 @@
       fail(x);
     }
   }
+  // Rows come and go while scrolling, so the list has the focus, not a row. Taking it at the press of the button would stop a drag.
+  const hold = () => list?.focus({ preventScroll: true });
   const target = (r: Row) => ("e" in r && !r.e.more ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
   let typed = "";
   let when = 0;
@@ -484,7 +498,10 @@
               style:padding-left={8 + r.depth * 14 + "px"}
               draggable="true"
               title={e.dir ? undefined : `${e.path} · ${size(e.size)}`}
-              onclick={(m) => press(m, e)}
+              onclick={(m) => {
+                hold();
+                press(m, e);
+              }}
               ondblclick={() => {
                 if (!e.dir) {
                   void ide.open(e.path);
@@ -492,11 +509,13 @@
                 }
               }}
               oncontextmenu={() => {
+                hold();
                 if (!chosen.has(e.path)) {
                   at = from = e.path;
                   chosen = new Set();
                 }
               }}
+              ondragend={hold}
               ondragstart={(d) => {
                 const l = chosen.has(e.path) ? outer(picked()).map((x) => x.path) : [e.path];
                 d.dataTransfer!.setData("ocsr/paths", JSON.stringify(l));
@@ -524,7 +543,7 @@
             </div>{/if}
         {/each}
       </div>
-    {:else}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
+    {:else if ide.ready}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
   </div>
 </div>
 <Menu bind:this={menu} {items} width={216} />
@@ -618,7 +637,8 @@
     background: var(--path-soft);
   }
   .row.dim {
-    opacity: 0.5;
+    color: var(--ink-4);
+    font-style: italic;
   }
   .more {
     color: var(--ink-4);
@@ -647,7 +667,7 @@
     letter-spacing: -0.03em;
   }
   .active .mark {
-    color: var(--path);
+    color: var(--path-strong);
   }
   .cut {
     flex: 0 1 auto;

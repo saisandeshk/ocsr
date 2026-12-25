@@ -1,0 +1,20 @@
+[
+  {"name": "A number", "stdin": "42\n", "stdout": "0 PUSH 42\n1 RET\n", "code": 0},
+  {"name": "The left operand comes first", "stdin": "8-3\n", "stdout": "0 PUSH 8\n1 PUSH 3\n2 SUB\n3 RET\n", "code": 0},
+  {"name": "Each operation comes right after its operands", "stdin": "8-3-1*2\n", "stdout": "0 PUSH 8\n1 PUSH 3\n2 SUB\n3 PUSH 1\n4 PUSH 2\n5 MUL\n6 SUB\n7 RET\n", "code": 0},
+  {"name": "All four operations", "stdin": "(1+2)*(3-4)/5\n", "stdout": "0 PUSH 1\n1 PUSH 2\n2 ADD\n3 PUSH 3\n4 PUSH 4\n5 SUB\n6 MUL\n7 PUSH 5\n8 DIV\n9 RET\n", "code": 0},
+  {"name": "The binding of the exercise", "stdin": "let x=5 in x-2\n", "stdout": "0 PUSH 5\n1 BIND\n2 GET 0\n3 PUSH 2\n4 SUB\n5 UNBIND\n6 RET\n", "code": 0},
+  {"name": "A binding that nobody uses", "stdin": "let x=5 in 7\n", "stdout": "0 PUSH 5\n1 BIND\n2 PUSH 7\n3 UNBIND\n4 RET\n", "code": 0},
+  {"name": "GET 1 is the binding before the newest", "stdin": "let x=1 in let y=2 in x+y\n", "stdout": "0 PUSH 1\n1 BIND\n2 PUSH 2\n3 BIND\n4 GET 1\n5 GET 0\n6 ADD\n7 UNBIND\n8 UNBIND\n9 RET\n", "code": 0},
+  {"name": "Values that wait do not count for the distance", "stdin": "let a=1 in let b=2 in let c=3 in 10*a+(20*b+c)\n", "stdout": "0 PUSH 1\n1 BIND\n2 PUSH 2\n3 BIND\n4 PUSH 3\n5 BIND\n6 PUSH 10\n7 GET 2\n8 MUL\n9 PUSH 20\n10 GET 1\n11 MUL\n12 GET 0\n13 ADD\n14 ADD\n15 UNBIND\n16 UNBIND\n17 UNBIND\n18 RET\n", "code": 0},
+  {"name": "The value is computed before its name is bound", "stdin": "let x=1 in let x=x+1 in x\n", "stdout": "0 PUSH 1\n1 BIND\n2 GET 0\n3 PUSH 1\n4 ADD\n5 BIND\n6 GET 0\n7 UNBIND\n8 UNBIND\n9 RET\n", "code": 0},
+  {"name": "The binding ends right after the body", "stdin": "(let x=2 in x)*3\n", "stdout": "0 PUSH 2\n1 BIND\n2 GET 0\n3 UNBIND\n4 PUSH 3\n5 MUL\n6 RET\n", "code": 0},
+  {"name": "Two bindings, one after the other", "stdin": "(let x=1 in x)-(let y=2 in y)\n", "stdout": "0 PUSH 1\n1 BIND\n2 GET 0\n3 UNBIND\n4 PUSH 2\n5 BIND\n6 GET 0\n7 UNBIND\n8 SUB\n9 RET\n", "code": 0},
+  {"name": "A binding inside a value", "stdin": "let x=(let y=2 in y*y) in x\n", "stdout": "0 PUSH 2\n1 BIND\n2 GET 0\n3 GET 0\n4 MUL\n5 UNBIND\n6 BIND\n7 GET 0\n8 UNBIND\n9 RET\n", "code": 0},
+  {"name": "Constants are not computed yet", "stdin": "2*3\n", "stdout": "0 PUSH 2\n1 PUSH 3\n2 MUL\n3 RET\n", "code": 0},
+  {"name": "Not even a division by zero", "stdin": "9/0\n", "stdout": "0 PUSH 9\n1 PUSH 0\n2 DIV\n3 RET\n", "code": 0},
+  {"name": "Two hundred parentheses leave one instruction", "stdin": "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((7))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\n", "stdout": "0 PUSH 7\n1 RET\n", "code": 0},
+  {"name": "The scanner fails", "stdin": "3+@\n", "stdout": "scan 2\n", "code": 0},
+  {"name": "The parser fails", "stdin": "(1\n", "stdout": "parse 2\n", "code": 0},
+  {"name": "The resolver fails", "stdin": "let x=1 in y\n", "stdout": "resolve 11\n", "code": 0}
+]

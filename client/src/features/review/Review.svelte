@@ -1,5 +1,6 @@
 <script lang="ts">
   // One question at a time, large and quiet. Space turns it over, 1 to 4 say how it went, and it comes back when it is about to fade.
+  import Again from "./Again.svelte";
   import "katex/dist/katex.min.css";
   import "../lesson/lesson.css";
   import { untrack } from "svelte";
@@ -11,6 +12,7 @@
   import { go, route } from "../../core/router.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { due } from "../../ui/ago";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
@@ -121,17 +123,18 @@
   {#if s.now}{const c = $derived(s.now)}
     <div class="scroll" bind:this={box}>
       <article>
-        <p class="from">
-          <span>
-            {#if placed(c)}<button onclick={lesson} {@attach tip("Open it in its lesson", "E")}>
-                {c.no ? `${c.no} ` : ""}{c.title}
-              </button>{:else}{c.title}{/if}
-          </span>{#if s.second}<em>Once more</em>{:else if c.fresh && !check}<em>New</em>{:else if c.leech}<em
-              class="leech"
+        <h1 class="sr">Review</h1>
+        <p class="eyebrow">
+          {#if placed(c)}<button class="cut" onclick={lesson} {@attach tip("Open it in its lesson", "E")}>
+              {c.no ? `${c.no} ` : ""}{c.title}
+            </button>{:else}<span class="cut">{c.title}</span>{/if}{#if s.second}<i></i><span class="said">
+              Once more
+            </span>{:else if c.fresh && !check}<i></i><span class="said">New</span>{:else if c.leech}<i></i><span
+              class="said leech"
               {@attach tip("You have missed this often. Reading its lesson again helps more than another try.")}
             >
               Keeps slipping
-            </em>{/if}
+            </span>{/if}
         </p>
         <div class="lesson q">{@html dark(c.q)}</div>
         {#if !s.open}<textarea
@@ -153,15 +156,17 @@
       </article>
     </div>
     <footer>
-      {#if s.open}<div class="grades">
+      {#if s.open}<div class="grades turn">
           {#each grades as g, i}<button class={{ usual: i === 2 }} onclick={() => s.grade((i + 1) as Grade)}>
-              <b>{g}</b><small>{check || (s.second && i) ? i + 1 : !i ? "again today" : c.next[i]}</small>
+              <b>{g}</b>{#if !check && !(s.second && i)}<small>{i ? c.next[i] : "again today"}</small>{/if}<kbd>
+                {i + 1}
+              </kbd>
             </button>{/each}
-        </div>{:else}<Button look="path" size="l" onclick={() => s.turnOver()} keys="Space">
-          Show the answer
-        </Button>{/if}
+        </div>{:else}<div class="turn">
+          <Button look="path" size="l" onclick={() => s.turnOver()}>Show the answer<kbd>Space</kbd></Button>
+        </div>{/if}
       <div class="aside">
-        <span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="said">
+        <span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="back">
             The last one is back in {s.said}
           </span>{/if}<span class="push"></span>{#if s.done.length}<Button
             look="quiet"
@@ -187,10 +192,9 @@
           />{/if}
       </div>
     </footer>
-  {:else if s.failed}<div class="say">
-      <h1>{s.failed}</h1>
-      <Button onclick={() => s.begin()}>Try again</Button>
-    </div>
+  {:else if s.failed}<Blank page alert title="The questions did not load">
+      {s.failed}{#snippet action()}<Button onclick={() => s.begin()}>Try again</Button>{/snippet}
+    </Blank>
   {:else if over}<div class="say" bind:this={end}>
       {#if check}<h1>{right} of {total} known</h1>
         <p>
@@ -240,6 +244,7 @@
               <span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} />
             </button>{/each}
         </div>{/if}
+      {#if !check}<Again large />{/if}
     </div>{/if}
 </div>
 
@@ -252,10 +257,13 @@
     background: var(--surface);
     container-type: inline-size;
   }
+  /* It grows along the line under the bar. */
   .line {
-    flex: none;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
     height: 2px;
-    background: var(--line);
   }
   .line i {
     display: block;
@@ -263,37 +271,29 @@
     background: var(--path);
     transition: width var(--move) var(--ease);
   }
+  /* The buttons stay in one place from question to question, near what they are about however tall the window is.
+     Only an answer longer than that room moves them. */
   .scroll {
-    flex: 1;
-    min-height: 0;
+    flex: 0 1 auto;
+    min-height: min(100% - 130px, 62vh);
     overflow: auto;
   }
   article {
     width: min(680px, 100% - 48px);
     margin: 0 auto;
-    padding: max(40px, 17vh) 0 40px;
+    padding: max(32px, 16vh) 0 36px;
   }
-  .from {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 18px;
-    color: var(--ink-4);
-    font: 450 13px/1.4 var(--sans);
+  .eyebrow {
+    margin-bottom: 14px;
   }
-  .from button {
-    color: inherit;
-    text-align: left;
-  }
-  .from button:hover {
-    color: var(--ink-2);
+  .eyebrow button:hover {
+    color: var(--ink);
     text-decoration: underline;
     text-decoration-color: var(--path);
     text-underline-offset: 4px;
   }
-  em {
-    color: var(--path);
-    font: var(--t-label);
+  .said {
+    flex: none;
   }
   .leech {
     color: var(--warn);
@@ -327,10 +327,7 @@
     font: 400 16px/1.6 var(--sans);
   }
   textarea:focus {
-    border-color: var(--path-mid);
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
+    border-color: var(--path-line);
   }
   .answer {
     margin-top: 26px;
@@ -363,19 +360,26 @@
     margin: 0 auto;
     padding: 14px 0 16px;
   }
-  .grades {
+  .turn {
     display: grid;
+    place-items: center;
+    width: 100%;
+    height: 58px;
+  }
+  .grades {
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
-    width: 100%;
   }
   .grades button {
+    position: relative;
     display: grid;
+    align-content: center;
     justify-items: center;
     gap: 3px;
-    padding: 11px 0 10px;
+    width: 100%;
+    height: 100%;
     border: 1px solid var(--line-2);
-    border-radius: 10px;
+    border-radius: var(--r-3);
     transition:
       background var(--fast),
       border-color var(--fast);
@@ -384,9 +388,20 @@
     background: var(--hover);
     border-color: var(--line-3);
   }
+  .grades kbd {
+    position: absolute;
+    top: 7px;
+    right: 9px;
+    color: var(--ink-4);
+    font: 450 11px/1 var(--mono);
+  }
   .grades .usual {
     border-color: var(--path-mid);
     background: var(--path-soft);
+    --ink-4: var(--ink-3);
+  }
+  .grades .usual:hover {
+    border-color: var(--path-line);
   }
   .grades b {
     color: var(--ink);
@@ -403,7 +418,7 @@
     width: 100%;
     min-height: 26px;
   }
-  .said {
+  .back {
     margin-left: 12px;
     color: var(--ink-4);
     font-size: 12.5px;
@@ -421,8 +436,8 @@
     text-align: center;
   }
   .say h1 {
-    font: 650 28px/1.2 var(--sans);
-    letter-spacing: -0.024em;
+    font: var(--t-title);
+    letter-spacing: -0.026em;
   }
   .say > p {
     max-width: 46ch;
@@ -467,7 +482,7 @@
       width: calc(100% - 36px);
       padding-top: 28px;
     }
-    .said {
+    .back {
       display: none;
     }
   }

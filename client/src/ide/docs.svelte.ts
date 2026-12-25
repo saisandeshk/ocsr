@@ -41,6 +41,8 @@ export class Doc {
   // Texts sent without an answer. If one of them turns up on disk, it was ours.
   tried: string[] = [];
   busy: Promise<void> | null = null;
+  /** Its file is getting another name: nothing is sent to the old one. */
+  moving = false;
   timer = 0;
   since = 0;
   keep = 0;
@@ -57,7 +59,7 @@ export class Doc {
 
 export class Docs {
   ws = "";
-  monaco: typeof M | null = null;
+  monaco = $state.raw<typeof M | null>(null);
   ensure: (lang: string) => Promise<void> = async () => {};
   all = new Map<string, Doc>();
   private changed = new Set<(path: string) => void>();
@@ -106,7 +108,7 @@ export class Docs {
       this.monaco!.editor.setModelLanguage(d.model, lang);
   }
   // Saved 0.7s after the last key, and every 3s of typing without a pause. Very long texts wait longer.
-  private soon(d: Doc) {
+  soon(d: Doc) {
     if (d.virtual && !d.write) return;
     const heavy = d.model.getValueLength() > 1e6;
     const now = Date.now();
@@ -126,8 +128,33 @@ export class Docs {
         heavy ? 4000 : 350,
       );
   }
+  /** Keeps a text in this browser now. */
+  hold(d: Doc) {
+    return drafts.put(this.draft(d));
+  }
   private draft(d: Doc) {
-    return { ws: this.ws, path: d.path, text: d.text(), base: d.base, at: d.at };
+    const text = d.text();
+    // What was sent without an answer may be on the disk. It is worth its room, but not that of a huge file.
+    const tried = text.length < 100_000 ? d.tried : d.tried.slice(-1);
+    return { ws: this.ws, path: d.path, text, base: d.base, tried, at: d.at };
+  }
+  /** What our text and the one on the disk both come from: the last of ours that arrived there, even when the answer to its save
+   *  was lost and somebody has changed the file since. */
+  private common(d: Doc, theirs: string) {
+    return d.tried.toReversed().find((t) => t === theirs || merge(d.base, t, theirs) === theirs) ?? d.base;
+  }
+  /** The file has another name now. Its text goes with it, saved or not. */
+  rename(d: Doc, path: string, lang?: string) {
+    const n = this.make(path, d.eol === "CRLF" ? d.text().replaceAll("\n", "\r\n") : d.text(), { lang });
+    const { base, at, encoding, clash, tried, changed } = d;
+    Object.assign(n, { base, at, encoding, clash, tried, changed });
+    if (d.dirty) {
+      n.saved = -1;
+      n.dirty = true;
+      this.soon(n);
+      void drafts.drop(this.ws, d.path);
+    }
+    return n;
   }
   drop(d: Doc) {
     clearTimeout(d.timer);
@@ -139,7 +166,7 @@ export class Docs {
   /** Sends what changed. One request at a time per file; what was typed meanwhile goes in the next. */
   async push(d: Doc, force = false): Promise<void> {
     while (d.busy) await d.busy;
-    if (d.model.isDisposed() || (!d.dirty && !force)) return;
+    if (d.model.isDisposed() || d.moving || (!d.dirty && !force)) return;
     const job = this.send(d, force);
     d.busy = job
       .catch(() => {})
@@ -228,7 +255,7 @@ export class Docs {
     if (d.model.isDisposed()) return;
     const theirs = plain(disk.text);
     const mine = d.text();
-    const base = d.tried.includes(theirs) ? theirs : d.base;
+    const base = this.common(d, theirs);
     const whole = d.dirty ? merge(base, mine, theirs) : theirs;
     d.gone = false;
     if (whole === null) {

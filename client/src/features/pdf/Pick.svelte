@@ -1,16 +1,18 @@
 <script lang="ts">
   // What you can do with the text you selected, or with a mark you clicked. It floats beside the text and scrolls with it.
+  import { can } from "../../core/commands.svelte";
   import {
     Check,
     CodeXml,
     Copy,
+    Hand,
     Highlighter,
-    MessageSquareText,
     MessageCircleQuestionMark,
+    MessageSquareText,
     NotebookPen,
     Trash2,
   } from "@lucide/svelte";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import Button from "../../ui/Button.svelte";
   import type { Reading } from "./reading.svelte";
   let {
@@ -18,12 +20,14 @@
     code,
     oncopy,
     onnotes,
+    onask,
     oncode,
   }: {
     r: Reading;
     /** The selection looks like code. */ code: boolean;
     oncopy: () => Promise<void>;
     onnotes: () => void;
+    onask: () => void;
     oncode: () => void;
   } = $props();
   const m = $derived(r.marks.find((x) => x.id === r.picked));
@@ -32,7 +36,7 @@
   let copied = $state(false);
   let spot = $state({ x: 0, y: 0 });
   let note = $state("");
-  // Above the first line; under the last when there is no room; in sight in any case.
+  // Above the first line; under the last when there is no room; in sight in any case, by the end that was dragged.
   $effect(() => {
     if (!at || !el) return;
     void r.layout;
@@ -49,10 +53,13 @@
       const low = last ? q.y + (last.y + last.h) * q.h + 8 : -1;
       const top = r.top + 6;
       const end = r.top + r.h - h - 6;
-      const x = first ? p.x + (first.x + first.w / 2) * p.w - w / 2 : r.left + r.w / 2 - w / 2;
+      const near = q.y + (last?.y ?? 1) * q.h < r.top + r.h || r.sel?.b === b; // the last line is in sight, or the hand is at it
+      const under = !(up >= top && up <= end) && low >= top && near;
+      const [line, page] = under ? [last, q] : [first, p];
+      const x = line ? page.x + (line.x + line.w / 2) * page.w - w / 2 : r.left + r.w / 2 - w / 2;
       spot = {
         x: Math.max(r.left + 6, Math.min(r.left + r.w - w - 6, x)),
-        y: up >= top && up <= end ? up : low >= top && low <= end ? low : Math.max(top, Math.min(end, up)),
+        y: Math.max(top, Math.min(end, under ? low : up)),
       };
     });
   });
@@ -69,11 +76,9 @@
     if (x && x.note !== text) r.save({ ...x, note: text });
   };
   export async function write() {
-    const made = await r.mark("mark");
-    if (made) {
-      r.picked = made.id;
-      requestAnimationFrame(() => el?.querySelector("textarea")?.focus());
-    }
+    await r.mark("mark", true);
+    await tick();
+    el?.querySelector("textarea")?.focus();
   }
   const grow = (t: HTMLTextAreaElement) => {
     t.style.height = "0";
@@ -139,7 +144,14 @@
           copied = true;
           setTimeout(() => (copied = false), 1200);
         }}
-      /><Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={onnotes} />
+      />{#if can("ask.open")}<Button
+          look="quiet"
+          size="s"
+          icon={Hand}
+          label="Ask about it"
+          keys="Alt+Q"
+          onclick={onask}
+        />{/if}<Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={onnotes} />
       {#if code}<span class="line"></span><Button look="quiet" size="s" icon={CodeXml} onclick={oncode}>
           Open in the editor
         </Button>{/if}
@@ -211,8 +223,5 @@
     resize: none;
     outline: none;
     scrollbar-width: none;
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
   }
 </style>

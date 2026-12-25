@@ -166,125 +166,144 @@
     ].filter((s) => s.list.length),
   );
   let wordy = $state<Record<string, boolean>>({});
+  // With room for two columns, where it sits stands beside what it is, and the lessons begin higher up.
+  let w = $state(0);
+  const two = $derived(sections.length > 0 && w >= 1080);
+  // When the two are nearly of a height, what follows them begins on the same line.
+  let left = $state(0);
+  let right = $state(0);
+  const level = $derived(two && Math.abs(left - right) < 72 ? right - left : 0);
 </script>
 
-<div bind:this={page} class="page" data-path={home} tabindex="-1">
-  <article class={{ two: sections.length > 0 }}>
-    <header>
-      <div class="where">
-        <button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}>
-          <span class="sign small">{path?.code}</span>{path?.name}
-        </button>{#if stage}<span class="num">Stage {stage}</span>{/if}
-      </div>
-      <h1>{topic.title}</h1>
-      <p class="scope">{topic.scope}</p>
-      <div class="do">
-        {#if next && !known}<Button look="path" size="l" class="next" onclick={start}>
-            <span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} />
-          </Button>{:else if at.state === "fading"}<Button
-            look="path"
-            size="l"
-            onclick={() => go("/review?topic=" + topic.id)}
-          >
-            Review it
-          </Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>
-            Open
-          </Button>{:else if onto}<Button
-            look="path"
-            size="l"
-            class="next"
-            onclick={() => openTopic(onto, { path: home })}
-          >
-            <span>Next</span><small class="cut">{onto.title}</small><ArrowRight size={16} strokeWidth={2} />
-          </Button>{/if}
-        <button class="state" aria-pressed={known} onclick={know}>
-          <Station state={at.state} size={16} ground="var(--surface)" /><span class="cut">{at.why}</span><em>
-            {#if known}<Undo2 size={13} />Not yet{:else}<Check size={13} />I know this{/if}
-          </em>
-        </button>
-        {#if askable}<button
-            class="check"
-            onclick={() => go(`/review?check=${topic.id}${desk.ws ? `&in=${desk.ws.id}` : ""}`)}
-            {@attach tip("A few questions from all over it. Nothing is counted.")}
-          >
-            {#if recall?.asked}<span class="num">{recall.remembered} of {recall.asked}</span> answers remembered<i>
-                ·
-              </i>{/if}<em>Check what I know</em>
-          </button>{/if}
-      </div>
-    </header>
-    {#if topic.needs.length || topic.helps.length || topic.opens.length}<div class="sits">
-        <Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} />
-      </div>{/if}
-    {#if sections.length}<div class="main">
-        {#each sections as s (s.id)}<section aria-label={s.title}>
-            <h2>{s.title}</h2>
-            {#each s.groups as g (g.id)}{const open = $derived(isOpen(g.id)),
-                n = $derived(tally(s.id, g))}
-              <div class={["group", { open }]}>
-                <button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
-                  <span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">
-                    {g.title}
-                  </span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">
-                      {g.note}
-                    </small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span>
-                </button>
-                {#if open}<ol>
-                    {#each g.rows as r (r.ref)}{const done = $derived(ends(s.id, r.ref))}
-                      <li class={{ done }}>
-                        <button
-                          class="row"
-                          onclick={(e) => act(r.thing(), e)}
-                          onauxclick={(e) => e.button === 1 && act(r.thing(), e)}
-                        >
-                          {#if r.no}<span class="num" style:min-width="{digits(g.rows)}ch">{r.no}</span>{/if}<span
-                            class="cut"
-                            {@attach tip(r.title.length > 60 ? r.title : "")}
+{#snippet sits()}{#if topic.needs.length || topic.helps.length || topic.opens.length}<div
+      class="sits"
+      bind:clientHeight={right}
+      style:margin-bottom="{Math.max(0, -level)}px"
+    >
+      <Junction {topic} onpick={see} onmore={() => go(`/map/${home}/${topic.id}`)} />
+    </div>{/if}{/snippet}
+<div bind:this={page} bind:clientWidth={w} class="page" data-path={home} tabindex="-1">
+  <article class={{ two }}>
+    <div class="side">
+      <header bind:clientHeight={left} style:margin-bottom="{Math.max(0, level)}px">
+        <div class="eyebrow">
+          <button onclick={() => go(`/map/${home}/${topic.id}`)} {@attach tip("Show it on the map")}>
+            <span class="sign small">{path?.code}</span>{path?.name}
+          </button>{#if stage}<i></i><span>Stage {stage}</span>{/if}
+        </div>
+        <h1>{topic.title}</h1>
+        <p class="scope">{topic.scope}</p>
+        <div class="do">
+          {#if next && !known}<Button look="path" size="l" class="next" onclick={start}>
+              <span>{next.verb}</span><small class="cut">{next.title}</small><ArrowRight size={16} strokeWidth={2} />
+            </Button>{:else if at.state === "fading"}<Button
+              look="path"
+              size="l"
+              onclick={() => go("/review?topic=" + topic.id)}
+            >
+              Review it
+            </Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>
+              Open
+            </Button>{:else if onto}<Button
+              look="path"
+              size="l"
+              class="next"
+              onclick={() => openTopic(onto, { path: home })}
+            >
+              <span>Next</span><small class="cut">{onto.title}</small><ArrowRight size={16} strokeWidth={2} />
+            </Button>{/if}
+        </div>
+        <div class="stand">
+          <p class="eyebrow">
+            <Station state={at.state} size={16} ground="var(--surface)" />{at.why}{#if recall?.asked}<i
+              ></i>{recall.remembered}
+              of {recall.asked} answers remembered{/if}
+          </p>
+          <Button size="s" class="state" icon={known ? Undo2 : Check} onclick={know}>
+            {known ? "Not known yet" : "I know this"}
+          </Button>{#if askable}<Button
+              size="s"
+              about="A few questions from all over it. Nothing is counted."
+              onclick={() => go(`/review?check=${topic.id}${desk.ws ? `&in=${desk.ws.id}` : ""}`)}
+            >
+              Check what I know
+            </Button>{/if}
+        </div>
+      </header>
+      {#if !two}{@render sits()}{/if}
+      {#if sections.length}<div class="main">
+          {#each sections as s (s.id)}<section aria-label={s.title}>
+              <h2>{s.title}</h2>
+              {#each s.groups as g (g.id)}{const open = $derived(isOpen(g.id)),
+                  n = $derived(tally(s.id, g))}
+                <div class={["group", { open }]}>
+                  <button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
+                    <span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">
+                      {g.title}
+                    </span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">
+                        {g.note}
+                      </small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span>
+                  </button>
+                  {#if open}<ol>
+                      {#each g.rows as r (r.ref)}{const done = $derived(ends(s.id, r.ref))}
+                        <li class={{ done }}>
+                          <button
+                            class="row"
+                            onclick={(e) => act(r.thing(), e)}
+                            onauxclick={(e) => e.button === 1 && act(r.thing(), e)}
                           >
-                            {r.title}
-                          </span>{#if r.note}<small>{r.note}</small>{/if}
-                        </button><button
-                          class="tick"
-                          aria-pressed={done}
-                          aria-label={done ? `Not done: ${r.title}` : `Done: ${r.title}`}
-                          onclick={() => tick(s.id, r)}
-                        >
-                          {#if done}<Check size={14} strokeWidth={2.25} />{:else}<Circle
-                              size={13}
-                              strokeWidth={1.75}
-                            />{/if}
+                            {#if r.no}<span class="num" style:min-width="{digits(g.rows)}ch">{r.no}</span>{/if}<span
+                              class="cut"
+                              {@attach tip(r.title.length > 60 ? r.title : "")}
+                            >
+                              {r.title}
+                            </span>{#if r.note}<small>{r.note}</small>{/if}
+                          </button><button
+                            class="tick"
+                            aria-pressed={done}
+                            aria-label={done ? `Not done: ${r.title}` : `Done: ${r.title}`}
+                            onclick={() => tick(s.id, r)}
+                          >
+                            {#if done}<Check size={14} strokeWidth={2.25} />{:else}<Circle
+                                size={13}
+                                strokeWidth={1.75}
+                              />{/if}
+                          </button>
+                        </li>{/each}
+                      <li class="all">
+                        <button onclick={() => whole(s.id, g)}>
+                          {n === g.rows.length ? "Mark none of these as done" : "Mark all as done"}
                         </button>
-                      </li>{/each}
-                    <li class="all">
-                      <button onclick={() => whole(s.id, g)}>
-                        {n === g.rows.length ? "Mark none of these as done" : "Mark all as done"}
-                      </button>
-                    </li>
-                  </ol>{/if}
-              </div>{/each}
+                      </li>
+                    </ol>{/if}
+                </div>{/each}
+            </section>{/each}
+        </div>{/if}
+    </div>
+    <div class="side">
+      {#if two}{@render sits()}{/if}
+      <div class="shelf">
+        {#each shelves as s (s.title)}<section aria-label={s.title}>
+            <h2>{s.title}</h2>
+            <ul>
+              {#each s.list as r (r.url + r.title)}{const Icon = $derived(icon(r)),
+                  key = $derived(r.url + r.title)}
+                <li>
+                  <a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(r, e)}>
+                    <Icon size={15} strokeWidth={1.75} /><b>{r.title}</b>
+                  </a>
+                  <p class="by">{[r.by, kinds[r.type] ?? "", r.free ? "" : "Paid"].filter(Boolean).join(" · ")}</p>
+                  {#if r.use}<button
+                      class={["use", { full: wordy[key] }]}
+                      aria-expanded={!!wordy[key]}
+                      onclick={() => (wordy[key] = !wordy[key])}
+                    >
+                      {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}.</em>{" "}{/if}{r.use}
+                    </button>{/if}
+                </li>{/each}
+            </ul>
           </section>{/each}
-      </div>{/if}
-    <div class="shelf">
-      {#each shelves as s (s.title)}<section aria-label={s.title}>
-          <h2>{s.title}</h2>
-          <ul>
-            {#each s.list as r (r.url + r.title)}{const Icon = $derived(icon(r)),
-                key = $derived(r.url + r.title)}
-              <li>
-                <a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(r, e)}>
-                  <Icon size={15} strokeWidth={1.75} /><b>{r.title}</b>
-                </a>
-                <p class="by">{[r.by, kinds[r.type] ?? "", r.free ? "" : "Paid"].filter(Boolean).join(" · ")}</p>
-                {#if r.use}<button
-                    class={["use", { full: wordy[key] }]}
-                    aria-expanded={!!wordy[key]}
-                    onclick={() => (wordy[key] = !wordy[key])}
-                  >
-                    {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}.</em>{" "}{/if}{r.use}
-                  </button>{/if}
-              </li>{/each}
-          </ul>
-        </section>{/each}
+      </div>
     </div>
   </article>
 </div>
@@ -297,37 +316,44 @@
     background: var(--surface);
     container-type: inline-size;
   }
-  article {
+  article,
+  .side {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 34px;
+    align-content: start;
+    gap: 36px;
+  }
+  article {
     max-width: 760px;
     margin: 0 auto;
     padding: 34px 36px 80px;
   }
-  .where {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-left: -5px;
+  .two {
+    grid-template-columns: minmax(0, 1fr) 384px;
+    column-gap: 72px;
+    max-width: 1200px;
+    padding-top: 48px;
   }
-  .where button {
+  .two .sits {
+    padding-top: 5px;
+  }
+  .eyebrow button {
     display: flex;
     align-items: center;
     gap: 8px;
     height: 26px;
+    margin-left: -5px;
     padding: 0 8px 0 5px;
+    margin-right: -8px;
     border-radius: var(--r-2);
-    color: var(--ink-3);
-    font: var(--t-control);
   }
-  .where button:hover {
+  .eyebrow button:hover {
     background: var(--hover);
     color: var(--ink);
   }
   h1 {
     margin-top: 10px;
-    font: 650 30px/1.16 var(--sans);
+    font: var(--t-title);
     letter-spacing: -0.026em;
   }
   .scope {
@@ -339,10 +365,7 @@
   }
   .do {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 22px;
-    margin-top: 20px;
+    margin-top: 22px;
   }
   .do :global(.next) {
     max-width: 100%;
@@ -354,58 +377,21 @@
   small {
     font: 450 12.5px/1.3 var(--sans);
     letter-spacing: 0;
-    opacity: 0.78;
   }
   .do :global(.next small) {
     min-width: 0;
   }
-  .state {
+  .stand {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 9px;
-    min-width: 0;
-    height: 38px;
-    margin-left: -10px;
-    padding: 0 10px;
-    border-radius: var(--r-3);
-    color: var(--ink-3);
+    gap: 8px;
+    margin-top: 16px;
   }
-  .state em {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    margin-left: 4px;
-    font: var(--t-control);
-    color: var(--ink-2);
-    white-space: nowrap;
+  .stand p {
+    margin-right: 10px;
   }
-  .state:hover {
-    background: var(--hover);
-  }
-  .state:hover em {
-    color: var(--ink);
-  }
-  .check {
-    height: 38px;
-    padding: 0 2px;
-    color: var(--ink-3);
-  }
-  .check em {
-    font: var(--t-control);
-    color: var(--ink-2);
-  }
-  .check i {
-    margin: 0 8px;
-    font-style: normal;
-    color: var(--ink-4);
-  }
-  .check:hover em {
-    color: var(--ink);
-    text-decoration: underline;
-    text-decoration-color: var(--path);
-    text-underline-offset: 4px;
-  }
-  .sits {
+  article:not(.two) .sits {
     padding: 22px 0;
     border: solid var(--line);
     border-width: 1px 0;
@@ -436,7 +422,6 @@
   .head small {
     flex: 0 1 auto;
     color: var(--ink-4);
-    opacity: 1;
   }
   .head .num {
     margin-left: auto;
@@ -490,7 +475,6 @@
     margin-left: auto;
     color: var(--ink-4);
     white-space: nowrap;
-    opacity: 1;
   }
   li:hover .row {
     color: var(--ink);
@@ -618,18 +602,6 @@
     }
     .do :global(.next > svg) {
       margin-left: auto;
-    }
-  }
-  @container (width >= 1120px) {
-    .two {
-      grid-template-columns: minmax(0, 1fr) 400px;
-      column-gap: 64px;
-      max-width: 1180px;
-      padding-top: 44px;
-    }
-    .two > header,
-    .two > .sits {
-      grid-column: 1 / -1;
     }
   }
 </style>

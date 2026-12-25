@@ -73,7 +73,8 @@ map("gd", "ocsr:definition", editor("editor.action.revealDefinition"));
 map("gD", "ocsr:declaration", editor("editor.action.revealDeclaration"));
 map("gy", "ocsr:type", editor("editor.action.goToTypeDefinition"));
 map("gr", "ocsr:uses", editor("editor.action.goToReferences"));
-map("K", "ocsr:hover", editor("editor.action.showHover"));
+// A moment later: the editor takes a hover away on any key, this one included.
+map("K", "ocsr:hover", () => void setTimeout(editor("editor.action.showHover")));
 map("gt", "ocsr:next", act("ide.next"));
 map("gT", "ocsr:prev", act("ide.prev"));
 map("]d", "ocsr:problem", editor("editor.action.marker.next"));
@@ -85,6 +86,7 @@ map("zc", "ocsr:shut", editor("editor.fold"));
 map("zo", "ocsr:unfold", editor("editor.unfold"));
 map("zM", "ocsr:shut-all", editor("editor.foldAll"));
 map("zR", "ocsr:unfold-all", editor("editor.unfoldAll"));
+Vim.unmap("<C-w>", "normal");
 for (const [k, f] of [
   ["w", other],
   ["h", other],
@@ -199,6 +201,11 @@ class Line extends (StatusBar as any) {
             : "VISUAL"
         : m.mode.toUpperCase(),
     );
+  }
+  // Without the note behind the search prompt about which regular expressions it takes.
+  setSec(what: unknown, ...rest: unknown[]) {
+    if (what instanceof DocumentFragment) while (what.childNodes.length > 1) what.lastChild!.remove();
+    return super.setSec(what, ...rest);
   }
 }
 /** Turns Vim on in an editor. Returns how to turn it off. */

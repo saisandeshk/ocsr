@@ -1,0 +1,362 @@
+# Runs inside gdb, started by against-gdb.ts. Stops where the recorder stops and writes down what gdb knows there:
+#
+#   ["t", type, leaves]              how a type falls apart: [path, bytes from the start, size, first bit, bits, kind, names of an enum]
+#   ["v", number, type, values]      a content; each value is one letter and text: i integer, f float, L long float, c complex,
+#                                    x bytes, ~ nobody has written this, ~hex only some of its bytes were written, o optimised away, ! gdb cannot say
+#   ["s", address, frames, globals]  a stop. A frame is [function, line, inlined, variables]; a variable is
+#                                    [name, address or null, content, line, parameter, hidden by an inner one]
+#   ["m", [content of memory]]       what the recorder shows of the heap at this stop: the bytes at the places asked for
+#   ["i", process]                   the program
+#   ["e", why]                       the end
+import json
+import os
+import re
+import struct
+import traceback
+
+import gdb
+
+job = json.load(open(os.environ["OCSR_JOB"]))
+out = open(job["out"], "w", buffering=1 << 20)
+POISON, MOST, DEEPEST = 0xA5, 200, 12
+points, after, functions, ask = set(job["points"]), set(job["after"]), sorted(job["functions"]), job["ask"]
+own_files = set(job["files"])
+
+
+def put(x):
+    out.write(json.dumps(x, separators=(",", ":")) + "\n")
+
+
+def function_at(pc):
+    lo, hi = 0, len(functions)
+    while lo < hi:
+        m = (lo + hi) // 2
+        if functions[m][0] <= pc:
+            lo = m + 1
+        else:
+            hi = m
+    return functions[lo - 1] if lo and pc < functions[lo - 1][1] else None
+
+
+# ── Types ───────────────────────────────────────────────────────────────────
+
+FLOATS = {2: "e", 4: "f", 8: "d"}
+
+
+def scalar(t):
+    c = t.code
+    if c == gdb.TYPE_CODE_FLT:
+        return "f" if t.sizeof in FLOATS and "bf" not in t.name and "bfloat" not in t.name else "L"
+    if c == gdb.TYPE_CODE_COMPLEX:
+        return "c"
+    if c in (gdb.TYPE_CODE_INT, gdb.TYPE_CODE_CHAR):
+        return "i" if t.is_signed else "u"
+    if c in (gdb.TYPE_CODE_BOOL, gdb.TYPE_CODE_PTR, gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF):
+        return "u"
+    if c == gdb.TYPE_CODE_ENUM:
+        return "E" if t.is_signed else "e"
+    return "D" if c == gdb.TYPE_CODE_DECFLOAT else "x"
+
+
+def leaves(t, value, path="", at=0, depth=0, bit=0, bits=0, to=None):
+    """Everything of simple type inside a type. `value` is there for the parts whose place only the object knows."""
+    to = [] if to is None else to
+    t = t.strip_typedefs()
+    if len(to) > 4000 or depth > 12:
+        return to
+    if t.code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+        for f in t.fields():
+            if not hasattr(f, "bitpos") and not f.is_base_class or f.type is None or f.name and f.name.startswith("_vptr"):
+                continue
+            where, name = getattr(f, "bitpos", None), "" if f.is_base_class else f.name or ""
+            if f.is_base_class and (where is None or t.dynamic or virtual(t)):
+                try:
+                    where = (int(value[f].address) - int(value.address)) * 8
+                except (gdb.error, TypeError):
+                    continue
+            inner = f.type.strip_typedefs()
+            sub = None
+            if virtual(inner):
+                try:
+                    sub = value[f]
+                except gdb.error:
+                    continue
+            leaves(inner, sub, path + "." + name if name else path, at + where // 8, depth + 1, where % 8, f.bitsize, to)
+        return to
+    if t.code == gdb.TYPE_CODE_ARRAY or getattr(gdb, "TYPE_CODE_VECTOR", -1) == t.code:
+        try:
+            lo, hi = t.range()
+        except (gdb.error, RuntimeError):
+            return to
+        of = t.target()
+        for i in range(max(0, min(hi - lo + 1, MOST))):
+            leaves(of, None, f"{path}[{i}]", at + i * of.sizeof, depth + 1, 0, 0, to)
+        return to
+    if t.sizeof:
+        names = {str(f.enumval): f.name for f in t.fields()} if t.code == gdb.TYPE_CODE_ENUM else None
+        to.append([path, at, t.sizeof, bit, bits, scalar(t), names, t])
+    return to
+
+
+virtuals = {}
+
+
+def virtual(t):
+    """Whether a class has a virtual base, so that its parts lie where the object says."""
+    if t.code != gdb.TYPE_CODE_STRUCT:
+        return False
+    key = t.name or str(t)
+    if key not in virtuals:
+        virtuals[key] = False
+        virtuals[key] = any(f.is_base_class and not hasattr(f, "bitpos") or f.type is not None and f.is_base_class and virtual(f.type.strip_typedefs()) for f in t.fields()) or "virtual " in str(t).split("\n")[0]
+    return virtuals[key]
+
+
+def say(leaf, raw):
+    """One leaf in words, from the bytes of the whole."""
+    _, at, size, bit, bits, kind, _, t = leaf
+    if bits:
+        size = (bit + bits + 7) // 8
+    b = raw[at : at + size]
+    if len(b) < size:
+        return "!"
+    if bits:
+        n = int.from_bytes(b, "little") >> bit & (1 << bits) - 1
+        if n == int.from_bytes(bytes([POISON]) * size, "little") >> bit & (1 << bits) - 1 and b.count(POISON) == size:
+            return "~"
+        return f"i{n - (1 << bits) if kind in 'iE' and n >> bits - 1 else n}"
+    if kind == "L" and t.sizeof == 16 and "128" not in t.name:
+        b = b[:10]
+    if b.count(POISON) == len(b):
+        return "~"
+    if POISON in b and kind != "x" and b.count(POISON) > 1:
+        return "~" + b.hex()
+    if kind in "iE":
+        return f"i{int.from_bytes(b, 'little', signed=True)}"
+    if kind in "ue":
+        return f"i{int.from_bytes(b, 'little')}"
+    if kind == "f":
+        return "f" + repr(struct.unpack("<" + FLOATS[size], b)[0])
+    if kind in "LDc":
+        return ("c" if kind == "c" else "L") + gdb.Value(raw[at : at + size], t).format_string()
+    return "x" + b.hex()
+
+
+layouts, contents = {}, {}  # type → its number and leaves;  type, bytes → the content's number
+
+
+def layout(t, value):
+    changing = t.dynamic or virtual(t)
+    key = None if changing else (str(t), t.sizeof, t.name)
+    if key is None or key not in layouts:
+        all_ = leaves(t, value)
+        text = json.dumps([x[:7] for x in all_])
+        if text not in layouts:
+            layouts[text] = (len(layouts), all_)
+            put(["t", layouts[text][0], [x[:7] for x in all_]])
+        if key is None:
+            return layouts[text]
+        layouts[key] = layouts[text]
+    return layouts[key]
+
+
+inferior = gdb.selected_inferior()
+
+
+def read(at, n):
+    if not n:
+        return b""
+    try:
+        return bytes(inferior.read_memory(at, n))
+    except gdb.MemoryError:
+        return None
+
+
+def content(value):
+    """The address of a value and the number of what it holds now."""
+    t = value.type.strip_typedefs()
+    try:
+        value.fetch_lazy()
+        gone = value.is_optimized_out
+    except gdb.error as e:
+        return None, plain("o" if "optimized" in str(e) else "!")
+    if gone:
+        return None, plain("o")
+    try:
+        at = None if value.address is None else int(value.address)
+    except gdb.error:
+        at = None
+    if t.code in (gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF):
+        at = None  # what gdb calls its address is that of the thing it names
+    if t.sizeof > 1 << 20:
+        return at, plain("!")
+    kind, all_ = layout(t, value)
+    try:
+        raw = read(at, t.sizeof) if at is not None else bytes(value.bytes)
+    except (gdb.error, AttributeError):
+        # Some of its parts are known and others are not.
+        return at, plain("!")
+    if raw is None:
+        return at, plain("!")
+    key = (kind, raw)
+    if key not in contents:
+        contents[key] = len(contents)
+        put(["v", contents[key], kind, [say(x, raw) for x in all_]])
+    return at, contents[key]
+
+
+def plain(word):
+    if word not in contents:
+        contents[word] = len(contents)
+        put(["v", contents[word], -1, [word]])
+    return contents[word]
+
+
+# ── Stops ───────────────────────────────────────────────────────────────────
+
+HIDDEN = re.compile(r"__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)|.*\\.")
+symbols = {}
+
+
+def variables_of(frame):
+    try:
+        b = frame.block()
+    except RuntimeError:
+        return []
+    key = (b.start, b.end, str(b.function))
+    if key not in symbols:
+        found, seen = [], set()
+        while b is not None and not b.is_static and not b.is_global:
+            mine = []
+            for s in b:
+                if (s.is_variable or s.is_argument) and not HIDDEN.match(s.name):
+                    mine.append((s, s.name in seen))
+            seen |= {s.name for s, _ in mine}
+            found += mine
+            if b.function is not None:
+                break
+            b = b.superblock
+        symbols[key] = found
+    out = []
+    for s, hidden in symbols[key]:
+        try:
+            at, held = content(s.value(frame) if s.needs_frame else s.value())
+        except gdb.error:
+            at, held = None, plain("!")
+        out.append([s.name, at, held, s.line, int(s.is_argument), int(hidden)])
+    return out
+
+
+units, known_globals = set(), []
+
+
+def globals_of(frame):
+    symtab = frame.find_sal().symtab
+    if symtab is not None and symtab.objfile is not None and symtab.filename not in units and symtab.fullname() in own_files:
+        units.add(symtab.filename)
+        for b in (symtab.global_block(), symtab.static_block()):
+            for s in b:
+                if s.is_variable and s.addr_class in (gdb.SYMBOL_LOC_STATIC, gdb.SYMBOL_LOC_COMPUTED) and not s.name.startswith(("__", "_ZG")) and s.symtab.fullname() in own_files:
+                    known_globals.append(s)
+    out = []
+    for s in known_globals:
+        try:
+            out.append([s.name, *content(s.value())])
+        except gdb.error:
+            pass
+    return out
+
+
+def look():
+    frames, f, top = [], gdb.newest_frame(), None
+    while f is not None and len(frames) < DEEPEST:
+        own = function_at(f.pc() - (f.level() > 0))
+        if own:
+            frames.append([own[0], f.find_sal().line, int(f.type() == gdb.INLINE_FRAME), variables_of(f)])
+        try:
+            f = f.older()
+        except gdb.error:
+            break
+    return frames
+
+
+callers = {}
+
+
+def calls(f):
+    if f[0] not in callers:
+        code = inferior.architecture().disassemble(f[0], f[1] - 1)
+        callers[f[0]] = any(x["asm"].startswith(("call", "bnd call")) for x in code)
+    return callers[f[0]]
+
+
+def main():
+    for line in ("startup-with-shell off", "disable-randomization on", "pagination off", "confirm off", "breakpoint always-inserted on", "print thread-events off", "print inferior-events off", "print frame-arguments none", "debuginfod enabled off", "max-value-size unlimited", "print symbol-loading off", "print elements unlimited"):
+        gdb.execute("set " + line)
+    gdb.execute("handle all nostop noprint pass", to_string=True)
+    gdb.execute("unset environment OCSR_JOB")
+    for name in ("LINES", "COLUMNS"):
+        if name not in job["env"]:
+            gdb.execute("unset environment " + name)
+    for name, value in job["env"].items():
+        if os.environ.get(name) != value:
+            gdb.execute(f"set environment {name} {value}")
+    gdb.execute("file " + job["exe"], to_string=True)
+    gdb.execute("set args " + job["args"])
+    gdb.execute("starti", to_string=True)
+    put(["i", inferior.pid])
+    out.flush()
+    if gdb.newest_frame().pc() != job["entry"]:  # a program without libraries begins there
+        gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
+        gdb.execute("continue", to_string=True)
+    for at in sorted(points | after):
+        gdb.Breakpoint("*%#x" % at, internal=True).silent = True
+    lows, last, stops = {f[0]: f[2] for f in functions}, None, 0
+    while stops < job["limit"]:
+        gdb.execute("continue", to_string=True)
+        if not inferior.pid or gdb.selected_thread() is None:
+            break
+        frame = gdb.newest_frame()
+        pc = frame.pc()
+        if gdb.selected_thread().num != 1 or pc not in points and pc not in after:
+            continue
+        older, own = frame, function_at(pc)
+        while older.type() == gdb.INLINE_FRAME:
+            older = older.older()
+        older = older.older()
+        top = (int(older.read_register("rsp")) if older else 0, own[0])
+        # After a call the recorder stops only when the call led through lines of the program's own.
+        if pc not in points and top == last:
+            continue
+        last = top
+        # Below the stack pointer nothing is in use, except by a function that calls no other.
+        if pc in lows or calls(own):
+            sp = int(frame.read_register("rsp"))
+            for at in range(sp - lows[own[0]], sp, 4096):
+                try:
+                    inferior.write_memory(at, bytes([POISON]) * min(4096, sp - at))
+                except gdb.MemoryError:
+                    pass
+        put(["s", pc, look(), globals_of(frame)])
+        if stops < len(ask):
+            put(["m", [(read(at, n) or b"").hex() for at, n in ask[stops]]])
+        stops += 1
+        try:
+            gdb.newest_frame().select()
+        except gdb.error:
+            break
+
+
+why = "ended"
+try:
+    main()
+except Exception:
+    why = traceback.format_exc()
+put(["e", why])
+out.close()
+try:
+    if inferior.pid:
+        gdb.execute("kill")
+except gdb.error:
+    pass
+gdb.execute("quit")

@@ -87,16 +87,23 @@ registerLookup({
     const lang = langOf(name);
     const s = starters[lang];
     const here = (text: string, at?: [number, number]) => create({ name, text, at });
-    const plain = name.endsWith(".h") || name.endsWith(".hpp") ? undefined : s;
+    const plain = /\.h(pp)?$/.test(name) || !s?.text ? undefined : s;
+    // The first file of a language, and one called main, are programs. The others are their parts.
+    const program =
+      /(^|\/)(main|index|app|test)\b[^/]*$/i.test(name) || !ide.files().some((f) => langOf(f.path) === lang);
+    const row = (title: string, s?: Starter): Found => ({
+      title,
+      note: lang === "text" ? "" : langName[lang],
+      sign: langSign[lang],
+      icon: FilePlus,
+      run: () => void here(s?.text ?? "", s?.at),
+    });
     return [
-      {
-        title: `Create ${name}`,
-        note: lang === "text" ? "" : langName[lang],
-        sign: langSign[lang],
-        icon: FilePlus,
-        run: () => void here(plain?.text ?? "", plain?.at),
-      },
-      ...(plain?.text ? [{ title: `Create ${name}, empty`, icon: FilePlus, run: () => void here("") }] : []),
+      ...(!plain
+        ? [row(`Create ${name}`)]
+        : program
+          ? [row(`Create ${name}`, plain), row(`Create ${name}, empty`)]
+          : [row(`Create ${name}`), row(`Create ${name}, with a program to start from`, plain)]),
       ...forLang(lang)
         .filter((t) => langOf(t.name) === lang && t.name.endsWith(".h") === name.endsWith(".h"))
         .map((t): Found => ({
@@ -122,6 +129,8 @@ export async function paste(e: ClipboardEvent) {
   const text = d.getData("text/plain");
   if (!text.trim() || /^\s*https?:\/\/\S+\s*$/.test(text)) return;
   e.preventDefault();
-  const name = await create(guess(text));
+  const s = guess(text);
+  const lines = s.text.split("\n");
+  const name = await create({ ...s, at: [lines.length, lines.at(-1)!.length + 1] });
   if (name) toast(`Pasted into ${name}`, { action: { label: "Rename", run: () => run("files.rename", name) } });
 }

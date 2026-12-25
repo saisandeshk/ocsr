@@ -21,10 +21,7 @@
     const n = find.asked;
     if (active && n !== seen) {
       seen = n;
-      void tick().then(() => {
-        box?.focus();
-        box?.select();
-      });
+      void tick().then(() => box?.select());
     }
   });
   const again = () => find.soon();
@@ -148,7 +145,7 @@
             aria-label="Replace with"
             spellcheck="false"
             autocomplete="off"
-          />{#if find.count}<Button
+          />{#if find.count && !find.wrong}<Button
               look="quiet"
               size="s"
               icon={ReplaceAll}
@@ -181,7 +178,7 @@
   </p>
   <!-- svelte-ignore a11y_interactive_supports_focus (one of its rows is current; the arrows move it) -->
   <div
-    class="list"
+    class={["list", { old: find.wrong }]}
     role="tree"
     tabindex={rows.length ? 0 : -1}
     aria-label="Results"
@@ -282,7 +279,7 @@
     transition: border-color var(--fast);
   }
   .field:focus-within {
-    border-color: var(--path);
+    border-color: var(--path-line);
   }
   .field.wrong {
     border-color: var(--bad);
@@ -302,7 +299,6 @@
     font: 400 12.5px var(--mono);
   }
   input::placeholder {
-    color: var(--ink-4);
     font-family: var(--sans);
   }
   .field :global(.b) {
@@ -310,7 +306,7 @@
     width: 24px;
   }
   .field :global(.b[aria-pressed="true"]) {
-    color: var(--path);
+    color: var(--path-strong);
     background: var(--path-soft);
   }
   .sum {
@@ -319,10 +315,10 @@
     color: var(--ink-3);
     font: 400 12px/1.4 var(--sans);
     min-height: 30px;
-    transition: opacity var(--move) 150ms;
+    transition: color var(--move) 150ms;
   }
   .sum.busy {
-    opacity: 0.55;
+    color: var(--ink-4);
   }
   .bad {
     color: var(--bad);
@@ -336,6 +332,11 @@
     overflow: auto;
     outline: none;
     padding-bottom: 8px;
+  }
+  /* What the last good pattern found, while this one is being written. */
+  .old {
+    opacity: 0.35;
+    pointer-events: none;
   }
   .list > div {
     position: relative;

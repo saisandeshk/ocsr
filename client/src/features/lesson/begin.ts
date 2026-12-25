@@ -17,7 +17,9 @@ const ENDS: Partial<Record<Lang, string>> = {
   java: "java",
   bash: "sh",
 };
-/** The languages an exercise can be done in, the one it was written for first. */
+/** What an exercise with tests begins with: the names they call. */
+const startOf = (d: Doc, l: Lang) => d.files?.find((f) => f.path === `start.${ENDS[l]}`)?.text;
+/** The languages an exercise can be done in: first the one its tests are made for, then those it was written for. */
 export function langsOf(d: Doc): Lang[] {
   const said = /<p class="platform">([^<]*)/.exec(d.html)?.[1] ?? "";
   const own: Lang[] = [];
@@ -34,7 +36,10 @@ export function langsOf(d: Doc): Lang[] {
   ];
   for (const [re, l] of all) if (re.test(said)) own.push(l);
   const mine = prefs.lang as Lang;
-  return [...new Set<Lang>([...own, ...(ENDS[mine] ? [mine] : []), "c", "cpp", "rust", "python", "zig", "go"])];
+  const ready = (Object.keys(ENDS) as Lang[]).filter((l) => startOf(d, l));
+  return [
+    ...new Set<Lang>([...ready, ...own, ...(ENDS[mine] ? [mine] : []), "c", "cpp", "rust", "python", "zig", "go"]),
+  ];
 }
 const stem = (s: string) => s.split("/").pop()!;
 /** Where its files live. Steps of one project share a folder, so that the last can use the ones before it. */
@@ -68,10 +73,9 @@ export async function begin(d: Doc, lang?: Lang) {
     await ide.write(files, { open: first ? `${dir}/${first.path}` : false });
     return;
   }
-  // An exercise with tests begins with what they call, so that the first Check has something to say.
-  const own = (x: Lang) => d.files?.find((f) => f.path === `start.${ENDS[x]}`)?.text;
-  const l = lang ?? langsOf(d).find((x) => own(x)) ?? langsOf(d)[0];
-  const given = own(l);
+  const l = lang ?? langsOf(d)[0];
+  // So that the first Check has something to say.
+  const given = startOf(d, l);
   const path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`;
   const s = starters[l];
   await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false });

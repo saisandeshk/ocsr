@@ -1,0 +1,362 @@
+// Holds the time machine against gdb: records a program, runs the same binary under gdb with the same surroundings, stops
+// at the same places, and compares every variable of every frame, the globals and the heap. Run by hand:
+//
+//   node test/trace/against-gdb.ts [--flags "-O1"] [--limit 1500] [--only word] [--show 40] FILE|FOLDER…
+//   node test/trace/against-gdb.ts --lessons programs.json      [{ source, attrs: { file, args, stdin, cflags }, files }]
+//
+// Under gdb, memory that nobody has written holds a byte of its own (poison.c, against_gdb.py). So it is also known
+// whether the program has stored a value, and both mistakes show: "unknown" for a value that is there, and a value for
+// a place that nobody has written. What is compared are bare fields: the library's containers are taken apart.
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import type { Type } from "../../shared/trace/program.ts";
+import type { Value } from "../../shared/trace/timeline.ts";
+import { record } from "../lib/record.ts";
+const { recorderTools } = await import("../../server/modules/trace/native.ts");
+
+type Leaf = [path: string, at: number, size: number, bit: number, bits: number, kind: string, names: Record<string, string> | null];
+type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number];
+type Stop = { pc: number; frames: [low: number, line: number, inlined: number, vars: Var[]][]; globals: [string, number | null, number][]; memory: string[] };
+/** `kind`: what is wrong. The rest says where, and what each of the two shows. */
+export type Difference = { kind: string; where: string; what: string; here: string; there: string; times: number };
+/** `varies`: values that differ from run to run by themselves, such as the time. */
+export type Report = { name: string; stops: number; values: number; varies: number; problem?: string; differences: Difference[]; ms: number };
+
+const here = import.meta.dirname;
+const show_times = process.argv.includes("--times");
+const scratch = mkdtempSync(join(tmpdir(), "ocsr-gdb-"));
+process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
+const poison = join(scratch, "poison.so");
+execFileSync("gcc", ["-O2", "-fPIC", "-shared", "-w", join(here, "poison.c"), "-o", poison]);
+
+async function underGdb(job: object, cwd: string, stdin: string, env: Record<string, string>) {
+  const dir = mkdtempSync(join(scratch, "job-"));
+  const out = join(dir, "out");
+  writeFileSync(join(dir, "job.json"), JSON.stringify({ ...job, out }));
+  const p = spawn("gdb", ["-nx", "-batch", "-x", join(here, "against_gdb.py")], {
+    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, ...env, OCSR_JOB: join(dir, "job.json") },
+  });
+  p.stdin.on("error", () => {});
+  p.stdin.end(stdin);
+  let said = "";
+  p.stderr.on("data", (d) => (said = (said + d).slice(-1500)));
+  // The program is in a group of its own, and what it has started may outlive it.
+  const end = () => { for (const pid of [p.pid!, Number(/^\["i",(\d+)\]/m.exec(existsSync(out) ? readFileSync(out, "utf8").slice(0, 100) : "")?.[1])]) try { process.kill(-pid, "SIGKILL"); } catch {} };
+  const late = setTimeout(end, 120_000);
+  await new Promise((done) => p.on("exit", done));
+  clearTimeout(late);
+  end();
+  const types: Leaf[][] = [];
+  const contents: { type: number; values: string[] }[] = [];
+  const stops: Stop[] = [];
+  let why = "gdb was stopped";
+  for (const line of existsSync(out) ? readFileSync(out, "utf8").split("\n") : []) {
+    let r;
+    try { r = JSON.parse(line); } catch { continue; }
+    if (r[0] === "t") types[r[1]] = r[2];
+    else if (r[0] === "v") contents[r[1]] = { type: r[2], values: r[3] };
+    else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], memory: [] });
+    else if (r[0] === "m") stops.at(-1)!.memory = r[1];
+    else if (r[0] === "e") why = r[1];
+  }
+  rmSync(dir, { recursive: true, force: true });
+  return { types, contents, stops, why: stops.length ? why : why + " " + said };
+}
+
+/** The numbers of a long double in two notations, to 18 digits. */
+const digits = (s: string) => {
+  const m = /^(-?)(\d*)\.?(\d*)(?:e([-+]?\d+))?$/i.exec(s.trim());
+  if (!m) return s.trim();
+  const all = m[2] + m[3];
+  const lead = all.length - all.replace(/^0+/, "").length;
+  if (lead === all.length) return m[1] + "0";
+  const power = Number(m[4] ?? 0) + m[2].length - lead;
+  const n = BigInt((all.slice(lead) + "0".repeat(24)).slice(0, 24));
+  return { sign: m[1], power, n };
+};
+const near = (a: string, b: string) => {
+  const x = digits(a);
+  const y = digits(b);
+  if (typeof x === "string" || typeof y === "string") return x === y;
+  const apart = x.power === y.power ? x.n - y.n : x.power === y.power + 1 ? x.n * 10n - y.n : x.power + 1 === y.power ? x.n - y.n * 10n : 10n ** 24n;
+  return x.sign === y.sign && apart <= 6_000_000n && apart >= -6_000_000n;
+};
+
+/** A value taken apart: what is simple in it, and the stretches of memory it does not show whole. */
+function parts(v: Value, out: { v: Value; path: string }[], cut: [number, number][], path = "") {
+  if (v.to && /&( const)?$/.test(v.type)) return void out.push({ v, path }); // another name for something: only where it leads is compared
+  const [, at, size] = v.place.split("/");
+  const lo = parseInt(at, 36);
+  if (v.items ? v.items.length < (v.total ?? 0) : v.kind === "text" || v.kind === "array" || v.kind === "struct" || v.kind === "table") cut.push([lo, lo + Number(size)]);
+  if (v.items) for (const x of v.items) parts(x, out, cut, `${path}.${x.name}`);
+  else if (v.kind !== "text" && v.kind !== "array" && v.kind !== "struct") out.push({ v, path });
+}
+/** The first bit of a value's place, and how many it has. */
+function bitsOf(v: Value): [number, number] {
+  const [, at, size, , , bit, bits] = v.place.split("/");
+  return bit === undefined ? [parseInt(at, 36) * 8, Number(size) * 8] : [parseInt(at, 36) * 8 + Number(bit), Number(bits)];
+}
+
+export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean } = {}): Promise<Report> {
+  const from = performance.now();
+  const limit = o.limit ?? 1500;
+  const found = new Map<string, Difference>();
+  const report = (stops: number, values: number, problem?: string): Report => ({ name, stops, values, varies, problem, differences: [...found.values()], ms: performance.now() - from });
+  let varies = 0;
+  const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
+  let r;
+  let again;
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, options: { flags: `${o.flags ?? ""}${/\.zig$/.test(o.main ?? name) ? " -fllvm" : ""}`.trim(), ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  try {
+    r = await once();
+    again = (await once()).t as any;
+  } catch (e: any) {
+    return report(0, 0, "not recorded: " + e.message + " " + String(e.log ?? "").replace(/\x1b\[[\d;]*[mK]/g, "").slice(0, 300));
+  }
+  const t = r.t as any;
+  const types: Type[] = t.types;
+  const bare = types.map((x) => (x.k === "struct" && x.view ? { ...x, view: undefined } : x));
+  const bias: number = t.bias;
+  const steps: number = t.length;
+  if (!steps) return report(0, 0, "nothing was recorded " + r.problem);
+  const points = r.program.points.at;
+  const later: number[] = t.program.points.at.slice(points.length).filter((x: number | undefined) => x !== undefined);
+  const states = [];
+  const ask: [number, number][][] = [];
+  t.types = bare;
+  for (let n = 0; n < Math.min(steps, limit); n++) {
+    const s = t.state(n);
+    states.push(s);
+    ask.push(s.objects.filter((x: any) => x.where === "heap" && !x.freed && x.size).map((x: any) => [Number(x.address), Math.min(x.size, 4096)]));
+  }
+  t.types = types;
+  const elf = readFileSync(r.exe);
+  const { shim } = await recorderTools();
+  const g = await underGdb({
+    exe: r.exe, args: (o.args ?? []).join(" "), limit, ask: o.memory === false ? [] : ask, entry: Number(elf.readBigUInt64LE(24)) + bias, files: r.program.files.map((f) => join(dir, f)),
+    points: points.map((x) => x + bias), after: later.map((x) => x + bias),
+    functions: r.program.functions.map((f) => [f.low + bias, f.high + bias, 4096 - Math.min(0, ...f.vars.filter((v) => v.loc.in === "frame").map((v) => v.loc.at))]),
+    env: { ...r.env, LD_PRELOAD: `${poison}:${shim}`, OCSR_TRACE_PRELOAD: poison, OCSR_TRACE_LOG: "900", OCSR_POISON: "1" },
+  }, dir, o.stdin ?? "", r.env);
+
+  let values = 0;
+  let stops = 0;
+  const differ = (kind: string, n: number, frame: string, what: string, a: string, b: string) => {
+    const where = `${frame} ${t.path(n)}`;
+    const key = [kind, where, what.replace(/\d+/g, "#")].join("|");
+    const old = found.get(key);
+    if (old) old.times++;
+    else found.set(key, { kind, where: `step ${n}, line ${t.line(n)}, ${where}`, what, here: a, there: b, times: 1 });
+  };
+  /** Whether a place holds something else each time the program runs. */
+  const steady = (at: number, size: number) => !Buffer.compare(t.memory.read(at, size), again.memory.read(at, size));
+  /** Compares one variable with what gdb holds at the same place. */
+  const compare = (n: number, frame: string, v: Value, at: number | null, held: { type: number; values: string[] }) => {
+    if (held.type < 0) return; // gdb does not know
+    const mine: { v: Value; path: string }[] = [];
+    const cut: [number, number][] = [];
+    parts(v, mine, cut);
+    const base = at ?? bitsOf(v)[0] / 8;
+    const all = new Map<string, { said: string; leaf: Leaf; met: boolean }[]>();
+    g.types[held.type].forEach((leaf, i) => {
+      const key = `${(base + leaf[1]) * 8 + leaf[3]}:${leaf[4] || leaf[2] * 8}`;
+      const same = all.get(key) ?? [];
+      if (!same.length) all.set(key, same);
+      same.push({ said: held.values[i], leaf, met: false });
+    });
+    for (const { v: x, path } of mine) {
+      const [bit, bits] = bitsOf(x);
+      const same = all.get(`${bit}:${bits}`);
+      const what = `${v.name}${path} (${x.type})`;
+      if (!same) {
+        if (x.kind !== "none" && x.kind !== "enum" && bits) differ("gdb has no such part", n, frame, what, x.text, "");
+        continue;
+      }
+      values++;
+      const wrong = same.map((s) => { s.met = true; return unlike(x, bit / 8, s.said, s.leaf); });
+      if (wrong.every(Boolean) && !steady(bit / 8, Math.ceil(bits / 8))) varies++;
+      else if (wrong.every(Boolean)) differ(wrong[0]!, n, frame, what, x.set ? x.text : `? (${x.text})`, same[0].said);
+    }
+    for (const [key, same] of all) {
+      const at = Number(key.split(":")[0]) / 8;
+      const s = same.find((s) => !s.met && s.said[0] !== "~" && s.said !== "o" && s.said !== "!");
+      if (s && !same.some((s) => s.met) && !cut.some(([lo, hi]) => at >= lo && at < hi)) differ("a part is missing here", n, frame, v.name + s.leaf[0], "", s.said);
+    }
+  };
+  /** What is wrong with a simple value, if anything is. */
+  const unlike = (x: Value, at: number, said: string, leaf: Leaf): string | undefined => {
+    if (said === "o" || said === "!") return;
+    if (/^(_Float128|f128|__float128)$/.test(x.type)) return; // gdb's Python cannot say what one holds
+    if (said === "~") return x.set ? "shown, but never written" : undefined;
+    if (!x.set) return "unknown here, but written";
+    if (said[0] === "~") {
+      const mine: Uint8Array = t.memory.read(at, leaf[2]);
+      return Buffer.from(said.slice(1), "hex").every((b, i) => b === 0xa5 || b === mine[i]) ? undefined : "VALUE DIFFERS";
+    }
+    const word = said.slice(1);
+    let same = true;
+    if (said[0] === "i") {
+      const n = BigInt(word);
+      if (/&( const)?$/.test(x.type)) same = BigInt(t.word(at)) === n;
+      else if (x.kind === "bool") same = x.text === (n ? "true" : "false");
+      else if (x.kind === "char") same = BigInt(x.num!) === n || BigInt.asUintN(leaf[2] * 8, BigInt(x.num!)) === BigInt.asUintN(leaf[2] * 8, n);
+      else if (x.kind === "pointer" || x.to) same = BigInt(t.word(at)) === n || n > 2n ** 53n;
+      else if (x.kind === "enum" && leaf[6]) same = (x.num === undefined && word in leaf[6] ? leaf[6][word].split("::").pop() === x.text.split("::").pop() : BigInt(x.num ?? x.text) === n) && (!(word in leaf[6]) || r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word)));
+      else if (x.kind === "number") same = x.text === word;
+      else return "not shown";
+    } else if (said[0] === "f") {
+      const n = Number(word.replace("inf", "Infinity"));
+      same = Object.is(Number(x.text.replace("inf", "Infinity")), n) || (leaf[2] < 8 && Object.is(x.num, n));
+    } else if (said[0] === "L") same = near(x.text, word) || (/nan/i.test(word) && x.text === "nan") || word === x.text;
+    else if (said[0] === "c") {
+      const [a, b, a2, b2] = [...x.text.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g), ...word.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g)].map((m) => (m[1] === "-" ? "-" : "") + m[2]);
+      same = a2 !== undefined && (near(a, a2) || Math.fround(+a) === Math.fround(+a2)) && (near(b, b2) || Math.fround(+b) === Math.fround(+b2));
+    } else return "not shown";
+    return same ? undefined : "VALUE DIFFERS";
+  };
+
+  let n = 0;
+  for (const stop of g.stops) {
+    if (n >= states.length) break;
+    const point = t.pointOf.data[n];
+    if (t.program.points.at[point] + bias !== stop.pc) {
+      differ("other order", n, "", "", `0x${(t.program.points.at[point] ?? 0).toString(16)}`, `0x${(stop.pc - bias).toString(16)}`);
+      break;
+    }
+    t.seek(n);
+    again.seek(Math.min(n, again.length - 1));
+    const s = states[n];
+    const quiet = !!t.program.points.quiet[point];
+    stops++;
+    // Inlined functions are part of the one they stand in.
+    const frames: { low: number; line: number; vars: Var[] }[] = [];
+    let open: { line: number; vars: Var[] } | undefined;
+    for (const [low, line, inlined, vars] of stop.frames) {
+      open ??= { line, vars: [] };
+      open.vars.push(...vars);
+      if (!inlined) { frames.push({ low, ...open }); open = undefined; }
+    }
+    const shown = s.gap ? s.frames.slice(0, 40) : s.frames;
+    const count = Math.min(frames.length, shown.length);
+    if (stop.frames.length < 12 && frames.length !== s.frames.length) differ("other frames", n, s.frames[0]?.name ?? "", "", s.frames.map((f: any) => f.name).join(" < "), String(frames.length));
+    for (let i = 0; i < count; i++) {
+      const f = shown[i];
+      const slot = t.slots[f.call];
+      if (slot.fn.low + bias !== frames[i].low) { differ("other frames", n, f.name, "", f.name, "0x" + (frames[i].low - bias).toString(16)); break; }
+      if (f.line !== frames[i].line && !(quiet && !i)) differ("other line", n, f.name, i ? "caller" : "", String(f.line), String(frames[i].line));
+      const met = new Set<Var>();
+      for (const v of f.vars as Value[]) {
+        const at = bitsOf(v)[0] / 8;
+        const named = frames[i].vars.filter((x) => x[0] === v.name);
+        const hit = named.find((x) => x[1] === at) ?? named.find((x) => x[1] === null);
+        if (!hit) {
+          differ(named.length ? "OTHER PLACE" : "gdb has no such variable", n, f.name, `${v.name} (${v.type})`, `${v.text} at ${at.toString(16)}`, named.map((x) => x[1]?.toString(16)).join());
+          named.forEach((x) => met.add(x));
+          continue;
+        }
+        met.add(hit);
+        compare(n, f.name, v, hit[1], g.contents[hit[2]]);
+      }
+      if (quiet && !i) continue;
+      for (const x of frames[i].vars) {
+        const held = g.contents[x[2]];
+        if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^__(closure|vtt_parm)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
+        const known = held.values.find((w) => w[0] !== "~" && w !== "!");
+        if (known === "o") differ("optimised away, and this is not said", n, f.name, x[0], "", "o");
+        else if (known !== undefined) differ("a variable is missing here", n, f.name, x[0], "", known);
+      }
+    }
+    for (const [name, at, held] of stop.globals) {
+      const v = (s.globals as Value[]).find((v) => v.name.split(/::|\./).pop() === name.split(/::|\./).pop() && bitsOf(v)[0] / 8 === at);
+      if (v) compare(n, "globals", v, at, g.contents[held]);
+      else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.contents[held].values[0]);
+    }
+    // The heap: gdb's bytes at the places the recorder shows.
+    ask[n].forEach(([at], i) => {
+      const bytes = Buffer.from(stop.memory[i] ?? "", "hex");
+      const o = s.objects.find((x: any) => x.where === "heap" && Number(x.address) === at);
+      const all: { v: Value; path: string }[] = [];
+      parts(o.value, all, []);
+      for (const { v, path } of all) {
+        const [bit, bits] = bitsOf(v);
+        const lo = Math.floor(bit / 8) - at;
+        const hi = Math.ceil((bit + bits) / 8) - at;
+        if (lo < 0 || hi > bytes.length || v.kind === "opaque") continue;
+        values++;
+        const b = bytes.subarray(lo, hi);
+        const never = b.every((x) => x === 0xa5);
+        const mine = Buffer.from(t.memory.read(at + lo, hi - lo));
+        if (v.type === "long double" && b.length === 16) b.fill(0, 10), mine.fill(0, 10);
+        const what = `${o.value.type}${path} (${v.type})`;
+        if (!steady(at + lo, hi - lo)) varies++;
+        else if (never && v.set) differ("shown, but never written", n, "heap", what, v.text, "~");
+        else if (!never && !v.set) differ("unknown here, but written", n, "heap", what, "?", b.toString("hex"));
+        else if (!never && (b.filter((x) => x === 0xa5).length > 1 ? b.some((x, i) => x !== 0xa5 && x !== mine[i]) : Buffer.compare(b, mine))) differ("VALUE DIFFERS", n, "heap", what, v.text, b.toString("hex"));
+      }
+    });
+    n++;
+  }
+  const cut = stops < Math.min(steps - 1, limit) ? `gdb made ${g.stops.length} stops of ${steps}: ${g.why}` : undefined;
+  if (!o.dir) rmSync(dir, { recursive: true, force: true });
+  return report(stops, values, cut);
+}
+
+/* ── By hand ───────────────────────────────────────────────────────────────── */
+
+const isSource = /\.(c|cpp|cc|rs|zig)$/;
+function programs(paths: string[], flags: string) {
+  const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).flatMap((x) => walk(join(p, x))) : isSource.test(p) ? [p] : []);
+  // A program is its file, the headers beside it, and the sources that belong to those.
+  const beside = (p: string) => {
+    const all = readdirSync(dirname(p));
+    return [basename(p), ...all.filter((x) => x.endsWith(".h") || (/\.(c|cpp)$/.test(x) && x !== basename(p) && all.includes(x.replace(/\.\w+$/, ".h"))))];
+  };
+  return paths.flatMap(walk).map((p) => ({ name: relative(process.cwd(), p), files: Object.fromEntries(beside(p).map((x) => [x, readFileSync(join(dirname(p), x), "utf8")])), o: { main: basename(p), flags } }));
+}
+if (process.argv[1] === import.meta.filename) {
+  const args = process.argv.slice(2);
+  const option = (name: string) => { const i = args.indexOf("--" + name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
+  const flags = option("flags") ?? "";
+  const limit = Number(option("limit") ?? 1500);
+  const show = Number(option("show") ?? 60);
+  const only = option("only");
+  const many = Number(option("jobs") ?? 12);
+  const save = option("save");
+  const lessons = option("lessons");
+  const all: { name: string; files: Record<string, string>; o: Parameters<typeof against>[2] }[] = lessons
+    ? JSON.parse(readFileSync(lessons, "utf8")).flatMap((e: any, i: number) => {
+        const a = e.attrs ?? {};
+        const main = a.file || "main.c";
+        return a.compile ? [] : [{ name: `${i} ${e.lesson}/${main}`, files: { ...e.files, [main]: e.source }, o: { main, args: a.args ? a.args.split(/\s+/) : [], stdin: a.stdin ? (e.files?.[a.stdin] ?? "one 2 three 4.5\nfive 6\n") : "", flags: `${a.cflags ?? ""} ${flags}`.trim() } }];
+      })
+    : programs(args.filter((x) => !x.startsWith("--")).map((x) => resolve(x)), flags);
+  const chosen = all.filter((x) => !only || x.name.includes(only));
+  const reports: Report[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: many }, async () => {
+    while (next < chosen.length) {
+      const p = chosen[next++];
+      try { reports.push(await against(p.name, p.files, { ...p.o, limit })); }
+      catch (e: any) { reports.push({ name: p.name, stops: 0, values: 0, varies: 0, differences: [], ms: 0, problem: "the tool failed: " + e.stack }); }
+    }
+  }));
+  const kinds = new Map<string, { programs: Set<string>; places: number; times: number }>();
+  for (const r of reports) for (const d of r.differences) {
+    const k = kinds.get(d.kind) ?? { programs: new Set(), places: 0, times: 0 };
+    kinds.set(d.kind, k);
+    k.programs.add(r.name);
+    k.places++;
+    k.times += d.times;
+  }
+  let left = show;
+  for (const r of reports.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })))
+    for (const d of r.differences) if (left-- > 0) console.log(`${r.name}\n    ${d.kind}: ${d.where}: ${d.what}   here ${d.here.slice(0, 90)}   gdb ${d.there.slice(0, 90)}   ×${d.times}`);
+  for (const r of reports) if (r.problem) console.log(`${r.name}: ${r.problem.replaceAll("\n", " | ").slice(-300)}`);
+  const sum = (f: (r: Report) => number) => reports.reduce((n, r) => n + f(r), 0);
+  console.log(`\n${reports.filter((r) => r.stops).length} of ${reports.length} programs, ${sum((r) => r.stops)} stops, ${sum((r) => r.values)} values (${sum((r) => r.varies)} vary by themselves)`);
+  for (const [k, v] of [...kinds].sort()) console.log(`  ${k}: ${v.places} places, ${v.times} times, in ${v.programs.size} programs`);
+  if (save) mkdirSync(dirname(resolve(save)), { recursive: true }), writeFileSync(save, JSON.stringify(reports, null, 1));
+  process.exit(0);
+}

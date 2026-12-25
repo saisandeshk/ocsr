@@ -138,29 +138,38 @@
   }
 </script>
 
-{#snippet stop(t: Topic)}<li>
-    <button class="stop" data-row tabindex="-1" onclick={() => jump(t)}>
+{#snippet stop(t: Topic)}<li role="none">
+    <button
+      class="stop"
+      data-row
+      role="treeitem"
+      aria-level={1}
+      aria-selected={false}
+      tabindex="-1"
+      onclick={() => jump(t)}
+    >
       <span class="dot"><Station state={standingOf(t.id).state} size={12} /></span><span class="cut">{t.title}</span>
     </button>
   </li>{/snippet}
 {#if topic && path}
-  <div
-    class="rail"
-    bind:this={nav}
-    data-path={line}
-    role="tree"
-    tabindex="-1"
-    aria-label="{path.name}, {topic.title}"
-    onkeydown={key}
-  >
+  <div class="rail" bind:this={nav} data-path={line}>
     <button class="line" onclick={() => go(`/map/${line}/${topic.id}`)} {@attach tip("Show it on the map")}>
       <span class="sign small">{path.code}</span><span class="cut">{path.name}</span>
     </button>
-    <ol class={{ first: at <= 0, final: at === stops.length - 1 }}>
-      {#if at > NEAR}<li>
+    <ol
+      class={{ first: at <= 0, final: at === stops.length - 1 }}
+      role="tree"
+      tabindex="-1"
+      aria-label="{path.name}, {topic.title}"
+      onkeydown={key}
+    >
+      {#if at > NEAR}<li role="none">
           <button
             class="stop rest"
             data-row
+            role="treeitem"
+            aria-level={1}
+            aria-selected={false}
             tabindex="-1"
             aria-expanded={all.before}
             onclick={() => (all.before = !all.before)}
@@ -169,10 +178,13 @@
           </button>
         </li>{/if}
       {#each before as t (t.id)}{@render stop(t)}{/each}
-      <li class="now">
+      <li class="now" role="none">
         <button
           class="stop here"
           data-row
+          role="treeitem"
+          aria-level={1}
+          aria-selected={false}
           tabindex="0"
           onclick={() => desk.add({ kind: "topic", ref: topic.id, title: topic.title })}
         >
@@ -180,30 +192,36 @@
             {topic.title}
           </span>
         </button>
-        {#each sections as s (s.id)}<h3 class="label">{s.title}</h3>
+        {#each sections as s (s.id)}<div class="label">{s.title}</div>
           {#each s.parts as p (p.id)}{const wide = $derived(isOpen(p.id)),
               n = $derived(done(s.id, p))}
             <div class="part">
               <button
                 class={["fold", { wide }]}
                 data-row
+                role="treeitem"
+                aria-level={2}
+                aria-selected={false}
                 tabindex="-1"
                 aria-expanded={wide}
                 onclick={() => fold(p.id, !wide)}
                 {@attach tip(p.note ?? "")}
               >
-                <ChevronRight size={12} /><span class="two">{p.title}</span><small>
+                <span class="two">{p.title}</span><small>
                   {n === p.rows.length
                     ? ""
                     : n
                       ? `${n}/${p.rows.length}`
                       : p.rows.length}{#if n === p.rows.length}<Check size={12} strokeWidth={2.25} />{/if}
-                </small>
+                </small><ChevronRight size={12} />
               </button>
               {#if wide}{#each p.rows as r (r.ref)}{const here = $derived(r.ref === front),
                     did = $derived(ends(s.id, r.ref))}<button
                     class={["row", { did }]}
                     data-row
+                    role="treeitem"
+                    aria-level={3}
+                    aria-selected={here}
                     tabindex="-1"
                     aria-current={here ? "true" : undefined}
                     onclick={(e) => open(r.thing(), e)}
@@ -215,11 +233,14 @@
                   </button>{/each}{/if}
             </div>{/each}{/each}
         {#if topic.resources.length}{const wide = $derived(isOpen("sources"))}
-          <h3 class="label">Read and watch</h3>
+          <div class="label">Read and watch</div>
           <div class="part">
             {#each wide ? topic.resources : topic.resources.slice(0, 2) as r (r.url + r.title)}<button
                 class="row"
                 data-row
+                role="treeitem"
+                aria-level={2}
+                aria-selected={desk.source?.url === r.url}
                 tabindex="-1"
                 aria-current={desk.source?.url === r.url ? "true" : undefined}
                 onclick={() => openResource(r)}
@@ -228,6 +249,9 @@
               </button>{/each}{#if topic.resources.length > 2}<button
                 class="row more"
                 data-row
+                role="treeitem"
+                aria-level={2}
+                aria-selected={false}
                 tabindex="-1"
                 aria-expanded={wide}
                 onclick={() => fold("sources", !wide)}
@@ -237,10 +261,13 @@
           </div>{/if}
       </li>
       {#each after as t (t.id)}{@render stop(t)}{/each}
-      {#if stops.length - at - 1 > NEAR}<li>
+      {#if stops.length - at - 1 > NEAR}<li role="none">
           <button
             class="stop rest"
             data-row
+            role="treeitem"
+            aria-level={1}
+            aria-selected={false}
             tabindex="-1"
             aria-expanded={all.after}
             onclick={() => (all.after = !all.after)}
@@ -258,7 +285,6 @@
   .rail {
     min-height: 100%;
     padding-bottom: 28px;
-    outline: none;
   }
   button {
     display: flex;
@@ -285,6 +311,7 @@
     color: var(--ink);
   }
   ol {
+    outline: none;
     position: relative;
     padding-top: 7px;
   }
@@ -367,7 +394,7 @@
   .here > * {
     position: relative;
   }
-  h3 {
+  .label {
     padding: 13px 12px 4px 36px;
   }
   .part {
@@ -407,11 +434,11 @@
   }
   .fold > :global(svg) {
     flex: none;
-    margin-left: -2px;
+    margin-right: -3px;
     color: var(--ink-4);
     transition: rotate var(--fast);
   }
-  .wide > :global(svg:first-child) {
+  .wide > :global(svg) {
     rotate: 90deg;
   }
   small {
@@ -427,10 +454,11 @@
   .did > :global(svg) {
     align-self: center;
   }
+  /* Titles, numbers and names of parts begin on one line; only what a number names is set in. */
   .row {
     position: relative;
     align-items: baseline;
-    padding-left: 17px;
+    gap: 10px;
     color: var(--ink-3);
     font-weight: 400;
   }
@@ -450,7 +478,7 @@
     color: var(--ink);
   }
   [aria-current="true"] .num {
-    color: var(--path);
+    color: var(--path-strong);
   }
   [aria-current="true"]::before {
     content: "";

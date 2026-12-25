@@ -207,7 +207,8 @@ class Debugger {
   }
 
   /* ── Doing ─────────────────────────────────────────────────────────────── */
-  /** `first`: stop at the first line, or never there. Left out: there when no breakpoint would stop it. */
+  /** `first`: stop at the first line, or never there. Left out: there when nothing else would stop it, neither a breakpoint nor
+      the crash its last run ended with. */
   async launch(
     first?: boolean,
     path = ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active))
@@ -218,6 +219,7 @@ class Debugger {
       return void toast(
         path ? `${path.split("/").pop()} is not something the debugger can run.` : "Open a program to debug it.",
       );
+    if (runner.state?.path === path && runner.state.crash) first ??= false;
     await ide.saveAll();
     if (ide.panel !== "debug") ide.show("debug");
     this.lines = [];

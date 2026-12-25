@@ -79,7 +79,7 @@
   }
   .bad {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-path);
   }
   button {
     display: grid;
@@ -87,7 +87,7 @@
     min-width: 22px;
     height: 22px;
     border-radius: 5px;
-    opacity: 0.65;
+    opacity: 0.75;
   }
   button:hover {
     opacity: 1;
@@ -125,11 +125,11 @@
   }
   input::placeholder {
     color: currentColor;
-    opacity: 0.62;
+    opacity: 0.75;
   }
   kbd {
-    font: 500 10.5px/1 var(--mono);
-    opacity: 0.55;
+    font: 500 11px/1 var(--mono);
+    opacity: 0.75;
     white-space: nowrap;
   }
   label:focus-within kbd {

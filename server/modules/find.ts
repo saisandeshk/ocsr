@@ -126,7 +126,7 @@ const sentence = (e: string) =>
         .split("\n")
         .filter(Boolean)
         .pop()!
-        .replace(/^(rg: )?(error: )?/i, "")
+        .replace(/^(rg: )?(error: )?(PCRE2: error compiling pattern at offset \d+: )?/i, "")
         .replace(/\.$/, "") +
         ".")
     : "The search did not work: " + e.trim().split("\n").pop();

@@ -7,6 +7,7 @@
     size = "m",
     icon,
     label,
+    about,
     keys,
     pressed,
     busy = false,
@@ -18,6 +19,7 @@
     size?: "s" | "m" | "l";
     icon?: Component<any>;
     label?: string;
+    /** A sentence for the pointer that rests on a button whose words do not say it all. */ about?: string;
     keys?: string;
     pressed?: boolean;
     busy?: boolean;
@@ -33,7 +35,7 @@
   aria-label={children ? undefined : label}
   aria-pressed={pressed}
   aria-busy={busy || undefined}
-  {@attach tip(children && !keys ? "" : [label || "", keys || ""])}
+  {@attach tip(about ?? (children && !keys ? "" : [label || "", keys || ""]))}
   {...rest}
 >
   {#if Icon}<Icon
@@ -76,6 +78,14 @@
     padding: 0 16px;
     font-size: 13px;
     border-radius: var(--r-3);
+  }
+  /* The key that does the same, where it is worth learning. */
+  .b > :global(kbd) {
+    margin-left: 2px;
+    font-weight: 450;
+  }
+  .line > :global(kbd) {
+    color: var(--ink-3);
   }
   .only {
     padding: 0;
@@ -123,6 +133,13 @@
   }
   .path:hover:not(:disabled) {
     background: color-mix(in srgb, var(--path) 88%, var(--ink));
+  }
+  /* What cannot be done now has no color: a faded one would look like another line's. */
+  .solid:disabled,
+  .path:disabled {
+    background: var(--press);
+    color: var(--ink-4);
+    opacity: 1;
   }
   .b:active:not(:disabled) {
     transform: translateY(0.5px);

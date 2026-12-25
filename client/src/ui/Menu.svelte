@@ -33,7 +33,13 @@
   } = $props();
   let el: HTMLElement;
   let open = $state(false);
+  $effect(() => {
+    if (!button) return;
+    el.previousElementSibling!.ariaHasPopup = "menu";
+    el.previousElementSibling!.ariaExpanded = `${open}`;
+  });
   let anchor: HTMLElement | undefined;
+  let from: HTMLElement | undefined; // what had the focus, and gets it back
   let list = $state<Item[]>([]);
   function place(x: number, y: number, top = y) {
     const r = el.getBoundingClientRect();
@@ -47,6 +53,8 @@
   export function toggle(e?: Event) {
     if (open) return el.hidePopover();
     anchor = (e?.currentTarget as HTMLElement) || anchor;
+    const a = document.activeElement as HTMLElement | null;
+    from = a && a !== document.body ? a : anchor;
     fill();
     requestAnimationFrame(() => {
       el.showPopover();
@@ -59,6 +67,8 @@
     });
   }
   export function openAt(x: number, y: number) {
+    const a = document.activeElement as HTMLElement | null;
+    from = a && a !== document.body ? a : undefined;
     fill();
     requestAnimationFrame(() => {
       el.showPopover();
@@ -95,16 +105,17 @@
   onkeydown={key}
   ontoggle={(e) => {
     open = e.newState === "open";
-    // Unless what was chosen has put it somewhere already.
+    // Back to what had it, unless what was chosen has put it somewhere already.
     if (!open && (document.activeElement === document.body || el.contains(document.activeElement)))
-      anchor?.focus({ preventScroll: true });
+      from?.focus({ preventScroll: true });
   }}
 >
   {#each list as i}
     {#if i === "line"}<hr />{:else if "heading" in i}<p class="label">{i.heading}</p>
     {:else}<button
         class={[{ danger: i.danger }]}
-        role="menuitem"
+        role={i.checked === undefined ? "menuitem" : "menuitemradio"}
+        aria-checked={i.checked}
         disabled={i.disabled}
         data-on={i.checked || undefined}
         onclick={() => {

@@ -19,7 +19,7 @@ Websites, videos and books you open belong to their authors. ocsr shows them to 
 
 | What | From | Licence |
 | --- | --- | --- |
-| `helper/darkreader.js` | [Dark Reader](https://darkreader.org/), Dark Reader Ltd. | MIT |
+| `helper/darkreader.js`, `helper/fixes.txt` | [Dark Reader](https://darkreader.org/), Dark Reader Ltd. and contributors | MIT |
 | `server/modules/lsp/cppreference.txt`, names and addresses of the C and C++ reference | [cppreference-doc](https://github.com/PeterFeicht/cppreference-doc) by Povilas Kanapickas, made from [cppreference.com](https://en.cppreference.com/) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is this file |
 
 ## Built into the app

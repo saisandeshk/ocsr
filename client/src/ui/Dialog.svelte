@@ -34,6 +34,7 @@
   style:width={`min(${width}px, calc(100vw - 32px))`}
   aria-label={title}
   onclose={() => {
+    if (el.open) return; // this comes late, and it may be open again by then
     open = false;
     onclose?.();
   }}

@@ -25,6 +25,8 @@ import search from "./modules/search/index.ts";
 import system from "./modules/system.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
+import ports from "./modules/ports.ts";
+import ask from "./modules/ask.ts";
 
 export const modules: Record<string, Module> = {
   prefs,
@@ -51,4 +53,6 @@ export const modules: Record<string, Module> = {
   system,
   snippets,
   web,
+  ports,
+  ask,
 };

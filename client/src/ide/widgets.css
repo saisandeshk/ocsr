@@ -1,0 +1,60 @@
+/* Monaco's small boxes in our clothes: the new name, the fixes, a short message, the bulb. Monaco measures them without
+   their padding, so they do not follow the app's box-sizing. */
+.monaco-editor .rename-box,
+.monaco-editor .rename-box *,
+.action-widget {
+  box-sizing: content-box;
+}
+.monaco-editor .rename-box {
+  border-radius: var(--r-2);
+  background: var(--raised) !important;
+  box-shadow: var(--shadow);
+}
+.monaco-editor .rename-box .rename-input-with-button {
+  width: auto;
+  padding: 4px 6px;
+  border: 1px solid var(--path-mid) !important;
+  border-radius: var(--r-2);
+}
+.action-widget {
+  padding: 5px;
+  border: 0 !important;
+  border-radius: var(--r-3);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--ink-2);
+}
+.action-widget .monaco-list,
+.monaco-editor .monaco-editor-overlaymessage .message {
+  font: 400 13px/1.45 var(--sans);
+}
+.action-widget .monaco-list .monaco-list-row {
+  border-radius: var(--r-1);
+}
+.action-widget .monaco-list .monaco-list-row.action.focused:not(.option-disabled) {
+  background: var(--press) !important;
+  color: var(--ink);
+  outline: none;
+}
+.action-widget .monaco-list-row.group-header {
+  color: var(--ink-4) !important;
+  font: var(--t-label);
+}
+.action-widget .monaco-list-row.action .codicon {
+  color: var(--ink-4) !important;
+}
+.monaco-editor .monaco-editor-overlaymessage .message {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: var(--r-2);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--ink-2);
+}
+.monaco-editor .monaco-editor-overlaymessage .anchor {
+  display: none !important;
+}
+.monaco-editor .lightBulbWidget::before,
+.monaco-editor .glyph-margin-widgets .cgmr[class*="codicon-gutter-lightbulb"]::before {
+  color: var(--ink-4);
+}

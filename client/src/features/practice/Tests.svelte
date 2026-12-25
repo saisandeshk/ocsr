@@ -1,10 +1,12 @@
 <script lang="ts">
   // How it went, test by test. The first one that fails is open: what was called, what came back, what was expected.
+  import { emit } from "../../core/events.svelte";
   import {
     ArrowRight,
     Check,
     ChevronRight,
     GitCompare,
+    Hand,
     History,
     Minus,
     Plus,
@@ -19,7 +21,9 @@
   import { can, commands, run } from "../../core/commands.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
+  import { pretty } from "../../ui/tip";
   import { fetchDoc } from "../lesson/docs";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
@@ -120,21 +124,19 @@
         label="Check again whenever I save"
         pressed={checker.watch}
         onclick={() => run("check.watch")}
-      />{#if checker.busy && long}<Button size="s" onclick={() => checker.cancel()}>
-          Stop
-        </Button>{:else if checker.has}<Button
-          size="s"
-          icon={Check}
-          busy={checker.busy}
-          onclick={() => checker.check()}
-          keys="Alt+T"
-          label="Check"
-        >
-          Check
-        </Button>{/if}
+      />{#if checker.busy && long}<Button size="s" onclick={() => checker.cancel()}>Stop</Button>{/if}
     </span>
   </div>
   <div class="list">
+    {#if !r && !checker.busy && !checker.failed && checker.what}<Blank>
+        Each test calls your code and compares what comes back with what should. The first that fails opens here.{#snippet action()}<Button
+            look="path"
+            icon={Check}
+            onclick={() => checker.check()}
+          >
+            Check<kbd>{pretty("Alt+T")}</kbd>
+          </Button>{/snippet}
+      </Blank>{/if}
     {#if r?.missing?.length}<div class="say">
         <p>{r.missing.join(" and ")} {r.missing.length > 1 ? "are" : "is"} not installed here.</p>
         <Button look="path" size="s" busy={checker.busy} onclick={() => checker.install(r!.missing!)}>
@@ -189,26 +191,34 @@
             {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
             {#if t.out}<span class="label">It printed</span>
               <pre class="in">{t.out}</pre>{/if}
-            {#if watchable(t)}<p>
-                <Button
-                  size="s"
-                  icon={History}
-                  onclick={() =>
-                    run("trace.record", checker.path, {
-                      id: t.id,
-                      name: t.name,
-                      got: t.got,
-                      want: t.want,
-                      error: t.ok === false ? (t.error ?? t.message) : undefined,
-                    })}
-                >
-                  Watch it run
-                </Button>
-              </p>{/if}
-            {#if t.own || t.at}<p class="links">
-                {#if t.own}<button onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>
+            {#if watchable(t) || (t.ok === false && can("ask.open")) || t.own || t.at}<p class="ways">
+                {#if t.ok === false && can("ask.open")}<Button
+                    size="s"
+                    icon={Hand}
+                    onclick={() => emit("ask", { question: `Give me a hint for the test “${t.name}”.` })}
+                  >
+                    Hint
+                  </Button>{/if}
+                {#if watchable(t)}<Button
+                    size="s"
+                    icon={History}
+                    onclick={() =>
+                      run("trace.record", checker.path, {
+                        id: t.id,
+                        name: t.name,
+                        got: t.got,
+                        want: t.want,
+                        error: t.ok === false ? (t.error ?? t.message) : undefined,
+                      })}
+                  >
+                    Watch it run
+                  </Button>{/if}
+                {#if t.own}<button class="link" onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>
                     {t.own.path.split("/").pop()}:{t.own.line}
-                  </button>{/if}{#if t.at}<button onclick={() => void ide.open(t.at!.path, { line: t.at!.line })}>
+                  </button>{/if}{#if t.at}<button
+                    class="link"
+                    onclick={() => void ide.open(t.at!.path, { line: t.at!.line })}
+                  >
                     The test, {t.at.path.split("/").pop()}:{t.at.line}
                   </button>{/if}
               </p>{/if}
@@ -273,6 +283,13 @@
 </div>
 
 <style>
+  .ways {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 3px;
+  }
   .tests {
     display: flex;
     flex-direction: column;
@@ -368,7 +385,7 @@
   .head {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 5px;
     flex: 1;
     width: 100%;
     min-width: 0;
@@ -418,7 +435,7 @@
   .more {
     display: grid;
     gap: 9px;
-    padding: 4px 13px 16px 33px;
+    padding: 4px 13px 16px 29px;
   }
   .more pre {
     margin: 0;
@@ -493,18 +510,15 @@
     color: var(--ink-4);
     font-style: normal;
   }
-  .links {
-    display: flex;
-    gap: 16px;
-  }
-  .links button {
+  .link {
+    margin-left: 8px;
     color: var(--ink-3);
     font: 400 12px/1.4 var(--mono);
     text-decoration: underline;
     text-decoration-color: var(--line-3);
     text-underline-offset: 3px;
   }
-  .links button:hover {
+  .link:hover {
     color: var(--ink);
     text-decoration-color: var(--path);
   }
@@ -556,7 +570,7 @@
   }
   input:focus,
   textarea:focus {
-    border-color: var(--path-mid);
+    border-color: var(--path-line);
   }
   .add {
     display: flex;

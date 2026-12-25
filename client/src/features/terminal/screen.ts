@@ -64,10 +64,10 @@ function theme() {
     scrollbarSliderBackground: v("--line-2") + "99",
     scrollbarSliderHoverBackground: v("--line-3"),
     scrollbarSliderActiveBackground: v("--line-3"),
-    black: dark ? "#3c3c45" : "#09090b",
-    white: dark ? "#c8c8d0" : "#6b6b76",
+    black: v(dark ? "--line-3" : "--ink"),
+    white: v(dark ? "--ink-2" : "--ink-4"),
     brightBlack: v("--ink-4"),
-    brightWhite: dark ? "#f4f4f5" : "#33333a",
+    brightWhite: v(dark ? "--ink" : "--ink-2"),
     ...c,
     ...Object.fromEntries(Object.entries(c).map(([k, x]) => ["bright" + k[0].toUpperCase() + k.slice(1), up(x)])),
   };
@@ -239,6 +239,20 @@ export class Screen {
   }
   write(text: string) {
     this.line = this.line.then(() => this.term.write(text));
+  }
+
+  /** Once everything is drawn: to the first error, with the line it came from. The last page of a long complaint explains nothing. */
+  toError() {
+    this.line = this.line.then(() =>
+      this.term.write("", () => {
+        const b = this.term.buffer.active;
+        const text = (y: number) => b.getLine(y)?.translateToString(true) ?? "";
+        let at = 0;
+        while (at < b.length && !/\berror\b/i.test(text(at))) at++;
+        const from = [4, 3, 2].find((n) => / required from here$/.test(text(at - n))) ?? 1;
+        this.term.scrollToLine(at < b.length ? Math.max(0, at - from) : 0);
+      }),
+    );
   }
 
   /* ── Keys ──────────────────────────────────────────────────────────────── */

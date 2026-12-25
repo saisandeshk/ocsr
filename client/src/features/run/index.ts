@@ -48,6 +48,17 @@ command(
     run: () => runner.stop(),
   },
   {
+    id: "run.check",
+    title: "Run and check the memory",
+    also: "leak sanitizer valgrind",
+    group: "Run",
+    when: () => here() && !!runner.path && ["c", "cpp"].includes(langOf(runner.path)),
+    run: () => {
+      runner.option({ sanitize: "address" });
+      return runner.run();
+    },
+  },
+  {
     id: "run.box",
     title: "Give the input in a box, or type it",
     group: "Run",
@@ -60,6 +71,7 @@ command(
   {
     id: "run.asm",
     title: "Show the assembly",
+    also: "disassembly",
     group: "Run",
     keys: "Alt+A",
     when: () => here() && (!!source() || ide.isOpen("asm")),
@@ -83,10 +95,19 @@ command(
     when: () => here() && sql(),
     run: () => runner.database("empty"),
   },
-  { id: "problems.next", title: "Next problem", group: "Run", keys: "F8", when: here, run: () => problems.step(1) },
+  {
+    id: "problems.next",
+    title: "Next problem",
+    also: "error warning",
+    group: "Run",
+    keys: "F8",
+    when: here,
+    run: () => problems.step(1),
+  },
   {
     id: "problems.previous",
     title: "Previous problem",
+    also: "error warning",
     group: "Run",
     keys: "Shift+F8",
     when: here,

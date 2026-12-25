@@ -18,11 +18,13 @@
   import { tick } from "svelte";
   import { desk } from "../../core/desk.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { tip } from "../../ui/tip";
+  import { pretty, tip } from "../../ui/tip";
   import { langOf } from "../../../../shared/syntax";
   import { runner } from "../run/run.svelte";
+  import { amount } from "../run/words";
   import { machine, speeds } from "./machine.svelte";
   import { news } from "./news";
   import Picture from "./Picture.svelte";
@@ -38,10 +40,14 @@
   const busy = $derived(machine.phase === "building" || machine.phase === "recording");
   const file = $derived(machine.path?.split("/").pop() ?? "");
   const kept = $derived(runner.kept(machine.path));
-  const next = $derived(machine.can(ide.active) && !ide.tab?.virtual ? ide.active : machine.path);
+  const next = $derived(machine.can(runner.path) ? runner.path : machine.path);
   const printed = $derived((void machine.version, !!t?.printed.length));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
   const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
+  // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.
+  const leaks = $derived(
+    (void machine.version, t && !machine.stale && /^c(pp)?$/.test(langOf(machine.path ?? "")) ? t.leaks() : []),
+  );
   const address = (text: string) => text === "→" || text.startsWith("0x");
   /** In words: what went wrong, what a call gave back, what the last line changed. */
   const says = $derived.by(() => {
@@ -215,6 +221,18 @@
           <X size={12} />
         </button>
       </p>{/if}
+    {#if leaks.length}<p class="leaks">
+        <span class="label">Never freed</span>{#each leaks.slice(0, 3) as l}<button
+            class="cut"
+            {@attach tip("Go to where it was asked for")}
+            onclick={() => {
+              machine.pause();
+              machine.goStep(l.step);
+            }}
+          >
+            {amount(l.bytes)}{l.count > 1 ? ` in ${l.count} blocks` : ""}<i>&nbsp;{l.name}:{l.line}</i>
+          </button>{/each}{#if leaks.length > 3}<i>and {leaks.length - 3} more</i>{/if}
+      </p>{/if}
     {#if kept.box && !machine.test}<label class="box">
         <TextCursorInput size={13} /><textarea
           rows="2"
@@ -259,7 +277,7 @@
       {#if printed}<div class="out"><Printed /></div>{/if}
     </div>
   {:else if machine.phase === "failed"}
-    <div class="wait">
+    <div class="wait" role="alert">
       <p>{machine.message}</p>
       {#if machine.log}<pre>{machine.log.replace(/\x1b\[[\d;]*m/g, "").slice(0, 6000)}</pre>{/if}<Button
         icon={RotateCcw}
@@ -270,22 +288,24 @@
       </Button>
     </div>
   {:else if busy}<div class="wait late"><p>Recording {file}</p></div>
-  {:else}<div class="wait">
-      <p>Record a run, then move through it in both directions.</p>
-      <p class="faint">
-        Every line that ran, every value it changed, and a picture of what is in memory. Ask any value where it came
-        from.
-      </p>
-      <Button
-        look="path"
-        icon={History}
-        disabled={!machine.can(next)}
-        onclick={() => machine.record(next)}
-        keys="Mod+Shift+Enter"
-      >
-        Record {next?.split("/").pop() ?? "a program"}
-      </Button>{#if !machine.can(next)}<p class="faint">It records C, C++, Rust, Zig and Python.</p>{/if}
-    </div>{/if}
+  {:else}<Blank title="Record a run, then move through it both ways">
+      {machine.can(next)
+        ? "Every line that ran, every value it changed, and a picture of what is in memory."
+        : "It records C, C++, Rust, Zig and Python. Open such a file first."}{#snippet action()}<Button
+          look="path"
+          icon={History}
+          disabled={!machine.can(next)}
+          onclick={() => machine.record(next)}
+        >
+          Record {!next
+            ? "a program"
+            : /\.(h|hh|hpp|hxx|inc)$/.test(next)
+              ? "its program"
+              : next.split("/").pop()}{#if machine.can(next)}<kbd>
+              {pretty("Mod+Shift+Enter")}
+            </kbd>{/if}
+        </Button>{/snippet}
+    </Blank>{/if}
 </div>
 
 <style>
@@ -327,6 +347,7 @@
     min-width: 58px;
     color: var(--ink);
     font-size: 12px;
+    line-height: 20px;
   }
   .where {
     flex: none;
@@ -389,6 +410,29 @@
   .test button:hover {
     background: var(--press);
     color: var(--ink);
+  }
+  .leaks {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: none;
+    height: 28px;
+    padding: 0 13px;
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .leaks button {
+    flex: 0 1 auto;
+    color: var(--warn);
+    font: 500 12px/20px var(--mono);
+  }
+  .leaks button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .leaks > * {
+    flex: none;
   }
   .stale {
     flex: none;

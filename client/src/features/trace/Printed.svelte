@@ -49,7 +49,7 @@
 </script>
 
 <div class="printed" bind:this={box}>
-  <h3>Output</h3>
+  <h3 class="label">Output</h3>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
   <pre bind:this={pre} onclick={go}><span>{whole.slice(0, before)}</span><span class="now"
       >{whole.slice(before, until)}</span
@@ -68,10 +68,7 @@
     height: 28px;
     padding: 0 13px;
     background: var(--bg);
-    color: var(--ink-3);
-    font: var(--t-label);
     line-height: 28px;
-    letter-spacing: 0.04em;
   }
   pre {
     min-height: calc(100% - 40px);
@@ -89,6 +86,5 @@
   }
   .later {
     color: var(--ink-4);
-    opacity: 0.55;
   }
 </style>

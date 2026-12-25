@@ -34,6 +34,8 @@ export type Checked = {
   /** Nothing could be tested, and why. */ broken?: string;
   missing?: string[];
   problems?: Problem[];
+  /** It was built once more, and passes: when it comes back, and when it was built before. */
+  again?: { in: string; last: number };
 };
 /** A case someone wrote for a program of their own. What is left out is not checked. */
 export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };

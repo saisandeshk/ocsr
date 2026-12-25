@@ -3,6 +3,7 @@
   // Strips that share a `kind` (and differ in `name`) exchange tabs by dragging.
   import type { Snippet } from "svelte";
   import { X } from "@lucide/svelte";
+  import { follow, reveal } from "./strip";
   let {
     items,
     active,
@@ -38,7 +39,7 @@
     onkeep?: (id: string) => void;
     onmenu?: (id: string, e: MouseEvent) => void;
     soft?: (t: T) => boolean;
-    /** Has no close button. */ fixed?: (t: T) => boolean;
+    /** Stays: no close button, no closing with the middle button. */ fixed?: (t: T) => boolean;
   } = $props();
   let strip: HTMLElement;
   let held = $state("");
@@ -47,9 +48,7 @@
   $effect(() => {
     active;
     items.length;
-    requestAnimationFrame(() =>
-      strip?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    );
+    requestAnimationFrame(() => reveal(strip));
   });
   function key(e: KeyboardEvent, i: number) {
     const n = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: items.length - 1 }[e.key];
@@ -58,7 +57,7 @@
       onpick(items[n].id);
       requestAnimationFrame(() => (strip.querySelectorAll('[role="tab"]')[n] as HTMLElement)?.focus());
     }
-    if (e.key === "Delete" && onclose) onclose(items[i].id);
+    if (e.key === "Delete" && !fixed(items[i])) onclose?.(items[i].id);
   }
   const mine = (e: DragEvent) => !!held || (!!type && e.dataTransfer!.types.includes(type));
   // Before the tab under the pointer, or after it once past its middle.
@@ -90,7 +89,8 @@
   {@render start?.()}
   <div
     bind:this={strip}
-    class="strip"
+    {@attach follow}
+    class="strip fades"
     role="tablist"
     aria-label={label}
     tabindex="-1"
@@ -109,6 +109,7 @@
         role="tab"
         tabindex={t.id === active ? 0 : -1}
         aria-selected={t.id === active}
+        aria-keyshortcuts={onclose && !fixed(t) ? "Delete" : undefined}
         draggable={!!onmove}
         onpointerdown={(e) => {
           if (e.button === 0) onpick(t.id);
@@ -120,7 +121,7 @@
         onauxclick={(e) => {
           if (e.button === 1) {
             e.preventDefault();
-            onclose?.(t.id);
+            if (!fixed(t)) onclose?.(t.id);
           }
         }}
         onkeydown={(e) => key(e, i)}
@@ -142,7 +143,7 @@
       >
         {@render tab(t)}{#if onclose && !fixed(t)}<button
             tabindex="-1"
-            aria-label="Close"
+            aria-hidden="true"
             onpointerdown={(e) => e.stopPropagation()}
             onclick={(e) => {
               e.stopPropagation();
@@ -174,8 +175,6 @@
     align-self: stretch;
     min-width: 0;
     flex: 1;
-    overflow-x: auto;
-    scrollbar-width: none;
     outline: none;
   }
   .tab {

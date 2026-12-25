@@ -162,6 +162,10 @@ test("a crash stops where it happened and says why", async () => {
   assert.equal(await line(), "6");
   await page.keyboard.press("Shift+F5");
   await says(/Stopped/);
+  await page.keyboard.press("F5");
+  await says(/Segmentation fault/); // the key goes there too, as long as the crash is what is on the screen
+  await page.keyboard.press("Shift+F5");
+  await says(/Stopped/);
 });
 test("two threads that wait for each other are found", async () => {
   await open("deadlock.c");

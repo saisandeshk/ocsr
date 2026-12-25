@@ -4,7 +4,7 @@
    - New memory holds 0xA5 and freed memory 0xDD, so that nothing works by luck.
    - realloc always moves, so a pointer into the old block never works by luck either.
    - A write before or behind a block, a write into freed memory and a second free end the test with a sentence that says so.
-   - heap.held is how many blocks are not freed yet, heap.taken how many were ever given.
+   - heap.held is how many blocks are not freed yet and heap.bytes how large they are together, heap.taken how many were ever given.
    - heap.grants is how many requests are still granted before the heap has nothing left; -1 is no limit.
    - at_the_edge(bytes, n) is a copy of n bytes that ends where memory ends: to read or write one byte more is a crash. */
 #ifndef HEAP_H
@@ -12,7 +12,7 @@
 #include <stdarg.h>
 #include <sys/mman.h>
 
-static struct { long held, taken, grants; } heap = { 0, 0, -1 };
+static struct { long held, taken, grants, bytes; } heap = { 0, 0, -1, 0 };
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,7 +39,7 @@ static void *heap_take(size_t size, size_t align)
     if (refused || size > PTRDIFF_MAX - 2 * align - 4096) { errno = ENOMEM; return 0; }
     char *base = (char *)__libc_malloc(sizeof(struct heap_block) + align + size + HEAP_TAIL); if (!base) return 0;
     char *p = (char *)(((uintptr_t)base + sizeof(struct heap_block) + align - 1) / align * align); struct heap_block *b = (struct heap_block *)p - 1;
-    b->base = base; b->size = size; b->pad = b->mark = HEAP_LIVE; memset(p, 0xA5, size); memset(p + size, 0xFD, HEAP_TAIL); heap_enter(); heap.held++; heap_leave(); return p;
+    b->base = base; b->size = size; b->pad = b->mark = HEAP_LIVE; memset(p, 0xA5, size); memset(p + size, 0xFD, HEAP_TAIL); heap_enter(); heap.held++; heap.bytes += (long)size; heap_leave(); return p;
 }
 static struct heap_block *heap_block_of(void *p, const char *freed)
 {
@@ -60,7 +60,7 @@ void free(void *p)
 {
     if (!p) return;
     int e = errno; struct heap_block *b = heap_block_of(p, "A block of %zu bytes was freed twice.\n"); b->mark = HEAP_DEAD; memset(p, 0xDD, b->size);
-    heap_enter(); heap.held--; struct heap_block *old = b; if (b->size < 1 << 16) { old = heap_dead.block[heap_dead.at]; heap_dead.block[heap_dead.at] = b; heap_dead.at = (heap_dead.at + 1) % 256; } heap_leave();
+    heap_enter(); heap.held--; heap.bytes -= (long)b->size; struct heap_block *old = b; if (b->size < 1 << 16) { old = heap_dead.block[heap_dead.at]; heap_dead.block[heap_dead.at] = b; heap_dead.at = (heap_dead.at + 1) % 256; } heap_leave();
     if (old) { heap_look(old); __libc_free(old->base); } errno = e;
 }
 void *realloc(void *p, size_t size)

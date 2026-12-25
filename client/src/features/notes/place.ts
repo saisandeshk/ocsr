@@ -47,7 +47,7 @@ export async function visit(href: string, o: { title?: string; quote?: string; w
     if (o.workspace) await enter(o.workspace, p.kind === "code" ? "ide" : "desk");
     if (!desk.ws) return;
     if (p.kind === "code") return await openFile(p, o.quote);
-    const at = { ...p.at, ...(o.quote ? { find: o.quote.slice(0, 300) } : {}) };
+    const at = { ...p.at, ...(o.quote ? { find: o.quote.slice(0, p.kind === "pdf" ? 1500 : 300) } : {}) };
     if (!p.url) return void desk.add({ kind: p.kind, ref: p.ref, title: o.title || p.ref!.split("/").pop()!, at });
     // Whoever knows the address may read the place in it better than we do, and is the only one to for a page's passage.
     const s = (await identify(p.url)) || { kind: p.kind, url: p.url, title: "" };

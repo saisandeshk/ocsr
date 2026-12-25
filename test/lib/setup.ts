@@ -93,7 +93,14 @@ export function place(dir: string, tools: string) {
   return {
     home,
     bin,
-    env: { HOME: home, PATH: bin, LANG: "C.UTF-8", USER: userInfo().username, TERM: "dumb" } as Record<string, string>,
+    env: {
+      HOME: home,
+      PATH: bin,
+      LANG: "C.UTF-8",
+      USER: userInfo().username,
+      TERM: "dumb",
+      OCSR_FETCH: "later",
+    } as Record<string, string>,
   };
 }
 

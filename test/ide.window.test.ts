@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+
+// The IDE as someone uses it, by keyboard: what only shows when the parts work together.
+let d: Desk;
+let a: Awaited<ReturnType<typeof openApp>>;
+const slow = 8000 * patience;
+before(async () => {
+  d = await startDesk();
+  a = await openApp(d);
+  a.page.setDefaultTimeout(slow);
+});
+after(async () => {
+  await a.browser.close();
+  await d.stop();
+});
+
+async function space(name: string, files: Record<string, string>, tabs: string[] = []) {
+  const { id } = (await d.api("POST", "/workspaces", { name })).data;
+  await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs, active: tabs.at(-1) ?? null } });
+  await a.go("/w/" + id);
+  await a.page.waitForFunction((n) => document.title === n, name);
+  await a.page.waitForSelector(tabs.length ? ".view-line" : ".blank");
+  return id as string;
+}
+const text = async (id: string, path: string) => (await d.api("GET", `/workspaces/${id}/file/${path}`)).data.text;
+async function until(what: string, f: () => Promise<unknown>) {
+  for (const end = Date.now() + slow; ;) {
+    if (await f()) return;
+    if (Date.now() > end) assert.fail(what);
+    await new Promise((r) => setTimeout(r, 40));
+  }
+}
+const focused = () =>
+  a.page.evaluate(
+    () => (document.activeElement as HTMLInputElement | null)?.placeholder ?? document.activeElement?.tagName,
+  );
+
+test("a command chosen in the palette may open it again, and keys pressed at once are not lost", async () => {
+  const id = await space("Palette", {});
+  const { keyboard } = a.page;
+  await keyboard.press("Control+Shift+P");
+  await keyboard.type("new file");
+  await a.page.locator("#found [aria-selected=true]", { hasText: "New file" }).waitFor();
+  await keyboard.press("Enter");
+  await until("the box asks for a name", async () => /Name the file/.test(String(await focused())));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.match(String(await focused()), /Name the file/, "and stays");
+  await keyboard.press("Escape");
+  await keyboard.press("Control+Alt+N");
+  await keyboard.type("quick.txt");
+  await keyboard.press("Enter");
+  await until("the file is made", async () => (await text(id, "quick.txt")) === "");
+});
+
+test("a command is found under the name another editor gives it, and a word nobody uses says so", async () => {
+  await space("Words", { "a.c": "int main(void) { return 0; }\n" }, ["a.c"]);
+  const { keyboard } = a.page;
+  await keyboard.press("Control+Shift+P");
+  await keyboard.type("breakpoint");
+  await a.page.locator("#found [aria-selected=true]", { hasText: "Stop at this line" }).waitFor();
+  await keyboard.press("Control+A");
+  await keyboard.type("qqq");
+  await a.page.locator("#found", { hasText: /^\s*Nothing matches that\.\s*$/ }).waitFor();
+  await keyboard.press("Escape");
+});
+
+test("after a box was open, cut, copy and paste still work in the code", async () => {
+  const lines = ["one", "two", "three", "four", ""].join("\n");
+  const id = await space("Clipboard", { "a.txt": lines, "b.txt": "" }, ["b.txt", "a.txt"]);
+  const { keyboard } = a.page;
+  await a.page.locator(".view-line", { hasText: "four" }).click();
+  // It failed in one of three: often enough to show in eight.
+  for (let i = 0; i < 8; i++) {
+    await keyboard.press("Control+G");
+    await a.page.locator("dialog[open] input").waitFor();
+    await keyboard.type("2");
+    await keyboard.press("Enter");
+    await a.page.locator("dialog[open]").waitFor({ state: "detached" });
+    await keyboard.press("Shift+ArrowDown");
+    await keyboard.press("Control+X");
+    await a.page.locator(".view-line", { hasText: "two" }).waitFor({ state: "detached" });
+    await keyboard.press("Control+V");
+    await a.page.locator(".view-line", { hasText: "two" }).waitFor();
+  }
+  await until("the text is as it was", async () => (await text(id, "a.txt")) === lines);
+});
+
+test("a new name reaches files whose tabs were not looked at yet, letters typed at once included; one Undo takes it back", async (t) => {
+  const files = {
+    "sum.h": "int sum(int a, int b);\n",
+    "sum.c": '#include "sum.h"\nint sum(int a, int b) { return a + b; }\n',
+    "main.c": '#include "sum.h"\nint main(void) { return sum(1, 2); }\n',
+  };
+  const id = await space("Rename", files, ["sum.h", "sum.c", "main.c"]);
+  const { keyboard } = a.page;
+  // It stands alone in the status bar when it is neither starting nor being fetched.
+  const ready = a.page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  const here = await ready.waitFor().then(
+    () => true,
+    () => false,
+  );
+  if (!here) return t.skip("clangd is not here yet");
+  await a.page.locator(".view-line", { hasText: "return" }).locator("span", { hasText: /^sum$/ }).last().click();
+  await keyboard.press("F2");
+  await a.page.locator(".monaco-editor.rename-box").waitFor();
+  await keyboard.type("add");
+  await keyboard.press("Enter");
+  await shown(a.page, a.page.locator(".toast", { hasText: "Changed 3 files" }));
+  for (const [path, was] of Object.entries(files))
+    await until(path, async () => (await text(id, path)) === was.replace(/\bsum\(/, "add("));
+  await a.page.locator(".toast button", { hasText: "Undo" }).click();
+  for (const [path, was] of Object.entries(files)) await until(path, async () => (await text(id, path)) === was);
+  assert.deepEqual(a.errors, []);
+});
+
+test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {
+  const files = {
+    "a.c": "#include <stdio.h>\nint main(void)\n{\n    \n}\n",
+    "b.cpp": "#include <vector>\nint size(std::vector<int> &v) { return v.size(); }\n",
+  };
+  await space("Suggestions", files, ["b.cpp", "a.c"]);
+  const { keyboard } = a.page;
+  const ready = a.page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  if (!(await ready.waitFor().then(() => true, () => false))) return t.skip("clangd is not here yet"); // prettier-ignore
+  const suggested = async (word: string) => {
+    await keyboard.press("Control+G");
+    await a.page.locator("dialog[open] input").waitFor();
+    await keyboard.type("4");
+    await keyboard.press("Enter");
+    await a.page.locator("dialog[open]").waitFor({ state: "detached" });
+    await keyboard.press("End");
+    await keyboard.type(word, { delay: 30 });
+    const row = a.page.locator(".suggest-widget.visible .monaco-list-row");
+    await row.first().waitFor();
+    await a.page.waitForTimeout(700);
+    const list = (await row.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    await keyboard.press("Escape");
+    for (const _ of word) await keyboard.press("Backspace");
+    return list;
+  };
+  const loop = await suggested("whi");
+  assert.equal(loop.filter((x) => /^while\b/.test(x)).length, 1, loop.join(" | "));
+  const names = await suggested("for");
+  assert.ok(!names.some((x) => x.includes("::")), names.join(" | "));
+  assert.ok((await suggested("prin")).some((x) => x.startsWith("printf")));
+});

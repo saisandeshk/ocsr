@@ -40,6 +40,8 @@ export class Session {
   private reason?: Why;
   private last?: number;
   private once?: Point;
+  /** How many of Rust's panics were seen on this screen. */
+  private panics = 0;
   private libraries = false;
   private stepping?: Go;
   private leaving?: string;
@@ -210,6 +212,7 @@ export class Session {
     this.built = built;
     this.near = reached(built, this.dir);
     this.mark = randomUUID();
+    this.panics = 0;
     const screen = (this.screen = new Screen(
       this.size,
       (data) => this.screen === screen && this.tell({ say: "out", data }),
@@ -247,6 +250,7 @@ export class Session {
         COLORTERM: "truecolor",
         ...built.env,
         OCSR_DEBUG: this.mark,
+        OCSR_WORKSPACE: this.workspace,
       }).filter(
         ([k, v]) => v !== undefined && !/^(OCSR_(HOME|CACHE|PORT)|NODE_OPTIONS|INVOCATION_ID|JOURNAL_STREAM)$/.test(k),
       ),
@@ -318,8 +322,13 @@ export class Session {
       if (w.kind === "point" && w.points?.every((p) => p === "once")) this.reason = { ...w, kind: "step" };
       void this.sync().catch(() => {});
     }
-    if (panic && w.points?.includes(panic.id))
-      w.message = [...(this.screen?.kept ?? "").matchAll(/panicked at [^\r\n]*:\r?\n([^\r\n]+)/g)].at(-1)?.[1]; // Rust has just printed why
+    if (panic && w.points?.includes(panic.id)) {
+      // Rust has just printed why. That may still be on its way through the terminal.
+      const said = () => [...(this.screen?.kept ?? "").matchAll(/panicked at [^\r\n]*:\r?\n([^\r\n]+)\r?\n/g)];
+      for (let i = 0; i < 50 && said().length <= this.panics; i++) await new Promise((r) => setTimeout(r, 10));
+      this.panics = said().length;
+      w.message = said().at(-1)?.[1];
+    }
     const seen = await e.look({ ...this.want, thread: w.thread, depth: 40 });
     if (run !== this.run || this.engine !== e) return;
     // Stepping past the end of main lands in the C library, where there is nothing to see. Let the program finish.

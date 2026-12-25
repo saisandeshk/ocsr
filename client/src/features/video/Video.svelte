@@ -1,6 +1,7 @@
 <script lang="ts">
   // A video, made for studying: its length as a line with the chapters on it, what is said beside it, and a hand on it
   // from everywhere. The picture and its own controls are the player's; everything around them is ours.
+  import { sight } from "../../core/sights.svelte";
   import {
     Copy,
     Ellipsis,
@@ -24,6 +25,7 @@
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
@@ -165,6 +167,7 @@
     desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) });
     last = desk.sources.find((s) => s.id === id)?.at;
   }
+  $effect(() => on("leaving", mark));
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
   function call(title: string, by?: string) {
     if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
@@ -200,6 +203,21 @@
   function note() {
     emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) });
   }
+  $effect(() => {
+    if (!active) return;
+    return sight({
+      id: "reading",
+      kind: "moment",
+      order: 10,
+      title: () => `${source.title} at ${clock(reel.at)}`,
+      get: () =>
+        lines
+          .filter((l) => l.at > reel.at - 100 && l.at < reel.at + 25)
+          .map((l) => `${clock(l.at)} ${l.text}`)
+          .join("\n") || `The video "${source.title}" at ${clock(reel.at)}. It has no transcript.`,
+      offers: () => (lines.length ? ["Explain what was just said"] : []),
+    });
+  });
   const speed = (r: number) => {
     setPref("videoRate", r);
     player?.rate(r);
@@ -457,9 +475,10 @@
     {#if parts.length}
       <section class="beside">
         <div class="heads">
-          <div role="tablist" aria-label="About this video">
+          <div role="tablist" aria-label="About this video" {@attach arrows}>
             {#each parts as [p, label]}<button
                 role="tab"
+                tabindex={part === p ? 0 : -1}
                 aria-selected={part === p}
                 onclick={() => setPref("videoPart", p)}
               >
@@ -658,9 +677,6 @@
     outline: none;
     color: var(--ink);
     font: 400 12.5px/1 var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   .part {
     position: relative;

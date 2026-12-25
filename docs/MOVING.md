@@ -88,6 +88,16 @@ Each one can be replaced by a folder of yours, a fork or a branch:
 
 With a `path`, ocsr reads your folder and changes nothing in it, and what you edit there shows up in the app. Without one it fetches the parts it needs. **Settings, This desk, Fetch the newest** brings those up to date.
 
+## Someone else who answers
+
+**Ask** (`Alt+Q`) is off until you choose who answers, under **Settings, Asking**. The choices are the `claude` commands on the machine, each with the plan it is signed in to. Any other program can take their place, also one that runs on the machine itself. Name it in `~/ocsr/config.json` and choose it in the settings:
+
+```json
+"ask": { "command": "ollama run qwen3" }
+```
+
+It gets the question as plain text, with what you see around it, and writes the answer as Markdown.
+
 ## Another compiler
 
 The desk uses the compilers a terminal would. Open one on the machine, make sure `gcc --version`, or whatever you are changing, says what you want, and run `ocsr restart` there. The service takes over that `PATH`, and **Settings, This desk** shows what it found.

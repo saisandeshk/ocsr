@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { chromium, type FrameLocator } from "playwright-core";
+import { chromium, type FrameLocator, type Page } from "playwright-core";
 import { root } from "./lib/desk.ts";
 import { patience, run, until, world } from "./lib/setup.ts";
 
@@ -32,7 +32,7 @@ describe(
     const says = async (word: string) =>
       until(`the tunnel to be ${word}, it is: ${w.laptop.state()}`, () => w.laptop.state().startsWith(word));
     /** The app as the person at the laptop has it: inside the helper's page, which may put in a new frame at any time. */
-    const inApp = async (f: (app: FrameLocator) => Promise<unknown>) => {
+    const inApp = async (f: (app: FrameLocator, page: Page) => Promise<unknown>) => {
       const b = await until("the window", () =>
         chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null),
       );
@@ -43,7 +43,7 @@ describe(
             ?.pages()
             .find((p) => p.url().startsWith("chrome-extension://")),
         );
-        await f(page.frameLocator("iframe#app"));
+        await f(page.frameLocator("iframe#app"), page);
       } finally {
         await b.close();
       }
@@ -121,6 +121,8 @@ describe(
     test("a newer helper waits until the window is closed", async () => {
       const mine = join(w.laptop.share, "helper/new.txt");
       writeFileSync(join(w.code.here, "helper/new.txt"), "new");
+      const page = join(w.code.here, "helper/desk.js");
+      writeFileSync(page, read(page) + '\ndocument.documentElement.dataset.newer = "yes";\n');
       await w.machine.ocsr("restart");
       await until("the newer helper", () => existsSync(join(w.laptop.share, "next/version")), 25_000);
       await w.laptop.ocsr("open");
@@ -129,6 +131,10 @@ describe(
       await w.laptop.ocsr("open");
       assert.ok(existsSync(mine));
       await seen();
+      await inApp(async (_, page) =>
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.newer), "yes"),
+      );
+      w.code.git(w.code.here, "checkout", "-q", "helper/desk.js");
     });
     test("the app updates the desk, and the window comes back by itself", async () => {
       w.code.publish("A better desk", { "server/better.ts": "export {};\n" });

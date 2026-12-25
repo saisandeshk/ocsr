@@ -1,5 +1,6 @@
 // The search through all files: what is asked, what was found, and which row is current. It outlives the panel, so
 // F4 goes on through the results while the panel is closed.
+import { flushSync } from "svelte";
 import type { Findings, FoundLine, Query } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
@@ -54,6 +55,8 @@ class Find {
     ide.show("find");
     this.asked++;
     this.soon(0);
+    // Drawn now, not a moment later: the next key belongs to the box.
+    flushSync();
   }
   /** What the server is asked. In the box for files, a ! leaves something out. */
   private query(): Query {
