@@ -79,7 +79,11 @@ export function sentence(said: string, what: string) {
 
 // Changing something: with the owner's own settings, hooks and keys, as in their terminal. What would ask a question there
 // has nobody to ask here, and says so at once.
-const act = (cwd: string, args: string[], o: { input?: string; ms?: number } = {}) =>
+export const act = (
+  cwd: string,
+  args: string[],
+  o: { input?: string; ms?: number; signal?: AbortSignal; heard?: (said: string) => void } = {},
+) =>
   new Promise<string>((done, lost) => {
     const p = spawn("git", args, {
       cwd,
@@ -99,17 +103,27 @@ const act = (cwd: string, args: string[], o: { input?: string; ms?: number } = {
     let out = "";
     let err = "";
     let late = false;
-    const end = setTimeout(() => {
-      late = true;
+    const stop = () => {
       try {
         process.kill(-p.pid!, "SIGTERM");
       } catch {}
+    };
+    const end = setTimeout(() => {
+      late = true;
+      stop();
     }, o.ms ?? 30_000);
+    o.signal?.addEventListener("abort", stop, { once: true });
     p.stdout.on("data", (b) => out.length < 1e5 && (out += b));
-    p.stderr.on("data", (b) => err.length < 1e5 && (err += b));
+    p.stderr.on("data", (b) => {
+      if (o.heard) o.heard(String(b));
+      // How far it is, said again and again on one line, is not what went wrong.
+      err = (err + b).replace(/[^\r\n]*\r(?!\n)/g, "").slice(-1e5);
+    });
     p.on("error", () => (clearTimeout(end), lost(new Fail(500, "Git cannot be started on this machine."))));
     p.on("close", (code) => {
       clearTimeout(end);
+      o.signal?.removeEventListener("abort", stop);
+      if (o.signal?.aborted) return lost(o.signal.reason);
       if (!code && !late) return done(out);
       lost(
         late

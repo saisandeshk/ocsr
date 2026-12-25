@@ -17,11 +17,13 @@ const own = (file) =>
 let config = null;
 /** @type {Map<string, Site>} */
 const sites = new Map(),
-  players = new Set();
+  players = new Set(),
+  /** Files that a click in a page has led to. */
+  led = new Set();
 /** @type {HTMLIFrameElement | undefined} */
 let app;
 let look = { dark: true, colors: {} },
-  keys = { chords: [], links: [] },
+  keys = { chords: [], links: [], files: [] },
   hosts = { hosts: {}, dark: false },
   heard = false;
 
@@ -169,14 +171,31 @@ const wishes = {
   place({ hash }) {
     if (hash !== location.hash) history.replaceState(null, "", hash || "#/");
   },
-  keys({ chords, links }) {
-    keys = { chords, links };
+  keys({ chords, links, files }) {
+    keys = { chords, links, files };
     all().forEach(settle);
   },
   hosts(m) {
     hosts = m;
     sites.forEach(size);
     all().forEach(settle);
+  },
+  async fetch({ url }) {
+    const site = (/** @type {string} */ u) => hostOf(u).split(".").slice(-2).join(".");
+    let got = {};
+    if (led.has(url) || [...sites.values()].some((s) => site(s.url) === site(url)))
+      try {
+        const r = await fetch(url, { credentials: "include", signal: AbortSignal.timeout(30 * 60_000) }),
+          called = r.headers.get("content-disposition") || "";
+        if (r.ok && (called || !/^text\/html/.test(r.headers.get("content-type") || "")))
+          got = {
+            data: await r.blob(),
+            name:
+              decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(called)?.[1] || "") ||
+              /filename="?([^";]+)/i.exec(called)?.[1],
+          };
+      } catch {}
+    tell({ on: "fetched", url, ...got });
   },
   open({ id, url }) {
     shut(id);
@@ -339,7 +358,10 @@ chrome.runtime.onConnect.addListener(async (port) => {
       if (!port.site) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
     } else if (!id) return;
     else if (m.say === "icon") void picture(m.url).then((data) => report(id, { say: "icon", data }));
-    else if (main || ["open", "zoom", "note", "code"].includes(m.say)) report(id, m);
+    else if (main || ["open", "take", "zoom", "note", "code"].includes(m.say)) {
+      if (m.say === "take" || m.say === "open") led.add(m.url);
+      report(id, m);
+    }
   });
   settle(port);
 });
@@ -507,7 +529,10 @@ for (const when of ["onDOMContentLoaded", "onCompleted"])
 // "Aborted" is a page that was left before it arrived, or a file that was saved instead.
 chrome.webNavigation.onErrorOccurred.addListener(
   watch((id, s, d) => {
-    if (d.error === "net::ERR_ABORTED") return report(id, { say: "loaded" });
+    if (d.error === "net::ERR_ABORTED") {
+      led.add(d.url);
+      return report(id, { say: "loaded", saved: d.url });
+    }
     s.url = d.url;
     report(id, { say: "failed", url: d.url, error: d.error.replace("net::ERR_", "") });
   }),

@@ -318,6 +318,7 @@ export const specs: Record<string, Spec> = {
         disableOrganizeImports: true,
         analysis: {
           typeCheckingMode: "standard",
+          extraPaths: p.memo.path ?? [],
           autoImportCompletions: true,
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,
@@ -346,6 +347,7 @@ export const specs: Record<string, Spec> = {
                 "OptionalCall",
                 "OptionalOperand",
                 "PossiblyUnbound",
+                "PossiblyUnboundVariable",
                 "RedeclaredClass",
                 "TypedDictNotRequiredAccess",
                 "PrivateImportUsage",

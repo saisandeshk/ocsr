@@ -51,7 +51,12 @@
           }}
         >
           {t.action.label}
-        </button>{/if}<button aria-label="Dismiss" onclick={() => dismiss(t.id)}><X size={13} /></button>
+        </button>{/if}{#if t.stay}{#if t.share !== undefined}<i style:scale="{t.share} 1"></i>{/if}{:else}<button
+          aria-label="Dismiss"
+          onclick={() => dismiss(t.id)}
+        >
+          <X size={13} />
+        </button>{/if}
     </div>{/each}
 </div>
 
@@ -68,6 +73,8 @@
     pointer-events: none;
   }
   .toast {
+    position: relative;
+    overflow: clip;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -79,6 +86,16 @@
     font: 500 13px/1.45 var(--sans);
     box-shadow: var(--shadow);
     pointer-events: auto;
+  }
+  .toast i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background: var(--path);
+    transform-origin: left;
+    transition: scale 0.2s linear;
   }
   .bad {
     background: var(--bad);

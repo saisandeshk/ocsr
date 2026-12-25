@@ -152,10 +152,13 @@ export async function dress(d: Doc): Promise<Doc> {
     if (c.kind === "raw" || (!c.source.trim() && !c.outputs)) return "";
     const lines = c.source.trimEnd().split("\n").length;
     const code = `<pre class="code-text"><code>${c.html ?? esc(c.source)}</code></pre>`;
-    const title = /^#\s*@title\s*(.*?)\s*(?:\{.*)?$/m.exec(c.source.split("\n")[0])?.[1];
+    // Folded code is called what its author called it, or what its first line says about it.
+    const title = /^#\s*(?:@title\s*)?(?!hide)(.*?)\s*(?:\{.*)?$/.exec(c.source.split("\n")[0])?.[1];
     const given = c.outputs ? `<div class="given" data-given="${c.id}"></div>` : "";
     return `<div class="code cell" data-cell="${c.id}" data-lines="${lines}">${
-      c.hidden ? `<details class="fold"><summary>${esc(title || "Code")}</summary>${code}</details>` : code
+      c.hidden
+        ? `<details class="fold"><summary>${esc(title?.split(/[:.] /)[0].slice(0, 60) || "Code")}</summary>${code}</details>`
+        : code
     }${given}</div>`;
   });
   return { ...d, toc, html: out.filter(Boolean).join("\n") };

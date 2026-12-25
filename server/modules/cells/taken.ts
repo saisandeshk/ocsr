@@ -29,11 +29,12 @@ export function renamed(dir: string, from: string, to: string) {
   const now = all.map(([p, r]) => [p === from || p.startsWith(from + "/") ? to + p.slice(from.length) : p, r]);
   if (now.some(([p], i) => p !== all[i][0])) keep(dir, Object.fromEntries(now));
 }
-/** A name that is free there: "demo.ipynb", then "demo-2.ipynb". */
+/** A place that is free there: "notebooks/demo.ipynb", then "notebooks/demo-2.ipynb". They have a folder of their own, as exercises
+ *  do: many books keep their data in "../data", and that should not be outside of the workspace. */
 export function free(dir: string, name: string) {
   // eslint-disable-next-line no-control-regex
   const safe = name.replace(/[/\\\x00-\x1f]+/g, "-").replace(/^\.+/, "") || "notebook.ipynb";
-  const base = /\.ipynb$/i.test(safe) ? safe : safe + ".ipynb";
+  const base = "notebooks/" + (/\.ipynb$/i.test(safe) ? safe : safe + ".ipynb");
   let now = base;
   for (let n = 2; existsSync(join(dir, now)); n++) now = base.replace(/(\.\w+)$/, `-${n}$1`);
   return now;

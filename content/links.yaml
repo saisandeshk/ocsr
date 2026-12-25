@@ -8,6 +8,20 @@
 #   builds     finished implementations to compare your own with
 #
 # A folder or section alone means all of it; "x: [a, b]" only those; "x: {not: [a, b]}" all but those.
+#
+# `moved` says where an address of the roadmap leads today when its own page is gone, and what the reader should know then.
+
+moved:
+  https://dabeaz-course.github.io/practical-python/:
+    to: https://web.archive.org/web/2026/https://dabeaz-course.github.io/practical-python/
+    say: "Its author has taken the course off the web. This is the Internet Archive's copy; [the files for its exercises](https://web.archive.org/web/20220425213406id_/https://codeload.github.com/dabeaz-course/practical-python/zip/refs/heads/master) are there too."
+  # Chapters of the second edition that are not on d2l.ai: each section is a notebook, and leads to the next.
+  https://d2l.ai/chapter_lm-encoders/index.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-encoders/word-embeddings.ipynb}
+  https://d2l.ai/chapter_lm-encoders/word-embeddings.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-encoders/word-embeddings.ipynb}
+  https://d2l.ai/chapter_lm-data/index.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-data/crawl.ipynb}
+  https://d2l.ai/chapter_lm-pretrained/scoring.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-pretrained/scoring.ipynb}
+  https://d2l.ai/chapter_lm-pretrained/eval-suites.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-pretrained/eval-suites.ipynb}
+  https://d2l.ai/chapter_lm-pretrained/interpretability.html: {to: https://github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_lm-pretrained/interpretability.ipynb}
 
 builds:
   btree-store-c: {title: B+ tree storage engine in C, use: "A disk file of 4 KiB pages with a page cache, node splits, linked leaves for range scans and a rollback journal."}

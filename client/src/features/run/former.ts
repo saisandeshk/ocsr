@@ -1,6 +1,7 @@
 // Libraries change their names, and most notebooks and answers on the web are older than the library that runs them. For what is
-// gone: what does the same now. Tried on the last line of an error, as Python says it. Every entry was checked against the
-// libraries of 2026 (test/former.test.ts has their words).
+// gone: what does the same now. And for what was never here, because it belongs to Colab or Kaggle or a graphics card: what to
+// do instead. Tried on the last line of an error, as Python says it, with the line of the program behind it. Every entry was
+// checked against the libraries of 2026 (test/notebooks.test.ts has their words).
 
 type Entry = [when: RegExp, now: string | ((m: RegExpExecArray) => string)];
 /** One name for another, in a module that said it has none: `np.product` → `np.prod`. */
@@ -97,6 +98,25 @@ const entries: Entry[] = [
   moved("inspect", { getargspec: "inspect.getfullargspec" }),
   [/No module named 'imp'/, "What it did, `importlib` does now."],
 
+  /* Elsewhere */
+  [
+    /No module named 'google(?:\.colab)?'[^]*\bgoogle\.colab\b/,
+    "This belongs to Colab. Here a notebook reads and writes the files beside it, so leave it out.",
+  ],
+  [
+    /No such file or directory: '\/kaggle\/input\/([\w-]+)/,
+    (m) =>
+      `This file is on Kaggle. Download the data of \`${m[1]}\` there, put it beside the notebook, and read it from here.`,
+  ],
+  [
+    /No such file or directory: '\/content\/(?:drive\/(?:My ?Drive\/)?)?([^']+)/,
+    (m) => `\`/content\` is Colab's. Put \`${m[1].split("/").pop()}\` beside the notebook, and leave the folders out.`,
+  ],
+  [
+    /Torch not compiled with CUDA enabled|No CUDA GPUs are available|Cannot access accelerator device when none is available|Found no NVIDIA driver/,
+    "There is no graphics card here that PyTorch can use. Leave `.cuda()` out, or use `.to(device)` with `device = 'cuda' if torch.cuda.is_available() else 'cpu'`.",
+  ],
+
   /* TensorFlow 1 */
   [
     /module 'tensorflow' has no attribute '(?:Session|placeholder|global_variables_initializer|get_variable|app|flags)'|No module named 'tensorflow\.contrib/,
@@ -104,8 +124,9 @@ const entries: Entry[] = [
   ],
 ];
 
-/** What became of something that is gone, in one sentence. Names stand between backticks. */
-export function former(error: string): string | null {
+/** What became of something that is gone, in one sentence. Names stand between backticks. `line`: where it was asked for. */
+export function former(error: string, line = ""): string | null {
+  if (line) error += "\n" + line;
   for (const [when, now] of entries) {
     const m = when.exec(error);
     if (m) return typeof now === "string" ? now : now(m);

@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import termios
+import threading
 import time
 
 from .wrong import Say
@@ -177,6 +178,13 @@ class Magics:
             f'{env} {shlex.quote(to["uv"])} pip "$c" --python {shlex.quote(to["python"])} "$@"; }}; pip3() {{ pip "$@"; }}\n{text}'
         )
 
+    def settle(self):
+        """A shell has ended that may have added packages."""
+        if self.pip:
+            to, self.pip = self.pip, None
+            self.session.site(to.get("site"))
+            self.packages(site=to.get("site"))
+
     def packages(self, names=(), site=None):
         """The desk hears that packages came or went: what checks the code looks for them again."""
         import sysconfig
@@ -239,10 +247,7 @@ class Magics:
                 self.session.loop.add_reader(ours, self.left, ours)
             else:
                 os.close(ours)
-            if self.pip:
-                to, self.pip = self.pip, None
-                self.session.site(to.get("site"))
-                self.packages(site=to.get("site"))
+            self.settle()
 
     def left(self, fd):
         try:
@@ -741,6 +746,58 @@ class Listed:
             show = mine or show[: self.MOST - 2]
             show = [*show, b"   and %d others" % (len(self.all) - len(show))]
         return b"".join(l + b"\n" for l in show) + self.rest
+
+
+def adopt(magics):
+    """A pip that the code of a cell starts itself, `subprocess.run([sys.executable, "-m", "pip", "install", …])`, is that of
+    `%pip`: the system's Python would refuse it, and what it added would not be within reach."""
+    session, popen, system = magics.session, subprocess.Popen, os.system
+
+    class Popen(popen):
+        after = None
+
+        def __init__(self, args, *more, **how):
+            with contextlib.suppress(Exception):
+                args = self.meant(args, how)
+            super().__init__(args, *more, **how)
+
+        def meant(self, args, how):
+            if threading.current_thread() is not threading.main_thread():
+                return args
+            if isinstance(args, str):
+                self.after = magics.settle
+                return magics.with_pip(args) if how.get("shell") else args
+            words = [os.fspath(a) for a in args]
+            if words[0] == sys.executable or re.fullmatch(r"python[\d.]*", words[0]):
+                words = words[2:] if words[1:3] == ["-m", "pip"] else [""]
+            if not re.fullmatch(r"pip[\d.]*", words[0]) or words[1:2] not in (["install"], ["uninstall"], ["list"], ["show"], ["freeze"]):
+                return args
+            to = session.ask("pip")
+            if to.get("why"):
+                return args
+            env = {**(how.get("env") or os.environ), **to.get("env", {})}
+            command, rest = [to["uv"], "pip", words[1], "--python", to["python"]], [w for w in words[2:] if w not in NOT_UV]
+            if words[1] == "install":
+                self.folder = tempfile.TemporaryDirectory()
+                command += magics.fitting(command, rest, env, self.folder.name)
+            self.after = lambda: (session.site(to.get("site")), magics.packages([module_of(w) for w in rest if w[0].isalpha()], to.get("site")))
+            how["env"] = env
+            return [*command, *rest]
+
+        def wait(self, *a, **k):
+            code = super().wait(*a, **k)
+            after, self.after = self.after, None
+            if after:
+                after()
+            return code
+
+    def shell(line):
+        try:
+            return system(magics.with_pip(line))
+        finally:
+            magics.settle()
+
+    subprocess.Popen, os.system = Popen, shell
 
 
 # Options of pip that take the next word with them.

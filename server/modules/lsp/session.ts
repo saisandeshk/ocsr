@@ -523,6 +523,11 @@ export class Session {
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
   }
 
+  /** A program that runs has put more places on Python's path: its modules are known from there on. */
+  path(paths: string[]) {
+    this.place.memo.path = [...new Set([...(this.place.memo.path ?? []), ...paths])].slice(-20);
+    if (this.live) this.follow();
+  }
   /** Python packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
     if (!this.live || !this.spec.later) return;

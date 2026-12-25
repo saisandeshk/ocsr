@@ -67,6 +67,14 @@ What is in front of the reader says so with `sight({ id, kind, order, title, get
 
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
+## Notebooks
+
+A notebook is Python text with `# %%` lines in the one editor there is, never one editor for each cell. So completion, search, Vim, the history and merging work in it without knowing of it. The file stays what its author made: `server/modules/cells/notebook.ts` knows where every cell stands in the JSON and writes only what changed, byte for byte the way the file is written elsewhere. The files module calls this a *guise* (`files.guises`): a file whose text is not its content.
+
+- **The session** (`native/cells/`, standard library only) is run by the workspace's own Python, holds the names, and speaks to `server/modules/cells/book.ts` over pipes. It belongs to workspace and file, and outlives the window. What people type in cells that is not Python (`!ls`, `%pip`, `%%bash`, `np.dot?`) is translated in `shared/cells.ts`, one rule for the session, the colors and the language servers.
+- **In the editor** (`client/src/features/cells/stage.svelte.ts`) results are view zones, drawn only near the view. Whatever gets its height later must not move what is being read or written: every change of layout goes through `still()`.
+- **From the web** (`server/modules/cells/web.ts`, `shared/notebooks.ts`) a notebook is a document like a lesson, with the ref `web/github.com/…`. The server sends its cells, results and colors; `client/src/features/lesson/notebook.ts` makes the page of them and cleans what strangers wrote. So highlights, notes, the outline and Ask work on it. `dialects.ts` is for books with a Markdown of their own. The reader's copy is an ordinary file; `.ocsr/taken.json` in the workspace remembers where it came from.
+
 ## The helper and the page
 
 The laptop opens `chrome-extension://<id>/desk.html`. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
@@ -76,6 +84,8 @@ What the helper changes in the browser (`helper/rules.js`) is set by that page e
 YouTube's player must be framed by our own page (it refuses an extension page), so the `video` source embeds it directly.
 
 **The reader's own web servers.** `localhost:8080` is the machine, but in a browser on the laptop it would be the laptop. So the desk passes such a program on under `p8080.localhost:<port of the desk>` (`s8443.` for https): browsers send every `*.localhost` name to themselves, and so into the tunnel, and each program gets an origin of its own. `shared/ports.ts` translates; it happens only where an address leaves the app for a frame (`enter`) and where it comes back (`plain`), so everything else, notes included, knows only `localhost:8080`. The way in is `/api/ports/go`, behind the desk's key; after that a cookie holds the door open, or the helper's rule 6 where the browser leaves cookies out. `server/modules/ports.ts` rewrites what would betray the detour (Host, Origin, redirects, cookie domains, CORS answers), and announces a program that begins to listen.
+
+**Files a site offers** go into the workspace. `shared/take.ts` knows what an address has: a file that a browser would only save (`fileAt`), or the code behind a page of a repository (`repoAt`). `helper/site.js` tells the app of a click on such a link instead of letting it go; opened anywhere else, the address is claimed by the source kind `files`, which has a `take` in place of a view. The server (`server/modules/take/`) fetches it, or lets git do it, into `<workspace>/.ocsr/take-…`, takes archives apart (`archive.ts`, our own reader for zip and tar, because these come from strangers), and moves the result into place when it is complete; nothing of the reader's is ever written over. When a site refuses the machine, the helper fetches the file with the reader's sign-in (`fetch`), but only one that a click has led to or that is on the site of an open page, and the window hands it on. `client/src/core/signed.ts` is that way, for PDFs too.
 
 ## Working on it
 

@@ -10,6 +10,7 @@ import type { Tree } from "./sources.ts";
 
 type Pick = string | Record<string, string[] | { not: string[] }>;
 export type Links = {
+  moved: Record<string, { to: string; say?: string }>;
   builds: Record<string, { title: string; use: string }>;
   topics: Record<
     string,
@@ -75,6 +76,8 @@ export function compile(
   links: Links,
 ): { atlas: Atlas; topicsOf: Record<string, string[]>; missing: string[] } {
   const missing: string[] = [];
+  const still = new Set(Object.keys(links.moved));
+  const now = (url: string) => (still.delete(url), links.moved[url]?.to ?? url);
   const topicsOf: Record<string, string[]> = {};
   const claim = (ref: string, topic: string) => {
     const l = (topicsOf[ref] ??= []);
@@ -184,18 +187,30 @@ export function compile(
       }
     }
     const resources: Resource[] = (info.resources ?? []).flatMap((r: any) => {
-      const v = r.course?.public_videos_url;
+      const v = now(r.course?.public_videos_url);
       const one: Resource = {
         title: r.title,
         by: r.by || undefined,
-        use: r.use || undefined,
+        use:
+          [r.use?.replace(/https?:\/\/[^\s;,)]+/g, now), links.moved[r.url]?.say].filter(Boolean).join(" ") ||
+          undefined,
         role: r.role,
         type: r.kind || "page",
         free: r.access !== "paid",
-        url: r.url,
+        url: now(r.url),
       };
       return v && v !== r.url
-        ? [one, { ...one, title: `Lectures: ${String(r.title).split(":")[0]}`, type: "video", free: true, url: v }]
+        ? [
+            one,
+            {
+              ...one,
+              title: `Lectures: ${String(r.title).split(":")[0]}`,
+              type: "video",
+              free: true,
+              url: v,
+              use: undefined,
+            },
+          ]
         : [one];
     });
     for (const b of link.builds ?? []) {
@@ -233,6 +248,7 @@ export function compile(
     };
   }
   for (const id of Object.keys(links.topics)) if (!nodes.has(id)) missing.push(`topic ${id}`);
+  for (const url of still) missing.push(`the roadmap no longer has ${url}`);
 
   // A path's topics in the order they can be taken: each after everything on the path that it needs.
   const order = (ids: string[]) => {

@@ -12,6 +12,7 @@
   import { langName, langSign } from "../../../shared/syntax";
   import { command, run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
+  import { on } from "../core/events.svelte";
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, prepare, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
@@ -99,6 +100,17 @@
     }
     files?.reveal(typeof p === "string" ? p : ide.active!, true);
   };
+  // What was brought into the workspace shows itself among the files, and leaves the keys where they are.
+  $effect(() =>
+    on("taken", async ({ path }) => {
+      await tick();
+      if (!showing) {
+        show(true);
+        await tick();
+      }
+      files?.reveal(path);
+    }),
+  );
   $effect(() =>
     command(
       {

@@ -26,8 +26,9 @@ export type ToHelper =
   | { do: "hello" }
   | { do: "look"; dark: boolean; colors: Record<string, string>; title: string }
   | { do: "place"; hash: string }
-  /** The app's shortcuts that must work while a page has the focus, and the links it opens in its own way. */
-  | { do: "keys"; chords: string[]; links: string[] }
+  /** The app's shortcuts that must work while a page has the focus, the links it opens in its own way, and those to files, which
+   *  are for the workspace and not for the laptop. */
+  | { do: "keys"; chords: string[]; links: string[]; files: string[] }
   | { do: "hosts"; hosts: Record<string, Host>; dark: boolean }
   | { do: "open"; id: string; url: string }
   | { do: "close"; id: string }
@@ -36,14 +37,19 @@ export type ToHelper =
   | { do: "lay"; sites: Record<string, Rect>; over: true | Rect[] }
   /** Gives the keyboard to a site, or back to the app. */
   | { do: "focus"; id?: string }
-  | { do: "ask"; id: string; ask: SiteAsk };
+  | { do: "ask"; id: string; ask: SiteAsk }
+  /** Fetches a file as the reader, who may have signed in where the machine has not: one that a page here has led to, or that is
+   *  on the site of an open page. */
+  | { do: "fetch"; url: string };
 
 export type FromHelper =
   | { on: "hello"; protocol: number; version: string }
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
   | { on: "site"; id: string; say: SiteSays }
-  | { on: "captions"; video: string; lang: string; lines: Line[] };
+  | { on: "captions"; video: string; lang: string; lines: Line[] }
+  /** Without `data`: the site gave no file. */
+  | { on: "fetched"; url: string; data?: Blob; name?: string };
 
 /** From the app to the page inside a site's frame. */
 export type SiteAsk =
@@ -60,16 +66,26 @@ export type SiteAsk =
 
 export type SiteSays =
   | { say: "loading"; url: string }
-  | { say: "loaded" }
+  /** `saved`: where the page was going when it stopped. That may have been a file, and the browser has saved it. */
+  | { say: "loaded"; saved?: string }
   | { say: "failed"; url: string; error: string }
   /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there; `status` is what the
-   *  server answered, when it was asked. */
-  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload"; status?: number }
+   *  server answered, when it was asked; `type`, what kind of document it is. */
+  | {
+      say: "here";
+      url: string;
+      key: string;
+      nav: "push" | "replace" | "traverse" | "reload";
+      status?: number;
+      type?: string;
+    }
   /** `head`: the heading at the top of the page, once it is there. */
   | { say: "title"; title: string; head?: string }
   | { say: "icon"; data: string }
   | { say: "scroll"; at: Place }
   | { say: "open"; url: string; quiet: boolean }
+  /** A link to a file was clicked. `name`: what the page calls it. */
+  | { say: "take"; url: string; name?: string }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
   | { say: "code"; text: string; hints: CodeHints }

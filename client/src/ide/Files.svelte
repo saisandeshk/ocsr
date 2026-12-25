@@ -9,16 +9,19 @@
     FilePlus,
     FolderPlus,
     History,
+    PackageOpen,
     Pencil,
     RotateCcw,
     Trash2,
   } from "@lucide/svelte";
   import { untrack } from "svelte";
+  import { isPacked } from "../../../shared/take";
   import type { Entry } from "../../../shared/types";
   import { langOf, langSign } from "../../../shared/syntax";
   import { api, enc } from "../core/api";
   import { run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
+  import { emit } from "../core/events.svelte";
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -289,6 +292,9 @@
                     icon: Download,
                     run: () => void open(`/api/workspaces/${desk.ws!.id}/file/${enc(e.path)}?raw=1&download=1`),
                   },
+                  ...(isPacked(e.name)
+                    ? [{ label: "Unpack", icon: PackageOpen, run: () => emit("unpack", { path: e.path }) }]
+                    : []),
                   { label: "History", icon: History, run: () => run("history.open", e.path) },
                 ]),
           ] as Item[])
