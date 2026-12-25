@@ -644,7 +644,8 @@ export class NativeTimeline extends Timeline {
     const all = this.stack(n);
     const i = all.findIndex((x) => at < this.slots[x.call.id].frame);
     if (i < 0) return;
-    const { call } = all[i];
+    const { call, at: step } = all[i];
+    const here = this.program.points.at[this.pointOf.data[step]];
     const { fn, frame } = this.slots[call.id];
     const places = fn.vars.filter((v) => !v.where && v.loc.in === "frame" && !v.loc.then);
     // A function that calls no other may use some room below the stack pointer. Then it has variables there.
@@ -656,6 +657,7 @@ export class NativeTimeline extends Timeline {
         at >= frame + v.loc.at &&
         at < frame + v.loc.at + this.sizeOf(v.type, frame) &&
         v.scope &&
+        !within(v.scope, here) &&
         this.firstIn(call.id, v.scope, n) < n,
     );
     return at < end || was ? undefined : found(`u${id}.${call.id}`);
