@@ -1,0 +1,57 @@
+[
+  {
+    "name": "Each turn runs one command",
+    "stdin": "x=10 y=4\n1 ADD x -1\n1 COMMIT\n2 ADD y 1\n2 READ y\n2 COMMIT\nturns 2 1 2 1 2\n",
+    "stdout": "x=10 y=4\n2 ADD y 1 = 5\n1 ADD x -1 = 9\n2 READ y = 5\n1 COMMIT\n2 COMMIT\nx=9 y=5\n"
+  },
+  {
+    "name": "To wait for someone who can go on is no deadlock",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 READ y\n2 READ x\n2 COMMIT\n3 READ x\n3 COMMIT\nturns 1 2 3 2 3 2 2 3\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n2 READ y = 4\n3 waits for 1\n2 waits for 1\n3 waits for 1\n2 waits for 1\n2 waits for 1\n3 waits for 1\nx=7 y=4\n"
+  },
+  {
+    "name": "A blocked command is tried again, and then the next ones follow",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 COMMIT\n2 ADD x 1\n2 ADD x 2\n2 COMMIT\nturns 1 2 2 1 2 2 2\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n2 waits for 1\n2 waits for 1\n1 COMMIT\n2 ADD x 1 = 8\n2 ADD x 2 = 10\n2 COMMIT\nx=10 y=4\n"
+  },
+  {
+    "name": "Two transfers that cross",
+    "stdin": "x=10 y=10\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 ADD y -4\n2 ADD x 4\n2 COMMIT\nturns 1 2 1 2 1 1\n",
+    "stdout": "x=10 y=10\n1 ADD x -3 = 7\n2 ADD y -4 = 6\n1 waits for 2\n2 waits for 1\n2 ABORT\n1 ADD y 3 = 13\n1 COMMIT\nx=7 y=13\n"
+  },
+  {
+    "name": "Who was aborted has no more turns",
+    "stdin": "x=10 y=10\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 ADD y -4\n2 ADD x 4\n2 COMMIT\nturns 1 2 1 2 2 2 1 2 1 2 2\n",
+    "stdout": "x=10 y=10\n1 ADD x -3 = 7\n2 ADD y -4 = 6\n1 waits for 2\n2 waits for 1\n2 ABORT\n1 ADD y 3 = 13\n1 COMMIT\nx=7 y=13\n"
+  },
+  {
+    "name": "Two readers that both want to write the key",
+    "stdin": "x=10\n1 READ x\n1 ADD x -1\n1 COMMIT\n2 READ x\n2 ADD x -1\n2 COMMIT\nturns 1 2 2 1 1 1\n",
+    "stdout": "x=10\n1 READ x = 10\n2 READ x = 10\n2 waits for 1\n1 waits for 2\n2 ABORT\n1 ADD x -1 = 9\n1 COMMIT\nx=9\n"
+  },
+  {
+    "name": "The largest ID of the cycle has to go, whoever closes the cycle",
+    "stdin": "x=1 y=2 z=3\n1 ADD x 10\n1 ADD y 10\n1 COMMIT\n2 ADD y 20\n2 ADD z 20\n2 COMMIT\n3 ADD z 30\n3 ADD x 30\n3 COMMIT\nturns 1 2 3 2 3 1 2 2 1 1\n",
+    "stdout": "x=1 y=2 z=3\n1 ADD x 10 = 11\n2 ADD y 20 = 22\n3 ADD z 30 = 33\n2 waits for 3\n3 waits for 1\n1 waits for 2\n3 ABORT\n2 ADD z 20 = 23\n2 COMMIT\n1 ADD y 10 = 32\n1 COMMIT\nx=11 y=32 z=23\n"
+  },
+  {
+    "name": "Who only waits behind the cycle stays",
+    "stdin": "x=1 y=2\n1 ADD x 10\n1 ADD y 10\n1 COMMIT\n2 ADD y 20\n2 ADD x 20\n2 COMMIT\n3 READ x\n3 COMMIT\nturns 1 2 3 1 2 3 1 1 3 3\n",
+    "stdout": "x=1 y=2\n1 ADD x 10 = 11\n2 ADD y 20 = 22\n3 waits for 1\n1 waits for 2\n2 waits for 1\n2 ABORT\n3 waits for 1\n1 ADD y 10 = 12\n1 COMMIT\n3 READ x = 11\n3 COMMIT\nx=11 y=12\n"
+  },
+  {
+    "name": "A search can come through transactions that are not on the cycle",
+    "stdin": "x=1 y=2 z=3\n1 READ z\n1 COMMIT\n2 ADD x 20\n2 ADD y 20\n2 COMMIT\n3 ADD y 30\n3 ADD x 30\n3 COMMIT\n9 ADD z 90\n9 READ x\n9 COMMIT\nturns 2 3 9 1 9 2 3 2 2 9 9 1 1\n",
+    "stdout": "x=1 y=2 z=3\n2 ADD x 20 = 21\n3 ADD y 30 = 32\n9 ADD z 90 = 93\n1 waits for 9\n9 waits for 2\n2 waits for 3\n3 waits for 2\n3 ABORT\n2 ADD y 20 = 22\n2 COMMIT\n9 READ x = 21\n9 COMMIT\n1 READ z = 93\n1 COMMIT\nx=21 y=22 z=93\n"
+  },
+  {
+    "name": "One request can close two cycles",
+    "stdin": "x=1 y=2\n1 ADD y 10\n1 ADD x 10\n1 COMMIT\n2 READ x\n2 ADD y 20\n2 COMMIT\n3 READ x\n3 READ y\n3 COMMIT\nturns 1 2 3 2 3 1 1 1\n",
+    "stdout": "x=1 y=2\n1 ADD y 10 = 12\n2 READ x = 1\n3 READ x = 1\n2 waits for 1\n3 waits for 1\n1 waits for 2 3\n2 ABORT\n3 ABORT\n1 ADD x 10 = 11\n1 COMMIT\nx=11 y=12\n"
+  },
+  {
+    "name": "Whom a transaction waits for can change without a turn of its own",
+    "stdin": "x=1 y=2\n1 ADD x 10\n1 COMMIT\n2 ADD y 20\n2 READ x\n2 COMMIT\n3 ADD x 30\n3 READ y\n3 COMMIT\nturns 1 2 2 1 3 3 2 2\n",
+    "stdout": "x=1 y=2\n1 ADD x 10 = 11\n2 ADD y 20 = 22\n2 waits for 1\n1 COMMIT\n3 ADD x 30 = 41\n3 waits for 2\n3 ABORT\n2 READ x = 11\n2 COMMIT\nx=11 y=22\n"
+  }
+]

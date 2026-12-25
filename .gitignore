@@ -7,3 +7,5 @@ native/build/
 helper/config.json
 helper/status.json
 __pycache__
+content/tests/lib/*.so
+content/tests/lib/disk

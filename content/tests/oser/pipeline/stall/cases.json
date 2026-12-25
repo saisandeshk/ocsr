@@ -1,0 +1,82 @@
+[
+  {
+    "name": "A word is stored and loaded",
+    "stdin": "1007 4003 0000 3403 0000 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2\n6 F5 E4 R3 r1=0007\n7 F- E5 R4\n8 F- E- R5\nhalt: 6 instructions, 8 cycles\nr0=0007 r1=0007 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Who needs the word right away waits one cycle",
+    "stdin": "1007 4003 3403 2500 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F4 E3 R-\n7 F- E4 R3 r1=000e\n8 F- E- R4\nhalt: 5 instructions, 8 cycles\nr0=0007 r1=000e r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Who does not read the register does not wait",
+    "stdin": "1007 4003 3403 1409 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F- E4 R3 r1=0009\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0007 r1=0009 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "One instruction between them is enough",
+    "stdin": "1007 4003 3403 1801 2500 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F5 E4 R3 r2=0001\n7 F- E5 R4 r1=000e\n8 F- E- R5\nhalt: 6 instructions, 8 cycles\nr0=0007 r1=000e r2=0001 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Two operands wait only once",
+    "stdin": "1007 4003 3403 2500 2500 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F4 E3 R-\n7 F5 E4 R3 r1=000e\n8 F- E5 R4 r1=001c\n9 F- E- R5\nhalt: 6 instructions, 9 cycles\nr0=0007 r1=001c r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "The first operand waits",
+    "stdin": "1007 4003 1801 3403 2600 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r2=0001\n6 F5 E4 R3 r1=0007\n7 F5 E4 R-\n8 F- E5 R4 r1=0008\n9 F- E- R5\nhalt: 6 instructions, 9 cycles\nr0=0007 r1=0008 r2=0001 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "The second operand waits",
+    "stdin": "1007 4003 1801 3403 2900 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r2=0001\n6 F5 E4 R3 r1=0007\n7 F5 E4 R-\n8 F- E5 R4 r2=0008\n9 F- E- R5\nhalt: 6 instructions, 9 cycles\nr0=0007 r1=0007 r2=0008 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "A store waits for its value",
+    "stdin": "1007 4003 3403 4404 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F4 E3 R-\n7 F- E4 R3 [4]=0007\n8 F- E- R4\nhalt: 5 instructions, 8 cycles\nr0=0007 r1=0007 r2=0000 r3=0000\n[3]=0007\n[4]=0007\n"
+  },
+  {
+    "name": "Another register is no reason to wait",
+    "stdin": "1007 4003 3403 2800 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F- E4 R3 r2=0007\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0007 r1=0007 r2=0007 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Loads one after the other do not wait",
+    "stdin": "1007 4003 1005 4004 3403 3804 3c03 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r0=0005\n6 F5 E4 R3 [4]=0005\n7 F6 E5 R4 r1=0007\n8 F7 E6 R5 r2=0005\n9 F- E7 R6 r3=0007\n10 F- E- R7\nhalt: 8 instructions, 10 cycles\nr0=0005 r1=0007 r2=0005 r3=0007\n[3]=0007\n[4]=0005\n"
+  },
+  {
+    "name": "Two loads into one register and then a sum",
+    "stdin": "1007 4003 1005 4004 3403 3404 2500 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r0=0005\n6 F5 E4 R3 [4]=0005\n7 F6 E5 R4 r1=0007\n8 F7 E6 R5 r1=0005\n9 F7 E6 R-\n10 F- E7 R6 r1=000a\n11 F- E- R7\nhalt: 8 instructions, 11 cycles\nr0=0005 r1=000a r2=0000 r3=0000\n[3]=0007\n[4]=0005\n"
+  },
+  {
+    "name": "A load into r0 does not hold what has no operands",
+    "stdin": "1007 4003 3003 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F- E3 R2 r0=0007\n6 F- E- R3\nhalt: 4 instructions, 6 cycles\nr0=0007 r1=0000 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "A load into r0 does not hold a constant or a load",
+    "stdin": "1007 4003 3003 1405 3003 0000 3003 3803 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r0=0007\n6 F5 E4 R3 r1=0005\n7 F6 E5 R4 r0=0007\n8 F7 E6 R5\n9 F8 E7 R6 r0=0007\n10 F- E8 R7 r2=0007\n11 F- E- R8\nhalt: 9 instructions, 11 cycles\nr0=0007 r1=0005 r2=0007 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Loads and sums in turn",
+    "stdin": "1001 4001 3401 2500 4401 3401 2500 4401 3401 2500 4401 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 [1]=0001\n5 F4 E3 R2 r1=0001\n6 F4 E3 R-\n7 F5 E4 R3 r1=0002\n8 F6 E5 R4 [1]=0002\n9 F7 E6 R5 r1=0002\n10 F7 E6 R-\n11 F8 E7 R6 r1=0004\n12 F9 E8 R7 [1]=0004\n13 F10 E9 R8 r1=0004\n14 F10 E9 R-\n15 F11 E10 R9 r1=0008\n16 F- E11 R10 [1]=0008\n17 F- E- R11\nhalt: 12 instructions, 17 cycles\nr0=0001 r1=0008 r2=0000 r3=0000\n[1]=0008\n"
+  },
+  {
+    "name": "A load behind the store to the same word",
+    "stdin": "1007 4003 3403 4404 3804 2a00 4805 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F4 E3 R-\n7 F5 E4 R3 [4]=0007\n8 F6 E5 R4 r2=0007\n9 F6 E5 R-\n10 F7 E6 R5 r2=000e\n11 F- E7 R6 [5]=000e\n12 F- E- R7\nhalt: 8 instructions, 12 cycles\nr0=0007 r1=0007 r2=000e r3=0000\n[3]=0007\n[4]=0007\n[5]=000e\n"
+  },
+  {
+    "name": "The other sums still get their operands without waiting",
+    "stdin": "1003 2000 4009 3409 2400 2100 4409 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 r0=0006\n5 F4 E3 R2 [9]=0006\n6 F5 E4 R3 r1=0006\n7 F5 E4 R-\n8 F6 E5 R4 r1=000c\n9 F7 E6 R5 r0=0012\n10 F- E7 R6 [9]=000c\n11 F- E- R7\nhalt: 8 instructions, 11 cycles\nr0=0012 r1=000c r2=0000 r3=0000\n[9]=000c\n"
+  }
+]

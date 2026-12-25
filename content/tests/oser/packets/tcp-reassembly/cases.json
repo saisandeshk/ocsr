@@ -1,0 +1,107 @@
+[
+  {
+    "name": "One segment",
+    "stdin": "> 100 10\n",
+    "stdout": "> 100-109 new\n> 10 positions, missing nothing\n"
+  },
+  {
+    "name": "Of an overlapping segment only the rest is new",
+    "stdin": "> 100 10\n> 105 10\n",
+    "stdout": "> 100-109 new\n> 105-109 again, 110-114 new\n> 15 positions, missing nothing\n"
+  },
+  {
+    "name": "The positions of the review question are fifteen",
+    "stdin": "> 10 10\n> 15 10\n",
+    "stdout": "> 10-19 new\n> 15-19 again, 20-24 new\n> 15 positions, missing nothing\n"
+  },
+  {
+    "name": "A segment that comes twice counts once",
+    "stdin": "> 1 80\n> 1 80\n> 21 20\n",
+    "stdout": "> 1-80 new\n> 1-80 again\n> 21-40 again\n> 80 positions, missing nothing\n"
+  },
+  {
+    "name": "Segments that touch do not overlap",
+    "stdin": "> 100 10\n> 110 1\n> 111 9\n",
+    "stdout": "> 100-109 new\n> 110-110 new\n> 111-119 new\n> 20 positions, missing nothing\n"
+  },
+  {
+    "name": "A range that is not in the list is missing",
+    "stdin": "> 100 10\n> 120 10\n> 150 10\n",
+    "stdout": "> 100-109 new\n> 120-129 new\n> 150-159 new\n> 30 positions, missing 110-119 130-149\n"
+  },
+  {
+    "name": "A late segment fills the gap",
+    "stdin": "> 100 10\n> 120 10\n> 110 10\n",
+    "stdout": "> 100-109 new\n> 120-129 new\n> 110-119 new\n> 30 positions, missing nothing\n"
+  },
+  {
+    "name": "A gap that is filled in part",
+    "stdin": "> 100 10\n> 120 10\n> 113 4\n",
+    "stdout": "> 100-109 new\n> 120-129 new\n> 113-116 new\n> 24 positions, missing 110-112 117-119\n"
+  },
+  {
+    "name": "A segment over several older ones",
+    "stdin": "> 110 10\n> 130 10\n> 100 50\n",
+    "stdout": "> 110-119 new\n> 130-139 new\n> 100-109 new, 110-119 again, 120-129 new, 130-139 again, 140-149 new\n> 50 positions, missing nothing\n"
+  },
+  {
+    "name": "Older segments that touch are one range",
+    "stdin": "> 100 10\n> 110 10\n> 95 30\n",
+    "stdout": "> 100-109 new\n> 110-119 new\n> 95-99 new, 100-119 again, 120-124 new\n> 30 positions, missing nothing\n"
+  },
+  {
+    "name": "The first segment of the list need not be the first one",
+    "stdin": "> 200 10\n> 100 10\n",
+    "stdout": "> 200-209 new\n> 100-109 new\n> 20 positions, missing 110-199\n"
+  },
+  {
+    "name": "Each direction has its own numbers",
+    "stdin": "> 100 10\n< 100 20\n> 100 5\n< 130 10\n",
+    "stdout": "> 100-109 new\n< 100-119 new\n> 100-104 again\n< 130-139 new\n> 10 positions, missing nothing\n< 30 positions, missing 120-129\n"
+  },
+  {
+    "name": "An acknowledgement takes no position",
+    "stdin": "< 700 0 ACK\n> 100 10 ACK\n> 110 0\n",
+    "stdout": "< nothing\n> 100-109 new\n> nothing\n> 10 positions, missing nothing\n"
+  },
+  {
+    "name": "SYN and FIN take one position each",
+    "stdin": "> 100 0 SYN\n< 300 0 SYN ACK\n> 101 0 ACK\n> 101 80 PSH ACK\n< 301 0 ACK\n> 181 0 FIN ACK\n< 301 0 FIN ACK\n",
+    "stdout": "> 100-100 new\n< 300-300 new\n> nothing\n> 101-180 new\n< nothing\n> 181-181 new\n< 301-301 new\n> 82 positions, missing nothing\n< 2 positions, missing nothing\n"
+  },
+  {
+    "name": "SYN and FIN around data",
+    "stdin": "> 100 5 SYN FIN\n> 101 5 FIN\n> 100 0 SYN\n",
+    "stdout": "> 100-106 new\n> 101-106 again\n> 100-100 again\n> 7 positions, missing nothing\n"
+  },
+  {
+    "name": "A segment over the wrap",
+    "stdin": "> 4294967290 10\n> 2 4\n",
+    "stdout": "> 4294967290-3 new\n> 2-3 again, 4-5 new\n> 12 positions, missing nothing\n"
+  },
+  {
+    "name": "A missing range over the wrap",
+    "stdin": "> 4294967280 10\n> 5 10\n",
+    "stdout": "> 4294967280-4294967289 new\n> 5-14 new\n> 20 positions, missing 4294967290-4\n"
+  },
+  {
+    "name": "A late segment from before the wrap",
+    "stdin": "> 0 10\n> 4294967291 5\n",
+    "stdout": "> 0-9 new\n> 4294967291-4294967295 new\n> 15 positions, missing nothing\n"
+  },
+  {
+    "name": "SYN with the last number of all",
+    "stdin": "> 4294967295 0 SYN\n> 0 5\n",
+    "stdout": "> 4294967295-4294967295 new\n> 0-4 new\n> 6 positions, missing nothing\n"
+  },
+  {
+    "name": "A number that comes back after more than four billion bytes is another position",
+    "stdin": "> 100 1000000000\n> 1000000100 1000000000\n> 2000000100 1000000000\n> 3000000100 1000000000\n> 4000000100 1000000000\n> 705032804 10\n",
+    "stdout": "> 100-1000000099 new\n> 1000000100-2000000099 new\n> 2000000100-3000000099 new\n> 3000000100-4000000099 new\n> 4000000100-705032803 new\n> 705032804-705032813 new\n> 5000000010 positions, missing nothing\n"
+  },
+  {
+    "name": "Without segments there is nothing to say",
+    "stdin": "",
+    "stdout": ""
+  }
+]
