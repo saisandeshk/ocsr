@@ -6,6 +6,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
+import { menu } from "./menu.js";
+import { Quiet } from "./quiet.js";
 import { guard, sites } from "./sites.js";
 import { Update } from "./update.js";
 
@@ -33,9 +35,10 @@ if (!app.requestSingleInstanceLock()) app.exit();
 
 const link = new Link(laptop);
 const update = new Update(laptop);
+const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url));
 /** @type {BrowserWindow | null} */
 let win = null;
-/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, look?: { dark: boolean, bg: string, ink: string } }} */
+/** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, look?: { dark: boolean, bg: string, ink: string } }} */
 const kept = { width: 1440, height: 900, full: true, ...JSON.parse(read(join(laptop, "app.json")) || "{}") };
 const keep = (/** @type {Partial<typeof kept>} */ change) => {
   Object.assign(kept, change);
@@ -59,7 +62,7 @@ function page(r) {
   const name = /^\/([\w-]+(?:\/[\w-]+)*\.(\w+))$/.exec(new URL(r.url).pathname);
   if (!name || !types[name[2]]) return new Response(null, { status: 404 });
   try {
-    const body = readFileSync(name[1] === "host.js" ? join(here, "window/host.js") : join(helper, name[1]));
+    const body = readFileSync(join(name[1] === "host.js" ? join(here, "window") : helper, name[1]));
     return new Response(body, {
       headers: { "content-type": types[name[2]] + "; charset=utf-8", "content-security-policy": rules },
     });
@@ -105,13 +108,20 @@ function open() {
   }));
   if (kept.full) w.maximize();
   w.once("ready-to-show", () => w.show());
-  w.webContents.on("dom-ready", () => w.webContents.setZoomFactor(kept.zoom ?? 1));
+  w.webContents.on("dom-ready", () => {
+    w.webContents.setZoomFactor(kept.zoom ?? 1);
+    void w.webContents.insertCSS(readFileSync(join(here, "window/app.css"), "utf8"));
+  });
   for (const e of /** @type {const} */ (["resized", "moved", "maximize", "unmaximize", "close"]))
     // @ts-ignore: one listener for all of them
     w.on(e, () => keep({ ...(w.isMaximized() || w.isMinimized() ? {} : w.getNormalBounds()), full: w.isMaximized() }));
+  for (const e of /** @type {const} */ (["enter-full-screen", "leave-full-screen"]))
+    // @ts-ignore
+    w.on(e, state);
   w.on("focus", () => link.retry());
   w.on("closed", () => (win = null));
   guard(w, link);
+  menu(w.webContents);
   void w.loadURL("ocsr://window/desk.html");
 }
 /** Only the page of the window may ask for anything here. */
@@ -133,6 +143,90 @@ on("look", ({ dark, bg, ink }) => {
   win?.setTitleBarOverlay({ color: bg, symbolColor: ink, height: BAR });
   win?.setBackgroundColor(bg);
   keep({ look: { dark: !!dark, bg, ink } });
+});
+
+/* ── What the desk can ask of the app, and hears from it ─────────────────── */
+
+const steps = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+/** @param {import("../shared/helper.ts").FromHelper} m */
+const desk = (m) => tell("desk", m);
+function state() {
+  desk({
+    on: "app",
+    state: {
+      version: app.getVersion(),
+      zoom: kept.zoom ?? 1,
+      full: !!win?.isFullScreen(),
+      quiet: quiet.on,
+      update: update.status,
+      machines: link.machines(),
+    },
+  });
+}
+on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
+  if (m.app === "zoom") {
+    const i = steps.indexOf(kept.zoom ?? 1);
+    const zoom = m.by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(m.by)))] : 1;
+    win?.webContents.setZoomFactor(zoom);
+    keep({ zoom });
+  } else if (m.app === "full") win?.setFullScreen(!win.isFullScreen());
+  else if (m.app === "quiet") {
+    quiet.on = !!m.on;
+    keep({ quiet: quiet.on });
+  } else if (m.app === "use") link.use(String(m.name));
+  else if (m.app === "forget") link.forget(String(m.name));
+  else if (m.app === "renew") update.restart();
+  state();
+});
+update.on("status", state);
+on("mind", (hosts) => {
+  quiet.loud = new Set(Object.entries(hosts ?? {}).flatMap(([h, v]) => (v?.ads ? [h] : [])));
+  state();
+});
+
+/** What another program sends here: a page to open (ocsr://open?url=…), or the machine to go to, from the line one pastes to
+ *  install this (ocsr://add?to=you@machine). */
+function received(/** @type {string[]} */ words) {
+  for (const w of words) {
+    const u = /^ocsr:/i.test(w) && URL.parse(w);
+    if (!u) continue;
+    const url = u.hostname === "open" && u.searchParams.get("url"),
+      to = u.hostname === "add" && u.searchParams.get("to");
+    if (url && /^https?:\/\//i.test(url)) ready(() => desk({ on: "open", url }));
+    // Only an address, and nothing happens with it before the person has given their password.
+    if (to && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to);
+  }
+}
+/** The desk takes nothing before it has opened. @type {(() => void)[] | null} */
+let early = [];
+const ready = (/** @type {() => void} */ f) => (early ? void early.push(f) : f());
+on("opened", () => {
+  const all = early ?? [];
+  early = null;
+  state();
+  all.forEach((f) => f());
+});
+
+/* ── Names and passwords that a site asks for by itself ──────────────────── */
+
+/** @type {Map<number, (name?: string, word?: string) => void>} */
+const asked = new Map();
+let count = 0;
+/** Who has asked once already gets to hear that it was wrong. */
+const before = new Set();
+app.on("login", (e, by, d, who, done) => {
+  e.preventDefault();
+  const key = `${by?.id} ${who.host} ${who.realm}`,
+    again = before.has(key);
+  before.add(key);
+  setTimeout(() => before.delete(key), 60_000);
+  asked.set(++count, done);
+  tell("login", count, { host: who.isProxy ? `The proxy ${who.host}` : who.host, realm: who.realm, again });
+});
+on("login", (n, said) => {
+  if (Array.isArray(said)) asked.get(n)?.(String(said[0]), String(said[1]));
+  else asked.get(n)?.();
+  asked.delete(n);
 });
 
 /* ── The way to the machine ──────────────────────────────────────────────── */
@@ -164,7 +258,8 @@ link.on("config", () => tell("news"));
 
 /* ── Starting and ending ─────────────────────────────────────────────────── */
 
-app.on("second-instance", () => {
+app.on("second-instance", (_, words) => {
+  received(words);
   if (!win) return open();
   if (win.isMinimized()) win.restore();
   win.focus();
@@ -181,9 +276,12 @@ void app.whenReady().then(async () => {
   if (await update.begin()) return app.exit();
   Menu.setApplicationMenu(null); // its keys would come before the desk's
   protocol.handle("ocsr", page);
-  sites({ window: () => win, ours, tell, link, helper });
+  quiet.on = kept.quiet ?? true;
+  void quiet.start(process.env.OCSR_FETCH !== "never");
+  sites({ window: () => win, ours, tell, link, helper, quiet });
   link.start();
   open();
+  received(process.argv);
   powerMonitor.on("resume", () => link.retry());
   powerMonitor.on("unlock-screen", () => link.retry());
 });

@@ -168,7 +168,8 @@
     failed = null;
     silent = false;
     gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
-    draft = null;
+    // A page may move by itself while the reader writes where to go next.
+    if (document.activeElement !== field) draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
     if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });
@@ -508,12 +509,25 @@
                 },
               ]
             : []),
+          ...(helper.state?.quiet && !mine
+            ? [
+                {
+                  label: "Advertising",
+                  checked: !!hostPrefs(host).ads,
+                  note: "this site",
+                  run: () => {
+                    setHost(host, { ads: hostPrefs(host).ads ? undefined : true });
+                    setTimeout(reload, 100);
+                  },
+                },
+              ]
+            : []),
           "line",
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: helper.app ? "Open in the browser" : "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
 </script>
 

@@ -18,6 +18,12 @@ export function look({ dark, colors }) {
 }
 export const ready = async () => {};
 
+export const ask = shell.app;
+export const hear = shell.onDesk;
+/** The desk is there and listens. */
+export const opened = shell.opened;
+export const mind = shell.mind;
+
 /* ── The element that shows a site ───────────────────────────────────────── */
 
 /** @type {Map<any, { url: string, zoom: number, there: boolean }>} */
@@ -135,9 +141,34 @@ export function listen(/** @type {Ears} */ those) {
     const answer = ears.asked(m, url);
     shell.answer(n, answer ? await answer.catch(() => null) : null);
   });
-  // A file that a page has led to: it is not saved, the desk says where it goes.
+  // A file that a page has led to is not saved, the desk says where it goes. And what was chosen in the menu of a page.
   shell.onView((/** @type {number} */ n, /** @type {any} */ m) => {
     const v = byNumber(n);
-    if (v) ears.move(v, m);
+    if (!v) return;
+    if (m.at === "asks") [...pages.values()].find((p) => p.view === v && p.top)?.post(m.ask);
+    else ears.move(v, m);
   });
 }
+
+/* ── A site that asks for a name and a password by itself, as the pages of a course sometimes do ── */
+
+shell.onLogin(
+  (/** @type {number} */ n, /** @type {{ host: string, realm: string, again: boolean }} */ { host, realm, again }) => {
+    const box = document.createElement("dialog");
+    box.className = "ask";
+    // Its words come from the site, so they are only ever text.
+    box.innerHTML = `<form method="dialog"><h2></h2><p></p><label>Name<input name="name" autocomplete="off" spellcheck="false" autofocus></label><label>Password<input name="word" type="password"></label><menu><button type="button">Cancel</button><button class="go">Sign in</button></menu></form>`;
+    const form = box.querySelector("form");
+    box.querySelector("h2").textContent = `${host} asks who you are`;
+    box.querySelector("p").textContent = again ? "That was not accepted." : realm;
+    let said = /** @type {string[] | null} */ (null);
+    form.onsubmit = () => (said = [form.elements["name"].value, form.elements["word"].value]);
+    box.querySelector("button").onclick = () => box.close();
+    box.onclose = () => {
+      shell.login(n, said);
+      box.remove();
+    };
+    document.body.append(box);
+    box.showModal();
+  },
+);

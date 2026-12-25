@@ -19,7 +19,11 @@ export type Rect = [number, number, number, number];
 /** How far down a page is: `y` of `h`, in the scrolling box `box` when it is not the page itself that scrolls. */
 export type Place = { y: number; h: number; box?: string };
 /** What the reader chose for one site. Unset means the usual. */
-export type Host = { dark?: boolean; zoom?: number };
+export type Host = {
+  dark?: boolean;
+  zoom?: number;
+  /** Leave its advertising alone (only the app keeps any away). */ ads?: boolean;
+};
 /** Everything around a block of code that hints at its language and name. */
 export type CodeHints = {
   names: string;
@@ -38,7 +42,8 @@ export type ToHelper =
    *  are for the workspace and not for the laptop. */
   | { do: "keys"; chords: string[]; links: string[]; files: string[] }
   | { do: "hosts"; hosts: Record<string, Host>; dark: boolean }
-  | { do: "open"; id: string; url: string }
+  /** `at`: where it will lie, so that its page is laid out for that from the start. */
+  | { do: "open"; id: string; url: string; at?: Rect }
   | { do: "close"; id: string }
   | { do: "go"; id: string; url: string; replace?: boolean }
   /** Where the sites are. Those not named are hidden and stay alive. `over`: true while a menu or a dialog is open, or the places of small things that float over a site. */
@@ -50,7 +55,29 @@ export type ToHelper =
    *  on the site of an open page. */
   | { do: "fetch"; url: string }
   /** In the app: the empty places of the top bar, by which the window can be moved. */
-  | { do: "bar"; grips: Rect[] };
+  | { do: "bar"; grips: Rect[] }
+  | { do: "app"; ask: AppAsk };
+
+/** What the app can be asked: things that belong to the laptop and not to the desk. */
+export type AppAsk =
+  | { app: "zoom"; by: 1 | 0 | -1 }
+  | { app: "full" }
+  /** Whether to keep advertising and trackers out of websites. */
+  | { app: "quiet"; on: boolean }
+  /** Closes the app and opens the new version that lies ready. */
+  | { app: "renew" }
+  | { app: "use" | "forget"; name: string }
+  | { app: "add" };
+export type AppState = {
+  version: string;
+  zoom: number;
+  full: boolean;
+  quiet: boolean;
+  /** `found`: there is a newer version, but this app cannot bring it itself (Linux, installed from the package). */
+  update: { state: "none" | "found" | "fetching" | "ready" | "failed"; version?: string };
+  /** `to`: how each is reached; `used`: the one whose desk this is. */
+  machines: { name: string; to: string; used: boolean }[];
+};
 
 /** The app that holds the window, when it is one. */
 export type Shell = { version: string; platform: string; level: number };
@@ -58,6 +85,11 @@ export type FromHelper =
   | { on: "hello"; protocol: number; version: string; app?: Shell }
   /** In the app: how much of the top bar the window's own buttons take, on each side. */
   | { on: "bar"; left: number; right: number }
+  | { on: "app"; state: AppState }
+  /** Something from outside the desk: a link that another program sends here. */
+  | { on: "open"; url: string }
+  /** A command of the desk, chosen in the menu of a site. */
+  | { on: "run"; id: string; site?: string }
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
   | { on: "site"; id: string; say: SiteSays }
@@ -121,9 +153,9 @@ export type Page = {
   inked?: boolean;
 };
 /** Where a view is going. "left": it went away before it arrived, or the browser has saved a file instead. "file": here is one,
- *  and nobody has saved it. "opens": a page wants a new tab. */
+ *  and nobody has saved it. "opens": a page wants a new tab. "runs": the reader has chosen the desk's command `name` there. */
 export type Move = {
-  at: "loading" | "arrived" | "ready" | "left" | "failed" | "file" | "opens";
+  at: "loading" | "arrived" | "ready" | "left" | "failed" | "file" | "opens" | "runs";
   url: string;
   error?: string;
   name?: string;

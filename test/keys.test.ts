@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { root } from "./lib/desk.ts";
 
-type Found = { id: string; key: string; /** Wins where the focus is. */ here: boolean; file: string };
+type Found = {
+  id: string;
+  key: string;
+  /** Wins where the focus is, or gives way to all others. */ here: boolean;
+  file: string;
+};
 const found: Found[] = [];
 for (const file of readdirSync(join(root, "client/src"), { recursive: true }) as string[]) {
   if (!/\.(ts|svelte)$/.test(file)) continue;
@@ -15,7 +20,7 @@ for (const file of readdirSync(join(root, "client/src"), { recursive: true }) as
     const body = text.slice(m.index, starts[i + 1]?.index ?? m.index + 1500);
     const keys = /\bkeys: "([^"]+)"/.exec(body);
     for (const key of keys?.[1].split(" ") ?? [])
-      found.push({ id: m[1], key, here: /\bhere: true|\bwhere: "code"/.test(body), file });
+      found.push({ id: m[1], key, here: /\bhere: true|\bwhere: "code"|\blast: true/.test(body), file });
   });
 }
 // Only one of these stands on the reading side at a time.
