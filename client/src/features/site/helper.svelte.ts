@@ -284,7 +284,8 @@ export function start() {
     } else if (m.on === "app") helper.state = m.state;
     else if (m.on === "open") void openLink(m.url).catch(fail);
     else if (m.on === "run") inside(m.site, () => run(m.id));
-    else if (m.on === "menu") emit("menu", m);
+    else if (m.on === "menu") emit("app-menu", m);
+    else if (m.on === "files") emit("app-files", m);
     else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });

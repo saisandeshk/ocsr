@@ -95,6 +95,8 @@ export type FromHelper =
   | { on: "app"; state: AppState }
   /** Something from outside the desk: a link that another program sends here. */
   | { on: "open"; url: string }
+  /** Files of the laptop that were opened with the app, or dropped on its icon. */
+  | { on: "files"; files: { name: string; data: Uint8Array<ArrayBuffer> }[] }
   /** The right button was pressed, in a site or where the desk has no menu of its own: here is what there is to choose. */
   | { on: "menu"; lines: MenuLine[]; x: number; y: number; site?: string }
   /** A command of the desk, chosen in the menu of a site. */

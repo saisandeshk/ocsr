@@ -2,8 +2,8 @@
 // the helper's (helper/desk.html), the same as in a browser; what differs is in window/host.js. The desk itself, with all that it
 // knows and can do, comes from the machine, so this program stays small and seldom changes.
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
@@ -219,9 +219,20 @@ on("mind", (hosts) => {
   state();
 });
 
-/** What another program sends here: a page to open (ocsr://open?url=…), or the machine to go to, from the line one pastes to
- *  install this (ocsr://add?to=you@machine). */
-function received(/** @type {string[]} */ words) {
+/** What another program sends here: a page to open (ocsr://open?url=…), the machine to go to, from the line one pastes to install
+ *  this (ocsr://add?to=you@machine), or files, which Windows gives as words when they are dropped on the icon. */
+function received(/** @type {string[]} */ words, /** @type {string} */ from) {
+  const files = words.slice(1).flatMap((w) => {
+    // A name that leads to another computer would send it who is asking.
+    if (/^-|^\w{2,}:|^[\\/]{2}/.test(w)) return [];
+    const at = resolve(from, w),
+      is = statSync(at, { throwIfNoEntry: false });
+    return is?.isFile() && is.size < 300 << 20 ? [at] : [];
+  });
+  if (files.length)
+    ready(() =>
+      desk({ on: "files", files: files.map((f) => ({ name: basename(f), data: new Uint8Array(readFileSync(f)) })) }),
+    );
   for (const w of words) {
     const u = /^ocsr:/i.test(w) && URL.parse(w);
     if (!u) continue;
@@ -294,8 +305,8 @@ link.on("config", () => tell("news"));
 
 /* ── Starting and ending ─────────────────────────────────────────────────── */
 
-app.on("second-instance", (_, words) => {
-  received(words);
+app.on("second-instance", (_, words, from) => {
+  received(words, from);
   if (!win) return open();
   if (win.isMinimized()) win.restore();
   win.focus();
@@ -316,7 +327,7 @@ void app.whenReady().then(() => {
   sites({ window: () => win, ours, tell, link, helper, quiet });
   link.start();
   open();
-  received(process.argv);
+  received(process.argv, process.cwd());
   powerMonitor.on("resume", () => link.retry());
   powerMonitor.on("unlock-screen", () => link.retry());
 });

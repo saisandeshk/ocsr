@@ -2,13 +2,50 @@
 // belongs to the laptop and not to the desk. In a browser there is nothing of this.
 import { AppWindow, Maximize, ZoomIn, ZoomOut } from "@lucide/svelte";
 import { mount } from "svelte";
+import { api } from "../../core/api";
 import { command, run } from "../../core/commands.svelte";
+import { desk } from "../../core/desk.svelte";
+import { on } from "../../core/events.svelte";
 import { registerSlot } from "../../core/registry";
+import { go } from "../../core/router.svelte";
+import { fail } from "../../core/toast.svelte";
+import { ide } from "../../ide/ide.svelte";
 import { helper, shell } from "../site/helper.svelte";
 import Menu from "./Menu.svelte";
 
+/** Files that were dropped on the icon: books go to the library and open, everything else into the workspace. */
+type Sent = { name: string; data: Uint8Array<ArrayBuffer> };
+async function receive(sent: Sent[]) {
+  const pdf = (n: string) => /\.pdf$/i.test(n);
+  const all = sent.map((f) => new File([f.data], f.name, pdf(f.name) ? { type: "application/pdf" } : {}));
+  const books = all.filter((f) => pdf(f.name));
+  const rest = all.filter((f) => !pdf(f.name));
+  if (books.length) {
+    const { addFiles, openPdf } = await import("../pdf/open");
+    for (const b of await addFiles(books)) await openPdf(b);
+  }
+  if (!rest.length) return;
+  if (!desk.ws) {
+    const { id } = await api.post("/workspaces", { name: rest[0].name.replace(/\.\w+$/, "") });
+    const there = new Promise<void>((done) => {
+      const off = on("desk", () => {
+        off();
+        done();
+      });
+    });
+    go("/w/" + id);
+    await there;
+  }
+  const { bring } = await import("../../ide/upload");
+  const d = new DataTransfer();
+  for (const f of rest) d.items.add(f);
+  const [first] = await bring(d, "");
+  if (first) await ide.open(first);
+}
+
 if (helper.app) {
   mount(Menu, { target: document.body });
+  on("app-files", (m: { files: Sent[] }) => void receive(m.files).catch(fail));
   registerSlot({ place: "settings", id: "app", order: 80, title: "This app", load: () => import("./Settings.svelte") });
   registerSlot({
     place: "bar",

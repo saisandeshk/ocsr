@@ -19,7 +19,7 @@
           },
     );
   $effect(() =>
-    on("menu", (m) => {
+    on("app-menu", (m) => {
       now = m;
       menu.openAt(m.x, m.y);
     }),

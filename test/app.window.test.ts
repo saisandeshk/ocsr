@@ -236,6 +236,23 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     assert.equal((await tabs()).length, n + 1, "and nothing else that comes this way");
   });
 
+  test("files dropped on the icon come into the workspace, and a book opens", async () => {
+    const dir = scratch("ocsr-dropped");
+    writeFileSync(join(dir, "from the laptop.c"), "int laptop;\n");
+    writeFileSync(
+      join(dir, "A small book.pdf"),
+      "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+    );
+    await h.again(join(dir, "from the laptop.c"), join(dir, "A small book.pdf"));
+    const file = join(d.home, "workspaces", ws, "from the laptop.c");
+    await h.until(
+      () => existsSync(file) && readFileSync(file, "utf8") === "int laptop;\n",
+      "the file in the workspace",
+    );
+    await a().locator(".view-lines", { hasText: "laptop" }).waitFor();
+    await h.until(async () => (await tabs()).some((x) => /small book/i.test(x)), "the book, open beside the code");
+  });
+
   test("the top bar is the window's: its empty places move it, and the system's buttons have their room", async () => {
     const [grips, taken] = await Promise.all([
       h.page.locator(".grip").evaluateAll((g) => g.map((x) => x.getBoundingClientRect().toJSON())),
