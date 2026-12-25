@@ -21,7 +21,7 @@ for (const [files, there, gdbs] of [
   [["shared.c"], true, /^more\b/], // the end of what is left: gdb sees that nothing is there
   [["classes.cpp"], true, null],
   [["containers.cpp"], true, null],
-  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads|u8\[48\])/], // threads count there, and their handles stand anywhere
+  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads\b|u8\[48\])/], // threads count there, and their handles stand anywhere
   [["collections.rs"], has("rustc"), null],
   [["shapes.zig"], !!zig, null],
   [["collections.zig"], !!zig, null],
