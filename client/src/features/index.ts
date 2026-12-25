@@ -14,6 +14,7 @@ import "./pdf";
 import "./languages";
 import "./run";
 import "./cells";
+import "./page";
 import "./practice";
 import "./trace";
 import "./debug";

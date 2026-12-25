@@ -45,6 +45,7 @@ Click the icon. It opens the way to your machine, and closes it again after the 
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
+| `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |

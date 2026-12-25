@@ -82,8 +82,27 @@
 .cells-prose :is(video, audio) {
   max-width: 100%;
 }
-[data-theme="dark"] .cells-prose img.sheet {
+[data-theme="dark"] .cells-prose img.drawn {
   padding: 10px;
   border-radius: 8px;
   background: var(--paper);
+}
+/* GitHub's boxes: [!NOTE], [!WARNING] … */
+.cells-prose blockquote[data-box] {
+  --kind: var(--info);
+  border-left-color: var(--kind);
+  color: inherit;
+}
+.cells-prose blockquote:is([data-box="tip"], [data-box="important"]) {
+  --kind: var(--ok);
+}
+.cells-prose blockquote:is([data-box="warning"], [data-box="caution"]) {
+  --kind: var(--warn);
+}
+.cells-prose blockquote[data-box] > p:first-child {
+  color: var(--kind);
+  font-weight: 600;
+}
+.cells-prose blockquote[data-box] > p:first-child + * {
+  margin-top: 0.2em;
 }

@@ -38,6 +38,7 @@ export type Shows = {
   load: () => Promise<{ default: Component<any> }>;
   props?: Record<string, any>;
   /** The file can be read as text too. */ text?: boolean;
+  /** What to call it where one goes from the text to this: "Page", "Table". */ name?: string;
 };
 type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
 
@@ -49,11 +50,13 @@ export class Tab {
   pinned = $state(false);
   doc = $state.raw<Doc | null>(null);
   shows = $state.raw<Shows | null>(null);
+  /** Whether it is read as text although it has a view of its own. Unset: as the last time this file was open. */
+  text?: boolean;
   /** When the file behind a picture or a table last changed. */
   at = $state(0);
   /** Not a file of the workspace: a library header, a comparison, assembly. */
   virtual?: { title: string; readonly: boolean };
-  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc">> = {}) {
+  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc" | "text">> = {}) {
     this.path = path;
     Object.assign(this, o);
   }
@@ -181,6 +184,7 @@ class Ide {
     this.ready = false;
     this.panel = s.panel ?? null;
     this.down = !!s.down;
+    this.plain = new Set(s.plain ?? []);
     await this.saveAll();
     this.reset();
     this.ws = this.docs.ws = w.id;
@@ -204,7 +208,9 @@ class Ide {
     const groups = saved
       .map((x) => {
         const g = new Group();
-        g.tabs = (x.tabs || []).filter(here).map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p) }));
+        g.tabs = (x.tabs || [])
+          .filter(here)
+          .map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p), text: x.text?.[p] }));
         for (const [p, at] of Object.entries<number[]>(x.places || {})) g.places.set(p, at);
         return { g, active: here(x.active) ? x.active : g.tabs[0]?.path };
       })
@@ -326,6 +332,8 @@ class Ide {
     this.deep.add(path);
     await this.refresh();
   }
+  /** Files with a view of their own that the owner reads as text. */
+  private plain = new Set<string>();
   private naming = 0;
   private async name(ws: string) {
     const now = Date.now();
@@ -383,6 +391,7 @@ class Ide {
           .filter((t) => t.pinned)
           .map((t) => t.path),
         active: g.tab?.virtual ? null : g.active,
+        text: Object.fromEntries(files(g).flatMap((t) => (t.text === undefined ? [] : [[t.path, t.text]]))),
         places: Object.fromEntries(
           files(g).flatMap((t) => (g.places.has(t.path) ? [[t.path, g.places.get(t.path)!]] : [])),
         ),
@@ -397,6 +406,7 @@ class Ide {
         groups,
         at: this.at,
         down: this.down,
+        plain: [...this.plain].filter((p) => this.known.has(p)),
       },
     });
   }
@@ -485,7 +495,8 @@ class Ide {
       preview?: boolean;
       focus?: boolean;
       /** In the other group. */ beside?: boolean;
-      /** As text, even when it has a view of its own or is not really text. */ as?: "text";
+      /** As text, even when it has a view of its own or is not really text; or in that view. It stays so for this file. */
+      as?: "text" | "view";
       group?: Group;
       still?: boolean;
     } = {},
@@ -512,8 +523,15 @@ class Ide {
     this.front(g, path);
     if (desk.ws?.view === "read" && !o.still) desk.setView("both");
     try {
-      if (o.as || o.line) t.shows = null;
-      else if (!t.doc) t.shows ??= viewOf(path);
+      const view = viewOf(path);
+      if (view && o.as) {
+        t.text = o.as === "text";
+        // Beside its text it is a second look, and says nothing about the next time.
+        if (!o.beside) this.plain[t.text ? "add" : "delete"](path);
+      }
+      if (o.as === "text" || o.line) t.shows = null;
+      else if (o.as) t.shows = view;
+      else if (!t.doc) t.shows ??= (t.text ?? this.plain.has(path)) ? null : view;
       if (!t.shows && !t.doc) {
         const d = await this.doc(path, o.as === "text");
         if (!g.tabs.includes(t)) return this.release(d);
