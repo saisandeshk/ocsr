@@ -38,9 +38,13 @@ registerSlot({
 const here = () => !!desk.ws;
 /** A file that only holds tests does nothing when it runs, so running it means running them. */
 const tests = () => {
-  const p = ide.active;
-  const text = p && /(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(p) && ide.model(p)?.getValue();
-  return !!text && /^\s*(async )?def test|^class Test/m.test(text) && !text.includes("__main__");
+  const p = ide.active ?? "";
+  if (p.endsWith("_test.go")) return true;
+  const text = /\.zig$|(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(p) && ide.model(p)?.getValue();
+  if (!text) return false;
+  return p.endsWith(".zig")
+    ? /^test\b/m.test(text) && !/\bpub\s+fn\s+main\b/.test(text)
+    : /^\s*(async )?def test|^class Test/m.test(text) && !text.includes("__main__");
 };
 const sql = () => !!runner.path && langOf(runner.path) === "sql";
 command(

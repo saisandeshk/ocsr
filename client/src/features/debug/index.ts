@@ -35,7 +35,8 @@ command(
     group: "Debug",
     keys: "F5",
     icon: Bug,
-    when: () => mine() || (here() && (dbg.live || !!dbg.state.path)),
+    // Also for what cannot be debugged: it says so, where a key that does nothing leaves one guessing.
+    when: () => here() && (dbg.live || !!dbg.state.path || !!runner.path),
     run: (o?: { path?: string; first?: boolean }) =>
       dbg.stopped && !o ? dbg.go("continue") : dbg.live && !o ? undefined : dbg.launch(o?.first, o?.path),
   },

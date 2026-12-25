@@ -574,8 +574,20 @@ export const specs: Record<string, Spec> = {
         logLevel: "error",
       },
     }),
-    // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
     mend: {
+      // What mends the code first, in words; then the ways to have ShellCheck be quiet about it.
+      "textDocument/codeAction": (r: any[]) => {
+        const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
+        const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+          const [, rule, where] = quiet(a) ?? [];
+          return {
+            ...a,
+            title: rule ? `Ignore ${rule} ${where === "this" ? "here" : "in this file"}` : says(a) || a.title,
+          };
+        });
+      },
+      // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
       "textDocument/hover": (r) => {
         const v = r?.contents?.value;
         if (!v?.startsWith("``` man")) return r;

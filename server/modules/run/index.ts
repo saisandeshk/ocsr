@@ -39,7 +39,8 @@ export type StartOptions = {
   /** SQL: only this part of the file. */ only?: [number, number];
 };
 export type Run = {
-  build(workspace: string, request: RunRequest, signal?: AbortSignal): Promise<Build>;
+  /** With `test`, the tests in a file of Rust, Go or Zig, as programs that run them. */
+  build(workspace: string, request: RunRequest, signal?: AbortSignal, test?: boolean): Promise<Build>;
   /** Builds and starts. `on` hears every change of state and all output. */
   start(
     workspace: string,
@@ -325,7 +326,7 @@ export default function (app: App) {
     await l.done;
   };
   const api: Run = {
-    build: (w, r, s) => builder.build(w, r, s),
+    build: (w, r, s, t) => builder.build(w, r, s, t),
     stop,
     start: (w, r, on, o) => {
       const l = start(w, r, on, o);

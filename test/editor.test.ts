@@ -393,8 +393,7 @@ test("letters typed while a file gets another name go with it", async () => {
   });
   await file("plot.py").click();
   await key("F2");
-  const box = page.getByLabel("Name", { exact: true });
-  await box.press("Control+a");
+  await key("Control+a");
   await type("draw.py");
   await key("Enter");
   await code();

@@ -134,16 +134,22 @@ class Terminals {
     on("terminals", (e: { workspace: string; list: TerminalInfo[] }) => {
       if (e.workspace !== desk.ws?.id) return;
       const had = this.list.length;
+      const i = this.list.findIndex((t) => t.id === this.shown?.id);
+      const id = this.focused && this.shown!.id;
       this.list = e.list;
       if (had && !e.list.length && ide.panel === "terminal") {
         ide.toggle("terminal");
         ide.editor?.focus();
       }
+      // A shell that ends under the hands leaves the keyboard to its neighbour.
+      else if (id && !e.list.some((t) => t.id === id)) this.pick(e.list[Math.min(i, e.list.length - 1)].id);
     });
     // The keys a shell lives by go to the shell. A program that fills the screen (vim, htop) gets the function keys as well.
     claims.add((c, e) => {
       const s = this.screen;
-      if (!s || !(e.target as HTMLElement)?.closest?.(".shell .xterm")) return false;
+      const at = e.target as HTMLElement | null;
+      if (c === "Mod+Shift+F") return !!at?.closest?.(":is(.shell, .out) .xterm"); // looks through what is printed there
+      if (!s || !at?.closest?.(".shell .xterm")) return false;
       if (/^Mod\+Backquote$|^Mod\+Shift\+|^Mod\+(K|Enter|,|Tab|PageUp|PageDown)$|^Alt\+\d$/.test(c)) return false;
       return /^(Mod|Alt)\+[^+]+$/.test(c) || /^(Mod\+)?(Alt\+)?Arrow/.test(c) || (s.full && /^(Shift\+)?F\d+$/.test(c));
     });

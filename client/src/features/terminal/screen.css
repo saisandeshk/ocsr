@@ -1,0 +1,7 @@
+/* xterm draws a block as wide as a finger. Ours is the thin line everything else here has, with as much to catch as before. */
+.xterm .scrollbar.vertical > .slider {
+  border-radius: 7px;
+  border: 3px solid transparent;
+  border-left-width: 7px;
+  background-clip: padding-box;
+}

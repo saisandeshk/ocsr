@@ -417,6 +417,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           async provideDocumentSemanticTokens(model, _, token) {
             if (!short(model)) return null;
             const old = last.get(model);
+            const version = model.getVersionId();
             const textDocument = { uri: model.uri.toString() };
             const r = await c
               .ask(
@@ -433,6 +434,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
                 data = [...data.slice(0, e.start), ...(e.data || []), ...data.slice(e.start + e.deleteCount)];
             }
             if (r.resultId) last.set(model, { id: r.resultId, data });
+            if (model.getVersionId() !== version) throw new Error("busy"); // these are the places of an older text
             return { data: recolor(data, map) };
           },
         }),

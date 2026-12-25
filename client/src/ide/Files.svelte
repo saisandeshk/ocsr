@@ -22,6 +22,7 @@
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
+  import { grab } from "../ui/grab";
   import Menu, { type Item } from "../ui/Menu.svelte";
   import { git } from "./git.svelte";
   import { ide } from "./ide.svelte";
@@ -437,8 +438,8 @@
         {#each rows.slice(first, last) as r, k ("e" in r ? r.e.path : "\n")}{const i = $derived(first + k)}
           {#if "naming" in r || (naming?.kind === "rename" && naming.path === r.e.path)}
             <div class="row" style:top={i * ROW + "px"} style:padding-left={8 + r.depth * 14 + 23 + "px"}>
-              <!-- svelte-ignore a11y_autofocus --><input
-                autofocus
+              <input
+                {@attach grab}
                 spellcheck="false"
                 class={[{ wrong }]}
                 value={naming!.value}

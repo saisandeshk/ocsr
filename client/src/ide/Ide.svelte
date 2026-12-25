@@ -39,6 +39,8 @@
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
+  // Two columns need room. In a narrow window the second group is below.
+  const down = $derived(ide.down || narrow);
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
@@ -203,7 +205,7 @@
         id: "ide.turn",
         title: "Put the two editors side by side or one below the other",
         group: "View",
-        when: () => two,
+        when: () => two && !narrow,
         run: () => {
           ide.down = !ide.down;
           ide.keep();
@@ -333,22 +335,22 @@
 {#snippet one()}{#key ide.groups[0].id}<Pane
       group={ide.groups[0]}
       start={toggle}
-      end={two && !ide.down ? none : tools}
+      end={two && !down ? none : tools}
     />{/key}{/snippet}
 {#snippet other()}{#if ide.groups[1]}{#key ide.groups[1].id}<Pane
         group={ide.groups[1]}
-        end={ide.down ? none : tools}
+        end={down ? none : tools}
       />{/key}{/if}{/snippet}
 {#snippet editor()}
   <Split
     a={one}
     b={other}
-    column={ide.down}
+    column={down}
     show={two ? "both" : "a"}
-    at={desk.size(ide.down ? "groupsy" : "groups", 0.5)}
-    min={ide.down ? 110 : 160}
+    at={desk.size(down ? "groupsy" : "groups", 0.5)}
+    min={down ? 110 : 160}
     label="Resize the two editors"
-    onchange={(v) => desk.resize(ide.down ? "groupsy" : "groups", v)}
+    onchange={(v) => desk.resize(down ? "groupsy" : "groups", v)}
   />
   {#if blank}<div class="blank">
       <p class="first">Start writing in</p>

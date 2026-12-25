@@ -39,6 +39,13 @@
   let back = 0;
   const s = $derived(dbg.state);
   const shot = $derived(dbg.shot);
+  // A panic or an abort is deep in a library. What is of interest there is the first call of one's own.
+  let unfolded = $state(false);
+  const deep = $derived(shot?.frames.findIndex((f) => f.mine) ?? 0);
+  const folded = $derived(!unfolded && deep > 2 && shot!.frame >= deep ? deep : 0);
+  $effect(() => {
+    if (s.phase === "building" || s.phase === "starting") unfolded = false;
+  });
   const stopped = $derived(dbg.stopped);
   const many = $derived((shot?.threads.length ?? 0) > 1);
   const name = $derived(s.path?.split("/").pop() ?? "");
@@ -345,7 +352,9 @@
                 </small>{/if}{#if t.waits}<em>{waits(t.waits)}</em>{/if}
             </button>{/each}{/if}
         <h3 class="label"><span>Calls</span></h3>
-        {#each shot.frames as f (f.level)}<button
+        {#if folded}<button class="item faint" onclick={() => (unfolded = true)}>
+            {folded} calls inside libraries
+          </button>{/if}{#each shot.frames.slice(folded) as f (f.level)}<button
             class={["item", { sel: f.level === shot.frame, theirs: !f.mine }]}
             onclick={() => dbg.pick({ frame: f.level })}
           >

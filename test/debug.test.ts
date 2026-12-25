@@ -376,7 +376,7 @@ test("Rust: strings, collections, enums, and a panic", { skip: !has("rustc") && 
   w.go("continue");
   s = await w.shot();
   assert.equal(s.title, "Panicked");
-  assert.match(s.detail!, /the len is 3 but the index is/);
+  assert.match(s.detail!, /the len is 3 but the index is \d+\. In \S+, called from \w+\.$/);
   assert.equal(s.frames[s.frame].line, at("shapes.rs", "v[i]"));
   await w.ask({ do: "stop" });
   w.close();

@@ -199,6 +199,8 @@ class Ide {
     if (this.ws === w.id) {
       await this.rescue();
       emit("ide", { id: w.id });
+      // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
+      if (w.view === "code" && document.activeElement === document.body) this.enter(this.group);
     }
   }
   private reset() {
