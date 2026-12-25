@@ -679,7 +679,7 @@
         name={siteName(url)}
         title={seen.title || titleOf(url)}
         text="This site does not open inside other pages. It can stand beside this window instead."
-        note="Opened from the ocsr icon on your laptop, every site opens right here, with your own sign-ins."
+        note="In the ocsr app every site opens right here, with your own sign-ins. Settings, This desk says how to get it."
       >
         <Button look="solid" icon={PanelRight} onclick={aside}>Open beside this window</Button><Button onclick={tab}>
           Open in a tab
