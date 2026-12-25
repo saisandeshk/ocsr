@@ -103,10 +103,13 @@ export const libraries: Library[] = table.map(([main, own, pack, links, name, wh
   plus: forCpp.test(main),
 }));
 export const libraryOf = (header: string) => libraries.find((l) => l.own.test(header));
+/** The headers that C++ has from C. There <string.h> is called <cstring>. */
+export const inherited =
+  /^c(assert|complex|ctype|errno|fenv|float|inttypes|iso646|limits|locale|math|setjmp|signal|stdalign|stdarg|stdbool|stddef|stdint|stdio|stdlib|string|tgmath|time|uchar|wchar|wctype)$/;
 /** The header to write for one in which something was found: some libraries are only included whole, and C has its own names for what
  *  C++ calls <cstring>. */
 export const proper = (h: string, plain = false) =>
-  plain && inCpp[h] && inC[h.slice(1) + ".h"]
+  plain && inherited.test(h)
     ? h.slice(1) + ".h"
     : /^(curl\/|glib\/|SDL2\/SDL_(?!image|ttf|mixer|net)|Eigen\/src\/|nlohmann\/json_fwd|fmt\/base)/.test(h)
       ? libraryOf(h)!.main
@@ -115,7 +118,7 @@ export const proper = (h: string, plain = false) =>
 /** Names that only a library has, and which of its headers a program includes for them. In C++ that is its namespace. */
 const names: [RegExp, string][] = [
   [/^(curl_|CURL)/, "curl/curl.h"],
-  [/^sqlite3(_|$)/, "sqlite3.h"],
+  [/^(sqlite3?(_|$)|fts5_|Fts5[A-Z])/, "sqlite3.h"],
   [/^(initscr|endwin|getch|mvprintw|printw|noecho|cbreak|keypad|curs_set|start_color|init_pair|stdscr|newwin)$/, "ncurses.h"],
   [/^readline$/, "readline/readline.h"],
   [/^add_history$/, "readline/history.h"],

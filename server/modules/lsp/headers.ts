@@ -4,12 +4,14 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cache } from "../../config.ts";
+import { which } from "../../tools.ts";
 import { plainly } from "../../cpp.ts";
 import {
   about,
   elsewhere,
   inC,
   inCpp,
+  inherited,
   inUnix,
   libraries,
   libraryOf,
@@ -19,8 +21,8 @@ import {
 } from "../../headers.ts";
 import { getting } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
-import { cHover, plainDoc } from "./clang.ts";
-import { brings, missing } from "./classics.ts";
+import { cHover, natural, plainDoc } from "./clang.ts";
+import { brings, familyOf, homeOf, missing } from "./classics.ts";
 import type { Message } from "./session.ts";
 import { change, closest, headerOf, type Fix } from "./slips.ts";
 
@@ -246,24 +248,84 @@ export function sibling(text: string, line: number, name: string): string {
 
 /** Types as one writes them, without what only compilers read. */
 const clean = (s: string) =>
-  plainly(s)
+  natural(plainly(s))
     .replace(/\bsize_type\b/g, "size_t")
+    .replace(/\b__(\w+_t)\b/g, "$1")
     .replace(/\bbasic_(\w+)<CharT(?:, Traits)?(?:, Alloc)?>/g, "$1")
     .replace(/\s*\b_(?:Nonnull|Nullable|Null_unspecified)\b\s*/g, " ")
     .replace(/\s*\b(?:__restrict(?:__)?|restrict|__extension__)\b\s*/g, " ")
     .replace(/([*&])\s+(?=[\w,)])/g, "$1")
     .replace(/ {2,}/g, " ");
-const basic = /^(char|int|long|short|unsigned|signed|float|double|void|bool|const|struct|union|enum)$/;
-/** Into a call go the names of what it takes, to be written over: "dest", not "void *__restrict dest". */
+const basic = /^(char|int|long|short|unsigned|signed|float|double|complex|void|bool|const|struct|union|enum)$/;
+/** One of the things that a function takes: "void *__restrict dest" is "dest", and a "void *". */
+const parameter = (what: string) => {
+  const all = clean(what.replace(/, \.\.\.$/, "")).trim();
+  const name = /\(\*\s*(\w+)\)/.exec(all)?.[1] ?? /[\s*&](\w+)(?:\[\w*\])*$/.exec(all)?.[1];
+  return !name || basic.test(name)
+    ? { all, type: all }
+    : { all, name, type: all.replace(new RegExp(`\\b${name}\\b(?!.*\\b${name}\\b)`), "").trim() };
+};
+/** Into a call go the names of what it takes, to be written over. */
 export const placeholders = (snippet: string) =>
-  snippet.replace(/\$\{(\d+):((?:[^{}\\]|\\.)*)\}/g, (all, n, what: string) => {
-    const one = what.replace(/, \.\.\.$/, "").trim();
-    const name = /\(\*\s*(\w+)\)/.exec(one)?.[1] ?? /[\s*&](\w+)(?:\[\w*\])*$/.exec(one)?.[1];
-    return name && !basic.test(name) ? `\${${n}:${name}}` : `\${${n}:${clean(one).trim()}}`;
+  snippet.replace(/\$\{(\d+):((?:[^{}\\]|\\.)*)\}/g, (_, n, what: string) => {
+    const { all, name } = parameter(what);
+    return `\${${n}:${name ?? all}}`;
   });
+/** "const char *format, ..." is one place to fill in. */
+const taken = (list: string) => list.split(/,(?! *\.\.\.)(?![^(]*\))/).map((x) => x.trim());
 
-/** What a library keeps to itself, or has for those who mix its versions: `fmt::detail`, `fmt::v10`. */
-const aside = /^(_.*|v\d+|details?|impl|internal|priv|private_\w*)$/;
+/**
+ * clang knows the functions of C by heart. Until `printf` is written out it offers its own idea of it, which has no names for what
+ * it takes. The headers have them, and the compiler writes them out, also of those that a macro declares.
+ */
+export async function declarations(p: Place) {
+  const gcc = which("gcc") || which("clang");
+  const args = ["-E", "-P", "-D_GNU_SOURCE", p.memo.readers[0]];
+  const text = gcc ? await p.tools.run(gcc, args, { ms: 10_000 }).catch(() => "") : "";
+  const all = new Map<string, string[]>();
+  for (const one of text.split(/[;{}]/)) {
+    const m = /^\s*(?:\w+[\s*]+)+?(\w+)\s*\(((?:[^()]|\([^()]*\))+)\)/.exec(one);
+    if (m) all.set(m[1], taken(m[2].replace(/\s+/g, " ").replace(/\b__(?=\w+(?:\[\w*\]|\))*(?:,|$))/g, "")));
+  }
+  return all;
+}
+/** With the names, where the types are the same: a program may have a function of its own that is called like one of these. */
+function written(item: any, all: Map<string, string[]>) {
+  const name = String(item.label).trim();
+  const detail: string = item.labelDetails?.detail ?? "";
+  const known = item.kind === 3 && /^\(.+\)$/.test(detail) && all.get(name);
+  if (!known) return item;
+  const own = taken(detail.slice(1, -1)).map(parameter);
+  const now = known.map(parameter);
+  const type = (x: { type: string }) =>
+    x.type
+      .replace(/\bwchar_t\b/g, "int")
+      .replace(/\b(long|short) int\b/g, "$1")
+      .replace(/\s/g, "");
+  if (own.every((x) => x.name) || own.map(type).join() !== now.map(type).join()) return item;
+  const text: string = item.textEdit?.newText ?? "";
+  return {
+    ...item,
+    labelDetails: { ...item.labelDetails, detail: `(${known.join(", ")})` },
+    ...(text.startsWith(name + "(${")
+      ? { textEdit: { ...item.textEdit, newText: `${name}(${known.map((x, n) => `\${${n + 1}:${x}}`).join(", ")})` } }
+      : {}),
+  };
+}
+
+/** Of the functions of the headers, those first that one meets first: `printf` before `pause`. What else is offered keeps its place. */
+function familiar(items: any[], known: Map<string, string[]>) {
+  const theirs = items.filter((i) => i.kind === 3 && known.has(i.label));
+  const places = theirs.map((i) => i.sortText).sort();
+  const key = (i: any) => i.sortText[0] + (homeOf(i.label) ? "0" : "1") + i.sortText;
+  const order = theirs.map((i) => ({ i, key: key(i) })).sort((a, b) => (a.key < b.key ? -1 : 1));
+  order.forEach(({ i }, n) => (i.sortText = places[n]));
+  return items;
+}
+
+/** What a library keeps to itself, or has for those who mix its versions: `fmt::detail`, `fmt::v10`. And `sqrt` for five more
+ *  kinds of numbers: `sqrtf32x`, `sqrtf128`. */
+const aside = /^(_.*|v\d+|details?|impl|internal|priv|private_\w*|\w+f(32x?|64x?|128))$/;
 /** `typed`: the letters of it that stand there already. `before`: what stands before them. */
 function offer(item: any, plain: boolean, typed: string, before: string, all: string[]): any[] {
   const name = String(item.label).trim();
@@ -280,6 +342,12 @@ function offer(item: any, plain: boolean, typed: string, before: string, all: st
   // Of some libraries it knows the names and not the header.
   const from = !edits && /^\w+$/.test(name) && libraryWith(name);
   if (from && !got.has(from)) edits = missing(`Use of undeclared identifier '${name}'`, all)?.fix.edits;
+  const kin = !edits && familyOf(name);
+  // One of the program's own headers may have it already, and this one has everything.
+  if (kin && !all.some((l) => included(l)?.own) && !got.has("bits/stdc++.h")) {
+    const [c, plus] = [kin, "c" + kin.slice(0, -2)];
+    if (!got.has(c) && !got.has(plus)) edits = brings(all, !plain && inherited.test(plus) ? plus : c);
+  }
   const bring = /^#include <([^>]+)>/.exec(edits?.[0]?.newText ?? "")?.[1];
   // Parts of the library's insides, and in C what only C++ has.
   if (bring && (inner.test(bring) || (plain && inCpp[bring]))) return [];
@@ -393,10 +461,12 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
       const before = all.slice(0, character - typed.length);
       const lines = text.split("\n");
       const met = new Set<string>();
-      const items = list
-        .flatMap((i) => offer(i, plain, typed.toLowerCase(), before, lines))
+      const known: Map<string, string[]> = await p.memo.declared;
+      const offered = list
+        .flatMap((i) => offer(written(i, known), plain, typed.toLowerCase(), before, lines))
         // C has no two functions of one name: the other is a macro of the library's.
         .filter((i) => !plain || !/^\w+$/.test(i.label) || (!met.has(i.label) && met.add(i.label)));
+      const items = familiar(offered, known);
       if (!typed && /\bstd::$/.test(before)) items.push(...everyday(lines, params.position, items));
       return { ...r, result: Array.isArray(r.result) ? items : r.result && { ...r.result, items } };
     }

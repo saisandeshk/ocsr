@@ -8,7 +8,7 @@ import { delimiter, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { libraries, libraryOf, libraryWith, proper } from "../server/headers.ts";
 import { pkg } from "../server/libs.ts";
-import { declared, plainDoc } from "../server/modules/lsp/clang.ts";
+import { declared, natural, plainDoc } from "../server/modules/lsp/clang.ts";
 import { included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
 import { bare } from "../server/modules/lsp/shell.ts";
 import { byHand, imports, lacking, missing } from "../server/packages.ts";
@@ -62,6 +62,14 @@ test("C and C++: whose a header is, and which one was meant", () => {
   assert.deepEqual(included('  # include  <a/b.h> // "x"'), { name: "a/b.h", own: false, from: 14, to: 19 });
   assert.deepEqual(included('#include "own.h"'), { name: "own.h", own: true, from: 10, to: 15 });
   assert.equal(included("#include <"), undefined);
+});
+
+test("C: types of the library by the names under which one writes them", () => {
+  assert.equal(natural("void __gnuc_va_list"), "void va_list");
+  assert.equal(natural("int setjmp(struct __jmp_buf_tag env[1])"), "int setjmp(jmp_buf env)");
+  assert.equal(natural("void qsort(void *base, __compar_fn_t __compar)"), "void qsort(void *base, int (*compar)(const void *, const void *))"); // prettier-ignore
+  assert.equal(natural("double _Complex z"), "double complex z");
+  assert.equal(natural("__FILE *stream"), "FILE *stream");
 });
 
 test("C and C++: a library says how it is used", () => {
@@ -333,6 +341,20 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.deepEqual([top.label, top.textEdit.newText], ["stdio.h", "stdio.h>"]);
     assert.ok(top.labelDetails.description);
     assert.ok(!rest.some((i) => /^(bits|asm)\b/.test(i.label)), "what is only there for other headers");
+    s.ws.close();
+  });
+
+  test("C: functions say what they take by its name, and those that everybody uses come first", async (t) => {
+    const s = await opened("clangd", "names.c", "c", "#include <stdio.h>\n");
+    if (!s) return t.skip("clangd is not here");
+    // The compiler writes the declarations out while the server starts.
+    const first = await until(async () => {
+      const [one] = await s.offered("#include <stdio.h>\n\nint main(void)\n{\n    strl¦\n}\n", "strlen");
+      return one.labelDetails?.detail === "(const char *s)" && one;
+    });
+    assert.ok(first, "with the name of what it takes");
+    assert.equal(first.label.trim(), "strlen", "before strlcat, which hardly anybody uses");
+    assert.match(first.textEdit.newText, /^strlen\(\$\{1:s\}\)/);
     s.ws.close();
   });
 

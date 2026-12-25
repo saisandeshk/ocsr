@@ -95,8 +95,18 @@ export function brings(all: string[], header: string): Edit[] {
   const last = all.findLastIndex((l) => /^\s*#\s*include\b/.test(l)) + 1;
   return [edit(last, 0, 0, `#include <${header}>${last || !all[0].trim() ? "\n" : "\n\n"}`)];
 }
+/** Names that the C library has in one header only. clangd finds them in its insides and does not know whose they are. */
+const families: [RegExp, string][] = [
+  [/^(SIG(?!_ATOMIC)\w+|(SA|SI|SEGV|FPE|ILL|BUS|CLD|TRAP)_[A-Z_]+|POLL_(ERR|HUP|IN|MSG|OUT|PRI)|SS_(DISABLE|ONSTACK)|MINSIGSTKSZ|sigval_t|sigaction|sa_handler|sa_sigaction|pthread_kill)$/, "signal.h"],
+  [/^W(CONTINUED|EXITED|NOHANG|NOWAIT|STOPPED|UNTRACED)$/, "sys/wait.h"],
+  [/^((HOST|LOGIN|TTY)_NAME|PTHREAD_KEYS|SEM_VALUE|DELAYTIMER|MQ_PRIO|AIO_PRIO_DELTA)_MAX$|^PTHREAD_DESTRUCTOR_ITERATIONS$/, "limits.h"],
+  [/^ENOTSUP$/, "errno.h"],
+  [/^(sincos|exp10|gamma|roundeven|drem)[fl]?$/, "math.h"],
+]; // prettier-ignore
+export const familyOf = (name: string) => families.find(([r]) => r.test(name))?.[1];
 /** The header to include for a name of the C library. The server names whichever it has read it in. */
-export const homeOf = (name: string, struct = false) => (struct ? structs[name] : headerOf.get(name));
+export const homeOf = (name: string, struct = false) =>
+  struct ? structs[name] : (headerOf.get(name) ?? familyOf(name));
 /** The header a name of the C library or of another one is in, when the program does not have it yet. In C++ the language's own
  *  names are looked up elsewhere (slips.ts). */
 export function missing(message: string, all: string[], n = 0, plus = false) {

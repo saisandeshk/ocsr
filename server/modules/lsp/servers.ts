@@ -279,6 +279,7 @@ export const specs: Record<string, Spec> = {
       const { path: cmd } = await p.tools.ensure("clangd");
       cStyle();
       p.memo.readers = headers.readers(p);
+      p.memo.declared = headers.declarations(p);
       const drivers = ["gcc", "g++", "cc", "c++", "clang", "clang++"]
         .map(which)
         .filter(Boolean)

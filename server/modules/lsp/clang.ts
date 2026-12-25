@@ -149,6 +149,20 @@ function within(code: string) {
       .replace(/const const /g, "const ");
   return [...rest.reverse().map((l) => (/^\/\/|^#/.test(l) ? l : real(l))), real(head)].join("\n");
 }
+/** Types of the C library by the names under which one writes them, and of functions that are given to functions, how they look. */
+export const natural = (s: string) =>
+  s
+    .replace(/\b__(?:gnuc|builtin)_va_list\b/g, "va_list")
+    .replace(/\bstruct __va_list_tag \*(\w?)/g, (_, more) => (more ? "va_list " + more : "va_list"))
+    .replace(/\bstruct __jmp_buf_tag (?:\*(?!\w)|(\w+)\[1\])/g, (_, name) => (name ? "jmp_buf " + name : "jmp_buf"))
+    .replace(
+      /\b_Complex (float|(?:long )?double)\b|\b(float|(?:long )?double) _Complex\b/g,
+      (_, a, b) => `${a ?? b} complex`,
+    )
+    .replace(/\b__FILE\b/g, "FILE")
+    .replace(/\b__compar_fn_t (?:__)?(\w+)/g, "int (*$1)(const void *, const void *)")
+    .replace(/\b__compar_d_fn_t (?:__)?(\w+)/g, "int (*$1)(const void *, const void *, void *)")
+    .replace(/\b__sighandler_t (?:__)?(\w+)/g, "void (*$1)(int)");
 /** The declaration of something of a library, as one would write it oneself: without what only compilers and authors read. */
 export function declared(code: string, own: string) {
   if (/^#define/m.test(code)) {
@@ -160,10 +174,7 @@ export function declared(code: string, own: string) {
       .split("\n");
     return rest.length > 6 ? first.replace(/\s*\\$/, "") : [first, ...rest].join("\n");
   }
-  let s = within(code)
-    // Of functions that are given to functions, how they look.
-    .replace(/\b__compar(?:_d)?_fn_t __(\w+)/g, "int (*$1)(const void *, const void *)")
-    .replace(/\b__sighandler_t __(\w+)/g, "void (*$1)(int)")
+  let s = natural(within(code))
     .replace(/\bsize_type\b/g, "size_t")
     .replace(/^(public|protected|private): */gm, "")
     .replace(/\b(?:extern|inline|constexpr|__extension__|__inline|(?:__)?restrict(?:__)?) */g, "")

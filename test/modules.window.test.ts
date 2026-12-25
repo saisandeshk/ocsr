@@ -34,6 +34,15 @@ async function write(path: string, text: string) {
   await shown(page, page.locator(".view-line").first());
   return id as string;
 }
+/** The text of a file is like this, by what is saved: in the window the names of parameters stand between the letters. */
+async function stands(id: string, path: string, like: RegExp) {
+  let text = "";
+  for (let i = 0; i < 100 * patience && !like.test(text); i++) {
+    text = (await d.api("GET", `/workspaces/${id}/file/${path}`)).data.text;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(text, like);
+}
 const wave = ".squiggly-error";
 const none = (p: Page) => p.waitForFunction((w) => !document.querySelector(w), wave, { timeout: 15_000 * patience });
 const row = (text: string) => page.locator(".suggest-widget.visible .monaco-list-row", { hasText: text }).first();
@@ -66,7 +75,7 @@ test("a package is brought by a click on its name, for every window that shows t
 
 test("what a call has to be given is offered while its places are filled in", async (t) => {
   if (!here("clangd")) return t.skip("clangd is not here");
-  await write("a.c", "#include <string.h>\n\nvoid f(char *target, const char *origin)\n{\n    \n}\n");
+  const id = await write("a.c", "#include <string.h>\n\nvoid f(char *target, const char *origin)\n{\n    \n}\n");
   await page.locator(".view-line", { hasText: "{" }).click();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");
@@ -80,5 +89,26 @@ test("what a call has to be given is offered while its places are filled in", as
   await page.keyboard.press("Tab");
   await page.keyboard.type("orig", { delay: 20 });
   await shown(page, row("origin"));
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+
+  // A quote begins what is asked for. The editor would put it around the name that stands there, and the last one would be there twice.
+  await page.keyboard.press("End");
+  await page.keyboard.type(";");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("strcm", { delay: 20 });
+  await shown(page, row("strcmp"));
+  await page.keyboard.press("Tab");
+  await shown(page, page.locator(".parameter-hints-widget.visible"));
+  await page.keyboard.type('"a"', { delay: 20 });
+  await page.keyboard.press("Tab");
+  await page.keyboard.type('"b"', { delay: 20 });
+  await stands(id, "a.c", /^    strcmp\("a", "b"\)$/m);
+  // Around what somebody has selected themselves it is still put.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.type("(");
+  await stands(id, "a.c", /\(strcmp\("a", "b"\)\)$/m);
   assert.deepEqual(app.errors, []);
 });
