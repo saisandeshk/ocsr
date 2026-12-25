@@ -165,7 +165,7 @@ async function suggest(...[model, p, context, token]: Asked): Promise<List | nul
   const text = model.getLineContent(p.lineNumber);
   return {
     incomplete: a.more,
-    patience: spot.at === "text" || spot.at === "key" ? 0 : spot.at === "attr" ? 180 : undefined,
+    patience: spot.at === "text" || spot.at === "key" ? 0 : spot.at === "attr" ? 100 : undefined,
     suggestions: a.list.flatMap((row, i): Item[] => {
       const to = written(row, spot, text, p);
       if (!to) return [];
@@ -200,8 +200,8 @@ const completion: M.languages.CompletionItemProvider = {
 
 /* ── One list out of two ─────────────────────────────────────────────────── */
 
-/** Those that did not answer in time. */
-let late = new Set<unknown>();
+/** Those that did not answer in time, and how long that is. */
+const late = new Map<unknown, number>();
 const hurried = new WeakSet<M.languages.CompletionItemProvider>();
 /** Monaco shows a list when all have answered. A language server may take a second to find the keys of a table, which the
  *  session knows at once: then the list opens without it, and it is asked again with the next letter. */
@@ -211,13 +211,17 @@ function hurry(x: M.languages.CompletionItemProvider) {
   const ask = x.provideCompletionItems.bind(x);
   x.provideCompletionItems = async (...asked) => {
     const theirs = Promise.resolve(ask(...asked));
+    let patience = late.get(x);
     late.delete(x);
     await null; // all are asked in one breath, this one maybe before the session
-    if (latest?.asked[3] !== asked[3]) return theirs;
-    const ours = await latest.list.catch(() => null);
-    if (!ours?.suggestions.length || ours.patience === undefined) return theirs;
-    const first = await Promise.race([theirs.then((r) => r ?? { suggestions: [] }), after(ours.patience)]);
-    if (!first && ours.patience) late.add(x);
+    // Asked alone it is because it was late: what the session said is in the list already.
+    if (latest?.asked[3] === asked[3]) {
+      const ours = await latest.list.catch(() => null);
+      patience = ours?.suggestions.length ? ours.patience : undefined;
+    }
+    if (patience === undefined) return theirs;
+    const first = await Promise.race([theirs.then((r) => r ?? { suggestions: [] }), after(patience)]);
+    if (!first && patience) late.set(x, patience);
     theirs.catch(() => {});
     return first;
   };
@@ -272,7 +276,7 @@ CompletionModel.prototype._createCachedState = function () {
   }
   make.call(this);
   // To be asked again, a provider must have something in the list that is not all there is: an entry that is never shown.
-  for (const provider of late)
+  for (const provider of late.keys())
     if (!this._itemsByProvider.has(provider))
       this._itemsByProvider.set(provider, [
         { provider, isInvalid: true, textLabel: "", sortTextLow: "", completion: {}, container: { incomplete: true } },

@@ -17,12 +17,37 @@
     again;
     return code(text, "python");
   };
-  /** A description as it was written, with its headings, ``code`` and `names` set as what they are. */
-  const parts = (doc: string) =>
-    doc.split(/^(\S.*)\n[-=]{3,}[ ]*$\n?/m).map(
-      (s, i) =>
-      i % 2 ? { head: s } : { words: s.replace(/\n+$/, "").split(/(``[^`\n]+``|(?<!\w)`[^`\n]+`)/) }, // prettier-ignore
-    );
+  type Part = { text: string; deep: number; apart: boolean; head?: boolean; open?: boolean };
+  /** A description in its paragraphs. Their lines were broken for a terminal; here they flow. Examples and tables stay as they are. */
+  function parts(doc: string) {
+    const out: Part[] = [];
+    let apart = false;
+    let code = Infinity;
+    for (const line of doc.split("\n")) {
+      const text = line.trim();
+      const deep = line.search(/\S/);
+      const last = out.at(-1);
+      if (!text) {
+        apart = true;
+        continue;
+      }
+      if (last && !apart && !deep && !last.deep && /^([-=~])\1{2,}$/.test(text)) {
+        last.head = true;
+        continue;
+      }
+      if (last?.text.endsWith("::")) code = last.deep;
+      else if (deep <= code) code = Infinity;
+      const fixed = deep > code || /^(>>>|\.\.\. )|\S {3,}\S/.test(text);
+      if (last?.open && !apart && deep === last.deep && !fixed && !/^([-*+|]|\d+[.)]) /.test(text))
+        last.text += " " + text;
+      else out.push({ text, deep, apart });
+      Object.assign(out.at(-1)!, { open: !fixed && line.length >= 50 });
+      apart = false;
+    }
+    return out;
+  }
+  /** ``code`` and `names` in it. */
+  const words = (text: string) => text.split(/(``[^`]+``|(?<![\w`:])`[^`]+`)/);
   let page = $state<HTMLElement>();
   $effect(() => {
     if (about) page?.scrollTo(0, 0);
@@ -76,8 +101,11 @@
       </dl>
       {#if about.more}<p class="more">{about.more.toLocaleString("en")} more</p>{/if}{/if}
     {#if about.doc}<div class="doc">
-        {#each parts(about.doc) as { head, words }}{#if head}<h4>{head}</h4>{:else}<p>
-              {#each words! as w, i}{#if i % 2}<i>{w.replace(/`/g, "")}</i>{:else}{w}{/if}{/each}
+        {#each parts(about.doc) as { text, deep, apart, head }}{#if head}<h4>{text}</h4>{:else}<p
+              class={{ apart }}
+              style:padding-left="{deep}ch"
+            >
+              {#each words(text) as w, i}{#if i % 2}<i>{w.replace(/`/g, "")}</i>{:else}{w}{/if}{/each}
             </p>{/if}{/each}
       </div>
     {:else if about.sign}<p class="more">Nothing is written about it.</p>{/if}
@@ -143,6 +171,12 @@
   .doc p {
     margin: 0;
     white-space: pre-wrap;
+  }
+  .doc p.apart {
+    margin-top: 12px;
+  }
+  .doc h4 + p {
+    margin-top: 0;
   }
   .doc i {
     font-style: normal;

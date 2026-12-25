@@ -120,7 +120,6 @@
   padding: 1px 0 1px 16px;
   overflow: hidden;
   color: var(--ink-2);
-  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -130,6 +129,9 @@
 :is(.monaco-hover .hover-contents, .suggest-details .docs) th {
   color: var(--ink);
   font-weight: 550;
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) th:not([align]) {
+  text-align: left;
 }
 :is(.monaco-hover .hover-contents, .suggest-details .docs) td em {
   color: var(--ink-4);
