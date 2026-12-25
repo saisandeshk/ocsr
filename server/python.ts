@@ -17,6 +17,8 @@ const KNOWN: Record<string, string> = Object.fromEntries(
       return [m, p];
     }),
 );
+/** Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use. */
+const card = () => existsSync("/proc/driver/nvidia/version");
 /** What a program imports, first names only. */
 export const imports = (text: string) => [
   ...new Set(
@@ -39,6 +41,35 @@ export class Pythons {
   private get own() {
     const p = join(this.env, "bin/python");
     return existsSync(join(this.env, ".ready")) && existsSync(p) ? p : null;
+  }
+  /** The desk's own environment, made now if there is none. */
+  private async make(uv: string, env: Record<string, string>) {
+    if (!this.own) {
+      const tools = this.app.use<Tools>("tools");
+      mkdirSync(dirname(this.env), { recursive: true });
+      await tools.run(
+        uv,
+        ["venv", "--clear", "--seed", "--system-site-packages", "--python", await tools.python(), this.env],
+        { env },
+      );
+      writeFileSync(join(this.env, ".ready"), "");
+    }
+    return this.own!;
+  }
+  /** Where `pip` of a Python that runs belongs: its own environment, or the desk's, whose packages it finds in `site`. */
+  async pip(exe: string, version: string) {
+    const uv = (await this.app.use<Tools>("tools").ensure("uv")).path;
+    const env = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1", ...(card() ? {} : { UV_TORCH_BACKEND: "cpu" }) };
+    this.has.clear();
+    if (existsSync(join(dirname(dirname(exe)), "pyvenv.cfg")) && !exe.startsWith(join(cache, "tools", "python") + "/"))
+      return { uv, env, python: exe };
+    const python = await this.make(uv, env);
+    return { uv, env, python, site: python === exe ? undefined : this.site(version) };
+  }
+  /** What was added to the desk's own environment, for a Python of another place. */
+  site(version: string) {
+    const site = join(this.env, `lib/python${version.replace(/\.\d+$/, "")}/site-packages`);
+    return this.own && existsSync(site) ? site : undefined;
   }
   private lacks(python: string, modules: string[], dir: string) {
     const key = [python, dir, ...modules].join("\0");
@@ -115,27 +146,10 @@ export class Pythons {
           tell({ phase: "installing" });
           const uv = (await tools.ensure("uv")).path;
           const vars = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1" };
-          const python = join(this.env, "bin/python");
-          if (!this.own) {
-            mkdirSync(dirname(this.env), { recursive: true });
-            await tools.run(
-              uv,
-              ["venv", "--clear", "--seed", "--system-site-packages", "--python", await tools.python(), this.env],
-              { env: vars },
-            );
-            writeFileSync(join(this.env, ".ready"), "");
-          }
-          // Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use.
+          const python = await this.make(uv, vars);
           await tools.run(
             uv,
-            [
-              "pip",
-              "install",
-              "--python",
-              python,
-              ...(existsSync("/proc/driver/nvidia/version") ? [] : ["--torch-backend", "cpu"]),
-              ...names,
-            ],
+            ["pip", "install", "--python", python, ...(card() ? [] : ["--torch-backend", "cpu"]), ...names],
             { env: vars },
           );
           this.has.clear();

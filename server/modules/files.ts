@@ -350,6 +350,7 @@ export default function (app: App) {
       if (o.do === "move") {
         renameSync(f, t);
         history.moved(id, relative(dir, f), relative(dir, t));
+        app.emit("moved", { workspace: id, from: relative(dir, f), to: relative(dir, t) });
       } else cpSync(f, t, { recursive: true });
     }
     return { ok: true };
