@@ -62,7 +62,12 @@ try {
     const s = statSync(join(dir, path), { throwIfNoEntry: false });
     const book = path.endsWith(".ipynb");
     if (!s?.isFile() || s.size > (book ? 64 : 16) << 20) continue;
-    const b = readFileSync(join(dir, path));
+    let b: Buffer;
+    try {
+      b = readFileSync(join(dir, path));
+    } catch {
+      continue; // gone meanwhile, or nobody may read it
+    }
     if (b.subarray(0, 8000).includes(0)) continue;
     // latin1 would keep byte offsets but break the pattern's letters, so offsets are counted as we go.
     let text = b.toString("utf8");

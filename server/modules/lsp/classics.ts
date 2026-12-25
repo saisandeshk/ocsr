@@ -291,6 +291,40 @@ export function classic(message: string, range: Range, all: string[]): Meant {
     if (found) return found;
   }
 }
+/** What stands between the brackets that open at `from`, comma by comma, on one line. Nothing when they do not close there. */
+function given(line: string, from: number): { list: string[]; end: number } | undefined {
+  const list = [""];
+  let deep = 0;
+  for (let i = from; i < line.length; i++) {
+    const text = /^("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/.exec(line.slice(i))?.[0];
+    if (text) {
+      list[list.length - 1] += text;
+      i += text.length - 1;
+      continue;
+    }
+    const c = line[i];
+    if ("([{".includes(c) && !deep++) continue;
+    if (")]}".includes(c) && !--deep) return { list, end: i };
+    if (c === "," && deep === 1) list.push("");
+    else list[list.length - 1] += c;
+  }
+}
+/** Slips that no compiler mentions, though the program goes wrong: found in the text itself. */
+export function silent(all: string[]) {
+  return all.flatMap((line, n) => {
+    const m = /(?<![\w.>:])(open|openat)\s*\(/.exec(line.replace(/\/\/.*/, ""));
+    const { list, end } = (m && given(line, m.index + m[0].length - 1)) ?? { list: [], end: 0 };
+    if (!m || list.length !== (m[1] === "open" ? 2 : 3) || !/\bO_(CREAT|TMPFILE)\b/.test(list.at(-1)!)) return [];
+    return [
+      {
+        severity: 2,
+        range: { start: { line: n, character: m.index }, end: { line: n, character: end + 1 } },
+        message: `With 'O_CREAT', '${m[1]}' takes one more argument: the permissions of the new file, such as 0644. Without it they are whatever happens to be there.`,
+        fixes: [fix("Add 0644", edit(n, end, end, ", 0644"))],
+      },
+    ];
+  });
+}
 /** Someone who writes "falls through" above a case knows that it does. gcc reads that, clang does not. */
 export const wanted = (range: Range, all: string[]) =>
   all.slice(Math.max(0, range.start.line - 2), range.start.line + 1).some((l) => /(\/\/|\/\*).*\bfalls?[ -]?(s |-)?thr(ough|u)\b/i.test(l)); // prettier-ignore

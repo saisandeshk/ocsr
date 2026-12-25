@@ -1,11 +1,12 @@
 // Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c, tests.cpp, tests.rs or tests.py.
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
 import type { Checked, Result } from "../../../shared/practice.ts";
 import { root } from "../../config.ts";
 import { inside } from "../../http.ts";
+import { wipe } from "../../plain.ts";
 import type { Pythons } from "../../python.ts";
 import { program } from "../run/belong.ts";
 import { unbuilt } from "../run/build.ts";
@@ -287,7 +288,7 @@ const folderOf = (file: string) => {
 export async function alone(file: string, id: string, w: Pick<Work, "dir" | "path" | "signal">) {
   const at = folderOf(file);
   const b = await build(file, at, w);
-  const end = () => rmSync(at, { recursive: true, force: true });
+  const end = () => wipe(at);
   if (!("exe" in b)) {
     end();
     return { broken: (b as Partial<Checked>).broken!, end };
@@ -367,6 +368,6 @@ export async function unit(file: string, w: Work): Promise<Checked> {
     out.ms = performance.now() - t0;
     return out;
   } finally {
-    rmSync(at, { recursive: true, force: true });
+    wipe(at);
   }
 }

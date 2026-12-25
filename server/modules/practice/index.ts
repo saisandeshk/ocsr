@@ -2,7 +2,7 @@
 // GET /api/check/:workspace?path=… says whether there is something to check a file with; POST does it.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix } from "node:path";
 import type { Case, Doc } from "../../../shared/types.ts";
@@ -10,6 +10,7 @@ import type { Checkable, Checked, OwnCase, Result } from "../../../shared/practi
 import type { App } from "../../app.ts";
 import { root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
+import { odd, wipe } from "../../plain.ts";
 import { imports, importsOf, looking, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
@@ -129,6 +130,24 @@ export type Trial = { end: () => void } & (
   | { kind: "pytest"; python: string; env: Record<string, string>; folder: string; id: string }
   | { kind: "built"; exe: string; cwd: string; env: Record<string, string> }
 );
+
+/** What a program has left where a file was asked for. There may be anything, or something that nobody may read. */
+function left(p: string): { text?: string; what?: string; why?: string } {
+  const s = statSync(p, { throwIfNoEntry: false });
+  if (!s) return { what: "(no such file)" };
+  if (s.isDirectory()) return { what: "(a folder)" };
+  if (!s.isFile()) return { what: `(${odd(p)})` };
+  if (s.size > 8 << 20) return { what: `(${s.size.toLocaleString("en")} bytes)` };
+  try {
+    return { text: readFileSync(p, "utf8") };
+  } catch {
+    const mode = (s.mode & 0o7777).toString(8).padStart(4, "0");
+    return {
+      what: `(nobody may read it: its permissions are ${mode})`,
+      why: "Not even you may read this file. When open makes one, its permissions are the third argument, such as 0644.",
+    };
+  }
+}
 
 export default function (app: App) {
   // A program that crashes would start the system's crash reporter, which takes a second each time. A core limit of one
@@ -401,18 +420,18 @@ export default function (app: App) {
         if (c.code !== undefined && r.code !== c.code)
           return bad({ op: "ends with status", got: String(r.code ?? r.signal), want: String(c.code) }) as Result;
         for (const [f, text] of Object.entries(c.expect ?? {})) {
-          const p = inside(at, f);
-          const now = existsSync(p) ? readFileSync(p, "utf8") : null;
-          if (now !== text)
+          const now = left(inside(at, f));
+          if (now.text !== text)
             return bad({
               op: `leaves in ${f}`,
-              got: now === null ? "(no such file)" : now.slice(0, 8000),
+              got: now.text?.slice(0, 8000) ?? now.what,
               want: text,
+              message: now.why,
             }) as Result;
         }
         return res;
       } finally {
-        rmSync(at, { recursive: true, force: true });
+        wipe(at);
       }
     };
     const queue = list.map((c, i) => [c, i] as const);
@@ -520,7 +539,7 @@ export default function (app: App) {
       args: c.args,
       stdin: c.stdin ?? "",
       cwd: at,
-      end: () => rmSync(at, { recursive: true, force: true }),
+      end: () => wipe(at),
     };
   }
   app.offer("practice", { check, what, trial });

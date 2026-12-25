@@ -3,10 +3,11 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { chmodSync, createReadStream, existsSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createConnections, type Server } from "node:net";
-import { extname, join, normalize, sep } from "node:path";
+import { basename, extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
+import { notFile } from "./plain.ts";
 
 export class Fail extends Error {
   status: number;
@@ -20,6 +21,20 @@ export class Fail extends Error {
 
 /** The disk has no room, or this user's part of it. 13: how SQLite says so. */
 export const full = (e: any) => ["ENOSPC", "EDQUOT"].includes(e?.code) || e?.errcode === 13;
+/** What the system refused, in words, where the reader can do something about it. */
+function said(e: any) {
+  const name = basename(String(e?.path ?? ""));
+  if (full(e)) return new Fail(507, "The disk is full, so nothing can be kept until there is room again.");
+  if (notFile(e)) return new Fail(400, e.message);
+  if (/^ERR_FS_CP_(FIFO_PIPE|SOCKET|UNKNOWN)$/.test(e?.code))
+    return new Fail(400, "It holds a named pipe, a socket or a device, and those cannot be copied.");
+  if (!name) return e;
+  if (["EACCES", "EPERM"].includes(e.code))
+    return new Fail(403, `The permissions of ${name} do not allow that. In the terminal, chmod u+rwX changes them.`);
+  if (e.code === "ELOOP") return new Fail(400, `${name} is a link that leads back to itself.`);
+  if (e.code === "ENOENT") return new Fail(404, `${name} is not there.`);
+  return e;
+}
 
 export type Ctx = {
   req: IncomingMessage;
@@ -275,8 +290,8 @@ export class Http {
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");
       await this.fallback(c);
     } catch (e: any) {
-      if (full(e)) e = new Fail(507, "The disk is full, so nothing can be kept until there is room again.");
-      const status = e instanceof Fail ? e.status : e?.code === "ENOENT" ? 404 : 500;
+      if (!(e instanceof Fail)) e = said(e);
+      const status = e instanceof Fail ? e.status : 500;
       if (status === 500) console.error(`${req.method} ${url.pathname}`, e);
       if (res.headersSent) return void res.destroy();
       res.writeHead(status, { "Content-Type": "application/json" }).end(

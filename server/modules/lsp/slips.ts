@@ -2,7 +2,7 @@
 // here it is said once, as what was meant, and with the change that puts it right.
 
 import { unended } from "./clang.ts";
-import { classic, missing, wanted } from "./classics.ts";
+import { classic, missing, silent, wanted } from "./classics.ts";
 
 type Spot = { line: number; character: number };
 export type Range = { start: Spot; end: Spot };
@@ -277,6 +277,9 @@ const nameless =
   /^(No (member|type|template) named|Too few template arguments|Use of undeclared identifier|Unknown type name|Implicit instantiation of undefined|Variable has incomplete type)/;
 
 export function c<T extends Said>(list: T[], text: string, path: string): T[] {
+  return [...meantInC(list, text, path), ...(silent(text.split("\n")) as unknown as T[])];
+}
+function meantInC<T extends Said>(list: T[], text: string, path: string): T[] {
   const all = text.split("\n");
   /** What only follows from a slip: on its line, or where a name is used that it should have declared. */
   const follows: { line: number; what: RegExp; by: T }[] = [];

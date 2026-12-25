@@ -67,8 +67,10 @@
         ? (atlas.paths.find((p) => p.id === view.path)?.topics ?? [])
         : atlas.paths.flatMap((p) => p.topics.filter((t) => atlas.topics[t]?.paths[0] === p.id)),
   );
+  /** Where the reader is, if this map has that station. */
+  const home = $derived(names.includes(here) ? here : "");
   /** Reached with the keyboard, and on no station yet: the arrows begin where the reader is, or at the first one. */
-  const start = $derived(cursor || selected || !keys ? "" : names.includes(here) ? here : (names[0] ?? ""));
+  const start = $derived(cursor || selected || !keys ? "" : home || (names[0] ?? ""));
   onMount(() => {
     chart = new Chart(canvas, atlas);
     chart.still = calm.matches;
@@ -246,7 +248,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || !ready) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (d) {
-      const from = cursor || selected || start || (chart.at(here) ? here : "");
+      const from = cursor || selected || start || home;
       const to = from ? chart.toward(from, d[0], d[1]) : names[0];
       if (to) {
         cursor = to;

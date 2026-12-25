@@ -5,7 +5,6 @@ import {
   accessSync,
   closeSync,
   constants,
-  cpSync,
   createReadStream,
   existsSync,
   fdatasyncSync,
@@ -22,11 +21,13 @@ import {
   writeSync,
   type Dirent,
 } from "node:fs";
+import { cp } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
 import { langOf } from "../../shared/syntax.ts";
 import type { App } from "../app.ts";
 import { Fail, full, inside, sendFile } from "../http.ts";
+import { odd, wipe } from "../plain.ts";
 import { watchTree } from "../watch.ts";
 import type { History } from "./history.ts";
 import type { Workspaces } from "./workspaces.ts";
@@ -96,7 +97,7 @@ export function names(dir: string, limit = 20_000): string[] {
     if (out.length >= limit) break;
     try {
       for (const e of readdirSync(join(dir, path), { withFileTypes: true }))
-        if (!skip.has(e.name) && !e.isSymbolicLink())
+        if (!skip.has(e.name) && (e.isDirectory() || e.isFile()))
           (e.isDirectory() ? queue : out).push(path ? `${path}/${e.name}` : e.name);
     } catch {}
   }
@@ -167,6 +168,7 @@ export type Guise = {
 function replace(file: string, data: Buffer, scratch: string) {
   const old = statSync(file, { throwIfNoEntry: false });
   if (old?.isDirectory()) throw new Fail(400, "That is a folder.");
+  if (old && !old.isFile()) throw new Fail(400, `${basename(file)} is ${odd(file)}, and not a file.`);
   try {
     if (old) accessSync(file, constants.W_OK);
     else mkdirSync(dirname(file), { recursive: true });
@@ -527,7 +529,12 @@ export default function (app: App) {
         history.moved(id, relative(dir, f), relative(dir, t));
         app.emit("moved", { workspace: id, from: relative(dir, f), to: relative(dir, t) });
         if (was && !was.broken) files.write(id, relative(dir, t), was.text);
-      } else cpSync(f, t, { recursive: true });
+        // Not cpSync: that ends the whole desk at a folder that nobody may read.
+      } else
+        await cp(f, t, { recursive: true, verbatimSymlinks: true }).catch((e) => {
+          wipe(t); // half of it is worse than nothing
+          throw e;
+        });
     }
     return { ok: true };
   });

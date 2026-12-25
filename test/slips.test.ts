@@ -21,6 +21,21 @@ const after = (list: Said[], text: string) => {
 const said = (list: Said[]) => list.map((d) => [d.range.start.line + 1, d.message]);
 const parted = "Statements must be separated by newlines or semicolons";
 
+test("C: a file that is made without permissions, which no compiler mentions", () => {
+  const right = (line: string) => after(c([], line, "a.c") as Said[], line);
+  assert.equal(right("  int f = open(name, O_WRONLY | O_CREAT);"), "  int f = open(name, O_WRONLY | O_CREAT, 0644);");
+  assert.equal(right('open(join("a, b", x), O_CREAT)'), 'open(join("a, b", x), O_CREAT, 0644)');
+  assert.equal(right("openat(dir, name, O_CREAT | O_RDWR)"), "openat(dir, name, O_CREAT | O_RDWR, 0644)");
+  for (const line of [
+    "open(name, O_RDONLY)",
+    "open(name, O_WRONLY | O_CREAT, mode)",
+    "db.open(name, O_CREAT)",
+    "// open(name, O_CREAT)",
+    "my_open(name, O_CREAT)",
+    "open(name, O_CREAT", // still being written
+  ])
+    assert.deepEqual(c([], line, "a.c"), [], line);
+});
 test("Python: a habit from another language becomes Python", () => {
   const colon = 'Expected ":"';
   const slips: [Said[], string, string][] = [
