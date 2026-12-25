@@ -102,6 +102,8 @@ class Ide {
   lang = $derived(this.tab?.doc?.lang ?? (this.active && !this.tab?.virtual ? langOf(this.active) : "text"));
   tree = $state.raw<Entry[]>([]);
   known = new Map<string, Entry>();
+  /** The language of what is being read beside the code, if it has one. */
+  suits = $state("");
   /** The tree does not hold everything: this is a kernel. Its lower folders are read when somebody opens them. */
   cut = $state(false);
   /** Those that were opened. */

@@ -52,6 +52,10 @@
   });
   // Two columns need room. In a narrow window the second group is below.
   const down = $derived(ide.down || narrow);
+  // The lesson's own language first, then those most people come for.
+  const offered = $derived(
+    [...new Set([...(ide.suits in starters ? [ide.suits] : []), ...Object.keys(starters)])].slice(0, 6),
+  );
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
@@ -366,8 +370,8 @@
   {#if blank}<div class="blank">
       <p class="first">Start writing in</p>
       <div>
-        {#each Object.keys(starters).slice(0, 6) as l}<button
-            class={[{ last: l === prefs.lang }]}
+        {#each offered as l (l)}<button
+            class={[{ last: l === (ide.suits in starters ? ide.suits : prefs.lang) }]}
             onclick={() => create(starters[l], l)}
           >
             <span class="sign lang">{langSign[l]}</span>{langName[l]}

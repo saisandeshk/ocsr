@@ -104,7 +104,7 @@ const SPEAKERS = new Set([
 const STEP = /^Step\s+(\d+)\s*[:.]\s*/;
 const ENDED = /^\[(?:terminated by|killed by|exit status|exited with|stopped by)[^\]]*\]$/;
 /** Leftover joining words between the lessons of "You will need". */
-const FRONT = /^(?:\s*(?:,|;|and\b|plus\b)\s*)+/;
+const FRONT = /^(?:\s*(?:[,;:.)]|and\b|plus\b)\s*)+/;
 const BACK = /(?:\s*(?:,|;|\.|\band|\bplus)\s*)+$/;
 
 const attr = (k: Token, name: string) => String(k.attrGet(name) ?? "");
