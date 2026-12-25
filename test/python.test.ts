@@ -457,9 +457,10 @@ test("what a network returns is known, though torch does not say it; and a wrong
     "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader, TensorDataset\n\nclass Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.a = nn.Linear(4, 2)\n        self.more = nn.ModuleList([nn.Linear(2, 2)])\n    def forward(self, x):\n        x = self.a(x)\n        for l in self.more:\n            x = l(x)\n        return x\n\nx = torch.randn(3, 4)\nnet = Net()\nout = net(x)\nfor a, b in DataLoader(TensorDataset(x, x)):\n    a.shape\nnet(x, 3)\n",
   );
   if (!s) return t.skip("basedpyright is not here yet");
+  const { missing } = (await d.api("GET", `/python/${here.id}?path=net.py&modules=torch`)).data;
+  if (missing.length) return t.skip("no torch here");
   const hover = async (line: number, character: number) =>
     (await s.ask("hover", line, character))?.contents?.value ?? "";
-  if (!/randn/.test(await hover(15, 12))) return t.skip("no torch here");
   let said = "";
   for (let i = 0; i < 40 && !/Tensor/.test(said); i++) {
     said = await hover(17, 1);

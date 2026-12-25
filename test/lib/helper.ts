@@ -46,7 +46,18 @@ export async function openHelped(
         .then(f)
         .catch(() => null);
       if (v) return v as NonNullable<T>;
-      if (Date.now() > end) throw new Error("Waited in vain for " + what);
+      if (Date.now() > end) {
+        // What the window shows says more than that something did not come.
+        const now = await app()
+          ?.evaluate(() => ({
+            address: [...document.querySelectorAll<HTMLInputElement>('input[aria-label="Address"]')].map(
+              (x) => x.value,
+            ),
+            keys: document.activeElement?.outerHTML.slice(0, 120),
+          }))
+          .catch(() => null);
+        throw new Error(`Waited in vain for ${what}\n${JSON.stringify(now)}\n${page.frames().map((f) => f.url().slice(0, 100)).join("\n")}`); // prettier-ignore
+      }
       await new Promise((r) => setTimeout(r, 40));
     }
   };
