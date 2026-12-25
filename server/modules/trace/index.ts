@@ -7,7 +7,7 @@ import { langOf } from "../../../shared/syntax.ts";
 import { traced, type Ask, type Tell } from "../../../shared/trace/protocol.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
-import { importsOf, type Pythons } from "../../python.ts";
+import type { Pythons, Start } from "../../python.ts";
 import { build, NotBuilt, which, type Built } from "../debug/build.ts";
 import type { Trial } from "../practice/index.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -24,7 +24,6 @@ export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
   const running = new Set<Recorder>();
   const tools = {
-    python: async () => "",
     zig: async () =>
       which("zig") ??
       (await app.use("tools").ensure?.("zig"))?.path ??
@@ -71,13 +70,15 @@ export default function (app: App) {
       };
       if (lang === "python") {
         const file = join(dir, r.path);
-        const python =
-          t?.kind === "pytest"
-            ? t.python
-            : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file), true)).python;
+        const {
+          python,
+          env,
+          package: of,
+        }: Start = t?.kind === "pytest" ? t : await app.use<Pythons>("pythons").start(file, dir);
         if (!current()) return;
         const p = recordPython({
           python,
+          env: { ...env, ...(of ? { OCSR_PACKAGE: of } : {}) },
           dir,
           path: r.path,
           args,

@@ -232,6 +232,33 @@ test("both versions of a conflict are told apart, with the older one between the
   assert.deepEqual(conflicts(["<<<<<<< a", "=======", "not closed"]), []);
 });
 
+test("the commit behind a line, at the place where it wrote it, also after the file got another name", async () => {
+  const w = await space("origin");
+  const from = async (path: string, line: number) =>
+    (await d.api("GET", `/workspaces/${w.id}/git/origin/${path}?line=${line}`)).data;
+  const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+  const save = (path: string) => w.write(path, lines.join("\n") + "\n");
+  save("old name.c");
+  await d.api("POST", `/workspaces/${w.id}/git`);
+  await w.say("commit", { message: "Begin", all: true });
+  lines[1] = "second";
+  lines[24] = "changed";
+  save("old name.c");
+  await w.say("commit", { message: "Two of them", all: true });
+  run(w.dir, "mv", "old name.c", "über.c");
+  lines.splice(2, 0, "not yet");
+  lines[25] = "\tchanged"; // only further in: nobody wrote it anew
+  save("über.c");
+  const at = (c: any) => [c.title, c.text.split("\n")[c.line - 1]];
+  await w.say("commit", { message: "Moved", all: true });
+  assert.deepEqual(at(await from("über.c", 26)), ["Two of them", "+changed"]);
+  assert.deepEqual(at(await from("über.c", 5)), ["Begin", "+line 4"]);
+  assert.deepEqual(at(await from("über.c", 3)), ["Moved", "+not yet"]);
+  w.write("über.c", "new\n" + lines.join("\n"));
+  assert.deepEqual(await from("über.c", 1), { hash: null });
+  w.write("unknown.c", "one\n");
+  assert.deepEqual(await from("unknown.c", 1), { hash: null });
+});
 test("branches: listed with the latest first, made, changed, and taken over from the other side", async () => {
   const w = await space("branches");
   const there = join(own, "branches.git");

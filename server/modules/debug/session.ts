@@ -6,6 +6,7 @@ import type { Ask, DebugState, Go, Point, PointState, Shot, Tell, Value } from "
 import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import type { Start } from "../../python.ts";
 import { build, NotBuilt, reached, type Built } from "./build.ts";
 import type { Engine, Hooks, Look, Seen, Spot, Why } from "./engine.ts";
 import { Gdb } from "./gdb.ts";
@@ -14,7 +15,11 @@ import { Python } from "./python.ts";
 import { Screen, sweep, waiting } from "./screen.ts";
 import { ending, why } from "./words.ts";
 
-export type Tools = { python(): Promise<string>; zig(): Promise<string>; debugpy(python: string): Promise<string> };
+export type Tools = {
+  python(file: string, dir: string, also: string[]): Promise<Start>;
+  zig(): Promise<string>;
+  debugpy(python: string): Promise<string>;
+};
 
 export class Session {
   state: DebugState = { phase: "idle" };

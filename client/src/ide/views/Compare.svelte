@@ -11,7 +11,7 @@
   import type { Comparison } from "../compare";
   import type { Doc } from "../docs.svelte";
   import { ide } from "../ide.svelte";
-  let { path, left, right, line, settle, active }: Comparison & { active: boolean } = $props();
+  let { path, name, left, right, line, settle, active }: Comparison & { active: boolean } = $props();
   let host: HTMLElement;
   let ed = $state.raw<M.editor.IStandaloneDiffEditor>();
   let width = $state(0);
@@ -26,6 +26,7 @@
     lineHeight: Math.round(prefs.fontSize * 1.62),
     fontLigatures: prefs.ligatures,
     wordWrap: prefs.wrap ? ("on" as const) : ("off" as const),
+    inlayHints: { enabled: "off" as const }, // on one side only, they would look like a change
     renderSideBySide: side,
   });
   let mine: M.IDisposable[] = [];
@@ -170,7 +171,7 @@
 </script>
 
 <div class="tool">
-  <span class="cut"><b>{left.label}</b> <i>→</i> <b>{right?.label ?? (doc ? "Now" : "The file")}</b></span><span
+  <span class="cut"><b>{left.label}</b> <i>→</i> <b>{right?.label ?? name ?? (doc ? "Now" : "The file")}</b></span><span
     class="num"
   >
     {changes < 0

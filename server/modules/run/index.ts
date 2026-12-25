@@ -207,7 +207,7 @@ export default function (app: App) {
       const pythons = app.use<Pythons>("pythons");
       const missing = lacks && {
         missing: lacks,
-        ...(pythons.offers(lacks) ? {} : { install: pythons.command(lacks, dirname(entry), dir) }),
+        ...(pythons.offers(lacks) ? {} : { install: pythons.command([lacks], dirname(entry), dir) }),
       };
       if (types)
         void types.then(
@@ -241,7 +241,7 @@ export default function (app: App) {
     // Only a script may want Python too, with its packages, and only it waits for them.
     const python =
       own ||
-      (lang === "bash" && (await builder.python(lesson).catch(() => ""))) ||
+      (lang === "bash" && (await builder.python(lesson).then((p) => p.python, () => ""))) ||
       which("python3") ||
       "/usr/bin/python3";
     const path = c?.path.length ? c.path : [dirname(python)];

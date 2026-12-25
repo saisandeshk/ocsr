@@ -33,6 +33,8 @@ export type Checked = {
   ms: number;
   /** Nothing could be tested, and why. */ broken?: string;
   missing?: string[];
+  /** Those of them that the desk does not know as packages, and what to type to install them all by hand. */
+  unknown?: { names: string[]; command: string };
   problems?: Problem[];
   /** It was built once more, and passes: when it comes back, and when it was built before. */
   again?: { in: string; last: number };

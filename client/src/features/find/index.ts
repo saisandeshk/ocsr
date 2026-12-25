@@ -5,6 +5,8 @@ import { langOf, langSign } from "../../../../shared/syntax";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
+import { fail } from "../../core/toast.svelte";
+import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
 import { create } from "../../ide/new";
 import { symbols, type Sym } from "../../ide/symbols";
@@ -79,6 +81,24 @@ const jump = (line: number, column = 1) => {
   view = null;
   ide.editor?.focus();
 };
+const signs: Record<string, string> = {
+  function: "ƒ",
+  method: "ƒ",
+  constructor: "ƒ",
+  class: "C",
+  struct: "S",
+  type: "T",
+  enum: "E",
+  interface: "I",
+  constant: "K",
+  variable: "x",
+  field: "x",
+  property: "x",
+  namespace: "N",
+  module: "N",
+  string: "#",
+  key: "k",
+};
 async function names(q: string, path = ide.active ?? ""): Promise<Found[]> {
   let list: Sym[] = [];
   const here = path === ide.active;
@@ -96,27 +116,7 @@ async function names(q: string, path = ide.active ?? ""): Promise<Found[]> {
     marks,
     depth: q ? 0 : s.depth,
     icon: undefined,
-    sign:
-      (
-        {
-          function: "ƒ",
-          method: "ƒ",
-          constructor: "ƒ",
-          class: "C",
-          struct: "S",
-          type: "T",
-          enum: "E",
-          interface: "I",
-          constant: "K",
-          variable: "x",
-          field: "x",
-          property: "x",
-          namespace: "N",
-          module: "N",
-          string: "#",
-          key: "k",
-        } as Record<string, string>
-      )[s.kind] ?? "·",
+    sign: signs[s.kind] ?? "·",
     peek: here ? () => look(s.line, s.column) : undefined,
     run: () => (here ? jump(s.line, s.column) : ide.open(path, { line: s.line, column: s.column })),
   });
@@ -127,6 +127,25 @@ async function names(q: string, path = ide.active ?? ""): Promise<Found[]> {
     .sort((a, b) => b.f!.score - a.f!.score || a.s.line - b.s.line)
     .slice(0, 80)
     .map((x) => row(x.s, x.f!.marks));
+}
+/** Names in every file, those of the workspace first. `max` of them; libraries only when `far`. */
+async function everywhere(q: string, max: number, far: boolean): Promise<Found[]> {
+  if (!ide.monaco || q.length < 2) return [];
+  const { languages } = await import("../languages/languages.svelte");
+  return (await languages.names(q))
+    .filter((s) => s.own || far)
+    .map((s) => ({ s, f: fuzzy(q, s.name) }))
+    .filter((x) => x.f)
+    .sort((a, b) => Number(b.s.own) - Number(a.s.own) || b.f!.score - a.f!.score || a.s.name.length - b.s.name.length)
+    .slice(0, max)
+    .map(({ s, f }) => ({
+      title: s.name,
+      note: `${s.of ? s.of + " · " : ""}${s.own ? s.path : s.path.split("/").pop()}:${s.line}`,
+      sign: signs[s.kind] ?? "·",
+      marks: f!.marks,
+      group: far ? (s.own ? "In this workspace" : "In libraries") : undefined,
+      run: (beside) => ide.open(s.path, { line: s.line, column: s.column, beside }),
+    }));
 }
 function lines(q: string): Found[] {
   const m = ide.editor?.getModel();
@@ -148,14 +167,27 @@ function lines(q: string): Found[] {
   ];
 }
 
+const near = (p: string) => {
+  const here = ide.active ?? "";
+  return p.split("/").pop() === here.split("/").pop() ? 0 : folder(p) === folder(here) ? 1 : 2;
+};
+/** Another file on the left, and the one in front on the right, where it can be changed. */
+async function against(path: string) {
+  const here = ide.active!;
+  const [name, other] = [here, path].map((p) => p.split("/").pop()!);
+  const text = await ide.text(path);
+  compareWith(`with:${path}:${here}`, `${other} and ${name}`, { path: here, name: here, left: { label: path, text } });
+}
+
 registerLookup({
   id: "files",
-  placeholder: "Find a file. Add :12 for a line, @ for what is in it",
+  placeholder: "Find a file. Add :12 for a line, @ for what is in it, or # and a name",
   none: "No file has a name like that.",
   leave,
   find: (q) => {
     if (q.startsWith(":")) return lines(q);
     if (q.startsWith("@")) return names(q.slice(1).trim());
+    if (q.startsWith("#")) return everywhere(q.slice(1).trim(), 80, true);
     const at = /^(.+?)@(.*)$/.exec(q);
     if (at) {
       const f = files(at[1].trim(), 1)[0];
@@ -171,15 +203,39 @@ registerLookup({
   },
 });
 registerLookup({
+  id: "compare",
+  placeholder: "Find the file to compare it with",
+  none: "No file has a name like that.",
+  find: (q) =>
+    files(q, 60)
+      .map((f) => ({ ...f, path: [f.note, f.title].filter(Boolean).join("/") }))
+      .filter((f) => f.path !== ide.active)
+      // One of the same name in another folder is meant most often, then one beside it.
+      .sort((a, b) => (q ? 0 : near(a.path) - near(b.path)))
+      .map(({ path, ...f }) => ({ ...f, run: () => against(path).catch(fail) })),
+});
+registerLookup({
   id: "symbols",
   placeholder: "Find a function, a type or a heading",
   none: "Nothing here has a name like that.",
   leave,
   find: (q) => names(q),
 });
+registerLookup({
+  id: "names",
+  placeholder: "Find a function or a type in any file",
+  none: "No name like that in the languages that are open here.",
+  find: (q) => everywhere(q, 80, true),
+});
 registerLookup({ id: "line", placeholder: "Line, or line:column", none: "Type a line number.", leave, find: lines });
 
 registerFinder({ id: "files", heading: "Files", order: 10, find: (q) => (desk.ws ? files(q, 5) : []) });
+registerFinder({
+  id: "names",
+  heading: "In the code",
+  order: 12,
+  find: (q) => (desk.ws ? everywhere(q, 5, false) : []),
+});
 registerFinder({
   id: "find",
   heading: "Text",
@@ -211,6 +267,14 @@ command(
     run: open("files"),
   },
   {
+    id: "file.compare",
+    title: "Compare with another file",
+    also: "diff two files",
+    group: "File",
+    when: () => !!ide.tab?.doc && !ide.tab.virtual,
+    run: open("compare"),
+  },
+  {
     id: "go.symbol",
     title: "Go to a function or a type",
     also: "symbol",
@@ -218,6 +282,15 @@ command(
     keys: "Mod+Shift+O",
     when: text,
     run: open("symbols"),
+  },
+  {
+    id: "go.name",
+    title: "Go to a name in any file",
+    also: "workspace symbol class everywhere",
+    group: "Go",
+    keys: "Mod+T",
+    when: () => !!desk.ws && !!ide.monaco,
+    run: open("names"),
   },
   { id: "go.line", title: "Go to a line", group: "Go", keys: "Mod+G", when: text, run: open("line") },
   {

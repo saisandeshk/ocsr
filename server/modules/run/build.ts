@@ -18,7 +18,7 @@ import type { Problem, RunOptions, RunRequest } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
-import { importsOf, type Pythons } from "../../python.ts";
+import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { tool, which, words, type Out } from "./guard.ts";
@@ -140,18 +140,18 @@ export class Builder {
     throw new Missing(langName[lang] || name, need[name]);
   }
   /** The Python of the course a lesson belongs to, or the first that has what the file imports. */
-  async python(lesson?: string, file?: string): Promise<string> {
+  async python(lesson?: string, file?: string, dir = ""): Promise<Start> {
     const own = lesson && this.course(lesson)?.python;
-    if (own) return own;
+    if (own) return { python: own, env: {} };
     if (file)
       try {
-        return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file), true)).python;
+        return await this.app.use<Pythons>("pythons").start(file, dir);
       } catch {}
     try {
       const p = await this.app.use("tools").python?.();
-      if (p) return p;
+      if (p) return { python: p, env: {} };
     } catch {}
-    return this.find("python3", "python");
+    return { python: await this.find("python3", "python"), env: {} };
   }
   course(
     id: string,
@@ -741,8 +741,11 @@ export class Builder {
       args,
       env,
     });
-    if (j.lang === "python")
-      return go(await this.python(j.o.lesson, j.entry), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    if (j.lang === "python") {
+      const p = await this.python(j.o.lesson, j.entry, j.dir);
+      const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
+      return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    }
     if (j.lang === "javascript")
       return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript")
