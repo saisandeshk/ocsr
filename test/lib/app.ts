@@ -100,10 +100,11 @@ export async function openInApp(
     page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
   return {
     p,
+    display: await display(),
     /** Starts it once more, as an icon or a link does. */
     again: async (...words: string[]) => {
-      const args = ["--no-sandbox", ...(process.env.OCSR_APP ? [] : [join(root, "app")]), ...words];
-      const second = spawn(electron, args, {
+      const args = [...(bare ? ["--no-sandbox"] : []), ...(built || o.program ? [] : [join(root, "app")]), ...words];
+      const second = spawn(o.program ?? electron, args, {
         env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
         stdio: "ignore",
       });
@@ -129,8 +130,9 @@ export async function openInApp(
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});
+      if (p.exitCode !== null || p.signalCode) return;
       const gone = new Promise((done) => p.once("exit", done));
-      if (p.exitCode === null) p.kill();
+      p.kill();
       await gone;
     },
   };
