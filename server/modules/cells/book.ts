@@ -705,6 +705,7 @@ export class Book {
         const twin = this.host.store.put("image/png", Buffer.from(m.data, "base64"));
         if (m.night) o.dark = twin;
         else o.data = { ...o.data, "image/png": twin };
+        delete o.later;
         c.later.delete(m.key);
         this.touch(c, o);
         c.ran = true;
@@ -789,6 +790,7 @@ export class Book {
       ...(m.value ? { value: true } : {}),
       ...(m.size ? { size: m.size } : {}),
       ...(m.table ? { table: m.table } : {}),
+      ...(facts.later ? { later: true } : {}),
       ...(facts.dark ? { dark: store.put("image/png", Buffer.from(facts.dark, "base64")) } : {}),
       ...(facts.script ? { script: store.file("text/javascript", facts.script) } : {}),
     };

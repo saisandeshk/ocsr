@@ -23,6 +23,8 @@
 }
 [data-cells] .cell-zone:not(.head) > .cell-room {
   display: flow-root;
+  /* The page of its own: what is moved by a transform blends with nothing behind it, and figures are to lie on the page. */
+  background: var(--bg);
   pointer-events: auto;
   cursor: auto;
   -webkit-user-select: text;

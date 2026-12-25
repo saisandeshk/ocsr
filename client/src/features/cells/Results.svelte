@@ -28,7 +28,11 @@
   function click(e: MouseEvent) {
     const at = e.composedPath()[0] as Element;
     const still = Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 4;
-    if (still && e.detail < 2 && !at.closest("a, button, input, label, summary, video, audio, [role=button]"))
+    if (
+      still &&
+      e.detail < 2 &&
+      !at.closest("a, button, input, select, textarea, label, summary, video, audio, [role=button], .rail")
+    )
       stage.choose(cell);
   }
 </script>

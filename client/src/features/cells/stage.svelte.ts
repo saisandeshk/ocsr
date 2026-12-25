@@ -642,6 +642,7 @@ export class Stage {
     const name = book.path.split("/").pop()!;
     return {
       from: { title: name, ref: book.path },
+      controls: book.controls,
       place: (call) => {
         const c = call.cell === undefined ? undefined : book.cells.find((c) => c.id === call.cell);
         if (!c) return null;
@@ -721,10 +722,12 @@ function guess(c: Cell, row: number) {
       ? Math.min(24, o.lines.length) * row
       : o.t === "error"
         ? 90
-        : o.size
-          ? Math.min(600, o.size[1])
-          : "text/html" in o.data
-            ? 200
-            : row;
+        : o.control
+          ? 40
+          : o.size
+            ? Math.min(600, o.size[1])
+            : "text/html" in o.data
+              ? 200
+              : row;
   return Math.max(20, 16 + c.outputs.reduce((n, o) => n + one(o) + 8, 0));
 }

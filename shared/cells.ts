@@ -338,6 +338,7 @@ export type Shown = {
   data: Data;
   /** The value of the last line, not something shown on the way. */ value?: boolean;
   /** The same picture for a dark page. */ dark?: Ref;
+  /** The one for the other page is still being drawn. */ later?: boolean;
   size?: [number, number];
   /** It can be opened as a table, while the session lives. */ table?: { id: string; about: string };
   /** It brings scripts of its own: this is shown in a frame that has no rights here. */ live?: Ref;
