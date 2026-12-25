@@ -31,7 +31,8 @@ async function write(path: string, text: string) {
   writeFileSync(join(dir, path), text);
   await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: [path], active: path } });
   await app.go("/w/" + id);
-  await shown(page, page.locator(".view-line").first());
+  // The workspace before it stays until this one is here, and its Run would be pressed.
+  await shown(page, page.locator(".view-line", { hasText: text.split("\n")[0] }).first());
   return id as string;
 }
 /** The text of a file is like this, by what is saved: in the window the names of parameters stand between the letters. */
@@ -88,6 +89,28 @@ test("what a run missed is no longer said once the editor has brought it", async
   await page.waitForFunction(() => (window as any).messages.some((m: string) => /^colored is here/.test(m)));
   await none(page);
   assert.equal(await offer.count(), 0, "the output does not ask for it either");
+  assert.deepEqual(app.errors, []);
+});
+
+test("Run that is pressed the moment a program is seen runs it", async () => {
+  for (const n of [1, 2, 3, 4]) {
+    await page.evaluate((n) => {
+      const seen = new MutationObserver(() => {
+        const button = [...document.querySelectorAll("button")].find((b) => b.textContent!.trim() === "Run");
+        if (!button || !document.querySelector(".view-lines")?.textContent!.includes(`program${n}`)) return;
+        seen.disconnect();
+        button.click();
+      });
+      seen.observe(document.body, { subtree: true, childList: true, characterData: true });
+    }, n);
+    const id = await write(`${n}.js`, `// program${n}\nconsole.log(1);\n`);
+    let ran = 0;
+    for (let i = 0; i < 50 * patience && ran !== 200; i++) {
+      ran = (await d.api("GET", `/run/${id}/output`)).status;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    assert.equal(ran, 200, `lost at the ${n}. time`);
+  }
   assert.deepEqual(app.errors, []);
 });
 
