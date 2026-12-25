@@ -33,12 +33,14 @@ export default function (app: App) {
 
 **Programs and libraries without an administrator** (`server/libs.ts`, `ocsr get`). When a program misses a header, a library, 32-bit C or a tool, `run/lacks.ts` reads that from what the compiler said, and the output offers it. So does a terminal whose shell does not know a command, and a line such as `sudo apt install …` that is taken from a page goes here instead of to a prompt, unless the owner is an administrator. Which package has it comes from a short list or from the distribution's index of all files. apt says what belongs to it, fetches and checks it, which it does for anybody; the packages are unpacked into `<cache>/tools/libs` and mended to work beside a system that has the other half. Compilers, linkers, programs, terminals and clangd find them through the environment that the server sets for itself.
 
+**What each line costs** (`server/modules/cost`, `client/src/features/cost`, `shared/cost.ts`). It is an ordinary run with `options.count`: `Counter.wrap` puts callgrind before a compiled program, or `lines.py` before one in Python, and reads what they leave when it has ended, by whatever way. Callgrind counts by instruction. `spots.ts` asks addr2line which lines stand behind each one, because an optimizing compiler puts functions into each other, and `callgrind.ts` gives the instruction to the innermost line that is the reader's own. So `push_back` counts for the line that calls it, and a function that nothing calls any more still has its row, with the one it was built into. Every sentence about a line is made in `say.ts`, a pure function of the numbers and the source.
+
 ## The client
 
 Features plug in through `core/registry.ts` from their `features/<name>/index.ts`, imported in `features/index.ts`:
 
 - `registerSource({ kind, label, icon, load, claim, rank })`: something that opens on the reading side. `claim(url)` turns a pasted address into it.
-- `registerPanel({ id, title, icon, order, load, when, badge, tools })`: a tab under the editor. Orders: output 10, terminal 20, tests 30, problems 40, time machine 50, debug 60.
+- `registerPanel({ id, title, icon, order, load, when, badge, tools })`: a tab under the editor. Orders: output 10, terminal 20, tests 30, problems 40, time machine 50, cost 55, debug 60.
 - `registerScreen({ view, title, load })`: a whole screen, by the first word of the address.
 - `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`, and `reading`, a drawer under or beside what you read that is open while `when` holds.
 - `registerFinder({ id, heading, order, find })`: results in the palette.

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The panel: the whole in a few facts, what there is to say about the line with the cursor, and the functions with their cost.
   import { ArrowDown, Gauge, Pin, PinOff } from "@lucide/svelte";
-  import { WORK, type Fn } from "../../../../shared/cost";
+  import { plain, type Fn } from "../../../../shared/cost";
   import { desk } from "../../core/desk.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
@@ -10,7 +10,7 @@
   import { ide } from "../../ide/ide.svelte";
   import { runner } from "../run/run.svelte";
   import { costs } from "./costs.svelte";
-  import { change, long, of, plain, share, shown, whole } from "./say";
+  import { change, long, of, parts, share, shown, whole } from "./say";
   let { active }: { active: boolean } = $props();
   const c = $derived(costs.now);
   const m = $derived(costs.metric);
@@ -86,7 +86,13 @@
         {plain(f.name)}
       </button><span>{f.path ? `${f.path.split("/").pop()}:${f.line ?? "?"}` : "library"}</span>
     </th>
-    <td>{f.calls ? long(f.calls) : ""}</td>
+    <td>
+      {#if f.calls}{long(f.calls)}{:else if f.into}<em
+          {@attach tip("The compiler has put its code in there, so that nothing has to call it")}
+        >
+          in {f.into.slice(0, 2).join(", ")}{f.into.length > 2 ? " …" : ""}
+        </em>{/if}
+    </td>
     <td class="n">
       {#if d}<i data-better={d.better}>{d.text}</i>{/if}{shown(of(f.self, m), m)}
     </td>
@@ -163,7 +169,9 @@
       {#if said.length}<div class="line" role="status">
           <span class="no">{costs.at!.line}</span>
           <div>
-            {#each said as s, i (i)}<p>{s}</p>{/each}
+            {#each said as s, i (i)}<p>
+                {#each parts(s) as x, n (n)}{#if x.code}<code>{x.text}</code>{:else}{x.text}{/if}{/each}
+              </p>{/each}
           </div>
         </div>{/if}
       <table>
@@ -197,7 +205,7 @@
                             disabled={!c.fns[at].path}
                           >
                             {plain(c.fns[at].name)}
-                            <small>{long(x.count)}× · {shown(x.cost, m)}</small>
+                            <small>{x.count ? `${long(x.count)}×` : "built in"} · {shown(x.cost, m)}</small>
                           </button>{/each}
                       </div>{/if}{/each}
                 </td>
@@ -289,6 +297,9 @@
   .line p:first-child {
     color: var(--ink);
   }
+  .line code {
+    font: 400 12px/1 var(--mono);
+  }
   .line p + p::before {
     content: " ";
   }
@@ -359,6 +370,10 @@
     font: 400 12px/1.5 var(--mono);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  td em {
+    color: var(--ink-4);
+    font-style: normal;
   }
   .n {
     color: var(--ink-2);

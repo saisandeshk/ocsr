@@ -1,9 +1,9 @@
 // Runs a program so that every line of it is counted: under valgrind when it was compiled, with Python's own monitoring when it is
 // Python. It starts and ends like any run (server/modules/run); here is what stands between it and its counter, and the result.
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { none, plus, type Cost, type Sum } from "../../../shared/cost.ts";
+import { none, plain, plus, type Cost, type Sum } from "../../../shared/cost.ts";
 import type { RunOptions } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
@@ -11,13 +11,14 @@ import { Fail } from "../../http.ts";
 import type { Libs } from "../../libs.ts";
 import { keepNewest } from "../../newest.ts";
 import { which } from "../run/guard.ts";
-import { parse } from "./callgrind.ts";
+import { place, read as counted } from "./callgrind.ts";
+import { behind } from "./spots.ts";
 
 export type Counting = {
   file: string;
   /** With the arguments of the program. */ args: string[];
   /** Reads what was counted, once the program has ended by whatever way. Null when there is nothing. */
-  done(): string | null;
+  done(): Promise<string | null>;
   /** Why the counter could not do its work, in a sentence. */ trouble(): string;
 };
 type Program = {
@@ -63,12 +64,25 @@ export class Counter {
         return "";
       }
     };
-    const done = () => {
+    /** Also what valgrind keeps of a program that has crashed. */
+    const tidy = () => {
+      for (const f of readdirSync(this.folder))
+        if (f.startsWith(id) && !f.endsWith(".json")) rmSync(join(this.folder, f), { force: true });
+    };
+    const done = async () => {
       const text = read(raw);
-      if (!text.trim()) return null;
-      const made = python ? times(JSON.parse(text), own) : parse(text, own);
-      rmSync(raw, { force: true });
+      if (!text.trim()) return null; // `trouble` still has to read why
+      tidy();
+      const made = python ? times(JSON.parse(text), own) : await this.compiled(text, p.file, own);
       if (!made.total[0]) return null;
+      // A function is where its name stands. The first line that costs something is a brace, or further down.
+      const sources = new Map<string, string[]>();
+      for (const f of python ? [] : made.fns)
+        if (f.path && f.line) {
+          let source = sources.get(f.path);
+          if (!source) sources.set(f.path, (source = read(join(p.dir, f.path)).split("\n")));
+          f.line = head(source, f.name, f.line);
+        }
       return keep({ kind: python ? "times" : "counts", ...(python ? {} : { opt: p.options.opt || "-O0" }), ...made });
     };
     if (python)
@@ -87,6 +101,7 @@ export class Counter {
         "--tool=callgrind",
         "--cache-sim=yes",
         "--branch-sim=yes",
+        "--dump-instr=yes",
         ...(p.options.count === "book" ? BOOK : []),
         `--callgrind-out-file=${raw}`,
         p.file,
@@ -95,12 +110,18 @@ export class Counter {
       done,
       trouble: () => {
         const said = read(log);
-        rmSync(log, { force: true });
+        tidy();
         return /unhandled instruction|Unrecognised instruction/.test(said)
           ? "valgrind does not know an instruction in this program. It was built for this very processor: count it without -march=native."
           : "";
       },
     };
+  }
+  /** Each instruction goes to the line that is to blame for it, also where the compiler has put functions into each other. */
+  private async compiled(text: string, program: string, own: (file: string) => string | null) {
+    const raw = counted(text);
+    const at = new Set(raw.cells.filter((c) => c.object === program).map((c) => c.at));
+    return place(raw, own, await behind(program, [...at]));
   }
   private async fetch(say: (text: string) => void) {
     const libs = this.app.use<Libs>("libs");
@@ -115,6 +136,20 @@ export class Counter {
     if (!/^[\da-f-]+$/.test(id) || !existsSync(this.file(id))) throw new Fail(404, "This count is no longer here.");
     return JSON.parse(readFileSync(this.file(id), "utf8"));
   }
+}
+
+/** The line that names a function: the one its code begins at, or one above it. */
+export function head(source: string[], name: string, from: number): number {
+  const word = /[\w$~]+$/.exec(plain(name))?.[0];
+  if (!word) return from;
+  const it = new RegExp(
+    `(?<![\\w.>~$])${word.replace(/\$/g, "\\$")}\\s*(?:<[^()]*>\\s*)?\\(|^${word.replace(/\$/g, "\\$")}:`,
+  );
+  for (let n = from; n > 0 && n > from - 40; n--) {
+    const l = source[n - 1] ?? "";
+    if (it.test(l) && !/;\s*$/.test(l)) return n;
+  }
+  return from;
 }
 
 type Times = {

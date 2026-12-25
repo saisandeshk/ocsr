@@ -2,6 +2,7 @@
 // bar that shows how much of the whole that is. The lines that cost most are tinted. When a line is changed, its number goes gray.
 import type * as M from "monaco-editor";
 import "./cost.css";
+import { parts } from "./say";
 
 export type Row = {
   line: number;
@@ -120,6 +121,7 @@ export class Gutter {
     this.box.classList.toggle("narrow", l.width < 560);
     let last = -1;
     for (const r of this.rows) {
+      r.el.dataset.line = String(r.line);
       const top = this.e.getTopForLineNumber(r.line);
       // Two lines at one height: this one is folded away.
       const folded = top === last || this.e.getTopForLineNumber(r.line + 1) === top;
@@ -141,7 +143,10 @@ export class Gutter {
     const card = (this.card = document.createElement("div"));
     card.className = "cost-card";
     card.popover = "manual";
-    for (const s of all) card.appendChild(document.createElement("p")).textContent = s;
+    for (const s of all) {
+      const p = card.appendChild(document.createElement("p"));
+      for (const x of parts(s)) p.appendChild(document.createElement(x.code ? "code" : "span")).textContent = x.text;
+    }
     document.body.append(card);
     card.showPopover();
     const [a, b] = [r.el.getBoundingClientRect(), card.getBoundingClientRect()];

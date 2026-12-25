@@ -234,7 +234,7 @@ export default function (app: App) {
           look(60);
         }
       });
-      const cost = counting ? counting.done() : null;
+      const cost = counting ? await counting.done() : null;
       const trouble = counting && !cost ? counting.trouble() : "";
       if (trouble) out(says(trouble + "\n"));
       const text = l.show.tape.text().toString();

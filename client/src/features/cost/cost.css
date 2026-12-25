@@ -98,6 +98,9 @@
 .cost-card p + p {
   margin-top: 5px;
 }
+.cost-card code {
+  font: 400 12px/1 var(--mono);
+}
 .cost-card p:first-child {
   color: var(--ink);
 }

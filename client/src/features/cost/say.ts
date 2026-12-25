@@ -3,6 +3,7 @@ import {
   cycles,
   FAR,
   NEAR,
+  plain,
   REFS,
   TIME,
   TIMES,
@@ -89,7 +90,13 @@ export function walks(text: string, moves: string): { what: string; way: "along"
   );
 }
 
-/** All there is to say about one line. Empty when it cost nothing and nothing was expected of it. */
+/** A sentence in pieces: what stands between backticks is code. */
+export const parts = (s: string) =>
+  s
+    .split("`")
+    .map((text, i) => ({ text, code: i % 2 > 0 }))
+    .filter((p) => p.text);
+/** All there is to say about one line, with code between backticks. Empty when it cost nothing and nothing was expected of it. */
 export function say(c: Cost, path: string, line: number, source: string[]): string[] {
   const lines = c.files[path] ?? [];
   const at = (n: number) => lines.find(([l]) => l === n)?.[1];
@@ -127,6 +134,12 @@ export function say(c: Cost, path: string, line: number, source: string[]): stri
   out.push(
     `${long(s[WORK])} ${s[WORK] === 1 ? "instruction" : "instructions"}${part}${turns && inner.line !== line ? `: ${Math.round(s[WORK] / turns)} in each of ${long(turns)} turns` : ""}.`,
   );
+  // What a library has put here is in the line's own number. What the reader's functions cost has lines of its own.
+  const taken = from.filter((k) => !k.count && !c.fns[k.to].path && k.all[WORK] * 4 > s[WORK]);
+  if (taken.length)
+    out.push(
+      `${share(taken[0].all[WORK], s[WORK])} of that is the work of ${name(c, taken[0].to)}, which the compiler has put in here.`,
+    );
   if (s[NEAR] >= 100 && s[NEAR] * 500 > c.total[NEAR]) {
     out.push(
       turns && inner.line !== line
@@ -139,11 +152,11 @@ export function say(c: Cost, path: string, line: number, source: string[]): stri
     const size = c.near?.line ?? 64;
     if (across && often > 0.4)
       out.push(
-        `While ${inner!.moves} moves, ${across.what} goes from row to row: each step jumps over a whole row, to a line of the cache that is not there. Along a row, one line of ${size} bytes would serve several steps.`,
+        `While \`${inner!.moves}\` moves, \`${across.what}\` goes from row to row: each step jumps over a whole row, to a line of the cache that is not there. Along a row, one line of ${size} bytes would serve several steps.`,
       );
     else if (ways.length && !across && often < 0.6)
       out.push(
-        `While ${inner!.moves} moves, ${ways[0].what} goes along a row: a line of ${size} bytes is fetched once and serves the next steps too.`,
+        `While \`${inner!.moves}\` moves, \`${ways[0].what}\` goes along a row: a line of ${size} bytes is fetched once and serves the next steps too.`,
       );
     if (s[FAR] * 2 > s[NEAR])
       out.push("Most of these came from memory itself, which takes about a hundred cycles each time.");
@@ -155,20 +168,17 @@ export function say(c: Cost, path: string, line: number, source: string[]): stri
     if (s[WRONG] * 6 > s[TURNS])
       out.push("Nothing in the data told it what comes next. In sorted data the answer is the same for a long time.");
   }
-  for (const k of from.slice(0, 2))
+  for (const k of from.filter((k) => k.count || c.fns[k.to].path).slice(0, 2))
     if (k.all[WORK] * 200 > c.total[WORK])
-      out.push(`${name(c, k.to)} was called ${times(k.count)} from here: ${long(k.all[WORK])} instructions more.`);
+      out.push(
+        k.count
+          ? `${name(c, k.to)} was called ${times(k.count)} from here: ${long(k.all[WORK])} instructions more.`
+          : `Instead of calling ${name(c, k.to)}, the compiler has put it in here: ${long(k.all[WORK])} instructions more.`,
+      );
   return out;
 }
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${long(n)} times`);
-const name = (c: Cost, i: number) => plain(c.fns[i].name);
-/** C++ writes out all that its templates are made of. */
-export const plain = (n: string) => {
-  let out = n.replace(/\(.*$/, "").replace(/'\d+$/, "");
-  for (let last = ""; last !== out;) out = (last = out).replace(/<[^<>]*>/g, "");
-  return (out.split(" ").at(-1) || n).replace(/::h[\da-f]{16}$/, "");
-};
-
+const name = (c: Cost, i: number) => `\`${plain(c.fns[i].name)}\``;
 /** The whole program in a few facts. */
 export function whole(c: Cost): { text: string; about?: string }[] {
   const t = c.total;

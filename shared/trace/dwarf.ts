@@ -705,6 +705,34 @@ function readLines(elf: Elf, offset: number, home: string): { rows: Row[]; files
   return { rows, files };
 }
 
+/** For whoever has only addresses: the line behind one, and the name that begins there. */
+export function places(file: Uint8Array) {
+  const elf = readElf(file);
+  const rows: Row[] = [];
+  const lines = elf.sections.get(".debug_line")?.body;
+  for (let at = 0; lines && at + 4 < lines.length;) {
+    rows.push(...readLines(elf, at, "/").rows);
+    at += new Reader(lines, at).u32() + 4;
+  }
+  // Where one stretch of code ends, another one may begin.
+  rows.sort((a, b) => a.at - b.at || Number(b.end) - Number(a.end));
+  const names = new Map<number, string>();
+  for (const s of symbols(elf)) if (s.name && !names.has(s.at)) names.set(s.at, s.name);
+  return {
+    name: (at: number) => names.get(at) ?? "",
+    line(at: number) {
+      let [low, high] = [0, rows.length];
+      while (low < high) {
+        const mid = (low + high) >> 1;
+        if (rows[mid].at <= at) low = mid + 1;
+        else high = mid;
+      }
+      const r = rows[low - 1];
+      return r && !r.end && r.line ? { file: r.file, line: r.line } : undefined;
+    },
+  };
+}
+
 /* ── Where frames begin ──────────────────────────────────────────────────── */
 
 type Rule = { at: number; reg: number; off: number; saved: [number, number][] };

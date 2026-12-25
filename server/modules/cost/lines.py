@@ -4,6 +4,7 @@ program is run as `python file args` would. What it calls in a library counts fo
 import json
 import os
 import runpy
+import signal
 import sys
 import threading
 import time
@@ -53,15 +54,24 @@ def spend(s, t):
         functions[top_[0]][1] += d
 
 
-def start(code, offset):
+def enter(code, new):
     if lines_of(code) is None:
         return M.DISABLE
     s = stack()
     t = now()
     spend(s, t)
-    functions.setdefault(code, [0, 0, 0])[0] += 1
-    s.append([code, None, 0, now()])
+    functions.setdefault(code, [0, 0, 0])[0] += new
+    s.append([code, None, 0, now(), new])
     local.at = now()
+
+
+def start(code, offset):
+    return enter(code, 1)
+
+
+def resume(code, offset):
+    """A generator goes on. That is no call of it."""
+    return enter(code, 0)
 
 
 def line(code, number):
@@ -74,7 +84,7 @@ def line(code, number):
         spend(s, t)
         functions.setdefault(code, [0, 0, 0])
         if not s:
-            s.append([code, None, 0, t])
+            s.append([code, None, 0, t, 1])
     else:
         spend(s, t)
     cell = lines.get(number)
@@ -92,7 +102,7 @@ def end(code, *_):
     t = now()
     spend(s, t)
     if s and s[-1][0] is code:
-        _, _, _, began = s.pop()
+        _, _, _, began, new = s.pop()
         if not any(f[0] is code for f in s):
             functions[code][2] += t - began
         if s:
@@ -100,7 +110,7 @@ def end(code, *_):
             c = calls.get(key)
             if c is None:
                 c = calls[key] = [0, 0]
-            c[0] += 1
+            c[0] += new
             c[1] += t - began
     local.at = now()
 
@@ -127,11 +137,12 @@ sys.path[0] = os.getcwd() if module else os.path.dirname(os.path.abspath(path))
 M.use_tool_id(TOOL, "ocsr")
 E = M.events
 M.register_callback(TOOL, E.PY_START, start)
-M.register_callback(TOOL, E.PY_RESUME, start)
+M.register_callback(TOOL, E.PY_RESUME, resume)
 M.register_callback(TOOL, E.LINE, line)
 for e in (E.PY_RETURN, E.PY_YIELD, E.PY_UNWIND):
     M.register_callback(TOOL, e, end)
-began = now()
+# Stop asks a program to end. What was counted until then is worth as much.
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
 M.set_events(TOOL, E.PY_START | E.PY_RESUME | E.LINE | E.PY_RETURN | E.PY_YIELD | E.PY_UNWIND)
 try:
     if module:
@@ -152,6 +163,6 @@ finally:
     M.set_events(TOOL, 0)
     for s in [getattr(local, "stack", [])]:
         while s:
-            code, _, _, b = s.pop()
+            code, _, _, b, _ = s.pop()
             functions[code][2] += now() - b
     write()

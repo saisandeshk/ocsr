@@ -30,7 +30,7 @@ jobs:
       - name: Install what the tests drive
         run: |
           sudo apt-get update
-          sudo apt-get install -y gdb manpages-dev openssh-server
+          sudo apt-get install -y gdb manpages-dev openssh-server valgrind
           npx playwright-core install --with-deps --no-shell chromium
           pwsh -NoProfile -Command "Save-Module PSScriptAnalyzer -Path '$RUNNER_TEMP/tools/pssa' -Force"
       # Compilers and language servers are fetched when a test first needs them. They change only with this file.

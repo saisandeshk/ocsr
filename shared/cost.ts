@@ -22,8 +22,10 @@ export type Fn = {
   self: Sum;
   /** With what it calls. */ all: Sum;
   calls: number;
+  /** The functions the compiler has put it into, so that nothing calls it there. */ into?: string[];
 };
-/** From a function to another, by their places in the list; `line` is where the call stands. */
+/** From a function to another, by their places in the list; `line` is where the call stands. `count` is 0 where the compiler has
+ *  put the one into the other. What a library's function costs there is in the line's own cost already. */
 export type Call = { from: number; to: number; line: number; count: number; all: Sum };
 export type Cache = { size: number; line: number; ways: number };
 export type Cost = {
@@ -40,3 +42,43 @@ export type Cost = {
   fns: Fn[];
   calls: Call[];
 };
+
+/* ── Names ── */
+
+/** Without what a compiler adds to a name for its own variants of a function, and without a hash. */
+export const bare = (name: string) =>
+  name
+    .replace(/(?:\s*\[clone [^\]]*\])+$/, "")
+    .replace(/(?:\.(?:constprop|isra|part|cold|llvm|lto_priv|localalias)(?:\.\d+)*)+(?=$|\()/, "")
+    .replace(/::h[\da-f]{16}$/, "")
+    .replace(/'\d+$/, "")
+    // glibc has one of these for each kind of processor.
+    .replace(/^__(?:GI_)?((?:w?mem|w?str|wcs)\w*?)_(?:avx|sse|evex|erms|ssse|unaligned|generic)\w*$/, "$1")
+    .replace(/^__GI_/, "");
+/** A name as one would say it: C++ and Rust write out what their templates are made of, what is given and what comes back. */
+export function plain(name: string): string {
+  // Brackets that belong to an operator's name are none.
+  const signs = ["()", "[]", "<=>", "<<=", ">>=", "->*", "->", "<<", ">>", "<=", ">=", "<", ">"];
+  let s = bare(name)
+    .replace(/\(anonymous namespace\)::/g, "")
+    .replace(/\{lambda\([^{}]*\)(?:#\d+)?\}(?:::operator\(\))?/g, "\u0001")
+    .replace(/\{\{?closure\}?(?:#\d+)?\}/g, "\u0002")
+    .replace(/\boperator\s*(\(\)|\[\]|[-<>]=?>?[=*]?>?)/g, (all, sign: string) => {
+      const i = signs.indexOf(sign);
+      return i < 0 ? all : "operator" + String.fromCharCode(0x10 + i);
+    });
+  // Rust: `<Vec<T> as Index<I>>::index` is Vec's, and so is what an `impl` in some other place adds to it.
+  const inside = "((?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)+?)";
+  s = s
+    .replace(new RegExp(`^.*<impl (?:${inside} for )?${inside}>(?=::)`), "$2")
+    .replace(new RegExp(`^<${inside}(?: as ${inside})?>(?=::)`), "$1");
+  for (let last = ""; last !== s;) s = (last = s).replace(/<[^<>]*>/g, "");
+  s = s.replace(/^::|::(?=::)/g, "").replace(/(?:\b[a-z_]\w*::)+(?=[A-Z])/g, "");
+  s = s.replace(/\(.*$/, "").replace(/\s+const$/, "");
+  // What comes back stands before the name.
+  s = /\boperator\s+\S/.test(s) ? s.replace(/^.*?(\S*operator\s.*)$/, "$1") : (s.trim().split(/\s+/).at(-1) ?? "");
+  s = s.replace(/[\u0010-\u001f]/g, (c) => signs[c.charCodeAt(0) - 0x10] ?? "").replace(/::$/, "");
+  const inner = /^(.*?)(?:::)?([\u0001\u0002])/.exec(s);
+  if (inner) return inner[1] ? `${inner[1]}’s ${inner[2] === "\u0001" ? "lambda" : "closure"}` : "a lambda";
+  return s || name;
+}
