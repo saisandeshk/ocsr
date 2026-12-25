@@ -327,7 +327,13 @@ export class Packages {
     const near = join(dirname(process.execPath), by);
     const cmd = existsSync(near) ? near : which(by);
     if (!cmd) throw new Fail(501, `This needs ${by}, which is not on this machine.`);
-    const env = { PATH: [dirname(process.execPath), ...searchPath].join(":"), npm_config_cache: join(cache, "npm") };
+    const env = {
+      PATH: [dirname(process.execPath), ...searchPath].join(":"),
+      npm_config_cache: join(cache, "npm"),
+      // It tries three times, and of itself lets more than a minute go by before it says that there is no network.
+      npm_config_fetch_retry_mintimeout: "1000",
+      npm_config_fetch_retry_maxtimeout: "3000",
+    };
     // A project that lists them is one whose packages have not been fetched yet.
     const all = names.every((n) => listed(file, top).includes(n));
     const args =

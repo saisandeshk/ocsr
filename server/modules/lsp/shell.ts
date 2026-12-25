@@ -87,7 +87,6 @@ export function told(list: any[], text: string, path: string, p: Place) {
       out.push({
         range: { start: { line: n, character }, end: { line: n, character: character + name.length } },
         severity: 2,
-        source: "ocsr",
         message: `${name} is not on this machine.`,
         fixes: getting(":" + name, `Get ${name}`, p),
       });

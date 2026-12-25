@@ -238,6 +238,8 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(after.ok && /^2\b/m.test(after.text), after.text);
     const [first] = await s.offered(code.replace("_.chunk", "_.¦chunk"), "chunk");
     assert.equal(first.label, "chunk");
+    const pack = await s.at("hover", code.replace("lodash", "lod¦ash"));
+    assert.equal(pack.contents.value, "**lodash** 1.0.0", "what it is, and no link that stands below it anyway");
     const context = { triggerKind: 2, triggerCharacter: "(", isRetrigger: false };
     const h = await s.at("signatureHelp", code.replace("([1, 2, 3], 2)", "([1¦"), { context });
     assert.equal(h?.signatures[0].parameters.length, 2, "also when more was typed since the bracket");
@@ -340,8 +342,10 @@ describe("with the language servers", { concurrency: 3 }, () => {
     const [first] = await s.offered("int main()\n{\n    std::cou¦\n}\n", "cout");
     assert.deepEqual([first.label, first.additionalTextEdits[0].newText.trim()], ["cout", "#include <iostream>"]);
     const code = "#include <vector>\n\nint main()\n{\n    std::vector<int> v;\n    v.push_back(1);\n}\n";
-    const h = await s.at("hover", code.replace("push_back", "push_ba¦ck"));
-    assert.match(h.contents.value, /void push_back\(int &&x\)[^]*Add data to the end of the vector/);
+    // The library that the test for C gets meanwhile restarts this server too, and a question then goes unanswered.
+    const said = /void push_back\(int &&x\)[^]*Add data to the end of the vector/;
+    const hover = async () => (await s.at("hover", code.replace("push_back", "push_ba¦ck")))?.contents.value ?? "";
+    assert.ok(await until(async () => said.test(await hover())), await hover());
     const names = await s.offered(code.replace("v.push_back(1);", "v.¦"), "push_back");
     assert.ok(!names.some((i) => i.label.trim().startsWith("_")), "nothing of the library's insides");
     s.ws.close();
