@@ -24,6 +24,15 @@ async function space(name: string, files: Record<string, string>) {
 }
 const line = () => a.page.locator(".monaco-editor .view-line").first();
 
+test("arguments that stand under a bracket are not the indentation of the file", async () => {
+  const text = "plot(x, y, color='red',\n     width=2)\nplot(x, z, color='blue',\n     width=2)\n";
+  const c = "int f(int a,\n       int b);\nint g(int a,\n       int b);\n";
+  await a.go("/w/" + (await space("Bracket", { "plot.py": text })));
+  await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
+  await a.go("/w/" + (await space("Bracket in C", { "f.c": c })));
+  await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
+});
+
 test("back from the map, a workspace runs its programs, and shows what the last one said", async () => {
   const id = await space("Evening", { "a.sh": "echo hello $1\n" });
   const other = await space("Other", { "b.sh": "echo other\n" });
