@@ -10,6 +10,12 @@ class Order:
         return sum(self.prices)
 
 
+class Till:
+    def __init__(self):
+        self.coins = [1, 2]
+        self.open = False
+
+
 def countdown(n):
     while n > 0:
         yield n
@@ -27,6 +33,7 @@ def main():
     orders = [Order("ada", [1.5, 2.5]), Order("alan")]
     by_name = {o.name: o for o in orders}
     seen = []
+    till = Till()
     for n in countdown(3):
         seen.append(n)
     bad = parse("twelve")

@@ -66,7 +66,7 @@
           <span>Text</span><!-- svelte-ignore a11y_autofocus --><input
             autofocus
             bind:value={p.log}
-            placeholder={"n is {n}, next is {n->next}"}
+            placeholder={"n is {n}, twice is {2 * n}"}
             spellcheck="false"
           />
         </label>
@@ -75,7 +75,7 @@
           <span>{says ? "Only when" : "Is true"}</span><!-- svelte-ignore a11y_autofocus --><input
             autofocus={p.kind === "line" && !says}
             bind:value={p.if}
-            placeholder="n == NULL"
+            placeholder="n == 0"
             spellcheck="false"
           />
         </label><label>

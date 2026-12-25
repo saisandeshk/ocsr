@@ -9,6 +9,8 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 export type Place = {
   dir: string;
   tools: Tools;
+  /** The Python that runs this folder's programs. */
+  python: () => Promise<string>;
   files: () => string[];
   open: () => string[];
   memo: Record<string, any>;
@@ -282,7 +284,7 @@ export const specs: Record<string, Spec> = {
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
     async later(p) {
-      p.memo.python = await p.tools.python(p.dir);
+      p.memo.python = await p.python();
     },
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },
