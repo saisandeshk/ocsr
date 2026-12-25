@@ -195,7 +195,12 @@ export default function (app: App) {
     const [commit = "", date = ""] = last.split(" ");
     const all = lines.split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]);
     const of = (k: string) => all.filter((l) => l[0] === k).map((l) => l[1]);
-    return { commit, date, lines: { windows: of("windows")[0], linux: of("linux")[0] }, laptops: of("laptop") };
+    return {
+      commit,
+      date,
+      lines: { windows: of("windows")[0], linux: of("linux")[0], tab: of("tab")[0] },
+      laptops: of("laptop"),
+    };
   });
   app.route("GET", "/api/system", async (): Promise<System> => {
     const end = outcome();

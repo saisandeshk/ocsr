@@ -51,6 +51,8 @@ export function paint() {
   const t = prefs.theme === "system" ? (light.matches ? "light" : "dark") : prefs.theme;
   document.documentElement.dataset.theme = t;
   look.dark = t === "dark";
+  // The bar of a window that the browser has made of the desk.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", look.dark ? "#09090b" : "#fafafa");
   try {
     localStorage.setItem(
       "ocsr:look",

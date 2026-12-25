@@ -41,6 +41,18 @@ It fetches the app, about 100 MB, and opens it. The app asks once for your passw
 
 **On Windows** the app is installed for you alone, without an administrator. **On Linux** it is one file with an entry in the menu. Ubuntu and some others let a program shut websites in only when it is installed for everyone. There it is a package, and `sudo` asks for your password on the laptop.
 
+### With nothing installed
+
+A browser and the `ssh` that every laptop has are enough, too. `ocsr laptop` prints this line with your own address in it, for PowerShell and for any terminal:
+
+```sh
+ssh -t -L 4747:127.0.0.1:4747 you@machine "~/.local/bin/ocsr tab"
+```
+
+It opens the way to the machine and says which address to open in your browser. The way stays open for as long as that window does. Your browser remembers the key, so after the first time `http://127.0.0.1:4747` is enough. Brave, Edge and Chrome can make a window of its own out of it: **Install ocsr** in the browser's menu.
+
+It is the same desk, with the same files, notes and progress. Two things are missing: many websites refuse to be shown inside another page, so they open in a tab of their own and not beside your code, and in a tab the browser keeps a few keys for itself, such as `Ctrl+W`.
+
 ### Afterwards
 
 - **It keeps itself up to date.** A new version is fetched while you work and put in place when you close the app. Only the Linux package cannot do that: under **Settings, This app** it says when there is a new version, and you paste the line again.

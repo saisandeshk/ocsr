@@ -194,6 +194,17 @@
     border-bottom: 1px solid var(--line);
     background: var(--bg);
   }
+  /* The browser can make a window of the desk ("Install"), and there too the bar can be the window's own. */
+  @media (display-mode: window-controls-overlay) {
+    header {
+      padding: 0 calc(8px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) 0
+        calc(8px + env(titlebar-area-x, 0px));
+      -webkit-app-region: drag;
+    }
+    header button {
+      -webkit-app-region: no-drag;
+    }
+  }
   .left,
   .right {
     display: flex;
