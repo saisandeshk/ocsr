@@ -11,6 +11,7 @@ import type { App } from "../../app.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
 import type { Libs } from "../../libs.ts";
+import { kindOf, type Packages } from "../../packages.ts";
 import type { Counter } from "../cost/index.ts";
 import type { Kernel } from "../kernel/index.ts";
 import type { Pythons } from "../../python.ts";
@@ -123,6 +124,11 @@ export default function (app: App) {
       const libs = app.use<Libs>("libs");
       return what ? { library: what, ...(libs.able ? {} : { libraryBy: libs.command(what) }) } : {};
     };
+    /** The packages it did not find. */
+    const lacking = (text: string) => {
+      const kind = kindOf(request.path);
+      return kind ? app.use<Packages>("packages").want(kind, text, entry, dir) : {};
+    };
     const run = async (): Promise<Partial<RunState>> => {
       if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
       const b = await builder.build(workspace, request, abort.signal);
@@ -133,6 +139,7 @@ export default function (app: App) {
         return {
           ...built,
           ...wanting(b.text, b.wants),
+          ...lacking(b.text),
           ok: false,
           code: null,
           message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build"),
@@ -294,6 +301,7 @@ export default function (app: App) {
         ...(cost ? { cost } : {}),
         ...missing,
         ...(lang === "make" && end.code ? wanting(text) : {}),
+        ...(end.code ? lacking(text) : {}),
         problems: [...b.problems, ...end.problems, ...more],
       };
     };

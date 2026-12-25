@@ -230,9 +230,14 @@
             install it from a terminal.
           </p>
           <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(s!.install!)}>Write the command</Button>
-        {:else}<p><code>{s.missing}</code> is not installed here.</p>
-          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
-            {runner.installing ? "Installing" : "Install it and run again"}
+        {:else}<p>
+            {#each [s.missing, ...(s.more ?? [])] as name, i}{i ? (i === s.more!.length ? " and " : ", ") : ""}<code>
+                {name}
+              </code>{/each}
+            {s.more ? "are" : "is"} not installed here.
+          </p>
+          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install()}>
+            {runner.installing ? "Installing" : `Install ${s.more ? "them" : "it"} and run again`}
           </Button>{/if}
       </div>{/if}
     {#if s.library && done}<div class="offer">

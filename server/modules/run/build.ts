@@ -22,6 +22,7 @@ import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import type { Libs } from "../../libs.ts";
+import { goSum, goWork, type Packages } from "../../packages.ts";
 import { tool, which, words, type Out } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
@@ -152,8 +153,10 @@ export class Builder {
       tools = this.app.use("tools");
     } catch {}
     try {
-      const t = await tools?.ensure(name);
-      if (t?.path) return t.path;
+      // Rust comes as a whole, under the name of the language.
+      const rust = lang === "rust";
+      const t = await tools?.ensure(rust ? lang : name);
+      if (t?.path) return rust ? join(dirname(t.path), name) : t.path;
     } catch {}
     throw new Missing(langName[lang] || name, need[name]);
   }
@@ -634,6 +637,7 @@ export class Builder {
       }
     }
     const all = this.near(j, ".rs");
+    const lent = await this.app.use<Packages>("packages").externsOf(entry, +this.level(j.o) > 1, j.signal);
     const args = [
       "--edition",
       j.o.std || "2024",
@@ -645,6 +649,7 @@ export class Builder {
       "--crate-name",
       basename(entry, ".rs").replace(/\W/g, "_") || "main",
       ...(test ? ["--test"] : []),
+      ...lent,
       ...flags,
     ];
     return this.kept(
@@ -699,6 +704,7 @@ export class Builder {
   private async go(j: Job): Promise<Build> {
     const go = await this.find("go");
     const project = this.above(j, "go.mod");
+    const env = goWork(j.entry, j.dir);
     const here = readdirSync(j.cwd)
       .filter((f) => f.endsWith(".go") && !f.endsWith("_test.go"))
       .map((f) => join(j.cwd, f));
@@ -719,6 +725,7 @@ export class Builder {
         cached: true,
         file: go,
         args: ["test", j.test ? "-json" : "-v", ...(project ? ["."] : [...tests, ...with_].map((f) => basename(f)))],
+        env,
       };
     }
     const set = [
@@ -734,6 +741,7 @@ export class Builder {
         await this.version(go, "version"),
         project ? "." : entry.join("\n"),
         args.join("\n"),
+        goSum(j.entry, j.dir),
         ...all.map((f) => f + readFileSync(f, "utf8")),
       ),
       entry,
@@ -741,7 +749,7 @@ export class Builder {
         const r = await tool(go, [...args, "-o", exe, ...(project ? ["."] : entry.map((f) => "./" + basename(f)))], {
           cwd: j.cwd,
           signal: j.signal,
-          env: { GOFLAGS: "" },
+          env: { ...env, GOFLAGS: "" },
         });
         const text = r.err.replace(/^# .*\n/gm, "");
         return { ok: !r.code, problems: fromGo(text, j.files), text };
@@ -765,10 +773,16 @@ export class Builder {
       const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
       return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
     }
-    if (j.lang === "javascript")
-      return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
+    // A package.json that only lists packages does not say how its files are to be read. Node finds out, and need not tell.
+    const quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
+    if (j.lang === "javascript") {
+      const node = await this.find("node", "javascript").catch(() => process.execPath);
+      const knows = +(/^v(\d+)/.exec(await this.version(node))?.[1] ?? 0) >= 22;
+      return go(node, [...(knows ? [quiet] : []), ...flags, f]);
+    }
     if (j.lang === "typescript")
       return go(process.execPath, [
+        quiet,
         "--disable-warning=ExperimentalWarning",
         "--enable-source-maps",
         "--import",

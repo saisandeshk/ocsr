@@ -225,11 +225,15 @@ class Runner {
     this.send({ do: "stop" });
   }
   installing = $state(false);
-  /** Adds a package to the desk's Python, then runs the program again. */
-  async install(module: string) {
+  /** Gets the packages that the last run did not find, then runs the program again. */
+  async install() {
+    const { path, lang, missing, more = [] } = this.state!;
     this.installing = true;
     try {
-      await api.post("/python/add", { modules: [module], workspace: desk.ws!.id, path: this.state!.path });
+      const names = [missing!, ...more];
+      const at = { workspace: desk.ws!.id, path };
+      if (lang === "python") await api.post("/python/add", { modules: names, ...at });
+      else await api.post("/packages/add", { names, ...at });
       await this.run(this.state?.path);
     } catch (e) {
       fail(e);
