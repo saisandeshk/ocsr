@@ -266,7 +266,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 14px 24px 0;
+    scrollbar-gutter: stable both-edges; /* its text stands over the box, whether it scrolls or not */
+    padding: 14px 14px 0;
   }
   article {
     position: relative;
@@ -435,7 +436,7 @@
   }
   @container (width < 420px) {
     .log {
-      padding: 14px 14px 0;
+      padding: 14px 2px 0;
     }
     form {
       padding: 8px 12px 12px;

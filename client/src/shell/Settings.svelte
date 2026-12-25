@@ -137,7 +137,7 @@
   }
   .page {
     overflow: auto;
-    padding-right: 6px;
+    scrollbar-gutter: stable; /* what stands at the right stays there from one page to the next */
   }
   .page :global(.row) {
     display: flex;

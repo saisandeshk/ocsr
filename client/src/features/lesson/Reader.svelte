@@ -781,6 +781,10 @@
     container-type: inline-size;
     font-size: var(--read);
   }
+  /* The contents lie over the room beside the text, so that the scrollbar stands at the edge and not between the two. */
+  .view.wide {
+    padding-right: 268px;
+  }
   .page {
     position: relative;
     max-width: calc(43em + 108px);
@@ -882,8 +886,11 @@
   }
   .contents.beside {
     --ground: var(--surface);
-    flex: none;
+    position: absolute;
+    top: 0;
+    right: 10px;
     width: 268px;
+    max-height: 100%;
     padding: 34px 14px 40px 0;
   }
 

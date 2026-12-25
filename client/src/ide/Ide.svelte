@@ -15,7 +15,7 @@
   import { prefs, setPref } from "../core/prefs.svelte";
   import { panels, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
-  import { arrows } from "../ui/arrows";
+  import { arrows, follow } from "../ui/strip";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Menu from "../ui/Menu.svelte";
@@ -366,8 +366,9 @@
         </p>
         {#if here.length}<ul>
             {#each here as f (f.path)}<li>
-                <button onclick={() => ide.open(f.path)}>
-                  <span class="cut">{f.path}</span><small>{ago(f.at)}</small>
+                <button title={f.path} onclick={() => ide.open(f.path)}>
+                  <span>{f.name}</span><small class="cut">{f.path.slice(0, -f.name.length - 1)}</small>
+                  <small>{ago(f.at)}</small>
                 </button>
               </li>{/each}
           </ul>{/if}
@@ -377,7 +378,7 @@
 {#snippet panel()}
   <div class="panel">
     <div class="bar">
-      <div class="picks fades" role="tablist" aria-label="Panel" {@attach arrows}>
+      <div class="picks fades" role="tablist" aria-label="Panel" {@attach arrows} {@attach follow}>
         {#each list as p (p.id)}{const n = $derived(p.badge?.())}{const on = $derived(p.id === ide.panel)}<button
             role="tab"
             class="pick"
@@ -490,8 +491,7 @@
     position: absolute;
     inset: var(--h-tabs) 0 0;
     display: grid;
-    grid-template: 1fr auto 1.15fr / auto;
-    justify-content: center;
+    grid-template: 1fr auto 1.15fr / minmax(0, 1fr);
     justify-items: center;
     gap: 14px;
     padding: 0 16px;
@@ -504,9 +504,11 @@
   }
   .blank section {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     justify-items: center;
     gap: 14px;
+    width: min(400px, 100%);
     color: var(--ink-4);
   }
   .blank div {
@@ -541,20 +543,23 @@
     color: var(--on-path);
   }
   ul {
-    display: grid;
-    width: 400px;
-    max-width: 100%;
+    width: 100%;
   }
   .blank li button {
     width: 100%;
     height: 30px;
     border: 0;
-    justify-content: space-between;
     font: 400 12.5px/1.4 var(--mono);
+    white-space: nowrap;
   }
   small {
     flex: none;
-    font: 400 12px/1 var(--sans);
+    color: var(--ink-3);
+    font: 400 12px/1.4 var(--sans);
+  }
+  small.cut {
+    flex: 1;
+    font: 400 11.5px/1.4 var(--mono);
   }
   @container (max-width: 410px) {
     .blank div {

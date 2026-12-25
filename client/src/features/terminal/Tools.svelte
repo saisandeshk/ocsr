@@ -2,7 +2,7 @@
   // The names of the terminals, at the right of the panel's bar.
   import { Plus, Search, X } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
-  import { arrows } from "../../ui/arrows";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import { terminals } from "./terminals.svelte";
   const many = $derived(terminals.list.length > 1);

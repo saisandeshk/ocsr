@@ -18,7 +18,7 @@
   import { desk } from "../../core/desk.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
-  import { arrows } from "../../ui/arrows";
+  import { arrows } from "../../ui/strip";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";

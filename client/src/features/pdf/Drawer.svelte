@@ -7,7 +7,7 @@
   import { ChevronRight, Copy, Trash2, X } from "@lucide/svelte";
   import type { Highlight } from "../../../../shared/pdf";
   import { toast } from "../../core/toast.svelte";
-  import { arrows } from "../../ui/arrows";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import type { Reading } from "./reading.svelte";

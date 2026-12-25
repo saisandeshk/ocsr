@@ -172,8 +172,14 @@ class Ide {
     this.reset();
     this.ws = this.docs.ws = w.id;
     this.dir = w.dir || "";
-    await Promise.all([this.lib(), this.refresh()]);
+    const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
+    if (!came) {
+      // Without its files no tab can be told from a deleted one: nothing is opened, and so nothing is kept in place of what was.
+      this.ws = this.docs.ws = "";
+      const again = { label: "Try again", run: () => void this.load().catch(fail) };
+      return void toast("The files of this workspace did not arrive.", { kind: "bad", action: again });
+    }
     const here = (p: string) => this.known.has(p);
     const saved: any[] = (s.groups?.length ? s.groups : [{ tabs: s.tabs, active: s.active }]).slice(0, 2);
     const groups = saved
@@ -247,9 +253,9 @@ class Ide {
   }
   async refresh() {
     const ws = this.ws;
-    if (!ws) return;
+    if (!ws) return false;
     const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null);
-    if (!tree || ws !== this.ws) return;
+    if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
     const walk = (l: Entry[]) => {
       for (const e of l) {
@@ -266,10 +272,11 @@ class Ide {
       if (!d.virtual && !d.busy && (e ? e.at !== d.at : d.at && !d.dirty)) void this.docs.look(d.path, e?.at);
     }
     for (const t of this.tabs) if (t.shows) t.at = known.get(t.path)?.at ?? t.at;
+    return true;
   }
-  /** Remembers the layout with the workspace. */
+  /** Remembers the layout with the workspace, once it is there: a page left while it was loading has no tabs yet. */
   keep() {
-    if (desk.ws?.id !== this.ws) return;
+    if (!this.ready || desk.ws?.id !== this.ws) return;
     const files = (g: Group) => g.tabs.filter((t) => !t.virtual && !t.preview);
     const groups = this.groups.map((g) => {
       this.remember(g);
@@ -1002,6 +1009,7 @@ class Ide {
       }
     });
     on("reconnected", async () => {
+      if (!this.ready) return void this.load().catch(fail);
       await this.refresh();
       this.docs.again(0);
     });

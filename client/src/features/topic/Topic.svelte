@@ -284,7 +284,7 @@
                       aria-expanded={!!wordy[key]}
                       onclick={() => (wordy[key] = !wordy[key])}
                     >
-                      {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}. </em>{/if}{r.use}
+                      {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}.</em>{" "}{/if}{r.use}
                     </button>{/if}
                 </li>{/each}
             </ul>

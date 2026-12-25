@@ -25,7 +25,7 @@
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
-  import { arrows } from "../../ui/arrows";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
