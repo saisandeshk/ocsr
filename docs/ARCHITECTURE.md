@@ -73,6 +73,8 @@ What is in front of the reader says so with `sight({ id, kind, order, title, get
 
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
+**What was done, and what is next.** `progress` holds four times for each lesson, exercise and topic (opened, read, done, passed); `shared/progress.ts` works out from them where a topic stands, on both sides. The goal is a preference (`prefs.goal`: a line or a topic). `features/map/goal.svelte.ts` knows the way there, from what each topic needs, without what is known already; the front page, the end of a topic and the map ask it. The days (`server/modules/days.ts`, `features/days`) are put together from what is kept anyway: `progress`, the answers in reviews, the versions of files that were written into. Only what was open in front of the reader for a while is noted for them, in the table `seen`. A day begins at four in the morning (`shared/days.ts`).
+
 ## Notebooks
 
 A notebook is Python text with `# %%` lines in the one editor there is, never one editor for each cell. So completion, search, Vim, the history and merging work in it without knowing of it. The file stays what its author made: `server/modules/cells/notebook.ts` knows where every cell stands in the JSON and writes only what changed, byte for byte the way the file is written elsewhere. The files module calls this a *guise* (`files.guises`): a file whose text is not its content.
