@@ -17,6 +17,7 @@ const command = new RegExp(
   `(^|[|;&(\`]|\\b(?:then|do|else|if|while|until|sudo|exec|time|xargs|env)\\s)\\s*(?:\\w+=\\S*\\s+)*(${programs.join("|")})(?=\\s|$)`,
   "g",
 );
+/** Those that one needs most stand first. */
 const variables: Record<string, string> = {
   HOME: "your own folder",
   PATH: "folders in which programs are looked for",
@@ -44,7 +45,7 @@ const variables: Record<string, string> = {
 /** A text without what is no command: comments, texts in quotes and those that go to a program. All places stay. */
 export const bare = (text: string) =>
   text
-    .replace(/<<-?\s*(["']?)(\w+)\1[^\n]*\n[^]*?^\t*\2$/gm, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/<<-?\s*(["']?)(\w+)\1[^\n]*\n(?:[^]*?^\t*\2$|[^]*)/gm, (m) => m.replace(/[^\n]/g, " "))
     .replace(/'[^']*'|"(?:\\[^]|[^"\\])*"/g, (m) => m.replace(/[^\n]/g, "_"))
     .replace(/(^|\s)#.*$/gm, (m) => " ".repeat(m.length));
 
@@ -58,8 +59,9 @@ const scripts = (path: string, p: Place) =>
 export function told(list: any[], text: string, path: string, p: Place) {
   const lines = text.split("\n");
   const out = shell(list, text).map((d) => {
-    const lost = /^Not following: (.+?): openBinaryFile: does not exist/.exec(d.message)?.[1];
+    const [, lost, folder] = /^Not following: (.+?): openBinaryFile: (?:does not exist|(inappropriate type))/.exec(d.message) ?? []; // prettier-ignore
     if (!lost) return d;
+    if (folder) return { ...d, said: d.message, message: `${lost} is a folder. A file has to stand here.` };
     const { line, character } = d.range.start;
     const near = scripts(path, p);
     const meant = closest(lost, near) || near.find((f) => basename(f) === basename(lost));
@@ -119,7 +121,7 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     return {
       result: [
         ...list,
-        ...all.map(([label, description]) => ({ label, kind: 6, sortText: "~" + label, labelDetails: { description }, textEdit: { range: from(name.length), newText: label } })), // prettier-ignore
+        ...all.map(([label, description], n) => ({ label, kind: 6, sortText: "~" + String(n).padStart(2, "0"), labelDetails: { description }, textEdit: { range: from(name.length), newText: label } })), // prettier-ignore
       ],
     };
   },

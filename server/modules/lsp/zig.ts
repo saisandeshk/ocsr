@@ -131,12 +131,19 @@ const words = (x: any) => {
   else if (x?.documentation?.value) x.documentation.value = flush(x.documentation.value);
   return x;
 };
+/** What a call has to be given, by its name alone. Its type stands in the box above the call, and is no Zig where a value stands. */
+export const named = (snippet: string) =>
+  snippet.replace(/\$\{(\d+):(?:(?:comptime|noalias) )?(\w+): (?:[^\\}]|\\.)*\}/g, "${$1:$2}");
+
 export const around: Record<string, (x: Around) => Promise<Message>> = {
   async "textDocument/completion"({ path, text, params, ask }) {
     const { line, character } = params.position;
     const before = (text.split("\n")[line] ?? "").slice(0, character);
     const r = await ask();
     let items: any[] = Array.isArray(r.result) ? r.result : (r.result?.items ?? []);
+    for (const i of items)
+      if (i.textEdit) i.textEdit.newText = named(i.textEdit.newText);
+      else if (i.insertText) i.insertText = named(i.insertText);
     const typed = /\w*$/.exec(before)![0];
     if (/@import\("[^"]*$/.test(before)) {
       const what: Record<string, string> = { std: "Zig's own library", builtin: "the machine it is built for" };

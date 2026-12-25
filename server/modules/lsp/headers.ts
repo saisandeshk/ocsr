@@ -117,8 +117,8 @@ function absent(
   }
   return (
     misnamed(name, path, plain) ?? {
-      message: `${name} belongs to a library that is not on this machine.`,
-      from: "Look for its library",
+      message: `There is no ${name} on this machine.`,
+      from: /^[\w+.-]+(\/[\w+.-]+)*$/.test(name) ? "Look for its library" : undefined,
     }
   );
 }
@@ -320,10 +320,6 @@ function offer(item: any, plain: boolean, typed: string, before: string, all: st
       ...(detail ? { labelDetails: { ...item.labelDetails, detail: clean(detail) } } : {}),
       ...(word ? { label: word + name } : {}),
       ...(call || word ? { textEdit: { ...item.textEdit, newText: word + placeholders(text) } } : {}),
-      // What it takes is shown as soon as the call stands there.
-      ...(call && !/\(\)$/.test(text)
-        ? { command: { command: "editor.action.triggerParameterHints", title: "" } }
-        : {}),
     },
   ];
 }

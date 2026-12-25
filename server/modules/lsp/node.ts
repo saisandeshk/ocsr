@@ -380,6 +380,15 @@ function introduce(name: string, path: string, top: string) {
 const plain = (v: string) => v.replace(/\[`?([^\]`]+)`?\]\(file:[^)]*\)/g, "`$1`");
 
 export const around: Record<string, (x: Around) => Promise<Message>> = {
+  // The editor asks a moment after a "(" and says that it was typed, also when more has been typed since. To that the server is
+  // silent, and whoever types fast would never see what a call takes.
+  async "textDocument/signatureHelp"({ text, params, ask }) {
+    const { position: at, context: c } = params;
+    if (c?.triggerCharacter && text.split("\n")[at.line]?.[at.character - 1] !== c.triggerCharacter)
+      params.context = { triggerKind: 1, isRetrigger: false };
+    return ask();
+  },
+
   async "textDocument/completion"({ session, place, path, text, params, ask }) {
     const { position } = params;
     const line = text.split("\n")[position.line] ?? "";

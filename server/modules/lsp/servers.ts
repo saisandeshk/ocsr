@@ -264,6 +264,14 @@ export const signatures = (r: any) => {
   return r;
 };
 
+/** What a call takes is shown as soon as the call stands there. Some servers ask for that, others leave it to the editor. */
+export const calls = (r: any) => {
+  for (const i of r?.items ?? r ?? [])
+    if (!i.command && i.insertTextFormat === 2 && /[\w>!]\(\$/.test(i.textEdit?.newText ?? i.insertText ?? ""))
+      i.command = { command: "editor.action.triggerParameterHints", title: "" };
+  return r;
+};
+
 export const specs: Record<string, Spec> = {
   clangd: {
     tool: "clangd",
@@ -584,16 +592,6 @@ export const specs: Record<string, Spec> = {
       };
     },
     fitting: (list, text, path, p) => golang.told(slips.go(list, text), text, path, p),
-    mend: {
-      // The desk puts a link of its own there, made of this one (docs.ts), which opens beside the code.
-      "textDocument/hover": (r: any) => ({
-        ...r,
-        contents: {
-          ...r.contents,
-          value: r.contents.value?.replace(/\n+(---\n+)?\[[^\]]* on pkg\.go\.dev\]\([^)]*\)\s*$/, ""),
-        },
-      }),
-    },
     // A folder of loose programs, each run on its own, is not one broken package.
     diagnose: (d) =>
       /^(main redeclared in this block|other declaration of main|C source files not allowed)/.test(d.message)
@@ -652,7 +650,7 @@ export const specs: Record<string, Spec> = {
     },
     settings: () => ({
       "js/ts": {
-        preferences: { useAliasesForRenames: false, quoteStyle: "auto" },
+        preferences: { useAliasesForRenames: false, quoteStyle: "auto", jsxAttributeCompletionStyle: "auto" },
         suggest: { completeFunctionCalls: false, autoImports: true },
         inlayHints: {
           parameterNames: { enabled: "literals" },

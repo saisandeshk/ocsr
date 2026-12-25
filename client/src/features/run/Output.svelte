@@ -246,10 +246,9 @@
             has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
               {s.library}
             </code>
-            belongs to {#if s.libraryName}{s.libraryName}, which is not on this machine.{:else}a library that is not on
-              this machine.{/if}{/if}
-          {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
-            administrator.{/if}
+            {#if s.libraryName}belongs to {s.libraryName}, which is not on this machine.{:else}is not on this machine.{/if}{/if}
+          {#if s.libraryBy === undefined}The desk can {#if s.libraryName || /^[-:=]/.test(s.library)}keep a copy for
+              you, from{:else}look for a library that has it, in{/if} the system's own packages. That needs no administrator.{/if}
         </p>
         {#if s.libraryBy === undefined}<Button
             size="s"
