@@ -93,7 +93,13 @@ function open() {
       webviewTag: true,
       nodeIntegrationInSubFrames: true, // the preload, also in the players inside the desk
       additionalArguments: [
-        "--ocsr=" + JSON.stringify({ version: app.getVersion(), platform: process.platform, level: LEVEL, bar: BAR }),
+        "--ocsr=" +
+          JSON.stringify({
+            helper: JSON.parse(read(join(helper, "manifest.json"))).version,
+            version: app.getVersion(),
+            platform: process.platform,
+            level: LEVEL,
+          }),
       ],
     },
   }));
@@ -182,8 +188,8 @@ function received(/** @type {string[]} */ words) {
     const url = u.hostname === "open" && u.searchParams.get("url"),
       to = u.hostname === "add" && u.searchParams.get("to");
     if (url && /^https?:\/\//i.test(url)) ready(() => desk({ on: "open", url }));
-    // Only an address, and nothing happens with it before the person has given their password.
-    if (to && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to);
+    // Any page can make such a link, so it counts only for the first machine: later ones are added by hand.
+    if (to && !link.machines().length && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to);
   }
 }
 /** The desk takes nothing before it has opened. @type {(() => void)[] | null} */
