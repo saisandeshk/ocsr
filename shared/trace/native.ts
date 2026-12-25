@@ -10,6 +10,7 @@
 //   7 signal     number, flags (1 fatal, 2 in another thread, 4 with an address), address
 //   8 note       1 a thread began, 2 a child process, 3 became another program, 4 output cut; a number
 //   9 paused    10 last: the next step shows how things ended    11 end: 0 exit or 1 signal, number
+//   13 held      1 when it goes on where the last one ended, length, bytes: printed, but still in the buffer of stdout
 //   12 others    a count and that many times an address and a length: memory of the libraries, which is not followed
 //   128…  step   flags (1 the frame changed, 2 memory changed, 4 leftovers), point, [frame], [leftovers], [changes]
 // Leftovers and changes are a count and that many runs: distance from the run before (at first from the top of the frame
@@ -162,6 +163,12 @@ export class NativeTimeline extends Timeline {
   private wroteSize = new Column(Float64Array);
   private grains = new Map<number, number[]>();
   private large: number[] = [];
+  private madeAt = new Column(Float64Array);
+  private madeSize = new Column(Float64Array);
+  private madeStep = new Column(Int32Array);
+  /** Which of them lie in one grain of memory, and which are too large to be listed by it. */
+  private madeIn = new Map<number, number[]>();
+  private madeLarge: number[] = [];
   private blocks: Block[] = [];
   /** Those that are mapped now. */
   private mapped = new Set<number>();
@@ -172,12 +179,14 @@ export class NativeTimeline extends Timeline {
   private fresh = true;
   private lastStop = { line: -1, call: -1 };
   private ends = [new TextDecoder(), new TextDecoder()];
+  private held8 = new TextDecoder();
   private last = false;
   private returning = false;
   private failed = false;
   /** How many points the debug information gave. Those after calls come behind them, in no order. */
   private planned: number;
-  private highest = 0;
+  /** Where the stack began. */
+  private bottom = 0;
   private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
 
   constructor(program: Program, sources: Record<string, string>) {
@@ -267,6 +276,7 @@ export class NativeTimeline extends Timeline {
         const at = number();
         const count = number();
         const names = number();
+        this.bottom = at - 8;
         this.heap(5, at, 8 * (count + 1), 0, 16);
         this.heap(5, at + 8 * (count + 1), 8 * (names + 1), 0, 16);
         for (const b of this.blocks) b.args = true;
@@ -281,6 +291,26 @@ export class NativeTimeline extends Timeline {
         const size = number();
         this.addOutput(e, this.ends[+e].decode(d.subarray(i, i + size), { stream: true }));
         i += size;
+      } else if (tag === 13) {
+        const more = !!d[i++];
+        const size = number();
+        if (!more) this.held8 = new TextDecoder();
+        this.addHeld(this.held8.decode(d.subarray(i, i + size), { stream: true }), more);
+        i += size;
+      } else if (tag === 14) {
+        const at = number();
+        const size = number();
+        const i = this.madeAt.n;
+        this.madeAt.push(at);
+        this.madeSize.push(size);
+        this.madeStep.push(this.length);
+        if (size > PAGE) this.madeLarge.push(i);
+        else
+          for (let g = Math.floor(at / GRAIN); g <= Math.floor((at + size - 1) / GRAIN); g++) {
+            const l = this.madeIn.get(g);
+            if (l) l.push(i);
+            else this.madeIn.set(g, [i]);
+          }
       } else if (tag === 4) {
         const what = d[i++];
         const op = what & 15;
@@ -432,7 +462,6 @@ export class NativeTimeline extends Timeline {
         this.slots[this.enter(fn.name)] = { fn, frame: top };
       } else while (this.top !== c) this.leave();
     }
-    if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
     this.pointOf.push(p);
     this.frameTop.push(top);
     this.runEnd.push(this.runAt.n);
@@ -544,9 +573,22 @@ export class NativeTimeline extends Timeline {
         wide(k ? this.wroteEnd.data[k - 1] : 0, this.wroteEnd.data[k], this.wroteAt, this.wroteSize))
     );
   }
+  /** The last step up to n at which a constructor began to make what lies here, or -1. */
+  private made(at: number, size: number, n: number): number {
+    const last = atMost(this.madeStep.data, n, this.madeStep.n);
+    let best = -1;
+    for (const l of [this.madeIn.get(Math.floor(at / GRAIN)) ?? [], this.madeLarge])
+      for (let i = atMost(l, last); i >= 0 && l[i] > best; i--)
+        if (this.madeAt.data[l[i]] <= at && this.madeAt.data[l[i]] + this.madeSize.data[l[i]] >= at + size) best = l[i];
+    return best < 0 ? -1 : this.madeStep.data[best];
+  }
   /** Whether anything was stored here since its owner came to be. A moved block keeps what it held. */
   private isSet(at: number, size: number, o: Owner, n: number): boolean {
     if (this.blank(at, size, n)) return false;
+    const made = this.made(at, size, n);
+    // What nobody has stored to is still zero where it was from the start.
+    if (made > o.since)
+      return this.written(at, size, made, n) >= 0 || (/^[gs]/.test(o.id) && this.written(at, size, -1, made) < 0);
     const b = o.id[0] === "b" ? this.blocks[Number(o.id.slice(1))] : undefined;
     const was = b && this.blocks[b.was];
     // What arrived in a block when it was moved there is known if it was known before.
@@ -635,12 +677,12 @@ export class NativeTimeline extends Timeline {
   private pool(b: number, n: number) {
     return this.zig && this.blocks[b].mapped && !this.blocks[b].args && this.blocks[b].died > n;
   }
-  /** Constants, temporaries and pieces of a pool have no name, only a place. The id says which it is (k, u or m), where, how
-   *  large, and in which call or block. */
+  /** Constants, temporaries, pieces of a pool and what belongs to a caller who is not the reader's have no name, only a
+   *  place. The id says which it is (k, u, m or f), where, how large, and in which call or block. */
   private nameless(id: string) {
     const [at, size, of] = id.slice(1).split(".");
     const since = id[0] === "u" ? this.calls[Number(of)].start : id[0] === "m" ? this.blocks[Number(of)].born : 0;
-    return { at: parseInt(at, 36), size: Number(size), since: since - 1, passed: id[0] !== "u" };
+    return { at: parseInt(at, 36), size: Number(size), since: since - 1, passed: id[0] === "k" || id[0] === "m" };
   }
   private unnamed(at: number, size: number, n: number): Owner | undefined {
     const id = `${at.toString(36)}.${size}`;
@@ -651,7 +693,7 @@ export class NativeTimeline extends Timeline {
     if (!this.onStack(at)) return this.memory.pages.has(Math.floor(at / PAGE)) ? found("k" + id) : undefined;
     const all = this.stack(n);
     const i = all.findIndex((x) => at < this.slots[x.call.id].frame);
-    if (i < 0) return;
+    if (i < 0) return found("f" + id);
     const { call, at: step } = all[i];
     const here = this.program.points.at[this.pointOf.data[step]];
     const { fn, frame } = this.slots[call.id];
@@ -686,7 +728,7 @@ export class NativeTimeline extends Timeline {
       ? { ...base, since: this.blocks[Number(id.slice(1))].since }
       : id[0] === "c"
         ? { ...base, ...this.beginsCall(id, frame, n) }
-        : /^[kum]/.test(id)
+        : /^[kumf]/.test(id)
           ? { ...base, ...this.nameless(id) }
           : { ...base, since: 0 };
   }
@@ -870,7 +912,7 @@ export class NativeTimeline extends Timeline {
     else if (empty && (!holds?.size || (holds.k === "struct" && !holds.members.length))) v.text = empty.member.name;
     else if (to.state === "function") v.text = "&" + this.functionAt(address);
     else if (
-      (to.state === "ok" || to.state === "freed") &&
+      to.state === "ok" &&
       ((target?.k === "char" && target.size === 1) || /^\*(const )?\[\d+:0\]u8$/.test(label)) &&
       this.readable(address, n)
     )
@@ -895,7 +937,8 @@ export class NativeTimeline extends Timeline {
   private functionAt(address: number) {
     const at = address - this.bias;
     const f = this.program.functions.find((x) => at >= x.low && at < x.high);
-    return f && f.name + (at > f.low ? `+${at - f.low}` : "");
+    const [name, low] = f ? [f.name, f.low] : (this.program.others.find((x) => at >= x[1] && at < x[2]) ?? []);
+    return low === undefined ? undefined : name + (at > low ? `+${at - low}` : "");
   }
   private readable(at: number, n: number) {
     return this.memory.pages.has(Math.floor(at / PAGE)) || this.blockAt(at, n) >= 0;
@@ -939,10 +982,10 @@ export class NativeTimeline extends Timeline {
     if (!t || t.k === "opaque") return true;
     return t.name === e?.name && !(t.k === "char" && this.types[o.type].name.startsWith("const "));
   }
-  /** Below the first frame. Above it lie the arguments and the surroundings the program was started with. Linux keeps the
-   *  128 MB below the stack's end free for it, and puts what is mapped under them. */
+  /** Above where it began lie the arguments and the surroundings the program was started with. Linux keeps the 128 MB below
+   *  the stack's end free for it, and puts what is mapped under them. */
   private onStack(at: number) {
-    return at < this.highest && at > this.highest - 2 ** 27 + 2 ** 21;
+    return at < this.bottom && at > this.bottom - 2 ** 27 + 2 ** 21;
   }
 
   private live: Owner[] = [];
@@ -1126,11 +1169,13 @@ export class NativeTimeline extends Timeline {
     // Memory that was given back holds leftovers. Showing them as the contents would be a lie.
     let why = "";
     const nothing = () => (why ? v("opaque", why, { set: true }) : v("opaque", "not made yet", { set: false }));
+    // What lies there from before may look like one that is empty, or like the one that was there.
+    if (!this.isSet(at, t.size || 1, o, n)) return nothing();
     const held = (address: number, size: number): Owner | null => {
       const x = this.ownerAt(address, n);
       if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) why = "freed";
       if (x) return !why && x.at + x.size >= address + size ? x : null;
-      if (!address || !this.isSet(at, t.size || 1, o, n)) return null;
+      if (!address) return null;
       const u = this.unnamed(address, size, n);
       if (!u) why = this.elsewhere(address) ? "in a library" : this.onStack(address) ? "gone" : "";
       return u ?? null;
@@ -1703,11 +1748,11 @@ export class NativeTimeline extends Timeline {
     for (let q = 0; q < queue.length && objects.size < 400; q++) {
       const { v, type } = queue[q];
       const id = v.to!.id!;
-      if (/^[kum]/.test(id)) {
+      if (/^[kumf]/.test(id)) {
         if (objects.has(id)) continue;
         const o = this.owner(id, 0);
         const value = this.value("", type, o.at, o, n);
-        const where = id[0] === "u" ? "stack" : id[0] === "k" ? "global" : "heap";
+        const where = id[0] === "u" || id[0] === "f" ? "stack" : id[0] === "k" ? "global" : "heap";
         objects.set(id, { id, where, type: value.type, value, size: o.size, address: hex(o.at) });
         walk(value);
         continue;

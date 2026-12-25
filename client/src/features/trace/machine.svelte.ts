@@ -182,13 +182,19 @@ class Machine {
         break;
       case "end": {
         // The program may have ended in a way its recorder could not write down.
-        if (t instanceof readers!.objects && !t.paused) t.end(m.code, m.signal);
+        if (m.why) t?.broke(m.why);
+        else if (t instanceof readers!.objects && !t.paused) t.end(m.code, m.signal);
+        else if (t?.length && !t.paused) t.broke(m.problem || "The recording broke off.");
         this.close();
         this.grown(true);
         this.phase = "ready";
         if (!t?.length) {
           this.phase = "failed";
-          this.message = m.problem ? "It could not be recorded." : "It ended before the first line.";
+          this.message = m.problem
+            ? "It could not be recorded."
+            : t?.events.some((e) => e.kind === "fork")
+              ? "Your code ran in a process that this one started, and only this one is followed."
+              : "It ended before the first line.";
           this.log = m.problem ?? "";
         } else this.arrive();
         break;

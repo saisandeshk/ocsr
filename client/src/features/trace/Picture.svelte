@@ -475,6 +475,10 @@
     pointer-events: none;
   }
   .loose li {
+    margin-left: -4px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--bg); /* a low panel has the picture under it */
     color: var(--ink-4);
     font: 400 11.5px/1.4 var(--mono);
   }

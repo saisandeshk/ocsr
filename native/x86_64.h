@@ -11,6 +11,7 @@
 typedef struct user_regs_struct regs_t;
 #define PC(r) ((r)->rip)
 #define SP(r) ((r)->rsp)
+#define FIRST_ARGUMENT(r) ((r)->rdi)
 #define THREAD_BASE(r) ((r)->fs_base)
 static const uint8_t TRAP[] = {0xCC};
 enum { TRAP_SIZE = 1, SLOT = 32, REGS = 17 };

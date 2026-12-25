@@ -151,6 +151,17 @@ desk.html ── http ──▶ 127.0.0.1:<local> (door.js) ── one SSH conne
 
 `test/lib/machine.ts` is a machine that does as it is told (asks twice, falls silent, shows another key), and `test/lib/window.ts` a window with nothing behind it, so every state of the first screen can be looked at.
 
+## The time machine
+
+A program runs once, under a recorder, and the window moves through what was written down. The rule that decides everything: it never shows a wrong value. What nobody has stored is `?`, what cannot be known says so, and text ends in `…` where it goes on unknown.
+
+- **C, C++, Rust, Zig.** `shared/trace/dwarf.ts` turns the debug information into a plan (where to stop, where variables live). `native/recorder.c` follows the program with ptrace: at every line it compares the stack, the globals and the heap with how they were, and writes the differences. A zero stored over a zero changes nothing, so it also stops at the stores in the program's own code, and `native/shim.c`, loaded into the program, reports what the library stores, allocates and maps. A program without libraries is stopped at its system calls instead. `shared/trace/native.ts` turns the bytes back into values, in the browser. Always built without optimisation (`flagsFor`): optimised code has no place for many a variable.
+- **One test of an exercise.** Its main, the frames above the reader's functions and even malloc belong to the tests. What the tests store in their own variables is followed too, or an array they pass on would be `?`, and `native/include/heap.h` tells the shim which blocks it hands out.
+- **Python.** `record.py` runs inside the program's interpreter and writes JSON, which `shared/trace/objects.ts` reads. It never runs the program's own code to look at a value (`__repr__`, `__len__`, properties) and keeps nothing of it alive.
+- **The program must not notice.** Both start through `server/modules/trace/start.ts` under the guard that Run uses, so nothing outlives a recording. stdout waits for the end of its line as at a terminal; what waits is known (`held`) and shown as waiting.
+
+`node test/trace/against-gdb.ts FILE…` runs the same binary under gdb and compares every variable of every frame at every stop (`--exercises`: all references under `content/tests`, some 20 minutes); `against-settrace.ts` does the same for Python with a second tracer. After a change to a recorder, run them on `test/trace/programs`; a short form is part of `npm test`.
+
 ## Working on it
 
 ```sh

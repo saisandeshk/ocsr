@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { root } from "./lib/desk.ts";
-import { find, record, zig } from "./lib/record.ts";
+import { find, record, tested, zig } from "./lib/record.ts";
 import { flagsFor } from "../server/modules/trace/native.ts";
 import type { State, Timeline, Value } from "../shared/trace/timeline.ts";
 
@@ -319,6 +319,75 @@ int main() {
   });
   assert.deepEqual(at(t, 23, "most i square"), { most: "3", i: "2", square: "4" });
   assert.equal(t.ending?.code, 0);
+});
+
+test("C++: an object that is made where another one was has nothing of that one", { skip: !has("g++") }, async () => {
+  const { t } = await record({
+    "a.cpp": `#include <new>
+#include <vector>
+struct Named { char letter; Named(char c) : letter(c) {} };
+struct Cell : Named {
+  int count = 3;
+  std::vector<int> all;
+  int *where;
+  Cell(int n)
+      : Named('a' + n),
+        all(n, 1),
+        where(nullptr) {
+    count += n;
+  }
+};
+struct Plain { int left, right; std::vector<int> more; Plain() = default; };
+union Slot { char room; Cell cell; Slot() {} ~Slot() {} };
+static Slot kept;
+int main() {
+  Slot here, *heap = new Slot;
+  int sum = 0;
+  for (Slot *at : {&here, &here, heap, heap, &kept, &kept}) {
+    Cell *c = new (at) Cell(2);
+    sum += c->count;
+    c->~Cell();
+  }
+  Plain *p = new Plain();
+  sum += p->left;
+  delete p;
+  delete heap;
+  return sum - 30;
+}
+`,
+  });
+  const seen = [...t.stops].filter((n) => t.line(n) === 10).map((n) => reads(t.state(n), "this"));
+  const fresh = "{letter: 'c', count: 3, all: ?, where: ?}";
+  const zero = "{letter: 'c', count: 3, all: [], where: NULL}"; // what is static is cleared before the program begins
+  const slot = (cell: string) => `{room: 'c', cell: ${cell}}`;
+  assert.deepEqual(seen, [slot(fresh), slot(fresh), fresh, fresh, slot(zero), slot(fresh)]);
+  assert.equal(at(t, 28, "p").p, "{left: 0, right: 0, more: []}"); // the compiler clears it, and then calls what it has written
+  assert.equal(t.ending?.code, 0);
+});
+
+test("C++: one test of an exercise, where main and malloc are not the reader's", { skip: !has("g++") }, async () => {
+  const at_ = join(root, "test/trace/tested");
+  const text = readFileSync(join(at_, "reference/solution.cpp"), "utf8");
+  const files = { "solution.cpp": text };
+  const { end, ...made } = await tested(join(at_, "tests.cpp"), "everything", files);
+  const { t } = await record(files, made);
+  end();
+  const line = (mark: string) => text.split("\n").findIndex((l) => l.includes("// w:" + mark)) + 1;
+  // Its memory lies in a frame of the test's, where an earlier shelf has left what looks like a vector.
+  const before = [...t.stops].filter((n) => t.line(n) === line("before")).map((n) => reads(t.state(n), "this"));
+  assert.deepEqual(before, Array(2).fill("{count: 0, all: ?, name: ?}"));
+  assert.equal(
+    at(t, line("made"), "this").this,
+    '{count: 0, all: [], name: "a shelf with a name that needs room of its own"}',
+  );
+  assert.deepEqual(at(t, line("many"), "out sum"), { out: "[0, 10, 20]", sum: "1" });
+  assert.deepEqual(at(t, line("ends"), "from e"), { from: "1", e: "{first: 2, last: 3}" });
+  assert.deepEqual(at(t, line("each"), "all total change"), { all: "3", total: "18", change: "&triple" });
+  assert.deepEqual(at(t, line("label"), "more made room"), {
+    more: '"Label"',
+    made: "7",
+    room: "{first: ?, last: 7}",
+  });
 });
 
 test("Rust: references to what has no name, and a variable without a value", { skip: !has("rustc") }, async () => {

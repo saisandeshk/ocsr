@@ -41,7 +41,7 @@
   const file = $derived(machine.path?.split("/").pop() ?? "");
   const kept = $derived(runner.kept(machine.path));
   const next = $derived(machine.can(runner.path) ? runner.path : machine.path);
-  const printed = $derived((void machine.version, !!t?.printed.length));
+  const printed = $derived((void machine.version, !!(t?.printed.length || t?.held(Infinity).length)));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
   const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
   // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.
@@ -279,13 +279,14 @@
   {:else if machine.phase === "failed"}
     <div class="wait" role="alert">
       <p>{machine.message}</p>
-      {#if machine.log}<pre>{machine.log.replace(/\x1b\[[\d;]*m/g, "").slice(0, 6000)}</pre>{/if}<Button
-        icon={RotateCcw}
-        onclick={() => machine.record(next)}
-        keys="Mod+Shift+Enter"
-      >
-        Record again
-      </Button>
+      {#if machine.log}<pre>{machine.log.replace(/\x1b\[[\d;]*m/g, "").slice(0, 6000)}</pre>{/if}
+      <p class="ways">
+        <Button icon={RotateCcw} onclick={() => machine.record(next)} keys="Mod+Shift+Enter">
+          Record again
+        </Button>{#if machine.test}<Button onclick={() => machine.record(machine.path, null)}>
+            Record the program itself
+          </Button>{/if}
+      </p>
     </div>
   {:else if busy}<div class="wait late"><p>Recording {file}</p></div>
   {:else}<Blank title="Record a run, then move through it both ways">
@@ -551,7 +552,10 @@
     overflow: auto;
     color: var(--ink-2);
   }
-  .wait :global(.b) {
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
     margin-top: 5px;
   }
   .late {
