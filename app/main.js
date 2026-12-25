@@ -13,7 +13,8 @@ import { earned, guard, isPage, sites, touch } from "./sites.js";
 import { Update } from "./update.js";
 
 const here = import.meta.dirname;
-/** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
+/** What the desk's page may count on in this app. Raise it, and helper/app.json with it, whenever window/host.js or `shell` changes in
+ *  a way that helper/desk.js relies on: an older app then stays with the page it came with (test/app.past.test.ts). */
 const LEVEL = 2;
 const BAR = 43; // the desk's top bar, which is the window's title bar here
 /** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
