@@ -93,7 +93,7 @@ function open() {
     backgroundColor: look.bg,
     icon: process.platform === "linux" ? join(own, "icons/128.png") : undefined,
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: look.bg, symbolColor: look.ink, height: BAR },
+    titleBarOverlay: { color: look.bg, symbolColor: look.ink, height: high() },
     webPreferences: {
       preload: preload(),
       sandbox: true,
@@ -123,6 +123,11 @@ function open() {
   for (const e of /** @type {const} */ (["enter-full-screen", "leave-full-screen"]))
     // @ts-ignore
     w.on(e, state);
+  // Ctrl and the wheel, over the desk. Over a site they are the site's (helper/site.js).
+  w.webContents.on("zoom-changed", (_, way) => {
+    zoom(way === "in" ? 1 : -1);
+    state();
+  });
   w.on("focus", () => link.retry());
   w.on("closed", () => (win = null));
   guard(w, link);
@@ -142,6 +147,8 @@ const answer = (/** @type {string} */ name, /** @type {(...a: any[]) => any} */ 
 const tell = (/** @type {string} */ name, /** @type {any[]} */ ...what) =>
   win && !win.isDestroyed() && win.webContents.mainFrame.send(name, ...what);
 
+/** The bar grows with everything else. */
+const high = () => Math.round(BAR * (kept.zoom ?? 1));
 let veiled = false;
 function dress() {
   const { dark, bg, ink } = kept.look,
@@ -154,7 +161,7 @@ function dress() {
           .map((at, i) => Math.round(parseInt(color.slice(at, at + 2), 16) * (1 - much) + over[i] * much))
           .map((n) => n.toString(16).padStart(2, "0"))
           .join("");
-  win?.setTitleBarOverlay({ color: under(bg), symbolColor: under(ink), height: BAR });
+  win?.setTitleBarOverlay({ color: under(bg), symbolColor: under(ink), height: high() });
 }
 on("look", ({ dark, bg, ink }) => {
   if (![bg, ink].every((c) => /^#[\da-f]{6}$/i.test(c))) return;
@@ -189,14 +196,17 @@ function state() {
     },
   });
 }
+function zoom(/** @type {number} */ by) {
+  const i = steps.indexOf(kept.zoom ?? 1),
+    to = by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(by)))] : 1;
+  win?.webContents.setZoomFactor(to);
+  keep({ zoom: to });
+  dress();
+}
 on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
   if (m.app === "pick") return pick(m.n);
-  if (m.app === "zoom") {
-    const i = steps.indexOf(kept.zoom ?? 1);
-    const zoom = m.by ? steps[Math.max(0, Math.min(steps.length - 1, i + Math.sign(m.by)))] : 1;
-    win?.webContents.setZoomFactor(zoom);
-    keep({ zoom });
-  } else if (m.app === "full") win?.setFullScreen(!win.isFullScreen());
+  if (m.app === "zoom") zoom(m.by);
+  else if (m.app === "full") win?.setFullScreen(!win.isFullScreen());
   else if (m.app === "quiet") {
     quiet.on = !!m.on;
     keep({ quiet: quiet.on });

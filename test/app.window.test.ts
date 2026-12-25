@@ -220,6 +220,8 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => (await wide()) < was, "a larger window's page");
     await h.until(async () => (await f.evaluate(() => devicePixelRatio)) > inside, "a larger site");
     assert.equal(JSON.parse(readFileSync(join(h.dir, "app.json"), "utf8")).zoom, 1.1);
+    const bar = () => h.page.evaluate(() => (navigator as any).windowControlsOverlay.getTitlebarAreaRect().height);
+    await h.until(async () => Math.abs((await bar()) - 43) < 1.5, "the system's buttons grow with the bar");
     await choose("Everything at its own size");
     await h.until(async () => (await wide()) === was, "its own size");
   });
