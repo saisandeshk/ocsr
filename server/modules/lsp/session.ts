@@ -628,7 +628,11 @@ export class Session {
       return;
     }
     if (path) this.front(w, path);
-    if (m.method === "textDocument/codeAction") for (const d of p.context.diagnostics) if (d.said) d.message = d.said;
+    if (m.method === "textDocument/codeAction")
+      for (const d of p.context.diagnostics) {
+        d.message = d.said ?? d.message;
+        d.range = d.was ?? d.range;
+      }
     this.actor = w;
     const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method];
     const own = this.own[m.method];
@@ -638,7 +642,7 @@ export class Session {
         w,
         r.error
           ? { id: m.id, error: r.error }
-          : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "") : r.result) ?? null },
+          : { id: m.id, result: (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null },
       );
     };
     if (own)

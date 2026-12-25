@@ -6,6 +6,7 @@ import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
+import { clang, rust, semicolons, shell } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -35,10 +36,10 @@ export type Spec = {
   seen?: (text: string, path: string) => string;
   /** Which of the problems it reports are any. */
   fitting?: (list: any[], text: string, path: string) => any[];
-  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
+  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`, a place in `was`: servers look for fixes by them. */
   diagnose?: (d: any, all: any[]) => any;
-  /** Changes an answer on its way out. `text` is the document it is about. */
-  mend?: Record<string, (result: any, text: string) => any>;
+  /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
+  mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
   /** A check with the real compiler after a save, for what the server does not notice itself. */
@@ -264,6 +265,7 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
+    fitting: semicolons,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
     diagnose(d, all) {
@@ -274,7 +276,7 @@ export const specs: Record<string, Spec> = {
       return {
         ...d,
         said: d.message,
-        message: d.message.replace(/ \(fix(es)? available\)$/, ""),
+        message: clang(d.message),
         relatedInformation: notes?.filter(
           (n) =>
             !/^(In instantiation|Candidate template ignored)/.test(n.message) ||
@@ -291,7 +293,18 @@ export const specs: Record<string, Spec> = {
     tool: "basedpyright",
     seen,
     fitting: (list, text, path) => certain(fitting(list, text, path), text),
-    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
+    mend: {
+      "textDocument/inlayHint": (r: any[]) => r.filter(telling),
+      // To be quiet about a complaint is offered last, and only for those that one sees.
+      "textDocument/codeAction": (r: any[], _, asked) => {
+        const quiet = (a: any) => /^Add `# pyright: ignore\[(\w+)\]`/.exec(a.title)?.[1];
+        const seen = new Set(asked.context.diagnostics.map((d: any) => d.code));
+        return [
+          ...r.filter((a) => !quiet(a)),
+          ...r.filter((a) => seen.has(quiet(a))).map((a) => ({ ...a, title: `Ignore ${quiet(a)} here` })),
+        ];
+      },
+    },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);
@@ -371,6 +384,7 @@ export const specs: Record<string, Spec> = {
 
   "rust-analyzer": {
     tool: "rust-analyzer",
+    fitting: rust,
     async launch(p) {
       const [{ path: cmd }, rustc] = await Promise.all([p.tools.ensure("rust-analyzer"), p.tools.ensure("rust")]);
       p.memo.edition = edition(rustc.version);
@@ -503,6 +517,8 @@ export const specs: Record<string, Spec> = {
 
   gopls: {
     tool: "gopls",
+    // Pages it would open in a browser on this machine, where nobody sits.
+    mend: { "textDocument/codeAction": (r: any[]) => r.filter((a) => !/^Browse /.test(a.title)) },
     async launch(p) {
       const go = (await p.tools.ensure("go")).path;
       p.memo.go = go;
@@ -577,6 +593,7 @@ export const specs: Record<string, Spec> = {
 
   "bash-language-server": {
     tool: "bash-language-server",
+    fitting: shell,
     async launch(p) {
       const script = (await p.tools.ensure("bash-language-server")).path;
       p.memo.shellcheck = (await p.tools.ensure("shellcheck")).path;

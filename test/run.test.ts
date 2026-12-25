@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { brings } from "../client/src/features/run/brings.ts";
 import type { RunState } from "../shared/types.ts";
+import { explain } from "../shared/asm.ts";
 import { same } from "../shared/compare.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
@@ -316,6 +317,30 @@ test("a lesson's program runs as it was recorded: the same output, the same addr
     if (ref.endsWith("structures") && id === "c10")
       assert.match(text, /0x7fffffffe420/, "the stack begins where it did");
   }
+});
+test("assembly: the lines know where they come from, names are written as in the source, and a mistake is told", async () => {
+  const asm = async (path: string, text: string, options: object) => {
+    await write(path, text);
+    return (await d.api("POST", "/asm/" + w, { path, options })).data;
+  };
+  const [plus, two, bad] = await Promise.all([
+    asm(
+      "size.cpp",
+      "#include <map>\n#include <string>\nint size(const std::map<std::string, int> &m)\n{\n    return m.size() * 8;\n}\n",
+      { opt: "-O2" },
+    ),
+    asm("max.c", "int max(int a, int b)\n{\n    if (a > b)\n        return a;\n    return b;\n}\n", {
+      syntax: "intel",
+    }),
+    asm("bad.c", "int f(void)\n{\n    return x;\n}\n", {}),
+  ]);
+  assert.equal(plus.lines[0].text, "size(std::map<std::string, int> const&)");
+  assert.ok(plus.lines.every((l: any) => l.t !== "op" || l.src === 5 || l.src === 6));
+  const jump = two.lines.findIndex((l: any) => /^j/.test(l.op));
+  assert.equal(two.lines[two.lines[jump].to].t, "label");
+  if (two.arch === "x86-64") assert.match(explain(two.lines, jump, "intel")!.text, /when edi > esi/);
+  assert.deepEqual([bad.ok, bad.error.line, bad.error.column], [false, 3, 12]);
+  assert.match(bad.error.message, /undeclared/);
 });
 test("a terminal outlives the window that opened it", async () => {
   const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;

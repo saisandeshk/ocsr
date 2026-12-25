@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { telling } from "../server/modules/lsp/certain.ts";
+import { rust, shell } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -216,6 +217,14 @@ def count(node, unused=0):
     while node.next.next:
         node = node.next
     return node.value + 1
+
+
+def flat(stack, rows=[]):
+    out = []
+    for r in rows:
+        out.append(r)
+    out = stack(out)
+    return out.shape, rows.shape
 `;
   const said = await lines("right.py", right);
   if (!said) return t.skip("basedpyright is not here yet");
@@ -262,8 +271,62 @@ def last(xs):
     for x in xs:
         found = x
     return found
+
+
+import json
+from collections import defaultdict
+
+times = defaultdict(int)
+with open("a.json") as f:
+    times.update(json.loads(f))
+print(times.item())
 `;
-  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36, 42]);
+  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36, 42, 50, 51]);
+});
+test("a mistake is said once, where it was made, in types as one writes them, and its fix is still found there", async (t) => {
+  const c = '#include <stdio.h>\nint main(void)\n{\n    int n = 2\n\n    printf("%d\\n", n);\n    return 0;\n}\n';
+  const s = await server("clangd", "semi.c", "c", c);
+  if (!s) return t.skip("clangd is not here yet");
+  const [semi] = (await s.problems())!;
+  assert.deepEqual(
+    [semi.message, semi.range.start],
+    ["Expected ';' at end of declaration", { line: 3, character: 12 }],
+  );
+  const fix = await s.ask("codeAction", 0, 0, { range: semi.range, context: { diagnostics: [semi] } });
+  assert.ok(
+    fix.some((a: any) => /insert ';'/i.test(a.title)),
+    JSON.stringify(fix),
+  );
+  s.close();
+  const plus = await server(
+    "clangd",
+    "out.cpp",
+    "cpp",
+    "#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\nint main() {\n  std::map<std::string, std::vector<int>> m;\n  for (auto [k, v] : m) std::cout << k << v;\n}\n",
+  );
+  const [out] = (await plus!.problems())!;
+  assert.equal(out.message, "Invalid operands to binary expression ('std::ostream' and 'std::vector<int>')");
+  plus!.close();
+  const said = (list: any[]) => list.map((d) => [d.message, d.range.start.line + 1]);
+  const at = (line: number, message: string, code = "") => ({
+    message,
+    code,
+    range: { start: { line, character: 0 }, end: { line, character: 1 } },
+  });
+  const both = [
+    at(4, "Syntax Error: expected SEMICOLON"),
+    at(4, "expected `;`, found `println`"),
+    at(9, "Syntax Error: expected R_PAREN"),
+  ];
+  assert.deepEqual(said(rust(both)), [
+    ["expected `;`, found `println`", 5],
+    ["expected )", 10],
+  ]);
+  const quote = [
+    at(9, "Couldn't parse this double quoted string. Fix to allow more checks.", "SC1073"),
+    at(9, "The mentioned syntax error was in this simple command.", "SC1009"),
+  ];
+  assert.deepEqual(said(shell(quote)), [["Couldn't parse this double quoted string.", 10]]);
 });
 test("a package that a cell installs is there at once, and the checker knows it", async (t) => {
   const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
