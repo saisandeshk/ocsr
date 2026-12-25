@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { beside, shape } from "../client/src/features/languages/convert.ts";
 import { telling } from "../server/modules/lsp/certain.ts";
 import { cHover, complaint } from "../server/modules/lsp/clang.ts";
 import { shell } from "../server/modules/lsp/slips.ts";
@@ -352,6 +353,34 @@ test("what a cell puts on Python's path, the checker finds as well", async (t) =
   assert.ok(await s.clean(), "it has looked there");
   w.close();
   s.close();
+});
+test("beside a suggestion stands what it is, as its language writes it", () => {
+  const is = (lang: string, label: string, detail: string, more = {}) => shape({ label, detail, ...more }, lang);
+  assert.equal(is("go", "Split", "func(s string, sep string) []string"), "func Split(s string, sep string) []string");
+  assert.equal(
+    is("rust", "entry(…)", "fn(&mut self, K) -> Entry<'_, K, V>"),
+    "fn entry(&mut self, K) -> Entry<'_, K, V>",
+  );
+  assert.equal(is("c", " strlen(const char *)", "size_t"), "size_t strlen(const char *)");
+  assert.equal(
+    is("c", "strdup", "char *", { labelDetails: { detail: "(const char *)" } }),
+    "char *strdup(const char *)",
+  );
+  assert.equal(is("cpp", "push_back(…)", "[2 overloads]"), "push_back(…) // in 2 ways");
+  assert.equal(is("c", "stdio.h", "/usr/include", { kind: 17 }), "");
+  const value = (i: object, lang: string) => beside({ label: "useState", ...i }, lang)?.value;
+  assert.equal(
+    value(
+      { detail: 'Add import from "react"\nfunction useState(): void', documentation: "Keeps a value." },
+      "javascript",
+    ),
+    'Add import from "react"\n\n---\n```javascript\nfunction useState(): void\n```\n\n---\nKeeps a value.',
+  );
+  assert.equal(
+    value({ documentation: { kind: "markdown", value: "```python\nclass A()\n```" }, detail: "A" }, "python"),
+    "```python\nclass A()\n```",
+  );
+  assert.equal(value({}, "go"), undefined);
 });
 test("a type behind a name is one that is known and short", () => {
   const kept = [": int", "-> list[str]", ": DataFrame"].map((label) => ({ kind: 1, label }));

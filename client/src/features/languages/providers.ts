@@ -4,6 +4,7 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Connection } from "./connection";
 import {
   at,
+  beside,
   edit,
   legend,
   links,
@@ -13,9 +14,9 @@ import {
   range,
   recolor,
   stretch,
+  type Suggestion,
   suggestions,
   symbol,
-  type Suggestion,
 } from "./convert";
 import { toast } from "../../core/toast.svelte";
 import { dense } from "../../ide/docs.svelte";
@@ -88,8 +89,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
               return r
                 ? {
                     ...item,
-                    detail: r.detail ?? item.detail,
-                    documentation: r.documentation ? prose(r.documentation, langs[0]) : item.documentation,
+                    documentation: beside({ ...(item as Suggestion).lsp, ...r }, (item as Suggestion).lang),
                     additionalTextEdits: r.additionalTextEdits?.map(edit) ?? item.additionalTextEdits,
                   }
                 : item;

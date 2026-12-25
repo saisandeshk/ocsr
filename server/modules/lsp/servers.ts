@@ -303,6 +303,9 @@ export const specs: Record<string, Spec> = {
     diagnose: complaint,
     mend: {
       "textDocument/hover": cHover,
+      // In front of the numbers of a list `[0]=` says nothing.
+      "textDocument/inlayHint": (r: any[]) =>
+        r.filter((h) => !/^\[\d+\]=/.test(typeof h.label === "string" ? h.label : (h.label[0]?.value ?? ""))),
       "textDocument/codeAction": (r: any[], _, asked) => {
         const ours = asked.context.diagnostics.some((d: any) =>
           d.fixes?.some((f: any) => /^Add #include/.test(f.title)),
@@ -581,6 +584,16 @@ export const specs: Record<string, Spec> = {
       };
     },
     fitting: (list, text, path, p) => golang.told(slips.go(list, text), text, path, p),
+    mend: {
+      // The desk puts a link of its own there, made of this one (docs.ts), which opens beside the code.
+      "textDocument/hover": (r: any) => ({
+        ...r,
+        contents: {
+          ...r.contents,
+          value: r.contents.value?.replace(/\n+(---\n+)?\[[^\]]* on pkg\.go\.dev\]\([^)]*\)\s*$/, ""),
+        },
+      }),
+    },
     // A folder of loose programs, each run on its own, is not one broken package.
     diagnose: (d) =>
       /^(main redeclared in this block|other declaration of main|C source files not allowed)/.test(d.message)
