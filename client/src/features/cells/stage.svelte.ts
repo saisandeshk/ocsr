@@ -83,7 +83,8 @@ export class Stage {
   private watched: {
     cell: Cell;
     top: number;
-    /** From its beginning, until its parts have their size. */ until?: number;
+    /** It was asked for from elsewhere: it stays at the top until the reader does something, whatever comes above it. */
+    pinned?: boolean;
   } | null = null;
   /** Cells that run one after another: where they stop, the reader should be. */
   private batch: { cells: Cell[]; top: number } | null = null;
@@ -106,10 +107,12 @@ export class Stage {
     on(ed.onDidScrollChange((e) => {
       if (e.scrollLeftChanged) this.place();
       if (e.scrollTopChanged) this.later();
+      if (this.watched?.pinned) this.watch();
     })); // prettier-ignore
     on(ed.onDidLayoutChange(() => {
       this.place();
       this.later();
+      if (this.watched?.pinned) this.watch();
     })); // prettier-ignore
     on(ed.onDidChangeConfiguration(() => this.update()));
     on(ed.onDidChangeCursorPosition((e) => this.moved(e)));
@@ -121,6 +124,11 @@ export class Stage {
     const root = (this.root = ed.getContainerDomNode());
     root.dataset.cells = "";
     this.off.push(() => delete root.dataset.cells);
+    // The reader takes over.
+    for (const e of ["wheel", "pointerdown", "keydown"] as const) {
+      root.addEventListener(e, this.free, { capture: true, passive: true });
+      this.off.push(() => root.removeEventListener(e, this.free, { capture: true }));
+    }
     this.menu = mount(Menu, {
       target: document.body,
       props: { items: () => (this.chosen ? itemsFor(this, this.chosen) : []), width: 262 },
@@ -416,13 +424,12 @@ export class Stage {
     const f = this.watched;
     const { ed } = this;
     if (!f) return;
-    if (Math.abs(ed.getScrollTop() - f.top) > 2) return void (this.watched = null);
-    if (f.until) {
+    if (f.pinned) {
+      if (!this.book.cells.includes(f.cell)) return void (this.watched = null);
       ed.setScrollTop(Math.max(0, this.topOf(f.cell) - 12), 1);
-      f.top = ed.getScrollTop();
-      if (Date.now() > f.until) this.watched = null;
       return;
     }
+    if (Math.abs(ed.getScrollTop() - f.top) > 2) return void (this.watched = null);
     const high = ed.getLayoutInfo().height;
     const out = [...this.tops()].find(([z]) => z.cell === f.cell && z.what === "out");
     if (!out) return;
@@ -443,6 +450,7 @@ export class Stage {
     const from = this.line;
     this.line = line;
     if (this.quiet || e.source === "restoreState" || e.reason === 1) return this.paint();
+    this.free();
     const cells = this.book.cells;
     const i = this.index(from);
     const j = this.index(line);
@@ -479,7 +487,12 @@ export class Stage {
     this.paint();
   }
   /** Puts the cursor in a cell, without showing the source of a text. */
+  /** Nothing is held in its place any more. */
+  private free = () => {
+    if (this.watched?.pinned) this.watched = null;
+  };
   go(c: Cell, focus = true) {
+    this.free();
     const line = c.at.from <= c.at.to ? c.at.from : Math.max(c.at.mark, 1);
     this.quiet = true;
     this.ed.setPosition({ lineNumber: line, column: 1 });
@@ -555,8 +568,12 @@ export class Stage {
     if (!bad && b.cells.some((c) => c.busy)) return;
     this.batch = null;
     if (!bad || Math.abs(this.ed.getScrollTop() - b.top) > 40 || this.ed.hasTextFocus()) return;
-    this.go(bad, false);
-    this.watched = { cell: bad, top: this.ed.getScrollTop(), until: Date.now() + 1500 };
+    this.bring(bad, false);
+  }
+  /** Goes to a cell from elsewhere: it stands at the top of the view, and stays there while what is above it gets its height. */
+  bring(c: Cell, focus = true) {
+    this.go(c, focus);
+    this.watched = { cell: c, top: this.ed.getScrollTop(), pinned: true };
     this.watch();
   }
   run(after: After) {

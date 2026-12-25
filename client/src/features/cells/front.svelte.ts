@@ -79,7 +79,7 @@ class Front {
     const c =
       all[cell.i]?.source === cell.source ? all[cell.i] : (all.find((c) => c.source === cell.source) ?? all[cell.i]);
     if (!c) return;
-    s.go(c, !run);
+    s.bring(c, !run);
     if (run) s.start(all.slice(0, all.indexOf(c) + 1).filter((x) => x === c || !x.done(s.book.session)));
   }
   private leave(g: Group) {

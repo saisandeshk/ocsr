@@ -5,7 +5,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -13,9 +12,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir, userInfo } from "node:os";
+import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { findBrowser, patience, root } from "./desk.ts";
+import { scratch } from "./scratch.ts";
 export { patience };
 
 export const free = () =>
@@ -140,7 +140,7 @@ export function clone(dir: string) {
 }
 
 export async function world() {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-setup-"));
+  const dir = scratch("ocsr-setup");
   const code = clone(dir);
   const port = await free();
   const sshPort = await free();

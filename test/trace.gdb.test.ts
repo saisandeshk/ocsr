@@ -17,13 +17,13 @@ for (const [files, there, gdbs] of [
   [["layout.c"], true, null],
   [["storage.c", "storage.h"], true, null],
   [["classes.cpp"], true, null],
-  [["owned.rs"], has("rustc"), /^ArcInner</], // other threads count there, each run in its own order
+  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads\b|u8\[48\])/], // threads count there, and their handles stand anywhere
   [["shapes.zig"], !!zig, null],
 ] as const)
   test(`${files[0]} runs the same in the time machine and under gdb`, { skip: !there || !has("gdb") }, async () => {
     const { against } = await import("./trace/against-gdb.ts");
     const all = Object.fromEntries(files.map((f) => [f, readFileSync(join(folder, f), "utf8")]));
-    const r = await against(basename(files[0]), all, { main: files[0], limit: 400 });
+    const r = await against(basename(files[0]), all, { main: files[0], limit: files[0] === "owned.rs" ? 700 : 400 });
     assert.ok(r.stops > 150 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
     // Where an async function keeps its variables is up to the allocator, and that to which thread came first.
     const chance = (d: { kind: string; where: string }) => /OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where);

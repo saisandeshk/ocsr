@@ -1,12 +1,12 @@
 // Nothing that happens in a workspace may go unnoticed, however it is written.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { watchTree } from "../server/watch.ts";
+import { scratch } from "./lib/scratch.ts";
 
-const root = mkdtempSync(join(tmpdir(), "ocsr-watch-"));
+const root = scratch("ocsr-watch");
 const heard = new Set<string>();
 mkdirSync(join(root, "a/b"), { recursive: true });
 mkdirSync(join(root, "node_modules/x"), { recursive: true });

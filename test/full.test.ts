@@ -1,15 +1,15 @@
 // A disk without room: nothing that was written gets lost, everything says why, and it all goes on when there is room again.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { full } from "../server/http.ts";
 import { type Desk, openApp, patience, root, startDesk } from "./lib/desk.ts";
+import { scratch as folder } from "./lib/scratch.ts";
 
-const scratch = mkdtempSync(join(tmpdir(), "ocsr-full-"));
+const scratch = folder("ocsr-full");
 const flag = join(scratch, "full");
 const text = '#include <stdio.h>\nint main(void)\n{\n    puts("old");\n}\n';
 let d: Desk;

@@ -8,8 +8,9 @@ import { root } from "../../config.ts";
 import { inside } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
 import { program } from "../run/belong.ts";
+import { unbuilt } from "../run/build.ts";
 import { fromPanic, fromRust, fromText, Files } from "../run/problems.ts";
-import { which } from "../run/guard.ts";
+import { steady, which } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 
 type Work = {
@@ -77,6 +78,13 @@ export const run = (
     });
   });
 
+const compiling: typeof run = (cmd, args, o) =>
+  steady(
+    basename(cmd),
+    () => run(cmd, args, o),
+    (r) => r.out,
+    o.signal,
+  );
 const FLAGS = ["-g", "-O0", "-Wall", "-Wextra", "-Wno-unused-function", "-fdiagnostics-color=never"];
 /** Tests in C++ include the reader's file (YOURS), so that they can use its classes and types. Those in C are linked with it. */
 async function buildCpp(
@@ -91,8 +99,8 @@ async function buildCpp(
   const flags = ["-std=gnu++23", ...FLAGS];
   const rest = program(entry, w.dir).files.slice(1);
   const [mine, all] = await Promise.all([
-    run(cc, [...flags, "-fsyntax-only", basename(entry)], { cwd: folder, signal: w.signal, ms: 30_000 }),
-    run(
+    compiling(cc, [...flags, "-fsyntax-only", basename(entry)], { cwd: folder, signal: w.signal, ms: 30_000 }),
+    compiling(
       cc,
       [
         ...flags,
@@ -137,7 +145,7 @@ async function buildRust(
   const entry = inside(w.dir, w.path);
   const folder = dirname(entry);
   const compile = (cwd: string, ...args: string[]) =>
-    run(rustc, ["--edition", "2024", "-g", "-A", "warnings", "--error-format=json", ...args], {
+    compiling(rustc, ["--edition", "2024", "-g", "-A", "warnings", "--error-format=json", ...args], {
       cwd,
       signal: w.signal,
       ms: 30_000,
@@ -215,7 +223,7 @@ async function build(
   // The reader's main steps aside for the one of the tests. Their file is compiled first, so that its mistakes are theirs and the tests' are ours.
   // The files it needs come along, as they do when it runs.
   const parts = program(entry, w.dir).files.filter((f) => f.endsWith(".c"));
-  const mine = await run(
+  const mine = await compiling(
     cc,
     [
       ...flags,
@@ -231,7 +239,7 @@ async function build(
   if (mine.code)
     return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
   const more = readdirSync(at).filter((f) => f.endsWith(".c") && f !== "tests.c");
-  const link = await run(
+  const link = await compiling(
     cc,
     [
       ...flags,
@@ -300,7 +308,7 @@ export async function unit(file: string, w: Work): Promise<Checked> {
         return {
           ...out,
           problems: b.problems,
-          broken: b.message || "It does not build yet. The Problems panel says why.",
+          broken: unbuilt(b),
         };
       const args = b.args.map((a) => (!isAbsolute(a) && existsSync(join(b.cwd, a)) ? join(b.cwd, a) : a));
       return await w.pytest(at, "tests.py", ["tests.py"], {

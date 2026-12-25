@@ -114,3 +114,12 @@ export function called(name: string) {
   const title = (m ? s.slice(m[0].length) : s).replace(/[-_]+/g, " ").trim();
   return { no: m?.[1].replaceAll("_", "."), title: title && title[0].toUpperCase() + title.slice(1) };
 }
+
+/** What `#a-name` in a link means, as Jupyter and GitHub write it. */
+export const slug = (text: string) =>
+  text
+    .replace(/<[^>]*>|[`*]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");

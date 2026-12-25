@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { cache } from "../../config.ts";
 
 /** What guard.c wrote. `why`: "" it ended by itself, "stopped" we asked, "memory" it took too much, "start" it could not be started. */
@@ -59,13 +59,34 @@ export function which(name: string) {
   return p;
 }
 
+const CRASH =
+  /internal compiler error|terminated program (?:cc1\w*|as|collect2|ld)|PLEASE (?:submit|ATTACH) .*bug report|compiler unexpectedly panicked/i;
+/** Starts a compiler. When it is the compiler that falls over, and not the program that is wrong, it gets a second try: there may
+ *  have been no memory for a moment, and what is wrong with a compiler is seldom wrong twice. */
+export async function steady<R extends { code: number | null; late?: boolean }>(
+  name: string,
+  start: () => Promise<R>,
+  said: (r: R) => string,
+  signal?: AbortSignal,
+): Promise<R> {
+  const r = await start();
+  const fell = r.code === null || r.code < 0 || (r.code !== 0 && CRASH.test(said(r)));
+  if (!fell || r.late || signal?.aborted) return r;
+  console.error(`${name} crashed and is started once more. It said:\n${said(r).slice(0, 2000)}`);
+  return start();
+}
+
 export type Out = { code: number; out: string; err: string; ms: number };
+type How = { cwd?: string; env?: Record<string, string>; input?: string; signal?: AbortSignal; limit?: number };
 /** Runs a tool to its end. Killed with its children when `signal` fires. */
-export function tool(
-  file: string,
-  args: string[],
-  o: { cwd?: string; env?: Record<string, string>; input?: string; signal?: AbortSignal; limit?: number } = {},
-): Promise<Out> {
+export const tool = (file: string, args: string[], o: How = {}) =>
+  steady(
+    basename(file),
+    () => once(file, args, o),
+    (r) => r.err,
+    o.signal,
+  );
+function once(file: string, args: string[], o: How): Promise<Out> {
   return new Promise((done, fail) => {
     const t = performance.now();
     const p = spawn(file, args, {

@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type { Locator } from "playwright-core";
-import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, patience, placed, shown, startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
 let a: Awaited<ReturnType<typeof openApp>>;
@@ -45,16 +44,7 @@ const line = (words: string, page = a.page) =>
   page
     .locator(".view-line", { hasText: new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s")) })
     .first();
-/** Where it is. */
-async function place(words: string, page = a.page) {
-  let b: Awaited<ReturnType<Locator["boundingBox"]>> = null;
-  // The editor draws its lines anew now and then: one that was there a moment ago may be another by now.
-  while (!b) {
-    await shown(page, line(words, page));
-    b = await line(words, page).boundingBox();
-  }
-  return b;
-}
+const place = (words: string, page = a.page) => placed(page, line(words, page));
 /** Clicks at its beginning. */
 async function click(words: string, page = a.page) {
   const b = await place(words, page);

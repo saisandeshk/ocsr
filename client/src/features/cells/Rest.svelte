@@ -5,7 +5,7 @@
   import type { Book, Cell } from "./book.svelte";
   import Prose from "./Prose.svelte";
   import type { Stage } from "./stage.svelte";
-  let { cell, stage }: { cell: Cell; book: Book; stage: Stage } = $props();
+  let { cell, book, stage }: { cell: Cell; book: Book; stage: Stage } = $props();
   const at = $derived(stage.here === cell);
   // A click chooses the cell, unless it ended the marking of some words.
   const click = () => getSelection()?.isCollapsed && stage.go(cell);
@@ -14,7 +14,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class={["rest", { at }]} onclick={click} ondblclick={() => stage.show(cell, cell.at.from)}>
   {#if cell.source.trim()}<Prose
-      text={cell.source}
+      text={book.words?.(cell.source) ?? cell.source}
       picture={(h) => stage.picture(h, cell)}
       follow={(h) => stage.follow(h)}
     />{:else}<p>Nothing is written here. Press Enter to begin.</p>{/if}

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import http, { type IncomingHttpHeaders, type RequestListener } from "node:http";
 import https from "node:https";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 import { enter, named, plain, portOf, through } from "../shared/ports.ts";
 import { called } from "../server/modules/ports.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Programs of the reader's, reached through the desk under a name of their own.
 let d: Desk;
@@ -226,7 +226,7 @@ test("before the program runs the page says so, and it opens once it does", asyn
 });
 
 test("https with a certificate of one's own", { skip: !hasOpenssl() }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-cert-"));
+  const dir = scratch("ocsr-cert");
   const file = (n: string) => join(dir, n);
   execFileSync(
     "openssl",

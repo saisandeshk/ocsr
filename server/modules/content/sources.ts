@@ -228,6 +228,7 @@ export const why = (s: Spec, said: string) =>
     : /resolve host|timed out|unreachable|connect to/i.test(said)
       ? "This machine cannot reach it right now."
       : said;
+const GRACE = 10_000;
 const address = (s: Spec, ssh = false) =>
   /^[\w.-]+\/[\w.-]+$/.test(s.repo)
     ? ssh
@@ -237,6 +238,10 @@ const address = (s: Spec, ssh = false) =>
 
 /** Puts a finished copy in the place of the one before. Whoever reads just then finds either of them, and never a half. */
 function publish(from: string, to: string) {
+  const head = (dir: string) => run(dir, ["rev-parse", "HEAD"]);
+  const good = existsSync(to) && whole(to);
+  // Another desk had the same idea and was quicker: there it is.
+  if (good && head(to) === head(from)) return rmSync(from, { recursive: true, force: true });
   const old = `${from}.old`;
   try {
     renameSync(to, old);
@@ -250,7 +255,10 @@ function publish(from: string, to: string) {
     rmSync(from, { recursive: true, force: true });
     if (!existsSync(to)) throw e;
   }
-  rmSync(old, { recursive: true, force: true });
+  // Whoever has begun to read the old one may finish. What is left when the desk ends before goes with the next fetch.
+  const drop = () => rmSync(old, { recursive: true, force: true });
+  if (good) setTimeout(drop, GRACE).unref();
+  else drop();
 }
 /** Clones the folders we need, without history. The copy appears only when it is complete. */
 export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
@@ -261,7 +269,10 @@ export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, p
   mkdirSync(cache, { recursive: true });
   for (const f of readdirSync(cache))
     if (f.startsWith(s.id + ".") && /\.(new|old)$/.test(f))
-      if (Date.now() - (statSync(join(cache, f), { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > 864e5)
+      if (
+        Date.now() - (statSync(join(cache, f), { throwIfNoEntry: false })?.ctimeMs ?? Infinity) >
+        (f.endsWith("old") ? 6 * GRACE : 864e5)
+      )
         rmSync(join(cache, f), { recursive: true, force: true });
   // The owner's own repositories may be private; over ssh their key opens them.
   for (const url of own ? [address(s), address(s, true)] : [address(s)])

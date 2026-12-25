@@ -5,50 +5,17 @@ import { notebookAt } from "../../../../shared/notebooks";
 import { esc } from "../notes/icons";
 import { mathReady, tex } from "../notes/math";
 import { html, seed, slug } from "../cells/prose";
+import { dialectOf } from "./dialects";
 
 /** Buttons that lead to other places where the notebook can be opened. It is open here. */
 const badge =
   /colab-badge|colab_logo|\/badge[-_/.s]|badge\.svg|img\.shields\.io|open-in-kaggle|open_in_|\/buttons\/|GitHub-Mark|download_logo|jupyter_badge|deepnote\.com/i;
 const plain = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
-/** "Vaswani.Shazeer.Parmar.ea.2017" → "Vaswani et al., 2017" */
-const cited = (key: string) => {
-  const [who, ...rest] = key.trim().split(".");
-  const year = rest.pop() ?? "";
-  const more = rest.length > 1 || rest.includes("ea") ? " et al." : rest.length ? ` and ${rest[0]}` : "";
-  return `${who}${more}, ${year}`;
-};
-/** The Markdown of "Dive into Deep Learning" has marks of its own, for its index, its figures and its slides. */
-const d2l = (text: string) =>
-  text
-    .replace(/^[ \t]*:(?:label|width|height):`[^`]*`[ \t]*$/gm, "")
-    .replace(/:(?:label|width|height):`[^`]*`/g, "")
-    .replace(/:(cite|citet|citep):`([^`]+)`/g, (_, kind, keys: string) => {
-      const all = keys.split(",").map(cited);
-      return kind === "citet" ? all.map((c) => c.replace(/, (\d+\w*)$/, " ($1)")).join(" and ") : `(${all.join("; ")})`;
-    })
-    .replace(/:eqref:`[^`]*`/g, "the equation above")
-    .replace(/:numref:`([^`]+)`/g, (_, key: string) => {
-      const [, kind, name] = /^(fig|tab|table|subsec|sec|chap)_(.*)$/.exec(key) ?? ["", "", key];
-      return kind === "fig" ? "the figure" : kind.startsWith("tab") ? "the table" : `“${name.replace(/[-_]+/g, " ")}”`;
-    })
-    // What the slides show stands between [** and **], or (** and **). In the book it is text like any other.
-    .replace(/[[(](?:\*\*|~~)|(?:\*\*|~~)[\])]/g, "");
-const dialects: [by: RegExp, read: (text: string) => string][] = [
-  [/^d2l-ai\//, d2l],
-  // The chapters of fast.ai's book point to each other, and to its index.
-  [
-    /^fastai\//,
-    (t) =>
-      t
-        .replace(/^\[\[[\w-]+\]\]\s*$/gm, "")
-        .replace(/<<(\w+)>>/g, (_, k) => "“" + k.replace(/^chapter_|_/g, " ").trim() + "”"),
-  ],
-];
-
 export async function dress(d: Doc): Promise<Doc> {
   const book = d.notebook!;
   seed(book.colors);
+  const dialect = await dialectOf(d.ref);
   if (book.cells.some((c) => c.kind === "text" && /\$|\\begin\{|\\\(|\\\[/.test(c.source))) {
     tex("x", false);
     await mathReady();
@@ -68,9 +35,8 @@ export async function dress(d: Doc): Promise<Doc> {
       if (own) return c.files?.[decodeURIComponent(own)] ? "/api/cells/data/" + c.files[decodeURIComponent(own)] : "";
       return /^(data|blob):/i.test(href) ? href : from(href, book.raw);
     };
-    const read = dialects.find(([by]) => by.test(d.courseTitle ?? ""))?.[1];
     // In a document of its own nothing is fetched yet.
-    return new DOMParser().parseFromString(html(read?.(c.source) ?? c.source, picture), "text/html").body;
+    return new DOMParser().parseFromString(html(dialect?.(c.source) ?? c.source, picture), "text/html").body;
   };
   const texts = new Map(book.cells.filter((c) => c.kind === "text").map((c) => [c, read(c)]));
 

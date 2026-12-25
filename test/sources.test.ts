@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { Library } from "../server/modules/content/library.ts";
 import { fetchSource, find, refreshSource, type Spec } from "../server/modules/content/sources.ts";
 import { root } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Material that comes from the web, on a machine where things go wrong: two desks at once, a full disk, a power cut.
-const dir = mkdtempSync(join(tmpdir(), "ocsr-sources-"));
+const dir = scratch("ocsr-sources");
 const there = join(dir, "there");
 const git = (at: string, ...a: string[]) =>
   execFileSync("git", ["-C", at, "-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { encoding: "utf8" });
