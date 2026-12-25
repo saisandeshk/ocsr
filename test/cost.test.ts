@@ -484,9 +484,9 @@ main()
   test("a result that is not there any more is said to be so", async () => {
     assert.equal((await d.api("GET", "/cost/..%2f..%2fetc")).status, 404);
     assert.equal((await d.api("GET", "/cost/0123")).status, 404);
-    assert.ok(
-      readdirSync(join(cache, "run/cost")).every((f) => f.endsWith(".json")),
-      "nothing of the counter stays",
-    );
+    // Other tests count at the same time, into the same folder. What is there while they do is gone soon.
+    const left = () => readdirSync(join(cache, "run/cost")).filter((f) => !f.endsWith(".json"));
+    const mine = left();
+    await until(() => !left().some((f) => mine.includes(f)));
   });
 });

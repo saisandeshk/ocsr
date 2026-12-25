@@ -31,7 +31,11 @@ async function open(name: string, text: string) {
   await a.page.waitForSelector(".cell-zone.head .cell-room", { state: "attached" });
 }
 async function all(page = a.page) {
-  await page.locator(".view-line").first().click();
+  // On a busy machine a click can come while the page still turns.
+  await until(async () => {
+    await page.locator(".view-line").first().click();
+    return page.evaluate(() => !!document.activeElement?.closest(".monaco-editor"));
+  }, "the keys in the editor");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Control+Enter");
 }
