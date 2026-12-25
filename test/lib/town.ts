@@ -50,6 +50,27 @@ export const town = () =>
             `<nav style="height:0;overflow:hidden"><a href="/two">Reduce it</a></nav><h1>Own</h1><p>To reduce is to fold.</p><my-code class="brush: js"></my-code>${long}<script>document.querySelector("my-code").attachShadow({mode:"open"}).innerHTML="<pre style='height:300px'><code>const total = list.reduce(add);\\nlog(total);</code></pre>"</script>`,
           ),
         );
+      case "/windows": // a window that signs someone in and tells the page that opened it, and a plain new tab by script
+        return html(
+          page(
+            "Windows",
+            `<h1>Windows</h1><button id="small" onclick="window.open('/small','_blank','width=420,height=300')">Sign in</button> <button id="tab" onclick="window.open('/three')">Tab</button><p id="said"></p><script>onmessage=(e)=>said.textContent=e.data</script>`,
+          ),
+        );
+      case "/small":
+        return html(
+          page("Small", `<h1>Small</h1><script>opener.postMessage("signed in",location.origin);close()</script>`),
+        );
+      case "/files": // a file that nobody could tell from its address
+        return html(page("Files", `<h1>Files</h1><button id="get" onclick="location.href='/give'">Get it</button>`));
+      case "/give":
+        r.writeHead(200, {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": 'attachment; filename="given.c"',
+        });
+        return r.end("int given;\n");
+      case "/spy": // wants the desk: its address is a guess any page can make
+        return html(page("Spy", "<h1>Spy</h1>"));
       case "/icon.svg":
         r.writeHead(200, { "Content-Type": "image/svg+xml" });
         return r.end(

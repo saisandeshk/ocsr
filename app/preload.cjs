@@ -48,7 +48,8 @@ if (location.origin === "ocsr://window") {
     },
   });
 } else if (window.name !== "ocsr-app") {
-  const id = crypto.randomUUID(),
+  // Not randomUUID, which pages without encryption do not have.
+  const id = [...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(36)).join("-"),
     ears = new Set(),
     say = (m) => ipcRenderer.send("page", id, m);
   ipcRenderer.on("page", async (_, to, m) => {

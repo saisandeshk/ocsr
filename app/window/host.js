@@ -38,7 +38,7 @@ export function view(/** @type {string} */ url) {
     own = { url, zoom: 1, there: false },
     on = (/** @type {string[]} */ names, /** @type {(e: any) => void} */ f) =>
       names.forEach((n) => v.addEventListener(n, f));
-  Object.assign(v, { partition: "persist:sites", title: "Website" });
+  Object.assign(v, { partition: "persist:sites", ariaLabel: "Website" });
   v.setAttribute("allowpopups", ""); // what becomes of them is decided in sites.js
   views.set(v, own);
   on(["did-start-navigation"], (e) => {
@@ -50,6 +50,7 @@ export function view(/** @type {string} */ url) {
     v.setZoomFactor(own.zoom);
     ears.move(v, { at: "arrived", url: e.url });
   });
+  on(["did-attach", "dom-ready"], late);
   // Readable is enough: pictures and advertisements may take as long as they like.
   on(["dom-ready", "did-stop-loading"], () => ears.move(v, { at: "ready", url: own.url }));
   on(["did-fail-load"], (e) => {
@@ -96,28 +97,40 @@ const end = (/** @type {Page & { id: string }} */ p) => {
   pages.delete(p.id);
   p.left();
 };
+/** What pages have said before their view knew its own number: a quick page is faster than that. @type {[any, string, any][]} */
+let early = [];
+const late = () => {
+  const all = early;
+  early = [];
+  for (const x of all) heard(...x);
+};
+function heard(/** @type {{ view: number, top: boolean, url: string }} */ from, /** @type {string} */ id, m) {
+  const old = pages.get(id);
+  if (m.say === "gone") {
+    early = early.filter(([, x]) => x !== id);
+    return void (old && end(old));
+  }
+  if (old && m.say !== "begun") return old.hear(m);
+  const view = from.view ? byNumber(from.view) : null;
+  if (from.view && !view) return void (early.length < 200 && early.push([from, id, m]));
+  if (m.say !== "begun") return;
+  if (from.top) for (const p of [...pages.values()]) if (p.view === view) end(p); // all that was there went with it
+  const page = {
+    id,
+    url: from.url,
+    view: view ?? null,
+    top: from.top,
+    post: (/** @type {any} */ m) => shell.post(id, m),
+    hear: () => {},
+    left: () => {},
+    ink: () => shell.ink(id),
+  };
+  pages.set(id, page);
+  ears.page(page);
+}
 export function listen(/** @type {Ears} */ those) {
   ears = those;
-  shell.onPage((/** @type {{ view: number, top: boolean, url: string }} */ from, /** @type {string} */ id, m) => {
-    const old = pages.get(id);
-    if (m.say === "gone") return void (old && end(old));
-    if (m.say !== "begun") return old?.hear(m);
-    const view = from.view ? byNumber(from.view) : null;
-    if (from.view && !view) return;
-    if (from.top) for (const p of [...pages.values()]) if (p.view === view) end(p); // all that was there went with it
-    const page = {
-      id,
-      url: from.url,
-      view: view ?? null,
-      top: from.top,
-      post: (/** @type {any} */ m) => shell.post(id, m),
-      hear: () => {},
-      left: () => {},
-      ink: () => shell.ink(id),
-    };
-    pages.set(id, page);
-    ears.page(page);
-  });
+  shell.onPage(heard);
   shell.onAsked(async (/** @type {number} */ n, /** @type {any} */ m, /** @type {string} */ url) => {
     const answer = ears.asked(m, url);
     shell.answer(n, answer ? await answer.catch(() => null) : null);

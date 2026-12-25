@@ -94,7 +94,7 @@ async function reach() {
   Object.assign(app, {
     id: "app",
     name: "ocsr-app",
-    title: "ocsr",
+    ariaLabel: "ocsr", // not a title, which would show under a pointer that rests
     allow: "clipboard-read; clipboard-write; fullscreen; autoplay; picture-in-picture; encrypted-media",
   });
   paint();

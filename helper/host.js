@@ -49,7 +49,7 @@ export function view(/** @type {string} */ url) {
   );
   Object.assign(frame, {
     name: "ocsr " + crypto.randomUUID(),
-    title: "Website",
+    ariaLabel: "Website",
     allow: "clipboard-write *; fullscreen *; autoplay *; encrypted-media *; picture-in-picture *",
   });
   views.set(frame, { url, frameId: 0, port: null });
