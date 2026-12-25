@@ -1,5 +1,5 @@
 // The address is the place you are. "#/": home, "#/map/core", "#/topic/data-structures", "#/w/linked-lists", "#/review".
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import { prepare, screens } from "./registry";
 // Someone else may have written the address; a broken one must not keep the app from starting.
 const plain = (s: string) => {
@@ -25,7 +25,13 @@ let address = location.hash;
 export const moves = () => turn;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path;
-  if (location.hash === hash || (hash === "#/" && !location.hash)) return;
+  const leaving = untrack(() => coming.path);
+  if (leaving && o.still && o.replace) return; // a screen keeping its address up to date does not call back one that is leaving it
+  if (location.hash === hash || (hash === "#/" && !location.hash)) {
+    // The address is this one already. If the page was about to leave it, it stays after all.
+    if (leaving && leaving !== path) turnTo(path, () => Object.assign(route, parse()), true);
+    return;
+  }
   const move = () => {
     history[o.replace ? "replaceState" : "pushState"](null, "", hash);
     address = location.hash;

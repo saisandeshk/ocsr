@@ -38,8 +38,11 @@ jobs:
       - name: Fetch Python and its debugger
         if: steps.tools.outputs.cache-hit != 'true'
         run: node --test test/debug.test.ts || true
-      # Two files at a time: many of them drive a browser, a compiler and a language server at once.
-      - run: node --test --test-concurrency=2 "test/**/*.test.ts"
+      # Every exercise with its solution and its typical mistakes: a hundred programs to build and run. That needs the machine
+      # for itself, and so do the others: many of them drive a browser, a compiler and a language server at once.
+      - run: node --test test/exercises.test.ts
+      - run: node --test --test-concurrency=2 $(ls test/*.test.ts | grep -v exercises)
+        if: ${{ !cancelled() }}
         env:
           OCSR_TOOLS: ${{ runner.temp }}/tools
           OCSR_PICTURES: pictures

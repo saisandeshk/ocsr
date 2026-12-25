@@ -92,7 +92,8 @@
   const dark = $derived(hostPrefs(host).dark ?? (!mine && prefs.darkPages));
   const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
   const live = $derived(helper.ready && !bad);
-  const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change);
+  const patch = (change: Partial<Source>, stood?: string) =>
+    desk.sources.some((s) => s.id === id) && desk.patch(id, change, stood);
   const named = titleOf(first);
 
   /* ── The page speaks ── */
@@ -108,6 +109,7 @@
     else if (m.say === "title") call(m.title);
     else if (m.say === "icon") patch({ icon: m.data || undefined });
     else if (m.say === "scroll") {
+      if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
       trail.steps[trail.i].at = m.at;
       mark(m.at);
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
@@ -167,9 +169,7 @@
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
   function call(said: string) {
     if (failed) return;
-    const title = nameOf(said, url);
-    if (desk.ws?.name === named && desk.sources.length === 1 && !gate(url)) desk.set({ name: title });
-    patch({ title });
+    patch({ title: nameOf(said, url) }, gate(url) ? undefined : named);
   }
   const ask = async (at: string) =>
     portOf(at) ? null : api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
@@ -654,7 +654,8 @@
     width: 100%;
     height: 100%;
     border: 0;
-    background: #fff;
+    /* Seen until the site answers. From then on the browser puts white under a page that has no color of its own. */
+    background: var(--surface);
   }
   /* The page lies behind the app here while something floats over it, so nothing may be painted in front of it. */
   :global(.pane:has(> .views > .on > .site > .clear)) {

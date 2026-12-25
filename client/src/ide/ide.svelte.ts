@@ -203,6 +203,10 @@ class Ide {
       if (w.view === "code" && document.activeElement === document.body) this.enter(this.group);
     }
   }
+  /** Back in a workspace where the code was being written: the cursor is in it again. */
+  private resume() {
+    if (desk.ws?.id === this.ws && desk.ws.side === "code" && desk.free && this.active) this.enter(this.group);
+  }
   private reset() {
     for (const d of this.docs.all.values()) this.docs.drop(d);
     this.byOwner.clear();
@@ -240,10 +244,16 @@ class Ide {
     const ws = this.ws;
     const back: string[] = [];
     for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
-      let away = false;
-      const old = await this.doc(d.path).catch((e) => void (away = !e.status));
+      let status = -1;
+      const old = await this.doc(d.path).catch((e) => void (status = e.status ?? -1));
       if (this.ws !== ws) return;
-      if (away) this.later(ws);
+      if (status === 0) this.later(ws);
+      if (status === 404) {
+        // The file is gone. What was typed in it is not.
+        await this.write({ [d.path]: d.text }, { open: false });
+        void drafts.drop(ws, d.path, d.key);
+        back.push(d.path);
+      }
       if (old === undefined) continue;
       const doc = old ?? this.docs.make(d.path, "");
       // What is being typed here comes first. Once it is saved, the other text meets it like any change on disk.
@@ -1046,15 +1056,13 @@ class Ide {
       this.docs.again(0);
       await this.rescue();
     });
-    on("desk", () => void this.load().catch(fail));
+    on("desk", () => void this.load().then(() => this.resume(), fail));
+    on("leaving", () => this.keep());
     drafts.arrive(
       () => this.ws ?? "",
       () => this.ready && void this.rescue(),
     );
-    addEventListener("pagehide", () => {
-      this.keep();
-      this.docs.leave();
-    });
+    addEventListener("pagehide", () => this.docs.leave());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void this.saveAll();
     });

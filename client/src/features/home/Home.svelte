@@ -136,7 +136,10 @@
                       "Nothing open in it yet"}{/if}
                 </li>{/if}
             </ul>
-            <Button look="path" size="l" onclick={resume}>Continue<kbd>↵</kbd></Button>
+            <!-- Off every line there is no color to take, and grey would say that it is switched off. -->
+            <Button look={roadmap.path(last.path) ? "path" : "solid"} size="l" onclick={resume}>
+              Continue<kbd>↵</kbd>
+            </Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
         <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />
         {#if waiting.length}<section aria-label="Today">

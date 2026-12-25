@@ -235,6 +235,7 @@ export const specs: Record<string, Spec> = {
         cmd,
         args: [
           "--background-index",
+          "--background-index-priority=normal", // somebody may be waiting for a new name
           "-j=4",
           "--completion-style=detailed",
           "--header-insertion=iwyu",

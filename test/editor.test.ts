@@ -248,13 +248,16 @@ test("what another window leaves behind arrives, even when the browser says firs
           JSON.stringify({ ws, path, text: `// left in ${path}\n` + base, base, at: 0, owner }),
         );
       leave("main.c", main, "ghost-1");
+      leave("notes/gone.txt", "", "ghost-1");
       setTimeout(() => leave("src/list.h", list, "ghost-2"), 3);
     },
     [ws.id, main, list],
   );
   await until(() => disk("main.c") === "// left in main.c\n" + main, "the first text");
   await until(() => disk("src/list.h") === "// left in src/list.h\n" + list, "the second text");
+  await until(() => disk("notes/gone.txt") === "// left in notes/gone.txt\n", "the text of a file that is gone");
   await ghost.close();
+  rmSync(join(dir, "notes"), { recursive: true });
   writeFileSync(join(dir, "main.c"), main);
   writeFileSync(join(dir, "src/list.h"), list);
   await until(async () => !(await text()).includes("left in"), "the window follows the disk");

@@ -3,7 +3,7 @@
 #   ["t", type, leaves]              how a type falls apart: [path, bytes from the start, size, first bit, bits, kind, names of an enum]
 #   ["v", number, type, values]      a content; each value is one letter and text: i integer, f float, L long float, c complex,
 #                                    x bytes, ~ nobody has written this, ~hex only some of its bytes were written, o optimised away, ! gdb cannot say
-#   ["s", address, frames, globals]  a stop. A frame is [function, line, inlined, variables]; a variable is
+#   ["s", address, frames, globals, stack pointer]  a stop. A frame is [function, line, inlined, variables]; a variable is
 #                                    [name, address or null, content, line, parameter, hidden by an inner one]
 #   ["m", [content of memory]]       what the recorder shows of the heap at this stop: the bytes at the places asked for
 #   ["i", process]                   the program
@@ -53,6 +53,8 @@ def scalar(t):
         return "i" if t.is_signed else "u"
     if c in (gdb.TYPE_CODE_BOOL, gdb.TYPE_CODE_PTR, gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF):
         return "u"
+    if c in (gdb.TYPE_CODE_MEMBERPTR, gdb.TYPE_CODE_METHODPTR):
+        return "m"
     if c == gdb.TYPE_CODE_ENUM:
         return "E" if t.is_signed else "e"
     return "D" if c == gdb.TYPE_CODE_DECFLOAT else "x"
@@ -108,7 +110,7 @@ def virtual(t):
     key = t.name or str(t)
     if key not in virtuals:
         virtuals[key] = False
-        virtuals[key] = any(f.is_base_class and not hasattr(f, "bitpos") or f.type is not None and f.is_base_class and virtual(f.type.strip_typedefs()) for f in t.fields()) or "virtual " in str(t).split("\n")[0]
+        virtuals[key] = any(f.is_base_class and getattr(f, "bitpos", None) is None or f.type is not None and f.is_base_class and virtual(f.type.strip_typedefs()) for f in t.fields()) or "virtual " in str(t).split("\n")[0]
     return virtuals[key]
 
 
@@ -146,7 +148,8 @@ layouts, contents = {}, {}  # type → its number and leaves;  type, bytes → t
 
 
 def layout(t, value):
-    changing = t.dynamic or virtual(t)
+    # What an enum of Rust holds, and so where its parts lie, is another thing for every value.
+    changing = virtual(t) or rust
     key = None if changing else (str(t), t.sizeof, t.name)
     if key is None or key not in layouts:
         all_ = leaves(t, value)
@@ -161,6 +164,7 @@ def layout(t, value):
 
 
 inferior = gdb.selected_inferior()
+rust = any(f.endswith(".rs") for f in own_files)
 
 
 def read(at, n):
@@ -310,7 +314,8 @@ def main():
         gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
         gdb.execute("continue", to_string=True)
     for at in sorted(points | after):
-        gdb.Breakpoint("*%#x" % at, internal=True).silent = True
+        b = gdb.Breakpoint("*%#x" % at, internal=True)
+        b.silent, b.thread = True, 1  # two threads at once, and gdb loses a stop
     lows, last, stops = {f[0]: f[2] for f in functions}, None, 0
     while stops < job["limit"]:
         gdb.execute("continue", to_string=True)
@@ -337,7 +342,7 @@ def main():
                     inferior.write_memory(at, bytes([POISON]) * min(4096, sp - at))
                 except gdb.MemoryError:
                     pass
-        put(["s", pc, look(), globals_of(frame)])
+        put(["s", pc, look(), globals_of(frame), int(frame.read_register("rsp"))])
         if stops < len(ask):
             put(["m", [(read(at, n) or b"").hex() for at, n in ask[stops]]])
         stops += 1

@@ -82,6 +82,7 @@ export default function (app: App) {
       home: s.home,
     })),
     missing: lib.index.missing,
+    hurt: lib.hurt,
   });
   const reload = () => {
     const changed = lib.load();
@@ -117,7 +118,21 @@ export default function (app: App) {
     }
     return true;
   }
-  if (lib.specs.some((s) => !lib.trees[s.id])) setTimeout(() => void bring(false), 500).unref();
+  if (app.config.fetch !== "later" && process.env.OCSR_FETCH !== "later" && lib.specs.some((s) => !lib.trees[s.id]))
+    setTimeout(() => void bring(false), 500).unref();
+  // Something could not be read, perhaps because it was being written: by an editor, or by git.
+  let again = 0;
+  const retry = () => {
+    if (!lib.hurt.length || again > 2) return;
+    setTimeout(
+      () => {
+        reload();
+        retry();
+      },
+      3000 * 10 ** again++,
+    ).unref();
+  };
+  retry();
 
   const send = async (ref: string) => {
     const { faults: _, ...doc } = await lib.doc(ref);

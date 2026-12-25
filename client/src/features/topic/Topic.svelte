@@ -215,9 +215,9 @@
         </div>
         <div class="stand">
           <p class="eyebrow">
-            <Station state={at.state} size={16} ground="var(--surface)" />{at.why}{#if recall?.asked}<i
-              ></i>{recall.remembered}
-              of {recall.asked} answers remembered{/if}
+            <Station state={at.state} size={16} ground="var(--surface)" /><span>
+              {at.why}{#if recall?.asked}&nbsp;· {recall.remembered} of {recall.asked} answers remembered{/if}
+            </span>
           </p>
           <Button size="s" class="state" icon={known ? Undo2 : Check} onclick={know}>
             {known ? "Not known yet" : "I know this"}

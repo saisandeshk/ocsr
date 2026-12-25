@@ -22,6 +22,8 @@ export class App {
       this.clients.add(ws);
       ws.on("close", () => this.clients.delete(ws));
     });
+    // So that a window can tell a quiet server from a line that is dead.
+    setInterval(() => this.emit("beat"), 10_000).unref();
   }
   route(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, handle: Handler) {
     this.http.route(method, path, handle);

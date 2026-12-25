@@ -293,7 +293,7 @@
             icon={Play}
             onclick={() => dbg.launch()}
           >
-            Debug {ide.active?.split("/").pop() ?? "this file"}<kbd>F5</kbd>
+            <span class="cut">Debug {ide.active?.split("/").pop() ?? "this file"}</span><kbd>F5</kbd>
           </Button>{/snippet}
       </Blank>
     {:else}<div class="col values">

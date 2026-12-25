@@ -9,7 +9,7 @@
   import { pieces } from "../../../shared/search";
   import { fail } from "../core/toast.svelte";
   import { pretty } from "../ui/tip";
-  type Row = Omit<Found, "run"> & { run: (beside?: boolean) => unknown };
+  type Row = Omit<Found, "run"> & { also?: string[]; run: (beside?: boolean) => unknown };
   type Group = { id: string; heading: string; rows: Row[] };
   let open = $state(false);
   let q = $state("");
@@ -137,6 +137,7 @@
           heading: "Commands",
           rows: c.map((c) => ({
             title: c.title,
+            also: c.also?.split(" "),
             note: c.group,
             icon: c.icon || ChevronRight,
             keys: keysOf(c.id).split(" ")[0],
@@ -168,27 +169,34 @@
               },
             ],
           });
-        if (words.length && mode !== "link") {
-          busy = true;
-          const lists = await Promise.all(
-            finders.map(async (f) => ({
-              id: f.id,
-              heading: f.heading,
-              rows: (await Promise.resolve(f.find(text, stop.signal)).catch(() => [] as Found[])) as Row[],
-            })),
+        if (mode !== "link") {
+          busy = words.length > 0;
+          const lists: (Group & { first?: boolean })[] = await Promise.all(
+            finders
+              .filter((f) => words.length || f.first)
+              .map(async (f) => ({
+                id: f.id,
+                heading: f.heading,
+                first: f.first,
+                rows: (await Promise.resolve(f.find(text, stop.signal)).catch(() => [] as Found[])) as Row[],
+              })),
           );
           if (stop.signal.aborted) return;
           busy = false;
-          // What you typed the name of comes first, wherever it is from: a file, a lesson, a section of a book.
+          // What you typed the name of comes first, wherever it is from: a workspace, a file, a lesson, a section of a
+          // book, a command.
           const near = (r: Row | undefined) => {
             const title = plain(r?.title ?? "").replace(/^[\d.]+ /, "");
-            return title === plain(text) ? 2 : title.startsWith(plain(text)) ? 1 : 0;
+            return title === plain(text) ? 2 : title.startsWith(plain(text)) || r?.also?.includes(plain(text)) ? 1 : 0;
           };
-          const best = (l: Group) => (l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]));
+          const own = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
+          const best = (l: Group & { first?: boolean }) =>
+            l.first && l.rows.some(own) ? 3 : l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]);
+          lists.push(commandRows);
           for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
           found.push(...lists.filter((l) => l.rows.length).sort((a, b) => best(b) - best(a)));
         }
-        groups = [...found, ...(mode === "link" ? [] : commandRows.rows.length ? [commandRows] : [])];
+        groups = found;
         done(q);
       },
       q && !own ? 70 : 0,

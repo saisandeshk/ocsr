@@ -331,16 +331,18 @@ export class Session {
       if (p.type <= 2) this.note(p.message);
     }
   }
-  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others. */
-  private async read() {
-    for (const end = Date.now() + 20_000; this.live && Date.now() < end;) {
+  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others.
+   *  Says whether they have been read. */
+  private async read(most: number) {
+    for (const end = Date.now() + most; this.live && Date.now() < end;) {
       const long = Date.now() - this.fed;
       // Quiet can also mean that a slow machine has not begun. One that always says when it is done is waited for, unless
       // it was only told of something that leaves it nothing to read.
       const done = this.spec.tells ? this.went >= this.fed || (this.went > 0 && long > 2000) : long > 300;
-      if (done && ![...this.work.values()].some((w) => reads.test(w))) return;
+      if (done && ![...this.work.values()].some((w) => reads.test(w))) return true;
       await sleep(40);
     }
+    return false;
   }
   get busy() {
     return [...this.work.values()].at(-1)?.replace("\t", " ").trim() || "";
@@ -633,10 +635,19 @@ export class Session {
           reply({ result: null });
         },
       );
-    const everywhere = /^textDocument\/(rename|references|implementation)$/.test(m.method);
-    void (everywhere ? this.read() : Promise.resolve())
-      .then(() => this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)))
-      .then(reply);
+    // A list that is not complete is still a list. A name that was changed in some files only is a broken program.
+    const rename = m.method === "textDocument/rename";
+    const everywhere = rename || /^textDocument\/(references|implementation)$/.test(m.method);
+    void (everywhere ? this.read(rename ? 120_000 : 20_000) : Promise.resolve(true)).then((read) => {
+      if (rename && !read && this.live)
+        return reply({
+          error: {
+            code: 1,
+            message: `${this.name} is still reading the other files. Nothing was changed. Try again when it is done.`,
+          },
+        });
+      return this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)).then(reply);
+    });
   }
   /** The text the server holds for a document. */
   text(path: string) {

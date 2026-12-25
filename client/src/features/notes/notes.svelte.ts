@@ -89,6 +89,8 @@ class Notes {
     const model = ide.model();
     if (!path || !pick || !model) return null;
     const line = !pick.text.trim();
+    // The line of the cursor is meant only by someone who is in the code, not by someone at the video beside it.
+    if (line && desk.ws?.side === "read") return null;
     const last = pick.endLine > pick.startLine && pick.text.endsWith("\n") ? pick.endLine - 1 : pick.endLine;
     const name = path.split("/").pop()!;
     // Whole lines, so that code keeps its shape; a few words inside one line stay as they are.
@@ -110,9 +112,12 @@ class Notes {
   }
   async addSelection() {
     const c = this.selection();
-    // Nothing is selected in the desk itself, but perhaps in the website beside the code: it is asked, and answers with a capture.
-    if (!c)
-      return can("site.note") ? void run("site.note") : void toast("Select something first, then add it to the notes.");
+    // Nothing is selected in the desk itself, but perhaps in the website beside the code: it is asked, and answers with a
+    // capture. At a video, its moment is what there is to note.
+    if (!c) {
+      const other = ["site.note", "video.note"].find(can);
+      return other ? void run(other) : void toast("Select something first, then add it to the notes.");
+    }
     if (ide.tab?.virtual && c.kind === "code") {
       c.ref = undefined;
       c.kind = "output";
