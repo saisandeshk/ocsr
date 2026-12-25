@@ -200,3 +200,15 @@ test("a new name asked for at once reaches every file, also those the server has
   assert.equal(Object.keys(r.changes ?? {}).length, 152);
   s.close();
 });
+test("a shell script: the fix comes before the ways to be rid of the warning", async (t) => {
+  const s = await server("bash-language-server", "a.sh", "shellscript", "#!/bin/bash\nname=$1\necho $name\n");
+  if (!s) return t.skip("the shell's language server is not here yet");
+  const [one] = (await s.problems()) ?? [];
+  if (!one) return t.skip("ShellCheck is not here yet");
+  const r = await s.ask("codeAction", 0, 0, { range: one.range, context: { diagnostics: [one] } });
+  assert.deepEqual(
+    r.map((a: any) => a.title),
+    ["Double quote to prevent globbing and word splitting", "Ignore SC2086 here", "Ignore SC2086 in this file"],
+  );
+  s.close();
+});

@@ -2,6 +2,7 @@
 // server/modules/run/tty.ts): text frames say that everything so far follows, binary frames are output, and it answers
 // with how much it has drawn, so a program never runs ahead of the window.
 import "@xterm/xterm/css/xterm.css";
+import "./screen.css";
 import { Terminal, type ILink } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";

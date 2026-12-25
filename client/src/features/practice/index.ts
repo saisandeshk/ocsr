@@ -15,7 +15,7 @@ registerPanel({
   when: () => !!checker.path && (checker.has || ide.panel === "tests"),
   badge: () => {
     const r = checker.now;
-    return r && r.total && r.passed < r.total ? r.total - r.passed : null;
+    return r?.results.filter((x) => x.ok === false).length || null;
   },
 });
 registerSlot({

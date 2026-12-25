@@ -22,8 +22,8 @@ type Work = {
   signal: AbortSignal;
   pytest: (dir: string, path: string, files: string[], env: Record<string, string>) => Promise<Checked>;
 };
-const spoken = (s: string) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-const SIGNALS: Record<number, string> = {
+export const spoken = (s: string) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+export const SIGNALS: Record<number, string> = {
   6: "SIGABRT",
   7: "SIGBUS",
   8: "SIGFPE",
@@ -33,13 +33,13 @@ const SIGNALS: Record<number, string> = {
   13: "SIGPIPE",
   15: "SIGTERM",
 };
-const means: Record<string, string> = {
+export const means: Record<string, string> = {
   SIGSEGV: "Your code read or wrote memory that is not its own.",
   SIGABRT: "Your code was stopped by abort: a failed assert, or a heap that was damaged.",
   SIGFPE: "Your code divided a whole number by zero.",
   SIGBUS: "Your code reached for an address that cannot be.",
 };
-const run = (
+export const run = (
   cmd: string,
   args: string[],
   o: { cwd: string; env?: Record<string, string>; signal: AbortSignal; ms: number },
