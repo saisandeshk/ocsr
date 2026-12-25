@@ -6,8 +6,11 @@ import { setHoverDelegateFactory } from "monaco-editor/base/browser/ui/hover/hov
 import { TokenizationRegistry } from "monaco-editor/editor/common/languages.js";
 import { RenameWidget } from "monaco-editor/editor/contrib/rename/browser/renameWidget.js";
 import { SuggestDetailsWidget } from "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js";
+import { WordDistance } from "monaco-editor/editor/contrib/suggest/browser/wordDistance.js";
+import { MouseHandler } from "monaco-editor/editor/browser/controller/mouseHandler.js";
 import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
 import { Dimension } from "monaco-editor/base/browser/dom.js";
+import { CancellationError } from "monaco-editor/base/common/errors.js";
 import { ContentHoverWidget } from "monaco-editor/editor/contrib/hover/browser/contentHoverWidget.js";
 import { WorkbenchHoverDelegate } from "monaco-editor/platform/hover/browser/hover.js";
 import { IInstantiationService } from "monaco-editor/platform/instantiation/common/instantiation.js";
@@ -32,6 +35,21 @@ RenameWidget.prototype._show = function () {
   const box: HTMLInputElement = this._inputWithButton.input;
   box.focus();
   box.setSelectionRange(Number(box.getAttribute("selectionStart")), Number(box.getAttribute("selectionEnd")));
+};
+// A list waits for its answers, and then for how near by each word is used. If a key asks for another list in between, Monaco takes the
+// old answers for those to the new question, finds that none of them fits, and calls off the new one: after `x["` there was no list.
+const near = WordDistance.create;
+WordDistance.create = async function (service: unknown, editor: monaco.editor.ICodeEditor) {
+  const asked = editor.getContribution<any>("editor.contrib.suggestController")?.model._requestToken?.token;
+  const found = await near.call(this, service, editor);
+  if (asked?.isCancellationRequested) throw new CancellationError();
+  return found;
+};
+// Monaco asks where a move of the pointer went, after it has dealt with it. If the line was drawn anew meanwhile, the word that was
+// under the pointer is in no page any more: that is not outside the editor, and the help for it still comes.
+const leave = MouseHandler.prototype._onMouseLeave;
+MouseHandler.prototype._onMouseLeave = function (e: { browserEvent: MouseEvent }) {
+  if (e.browserEvent.type === "mouseleave" || (e.browserEvent.target as Node).isConnected) leave.call(this, e);
 };
 // Beside the list there is room for a sentence that one can read. Where there is less, Monaco makes it narrower.
 const size = Object.getOwnPropertyDescriptor(SuggestDetailsWidget.prototype, "size")!.get!;

@@ -20,6 +20,7 @@ import types
 
 MOST = 1000  # things in one list
 SOON = 0.06  # seconds; what has been found by then is all there is
+LONG = 0.25  # seconds, for keys, which nobody else can name: whoever writes sees no other list meanwhile
 LARGE = 1_000_000  # numbers that are looked through for the smallest and the largest
 
 
@@ -941,6 +942,10 @@ def columns(v, typed=""):
     return [(names[i], f"{str(of[i]).lower()} column") for i in at[: MOST + 1]]
 
 
+class Some(list):
+    """Not all there are: it is asked again with the next letter."""
+
+
 def keys(v, place=0, typed=""):
     """What may stand between brackets: (key, two words). Of very many, those with the letters that are written already."""
     if type(v) is Like:
@@ -962,12 +967,13 @@ def keys(v, place=0, typed=""):
     if k == "dict":
         pairs, count = dict.items(v), dict.__len__(v)
         if count > MOST and typed:
-            every, names, low, until = iter(dict.keys(v)), [], typed.lower(), time.perf_counter() + SOON
-            for _ in range(0, count, 10_000):
+            every, names, low, until = iter(dict.keys(v)), [], typed.lower(), time.perf_counter() + LONG
+            for at in range(0, count, 10_000):
                 names += [n for n in itertools.islice(every, 10_000) if low in (n.lower() if type(n) is str else str(n) if type(n) is int else "")]
                 if len(names) > MOST or time.perf_counter() > until:
                     break
-            pairs = ((n, dict.__getitem__(v, n)) for n in names)
+            found = [(n, short(dict.__getitem__(v, n))) for n in names[: MOST + 1]]
+            return found if at + 10_000 >= count else Some(found)
         return [(n, short(x)) for n, x in itertools.islice(pairs, MOST + 1)]
     if k == "network":
         some = dict(parts(v)).get("_modules", {})
@@ -994,7 +1000,7 @@ def choices(all_, typed, quoted):
             continue
         seen.add(n if type(n) is str else None)
         out.append([n, kind_, about, 1] if type(n) is str else [say(n), kind_, about, 1, repr(n)])
-    return out, len(some) > MOST
+    return out, len(some) > MOST or type(all_) is Some
 
 
 def inside(v, place, typed, quoted):

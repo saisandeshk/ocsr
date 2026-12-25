@@ -30,7 +30,20 @@ before(async () => {
   const files = { "a.py": source, "data/train.csv": "a\n1\n" };
   await d.api("POST", `/workspaces/${ws}/files`, { do: "write", path: "", files });
   await d.api("PATCH", "/workspaces/" + ws, { view: "code", ide: { tabs: ["a.py"], active: "a.py" } });
+  // The editor's helper in the background answers so many ms later, as it does in a long file.
+  await a.page.addInitScript(() => {
+    const late = (f: any) => (e: any) => void setTimeout(() => f(e), (window as any).slow ?? 0);
+    window.Worker = class extends Worker {
+      set onmessage(f: any) {
+        super.onmessage = f && late(f);
+      }
+      addEventListener(type: string, f: any, o?: any) {
+        super.addEventListener(type, type === "message" ? late(f) : f, o);
+      }
+    };
+  });
   await a.go("/w/" + ws);
+  await a.page.reload();
   await a.page.locator(".view-line", { hasText: "functools" }).first().click();
   await press("Shift+Enter");
   await shown(a.page, a.page.locator("footer button", { hasText: /^\s*Python \d/ }));
@@ -104,6 +117,19 @@ test("keys are chosen from a list, and the quote and the bracket close behind th
   same(await line(), 'config["net size"]');
 });
 
+test("whoever writes on while a list is being put in order gets the next one", async () => {
+  // `[` asks for a list and `"` for another. When the first was in order a moment later, Monaco called off the second.
+  await a.page.evaluate(() => ((window as any).slow = 80));
+  for (const pause of [20, 50]) {
+    await write('config["net size"]');
+    await press("Escape");
+    await a.page.waitForTimeout(200);
+    await a.page.keyboard.type('["', { delay: pause });
+    await shown(a.page, row("int 4"));
+  }
+  await a.page.evaluate(() => ((window as any).slow = 0));
+});
+
 test("a folder and then a file in it, a magic, and a name that no text shows", async () => {
   await offered('open("da', "data/");
   await press("Tab");
@@ -131,6 +157,21 @@ test("what a name is now", async () => {
   await a.page.locator(".monaco-hover:visible a", { hasText: "Read all of it" }).click();
   await shown(a.page, a.page.locator(".about", { hasText: "At length." }));
   await until(async () => !(await a.page.locator(".monaco-hover:visible").count()));
+});
+
+test("a line that is drawn anew under the pointer still has its help", async () => {
+  await write("");
+  // Between the editor's own hearing of a move and Monaco's look at where it went: the word is another element by then.
+  await a.page.evaluate(() => {
+    const anew = (e: MouseEvent) => (e.target as Element).replaceWith((e.target as Element).cloneNode(true));
+    const around = document.querySelector<HTMLElement>(".monaco-editor")!.parentElement!;
+    around.addEventListener("mousemove", ((window as any).anew = anew));
+  });
+  await over(/^config/, "config", "Now dict, 3 keys");
+  await a.page.evaluate(() => {
+    const around = document.querySelector<HTMLElement>(".monaco-editor")!.parentElement!;
+    around.removeEventListener("mousemove", (window as any).anew);
+  });
 });
 
 test("the parameters of a call that the text says nothing about", async () => {

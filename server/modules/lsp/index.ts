@@ -9,7 +9,7 @@ import type { Libs } from "../../libs.ts";
 import type { Packages } from "../../packages.ts";
 import type { Pythons } from "../../python.ts";
 import { onFirstRun } from "../../ran.ts";
-import type { Tools } from "../../tools.ts";
+import { venv, type Tools } from "../../tools.ts";
 import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -120,8 +120,13 @@ export default function (app: App) {
       if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
         void s.packages(e.paths);
   });
-  // What came with the files may be used from now on: its Python, its build scripts.
-  onFirstRun((dir) => app.emit("packages", { workspace: basename(dir), paths: [dir] }));
+  // What came with the files may be used from now on. A Python of its own has other modules, and all is looked up again; without one
+  // nothing is, and whoever runs their first program keeps an editor that knows its libraries. Build scripts are a matter of settings.
+  onFirstRun((dir) => {
+    const workspace = basename(dir);
+    if (venv(dir)) app.emit("packages", { workspace, paths: [dir] });
+    for (const [key, s] of sessions) if (key.startsWith(workspace + "/")) s.allowed();
+  });
   // clangd learns from its environment where headers are, the shell's which programs there are, and only when they start.
   app.on("libs", (e) => {
     if (e.phase !== "ready") return;

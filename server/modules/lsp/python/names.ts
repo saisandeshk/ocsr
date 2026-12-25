@@ -2,7 +2,8 @@
 // a name that is typed and not there yet, the places it can come from, the likeliest first, and the line that brings it.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { cache } from "../../../config.ts";
@@ -85,22 +86,26 @@ export class Names {
     return (this.ready = new Promise<void>((done) => {
       const p = spawn(this.python, [join(import.meta.dirname, "names.py"), dir], { cwd: "/", stdio: ["ignore", "pipe", "pipe"] }); // prettier-ignore
       let all: Record<string, string> = {};
+      let taken = Promise.resolve();
+      let more = false;
       createInterface({ input: p.stdout }).on("line", (l) => {
         try {
           const m = JSON.parse(l);
           if (m.all) {
             all = m.all;
+            more = m.new.length > 0;
             found(m.site);
             // What was read before is there at once.
-            this.take(dir, all);
+            taken = this.take(dir, all);
             const known = m.new.filter((n: string) => rank.has(n));
             if (known.length) tell(`Getting to know ${known.slice(0, 3).join(", ")}`);
           }
         } catch {}
       });
       p.stderr.resume();
-      const over = () => {
-        this.take(dir, all);
+      const over = async () => {
+        await taken;
+        if (more) await this.take(dir, all);
         this.going = false;
         found([]); // it says so before, unless it could not run
         tell("");
@@ -110,33 +115,53 @@ export class Names {
       p.on("close", over);
     }));
   }
-  private take(dir: string, all: Record<string, string>) {
-    this.byName.clear();
-    this.modules.clear();
+  /** Takes in what has been read. That may be some hundred thousand names, and the desk has others to answer: it never works at it
+   *  for longer than a moment. What was known counts until all is there. */
+  private async take(dir: string, all: Record<string, string>) {
+    const byName: typeof this.byName = new Map();
+    const modules: typeof this.modules = new Map();
+    let since = performance.now();
+    const breath = async () => {
+      if (performance.now() - since < 6) return;
+      await new Promise((done) => setImmediate(done));
+      since = performance.now();
+    };
     for (const file of Object.values(all)) {
-      const f = join(dir, file);
-      if (!existsSync(f)) continue;
       let offers: Record<string, Partial<Record<Kind, string[]>>>;
       try {
-        offers = JSON.parse(readFileSync(f, "utf8"));
+        offers = JSON.parse(await readFile(join(dir, file), "utf8"));
       } catch {
         continue;
       }
-      for (const [module, kinds] of Object.entries(offers)) this.put(module, Object.entries(kinds) as [Kind, string[]][]); // prettier-ignore
-    }
-    this.sorted = [...this.byName.keys()].map((n) => [n.toLowerCase(), n] as [string, string]).sort((a, b) => (a[0] < b[0] ? -1 : 1)); // prettier-ignore
-  }
-  private put(module: string, kinds: [Kind, string[]][]) {
-    const inside = new Map<string, Kind>();
-    this.modules.set(module, inside);
-    for (const [kind, names] of kinds)
-      for (const name of names) {
-        inside.set(name, kind);
-        const list = this.byName.get(name);
-        const offer = { name, module, kind };
-        if (list) list.push(offer);
-        else this.byName.set(name, [offer]);
+      for (const [module, kinds] of Object.entries(offers)) {
+        const inside = new Map<string, Kind>();
+        modules.set(module, inside);
+        for (const [kind, names] of Object.entries(kinds) as [Kind, string[]][])
+          for (const name of names) {
+            inside.set(name, kind);
+            const list = byName.get(name);
+            const offer = { name, module, kind };
+            if (list) list.push(offer);
+            else byName.set(name, [offer]);
+          }
+        await breath();
       }
+    }
+    // In order, one first letter after the other.
+    const heaps = new Map<string, [low: string, name: string][]>();
+    for (const n of byName.keys()) {
+      const low = n.toLowerCase();
+      const heap = heaps.get(low[0]);
+      if (heap) heap.push([low, n]);
+      else heaps.set(low[0], [[low, n]]);
+    }
+    const sorted: typeof this.sorted = [];
+    for (const first of [...heaps.keys()].sort()) {
+      await breath();
+      for (const one of heaps.get(first)!.sort((a, b) => (a[0] < b[0] ? -1 : 1))) sorted.push(one);
+    }
+    [this.byName, this.modules, this.sorted] = [byName, modules, sorted];
+    this.last = undefined;
   }
   /** Whether a file of the reader's own has the name of a package, and stands in its place. */
   shadowed(module: string) {

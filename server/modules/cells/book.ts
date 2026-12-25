@@ -64,7 +64,10 @@ const AGAIN = 400; // ms
 const SOON = 250; // ms; what was cleared stays so long, for what follows to take its place without a flash
 const SLOW = 400; // ms; what a control set going and is not done by then is shown as a cell that runs
 const CALM = 1000; // ms after the last control was moved
-const PROMPT = 100; // ms; who writes waits no longer for what the session knows
+// ms; who writes waits no longer for what the session knows of names, as others have a list as well. What only the session can say, a
+// key, what a name is now, may come a moment later: it is asked once, and without an answer there would be nothing at all.
+const PROMPT = 100;
+const ALONE = 600;
 
 type Out = Paper | Output;
 export class Cell {
@@ -892,7 +895,7 @@ export class Book {
           answer(null);
         },
         // Who asks for all there is can wait for a file to be read.
-        q.want === "about" ? 10 * PROMPT : PROMPT,
+        q.want === "about" ? 1000 : q.want === "list" && (q.at === "name" || q.at === "attr") ? PROMPT : ALONE,
       );
       const answer = (a: any) => {
         clearTimeout(timer);

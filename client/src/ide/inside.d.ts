@@ -26,6 +26,15 @@ declare module "monaco-editor/editor/contrib/rename/browser/renameWidget.js" {
 declare module "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js" {
   export const SuggestDetailsWidget: any;
 }
+declare module "monaco-editor/editor/contrib/suggest/browser/wordDistance.js" {
+  export const WordDistance: any;
+}
+declare module "monaco-editor/editor/browser/controller/mouseHandler.js" {
+  export const MouseHandler: { prototype: any };
+}
+declare module "monaco-editor/base/common/errors.js" {
+  export const CancellationError: new () => Error;
+}
 declare module "monaco-editor/editor/contrib/hover/browser/contentHoverWidget.js" {
   export const ContentHoverWidget: any;
 }

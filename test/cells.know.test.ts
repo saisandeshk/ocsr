@@ -222,20 +222,25 @@ two = pd.DataFrame([[1, 2.5, 3]], columns=pd.MultiIndex.from_tuples([("p", "x"),
     await w.until(() => w.session.phase === "busy");
     const began = performance.now();
     same([await w.list("d['"), await w.tell("d"), await other.list("d['")], [[], undefined, []]);
-    assert(performance.now() - began < 60 * patience, "it waited for the cell");
+    assert(performance.now() - began < 500, "it waited for the cell");
     await w.done(...at);
     await w.until(() => w.session.phase === "idle");
     same(rows(await w.list("d['")), { a: "int 1", b: "int 2" });
-    // Something in the background holds Python. One question gets no answer in time, and those after it are not put.
-    await w.run("import threading\nthreading.Timer(0.1, lambda: ctypes.PyDLL(None).usleep(900_000)).start()");
-    await new Promise((r) => setTimeout(r, 250));
+    // Something in the background holds Python. Who writes a name does not wait for it, and those who ask after that not at all.
+    const hold = async (ms: number) => {
+      await w.run(`import threading\nthreading.Timer(0.1, lambda: ctypes.PyDLL(None).usleep(${ms * 1000})).start()`);
+      await new Promise((r) => setTimeout(r, 200));
+    };
+    await hold(900);
     const slow = performance.now();
-    same(await w.list("d['"), []);
+    same(await w.list("d"), []);
     const first = performance.now() - slow;
     same(await w.list("d['"), []);
     const second = performance.now() - slow - first;
     assert(first > 90 && first < 200 * patience && second < 50 * patience, `it waited ${first} and ${second} ms`);
     await new Promise((r) => setTimeout(r, 1000));
+    // A key is known to the session alone: it may come a moment later.
+    await hold(300);
     same(rows(await w.list("d['")), { a: "int 1", b: "int 2" });
     w.say({ do: "end" });
     await w.until(() => w.session.phase === "none");

@@ -276,8 +276,9 @@ export class Book {
         this.asks.delete(n);
         done(a);
       };
-      // The desk answers in time, but the line to it may be slow.
-      const late = setTimeout(answer, ask.want === "about" ? 3000 : 500, null);
+      // The desk answers in time, but the line to it may be slow. Names have others who know them, and are not waited for as long.
+      const names = ask.want === "list" && (ask.at === "name" || ask.at === "attr");
+      const late = setTimeout(answer, ask.want === "about" ? 3000 : names ? 500 : 1500, null);
       this.asks.set(n, answer);
       this.say({ do: "know", n, ask });
     });

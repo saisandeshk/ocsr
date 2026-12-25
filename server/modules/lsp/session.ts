@@ -689,6 +689,10 @@ export class Session {
     this.place.memo.path = [...new Set([...(this.place.memo.path ?? []), ...paths])].slice(-20);
     if (this.live) this.follow();
   }
+  /** The reader has run something here for the first time, and the server may do more than read. */
+  allowed() {
+    if (this.live) this.follow();
+  }
   /** Packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
     if (!this.live) return;
