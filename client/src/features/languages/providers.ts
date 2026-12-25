@@ -17,7 +17,7 @@ import {
   symbol,
   type Suggestion,
 } from "./convert";
-import { offerSnippets } from "../../ide/snippets";
+import { offerSnippets, snippetWords } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
 type Lib = typeof M;
@@ -53,7 +53,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       l.registerCompletionItemProvider(files, {
         triggerCharacters: (can("completion").triggerCharacters || []).filter((x: string) => x !== " "),
         async provideCompletionItems(model, p, context, token) {
-          return suggestions(
+          const r = suggestions(
             await ask(
               "completion",
               {
@@ -66,6 +66,19 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
             p,
             command,
           );
+          const lang = model.getLanguageId();
+          const ours = snippetWords(lang);
+          return {
+            ...r,
+            suggestions: r.suggestions.filter((s) => {
+              const name = typeof s.label === "string" ? s.label : s.label.label;
+              // Our "for" and clangd's would stand there twice. And what it learned from C++ files is no help in C.
+              return (
+                !(s.kind === l.CompletionItemKind.Snippet && ours.has(s.filterText ?? name)) &&
+                !(lang === "c" && name.includes("::"))
+              );
+            }),
+          };
         },
         resolveCompletionItem: can("completion").resolveProvider
           ? async (item, token) => {

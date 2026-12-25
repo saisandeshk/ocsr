@@ -115,3 +115,35 @@ test("a new name reaches files whose tabs were not looked at yet, letters typed 
   for (const [path, was] of Object.entries(files)) await until(path, async () => (await text(id, path)) === was);
   assert.deepEqual(a.errors, []);
 });
+
+test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {
+  const files = {
+    "a.c": "#include <stdio.h>\nint main(void)\n{\n    \n}\n",
+    "b.cpp": "#include <vector>\nint size(std::vector<int> &v) { return v.size(); }\n",
+  };
+  await space("Suggestions", files, ["b.cpp", "a.c"]);
+  const { keyboard } = a.page;
+  const ready = a.page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  if (!(await ready.waitFor().then(() => true, () => false))) return t.skip("clangd is not here yet"); // prettier-ignore
+  const suggested = async (word: string) => {
+    await keyboard.press("Control+G");
+    await a.page.locator("dialog[open] input").waitFor();
+    await keyboard.type("4");
+    await keyboard.press("Enter");
+    await a.page.locator("dialog[open]").waitFor({ state: "detached" });
+    await keyboard.press("End");
+    await keyboard.type(word, { delay: 30 });
+    const row = a.page.locator(".suggest-widget.visible .monaco-list-row");
+    await row.first().waitFor();
+    await a.page.waitForTimeout(700);
+    const list = (await row.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    await keyboard.press("Escape");
+    for (const _ of word) await keyboard.press("Backspace");
+    return list;
+  };
+  const loop = await suggested("whi");
+  assert.equal(loop.filter((x) => /^while\b/.test(x)).length, 1, loop.join(" | "));
+  const names = await suggested("for");
+  assert.ok(!names.some((x) => x.includes("::")), names.join(" | "));
+  assert.ok((await suggested("prin")).some((x) => x.startsWith("printf")));
+});
