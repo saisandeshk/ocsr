@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { delimiter, extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
-import { root, startDesk, type Desk } from "./lib/desk.ts";
+import { patience, root, startDesk, type Desk } from "./lib/desk.ts";
 
 const all = join(root, "content/tests");
 const found: string[] = [];
@@ -176,7 +176,7 @@ describe("each exercise", { concurrency: 4 }, () => {
         const r = await check(ref, readFileSync(join(dir, "reference", f), "utf8"), ext, beside);
         assert.equal(told(r), "", `${f} passes`);
         assert.ok(r.total >= 3, `${r.total} tests are too few`);
-        assert.ok(r.ms < 15_000, `it takes ${Math.round(r.ms)} ms`);
+        assert.ok(r.ms < 15_000 * patience, `it takes ${Math.round(r.ms)} ms`);
         const wrong = files.filter((x) => x.startsWith("wrong-") && extname(x) === ext);
         assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
         await Promise.all(

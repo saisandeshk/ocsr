@@ -59,7 +59,7 @@ export class Doc {
 
 export class Docs {
   ws = "";
-  monaco: typeof M | null = null;
+  monaco = $state.raw<typeof M | null>(null);
   ensure: (lang: string) => Promise<void> = async () => {};
   all = new Map<string, Doc>();
   private changed = new Set<(path: string) => void>();

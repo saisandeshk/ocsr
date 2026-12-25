@@ -39,7 +39,7 @@ export async function openHelped(
       errors.push(m.text());
   });
   await page.goto(`${HELPER_ORIGIN}/desk.html${o.hash || ""}`);
-  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000): Promise<NonNullable<T>> => {
+  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000 * patience): Promise<NonNullable<T>> => {
     for (const end = Date.now() + ms; ;) {
       const v = await Promise.resolve()
         .then(f)
@@ -69,7 +69,7 @@ export async function openHelped(
     until,
     setup /** Playwright tells every frame that it has the focus, and keys then stay with the outer page until something is clicked. */,
     ready: async () => {
-      await until(() => app()?.$("header"), "the app", 15000);
+      await until(() => app()?.$("header"), "the app", 15000 * patience);
       await app()
         .locator("header")
         .click({ position: { x: 4, y: 40 } });

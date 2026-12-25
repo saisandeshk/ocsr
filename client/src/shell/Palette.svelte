@@ -92,10 +92,13 @@
     const mode = only;
     const stop = new AbortController();
     const own = lookup;
-    if (asked !== `${mode}\n${q}`) at = 0;
+    // Another question starts at the top, and an Enter that waited was meant for the one before.
+    if (asked !== `${mode}\n${q}`) {
+      at = 0;
+      waiting = null;
+    }
     asked = `${mode}\n${q}`;
     ready = "\0";
-    waiting = null;
     const wait = setTimeout(
       async () => {
         if (own && !text.startsWith(">")) {

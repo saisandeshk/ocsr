@@ -1,4 +1,5 @@
 // What git knows about the open workspace: marks in the file tree, and in the margin what changed since the last commit.
+import type { GitState } from "../../../shared/git";
 import { compare, lines } from "../../../shared/merge";
 import { api, enc } from "../core/api";
 import { on } from "../core/events.svelte";
@@ -7,8 +8,8 @@ import type { Doc } from "./docs.svelte";
 import { ide, type Mark } from "./ide.svelte";
 
 class Git {
-  repos = $state.raw<{ root: string; branch: string }[]>([]);
-  changes = $state.raw<Record<string, string>>({});
+  repos = $state.raw<GitState["repos"]>([]);
+  changes = $state.raw<GitState["changes"]>({});
   private ignored = $state.raw(new Set<string>());
   /** Folders with something changed in them. */
   folders = $derived(
@@ -47,7 +48,7 @@ class Git {
   async refresh() {
     const id = desk.ws?.id;
     if (!id) return;
-    const g = await api.get(`/workspaces/${id}/git`).catch(() => null);
+    const g = await api.get<GitState>(`/workspaces/${id}/git`).catch(() => null);
     if (!g || desk.ws?.id !== id) return;
     this.repos = g.repos;
     this.changes = g.changes;

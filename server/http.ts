@@ -9,9 +9,11 @@ import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** What to type in a terminal, where only that helps. */ type?: string;
+  constructor(status: number, message: string, type?: string) {
     super(message);
     this.status = status;
+    this.type = type;
   }
 }
 
@@ -243,6 +245,7 @@ export class Http {
       res.writeHead(status, { "Content-Type": "application/json" }).end(
         JSON.stringify({
           error: status === 500 ? "Something went wrong on the server. Its log has the details." : e.message,
+          type: e instanceof Fail ? e.type : undefined,
         }),
       );
     }

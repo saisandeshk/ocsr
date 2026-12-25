@@ -8,7 +8,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 </picture>
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
-- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, and a view of the assembly your compiler made.
+- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made.
 - **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
@@ -40,6 +40,7 @@ Click the icon. It opens the way to your machine, and closes it again after the 
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
+| `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |
