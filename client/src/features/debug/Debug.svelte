@@ -372,7 +372,7 @@
             Show more calls
           </button>{/if}{/if}
       <h3 class="label">
-        <span>Stops</span><Menu items={add} align="end" width={230}>
+        <span>Breakpoints</span><Menu items={add} align="end" width={230}>
           {#snippet button({ toggle })}<button class="opt" onclick={toggle}>Add</button>{/snippet}
         </Menu>
       </h3>

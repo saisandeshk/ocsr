@@ -51,6 +51,26 @@ test("the first Python program runs while numpy and its friends are still on the
   assert.equal((await pythons.pick(dir, [], true)).python, "/full/python");
 });
 
+test("three letters in the middle of a word do not find a station", () => {
+  const atlas = {
+    paths: [],
+    topics: Object.fromEntries(
+      ["Digital Logic Design", "Version Control with Git", "Deep Learning with PyTorch"].map((title, i) => [
+        i,
+        { id: String(i), title, scope: "", paths: ["x"] },
+      ]),
+    ),
+  } as any;
+  assert.deepEqual(
+    search(atlas, "git", 5).map((m) => m.title),
+    ["Version Control with Git"],
+  );
+  assert.deepEqual(
+    search(atlas, "torch", 5).map((m) => m.title),
+    ["Deep Learning with PyTorch"],
+  );
+});
+
 test("a server that never answered is not a download that broke off", async () => {
   const nobody = Object.assign(new AggregateError([]), { code: "ETIMEDOUT" });
   assert.equal(said(nobody, "https://far.example/a.zip").message, "far.example does not answer.");

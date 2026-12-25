@@ -37,7 +37,7 @@
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
   import { desk, identify } from "../../core/desk.svelte";
-  import { emit } from "../../core/events.svelte";
+  import { emit, on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { sourceViews } from "../../core/registry";
   import { fail, toast } from "../../core/toast.svelte";
@@ -344,6 +344,8 @@
       untrack(() => desk.mark(id, { passage: undefined }));
     }
   });
+  // The reader's own program was started again: its page follows.
+  $effect(() => on("port", (e) => void (portOf(url)?.port === e.port && reload())));
   // The browser says it is online a little before anything gets through, so once is not enough.
   $effect(() => {
     if (failed?.error !== "INTERNET_DISCONNECTED") return;

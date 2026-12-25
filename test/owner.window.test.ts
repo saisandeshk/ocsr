@@ -1,5 +1,6 @@
 // An owner's evenings in the window: what only goes wrong between two screens, or between two days.
 import assert from "node:assert/strict";
+import { createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
 
@@ -31,6 +32,31 @@ test("arguments that stand under a bracket are not the indentation of the file",
   await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
   await a.go("/w/" + (await space("Bracket in C", { "f.c": c })));
   await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
+});
+
+test("the page of one's own server follows when the server is started again", async () => {
+  const free = (p: number): Promise<number> =>
+    new Promise((done) => {
+      const probe = createServer().once("error", () => done(free(p + 1)));
+      probe.listen(p, "127.0.0.1", () => probe.close(() => done(p)));
+    });
+  const port = await free(8420);
+  const text = (says: string) =>
+    `import http from "node:http";\nhttp.createServer((_, r) => r.setHeader("Content-Type", "text/html").end("<h1>${says}</h1>")).listen(${port}, "127.0.0.1");\n`;
+  const id = await space("A page of mine", { "server.mjs": text("First") });
+  const inside = a.page.frameLocator("iframe").locator("h1");
+  await a.go("/w/" + id);
+  // What listens already when the desk first looks is no news.
+  await a.page.waitForTimeout(1500);
+  await line().click();
+  await a.page.keyboard.press("Control+Enter");
+  await a.page.getByRole("button", { name: "Open it beside the code" }).click();
+  await inside.filter({ hasText: "First" }).waitFor();
+  await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files: { "server.mjs": text("Second") } });
+  await a.page.locator(".monaco-editor .view-line", { hasText: "Second" }).waitFor();
+  await line().click();
+  await a.page.keyboard.press("Control+Enter");
+  await inside.filter({ hasText: "Second" }).waitFor();
 });
 
 test("back from the map, a workspace runs its programs, and shows what the last one said", async () => {

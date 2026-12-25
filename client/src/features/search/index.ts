@@ -22,6 +22,7 @@ const row = (h: Found): Row => ({
   text: h.kind === "topic" ? undefined : h.kind === "word" ? h.text : h.head ? `${h.head}: ${h.text}` : h.text,
   run: () => openHit(h),
 });
+const many = (s: string) => s.trim().split(/\s+/).length;
 const some = (id: string, heading: string, order: number, kinds: string[], most: number) =>
   registerFinder({
     id,
@@ -32,6 +33,8 @@ const some = (id: string, heading: string, order: number, kinds: string[], most:
       const best = a.hits[0]?.score ?? 1;
       const list = a.hits
         .filter((h) => kinds.includes(h.kind) && h.score > best * (id === "words" ? 0.5 : 0.22))
+        // "git bisect run" is not what "git" means.
+        .filter((h) => h.kind !== "word" || many(h.title) <= many(q))
         .slice(0, most);
       return list.map(row);
     },
