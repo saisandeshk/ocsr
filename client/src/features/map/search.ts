@@ -1,4 +1,5 @@
-// Stations and lines by name. A word at the start counts most, then the start of any word, then anywhere, then the description.
+// Stations and lines by name. A whole word counts most: "C" is a language before it is how forty names begin. Then the start of
+// the name, the start of any word, anywhere, and the description.
 import type { Atlas } from "../../../../shared/types";
 export type Match = { id: string; title: string; path: string; line?: boolean; score: number };
 export function search(a: Atlas, q: string, most: number): Match[] {
@@ -8,10 +9,12 @@ export function search(a: Atlas, q: string, most: number): Match[] {
     const m = more.toLowerCase();
     let s = 0;
     for (const w of words) {
+      const plain = w.replace(/[^\w]/g, "\\$&");
       const i = t.indexOf(w);
-      if (i === 0) s += 8;
+      if (new RegExp(`(^|\\W)${plain}(?![\\w+#])`).test(t)) s += 12;
+      else if (i === 0) s += 8;
       else if (i > 0) s += /\W/.test(t[i - 1]) ? 6 : 2;
-      else if (new RegExp("(^|\\W)" + w.replace(/[^\w]/g, "\\$&")).test(m)) s += 1;
+      else if (new RegExp("(^|\\W)" + plain).test(m)) s += 1;
       else return 0;
     }
     return s + 4 / Math.sqrt(t.length);

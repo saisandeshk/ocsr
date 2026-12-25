@@ -1,0 +1,52 @@
+// An owner's evenings in the window: what only goes wrong between two screens, or between two days.
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+
+let d: Desk;
+let a: Awaited<ReturnType<typeof openApp>>;
+before(async () => {
+  d = await startDesk();
+  a = await openApp(d);
+  a.page.setDefaultTimeout(8000 * patience);
+});
+after(async () => {
+  await a.browser.close();
+  await d.stop();
+});
+
+async function space(name: string, files: Record<string, string>) {
+  const { id } = (await d.api("POST", "/workspaces", { name })).data;
+  await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
+  const [first] = Object.keys(files);
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: [first], active: first } });
+  return id as string;
+}
+const line = () => a.page.locator(".monaco-editor .view-line").first();
+
+test("back from the map, a workspace runs its programs, and shows what the last one said", async () => {
+  const id = await space("Evening", { "a.sh": "echo hello $1\n" });
+  const other = await space("Other", { "b.sh": "echo other\n" });
+  const says = a.page.locator(".out .row b");
+  const run = async () => {
+    await line().click();
+    await a.page.keyboard.press("Control+Enter");
+    await shown(a.page, says.filter({ hasText: "Finished" }));
+  };
+  await a.go("/w/" + id);
+  await run();
+  for (const place of ["/map", "/", "/w/" + other]) {
+    await a.go(place);
+    if (place.startsWith("/w/")) await shown(a.page, line());
+    await a.go("/w/" + id);
+    await shown(a.page, says.filter({ hasText: "Finished" }));
+    await a.page.locator(".monaco-editor .view-line", { hasText: "hello" }).waitFor();
+    await run();
+  }
+  await line().click({ button: "right" });
+  const offers = a.page.getByText("Find in your lessons");
+  await shown(a.page, offers.first());
+  assert.equal(await offers.count(), 1, "the menu offers a thing once, however many workspaces were open");
+  await a.page.keyboard.press("Escape");
+  assert.deepEqual(a.errors, []);
+});

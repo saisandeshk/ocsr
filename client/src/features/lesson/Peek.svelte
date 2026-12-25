@@ -57,7 +57,7 @@
   {#if at?.word}<p class="term">{at.word.term}</p>
     <p class="lesson small">{@html at.word.html}</p>
     {#if at.word.say}<p class="from">
-        {at.word.say}
+        say {at.word.say}
       </p>{/if}
   {:else if at && d}<p class="from">
       <Station

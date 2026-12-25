@@ -9,7 +9,7 @@
   import Button from "../../ui/Button.svelte";
   import { listed, problems } from "./problems.svelte";
   import { runner } from "./run.svelte";
-  import { code } from "./words";
+  import { said } from "./words";
   let { active: _ }: { active: boolean } = $props();
   let box: HTMLElement;
   const files = $derived.by(() => {
@@ -55,10 +55,12 @@
       <div class={["item", p.severity, { now: problems.at && listed(problems.at, p) }]}>
         <button class="pick" aria-current={!!problems.at && listed(problems.at, p)} onclick={() => pick(p)}>
           <Icon size={14} strokeWidth={1.9} aria-label={p.severity} /><span class="say">
-            {#each code(first.replace(/[‘’]/g, "`")) as [t, isCode]}{#if isCode}<code>
+            {#each said(first) as [t, isCode]}{#if isCode}<code>
                   {t}
                 </code>{:else}{t}{/if}{/each}{#if rest.length}<small>{rest.join(" ")}</small>{/if}
-          </span><span class="from num">{p.code && p.code.length < 26 ? p.code : p.source}</span><span class="num pos">
+          </span><span class="from num">{p.code && /^[^_]{1,25}$/.test(p.code) ? p.code : p.source}</span><span
+            class="num pos"
+          >
             {p.line}:{p.column}
           </span>
         </button>

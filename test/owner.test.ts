@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
+import { search } from "../client/src/features/map/search.ts";
 import { App } from "../server/app.ts";
+import { unended } from "../server/modules/lsp/servers.ts";
 import { Pythons } from "../server/python.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -46,4 +48,25 @@ test("the first Python program runs while numpy and its friends are still on the
   assert.equal(await Promise.race([needs, new Promise((r) => setTimeout(r, 300, "waits"))]), "waits");
   tools.settled = true;
   assert.equal((await pythons.pick(dir, [], true)).python, "/full/python");
+});
+
+test("a missing semicolon is missing at the end of its line, not at the word that follows it", () => {
+  const text = "int main(void)\n{\n    int a = 1  // one, see http://x\n\n    // and then\n    return a;\n}\n";
+  const found = (line: number, character: number, message = "Expected ';' at end of declaration") =>
+    unended({ message, range: { start: { line, character } } }, text)?.start;
+  assert.deepEqual(found(5, 4), { line: 2, character: 13 });
+  assert.equal(found(5, 11), undefined, "it is on the line itself");
+  assert.equal(found(5, 4, "Expected expression"), undefined);
+});
+
+test("the map finds a language by its whole name first, however short that is", () => {
+  const station = (id: string, title: string) => ({ id, title, scope: "", paths: ["core"] });
+  const atlas = {
+    paths: [{ id: "core", name: "Core Computer Science", short: "Core CS", tagline: "" }],
+    topics: [station("causal", "Causal Inference"), station("c", "Programming II: C"), station("cpp", "Modern C++")],
+  };
+  const first = (q: string) => search(atlas as any, q, 8)[0].title;
+  assert.equal(first("C"), "Programming II: C");
+  assert.equal(first("c++"), "Modern C++");
+  assert.equal(first("caus"), "Causal Inference");
 });

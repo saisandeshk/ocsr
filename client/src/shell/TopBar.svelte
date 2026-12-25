@@ -105,7 +105,7 @@
       </Menu>
     {:else}<nav aria-label="Screens">
         {#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button
-            aria-current={route.view === v ? "page" : undefined}
+            aria-current={route.view === v ? "page" : v === "map" && route.view === "topic" ? "true" : undefined}
             onclick={() => go(to)}
           >
             {label}{#if screens.get(v)?.badge?.()}<i>{screens.get(v)!.badge!()}</i>{/if}

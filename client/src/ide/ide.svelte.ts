@@ -176,7 +176,11 @@ class Ide {
   async load() {
     const w = desk.ws;
     if (!w) return;
-    if (this.ws === w.id) return void this.refresh();
+    if (this.ws === w.id) {
+      // Back from the map: everything is still here, but whoever left with the workspace has to hear that it is.
+      void this.refresh();
+      return void emit("ide", { id: w.id });
+    }
     const s = w.ide;
     this.ready = false;
     this.panel = s.panel ?? null;

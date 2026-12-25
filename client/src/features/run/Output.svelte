@@ -84,7 +84,7 @@
             ? [
                 s.runMs !== undefined && took(s.runMs),
                 s.peakKb && amount(s.peakKb * 1024),
-                s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
+                s.cached || !s.buildMs || s.buildMs < 5 || s.runMs === undefined ? "" : `built in ${took(s.buildMs)}`,
               ]
             : [
                 comes?.phase === "downloading" && `${amount(comes.loaded)} of ${amount(comes.total)}`,

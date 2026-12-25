@@ -22,3 +22,5 @@ export const code = (text: string): [string, boolean][] =>
     .split("`")
     .map((t, i) => [t, i % 2 === 1] as [string, boolean])
     .filter(([t]) => t);
+/** The same for a compiler's message, which has quotes around code: ‘;’ from gcc, ';' from clang. */
+export const said = (message: string) => code(message.replace(/[‘’]/g, "`").replace(/(^|[\s(])'([^']+)'/g, "$1`$2`"));

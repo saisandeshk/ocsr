@@ -2,7 +2,6 @@
 import { Search } from "@lucide/svelte";
 import type { Found } from "../../../../shared/search";
 import { command, run } from "../../core/commands.svelte";
-import { on } from "../../core/events.svelte";
 import { registerFinder, registerScreen, type Found as Row } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
 import { ide } from "../../ide/ide.svelte";
@@ -92,14 +91,12 @@ command(
     run: (q?: string) => go("/search" + (typeof q === "string" && q ? "?q=" + encodeURIComponent(q) : "")),
   },
 );
-on("ide", () => {
-  ide.onMenu(() => [
-    {
-      label: "Find in your lessons",
-      icon: Search,
-      keys: "Alt+F1",
-      run: () =>
-        void run("palette.open", here() || (ide.model()?.getWordAtPosition(ide.editor!.getPosition()!)?.word ?? "")),
-    },
-  ]);
-});
+ide.onMenu(() => [
+  {
+    label: "Find in your lessons",
+    icon: Search,
+    keys: "Alt+F1",
+    run: () =>
+      void run("palette.open", here() || (ide.model()?.getWordAtPosition(ide.editor!.getPosition()!)?.word ?? "")),
+  },
+]);

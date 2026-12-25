@@ -943,6 +943,10 @@
     margin-top: 0.15em;
     font-size: 0.94em;
   }
+  /* The heading that said so is not here. */
+  .lesson .words td:nth-child(3):not(:empty)::before {
+    content: "say ";
+  }
   .lesson .box-voice {
     grid-template-columns: 1fr;
   }
