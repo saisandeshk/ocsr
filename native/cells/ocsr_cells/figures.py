@@ -268,6 +268,12 @@ def turned(figure):
                 set_(part, "_color", turn_any(own["_color"]))
             elif isinstance(part, (Line2D, Patch, Collection)):
                 mapped = isinstance(part, Collection) and part.get_array() is not None
+                if mapped and getattr(part, "colors", None) is not None and "_A" in own:
+                    # contour(colors="k") takes the colors it was given from a map, at every drawing anew.
+                    part.update_scalarmappable()
+                    for name in ("_A", "_edge_is_mapped", "_face_is_mapped"):
+                        set_(part, name, None if name == "_A" else False)
+                    mapped = False
                 for name in NAMES:
                     if name in own and not (mapped and "face" in name):
                         set_(part, name, turn_any(own[name]))

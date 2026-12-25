@@ -228,7 +228,7 @@ describe("the real ones", () => {
   before(async () => {
     d = await startDesk();
     ws = (await d.api("POST", "/workspaces", { name: "Controls" })).data.id;
-    lacks = await rich(d, ws, "ipywidgets", "tqdm");
+    lacks = await rich(d, ws, "ipywidgets", "tqdm", "matplotlib");
   });
   after(() => d.stop());
   const real = (name: string, f: () => Promise<void>) =>
@@ -346,6 +346,24 @@ describe("the real ones", () => {
     await w.until(() => w.cell(0)!.facts.phase === "done" && !w.waits.length && w.session.phase === "idle");
     const [value] = await w.run("s.value");
     assert.deepEqual([value.text, w.controls.get(w.named("s"))!.value, a.phase], ["7", 7, "done"]);
+    w.close();
+  });
+
+  real("lines that were asked to be black can be seen on a dark page, and are black again afterwards", async () => {
+    const w = await win("contour.py");
+    const [a] = await w.run(
+      [
+        "import matplotlib.pyplot as plt, numpy as np",
+        "from ocsr_cells.figures import turned",
+        "f, ax = plt.subplots(); c = ax.contour([[0, 1], [1, 0]], levels=[.5], colors='k')",
+        "edge = lambda: (f.canvas.draw(), c.get_edgecolor()[0][:3].tolist())[1]",
+        "before = edge()",
+        "with turned(f): dark = edge()",
+        "after = edge(); plt.close()",
+        "before, min(dark) > .8, after",
+      ].join("\n"),
+    );
+    assert.equal(a.text, "([0.0, 0.0, 0.0], True, [0.0, 0.0, 0.0])");
     w.close();
   });
 

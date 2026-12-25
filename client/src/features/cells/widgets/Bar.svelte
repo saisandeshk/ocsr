@@ -70,8 +70,9 @@
 
 {#if words}<div class="line">
     {#if name}<span class="name">{name}</span>{/if}
-    {@render track()}
-    {#if percent}<b>{percent}</b>{/if}
+    <span class="way">
+      {@render track()}{#if percent}<b>{percent}</b>{/if}
+    </span>
     {#if said}<span class="says">
         <span>{said.done}</span><span>{said.time}</span>{#if said.rate}<span>{said.rate}</span>{/if}
         {#if said.more}<span class="extra">{said.more}</span>{/if}
@@ -98,17 +99,31 @@
     letter-spacing: 0;
     overflow-wrap: anywhere;
   }
+  .way {
+    display: flex;
+    flex: 0 1 360px;
+    align-items: center;
+    gap: 8px;
+    min-width: min(180px, 100%);
+  }
   b {
     min-width: 4ch;
     color: var(--ink);
     font-weight: 500;
     text-align: right;
   }
+  /* The words grow and shrink while it runs. The bar does not: they have the room beside it, or a line of their own. */
   .says {
     display: flex;
+    flex: 1 1 0;
     flex-wrap: wrap;
     gap: 0 14px;
     overflow-wrap: anywhere;
+  }
+  @container (width < 800px) {
+    .says {
+      flex-basis: 100%;
+    }
   }
   .extra {
     color: var(--ink-2);
@@ -121,9 +136,6 @@
     border-radius: 3px;
     background: var(--line-2);
     overflow: hidden;
-  }
-  .line .track {
-    max-width: 320px;
   }
   i {
     position: absolute;

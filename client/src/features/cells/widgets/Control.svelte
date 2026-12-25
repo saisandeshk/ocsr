@@ -73,7 +73,7 @@
       {
         named: name,
         long: long.test(kind) && c.orientation !== "vertical",
-        high: /^(Textarea|RadioButtons|Select|SelectMultiple)$/.test(kind),
+        high: /^(Textarea|RadioButtons|ToggleButtons|Select|SelectMultiple)$/.test(kind),
         tall: c.orientation === "vertical" && /Slider|Progress/.test(kind),
         sized: sized(host, c),
         inset: kind === "Checkbox" && c.indent !== false,
@@ -103,6 +103,7 @@
     max-width: 100%;
   }
   .bar {
+    container-type: inline-size;
     grid-template-columns: minmax(0, 1fr);
     min-height: 26px;
   }
