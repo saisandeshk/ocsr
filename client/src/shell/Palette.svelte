@@ -1,7 +1,7 @@
 <script lang="ts">
   // One box for everything: a pasted link opens, words search your whole library, and every command is here too.
   // A lookup borrows the box for one thing, such as the files of the workspace.
-  import { Command as Cmd, Globe, Search } from "@lucide/svelte";
+  import { ChevronRight, Globe, Search } from "@lucide/svelte";
   import { flushSync } from "svelte";
   import { command, commands, keysOf, run } from "../core/commands.svelte";
   import { desk, identify, openLink } from "../core/desk.svelte";
@@ -135,7 +135,7 @@
           rows: c.map((c) => ({
             title: c.title,
             note: c.group,
-            icon: c.icon || Cmd,
+            icon: c.icon || ChevronRight,
             keys: keysOf(c.id).split(" ")[0],
             run: () => {
               lately = [c.id, ...lately.filter((x) => x !== c.id)].slice(0, 30);

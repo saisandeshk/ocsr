@@ -3,6 +3,7 @@
   // Strips that share a `kind` (and differ in `name`) exchange tabs by dragging.
   import type { Snippet } from "svelte";
   import { X } from "@lucide/svelte";
+  import { follow, reveal } from "./strip";
   let {
     items,
     active,
@@ -47,9 +48,7 @@
   $effect(() => {
     active;
     items.length;
-    requestAnimationFrame(() =>
-      strip?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    );
+    requestAnimationFrame(() => reveal(strip));
   });
   function key(e: KeyboardEvent, i: number) {
     const n = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: items.length - 1 }[e.key];
@@ -90,6 +89,7 @@
   {@render start?.()}
   <div
     bind:this={strip}
+    {@attach follow}
     class="strip fades"
     role="tablist"
     aria-label={label}

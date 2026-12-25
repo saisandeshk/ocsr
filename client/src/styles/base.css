@@ -376,9 +376,10 @@ dialog::backdrop {
   background: var(--veil);
 }
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 180ms;
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: var(--fast);
   }
   @starting-style {
     [popover].sheet:popover-open,
@@ -399,6 +400,7 @@ dialog::backdrop {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; /* or what goes on for ever would flicker */
     transition-duration: 0.01ms !important;
   }
 }

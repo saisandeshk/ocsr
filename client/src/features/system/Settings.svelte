@@ -158,7 +158,7 @@
             ? "ocsr starts with the machine"
             : s.runs === "service"
               ? "ocsr starts when you log in there. To start it with the machine, run this there once:"
-              : "ocsr runs until the machine restarts. Opening it from a laptop starts it again"}
+              : "ocsr runs until the machine restarts. Opening it from a laptop starts it again."}
       </small>
     </span>
   </div>
@@ -189,7 +189,7 @@
 
   <div class="row">
     <span>
-      Backup<small>All of {s?.home ?? "~/ocsr"} as one file. This desk's key is in it, so keep it private</small>
+      Backup<small>All of {s?.home ?? "~/ocsr"} as one file. This desk's key is in it, so keep it private.</small>
     </span><Button onclick={() => here.backup()}>Back up</Button>
   </div>
   <div class={["row", { open: here.adding && s }]}>
@@ -229,7 +229,7 @@
   <div class="row">
     <span>
       Fetched and prepared<small>
-        In {s?.cache ?? "~/.cache/ocsr"}. It can be deleted, and comes back when it is needed
+        In {s?.cache ?? "~/.cache/ocsr"}. It can be deleted, and comes back when it is needed.
       </small>
     </span><span class="num">{disk ? size(disk.cache) : ""}</span>
   </div>

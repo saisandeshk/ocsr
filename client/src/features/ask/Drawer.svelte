@@ -149,12 +149,10 @@
             /><Button look="quiet" size="s" icon={Trash2} label="Forget this" onclick={() => asking.forget(t)} />
           </div>{/if}
       </article>
-    {:else}
-      <Blank>
-        Ask about what you read, your code, or a test that fails. For exercises you get hints, and the solution only
-        when you ask for it.
-      </Blank>
-    {/each}
+    {:else}{#if asking.ready}<Blank>
+          Ask about what you read, your code, or a test that fails. For exercises you get hints, and the solution only
+          when you ask for it.
+        </Blank>{/if}{/each}
   </div>
   <form
     onsubmit={(e) => {
@@ -212,7 +210,7 @@
           disabled={!asking.draft.trim()}
         />{/if}
     </div>
-    {#if offers.length}<div class={["offers", { off: asking.draft || asking.busy }]}>
+    {#if offers.length}<div class={["offers fades", { off: asking.draft || asking.busy }]}>
         {#each offers as o (o)}<button type="button" onclick={() => asking.send(o)}>{o}</button>{/each}
       </div>{/if}
     {#if !asking.using}<p class="nobody">
@@ -268,7 +266,8 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 14px 24px 0;
+    scrollbar-gutter: stable both-edges; /* its text stands over the box, whether it scrolls or not */
+    padding: 14px 14px 0;
   }
   article {
     position: relative;
@@ -406,12 +405,12 @@
     outline: none;
     scrollbar-width: none;
   }
+  /* One line, whatever is offered: the box above it stays where it is when you turn to another page. */
   .offers {
     display: flex;
-    flex-wrap: wrap;
-    gap: 2px 14px;
-    margin-top: 8px;
-    padding-left: 12px;
+    gap: 14px;
+    margin: 8px 0 0 12px;
+    white-space: nowrap;
   }
   .offers.off {
     visibility: hidden;
@@ -437,7 +436,7 @@
   }
   @container (width < 420px) {
     .log {
-      padding: 14px 14px 0;
+      padding: 14px 2px 0;
     }
     form {
       padding: 8px 12px 12px;

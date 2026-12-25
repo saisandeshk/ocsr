@@ -105,6 +105,8 @@ class Ide {
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
+  /** The files and the tabs of this workspace are here. Until then nothing says that there are none. */
+  ready = $state(false);
   /** The workspace the open texts belong to. */
   private ws = "";
   private dir = "";
@@ -162,18 +164,24 @@ class Ide {
     const w = desk.ws;
     if (!w) return;
     if (this.ws === w.id) return void this.refresh();
+    const s = w.ide;
+    this.ready = false;
+    this.panel = s.panel ?? null;
+    this.down = !!s.down;
     await this.saveAll();
     this.reset();
     this.ws = this.docs.ws = w.id;
     this.dir = w.dir || "";
-    await this.lib();
-    await this.refresh();
+    const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
-    const s = w.ide;
+    if (!came) {
+      // Without its files no tab can be told from a deleted one: nothing is opened, and so nothing is kept in place of what was.
+      this.ws = this.docs.ws = "";
+      const again = { label: "Try again", run: () => void this.load().catch(fail) };
+      return void toast("The files of this workspace did not arrive.", { kind: "bad", action: again });
+    }
     const here = (p: string) => this.known.has(p);
     const saved: any[] = (s.groups?.length ? s.groups : [{ tabs: s.tabs, active: s.active }]).slice(0, 2);
-    this.panel = s.panel ?? null;
-    this.down = !!s.down;
     const groups = saved
       .map((x) => {
         const g = new Group();
@@ -185,6 +193,7 @@ class Ide {
     if (groups.length > 1 && !groups[0].g.tabs.length) groups.shift();
     this.groups = groups.map((x) => x.g);
     this.at = Math.min(s.at ?? 0, groups.length - 1);
+    this.ready = true;
     await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
     if (this.ws === w.id) {
       await this.rescue();
@@ -244,9 +253,9 @@ class Ide {
   }
   async refresh() {
     const ws = this.ws;
-    if (!ws) return;
+    if (!ws) return false;
     const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null);
-    if (!tree || ws !== this.ws) return;
+    if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
     const walk = (l: Entry[]) => {
       for (const e of l) {
@@ -263,10 +272,11 @@ class Ide {
       if (!d.virtual && !d.busy && (e ? e.at !== d.at : d.at && !d.dirty)) void this.docs.look(d.path, e?.at);
     }
     for (const t of this.tabs) if (t.shows) t.at = known.get(t.path)?.at ?? t.at;
+    return true;
   }
-  /** Remembers the layout with the workspace. */
+  /** Remembers the layout with the workspace, once it is there: a page left while it was loading has no tabs yet. */
   keep() {
-    if (desk.ws?.id !== this.ws) return;
+    if (!this.ready || desk.ws?.id !== this.ws) return;
     const files = (g: Group) => g.tabs.filter((t) => !t.virtual && !t.preview);
     const groups = this.groups.map((g) => {
       this.remember(g);
@@ -999,6 +1009,7 @@ class Ide {
       }
     });
     on("reconnected", async () => {
+      if (!this.ready) return void this.load().catch(fail);
       await this.refresh();
       this.docs.again(0);
     });
