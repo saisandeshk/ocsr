@@ -133,6 +133,21 @@ describe("the panel", { skip }, () => {
     await a.page.waitForFunction(() => !!document.activeElement?.closest(".monaco-editor"));
   });
 
+  test("a lesson about processes offers it on its programs", async (t) => {
+    if (!(await d.api("GET", "/content")).data.sources.every((x: any) => x.here)) return t.skip("no lessons here");
+    const lesson = { id: "l", kind: "lesson", ref: "computer-systems/creating-processes-with-fork", title: "fork" };
+    const { id } = (await d.api("POST", "/workspaces", { name: "Lesson", sources: [lesson] })).data;
+    await a.go("/w/" + id);
+    const cell = a.page.locator(".code", { hasText: "fork()" }).filter({ has: a.page.getByRole("button", { name: "Run" }) }).first(); // prettier-ignore
+    await cell.hover();
+    await cell.getByRole("button", { name: "Watch what it asks of the kernel" }).click();
+    await row(/^(child \d+|\S+)?\s*Started child 1, process \d+/)
+      .first()
+      .waitFor();
+    const all = (await d.api("GET", "/workspaces")).data;
+    await a.go("/w/" + all.find((w: any) => w.name === "Kernel").id);
+  });
+
   test("a broken connection comes back while the program goes on, and Stop ends it", async () => {
     const calls = async () =>
       Number(/([\d,]+) calls/.exec(await panel().locator(".whole").innerText())?.[1].replaceAll(",", "") ?? 0);
