@@ -25,10 +25,10 @@ let address = location.hash;
 export const moves = () => turn;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path;
+  const leaving = untrack(() => coming.path);
+  if (leaving && o.still && o.replace) return; // a screen keeping its address up to date does not call back one that is leaving it
   if (location.hash === hash || (hash === "#/" && !location.hash)) {
-    // The address is this one already. If the page was about to leave it, it stays after all. Read untracked: a screen that
-    // keeps its address up to date in an effect would otherwise be asked again by every turn, and call each one back.
-    const leaving = untrack(() => coming.path);
+    // The address is this one already. If the page was about to leave it, it stays after all.
     if (leaving && leaving !== path) turnTo(path, () => Object.assign(route, parse()), true);
     return;
   }

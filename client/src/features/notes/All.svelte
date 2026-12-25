@@ -1,6 +1,7 @@
 <script lang="ts">
   // Everything you wrote down, in every workspace. Type to search, arrow keys to move, Enter to open a note in its place.
   import { Copy, Download, Ellipsis, Printer, Search } from "@lucide/svelte";
+  import { untrack } from "svelte";
   import type { NoteGroup } from "../../../../shared/notes";
   import { api } from "../../core/api";
   import { roadmap } from "../../core/atlas.svelte";
@@ -74,7 +75,7 @@
       `/notes${q.trim() || kind ? "?" + new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(kind ? { kind } : {}) }) : ""}`,
       { replace: true, still: true },
     );
-    const t = setTimeout(load, groups ? 60 : 0);
+    const t = setTimeout(load, untrack(() => groups) ? 60 : 0); // what it brings is no reason to ask again
     return () => clearTimeout(t);
   });
   $effect(() => {

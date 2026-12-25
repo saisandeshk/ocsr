@@ -199,6 +199,18 @@ test("keys pressed faster than a page turns end where the last one points", asyn
   await a.page.locator(".start input").waitFor();
 });
 
+test("a screen that nobody touches is quiet", async () => {
+  const asked: string[] = [];
+  a.page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  for (const to of ["/", "/map", "/library", "/notes", "/review", "/w/" + id]) {
+    await a.go(to);
+    await a.page.waitForTimeout(500);
+    asked.length = 0;
+    await a.page.waitForTimeout(500);
+    assert.ok(asked.length < 3, `${to} asked for ${asked}`);
+  }
+});
+
 test("the focus comes back from wherever it was sent", async () => {
   await a.go("/w/" + id);
   const at = () => a.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
