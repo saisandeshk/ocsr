@@ -360,7 +360,7 @@ export function words(t: Told, said = ""): string {
     const has = (n: string) => new RegExp(`\\b${n}\\b`).test(code);
     // A long one is said in short by its overloads; that is enough where the pointer rests.
     const same = names.length > 12 ? names.some(has) : names.every(has);
-    const known = /\(.*\(|^\s*(async )?def \w+\(/s.test(code) && same && (!names.length || !open.test(code));
+    const known = /\(.*\(|^\s*((async )?def|class) \w+\(/s.test(code) && same && (!names.length || !open.test(code));
     // What is left without code and links: whether it has described it.
     const rest = said.replace(/```[^]*?```|!?\[[^\]]*\]\([^)]*\)/g, "").trim();
     const described = rest.length > 40 || rest.includes((t.doc ?? "").slice(0, 30));
@@ -485,13 +485,23 @@ export function teach(books: typeof find) {
       soon = 0;
     });
   });
-  monaco.editor.registerCommand("ocsr.table", (_, path: string, name: string) => openTable(path, "=" + name, name));
+  // What a link opens is not to lie under the help it stands in.
+  const leave = () => {
+    for (const e of monaco.editor.getEditors())
+      e.getContribution<M.editor.IEditorContribution & { hideContentHover(): void }>("editor.contrib.contentHover")?.hideContentHover(); // prettier-ignore
+  };
+  monaco.editor.registerCommand("ocsr.table", (_, path: string, name: string) => {
+    leave();
+    return openTable(path, "=" + name, name);
+  });
   monaco.editor.registerCommand(
     "ocsr.about",
     async (_, path: string, ask: Omit<Question & { want: "about" }, "want">) => {
       const book = monaco.editor.getModels().map(find).find((b) => b?.path === path); // prettier-ignore
       const about = (await book?.ask({ ...ask, want: "about" }))?.about;
-      if (about) book!.tellAbout(about);
+      if (!about) return;
+      leave();
+      book!.tellAbout(about);
     },
   );
 }

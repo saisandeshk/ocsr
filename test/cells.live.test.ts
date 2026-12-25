@@ -18,6 +18,7 @@ def mix(size, deep=False):
     "Mixes it."
 config = {"lr": 0.1, "net a": 1, "net size": {"in": 4}}
 exec("hidden_size = 16; late = lambda a, b=2: a")
+late.__doc__ = "In short.\\n\\nAt length."
 
 # %%
 `;
@@ -125,7 +126,11 @@ test("what a name is now", async () => {
   const words = await over(/^mix$/, "mix", "Mixes it.");
   same(words.split("Mixes it.").length, 2, "both know it, and it is said once");
   await write("late");
-  assert.match(await over(/^late$/, "late", "a, b=2"), /\(a, b=2\)/);
+  assert.match(await over(/^late$/, "late", "a, b=2"), /\(a, b=2\)\s+In short\.\s+Read all of it/);
+  // The link leads to the panel, and the help does not stay in front of it.
+  await a.page.locator(".monaco-hover:visible a", { hasText: "Read all of it" }).click();
+  await shown(a.page, a.page.locator(".about", { hasText: "At length." }));
+  await until(async () => !(await a.page.locator(".monaco-hover:visible").count()));
 });
 
 test("the parameters of a call that the text says nothing about", async () => {
