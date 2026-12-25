@@ -522,4 +522,14 @@ test("a test in Python runs alone: only the solution is followed, and what went 
   assert.ok(!t.events.some((e) => e.kind === "crash"));
   const bad = timeline(await ask(`${folder}/solution.py`, {}, { id: "tests.py::test_02_nothing" }));
   assert.match(bad.events.find((e) => e.kind === "crash")!.text, /ZeroDivisionError/);
+
+  // In a project: what it needs lies in the folders above.
+  const files = {
+    "shop/conftest.py": "import pytest\n\n@pytest.fixture\ndef three(): return 3\n",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n",
+    "shop/tests/test_money.py": "from pay.money import add\n\ndef test_add(three):\n    assert add(1, 2) == three\n",
+  };
+  await d.api("POST", `/workspaces/${ws}/files`, { do: "write", path: "", files });
+  const part = timeline(await ask("shop/tests/test_money.py", {}, { id: "test_money.py::test_add" }));
+  assert.deepEqual(part.calls.map((c) => c.name).slice(-2), ["test_add", "add"]);
 });

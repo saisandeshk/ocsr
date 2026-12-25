@@ -555,7 +555,7 @@ def one_test():
         except SyntaxError:
             pass
     sys.settrace(on_call)
-    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
+    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", ROOT, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
     finish(int(code), escaped)
     os._exit(0)
 
