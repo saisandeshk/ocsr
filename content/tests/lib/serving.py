@@ -134,6 +134,52 @@ def run(*args, within=0, **more):
         give_up("Your program did not come to an end.")
 
 
+class Output:
+    """What a program writes into a pipe, line by line as it comes."""
+
+    def __init__(self, pipe):
+        self.fd, self.waiting, self.over = pipe.fileno(), b"", False
+
+    def more(self, seconds):
+        """Reads what is there within this time. False when nothing came."""
+        if self.over or not select.select([self.fd], [], [], seconds)[0]:
+            return False
+        piece = os.read(self.fd, 65536)
+        self.over = not piece
+        self.waiting += piece
+        return True
+
+    def line(self):
+        """The next line, without its line break."""
+        end = time.monotonic() + patience
+        while b"\n" not in self.waiting:
+            if self.over:
+                fail(f"Your program ended its output with {self.waiting.decode(errors='replace')!r} where a line was expected.")
+            if not self.more(max(0, end - time.monotonic())) and time.monotonic() >= end:
+                give_up(f"No line came from your program. Until then came {self.waiting.decode(errors='replace')!r}.")
+        line, _, self.waiting = self.waiting.partition(b"\n")
+        return line.decode(errors="replace")
+
+    def skip(self, unwanted):
+        """Leaves out lines like this one that may still have been on their way."""
+        while (line := self.line()) == unwanted:
+            pass
+        self.waiting = line.encode() + b"\n" + self.waiting
+
+    def is_silent(self, seconds=0.05):
+        """Whether nothing comes for a while."""
+        return not self.waiting and not self.more(seconds)
+
+    def rest(self):
+        """All lines until the program closes its output."""
+        end = time.monotonic() + patience
+        while not self.over:
+            if not self.more(max(0, end - time.monotonic())) and not self.over and time.monotonic() >= end:
+                give_up("Your program did not close its output.")
+        lines, self.waiting = self.waiting.decode(errors="replace").splitlines(), b""
+        return lines
+
+
 class Line:
     """One end of a connection."""
 
