@@ -58,7 +58,12 @@
       onclick={() => ide.reveal(s.line, s.column, undefined, undefined, group.editor)}
     >
       {s.name}
-    </button>{:else}{#if list.length}<i>›</i><button onclick={() => run("go.symbol")}>…</button>{/if}{/each}
+    </button>{:else}{#if list.length}<i>›</i><button
+        aria-label="Go to a function or a type"
+        onclick={() => run("go.symbol")}
+      >
+        …
+      </button>{/if}{/each}
 </nav>
 
 <style>

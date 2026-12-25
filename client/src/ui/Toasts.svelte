@@ -91,7 +91,7 @@
   }
   button:hover {
     opacity: 1;
-    background: rgb(128 128 128 / 0.22);
+    background: color-mix(in srgb, currentColor 18%, transparent);
   }
   .act {
     padding: 0 8px;

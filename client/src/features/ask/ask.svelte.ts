@@ -143,7 +143,7 @@ class Asking {
         signal: stop.signal,
       });
       if (!r.ok || !r.body)
-        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine did not answer.");
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let rest = ""; ;) {
         const { value, done } = await reader.read();

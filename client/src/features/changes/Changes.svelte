@@ -305,7 +305,7 @@
   .under {
     height: auto;
     min-height: var(--h-tool);
-    padding: 4px 5px 4px 12px;
+    padding: 4px 5px 4px 13px;
     background: color-mix(in srgb, var(--warn) 7%, transparent);
   }
   .under p {
@@ -359,7 +359,7 @@
     grid-area: say;
     display: grid;
     gap: 8px;
-    padding: 10px 10px 12px;
+    padding: 10px 12px 12px 13px;
     border-left: 1px solid var(--line);
   }
   textarea {
@@ -391,7 +391,7 @@
     align-items: center;
     gap: 8px;
     height: 24px;
-    padding: 0 12px 0 10px;
+    padding: 0 12px 0 13px;
     color: var(--ink-3);
     font: 400 12.5px/1.4 var(--sans);
     cursor: default;
@@ -499,7 +499,7 @@
     border-left: 1px solid var(--line);
   }
   .log .label {
-    padding: 4px 12px 5px;
+    padding: 4px 12px 5px 13px;
   }
   .commit {
     display: flex;
@@ -507,7 +507,7 @@
     gap: 9px;
     width: 100%;
     height: 24px;
-    padding: 0 12px;
+    padding: 0 12px 0 13px;
     color: var(--ink-2);
     font: 400 12.5px/1.4 var(--sans);
     text-align: left;
@@ -535,7 +535,7 @@
     font-size: 11.5px;
   }
   .note {
-    padding: 8px 12px;
+    padding: 8px 12px 8px 13px;
     color: var(--ink-4);
     font: 400 12.5px/1.5 var(--sans);
   }
