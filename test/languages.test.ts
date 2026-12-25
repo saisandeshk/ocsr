@@ -145,7 +145,7 @@ test("C: a mistake comes with its fix, and names are known in files that change 
     return r.map((a: any) => a.title).join();
   };
   assert.match(await offered(/Expected ';'/), /Insert ';'/);
-  assert.match(await offered(/strlen/), /Include <string\.h>/);
+  assert.match(await offered(/strlen/), /Add #include <string\.h>/);
   const uses = async (right: string) => {
     let now = "";
     for (let i = 0; i < 40 && now !== right; i++) {

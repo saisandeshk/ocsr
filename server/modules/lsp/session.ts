@@ -145,7 +145,7 @@ export class Session {
   private ended?: () => void;
 
   constructor(
-    o: Pick<Place, "dir" | "tools" | "packages" | "python" | "files"> & { name: string; ended?: () => void },
+    o: Pick<Place, "dir" | "tools" | "packages" | "libs" | "python" | "files"> & { name: string; ended?: () => void },
   ) {
     this.name = o.name;
     this.dir = o.dir;
@@ -156,6 +156,7 @@ export class Session {
       dir: o.dir,
       tools: o.tools,
       packages: o.packages,
+      libs: o.libs,
       python: o.python,
       memo: {},
       files: () => (this.list ??= o.files()),

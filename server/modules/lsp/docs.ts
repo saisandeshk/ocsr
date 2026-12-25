@@ -7,8 +7,10 @@ import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 import type { DocsPage } from "../../../shared/lsp.ts";
 import { cache } from "../../config.ts";
+import { about, libraryOf, libraryWith } from "../../headers.ts";
 import { here } from "../../packages.ts";
 import type { Tools } from "../../tools.ts";
+import { included } from "./headers.ts";
 import type { Message } from "./session.ts";
 
 type At = { line: number; character: number };
@@ -70,6 +72,26 @@ function man(q: Pick<Question, "tools">, name: string, sections: string) {
 export async function manPage(q: Pick<Question, "tools">, name: string, sections = "2,3") {
   const p = await man(q, name, sections);
   return p ? page(name, `${name}(${p.split(".").pop()})`, `https://man7.org/linux/man-pages/${p}.html`) : null;
+}
+
+/** Libraries that have a page for each function. */
+const functions: Record<string, (name: string) => string> = {
+  "libcurl": (n) => (/^(curl_|CURL(OPT|INFO|MOPT)_)/.test(n) ? `https://curl.se/libcurl/c/${n}.html` : ""),
+  "OpenSSL": (n) => (/^[A-Z\d]+(_|\d)/.test(n) ? `https://docs.openssl.org/master/man3/${n}/` : ""),
+  "ncurses": (n) => (/^[a-z_]+$/.test(n) ? `https://man7.org/linux/man-pages/man3/${n}.3x.html` : ""),
+  "SDL2": (n) => (/^SDL_/.test(n) ? `https://wiki.libsdl.org/SDL2/${n}` : ""),
+  // One page is for all of a kind.
+  "SQLite": (n) => (/^sqlite3_/.test(n) ? `https://www.sqlite.org/c3ref/${n.slice(8).replace(/(_v\d|16|64)$/, "").replace(/^(column|bind)_(?!count|name|decltype|parameter).*/, "$1_blob").replace(/^errmsg$/, "errcode")}.html` : ""),
+  "nlohmann's JSON": (n) => (/^[a-z_]+$/.test(n) ? `https://json.nlohmann.me/api/basic_json/${n}/` : ""),
+}; // prettier-ignore
+/** The page of what a library declares in this file, by the folder that its headers are in. */
+function libraryPage(file: string, name: string): DocsPage | null {
+  const inside = /\/include\/(?:[\w-]+-linux-gnu\/)?(.+)$/.exec(file)?.[1] ?? "";
+  // "glib-2.0/glib/glist.h", "eigen3/Eigen/src/Core/Matrix.h"
+  const lib = libraryOf(inside) ?? libraryOf(inside.replace(/^[^/]+\//, ""));
+  if (!lib) return null;
+  const url = functions[lib.name]?.(name);
+  return url ? page(name, `${name} in ${lib.name}`, url) : page(lib.name, lib.name, lib.url);
 }
 
 /* ── C++: cppreference ───────────────────────────────────────────────────── */
@@ -458,12 +480,23 @@ async function shellPage(q: Question) {
 
 export async function lookUp(q: Question): Promise<DocsPage | null> {
   if (q.server === "clangd") {
+    const header = included(q.text.split("\n")[q.at.line] ?? "");
+    if (header && q.at.character >= header.from - 1 && q.at.character <= header.to + 1) {
+      const url = about(header.name)?.url;
+      return url && !(header.own && existsSync(join(dirname(q.path), header.name)))
+        ? page(header.name, header.name, url)
+        : null;
+    }
     const [s] =
       (await q.ask("textDocument/symbolInfo", { textDocument: { uri: "file://" + q.path }, position: q.at })).result ||
       [];
     const word = nameAt(q.text, q.at, /\w/);
     const home = s?.declarationRange?.uri && fileURLToPath(s.declarationRange.uri);
-    if (home?.startsWith(q.dir + "/") || (s && !home)) return null;
+    // Of a macro the server does not say where it is from.
+    const macro = !home && libraryWith(word);
+    if (home?.startsWith(q.dir + "/") || (s && !home && !macro)) return null;
+    const theirs = home ? libraryPage(home, s.name) : macro && libraryPage("/include/" + macro, word);
+    if (theirs) return theirs;
     // Unknown to the compiler, often because its header is missing: then the manual is just what is needed.
     return (
       (s?.containerName ? cppPage(s.containerName + s.name) : null) ??

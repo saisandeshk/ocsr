@@ -5,6 +5,7 @@ import { isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
+import type { Libs } from "../../libs.ts";
 import type { Packages } from "../../packages.ts";
 import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
@@ -30,6 +31,7 @@ export default function (app: App) {
       dir,
       tools,
       packages: app.use<Packages>("packages"),
+      libs: app.use<Libs>("libs"),
       python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
       files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),

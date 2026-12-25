@@ -21,9 +21,10 @@ import { Fail, inside } from "../../http.ts";
 import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
+import { comesWith } from "../../headers.ts";
 import type { Libs } from "../../libs.ts";
 import { goSum, goWork, type Packages } from "../../packages.ts";
-import { tool, which, words, type Out } from "./guard.ts";
+import { tool, which, words } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
 export type Build = {
@@ -85,31 +86,9 @@ const need: Record<string, string> = {
   zig: "sudo snap install zig --classic --beta",
   make: "sudo apt install make",
 };
-/** What programs are linked with when they include these. */
-const libraries: [RegExp, string[]][] = [
-  [/^(ncurses|curses|panel|menu|form)\b/, ["-lncurses"]],
-  [/^readline\//, ["-lreadline"]],
-  [/^zlib\.h/, ["-lz"]],
-  [/^gmp/, ["-lgmp"]],
-  [/^sqlite3\.h/, ["-lsqlite3"]],
-  [/^openssl\//, ["-lssl", "-lcrypto"]],
-  [/^curl\//, ["-lcurl"]],
-  [/^gtest\//, ["-lgtest_main", "-lgtest"]],
-  [/^gmock\//, ["-lgmock_main", "-lgmock", "-lgtest"]],
-  [/^catch2\//, ["-lCatch2Main", "-lCatch2"]],
-  [/^cmocka\.h/, ["-lcmocka"]],
-  [/^SDL2\//, ["-lSDL2"]],
-  [/^liburing/, ["-luring"]],
-  [/^uv\.h/, ["-luv"]],
-  [/^pcap/, ["-lpcap"]],
-  [/^png\.h/, ["-lpng"]],
-  [/^GL\/gl/, ["-lGL"]],
-  [/^GLFW\//, ["-lglfw"]],
-  [/^X11\//, ["-lX11"]],
-];
-/** The flags for a program that includes these headers of the system, from the list above or from what the desk has fetched. */
+/** The flags for a program that includes these headers of the system. */
 export const linked = (app: App, systems: Iterable<string>) => [
-  ...new Set([...systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] ?? app.use<Libs>("libs").links(s))),
+  ...new Set([...systems].flatMap((s) => app.use<Libs>("libs").links(s))),
 ];
 /** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
@@ -392,6 +371,9 @@ export class Builder {
     if (!main) return this.part(j);
     j = { ...j, entry: main, cwd: dirname(main), files: new Files(j.dir, dirname(main)) };
     const p = program(main, j.dir);
+    // Some libraries keep their headers in a folder that has to be named. From here on the compiler knows it.
+    const libs = this.app.use<Libs>("libs");
+    for (const h of p.systems) if (!comesWith(h)) libs.has(h);
     const checks = checked(j.o);
     const cc = await this.find(p.cpp ? "g++" : "gcc", p.cpp ? "cpp" : "c");
     const version = await this.version(cc);
@@ -806,36 +788,6 @@ export class Builder {
         ...(/^run\s*:/m.test(readFileSync(j.entry, "utf8")) ? ["run"] : []),
       ]);
     throw new Fail(400, `${basename(j.path)} is not something that runs.`);
-  }
-  /** TypeScript runs without its types being checked. This checks them, beside the run. */
-  async types(id: string, path: string, signal?: AbortSignal): Promise<Out | null> {
-    const dir = this.spaces.dir(id);
-    const entry = inside(dir, path);
-    const tsc = join(import.meta.dirname, "../../../node_modules/typescript/bin/tsc");
-    return existsSync(tsc)
-      ? tool(
-          process.execPath,
-          [
-            tsc,
-            "--noEmit",
-            "--strict",
-            "--pretty",
-            "false",
-            "--skipLibCheck",
-            "--allowImportingTsExtensions",
-            "--target",
-            "esnext",
-            "--module",
-            "nodenext",
-            "--moduleResolution",
-            "nodenext",
-            "--types",
-            "",
-            basename(entry),
-          ],
-          { cwd: dirname(entry), signal },
-        )
-      : null;
   }
 }
 class Missing extends Error {

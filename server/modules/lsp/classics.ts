@@ -1,5 +1,6 @@
 // The slips in C that everybody makes once. The compiler says what it reads there; here it is what was meant, and the change
 // that puts it right. Each line of the table: what clang says, what the desk says, and what clang says only because of the same slip.
+import { inCpp, libraryWith } from "../../headers.ts";
 import type { Fix, Range } from "./slips.ts";
 
 /** Where a complaint stands. `rest`: the line from there on; `all`: every line. */
@@ -19,18 +20,25 @@ const guess = (title: string, ...edits: Edit[]): Fix => ({ title, edits, unsure:
 
 const headerOf = new Map(
   Object.entries({
+    "arpa/inet.h": "htonl htons inet_addr inet_ntoa inet_ntop inet_pton ntohl ntohs",
     "assert.h": "assert",
     "ctype.h": "isalnum isalpha isdigit islower isprint ispunct isspace isupper isxdigit tolower toupper",
+    "dirent.h": "closedir DIR opendir readdir",
+    "dlfcn.h": "dlclose dlerror dlopen dlsym RTLD_LAZY RTLD_NOW",
     "errno.h": "errno EACCES EAGAIN EEXIST EINTR EINVAL ENOENT ENOMEM EPIPE EWOULDBLOCK",
     "fcntl.h": "fcntl open O_APPEND O_CREAT O_NONBLOCK O_RDONLY O_RDWR O_TRUNC O_WRONLY",
     "limits.h":
       "CHAR_BIT CHAR_MAX INT_MAX INT_MIN LLONG_MAX LONG_MAX LONG_MIN PATH_MAX SHRT_MAX UCHAR_MAX UINT_MAX ULONG_MAX",
     "math.h":
       "acos asin atan atan2 ceil cos exp fabs floor fmod hypot log log10 log2 M_PI pow round sin sqrt tan trunc",
+    "netdb.h": "freeaddrinfo gai_strerror getaddrinfo gethostbyname",
+    "netinet/in.h": "INADDR_ANY INADDR_LOOPBACK",
+    "poll.h": "poll POLLIN POLLOUT",
     "pthread.h":
       "pthread_cond_t pthread_create pthread_join pthread_mutex_lock pthread_mutex_t pthread_mutex_unlock pthread_t",
     "semaphore.h": "sem_init sem_post sem_t sem_wait",
-    "signal.h": "kill raise sigaction signal SIGCHLD SIGINT SIGKILL SIGPIPE SIGSEGV SIGTERM",
+    "signal.h":
+      "kill raise sigaction sigaddset sigemptyset signal sigprocmask sigset_t SIGALRM SIGCHLD SIGINT SIGKILL SIGPIPE SIGSEGV SIGTERM SIGUSR1",
     "stdbool.h": "bool false true",
     "stdint.h":
       "int8_t int16_t int32_t int64_t intptr_t INT32_MAX uint8_t uint16_t uint32_t uint64_t uintptr_t SIZE_MAX UINT32_MAX",
@@ -40,28 +48,65 @@ const headerOf = new Map(
       "abort atof atoi atol bsearch calloc div exit EXIT_FAILURE EXIT_SUCCESS free getenv malloc qsort rand RAND_MAX realloc srand strtod strtol strtoul system",
     "string.h":
       "memcmp memcpy memmove memset strcat strchr strcmp strcpy strcspn strdup strerror strlen strncat strncmp strncpy strrchr strspn strstr strtok",
+    "sys/epoll.h": "epoll_create1 epoll_ctl epoll_wait EPOLLIN",
+    "sys/ioctl.h": "ioctl TIOCGWINSZ",
     "sys/mman.h": "mmap munmap MAP_ANONYMOUS MAP_FAILED MAP_PRIVATE PROT_READ PROT_WRITE",
-    "sys/socket.h": "accept bind connect listen recv send socket AF_INET SOCK_STREAM",
+    "sys/select.h": "FD_ISSET FD_SET fd_set FD_ZERO select",
+    "sys/socket.h":
+      "accept bind connect listen recv recvfrom send sendto setsockopt shutdown socket socklen_t AF_INET AF_INET6 AF_UNIX SOCK_DGRAM SOCK_STREAM SOL_SOCKET SO_REUSEADDR",
     "sys/stat.h": "fstat mkdir stat S_ISDIR S_ISREG",
+    "sys/time.h": "gettimeofday",
     "sys/wait.h": "wait waitpid WEXITSTATUS WIFEXITED WIFSIGNALED WNOHANG",
+    "termios.h": "cfmakeraw tcgetattr tcsetattr ECHO ICANON TCSANOW",
     "time.h": "clock clock_gettime CLOCK_MONOTONIC CLOCKS_PER_SEC localtime nanosleep strftime time time_t",
     "unistd.h":
       "access chdir close dup dup2 execl execlp execv execve execvp fork getcwd getpid getppid isatty lseek pid_t pipe read sbrk sleep STDERR_FILENO STDIN_FILENO STDOUT_FILENO unlink usleep write _exit",
     "stddef.h": "NULL offsetof ptrdiff_t size_t",
   }).flatMap(([header, names]) => names.split(" ").map((n) => [n, header] as const)),
 );
+/** Structures by their names. */
+const structs: Record<string, string> = {
+  addrinfo: "netdb.h",
+  dirent: "dirent.h",
+  epoll_event: "sys/epoll.h",
+  iovec: "sys/uio.h",
+  itimerval: "sys/time.h",
+  passwd: "pwd.h",
+  pollfd: "poll.h",
+  rusage: "sys/resource.h",
+  sigaction: "signal.h",
+  sockaddr: "sys/socket.h",
+  sockaddr_in: "netinet/in.h",
+  sockaddr_in6: "netinet/in.h",
+  sockaddr_un: "sys/un.h",
+  stat: "sys/stat.h",
+  termios: "termios.h",
+  timespec: "time.h",
+  timeval: "sys/time.h",
+  tm: "time.h",
+  utsname: "sys/utsname.h",
+  winsize: "sys/ioctl.h",
+};
 const has = (all: string[], header: string) =>
   all.some((l) => new RegExp(`^\\s*#\\s*include\\s*<${header.replace(/[./]/g, "\\$&")}>`).test(l));
 /** The line that brings a header, below the others. Nothing when it is there. */
-function brings(all: string[], header: string): Edit[] {
+export function brings(all: string[], header: string): Edit[] {
   if (has(all, header)) return [];
   const last = all.findLastIndex((l) => /^\s*#\s*include\b/.test(l)) + 1;
   return [edit(last, 0, 0, `#include <${header}>${last || !all[0].trim() ? "\n" : "\n\n"}`)];
 }
-/** The header a name of the C library is in, when the program does not have it yet. */
-export function missing(message: string, all: string[]) {
-  const name = /^(?:Call to undeclared (?:library )?function|Use of undeclared identifier|Unknown type name) '(\w+)'/.exec(message)?.[1]; // prettier-ignore
-  const header = name && headerOf.get(name);
+/** The header to include for a name of the C library. The server names whichever it has read it in. */
+export const homeOf = (name: string, struct = false) => (struct ? structs[name] : headerOf.get(name));
+/** The header a name of the C library or of another one is in, when the program does not have it yet. In C++ the language's own
+ *  names are looked up elsewhere (slips.ts). */
+export function missing(message: string, all: string[], n = 0, plus = false) {
+  const struct = /^(?:Variable has incomplete type|Incomplete definition of type|Invalid application of 'sizeof' to an incomplete type) '(?:struct )?(\w+)'/.exec(message)?.[1]; // prettier-ignore
+  const name = struct ?? /^(?:Call to undeclared (?:library )?function|Use of undeclared identifier|Unknown type name|Unknown class name|No template named) '(\w+)'/.exec(message)?.[1]; // prettier-ignore
+  if (!name) return;
+  let header = homeOf(name, !!struct);
+  if (plus && header && inCpp["c" + header.slice(0, -2)]) return;
+  if (!struct) header ??= libraryWith(name);
+  if (plus && name === "boost") header = `boost/${/\bboost::(\w+)/.exec(all[n] ?? "")?.[1] ?? "version"}.hpp`;
   if (!header || has(all, header)) return;
   return { name, header, message: `'${name}' needs '#include <${header}>'`, fix: fix(`Add #include <${header}>`, ...brings(all, header)) }; // prettier-ignore
 }

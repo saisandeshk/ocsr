@@ -2,9 +2,9 @@
 // names that are not imported yet with the line that brings them, and what a package is. The server does the types.
 import { readFileSync, statSync } from "node:fs";
 import { builtinModules, isBuiltin } from "node:module";
-import { basename, dirname, extname, join } from "node:path";
+import { dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { about, above, here, imports, listed, missing, popular } from "../../packages.ts";
+import { above, here, imports, listed, missing, popular } from "../../packages.ts";
 import { absent } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
 import type { Message, Session } from "./session.ts";

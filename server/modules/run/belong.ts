@@ -166,6 +166,8 @@ export function program(entry: string, root: string): Program {
       if (!statSync(p, { throwIfNoEntry: false })) {
         p = headers.find((h) => h.endsWith("/" + i)) || "";
         if (p) include.add(p.slice(0, -i.length - 1));
+        // Whoever writes "curl/curl.h" means the library as well.
+        else systems.add(i);
       }
       if (p.startsWith(root)) visit(p);
     }

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
+import type { Libs } from "../../libs.ts";
 import { goWork, type Packages } from "../../packages.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
@@ -11,6 +12,7 @@ import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
 import * as crates from "./crates.ts";
 import * as golang from "./golang.ts";
+import * as headers from "./headers.ts";
 import * as node from "./node.ts";
 import { fromRustc } from "./rustc.ts";
 import type { Message, Session } from "./session.ts";
@@ -22,6 +24,7 @@ export type Place = {
   dir: string;
   tools: Tools;
   packages: Packages;
+  libs: Libs;
   /** The Python that runs this folder's programs. */
   python: () => Promise<string>;
   files: () => string[];
@@ -167,6 +170,8 @@ function compileCommands(p: Place) {
       ],
     };
   }
+  for (const f of p.memo.readers ?? [])
+    out[f] = { workingDirectory: dirname(f), compilationCommand: [gcc, standard.c, "-c", f] };
   return out;
 }
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
@@ -234,6 +239,7 @@ export const specs: Record<string, Spec> = {
     async launch(p) {
       const { path: cmd } = await p.tools.ensure("clangd");
       cStyle();
+      p.memo.readers = headers.readers(p);
       const drivers = ["gcc", "g++", "cc", "c++", "clang", "clang++"]
         .map(which)
         .filter(Boolean)
@@ -244,7 +250,7 @@ export const specs: Record<string, Spec> = {
           "--background-index",
           "--background-index-priority=normal", // somebody may be waiting for a new name
           "-j=4",
-          "--completion-style=detailed",
+          "--completion-style=bundled",
           "--header-insertion=iwyu",
           "--header-insertion-decorators=0",
           "--limit-results=100",
@@ -261,17 +267,27 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
-    fitting: slips.c,
+    fitting: (list, text, path, p) => headers.told(slips.c(list, text, path), text, path, p),
+    around: headers.around,
     diagnose: complaint,
     mend: {
       "textDocument/hover": cHover,
-      // Whoever has typed out "else" goes on in the next line. This would leave a semicolon there.
-      "textDocument/completion": (r: any) => {
-        const some = (list: any[]) => list.filter((i) => !/^\s*else\s*\$0;$/.test(i.textEdit?.newText ?? ""));
-        return Array.isArray(r) ? some(r) : r?.items ? { ...r, items: some(r.items) } : r;
+      "textDocument/codeAction": (r: any[], _, asked) => {
+        const ours = asked.context.diagnostics.some((d: any) =>
+          d.fixes?.some((f: any) => /^Add #include/.test(f.title)),
+        );
+        return r
+          .filter((a) => !(ours && /^Include <.+> for symbol /.test(a.title)))
+          .map((a) => ({
+            ...a,
+            title: a.title
+              .replace(/^'(.+)' declared here$/, "Change to $1")
+              .replace(/^Change '(.+)' to '(.+)'$/, "Change to $2")
+              .replace(/^Include (<.+>) for symbol .+$/, "Add #include $1")
+              .replace(/^Remove #include directive$/, "Remove this #include")
+              .replace(/^Remove all unused includes$/, "Remove every #include that is not used"),
+          }));
       },
-      "textDocument/codeAction": (r: any[]) =>
-        r.map((a) => ({ ...a, title: a.title.replace(/^'(.+)' declared here$/, "Change to $1") })),
     },
   },
 

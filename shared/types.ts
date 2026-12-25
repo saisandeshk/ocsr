@@ -361,6 +361,8 @@ export type RunState = {
    *  what an administrator would type, where the desk cannot get it alone. */
   library?: string;
   libraryBy?: string;
+  /** The library that has it, by its name, where the desk knows it. */
+  libraryName?: string;
   /** What each line cost, when that was asked for: under this name at /api/cost/. */
   cost?: string;
   /** Its calls to the kernel can be seen: this is the name of the watch. */
