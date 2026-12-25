@@ -269,6 +269,10 @@
   .how:hover:not(:disabled) {
     background: var(--path-mid);
   }
+  .how:disabled {
+    background: var(--press);
+    color: var(--ink-4);
+  }
   .how span {
     font: 500 10.5px/1 var(--mono);
   }

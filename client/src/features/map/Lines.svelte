@@ -316,6 +316,11 @@
     touch-action: none;
     user-select: none;
   }
+  /* Reached with the keyboard and not on a station yet: the arrows start from here. */
+  .lines:focus-visible:not([aria-activedescendant]) {
+    outline: 2px solid var(--path);
+    outline-offset: -2px;
+  }
   .over {
     cursor: pointer;
   }
