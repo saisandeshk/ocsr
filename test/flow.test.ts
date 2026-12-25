@@ -1,0 +1,148 @@
+// The places between the parts, where a learner loses the thread: who has the keys, where one was, what comes first, what is
+// said when the line is gone.
+import assert from "node:assert/strict";
+import { after, before, mock, test } from "node:test";
+import { App } from "../server/app.ts";
+import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
+
+let d: Desk;
+let a: Awaited<ReturnType<typeof openApp>>;
+const slow = 8000 * patience;
+before(async () => {
+  d = await startDesk();
+  a = await openApp(d);
+  a.page.setDefaultTimeout(slow);
+});
+after(async () => {
+  await a.browser.close();
+  await d.stop();
+});
+
+async function space(name: string, files: Record<string, string> = {}, sources: object[] = []) {
+  const { id } = (await d.api("POST", "/workspaces", { name, sources })).data;
+  await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
+  await d.api("PATCH", "/workspaces/" + id, {
+    active: sources.length ? "s" : null,
+    ide: { tabs: Object.keys(files), active: Object.keys(files)[0] ?? null },
+  });
+  return id as string;
+}
+const visit = async (id: string, name: string) => {
+  await a.go("/w/" + id);
+  await a.page.waitForFunction((n) => document.title === n, name);
+};
+/** The front page, with something to go on with. */
+const front = async () => {
+  await space("Something");
+  await a.go("/");
+  await a.page.locator(".home .last").waitFor();
+};
+/** Waits until the keys are inside this. */
+const holds = (css: string) => a.page.waitForFunction((c) => !!document.activeElement?.closest(c), css);
+const video = { id: "s", kind: "video", url: "https://www.youtube.com/watch?v=aircAruvnKk", title: "A lecture" };
+
+test("a workspace is found again as it was left: the cursor, and the half that had the keys", async () => {
+  const { keyboard } = a.page;
+  const code = await space("Homework", { "main.c": "int main(void) {\n  return 0;\n}\n" });
+  const talk = await space("Lecture", { "b.txt": "notes\n" }, [video]);
+  await visit(code, "Homework");
+  await a.page.locator(".view-line", { hasText: "return" }).click();
+  await keyboard.press("End");
+  await keyboard.type(" // half");
+  await visit(talk, "Lecture");
+  await holds(".video"); // what was opened to be watched has the keys
+  await visit(code, "Homework");
+  await holds(".monaco-editor");
+  await keyboard.type("way");
+  await a.page.locator(".view-line", { hasText: "halfway" }).waitFor();
+  // The same through the front page, and after the window was opened anew.
+  await a.go("/");
+  await a.page.locator(".home .last").waitFor();
+  await keyboard.press("Enter");
+  await holds(".monaco-editor");
+  await keyboard.type(" there");
+  await a.page.locator(".view-line", { hasText: /halfway.there/ }).waitFor();
+  await a.page.reload();
+  await holds(".monaco-editor");
+  await keyboard.type(".");
+  await a.page.locator(".view-line", { hasText: /there\./ }).waitFor();
+});
+
+test("the palette goes back to the last workspace, and puts what is named so first", async () => {
+  const { keyboard } = a.page;
+  const one = await space("Sorting");
+  const two = await space("What is a neural network?");
+  await visit(one, "Sorting");
+  await visit(two, "What is a neural network?");
+  const first = a.page.locator("#found [role=option]").first();
+  await keyboard.press("Control+K");
+  await first.filter({ hasText: "Sorting" }).waitFor();
+  await keyboard.press("Enter");
+  await a.page.waitForFunction(() => document.title === "Sorting");
+  await keyboard.press("Control+K");
+  await keyboard.type("neural");
+  await keyboard.press("Enter");
+  await a.page.waitForFunction(() => document.title === "What is a neural network?");
+});
+
+test("a workspace without a name takes that of the first thing opened in it", async () => {
+  await front();
+  await a.page.keyboard.press("Alt+N");
+  await a.page.waitForFunction(() => document.title === "Untitled");
+  await holds(".start form");
+  await a.page.keyboard.type("https://example.com/binary-search");
+  await a.page.keyboard.press("Enter");
+  await a.page.waitForFunction(() => /binary.search/i.test(document.title));
+});
+
+test("on the front page, what is typed goes into its box, wherever the keys were", async () => {
+  await front();
+  await a.page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await a.page.keyboard.type("graphs");
+  assert.equal(await a.page.locator(".home .start input").inputValue(), "graphs");
+  await a.page.keyboard.press("Escape");
+});
+
+test("the keys of a page leave with it", async () => {
+  await front();
+  await a.go("/map");
+  await a.page.waitForFunction(() => !document.querySelector(".home .last"));
+  await a.page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await a.page.keyboard.press("Enter"); // "Continue" on the front page
+  await a.page.waitForTimeout(300);
+  assert.match(a.page.url(), /#\/map/);
+});
+
+test("a line that has gone silent is said to be gone, without anyone closing it", async () => {
+  const page = await a.context.newPage();
+  await page.clock.install();
+  await page.routeWebSocket("**/ws/events", () => {}); // open, and nothing comes
+  await page.goto(d.base + "/");
+  await page.waitForSelector("header");
+  await page.clock.fastForward(5_000);
+  assert.equal(await page.locator("header .off").count(), 0);
+  await page.clock.fastForward(26_000);
+  await page.locator("header .off", { hasText: "Reconnecting" }).waitFor({ timeout: slow });
+  await page.close();
+});
+
+test("the server is heard from every ten seconds", () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    let join!: (ws: object) => void;
+    new App({} as any, { socket: (_: string, f: typeof join) => (join = f) } as any, {} as any);
+    const said: string[] = [];
+    join({ readyState: 1, on() {}, send: (m: string) => said.push(JSON.parse(m).name) });
+    mock.timers.tick(20_000);
+    assert.deepEqual(said, ["beat", "beat"]);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("nothing went wrong on the way", () =>
+  // The lecture itself is not on this machine.
+  assert.deepEqual(
+    a.errors.filter((e) => !/ERR_|Failed to load|youtube/i.test(e)),
+    [],
+  ));

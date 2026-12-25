@@ -201,6 +201,10 @@ class Ide {
       emit("ide", { id: w.id });
     }
   }
+  /** Back in a workspace where the code was being written: the cursor is in it again. */
+  private resume() {
+    if (desk.ws?.id === this.ws && desk.ws.side === "code" && desk.free && this.active) this.enter(this.group);
+  }
   private reset() {
     for (const d of this.docs.all.values()) this.docs.drop(d);
     this.byOwner.clear();
@@ -1044,15 +1048,13 @@ class Ide {
       this.docs.again(0);
       await this.rescue();
     });
-    on("desk", () => void this.load().catch(fail));
+    on("desk", () => void this.load().then(() => this.resume(), fail));
+    on("leaving", () => this.keep());
     drafts.arrive(
       () => this.ws ?? "",
       () => this.ready && void this.rescue(),
     );
-    addEventListener("pagehide", () => {
-      this.keep();
-      this.docs.leave();
-    });
+    addEventListener("pagehide", () => this.docs.leave());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void this.saveAll();
     });

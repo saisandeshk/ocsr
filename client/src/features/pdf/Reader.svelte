@@ -82,7 +82,7 @@
     });
     try {
       const b = await api.post<Book>("/library/fetch", { url });
-      desk.patch(source.id, { ref: b.id, title: b.title, by: b.by, url: b.url || url });
+      desk.patch(source.id, { ref: b.id, title: b.title, by: b.by, url: b.url || url }, source.title);
     } catch (e: any) {
       refused = e.message;
     } finally {
