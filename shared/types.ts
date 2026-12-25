@@ -355,8 +355,9 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
-  /** A Python module it could not find. */
+  /** A package it could not find: a Python module, or a package for JavaScript, Rust or Go. `more`: others it lacks as well. */
   missing?: string;
+  more?: string[];
   /** For one the desk does not know, and so does not install by itself: the command that does. */
   install?: string;
   /** What a C or C++ program wants and this machine lacks: a header, "-lname", or "-m32" for C for 32-bit machines. `libraryBy`:

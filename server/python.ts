@@ -261,7 +261,6 @@ export class Pythons {
       .then(async () => {
         const tools = this.app.use<Tools>("tools");
         try {
-          tell({ phase: "installing" });
           const uv = (await tools.ensure("uv")).path;
           const vars = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1" };
           const dir = file && dirname(file);
@@ -271,6 +270,7 @@ export class Pythons {
             const lacks = await this.lacks(python, importsOf(file), dir);
             modules = [...new Set([...modules, ...lacks.filter((m) => KNOWN[m] && !holder(m, dir, top || dir))])];
           }
+          tell({ phase: "installing" });
           const names = modules.map((m) => KNOWN[m]);
           await tools.run(
             uv,

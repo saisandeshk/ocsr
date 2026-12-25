@@ -6,8 +6,13 @@ import { classic, missing, silent, wanted } from "./classics.ts";
 
 type Spot = { line: number; character: number };
 export type Range = { start: Spot; end: Spot };
-/** `unsure`: one of several ways, or a guess. */
-export type Fix = { title: string; edits: { range: Range; newText: string }[]; unsure?: boolean };
+/** `unsure`: one of several ways, or a guess. `command`: what is done beside the text, by the window. */
+export type Fix = {
+  title: string;
+  edits: { range: Range; newText: string }[];
+  unsure?: boolean;
+  command?: { command: string; arguments: unknown[] };
+};
 /** `fixes`: changes that the desk offers itself, before those of the server. `said`: the server's own words. */
 type Said = {
   code?: any;
@@ -41,7 +46,8 @@ export const offers = (asked: { textDocument: { uri: string }; context: { diagno
       kind: "quickfix",
       isPreferred: !f.unsure,
       diagnostics: [d],
-      edit: { changes: { [asked.textDocument.uri]: f.edits } },
+      edit: f.edits.length ? { changes: { [asked.textDocument.uri]: f.edits } } : undefined,
+      command: f.command && { title: f.title, ...f.command },
     })),
   );
 

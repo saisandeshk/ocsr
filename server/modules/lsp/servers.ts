@@ -9,6 +9,8 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
+import * as node from "./node.ts";
+import { absent } from "./python/absent.ts";
 import python_, { modules, warm } from "./python/index.ts";
 import { types } from "./python/types.ts";
 import { wanted, type Wanted } from "./python/wanted.ts";
@@ -23,6 +25,9 @@ export type Place = {
   tools: Tools;
   /** The Python that has what the programs want. `now`: the one in use, which stays while no other has more of it. */
   python: (w: Wanted, now?: string) => Promise<string>;
+  /** Whether the desk gets a module for Python with one click, and what one types to get any other. */
+  offers: (module: string) => boolean;
+  byHand: (module: string, path: string) => string;
   files: () => string[];
   open: () => string[];
   /** What is written in the files that are open. */
@@ -30,6 +35,8 @@ export type Place = {
   memo: Record<string, any>;
   /** The settings have changed: the server gets them again. */
   follow: () => void;
+  /** The problems that the server found are looked at again: more is known of what is around. */
+  again: () => void;
   /** What is being prepared, for the line at the bottom of the window. Nothing when it is done. */
   tell: (what: string) => void;
 };
@@ -53,8 +60,12 @@ export type Spec = {
   later?: (p: Place, more?: boolean) => Promise<unknown>;
   /** What a text wants of its surroundings. When there is something new, they are prepared again. */
   wants?: (text: string) => string[];
-  /** It only reports problems when asked. */
-  pull?: boolean;
+  /** A problem that may be none once they are. */
+  doubtful?: (d: any) => boolean;
+  /** It only reports problems when asked. This asks for those of one file. */
+  pull?: (x: Omit<Around, "params" | "ask">) => Promise<any[] | undefined>;
+  /** Which other files have changed when these have: packages that came with the file that lists them. */
+  along?: (paths: string[]) => string[];
   /** It learns of a file that changed or went while closed only by being shown it. */
   shown?: RegExp;
   /** It says when it begins to read all files and when it is done, even when it knew them already. */
@@ -62,7 +73,7 @@ export type Spec = {
   /** What it is given instead of a text, as many lines of the same length. */
   seen?: (text: string, path: string) => string;
   /** Which of the problems it reports are any. */
-  fitting?: (list: any[], text: string, path: string) => any[];
+  fitting?: (list: any[], text: string, path: string, p: Place) => any[];
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
   diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
@@ -303,7 +314,8 @@ export const specs: Record<string, Spec> = {
   basedpyright: {
     tool: "basedpyright",
     seen,
-    fitting: (list, text, path) => slips.python(certain(fitting(list, text, path), text), text),
+    fitting: (list, text, path, p) =>
+      slips.python(absent(certain(fitting(list, text, path), text), text, path, p), text),
     diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: python(d.message) }),
     mend: {
       "textDocument/inlayHint": (r: any[]) => r.filter(telling),
@@ -328,7 +340,7 @@ export const specs: Record<string, Spec> = {
       if (more && p.memo.python === now) return;
       p.memo.lists?.clear();
       const { names } = modules(p.memo.python);
-      void names.learn(p.tell);
+      void names.learn(p.tell).then(p.again);
       names.files(p.files());
       types(p.tools).then(
         (dirs) => {
@@ -339,6 +351,7 @@ export const specs: Record<string, Spec> = {
       );
     },
     wants: imports,
+    doubtful: (d) => d.code === "reportMissingImports" || d.code === "reportAttributeAccessIssue",
     around: python_,
     files: (p) => p.memo.python && modules(p.memo.python).names.files(p.files()),
     warm,
@@ -584,8 +597,10 @@ export const specs: Record<string, Spec> = {
   // The native compiler is its own language server: it starts in milliseconds and fetches typings (Node's, a library's) by itself, into our cache.
   typescript: {
     tool: "typescript",
-    pull: true,
-    fitting: slips.typescript,
+    pull: node.problems,
+    along: node.along,
+    fitting: node.told,
+    around: node.around,
     // Files without an import or export share one global scope: two exercises that both declare `sum` would clash and take each
     // other's types. Here each file is a program of its own, unless a project or a web page says how they belong together.
     tail: (p, text) =>

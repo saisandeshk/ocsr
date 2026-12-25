@@ -1,7 +1,7 @@
 // Language servers for the editor. A window opens /ws/lsp/<workspace>/<server> and speaks the language server protocol,
 // without the introductions: those are made here, once, however many windows there are (session.ts).
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
@@ -38,6 +38,8 @@ export default function (app: App) {
         const best = await lacks(all).then((p) => (p.n ? lacks(open) : p));
         return now && (await lacks(open, now)).n <= best.n ? now : best.python;
       },
+      offers: (module) => app.use<Pythons>("pythons").offers(module),
+      byHand: (module, path) => app.use<Pythons>("pythons").command([module], dirname(path), dir),
       files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
@@ -88,9 +90,12 @@ export default function (app: App) {
     for (const [key, s] of sessions)
       if (key.startsWith(e.workspace + "/")) s.files(e.many ? null : (e.paths as string[]).map((p) => join(s.dir, p)));
   });
-  // Without a workspace, it is the desk's own Python, which is anybody's.
+  // Without a workspace, it is the desk's own Python, which is anybody's, or its own project for single files in Rust or Go.
+  const whose: Record<string, string> = { node: "typescript", rust: "rust-analyzer", go: "gopls" };
   app.on("packages", (e) => {
-    for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
+    for (const [key, s] of sessions)
+      if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
+        void s.packages(e.paths);
   });
   // clangd learns from its environment where headers are, and only when it starts.
   app.on("libs", (e) => {

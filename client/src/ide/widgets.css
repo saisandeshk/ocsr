@@ -83,6 +83,11 @@
   background: var(--raised);
   color: var(--ink-4);
 }
+/* The box is measured before the font with this sign is there. Without its width the message took one line more than was thought,
+   and the last row, with "Quick Fix", was cut off. */
+.monaco-hover .marker-severity {
+  width: 16px;
+}
 .monaco-editor .suggest-details > .monaco-scrollable-element > .body > .header > .codicon-close:hover {
   background: var(--hover);
   color: var(--ink);

@@ -151,10 +151,15 @@ export class Session {
   /** Whether it knows its surroundings: which Python, and what that has. Until then it would say that there is nothing. */
   private settled: Promise<unknown> = Promise.resolve();
   private wanted = new Set<string>();
+  private unsure = false;
+  /** What the server has found, before anything was made of it. */
+  private raw = new Map<string, any[]>();
   /** The last lists of suggestions, as the server gave them. The window gets a number for each, and asks for the rest by it. */
   private lists = new Map<number, any[]>();
 
-  constructor(o: Pick<Place, "dir" | "tools" | "python" | "files"> & { name: string; ended?: () => void }) {
+  constructor(
+    o: Pick<Place, "dir" | "tools" | "python" | "offers" | "byHand" | "files"> & { name: string; ended?: () => void },
+  ) {
     this.name = o.name;
     this.dir = o.dir;
     this.tools = o.tools;
@@ -164,11 +169,14 @@ export class Session {
       dir: o.dir,
       tools: o.tools,
       python: o.python,
+      offers: o.offers,
+      byHand: o.byHand,
       memo: {},
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
       texts: () => [...this.docs.values()].map((d) => d.text),
       follow: () => this.follow(),
+      again: () => this.again(),
       tell: (what) => {
         if (what) this.work.set("desk", what);
         else this.work.delete("desk");
@@ -181,18 +189,29 @@ export class Session {
     const { later } = this.spec;
     if (!later) return;
     const turn = this.turn;
-    this.settled = (more ? this.settled : Promise.resolve())
+    const mine = (this.settled = (more ? this.settled : Promise.resolve())
       .then(() => later(this.place, more))
       .then(
         () => turn === this.turn && this.follow(),
         (e) => this.note(e.message),
-      );
+      )
+      .then(() => {
+        if (this.settled !== mine) return;
+        this.unsure = false;
+        this.again();
+      }));
+  }
+  private again() {
+    for (const [path, list] of this.raw) if (this.docs.has(path)) this.found(path, list);
   }
   /** `import torch` was written: that may need another Python. While it is being typed there are `t`, `to` and `tor` too. */
   private wants(text: string, now = true) {
     const more = this.spec.wants?.(text).filter((m) => !this.wanted.has(m)) ?? [];
     for (const m of more) this.wanted.add(m);
-    if (more.length && now) this.soon("wants", 150, () => this.live && this.settle(true));
+    if (!more.length) return;
+    // Until it is clear whether another has it, nobody is told that it is not here.
+    this.unsure = !!this.spec.later;
+    if (now) this.soon("wants", 150, () => this.live && this.settle(true));
   }
   /** One timer per purpose; setting it again moves it. */
   private soon(what: string, ms: number, f: () => unknown) {
@@ -345,7 +364,7 @@ export class Session {
     const s = JSON.stringify({ jsonrpc: "2.0", ...m });
     p.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`);
   }
-  private say(method: string, params?: any) {
+  say(method: string, params?: any) {
     this.write(this.child, { method, params });
   }
   /** Asks the server. The answer is a message with `result` or `error`; when the server dies, an empty result. */
@@ -514,6 +533,7 @@ export class Session {
     if (this.spec.pull) this.found(path, []);
     this.docs.delete(path);
     this.problems.delete(path);
+    this.raw.delete(path);
     if (this.live) {
       this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
       this.follow();
@@ -522,11 +542,12 @@ export class Session {
   private pull(path: string, ms: number) {
     if (this.spec.pull)
       this.soon("pull" + path, ms, async () => {
-        const r =
-          this.live &&
-          this.docs.has(path) &&
-          (await this.ask("textDocument/diagnostic", { textDocument: { uri: link(path) } }));
-        if (r && r.result?.items) this.found(path, r.result.items);
+        const d = this.docs.get(path);
+        if (!this.live || !d) return;
+        const v = d.version;
+        const list = await this.spec.pull!({ place: this.place, session: this, path, text: d.text });
+        // While it looked, the text may have moved on, and then it is asked again.
+        if (list && this.docs.get(path)?.version === v) this.found(path, list);
       });
   }
   private check(path: string) {
@@ -546,8 +567,12 @@ export class Session {
       });
   }
   private found(path: string, list: any[]) {
+    if (this.spec.doubtful) {
+      this.raw.set(path, list);
+      if (this.unsure) list = list.filter((d) => !this.spec.doubtful!(d));
+    }
     const text = this.docs.get(path)?.text;
-    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path);
+    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path, this.place);
     this.problems.set(
       path,
       this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list, text ?? "")).filter(Boolean) : list,
@@ -610,6 +635,8 @@ export class Session {
       // it has found out about the libraries, and the next `torch.` takes a second again.
       .filter((p) => !(this.docs.has(p) && now.has(p) && known.has(p)))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
+    const along = this.spec.along?.(changes.map((c) => place(c.uri)!)) ?? [];
+    if (along.length) void this.packages(along);
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
     this.spec.files?.(this.place);
@@ -622,15 +649,19 @@ export class Session {
     this.place.memo.path = [...new Set([...(this.place.memo.path ?? []), ...paths])].slice(-20);
     if (this.live) this.follow();
   }
-  /** Python packages came or went, or a whole environment, which may change which Python this is. */
+  /** Packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
-    if (!this.live || !this.spec.later) return;
+    if (!this.live) return;
     this.settle();
     await this.settled;
     this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
     // By itself it would wait five seconds for more of them. Settings, also those it has, make it look at once.
     this.told = "";
     this.follow();
+    for (const p of this.docs.keys()) {
+      this.pull(p, 100);
+      this.check(p);
+    }
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */

@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { cache } from "../../../config.ts";
 
@@ -137,12 +137,26 @@ export class Names {
     const top = module.split(".")[0];
     return [...this.own.keys()].some((p) => p.endsWith(`/${top}.py`) || p.endsWith(`/${top}/__init__.py`));
   }
+  /** Whether it has been read what there is. */
+  get known() {
+    return this.modules.size > 0;
+  }
   /** Whether there is a module of this name, and what it is that a module calls so. */
   has(module: string) {
     return this.modules.has(module);
   }
   kind(module: string, name: string) {
     return this.modules.get(module)?.get(name);
+  }
+  /** What one can import by a single name, and the modules inside one. */
+  roots() {
+    return [...this.modules.keys()].filter((m) => !m.includes("."));
+  }
+  parts(module: string) {
+    const from = module + ".";
+    return [...this.modules.keys()].flatMap((m) =>
+      m.startsWith(from) && !m.includes(".", from.length) ? [m.slice(from.length)] : [],
+    );
   }
 
   /** The reader's own files, read again when they have changed. */
@@ -360,4 +374,3 @@ export function bring(o: Offer, text: string, cell?: [from: number, to: number])
   const gap = (all[start] ?? "").trim() ? "\n" : "";
   return put(Math.min(start, all.length - 1), 0, `${line(o)}\n${cell ? "" : gap}`);
 }
-export const nameOf = (path: string) => basename(path, ".py");
