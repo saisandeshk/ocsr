@@ -2,7 +2,7 @@
 // address. It outlives the connection behind it. While that is being made anew, who knocks waits a moment instead of being sent away.
 import { createServer } from "node:net";
 
-/** @typedef {{ open: (port: number) => Promise<import("node:stream").Duplex>, full?: boolean, sock?: import("node:net").Socket }} Through */
+/** @typedef {{ open: (port: number, socket?: string) => Promise<import("node:stream").Duplex>, full?: boolean, sock?: import("node:net").Socket }} Through */
 
 /** So that whoever is on the other end knows at once. A socket that has said goodbye cannot be reset, and would stay for good. */
 const cut = (/** @type {import("node:net").Socket} */ s) => (s.writableEnded ? s.destroy() : s.resetAndDestroy());
@@ -11,7 +11,7 @@ export class Door {
   port = 0;
   /** @type {import("node:net").Server | null} */
   #server = null;
-  /** @type {{ way: Through, port: number } | null} */
+  /** @type {{ way: Through, port: number, socket: string } | null} */
   #to = null;
   #patient = false;
   /** Someone came for nothing: the desk is not where it was. */
@@ -35,8 +35,8 @@ export class Door {
       });
     });
   }
-  lead(/** @type {Through} */ way, /** @type {number} */ port) {
-    this.#to = { way, port };
+  lead(/** @type {Through} */ way, /** @type {number} */ port, socket = "") {
+    this.#to = { way, port, socket };
     for (const s of this.#waiting) void this.#pass(s);
     this.#waiting.clear();
   }
@@ -68,8 +68,8 @@ export class Door {
     } else cut(s);
   }
   async #pass(/** @type {import("node:net").Socket} */ s) {
-    const { way, port } = /** @type {{ way: Through, port: number }} */ (this.#to),
-      there = await way.open(port).catch(() => null);
+    const { way, port, socket } = /** @type {{ way: Through, port: number, socket: string }} */ (this.#to),
+      there = await way.open(port, socket).catch(() => null);
     if (!there) return (cut(s), this.missed());
     if (s.destroyed) return void there.destroy();
     there.on("error", () => {});

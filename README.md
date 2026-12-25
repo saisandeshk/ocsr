@@ -70,7 +70,7 @@ You are not tied to any of it: another machine, two machines, no second machine,
 
 ## Who can get in
 
-The desk listens only on the machine itself. The way in is SSH, with a key that can open this tunnel and nothing else, and the desk itself asks for a second key, which your laptop was given. Whoever has both can run programs as you. A backup contains the second one, so keep it private.
+The desk listens only on the machine itself. The way in is SSH, with a key that can open this tunnel and nothing else, and the desk itself asks for a second key, which your laptop was given. Whoever has both can run programs as you. A backup contains the second one, so keep it private. On a machine that you share, the app goes through a socket in your own folder, so nobody else there can pose as your desk.
 
 ## Working on it
 

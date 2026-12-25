@@ -212,7 +212,7 @@ hello() {
     mkdir -p "${keys%/*}" && chmod 700 "${keys%/*}" && touch "$keys" && chmod 600 "$keys" || die "Cannot write $keys."
     if ! grep -qF -- "$1" "$keys"; then [ -z "$(tail -c1 "$keys")" ] || echo >>"$keys"; echo "restrict,port-forwarding $1" >>"$keys"; fi
   fi
-  printf 'ocsr-laptop 1\nname %s\nport %s\nkey %s\nversion %s\n' "$(conf name | grep . || uname -n | cut -d. -f1)" "$(port)" "$(conf key)" "$(bundle_version)"
+  printf 'ocsr-laptop 1\nname %s\nport %s\nkey %s\nversion %s\nsocket %s\n' "$(conf name | grep . || uname -n | cut -d. -f1)" "$(port)" "$(conf key)" "$(bundle_version)" "$home/desk.sock"
 }
 
 # ── Commands ─────────────────────────────────────────────────────────────────

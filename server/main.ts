@@ -80,7 +80,7 @@ if (process.argv.includes("--dev")) {
   };
 }
 
-await http.listen().catch((e) => {
+await http.listen(join(home, "desk.sock")).catch((e) => {
   console.error(
     e.code === "EADDRINUSE" ? `Port ${config.port} is in use. ocsr may already be running: ./ocsr status` : e.message,
   );
@@ -94,6 +94,7 @@ for (const s of ["SIGINT", "SIGTERM"] as const)
     if (stopping) process.exit(1);
     stopping = true;
     await app.close();
+    http.close();
     process.exit(0);
   });
 process.on("unhandledRejection", (e) => console.error("Unhandled:", e));

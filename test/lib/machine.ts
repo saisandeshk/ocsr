@@ -5,7 +5,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
-import { connect, type AddressInfo, type Socket } from "node:net";
+import { connect, createServer as connections, type AddressInfo, type Socket } from "node:net";
 import { join } from "node:path";
 import { root } from "./desk.ts";
 import { scratch } from "./scratch.ts";
@@ -42,7 +42,9 @@ cd; case $1 in
   _hello) shift; [ "$1" != --still ] || shift
     if [ "$1" ] && ! grep -qF "$1" .ssh/authorized_keys 2>/dev/null; then mkdir -p .ssh; echo "restrict,port-forwarding $1" >>.ssh/authorized_keys; fi
     [ ! -e broken ] || { printf '\\n  ocsr does not start.\\n  Its disk is full.\\n\\n' >&2; exit 1; }
-    printf 'ocsr-laptop 1\\nname %s\\nport %s\\nkey %s\\nversion 1\\n' $(cat desk) ;;
+    read -r name port key socket <desk
+    printf 'ocsr-laptop 1\\nname %s\\nport %s\\nkey %s\\nversion 1\\n' $name $port $key
+    [ ! "$socket" ] || echo "socket $socket" ;;
   _forget) grep -vF "$2" .ssh/authorized_keys >keys; cat keys >.ssh/authorized_keys ;;
   update) [ ! -e broken ] || { printf '\\n  The new version cannot be fetched.\\n\\n' >&2; exit 1; }
     echo '  Fetch      looked for a new version'; echo '  Desk       running the new version' ;;
@@ -50,9 +52,11 @@ esac
 `;
 
 /** A desk that says who it is, sends as much as it is asked for, and echoes what comes over a socket. `says`: the port it is on,
- *  as far as that machine knows. `old`: from before it could show that it knows the key. */
-export async function smallDesk(key: string, port = 0, says = port, old = false) {
+ *  as far as that machine knows. `old`: from before it could show that it knows the key. `socket`: where it listens besides. */
+export async function smallDesk(key: string, port = 0, says = port, old = false, socket = "") {
   const asked: string[] = [];
+  /** How many have come in each way. */
+  const came = { port: 0, socket: 0 };
   const s: Server = createServer((q, r) => {
     asked.push(q.url!);
     const word = /^\/health(?:\?prove=(\w+))?$/.exec(q.url!);
@@ -85,11 +89,21 @@ export async function smallDesk(key: string, port = 0, says = port, old = false)
       .on("error", () => {});
   });
   await new Promise<void>((done, fail) => s.once("error", fail).listen(port, "127.0.0.1", done));
+  s.on("connection", (c) => came[c.localPort ? "port" : "socket"]++);
+  const beside = connections({ allowHalfOpen: true }, (c) => s.emit("connection", c));
+  if (socket) {
+    rmSync(socket, { force: true });
+    await new Promise<void>((done) => beside.listen(socket, done));
+  }
   return {
     port: (s.address() as AddressInfo).port,
     key,
     asked,
-    close: () => new Promise<void>((done) => (s.close(() => done()), s.closeAllConnections())),
+    came,
+    close: () => {
+      if (socket) beside.close();
+      return new Promise<void>((done) => (s.close(() => done()), s.closeAllConnections()));
+    },
   };
 }
 
@@ -113,9 +127,12 @@ export async function machine(rules: Rules = {}) {
     starts: true,
     /** Is its desk from before the app? */
     old: false,
+    /** The desk's socket, where it has one, and whether this machine lets a laptop go there. */
+    socket: "",
+    sockets: true,
     async up(port = m.is.port, key = m.is.key) {
       await m.desk?.close();
-      m.desk = await smallDesk(key, 0, port, m.old);
+      m.desk = await smallDesk(key, 0, port, m.old, m.socket);
       Object.assign(m.is, { port, key });
       m.note();
     },
@@ -123,7 +140,7 @@ export async function machine(rules: Rules = {}) {
       await m.desk?.close();
       m.desk = null;
     },
-    note: () => writeFileSync(join(home, "desk"), `${m.is.name} ${m.is.port} ${m.is.key}\n`),
+    note: () => writeFileSync(join(home, "desk"), `${m.is.name} ${m.is.port} ${m.is.key} ${m.socket}\n`),
     install() {
       mkdirSync(join(home, ".local/bin"), { recursive: true });
       writeFileSync(join(home, ".local/bin/ocsr"), OCSR, { mode: 0o755 });
@@ -239,6 +256,18 @@ export async function machine(rules: Rules = {}) {
             ch.on("error", () => {});
           });
         });
+        if (m.sockets)
+          c.on("openssh.streamlocal", (accept: any, reject: any, info: any) => {
+            let there = false;
+            const s = connect(info.socketPath, () => {
+              there = true;
+              const ch = accept();
+              ch.on("error", () => {});
+              s.pipe(ch).pipe(s);
+              ch.on("close", () => s.destroy());
+            });
+            s.on("error", () => there || reject());
+          });
         c.on("tcpip", (accept: any, reject: any, info: any) => {
           if (!m.desk || info.destPort !== m.is.port) return void reject();
           const s = connect(m.desk.port, "127.0.0.1", () => {

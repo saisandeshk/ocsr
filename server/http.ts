@@ -1,7 +1,8 @@
 // A small web server: routes, sockets, static files, and the lock on the door.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { chmodSync, createReadStream, existsSync, rmSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer as createConnections, type Server } from "node:net";
 import { extname, join, normalize, sep } from "node:path";
 import type { Duplex } from "node:stream";
 import { brotliCompress, constants, gzip } from "node:zlib";
@@ -152,11 +153,31 @@ export class Http {
     this.sockets.push({ ...pattern(path), handle });
   }
 
-  listen() {
-    return new Promise<void>((done, fail) => {
+  async listen(socket?: string) {
+    await new Promise<void>((done, fail) => {
       this.server.once("error", fail);
       this.server.listen(this.port, "127.0.0.1", () => done());
     });
+    if (socket) await this.beside(socket);
+  }
+  private own?: Server;
+  /** The same desk behind a socket in its owner's folder. On a machine that many share, anyone can listen on the port while the desk
+   *  is away, and hear what its window sends. This nobody else can open, or put something in its place. The app comes in here. */
+  private async beside(path: string) {
+    rmSync(path, { force: true }); // left by a desk that was killed
+    const own = createConnections({ allowHalfOpen: true }, (s) => void this.server.emit("connection", s));
+    const there = await new Promise<boolean>((done) => {
+      own.once("error", (e) => (console.error("The desk has only its port:", e.message), done(false)));
+      own.listen(path, () => done(true));
+    });
+    if (!there) return;
+    chmodSync(path, 0o600);
+    this.own = own;
+  }
+  close() {
+    this.own?.close(); // this takes the socket away as well
+    this.server.close();
+    this.server.closeAllConnections();
   }
 
   // Only this machine may connect, only under its own name (a page elsewhere cannot point a name at us),

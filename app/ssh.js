@@ -358,6 +358,7 @@ function once(
     client.connect({
       sock,
       username: place.user,
+      strictVendor: false, // who else knows sockets may say so
       readyTimeout: 0, // see `watch`
       // Keeps the way open through routers, and makes the machine say something. What silence means is decided in Ssh.
       keepaliveInterval: 3000,
@@ -387,7 +388,10 @@ function once(
 
 /** Says "gone" with the reason, once, when it has ended by itself. */
 export class Ssh extends EventEmitter {
-  #port = 22;
+  /** Where the desk was reached the last time. @type {[number, string]} */
+  #at = [22, ""];
+  /** This machine lets nobody go to a socket. */
+  #plain = false;
   #over = false;
   #heard = Date.now();
   /** How much silence is no reason to worry. */
@@ -421,22 +425,35 @@ export class Ssh extends EventEmitter {
   doubt() {
     if (Date.now() - this.#heard < 3500 || this.#quiet !== QUIET) return;
     [this.#heard, this.#quiet] = [Date.now(), 2500];
-    this.open(this.#port).then(
+    this.open(...this.#at).then(
       (c) => c.destroy(),
       () => {},
     );
   }
-  /** A connection to a port of the machine. @returns {Promise<import("node:stream").Duplex>} */
-  open(/** @type {number} */ port) {
-    this.#port = port;
-    return new Promise((done, fail) => {
-      if (this.#over) return fail(why(this.h, ""));
-      this.client.forwardOut("127.0.0.1", 0, "127.0.0.1", port, (e, channel) => {
-        if (e) return fail(e);
-        channel.on("error", () => {});
-        done(channel);
-      });
-    });
+  /** A connection to the desk: by the socket in its owner's folder, which nobody else on that machine can open or put something in
+   *  the place of. Where the machine does not allow that, or the desk has none, by its port.
+   * @param {number} port @param {string} [socket] @returns {Promise<import("node:stream").Duplex>} */
+  async open(port, socket = "") {
+    this.#at = [port, socket];
+    const channel = (/** @type {(done: (e: any, c: any) => void) => void} */ ask) =>
+      /** @type {Promise<import("node:stream").Duplex>} */ (
+        new Promise((done, fail) => {
+          if (this.#over) return fail(why(this.h, ""));
+          ask((e, c) => {
+            if (e) return fail(e);
+            c.on("error", () => {});
+            done(c);
+          });
+        })
+      );
+    if (socket && !this.#plain)
+      try {
+        return await channel((done) => this.client.openssh_forwardOutStreamLocal(socket, done));
+      } catch (/** @type {any} */ e) {
+        if (this.#over || e.reason === 2) throw e; // allowed, but nobody is there
+        this.#plain = true;
+      }
+    return channel((done) => this.client.forwardOut("127.0.0.1", 0, "127.0.0.1", port, done));
   }
   /** Is more on its way to the machine than it can take in? Then a key that is pressed would wait behind it. */
   get full() {

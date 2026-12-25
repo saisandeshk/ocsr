@@ -104,7 +104,7 @@ Two processes share the keyboard, and it is easily lost between them: `retake` i
 
 What must hold (`test/attack.app.test.ts` tries to break it):
 
-- **The key** goes only into requests of the desk's own page (`sites.js`), and only to a desk that has shown that it knows it: `/health?prove=<word>` answers with an HMAC over the word and the desk's port (`server/http.ts`, `meet` in `link.js`, `knock` in `helper/host.js`). On a shared machine anyone can listen on that port while the desk is away.
+- **The key** goes only into requests of the desk's own page (`sites.js`), and only to a desk that has shown that it knows it: `/health?prove=<word>` answers with an HMAC over the word and the desk's port (`server/http.ts`, `meet` in `link.js`, `knock` in `helper/host.js`). On a shared machine anyone can listen on that port while the desk is away. So the app does not go there at all: the desk also listens on `~/ocsr/desk.sock`, which only its owner can open, and the SSH connection leads to that (`open` in `ssh.js`). The port is for machines that do not allow it, for `ssh -L` and for the browser.
 - **A site gets one thing for one touch**, and by itself nothing: one window or tab, one mail, one file, one question for a name (`earned` in `sites.js`). Whether there was a touch the main process hears from Electron, never from the page. A file that comes without one is offered.
 - **The laptop and the reader's programs** (`localhost`, `p8080.localhost`) are out of reach for a site. Who sends a page there is asked of Electron (`led`): a site can steer a small window that stands on such a program.
 - **Nothing of a site looks like the desk**: a full window, a small window and what a page says with `alert()` each name their site.

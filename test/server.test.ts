@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { get } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
@@ -98,4 +99,24 @@ test("a tree is complete however wide it is, and a long text is known by where i
   // Written anew, and shorter: what was counted before counts no longer.
   log(3);
   assert.deepEqual((await d.api("GET", url + 7000)).data, { from: 0, at: [], rest: 4, end: 26 });
+});
+test("the desk has a door in its owner's own folder too, for nobody else, and leaves none behind", async () => {
+  const other = await startDesk();
+  const door = join(other.home, "desk.sock");
+  assert.equal(statSync(door).mode & 0o777, 0o600);
+  const ask = (path: string, headers = {}) =>
+    new Promise<[number, string]>((done, fail) =>
+      get({ socketPath: door, path, headers: { host: "127.0.0.1:4747", ...headers } }, (r) => {
+        let said = "";
+        r.setEncoding("utf8")
+          .on("data", (d) => (said += d))
+          .on("end", () => done([r.statusCode!, said]));
+      }).on("error", fail),
+    );
+  assert.match((await ask("/health?prove=x"))[1], /"proof":"\w{64}"/);
+  assert.equal((await ask("/api/about"))[0], 401, "it is locked all the same");
+  assert.equal((await ask("/api/about", { authorization: "Bearer " + other.key }))[0], 200);
+  assert.equal((await ask("/health", { host: "elsewhere.example" }))[0], 421);
+  await other.stop();
+  assert.ok(!existsSync(door));
 });

@@ -54,7 +54,11 @@ function learn(/** @type {string} */ said) {
     name = of("name")
       .replace(/[^\w.-]/g, "")
       .replace(/^\.+/, "");
-  return port > 0 && port < 65536 && /^[\w.~+/=-]{8,200}$/.test(key) && name ? { port: String(port), key, name } : null;
+  // Where nobody else on that machine can listen. A desk from before has only its port.
+  const socket = /^\/[^\0-\x1f]{1,102}$/.exec(of("socket"))?.[0] ?? "";
+  return port > 0 && port < 65536 && /^[\w.~+/=-]{8,200}$/.test(key) && name
+    ? { port: String(port), key, name, socket }
+    : null;
 }
 /** Is it our desk that answers? While it is away, anyone on a shared machine could listen in its place. So it is not told the key,
  *  but has to show that it knows it. `port`: the desk's own, on its machine. 200: yes; 401: a desk with another key; 426: one from
@@ -79,9 +83,14 @@ async function meet(open, port, key) {
       .on("error", fail);
   });
 }
-const knock = (/** @type {Pick<Way, "open">} */ way, /** @type {number} */ port, /** @type {string} */ key) =>
+const knock = (
+  /** @type {Pick<Way, "open">} */ way,
+  /** @type {number} */ port,
+  /** @type {string} */ key,
+  socket = "",
+) =>
   Promise.race([
-    meet(() => way.open(port), port, key).catch(() => 0),
+    meet(() => way.open(port, socket), port, key).catch(() => 0),
     /** @type {Promise<number>} */ (new Promise((done) => setTimeout(done, 5000, -1).unref())),
   ]);
 /** The same on a port of this laptop. */
@@ -352,7 +361,9 @@ export class Link extends EventEmitter {
       a = address(get(file, "to")),
       direct = a.kind !== "ssh"; // then there is no tunnel: the desk's port is this laptop's
     let port = Number(get(file, "port")),
-      key = get(file, "key");
+      key = get(file, "key"),
+      socket = get(file, "socket"),
+      learned = direct || !!socket;
     const local = () => (direct ? port : Number(get(file, "local")) || port),
       door = this.#door,
       still = () => {
@@ -376,6 +387,8 @@ export class Link extends EventEmitter {
 
     const ask = async (/** @type {boolean} */ start) => {
       const said = await within(this.#hello(way, start ? "" : "--still", a.called));
+      learned = true;
+      if (said.socket !== socket) put(file, "socket", (socket = said.socket));
       if (said.port === String(port) && said.key === key) return false;
       put(file, "port", said.port);
       put(file, "key", said.key);
@@ -389,10 +402,10 @@ export class Link extends EventEmitter {
       sorry = "";
     door.missed = () => missing || this.#wake(false);
     for (;;) {
-      const is = await within(knock(way, port, key));
+      const is = await within(knock(way, port, key, socket));
       still();
       if (is === 200) {
-        door.lead(way, port);
+        door.lead(way, port, socket);
         this.#set(local(), port, key);
         if (this.#is.state !== "up") {
           this.#tell({ state: "up" });
@@ -400,6 +413,11 @@ export class Link extends EventEmitter {
         }
         this.#wanted = false;
         missing = silent = 0;
+        // A laptop that was set up before there was a socket hears of it once. The next connections go there.
+        if (!learned) {
+          await within(ask(false).catch(() => (learned = true)));
+          if (socket) continue;
+        }
         await within(this.#rest(3000));
         continue;
       }
@@ -616,7 +634,7 @@ export class Link extends EventEmitter {
         step("key");
       }
       let said = await hello(""),
-        is = await knock(way, Number(said.port), said.key);
+        is = await knock(way, Number(said.port), said.key, said.socket);
       if (is === 426) {
         // Somebody is setting it up just now, so an old one is brought up to date without another question.
         a.sets = true;
@@ -625,7 +643,7 @@ export class Link extends EventEmitter {
         a.said = [];
         step("set");
         said = await hello("");
-        is = await knock(way, Number(said.port), said.key);
+        is = await knock(way, Number(said.port), said.key, said.socket);
       }
       if (is !== 200)
         throw new Trouble("desk", `The desk on ${to.called} was started, but does not answer. Try once more.`);
@@ -639,7 +657,7 @@ export class Link extends EventEmitter {
     }
   }
   /** Writes a machine down. The same desk under a new address keeps its name; another machine of that name gets a number. */
-  #note(/** @type {Address} */ to, /** @type {{ port: string, key: string, name: string }} */ said) {
+  #note(/** @type {Address} */ to, /** @type {{ port: string, key: string, name: string, socket: string }} */ said) {
     const other = (/** @type {string} */ f) => existsSync(f) && get(f, "key") !== said.key && get(f, "to") !== to.to;
     let name = said.name;
     for (let n = 2; other(this.#file(name)); n++) name = `${said.name}-${n}`;
@@ -647,6 +665,7 @@ export class Link extends EventEmitter {
     put(file, "to", to.to);
     put(file, "port", said.port);
     put(file, "key", said.key);
+    if (said.socket) put(file, "socket", said.socket);
     if (to.kind !== "ssh") put(file, "local", said.port);
     return name;
   }

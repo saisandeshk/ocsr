@@ -207,6 +207,59 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       assert.equal(steps.at(-1), "found,in,key,set,up");
     });
 
+    test("the desk is reached by its socket, which nobody else there can open; its port is never tried", async () => {
+      const m = await there();
+      m.socket = join(m.home, "desk.sock");
+      await m.up();
+      const l = laptop();
+      await l.in(m);
+      assert.equal(await l.desk(), 200);
+      assert.match(l.file("atlas"), new RegExp(`^socket=${m.socket}$`, "m"));
+      assert.equal(m.desk!.came.port, 0);
+      // The desk stops, and somebody else is quick to take its port. They are not asked for anything.
+      const { origin, key } = l.link.config!;
+      await m.down();
+      const thief = await smallDesk("another key");
+      m.desk = { ...thief, close: async () => {} };
+      for (let i = 0; i < 8; i++) {
+        await get(origin + "/api/about", key);
+        await new Promise((r) => setTimeout(r, 60));
+      }
+      assert.deepEqual([thief.asked, thief.came], [[], { port: 0, socket: 0 }]);
+      await thief.close();
+      await m.up();
+      await l.see("the desk again", () => l.link.status.state === "up");
+      await l.see("and an answer", async () => (await l.desk()) === 200);
+      assert.equal(m.desk!.came.port, 0);
+    });
+
+    test("where a machine lets nobody go to a socket, or the desk has none yet, it is the port, and that is learned", async () => {
+      const m = await there();
+      m.sockets = false;
+      m.socket = join(m.home, "desk.sock");
+      await m.up();
+      const l = laptop();
+      await l.in(m);
+      assert.equal(await l.desk(), 200);
+      assert.equal(m.desk!.came.socket, 0);
+
+      // A laptop from before: it knows nothing of a socket, and hears of it once the desk has one.
+      const n = await there();
+      const old = laptop();
+      await old.in(n);
+      assert.doesNotMatch(old.file("atlas"), /socket/);
+      await old.link.stop();
+      n.socket = join(n.home, "desk.sock");
+      await n.up();
+      const again = laptop(old.dir);
+      again.link.start();
+      await again.is("up");
+      await again.see("the socket", () => /^socket=/m.test(again.file("atlas")) && n.desk!.came.socket > 0);
+      const { port } = n.desk!.came;
+      assert.equal(await again.desk(), 200);
+      assert.equal(n.desk!.came.port, port, "from then on");
+    });
+
     test("a wrong password is said, three are the end of it, and the next one starts from the front", async () => {
       const m = await there({ password: "right", tries: 3 }); // it hangs up in between, too
       const l = laptop();
@@ -824,7 +877,8 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
         // The laptop and the machine are one here, so the desk's own port is taken.
         await m.down();
         m.is.port = await free();
-        m.desk = await smallDesk(m.is.key, m.is.port);
+        m.socket = join(m.home, "desk.sock");
+        m.desk = await smallDesk(m.is.key, m.is.port, m.is.port, false, m.socket);
         m.note();
         const l = laptop();
         mkdirSync(join(l.dir, "machines"), { recursive: true });
@@ -839,6 +893,7 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
         assert.equal(await l.desk(), 200);
         assert.ok(l.seen.every((s) => s.ask?.kind !== "password"));
         assert.equal(m.keys().length, 2);
+        assert.deepEqual([m.desk.came.port, m.desk.came.socket > 0], [0, true], "a real sshd leads to the socket too");
         // The processes that hold this connection there are killed.
         const cut = () => {
           const all = execFileSync("ps", ["-eo", "pid=,ppid="], { encoding: "utf8" })
