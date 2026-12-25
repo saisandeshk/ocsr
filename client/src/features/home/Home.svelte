@@ -1,6 +1,6 @@
 <script lang="ts">
   // The front page. Go on with what you had, start something, or take the next station. The map is alive beside it.
-  import { CircleAlert, FileCode, FileText, Globe, Play } from "@lucide/svelte";
+  import { CircleAlert, FileCode, FileText, Flag, Globe, Play } from "@lucide/svelte";
   import type { WorkspaceCard } from "../../../../shared/types";
   import { api } from "../../core/api";
   import { latest, loadProgress, progress, roadmap, standingOf } from "../../core/atlas.svelte";
@@ -12,6 +12,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import Lazy from "../../ui/Lazy.svelte";
+  import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import Lines from "../map/Lines.svelte";
   import Station from "../topic/Station.svelte";
@@ -73,10 +74,11 @@
     }),
   );
 
-  // The line you are on: where you are, and the next few stations you have not been to.
+  // The next few stations: on the way to the goal, or else on the line you are on.
   const line = $derived(roadmap.path(list?.find((w) => roadmap.path(w.path))?.path) ?? roadmap.atlas?.paths[0]);
   const next = $derived.by(() => {
     if (!roadmap.atlas || !line) return [];
+    if (goal.id) return goal.next.slice(0, 4).map((t) => roadmap.topic(t)!);
     const state = (t: string) => standingOf(t).state;
     const here = [last?.topic, line.topics.findLast((t) => state(t) !== "new")].find(
       (t) => t && line.topics.includes(t),
@@ -102,6 +104,7 @@
     { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText },
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
+  const week = () => import("../days/Week.svelte");
   /** What waits for you today: lines that belong together. */
   const waiting = $derived(slots.filter((s) => s.place === "home" && (s.when?.() ?? true)));
 </script>
@@ -147,6 +150,36 @@
             <h2 class="label">Today</h2>
             {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
           </section>{/if}
+        {#if goal.id && !next.length}<section class="there" aria-label="Your goal">
+            <p>You know everything on the way to <b>{goal.title}</b>.</p>
+            <Button onclick={() => go("/map?goal")}>Choose the next goal</Button>
+          </section>
+        {:else if line && (goal.id || (!fresh && next.length > 1))}<section
+            class="next"
+            data-path={goal.id ? next[0].paths[0] : line.id}
+            aria-label={goal.id ? `On the way to ${goal.title}` : `Next on ${line.name}`}
+          >
+            <h2 class="label">
+              <span class="cut">
+                {#if goal.id}On the way to <button onclick={() => go(goal.address())}>{goal.title}</button>{:else}Next
+                  on
+                  <button onclick={() => go("/map/" + line.id)}>{line.name}</button>{/if}
+              </span>{#if goal.id}<small>{goal.left.length} to go</small>{:else}<button
+                  class="aside"
+                  onclick={() => go("/map?goal")}
+                >
+                  Choose a goal
+                </button>{/if}
+            </h2>
+            <ol>
+              {#each next as t, i (t.id)}{const s = $derived(standingOf(t.id).state)}
+                <li class={{ past: !goal.id && !i && s !== "new" }} data-path={goal.id ? t.paths[0] : line.id}>
+                  <button onclick={() => go("/topic/" + t.id)}>
+                    <Station state={s} size={16} ground="var(--bg)" /><span>{t.title.replace(/ \(.*\)$/, "")}</span>
+                  </button>
+                </li>{/each}
+            </ol>
+          </section>{/if}
         {#if fresh}<section aria-label="Things to try">
             <h2 class="label">Or try one of these</h2>
             <ul>
@@ -155,7 +188,14 @@
                     <t.icon size={16} strokeWidth={1.75} /><b class="cut">{t.title}</b><small>{t.note}</small>
                   </button>
                 </li>{/each}
-              {#if first}<li data-path={first.paths[0]}>
+              {#if !goal.id}<li>
+                  <button class="entry" onclick={() => go("/map?goal")}>
+                    <Flag size={16} strokeWidth={1.75} /><b class="cut">Choose where you want to get</b><small>
+                      The desk plans the way
+                    </small>
+                  </button>
+                </li>{/if}
+              {#if first && !goal.id}<li data-path={first.paths[0]}>
                   <button class="entry" onclick={() => void openTopic(first)}>
                     <Station state="new" size={16} /><b class="cut">{first.title}</b><small>
                       First station, {roadmap.path(first.paths[0])?.name}
@@ -163,18 +203,8 @@
                   </button>
                 </li>{/if}
             </ul>
-          </section>
-        {:else if line && next.length > 1}<section class="next" data-path={line.id} aria-label="Next on {line.name}">
-            <h2 class="label">Next on <button onclick={() => go("/map/" + line.id)}>{line.name}</button></h2>
-            <ol>
-              {#each next as t, i (t.id)}{const s = $derived(standingOf(t.id).state)}
-                <li class={{ past: !i && s !== "new" }}>
-                  <button onclick={() => go("/topic/" + t.id)}>
-                    <Station state={s} size={16} ground="var(--bg)" /><span>{t.title.replace(/ \(.*\)$/, "")}</span>
-                  </button>
-                </li>{/each}
-            </ol>
           </section>{/if}
+        {#if !fresh}<Lazy load={week} />{/if}
 
         {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
       {/if}
@@ -280,6 +310,16 @@
   h2 {
     margin-bottom: 6px;
   }
+  .next h2 {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .next h2 small {
+    flex: none;
+    font: inherit;
+    letter-spacing: inherit;
+  }
   h2 button {
     margin: -6px;
     padding: 6px;
@@ -287,6 +327,25 @@
     letter-spacing: inherit;
     text-transform: inherit;
     color: var(--path);
+  }
+  h2 .aside {
+    flex: none;
+    color: var(--ink-4);
+  }
+  h2 .aside:hover {
+    color: var(--ink);
+  }
+  .there {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    color: var(--ink-2);
+    font: 400 14px/1.5 var(--sans);
+  }
+  .there b {
+    color: var(--ink);
+    font-weight: 550;
   }
   h2 button:hover {
     text-decoration: underline;

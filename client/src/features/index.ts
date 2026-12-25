@@ -5,6 +5,7 @@ import "./take";
 import "./home";
 import "./map";
 import "./topic";
+import "./days";
 import "./lesson";
 import "./search";
 import "./review";

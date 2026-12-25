@@ -26,6 +26,7 @@ import trace from "./modules/trace/index.ts";
 import learn from "./modules/learn/index.ts";
 import search from "./modules/search/index.ts";
 import system from "./modules/system.ts";
+import days from "./modules/days.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 import ports from "./modules/ports.ts";
@@ -57,6 +58,7 @@ export const modules: Record<string, Module> = {
   debug,
   trace,
   learn,
+  days,
   search,
   system,
   snippets,

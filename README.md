@@ -17,6 +17,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **What does every line cost?** `Ctrl+Alt+Enter` counts the instructions, the cache misses and the wrong guesses of a compiled program and writes them beside the code, and for Python how often each line ran and how long. A sentence says why: "While `k` moves, `b[k][j]` goes from row to row: each step jumps over a whole row". Change the code, count again, and see what it has saved.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
+- **It knows the way.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
 
 ## Set it up
 

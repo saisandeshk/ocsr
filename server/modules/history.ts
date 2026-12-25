@@ -45,7 +45,8 @@ export class History {
       .exec(`pragma auto_vacuum=incremental; pragma journal_mode=wal; pragma synchronous=normal; pragma busy_timeout=3000;
       create table if not exists texts (hash text primary key, data blob not null) without rowid;
       create table if not exists versions (id integer primary key autoincrement, space integer not null, path text not null, hash text not null, at integer not null, size integer not null, why text, name text, gone integer not null default 0);
-      create index if not exists by_path on versions (space, path, id); create index if not exists by_hash on versions (hash);`);
+      create index if not exists by_path on versions (space, path, id); create index if not exists by_hash on versions (hash);
+      create index if not exists by_time on versions (at);`);
   }
   // A workspace is known by when it was made: that survives renaming, the trash and a move to another machine,
   // and a new workspace that takes an old one's folder name does not inherit its past.
@@ -194,6 +195,18 @@ export class History {
       .filter((r) => !existsSync(join(dir, r.path)))
       .slice(0, 500)
       .map(({ id, path, at, size }) => ({ id, path, at, size }));
+  }
+
+  /** Files that were worked on: with a version of that time which is not their first. What was unpacked and never touched has only one. */
+  touched(from: number, to: number) {
+    return this.db
+      .prepare(
+        "select space, path, max(at) as at from versions v where at >= ? and at < ? and gone=0 and exists (select 1 from versions w where w.space=v.space and w.path=v.path and w.id<v.id) group by space, path, cast((at - ?) / 3600000 as integer) order by at desc",
+      )
+      .all(from, to, from) as { space: number; path: string; at: number }[];
+  }
+  first() {
+    return (this.db.prepare("select min(at) as at from versions").get() as { at: number | null }).at ?? undefined;
   }
 
   /** The older it gets, the fewer are needed: everything for an hour, then one every 2 minutes for a day, 10 minutes for a week, an hour for a month, a day for good. Named versions and those kept for a reason stay. */
