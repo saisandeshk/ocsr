@@ -106,7 +106,7 @@
       loading = false;
       void fell(m.url, m.error);
     } else if (m.say === "here") here(m);
-    else if (m.say === "title") call(m.title);
+    else if (m.say === "title") call(m.title, m.head);
     else if (m.say === "icon") patch({ icon: m.data || undefined });
     else if (m.say === "scroll") {
       if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
@@ -167,10 +167,19 @@
   }
   const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
-  function call(said: string) {
+  function call(said: string, head?: string) {
     if (failed) return;
-    patch({ title: nameOf(said, url) }, gate(url) ? undefined : named);
+    const title = nameOf(said, url);
+    const path = (href?: string) => (href ? split(href).url.replace(/#.*/, "") : "");
+    const here = path(url);
+    // The same name for another page, in this tab or beside it, tells nobody which one this is.
+    const taken =
+      (titles.get(title) ?? here) !== here ||
+      desk.sources.some((s) => s.id !== id && s.title === title && path(s.url) !== here);
+    if (!titles.has(title)) titles.set(title, here);
+    patch({ title: taken && head ? head : title }, gate(url) ? undefined : named);
   }
+  const titles = new Map<string, string>();
   const ask = async (at: string) =>
     portOf(at) ? null : api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
   /** The desk reads a PDF better than a frame does. When nothing else was open here, it takes this tab's place. */

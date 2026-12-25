@@ -215,6 +215,14 @@ test("a pasted link opens beside the code; its links, title, icon and history wo
   await (await at("/")).locator("#push").click();
   await h.until(async () => (await address()).endsWith("/app/view"), "a page that changes its own address is followed");
 });
+test("chapters that all have the title of their book are told apart by their heading", async () => {
+  await go(t.url + "/book/1");
+  await h.until(async () => (await tabs())[0] === "The guide", "the title of the book");
+  await (await at("/book/1")).locator("#next").click();
+  await h.until(async () => (await tabs())[0] === "2 Pointers and arrays", "the chapter");
+  await a().locator('.on [aria-label="Back"]').click();
+  await h.until(async () => (await tabs())[0] === "The guide", "and the book again");
+});
 test("pages that forbid framing open, with the sign-ins of the browser, and their other rules stay in force", async () => {
   await go(t.url + "/deny");
   await h.until(
