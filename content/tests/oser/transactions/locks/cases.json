@@ -1,0 +1,67 @@
+[
+  {
+    "name": "Readers share a key",
+    "stdin": "1 SHARED x\n2 SHARED x\n",
+    "stdout": "1 holds x\n2 holds x\n"
+  },
+  {
+    "name": "A writer waits for all readers, by increasing ID",
+    "stdin": "5 SHARED x\n2 SHARED x\n3 EXCLUSIVE x\n",
+    "stdout": "5 holds x\n2 holds x\n3 waits for 2 5\n"
+  },
+  {
+    "name": "Readers and writers wait for a writer",
+    "stdin": "1 EXCLUSIVE x\n2 SHARED x\n3 EXCLUSIVE x\n",
+    "stdout": "1 holds x\n2 waits for 1\n3 waits for 1\n"
+  },
+  {
+    "name": "Another key is another lock",
+    "stdin": "1 EXCLUSIVE x\n2 EXCLUSIVE y\n1 SHARED y\n",
+    "stdout": "1 holds x\n2 holds y\n1 waits for 2\n"
+  },
+  {
+    "name": "After the release the next one gets the key",
+    "stdin": "1 EXCLUSIVE x\n1 EXCLUSIVE y\n2 SHARED x\n1 RELEASE\n2 SHARED x\n3 EXCLUSIVE y\n",
+    "stdout": "1 holds x\n1 holds y\n2 waits for 1\n2 holds x\n3 holds y\n"
+  },
+  {
+    "name": "Who had to wait holds nothing",
+    "stdin": "1 SHARED x\n2 EXCLUSIVE x\n3 SHARED x\n1 RELEASE\n2 EXCLUSIVE x\n",
+    "stdout": "1 holds x\n2 waits for 1\n3 holds x\n2 waits for 3\n"
+  },
+  {
+    "name": "Who has to wait keeps the locks it has",
+    "stdin": "1 EXCLUSIVE x\n2 EXCLUSIVE y\n2 SHARED x\n3 SHARED y\n",
+    "stdout": "1 holds x\n2 holds y\n2 waits for 1\n3 waits for 2\n"
+  },
+  {
+    "name": "The only reader can become the writer",
+    "stdin": "1 SHARED x\n1 EXCLUSIVE x\n2 SHARED x\n",
+    "stdout": "1 holds x\n1 holds x\n2 waits for 1\n"
+  },
+  {
+    "name": "An upgrade waits for the other readers only",
+    "stdin": "1 SHARED x\n2 SHARED x\n3 EXCLUSIVE x\n1 EXCLUSIVE x\n2 RELEASE\n1 EXCLUSIVE x\n3 EXCLUSIVE x\n",
+    "stdout": "1 holds x\n2 holds x\n3 waits for 1 2\n1 waits for 2\n1 holds x\n3 waits for 1\n"
+  },
+  {
+    "name": "A blocked upgrade keeps the shared lock",
+    "stdin": "1 SHARED x\n2 SHARED x\n1 EXCLUSIVE x\n3 EXCLUSIVE x\n",
+    "stdout": "1 holds x\n2 holds x\n1 waits for 2\n3 waits for 1 2\n"
+  },
+  {
+    "name": "Reading what it may write does not weaken a lock",
+    "stdin": "1 EXCLUSIVE x\n1 SHARED x\n2 SHARED x\n",
+    "stdout": "1 holds x\n1 holds x\n2 waits for 1\n"
+  },
+  {
+    "name": "Asking twice does not mean holding twice",
+    "stdin": "1 SHARED x\n1 SHARED x\n2 EXCLUSIVE x\n1 RELEASE\n2 EXCLUSIVE x\n",
+    "stdout": "1 holds x\n1 holds x\n2 waits for 1\n2 holds x\n"
+  },
+  {
+    "name": "A release takes nothing from the others",
+    "stdin": "1 SHARED x\n2 SHARED x\n3 EXCLUSIVE y\n4 RELEASE\n1 RELEASE\n4 EXCLUSIVE x\n4 EXCLUSIVE y\n",
+    "stdout": "1 holds x\n2 holds x\n3 holds y\n4 waits for 2\n4 waits for 3\n"
+  }
+]

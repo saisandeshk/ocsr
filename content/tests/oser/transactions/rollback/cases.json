@@ -1,0 +1,62 @@
+[
+  {
+    "name": "A transaction sees its own changes",
+    "stdin": "x=10 y=4\n1 READ x\n1 ADD x -3\n1 READ x\n1 COMMIT\n",
+    "stdout": "x=10 y=4\n1 READ x = 10\n1 ADD x -3 = 7\n1 READ x = 7\n1 COMMIT\nx=7 y=4\n"
+  },
+  {
+    "name": "A committed transfer stays",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 READ x\n2 READ y\n2 COMMIT\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n1 ADD y 3 = 7\n1 COMMIT\n2 READ x = 7\n2 READ y = 7\n2 COMMIT\nx=7 y=7\n"
+  },
+  {
+    "name": "An abort undoes the change",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 ABORT\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n1 ABORT\nx=10 y=4\n"
+  },
+  {
+    "name": "Nobody sees a change that is undone later, and all changes of a key are undone",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 ADD x -2\n2 READ x\n1 ABORT\n2 READ x\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n1 ADD x -2 = 5\n2 waits for 1\n1 ABORT\n2 READ x = 10\nx=10 y=4\n"
+  },
+  {
+    "name": "What was read stays the same until the reader ends",
+    "stdin": "x=10 y=4\n1 READ x\n2 ADD x 5\n1 READ x\n1 COMMIT\n2 ADD x 5\n2 COMMIT\n",
+    "stdout": "x=10 y=4\n1 READ x = 10\n2 waits for 1\n1 READ x = 10\n1 COMMIT\n2 ADD x 5 = 15\n2 COMMIT\nx=15 y=4\n"
+  },
+  {
+    "name": "An abort undoes every key that was changed",
+    "stdin": "x=10 y=4 z=0\n1 ADD x -3\n1 ADD y 1\n1 ADD z 2\n1 ADD y 1\n1 ABORT\n2 ADD z 1\n2 COMMIT\n",
+    "stdout": "x=10 y=4 z=0\n1 ADD x -3 = 7\n1 ADD y 1 = 5\n1 ADD z 2 = 2\n1 ADD y 1 = 6\n1 ABORT\n2 ADD z 1 = 1\n2 COMMIT\nx=10 y=4 z=1\n"
+  },
+  {
+    "name": "An abort leaves alone what others have committed meanwhile",
+    "stdin": "x=10 y=4\n1 ADD x -3\n2 ADD y 5\n2 COMMIT\n1 ABORT\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n2 ADD y 5 = 9\n2 COMMIT\n1 ABORT\nx=10 y=9\n"
+  },
+  {
+    "name": "The value to go back to is the one at the change, not at the first attempt",
+    "stdin": "x=10 y=4\n1 ADD x -3\n2 ADD x 1\n1 ADD x -2\n1 COMMIT\n2 ADD x 1\n2 ABORT\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n2 waits for 1\n1 ADD x -2 = 5\n1 COMMIT\n2 ADD x 1 = 6\n2 ABORT\nx=5 y=4\n"
+  },
+  {
+    "name": "Who waits can give up, and its locks are free then",
+    "stdin": "x=10 y=4\n1 ADD x 1\n2 ADD y 1\n2 ADD x 1\n3 ADD y 2\n2 ABORT\n3 ADD y 2\n3 COMMIT\n1 COMMIT\n",
+    "stdout": "x=10 y=4\n1 ADD x 1 = 11\n2 ADD y 1 = 5\n2 waits for 1\n3 waits for 2\n2 ABORT\n3 ADD y 2 = 6\n3 COMMIT\n1 COMMIT\nx=11 y=6\n"
+  },
+  {
+    "name": "The largest and the smallest number can be reached",
+    "stdin": "x=9223372036854775806 y=-9223372036854775807\n1 ADD x 1\n1 ADD y -1\n1 COMMIT\n",
+    "stdout": "x=9223372036854775806 y=-9223372036854775807\n1 ADD x 1 = 9223372036854775807\n1 ADD y -1 = -9223372036854775808\n1 COMMIT\nx=9223372036854775807 y=-9223372036854775808\n"
+  },
+  {
+    "name": "An overflow aborts the whole transaction",
+    "stdin": "x=9223372036854775806 y=4\n1 ADD y -1\n1 ADD x 1\n1 ADD x 1\n2 READ y\n2 COMMIT\n",
+    "stdout": "x=9223372036854775806 y=4\n1 ADD y -1 = 3\n1 ADD x 1 = 9223372036854775807\n1 ABORT\n2 READ y = 4\n2 COMMIT\nx=9223372036854775806 y=4\n"
+  },
+  {
+    "name": "After an overflow the rest of the transaction does not run",
+    "stdin": "x=10 y=-1\n1 ADD x -3\n1 ADD y -9223372036854775808\n1 ADD x 3\n1 COMMIT\n2 ADD x 1\n2 COMMIT\n",
+    "stdout": "x=10 y=-1\n1 ADD x -3 = 7\n1 ABORT\n2 ADD x 1 = 11\n2 COMMIT\nx=11 y=-1\n"
+  }
+]

@@ -1,0 +1,109 @@
+[
+  {
+    "name": "The turns go round among those that have not ended",
+    "stdin": "x=10 y=4\n1 READ x\n1 COMMIT\n2 READ y\n2 ADD y 1\n2 COMMIT\n5 READ x\n5 COMMIT\n",
+    "stdout": "x=10 y=4\n1 READ x = 10\n2 READ y = 4\n5 READ x = 10\n1 COMMIT\n2 ADD y 1 = 5\n5 COMMIT\n2 COMMIT\nx=10 y=5\n"
+  },
+  {
+    "name": "Two transfers that cross",
+    "stdin": "x=10 y=10\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 ADD y -4\n2 ADD x 4\n2 COMMIT\n",
+    "stdout": "x=10 y=10\n1 ADD x -3 = 7\n2 ADD y -4 = 6\n1 waits for 2\n2 waits for 1\n2 ABORT\n1 ADD y 3 = 13\n1 COMMIT\nx=7 y=13\n"
+  },
+  {
+    "name": "Two transfers that take the keys in the same order",
+    "stdin": "x=10 y=10\n1 ADD x -3\n1 ADD y 3\n1 COMMIT\n2 ADD x 4\n2 ADD y -4\n2 COMMIT\n",
+    "stdout": "x=10 y=10\n1 ADD x -3 = 7\n2 waits for 1\n1 ADD y 3 = 13\n2 waits for 1\n1 COMMIT\n2 ADD x 4 = 11\n2 ADD y -4 = 9\n2 COMMIT\nx=11 y=9\n"
+  },
+  {
+    "name": "Two readers want to write, and a third transaction waits outside the cycle",
+    "stdin": "x=10\n1 READ x\n1 ADD x -1\n1 COMMIT\n2 READ x\n2 ADD x -1\n2 COMMIT\n3 ADD x -1\n3 COMMIT\n",
+    "stdout": "x=10\n1 READ x = 10\n2 READ x = 10\n3 waits for 1 2\n1 waits for 2\n2 waits for 1\n2 ABORT\n3 waits for 1\n1 ADD x -1 = 9\n3 waits for 1\n1 COMMIT\n3 ADD x -1 = 8\n3 COMMIT\nx=8\n"
+  },
+  {
+    "name": "An owner without a turn is no deadlock, and what is left is reported",
+    "stdin": "x=10 y=4\n1 ADD x -3\n1 COMMIT\n2 ADD y 1\n2 READ x\n2 COMMIT\n3 READ x\n3 COMMIT\nturns 1 2 2 2 2\n",
+    "stdout": "x=10 y=4\n1 ADD x -3 = 7\n2 ADD y 1 = 5\n2 waits for 1\n2 waits for 1\n2 waits for 1\nleft 1 COMMIT\nleft 2 READ x\nleft 3 READ x\nx=7 y=5\n"
+  },
+  {
+    "name": "When the given turns are enough, nothing is left",
+    "stdin": "x=10\n2 ADD x 1\n2 COMMIT\n1 ADD x 2\n1 COMMIT\nturns 2 2 1 1\n",
+    "stdout": "x=10\n2 ADD x 1 = 11\n2 COMMIT\n1 ADD x 2 = 13\n1 COMMIT\nx=13\n"
+  },
+  {
+    "name": "Verify: one transaction committed, the other did not",
+    "args": "verify",
+    "code": 0,
+    "stdin": "x=10 y=10\n1 ADD x -3 = 7\n2 ADD y -4 = 6\n1 waits for 2\n2 waits for 1\n2 ABORT\n1 ADD y 3 = 13\n1 COMMIT\nx=7 y=13\n",
+    "stdout": "order 1\n"
+  },
+  {
+    "name": "Verify: both committed",
+    "args": "verify",
+    "code": 0,
+    "stdin": "x=10 y=10\n1 ADD x -3 = 7\n2 waits for 1\n1 ADD y 3 = 13\n2 waits for 1\n1 COMMIT\n2 ADD x 4 = 11\n2 ADD y -4 = 9\n2 COMMIT\nx=11 y=9\n",
+    "stdout": "order 1 2\n"
+  },
+  {
+    "name": "Verify: the order follows from the conflicts, not from the IDs",
+    "args": "verify",
+    "code": 0,
+    "stdin": "x=10 y=4\n3 ADD x 1 = 11\n3 COMMIT\n1 READ x = 11\n1 ADD y 1 = 5\n1 COMMIT\n2 READ y = 5\n2 COMMIT\nx=11 y=5\n",
+    "stdout": "order 3 1 2\n"
+  },
+  {
+    "name": "Verify: nor does it follow from who commits first",
+    "args": "verify",
+    "code": 0,
+    "stdin": "x=10\n2 READ x = 10\n1 ADD x 1 = 11\n1 COMMIT\n2 COMMIT\nx=11\n",
+    "stdout": "order 2 1\n"
+  },
+  {
+    "name": "Verify: a lost update",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10\n1 READ x = 10\n2 READ x = 10\n1 ADD x -1 = 9\n2 ADD x -1 = 9\n1 COMMIT\n2 COMMIT\nx=9\n",
+    "stdout": "cycle\n"
+  },
+  {
+    "name": "Verify: each read what the other one changed later",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10 y=10\n1 READ x = 10\n2 READ y = 10\n1 ADD y -1 = 9\n2 ADD x -1 = 9\n2 COMMIT\n1 COMMIT\nx=9 y=9\n",
+    "stdout": "cycle\n"
+  },
+  {
+    "name": "Verify: what an aborted transaction did is in nobody's way",
+    "args": "verify",
+    "code": 0,
+    "stdin": "x=10\n1 READ x = 10\n2 ADD x 5 = 15\n2 ABORT\n1 ADD x -1 = 9\n1 COMMIT\nx=9\n",
+    "stdout": "order 1\n"
+  },
+  {
+    "name": "Verify: a value that was undone has been read",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10\n1 ADD x -3 = 7\n2 READ x = 7\n2 COMMIT\n1 ABORT\nx=10\n",
+    "stdout": "differs\n"
+  },
+  {
+    "name": "Verify: an old value has been read, and the counters are right at the end",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10\n1 ADD x -3 = 7\n1 COMMIT\n2 READ x = 10\n2 COMMIT\nx=7\n",
+    "stdout": "differs\n"
+  },
+  {
+    "name": "Verify: the total is right, but the transfer was made twice",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10 y=10\n1 ADD x -3 = 7\n1 ADD y 3 = 13\n1 COMMIT\nx=4 y=16\n",
+    "stdout": "differs\n"
+  },
+  {
+    "name": "Verify: an undone change is still in a counter",
+    "args": "verify",
+    "code": 1,
+    "stdin": "x=10 y=10\n1 ADD x -3 = 7\n2 ADD y 1 = 11\n2 COMMIT\n1 ABORT\nx=7 y=11\n",
+    "stdout": "differs\n"
+  }
+]
