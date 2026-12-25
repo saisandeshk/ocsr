@@ -32,7 +32,7 @@ export function connect() {
   };
   ws.onmessage = (e) => {
     hear();
-    const { name, ...data } = JSON.parse(e.data);
+    const { name, data } = JSON.parse(e.data);
     emit(name, data);
   };
   const gone = () => {

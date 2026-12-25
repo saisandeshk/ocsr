@@ -14,7 +14,7 @@ import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
-import { guard, launch, PATH, pipes, words } from "./guard.ts";
+import { guard, launch, PATH, pipes, which, words } from "./guard.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Plots } from "./plots.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
@@ -129,7 +129,9 @@ export default function (app: App) {
         env: {
           ...b.env,
           ...drawing?.env,
-          ...(lesson ? await recorded(lesson, b.cwd) : { OCSR_WORKSPACE: workspace }),
+          ...(lesson
+            ? await recorded(lesson, b.cwd, lang === "python" ? b.file : "", lang)
+            : { OCSR_WORKSPACE: workspace }),
         },
         dir,
       });
@@ -234,9 +236,15 @@ export default function (app: App) {
   }
 
   /** The surroundings the programs of a course were recorded in: its Python first on the path, plain English, a home of their own. */
-  async function recorded(lesson: string, cwd: string): Promise<Record<string, string>> {
+  async function recorded(lesson: string, cwd: string, own: string, lang: string): Promise<Record<string, string>> {
     const c = builder.course(lesson);
-    const path = c?.path.length ? c.path : [dirname(await builder.python(lesson).catch(() => "/usr/bin/python3"))];
+    // Only a script may want Python too, with its packages, and only it waits for them.
+    const python =
+      own ||
+      (lang === "bash" && (await builder.python(lesson).catch(() => ""))) ||
+      which("python3") ||
+      "/usr/bin/python3";
+    const path = c?.path.length ? c.path : [dirname(python)];
     return {
       LANG: "C.UTF-8",
       LC_ALL: "C.UTF-8",

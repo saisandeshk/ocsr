@@ -105,11 +105,17 @@ export class Pythons {
     }
     return p;
   }
-  /** `dir`: the folder of the program, whose own modules count as present. */
-  async pick(dir: string, modules: string[] = []): Promise<{ python: string; missing: string[] }> {
+  /** `dir`: the folder of the program, whose own modules count as present. `now`: somebody waits for this program. While the
+   *  desk's Python is still being fetched, one that does not need its packages runs with the Python that is here. */
+  async pick(dir: string, modules: string[] = [], now = false): Promise<{ python: string; missing: string[] }> {
     const tools = this.app.use<Tools>("tools");
     const local = venv(dir);
     if (local) return { python: local, missing: await this.lacks(local, modules, dir) };
+    const quick = now && !tools.settled && tools.quickPython();
+    if (quick && !(await this.lacks(quick, modules, dir)).length) {
+      tools.python().catch(() => {}); // the next one may need them
+      return { python: quick, missing: [] };
+    }
     const base = await tools.python();
     const content = (() => {
       try {

@@ -423,6 +423,10 @@ export class Tools {
     return (await this.ensure(name)).path;
   }
 
+  /** Whether `python` answers at once. The first time it may have packages to fetch. */
+  get settled() {
+    return !!this.best;
+  }
   /** What can run Python this moment: the folder's own environment, ours if it is finished, or the system's. */
   quickPython(dir?: string) {
     return (
@@ -589,6 +593,7 @@ export default function (app: App) {
   if (app.config.fetch !== "later" && process.env.OCSR_FETCH !== "later" && !existsSync(join(cache, "tools")))
     setTimeout(async () => {
       for (const name of ["clangd", "basedpyright", "ruff", "debugpy"]) await tools.ensure(name).catch(() => {});
+      await tools.python().catch(() => {});
     }, 3000).unref();
   app.route("GET", "/api/tools", () => [...tools.busy.values()]);
 }
