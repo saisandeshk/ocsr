@@ -92,6 +92,11 @@ test("a program is held against its cases: output, status, files", async (t) => 
   assert.equal(r.passed, 1);
   assert.match(r.results[1].message!, /end of the output|line break/);
   assert.equal(r.results[2].ok, false);
+  if (process.platform === "linux") {
+    // One byte: a crash in a case leaves no core and starts no crash reporter.
+    await write({ "core.py": "import resource\nprint(resource.getrlimit(resource.RLIMIT_CORE)[0])\n" });
+    assert.equal((await check("core.py", [{ stdout: "1\n" }])).passed, 1);
+  }
   await write({ "no.c": "int main(void) { return x; }\n" });
   const bad = await check("no.c", [{ stdout: "" }]);
   assert.ok(bad.broken);
