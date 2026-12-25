@@ -234,7 +234,9 @@
   /** Nobody has asked for this one, so it waits for a word. A page that comes with many gets one message, for the last of them. */
   function offered(at: string, name = "") {
     dismiss(offering);
-    offering = toast(`${siteName(url)} offers ${name || "a file"}`, {
+    // The site chooses the name, and one without end would cover the desk.
+    const short = name.length > 90 ? `${name.slice(0, 70)}…${name.slice(-16)}` : name;
+    offering = toast(`${siteName(url)} offers ${short || "a file"}`, {
       ms: 20_000,
       action: { label: "Put it into the workspace", run: () => void keepFile(at, name).catch(fail) },
     });

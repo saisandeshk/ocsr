@@ -33,11 +33,12 @@ async function hostile() {
     }
     seen.push(pathname);
     if (pathname === "/lab.zip") return void r.writeHead(200, { "Content-Type": "application/zip" }).end("PK");
-    if (pathname === "/name")
+    const name = { "/name": "../../-e\u202egpj.sh", "/long": "x".repeat(3000) + ".zip" }[pathname];
+    if (name)
       return void r
         .writeHead(200, {
           "Content-Type": "application/octet-stream",
-          "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent("../../-e\u202egpj.sh"),
+          "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(name),
         })
         .end("x");
     const locked = pathname === "/again";
@@ -170,6 +171,14 @@ describe("a website in the app", { skip: noApp, timeout: 90_000 * patience }, ()
 
   test("a file has the name one reads, and lands nowhere else", async () => {
     const page = await go("/files");
+    await evil.run("/files", `setTimeout(() => (location.href = "/long"), 20)`);
+    const offer = h.app().locator(".toast", { hasText: "town.test offers xxx" });
+    const [all, yes] = [await offer.boundingBox(), await offer.getByText("Put it into the workspace").boundingBox()];
+    assert.ok(
+      yes!.width > 150 && yes!.x + yes!.width < all!.x + all!.width - 20,
+      "a long name leaves the button there",
+    );
+    assert.ok(all!.height < 100, "and the desk");
     await page.locator("h1").click();
     await evil.run("/files", `setTimeout(() => (location.href = "/name"), 20)`);
     await h.until(() => files().length > 1, "the file");

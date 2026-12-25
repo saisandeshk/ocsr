@@ -88,6 +88,11 @@
     box-shadow: var(--shadow);
     pointer-events: auto;
   }
+  /* A long name breaks, and leaves the buttons their room. */
+  .toast span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .toast i {
     position: absolute;
     left: 0;
@@ -105,6 +110,7 @@
   button {
     display: grid;
     place-items: center;
+    flex: none;
     min-width: 22px;
     height: 22px;
     border-radius: 5px;
