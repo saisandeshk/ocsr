@@ -126,13 +126,79 @@ class Program:
         time.sleep(seconds)
         return (used() - before) / seconds
 
+    def signal(self, number):
+        self.p.send_signal(number)
 
-def run(*args, within=0, **more):
-    """Runs the reader's program to its end. `within`: how many seconds a correct one may need."""
+    def pauses(self):
+        """Whether the program sleeps, and how often it has begun to."""
+        with open(f"/proc/{self.pid}/status") as f:
+            about = dict(line.split(":", 1) for line in f)
+        return about["State"].split()[0] == "S", int(about["voluntary_ctxt_switches"])
+
+    def asleep(self):
+        """Waits until the program waits. It does so when it sleeps, and still the same sleep a little later."""
+
+        def sleeps():
+            if not self.is_running():
+                fail(f"Your program ended with status {self.p.returncode} instead of waiting.")
+            before = self.pauses()
+            time.sleep(0.005)
+            return before[0] and self.pauses() == before
+
+        until(sleeps, "Your program does not sleep while it has nothing to do.")
+
+    def ends(self, status):
+        """Waits for the end of the program, which should have this status."""
+        said = self.status()
+        if said < 0:
+            fail(f"Your program was ended by {signal.Signals(-said).name} instead of ending with status {status}.")
+        if said != status:
+            fail(f"Your program ended with status {said} instead of {status}.")
+
+
+def brief(text):
+    return repr(text) if len(text) <= 100 else f"{text[:40]!r}… with {len(text)} letters"
+
+
+class Printer(Program):
+    """A program that tells what it does, one line at a time."""
+
+    def __init__(self, *args, **more):
+        super().__init__(*args, stdout=subprocess.PIPE, **more)
+        self.rest = b""
+
+    def line(self, why="Your program prints nothing."):
+        """The next line, without its end. If none comes, the test fails with this sentence."""
+        end = time.monotonic() + patience
+        while b"\n" not in self.rest:
+            if not select.select([self.p.stdout], [], [], max(0, end - time.monotonic()))[0]:
+                give_up(why + (f" Until now there is {self.rest!r}, without an end of the line." if self.rest else ""))
+            if not (more := os.read(self.p.stdout.fileno(), 65536)):
+                fail(f"{why} But its output is at its end." if not self.rest else f"The last line has no end: {self.rest!r}")
+            self.rest += more
+        line, _, self.rest = self.rest.partition(b"\n")
+        return line.decode(errors="replace")
+
+    def says(self, *lines, when=""):
+        """Reads these lines, which should come next, in this order."""
+        for want in lines:
+            said = self.line(f"{when}Your program should print {brief(want)}.")
+            if said != want:
+                fail(f"{when}Your program should print {brief(want)}, but it prints {brief(said)}.")
+
+    def silent(self, seconds, why):
+        """Nothing may come for a while."""
+        if self.rest or select.select([self.p.stdout], [], [], seconds)[0]:
+            fail(f"{why}: {self.line()!r}")
+
+
+def run(*args, within=0, why="Your program did not come to an end.", **more):
+    """Runs the reader's program to its end. `within`: how many seconds a correct one may need. `why`: what to say when it
+    goes on."""
     try:
         return subprocess.run([*PROGRAM, *map(str, args)], capture_output=True, timeout=max(patience, within), **more)
     except subprocess.TimeoutExpired:
-        give_up("Your program did not come to an end.")
+        give_up(why)
 
 
 class Line:
@@ -163,13 +229,13 @@ class Line:
             self.send(data[i : i + 1])
             time.sleep(pause)
 
-    def some(self, most=65536):
+    def some(self, most=65536, why="Nothing came from your program."):
         """What comes next, or nothing at the end."""
         self.s.settimeout(patience)
         try:
             return self.s.recv(most)
         except TimeoutError:
-            give_up("Nothing came from your program.")
+            give_up(why)
         except OSError as e:
             fail(f"Your program broke the connection ({e.strerror}).")
 
