@@ -194,6 +194,18 @@ export const offerSnippets = (monaco: typeof M, files: M.languages.LanguageSelec
       };
     },
   });
+/** A quote or a bracket typed over what a snippet asks for begins it. The editor would put it around the name that stands there,
+ *  and the one that is typed at its end would stand there twice. What somebody has selected themselves is still put in quotes. */
+export function begins(ed: M.editor.IStandaloneCodeEditor) {
+  const snippet = ed.getContribution<M.editor.IEditorContribution & { isInSnippet(): boolean }>("snippetController2");
+  let asked = false;
+  ed.onDidChangeCursorSelection((e) => (asked = !/^(keyboard|mouse)$/.test(e.source)));
+  // Not among the editor's published types.
+  (ed as unknown as { onWillType: M.IEvent<string> }).onWillType((typed) => {
+    if (asked && /^["'`([{]$/.test(typed) && !ed.getSelection()!.isEmpty() && snippet?.isInSnippet())
+      ed.trigger("snippet", "deleteLeft", null);
+  });
+}
 export function install(monaco: typeof M) {
   if (done) return;
   done = true;

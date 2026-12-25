@@ -146,7 +146,11 @@
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
       ide.attach(g, ed);
-      void import("./snippets").then((s) => s.install(monaco));
+      const made = ed;
+      void import("./snippets").then((s) => {
+        s.install(monaco);
+        if (!gone) s.begins(made);
+      });
     })().catch(fail);
     // Ctrl and the wheel change the size of the code, not of the page.
     const wheel = (e: WheelEvent) => {

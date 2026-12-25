@@ -12,7 +12,7 @@ import type { WebSocket } from "ws";
 import type { ServerState } from "../../../shared/lsp.ts";
 import { searchPath, type Tools } from "../../tools.ts";
 import { capabilities } from "./capabilities.ts";
-import { signatures, specs, type Place, type Spec } from "./servers.ts";
+import { calls, signatures, specs, type Place, type Spec } from "./servers.ts";
 import { offers } from "./slips.ts";
 
 export type Message = {
@@ -682,6 +682,7 @@ export class Session {
     const reply = (r: Message) => {
       w.asked.delete(m.id!);
       const result = (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null;
+      if (m.method === "textDocument/completion") calls(result);
       const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
       if (r.error && !ours.length) return this.send(w, { id: m.id, error: r.error });
       if (m.method !== "textDocument/codeAction") return this.send(w, { id: m.id, result });

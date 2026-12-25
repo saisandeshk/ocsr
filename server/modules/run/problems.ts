@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import type { Crash, Fix, Frame, Problem, Severity } from "../../../shared/types.ts";
+import { byPath, nameless } from "../lsp/golang.ts";
 
 export const plain = (s: string) =>
   s.replace(/\x1b\[[0-9;:?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\r+\n/g, "\n");
@@ -338,6 +339,8 @@ export function fromRust(lines: string, f: Files): { problems: Problem[]; text: 
 const absent = (message: string) =>
   message
     .replace(/^package (\S+) is not in std\b.*/, "Go has no package $1.")
+    .replace(/^"(.+)" is relative, but relative import paths are not supported.*/, (_, path) => byPath(path))
+    .replace(/^invalid import path: $/, nameless)
     .replace(/^no required module provides package ([^\s;]+).*/, "$1 is not installed here.");
 /** go: "./main.go:5:2: message". */
 export const fromGo = (text: string, f: Files): Problem[] =>

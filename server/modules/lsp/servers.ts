@@ -235,6 +235,14 @@ export const signatures = (r: any) => {
   return r;
 };
 
+/** What a call takes is shown as soon as the call stands there. Some servers ask for that, others leave it to the editor. */
+export const calls = (r: any) => {
+  for (const i of r?.items ?? r ?? [])
+    if (!i.command && i.insertTextFormat === 2 && /[\w>!]\(\$/.test(i.textEdit?.newText ?? i.insertText ?? ""))
+      i.command = { command: "editor.action.triggerParameterHints", title: "" };
+  return r;
+};
+
 export const specs: Record<string, Spec> = {
   clangd: {
     tool: "clangd",
@@ -582,7 +590,7 @@ export const specs: Record<string, Spec> = {
     },
     settings: () => ({
       "js/ts": {
-        preferences: { useAliasesForRenames: false, quoteStyle: "auto" },
+        preferences: { useAliasesForRenames: false, quoteStyle: "auto", jsxAttributeCompletionStyle: "auto" },
         suggest: { completeFunctionCalls: false, autoImports: true },
         inlayHints: {
           parameterNames: { enabled: "literals" },

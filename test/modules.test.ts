@@ -99,6 +99,7 @@ test("shell: only what is a command counts as one", () => {
   const left = bare(text);
   assert.equal(left.length, text.length);
   assert.deepEqual([...left.matchAll(/tree/g)].map((m) => m.index), [text.lastIndexOf("tree")]); // prettier-ignore
+  assert.ok(!bare("cat <<EOF\ntree\n").includes("tree"), "nor in one that has no end yet");
 });
 
 /* ── The language servers ────────────────────────────────────────────────── */
@@ -169,10 +170,11 @@ async function opened(server: string, path: string, languageId: string, text: st
       send({ method: "textDocument/didChange", params: { textDocument: { uri, version: ++version }, contentChanges: [{ text }] } }); // prettier-ignore
     },
     /** Asks at the place of ¦ in a text, which becomes that of the file. */
-    at(method: string, marked: string) {
+    at(method: string, marked: string, more = {}) {
       const lines = marked.split("¦")[0].split("\n");
       if (text !== marked.replace("¦", "")) s.write(marked.replace("¦", ""));
-      return raw("textDocument/" + method, { position: { line: lines.length - 1, character: lines.at(-1)!.length } });
+      const position = { line: lines.length - 1, character: lines.at(-1)!.length };
+      return raw("textDocument/" + method, { position, ...more });
     },
     /** What is offered there, in the order in which it is shown, once `name` is among it. */
     async offered(marked: string, name: string) {
@@ -236,6 +238,9 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(after.ok && /^2\b/m.test(after.text), after.text);
     const [first] = await s.offered(code.replace("_.chunk", "_.¦chunk"), "chunk");
     assert.equal(first.label, "chunk");
+    const context = { triggerKind: 2, triggerCharacter: "(", isRetrigger: false };
+    const h = await s.at("signatureHelp", code.replace("([1, 2, 3], 2)", "([1¦"), { context });
+    assert.equal(h?.signatures[0].parameters.length, 2, "also when more was typed since the bracket");
     // A name that nobody knows is not fetched, only said.
     s.write('const a = require("some-odd-name");\nconst b = require("lodsh");\n');
     const odd = await s.mark(/some-odd-name/);
@@ -272,6 +277,10 @@ describe("with the language servers", { concurrency: 3 }, () => {
     await s.offered(code.replace("greet.Hello", "greet.¦Hello"), "Hello");
     const h = await s.at("hover", code.replace("greet.Hello", "greet.Hel¦lo"));
     assert.match(h.contents.value, /greets somebody by name/);
+    assert.doesNotMatch(h.contents.value, /pkg\.go\.dev/, "the desk's own link stands below it");
+    const call = (await s.offered(code.replace('greet.Hello("you")', "greet.Hel¦"), "Hello"))[0];
+    assert.match(call.command.command, /triggerParameterHints/, "what it takes is shown at once");
+    assert.equal(call.textEdit.newText, "Hello(${1:name})", "and not its type in the call");
     const r = await run(s.id, "a.go");
     assert.ok(r.ok && r.text.includes("hello you"), r.text);
     const names = await s.offered('package main\n\nimport "¦"\n', "fmt");
@@ -280,6 +289,14 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.match((await s.mark(/uuid/)).titles.join(), /Install github\.com\/google\/uuid/);
     const slip = await s.mark(/stings/);
     assert.match(slip.message, /^Go has no package stings\. Did you mean \w+\?$/);
+    s.write('package main\n\nimport ""\n\nfunc main() {}\n');
+    assert.equal((await s.mark(/package/)).message, "The name of a package is missing here.");
+    const own = 'package main\n\nimport "../shop"\n\nfunc main() { shop.Open() }\n';
+    s.write(own);
+    const said = 'Go takes a package by the name of its module, as in "example.com/hello/shop", and not by a path.';
+    assert.equal((await s.mark(/by a path/)).message, said);
+    put(join(s.dir, "b.go"), own);
+    assert.deepEqual((await run(s.id, "b.go")).problems?.map((p) => p.message), [said], "Run says the same"); // prettier-ignore
     s.ws.close();
   });
 
@@ -339,6 +356,7 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.deepEqual([item.textEdit.newText, item.additionalTextEdits[0].newText], ["std.ArrayList", 'const std = @import("std");\n\n']); // prettier-ignore
     const [first] = await s.offered('const std = @import("std");\npub fn main() void {\n    std.debug.¦\n}\n', "print");
     assert.equal(first.label, "print");
+    assert.equal(first.textEdit?.newText ?? first.insertText, "print(${1:fmt}, ${2:args})");
     s.write('pub fn main() void {\n    std.debug.print("a", .{});\n}\n');
     assert.equal((await s.mark(/'std'/)).titles[0], 'Add const std = @import("std")');
     s.ws.close();
@@ -350,9 +368,12 @@ describe("with the language servers", { concurrency: 3 }, () => {
     await d.api("PUT", `/workspaces/${s.id}/file/lib.sh`, { text: "hello() { echo hello; }\n" });
     assert.deepEqual((await s.offered("source ¦\n", "./lib.sh")).map((i) => i.label), ["./lib.sh"]); // prettier-ignore
     const names = await s.offered("own=1\necho $¦\n", "HOME");
-    assert.ok(names.some((i) => i.label === "own") && !names.some((i) => i.label === "ls"), "no programs");
+    assert.deepEqual(names.slice(0, 3).map((i) => i.label), ["own", "HOME", "PATH"]); // prettier-ignore
+    assert.ok(!names.some((i) => i.label === "ls"), "no programs");
     s.write("source ./lob.sh\n");
     assert.match((await s.mark(/lob/)).titles.join(), /Change to \.\/lib\.sh/);
+    s.write(". /etc/\n");
+    assert.equal((await s.mark(/etc/)).message, "/etc/ is a folder. A file has to stand here.");
     if (program) {
       s.write(`${program} .\n`);
       assert.equal((await s.mark(new RegExp(program))).titles[0], `Get ${program}`);

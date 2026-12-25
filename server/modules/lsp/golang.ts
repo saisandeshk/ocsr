@@ -44,12 +44,20 @@ function modules(path: string, top: string) {
   };
 }
 
+/** Said by the editor and by Run (run/problems.ts). */
+export const nameless = "The name of a package is missing here.";
+export const byPath = (path: string, module?: string) =>
+  `Go takes a package by the name of its module, as in "${module || "example.com/hello"}/${/[^/.][^/]*$/.exec(path)?.[0] ?? "greet"}", and not by a path.`;
+
 export function told(list: any[], text: string, path: string, p: Place) {
   const lacks: { name: string; range: any }[] = [];
   const rest = list.flatMap((d) => {
     // It says so of any file that is in no module, and knows it nevertheless. One that is for another system says that itself.
     if (/^No packages found for open file/.test(d.message) && !above(path, p.dir, "go.mod"))
       return /^\/\/go:build\b/m.test(text) ? [d] : [];
+    // An import that is only begun: `import ""`. It is said twice, once with the whole path of the file.
+    if (/^(\S+: )?invalid import path:?$/.test(d.message)) return [];
+    if (/^invalid import path \(empty string\)/.test(d.message)) return [{ ...d, message: nameless }];
     const name = /^could not import (\S+) \(/.exec(d.message)?.[1];
     if (!name) return [d];
     const line = text.split("\n")[d.range.start.line] ?? "";
@@ -62,6 +70,7 @@ export function told(list: any[], text: string, path: string, p: Place) {
     const { name: own } = modules(path, p.dir);
     if (own && name.startsWith(own + "/"))
       return [{ ...d, range, message: `There is no package ${name.slice(own.length + 1)} in this module.` }];
+    if (/^\.\.?(\/|$)/.test(name)) return [{ ...d, range, message: byPath(name, own) }];
     if (name.split("/")[0].includes(".")) {
       lacks.push({ name, range });
       return [];
@@ -96,6 +105,10 @@ export function bring(text: string, name: string) {
 /** How a program calls a package: by its last part, without the version. */
 const called = (name: string) => name.replace(/\/v\d+$/, "").split("/").at(-1)!.replace(/^go-|\.v\d+$/g, ""); // prettier-ignore
 
+/** What a call has to be given, by its name alone: "code int" is no Go where a value stands, and the server then counts wrong which
+ *  one it is at. Types stand in the box above the call. */
+export const named = (snippet: string) => snippet.replace(/\$\{(\d+):(\w+) (?:[^\\}]|\\.)*\}/g, "${$1:$2}");
+
 export const around: Record<string, (x: Around) => Promise<Message>> = {
   // The server gives up on this list when there is much to look through, which is always.
   async "textDocument/completion"({ place: p, path, text, params, ask }) {
@@ -106,7 +119,11 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     const said = /(?:^|\n)import\s+(?:[\w.]+\s+)?"([^"\n]*)$|(?:^|\n)import\s*\((?:[^)"]|"[^"\n]*")*"([^"\n]*)$/.exec(
       before,
     );
-    if (!said) return ask();
+    if (!said) {
+      const r = await ask();
+      for (const i of r.result?.items ?? []) if (i.textEdit) i.textEdit.newText = named(i.textEdit.newText);
+      return r;
+    }
     const start = character - (said[1] ?? said[2]).length;
     const range = {
       start: { line, character: start },
@@ -176,14 +193,11 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     };
   },
 
-  async "textDocument/hover"({ place: p, path, text, params, ask }) {
+  // The page that describes it stands below every hover already (docs.ts).
+  async "textDocument/hover"({ ask }) {
     const r = await ask();
-    if (r.result) return r;
-    const { line, character } = params.position;
-    const m = /^\s*(?:import\s+)?(?:[\w.]+\s+)?"([\w-]+\.[\w./~-]+)"/.exec(text.split("\n")[line] ?? "");
-    if (!m || character < m[0].length - m[1].length - 2 || character > m[0].length) return r;
-    const { has } = modules(path, p.dir);
-    if (has.some((h) => m[1].startsWith(h))) return r;
-    return { result: { contents: { kind: "markdown", value: `[${m[1]} on pkg.go.dev](https://pkg.go.dev/${m[1]})` } } };
+    const c = r.result?.contents;
+    if (c?.value) c.value = c.value.replace(/(\n+---)?\n+\[[^\]\n]+ on pkg\.go\.dev\]\([^)\n]*\)\s*$/, "");
+    return r;
   },
 };
