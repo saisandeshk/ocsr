@@ -1,6 +1,7 @@
 // The window of the desk. It holds the app and, as its own direct children, every open website: only here do the
 // reader's sign-ins reach them. What is said between the two is written down in shared/helper.ts.
 import { allowed, fixFor, parse } from "./fixes.js";
+import { settle as settleRules } from "./rules.js";
 /** @import { FromHelper, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @typedef {{ frame: HTMLIFrameElement, url: string, frameId: number, port: any, inner: Set<any>, quiet: boolean, rect?: Rect }} Site */
 const { version } = chrome.runtime.getManifest(),
@@ -91,8 +92,7 @@ async function reach() {
     });
   }
   // The rules need the address and the key just read, so they are set each time before the app opens.
-  if ((await chrome.runtime.sendMessage("ready?")) === false)
-    console.error("The rules that let sites open here could not be set.");
+  await settleRules().catch((e) => console.error("The rules that let sites open here could not be set.", e));
   reaching = false;
   app?.remove();
   sites.forEach((_, id) => shut(id));
