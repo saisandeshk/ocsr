@@ -130,6 +130,29 @@ test("on the front page, what is typed goes into its box, wherever the keys were
   await a.page.keyboard.press("Escape");
 });
 
+test("the name of a program, typed on the front page, begins that program", async () => {
+  await front();
+  await a.page.locator(".home .start input").fill("squares.c");
+  await a.page.getByRole("option", { name: /squares\.c.*Write it, in C/ }).waitFor();
+  await a.page.keyboard.press("Enter");
+  await a.page.waitForFunction(() => document.title === "squares");
+  await holds(".monaco-editor");
+  await a.page.keyboard.type('printf("%d", 7 * 7);');
+  const id = await a.page.evaluate(() => location.hash.split("/").at(-1)!);
+  const read = async () => (await d.api("GET", `/workspaces/${id}/file/squares.c`)).data.text as string;
+  for (let i = 0; i < 100 && !/7 \* 7/.test(await read()); i++) await a.page.waitForTimeout(50);
+  assert.match(
+    await read(),
+    /int main\(void\)\n\{\n {4}printf\("%d", 7 \* 7\);\n {4}return 0;/,
+    "written into the program",
+  );
+  // What only looks like it is a name like any other.
+  await front();
+  await a.page.locator(".home .start input").fill("node.js basics");
+  await a.page.getByRole("option", { name: /node\.js basics.*Start a new workspace/ }).waitFor();
+  await a.page.keyboard.press("Escape");
+});
+
 test("the keys of a page leave with it", async () => {
   await front();
   await a.go("/map");

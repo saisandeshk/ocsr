@@ -61,7 +61,7 @@ export function view(/** @type {string} */ url) {
   on(["did-navigate"], (e) => {
     own.url = e.url;
     own.there = true;
-    v.setZoomFactor(own.zoom);
+    enlarge(v, own);
     ears.move(v, { at: "arrived", url: e.url });
   });
   on(["did-attach", "dom-ready"], late);
@@ -114,7 +114,13 @@ export function lay(/** @type {any} */ v, [x, y, w, h], zoom = 1) {
   const own = views.get(v);
   if (!own || own.zoom === zoom) return;
   own.zoom = zoom;
-  if (own.there) v.setZoomFactor(zoom);
+  if (own.there) enlarge(v, own);
+}
+/** Chromium keeps one size for all pages of a host: the others have it now too. */
+function enlarge(/** @type {any} */ v, /** @type {{ url: string, zoom: number }} */ own) {
+  v.setZoomFactor(own.zoom);
+  const name = URL.parse(own.url)?.host;
+  for (const other of views.values()) if (URL.parse(other.url)?.host === name) other.zoom = own.zoom;
 }
 
 export async function get(/** @type {string} */ url, { signed = undefined, ms = 8000 } = {}) {

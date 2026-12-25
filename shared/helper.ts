@@ -152,7 +152,9 @@ export type SiteSays =
   | { say: "looks"; text: string }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
-  | { say: "zoom"; by: 1 | -1 };
+  | { say: "zoom"; by: 1 | -1 }
+  /** How large the page can be here with its text whole. That is its size, unless the reader has chosen another. */
+  | { say: "fit"; scale: number };
 
 /* ── Between the window's page (helper/desk.js) and what carries it: the extension (helper/host.js) or the app (app/window/host.js) ── */
 

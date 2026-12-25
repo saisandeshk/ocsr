@@ -212,6 +212,26 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     assert.equal(await (await at("/noisy")).locator(".ad-banner").isVisible(), true);
   });
 
+  test("a page that is too wide becomes smaller, and another tab of the same site keeps its own size", async () => {
+    const room = async (path: string) => (await at(path)).evaluate(() => innerWidth);
+    const tab = (n: number) => a().locator(".pane [role=tab][draggable]").nth(n).click();
+    await go(t.url + "/three");
+    await h.until(async () => (await tabs())[0] === "Page three", "a page like any other");
+    const usual = await room("/three");
+    await h.again(`ocsr://open?url=${encodeURIComponent(t.url + "/course/1")}`);
+    await h.until(async () => (await room("/course/1")) > usual + 100, "the whole text of the wide one");
+    const wide = await room("/course/1");
+    const n = (await tabs()).indexOf("The course 1");
+    for (let i = 0; i < 2; i++) {
+      await tab(0);
+      await h.until(async () => Math.abs((await room("/three")) - usual) < 3, "its own size");
+      await tab(n);
+      await h.until(async () => Math.abs((await room("/course/1")) - wide) < 12, "smaller again");
+    }
+    await tab(0);
+    await go(t.url + "/noisy");
+  });
+
   test("everything becomes larger, the page beside the code too, and it stays so", async () => {
     const f = await at("/noisy");
     const wide = () => h.page.evaluate(() => innerWidth);

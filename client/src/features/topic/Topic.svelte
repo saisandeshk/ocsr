@@ -11,6 +11,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import { around, layers, links } from "../map/layout";
   import Junction from "./Junction.svelte";
@@ -38,10 +39,12 @@
   const known = $derived(at.state === "known" || at.state === "fading");
   const next = $derived(nextStep(topic, progress.marks));
   const mine = $derived(desk.ws?.topic === topic.id);
-  // Where the line goes from here, once this is known.
+  // Once this is known: the next station on the way to the goal, or where the line goes from here.
   const onto = $derived(
     known && roadmap.atlas
-      ? roadmap.topic(onward(roadmap.atlas, home, (t) => standingOf(t).state, topic.id)[0])
+      ? roadmap.topic(
+          goal.next.find((t) => t !== topic.id) ?? onward(roadmap.atlas, home, (t) => standingOf(t).state, topic.id)[0],
+        )
       : undefined,
   );
   const stage = $derived.by(() => {
@@ -210,7 +213,7 @@
               look="path"
               size="l"
               class="next"
-              onclick={() => openTopic(onto, { path: home })}
+              onclick={() => openTopic(onto, onto.paths.includes(home) ? { path: home } : {})}
             >
               <span>Next</span><small class="cut">{onto.title}</small><ArrowRight size={16} strokeWidth={2} />
             </Button>{/if}

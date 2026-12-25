@@ -78,6 +78,22 @@ export const town = () =>
       }
       case "/pretender": // a picture that would like to have a password
         return html(page("Pretender", `<h1>Pretender</h1><img src="/members">`));
+      // Three pages that are wider than half a screen: a course made for a whole one, a text with a large figure, and a game that
+      // cuts itself off. Each knows how wide it was when it began.
+      case "/course/1":
+      case "/course/2":
+        return html(
+          page(
+            "The course " + pathname.at(-1),
+            `<script>began=innerWidth</script><table width="940"><tr><td><h1>Course</h1><a id="next" href="/course/2">Next week</a>${long.replaceAll("</p>", " To find one, a program begins at the first and goes from node to node.</p>")}</table>`,
+          ),
+        );
+      case "/figure":
+        return html(page("A figure", `<h1>Figure</h1><div id="figure" style="width:1300px;height:90px"></div>${long}`));
+      case "/game":
+        return html(
+          page("A game", `<style>html{overflow:hidden}</style><h1>Game</h1><div style="width:1500px">${long}</div>`),
+        );
       case "/noisy":
         return html(
           page("Noisy", `<h1>Noisy</h1><div class="ad-banner">Buy this</div><script src="/ads/tag.js"></script>`),

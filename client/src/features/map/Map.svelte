@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The map: "#/map" every line, "#/map/llm" one line, "#/map/llm/transformers" a station on it, "?way=<goal>" what is left between you and a goal.
-  import { ArrowLeft, Maximize, Minus, Plus, Route } from "@lucide/svelte";
-  import { latest, loadProgress, roadmap, standingOf } from "../../core/atlas.svelte";
+  // The map: "#/map" every line, "#/map/llm" one line, "#/map/llm/transformers" a station on it, "?way=<goal>" what is left between you and a goal,
+  // "?goal" the question where you want to get.
+  import { ArrowLeft, Check, Flag, ListChecks, Maximize, Minus, Plus, Route } from "@lucide/svelte";
+  import { latest, loadProgress, mark, roadmap } from "../../core/atlas.svelte";
   import { command } from "../../core/commands.svelte";
   import { go, route } from "../../core/router.svelte";
   import Blank from "../../ui/Blank.svelte";
@@ -9,7 +10,8 @@
   import Station from "../topic/Station.svelte";
   import type { Hit } from "./chart";
   import Find from "./Find.svelte";
-  import { way } from "./graph";
+  import { goal as mine, isKnown } from "./goal.svelte";
+  import Goal from "./Goal.svelte";
   import Lines, { type View } from "./Lines.svelte";
   import type { Match } from "./search";
   import Sheet from "./Sheet.svelte";
@@ -24,10 +26,14 @@
   const path = $derived(here ? roadmap.path(route.id) : undefined);
   const topic = $derived(here ? roadmap.topic(route.rest[0]) : undefined);
   const goal = $derived(here ? route.query.get("way") || "" : "");
-  const end = $derived(roadmap.topic(goal)?.title ?? roadmap.path(goal)?.name);
-  const left = $derived(
-    atlas && end ? way(atlas, goal, (id) => ["known", "fading"].includes(standingOf(id).state)) : [],
-  );
+  const end = $derived(mine.called(goal));
+  const asking = $derived(here && route.query.has("goal"));
+  /** While you mark what you know, the way stays as it is: stations that left it at once would move all the others. */
+  let marking = $state.raw<string[] | null>(null);
+  const left = $derived(marking ?? (end ? mine.to(goal) : []));
+  $effect(() => {
+    if (!end) marking = null;
+  });
   const view = $derived<View>(
     end ? { kind: "way", goal, ids: left } : path ? { kind: "line", path: path.id } : { kind: "system" },
   );
@@ -41,15 +47,20 @@
   const to = (line: string, t = "", g = goal, replace = false) =>
     go(`/map${line ? "/" + line : ""}${t ? "/" + t : ""}${g ? "?way=" + g : ""}`, { still: true, replace });
   function pick(h: Hit) {
-    if (h.path) to(h.path, "", "");
+    if (marking) {
+      if (h.topic) mark(h.topic, { done: !isKnown(h.topic) });
+      return true;
+    } else if (h.path) to(h.path, "", "");
     else if (h.topic) to(path?.id ?? roadmap.home(h.topic), h.topic, goal, !!topic);
     else if (topic) to(path!.id, "", goal);
   }
   function back() {
-    if (topic) to(path!.id);
+    if (marking) marking = null;
+    else if (topic) to(path!.id);
     else if (end) to(path?.id ?? "", "", "");
     else if (path) to("");
   }
+  const ask = () => go("/map?goal", { still: true });
   const find = (m: Match) => {
     if (m.line) to(m.id, "", "");
     else to(m.path, m.id, "");
@@ -106,15 +117,19 @@
           icon={ArrowLeft}
           label="Back to the line"
           keys="Escape"
-          onclick={() => to(path?.id ?? "", topic?.id, "")}
+          onclick={() => (marking ? (marking = null) : to(path?.id ?? "", topic?.id, ""))}
         />
         <div class="title">
-          <h1 class="cut">The way to {end}</h1>
-          <p class="cut">
-            {left.length
-              ? `${left.length} station${left.length === 1 ? "" : "s"} to go. Open one you already know and mark it: the way gets shorter.`
-              : "You know everything on it."}
-          </p>
+          {#if marking}<h1 class="cut">What do you know already?</h1>
+            <p class="cut">Click every station that you could explain to somebody else. The way gets shorter.</p>
+          {:else}<h1 class="cut">The way to {end}</h1>
+            <p class="cut">
+              {mine.id === goal ? "Your goal. " : ""}{left.length > 1
+                ? `${left.length} stations to go, one after the other.`
+                : left.length
+                  ? "One station to go."
+                  : "You know everything on it."}
+            </p>{/if}
         </div>
       {:else if path}<Button
           look="quiet"
@@ -140,9 +155,23 @@
         </div>{/if}
     </header>
     <div class="tools">
-      {#if path && !end && !topic}<Button look="line" icon={Route} onclick={() => to(path.id, "", path.id)}>
+      {#if marking}<Button look="solid" icon={Check} onclick={() => (marking = null)}>Done</Button>
+      {:else if end}{#if left.length && !topic}<Button look="line" icon={ListChecks} onclick={() => (marking = left)}>
+            Mark what I know
+          </Button>{/if}{#if mine.id === goal}<Button look="line" icon={Flag} onclick={() => ask()}>
+            Change my goal
+          </Button>
+        {:else}<Button look="line" icon={Flag} onclick={() => mine.choose(goal)}>Make this my goal</Button>{/if}
+      {:else if path && !topic}<Button look="line" icon={Route} onclick={() => to(path.id, "", path.id)}>
           Show me the way
-        </Button>{/if}<Find onpick={find} onlook={(m) => (looked = m)} />
+        </Button>
+      {:else if !path}<Button
+          look="line"
+          icon={Flag}
+          onclick={() => (mine.id ? go(mine.address(), { still: true }) : ask())}
+        >
+          {mine.id ? "My goal" : "Choose a goal"}
+        </Button>{/if}{#if !marking}<Find onpick={find} onlook={(m) => (looked = m)} />{/if}
     </div>
     <footer class="key" aria-hidden="true">
       {#each [["new", "New"], ["underway", "Underway"], ["known", "Known"], ["fading", "Fading"]] as const as [s, label]}<span>
@@ -164,10 +193,14 @@
             {topic}
             line={path?.id ?? roadmap.home(topic.id)}
             onclose={() => to(path!.id)}
-            onway={() => to(path!.id, topic!.id, topic!.id)}
+            onway={end ? undefined : () => to(path!.id, topic!.id, topic!.id)}
             ontopic={(t) => to(atlas.topics[t].paths.includes(path!.id) ? path!.id : roadmap.home(t), t, "", true)}
           />{/key}
       </div>{/if}
+    {#if asking}<Goal
+        onchoose={(id) => go(mine.address(id), { still: true, replace: true })}
+        onclose={() => asking && go("/map", { still: true, replace: true })}
+      />{/if}
   {:else if roadmap.error}<Blank page alert title="The map is not here yet">
       {roadmap.error}{#snippet action()}<Button onclick={() => void roadmap.load()}>Try again</Button>{/snippet}
     </Blank>{/if}

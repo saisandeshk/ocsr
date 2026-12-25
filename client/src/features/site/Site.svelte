@@ -95,7 +95,10 @@
   /** A program of the reader's own shows itself as it is, unless they want it dark. */
   const mine = $derived(!!portOf(url));
   const host = $derived(hostOf(through(url, location.origin)));
-  const zoom = $derived(hostPrefs(host).zoom || 1);
+  /** How large the page can be here with its text whole. That is its size, unless the reader has chosen another. */
+  let fit = $state(1);
+  const chosen = $derived(hostPrefs(host).zoom);
+  const zoom = $derived(chosen ?? fit);
   const dark = $derived(hostPrefs(host).dark ?? (!mine && prefs.darkPages));
   const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
   const live = $derived(helper.ready && !bad);
@@ -129,6 +132,7 @@
     else if (m.say === "looks") looked?.(m.text);
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
+    else if (m.say === "fit") fit = m.scale;
   }
   let looked: ((text: string) => void) | null = null;
   $effect(() => {
@@ -288,10 +292,11 @@
     } else if (helper.ready) site.ask(id, { ask: "reload" });
     else nudge++;
   };
-  const scale = (by: number) => {
-    const z = by ? [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] : [1];
-    const i = z.indexOf(zoom);
-    setHost(host, { zoom: z[Math.max(0, Math.min(z.length - 1, (i < 0 ? 5 : i) + by))] ?? 1 });
+  const sizes = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const scale = (by: 1 | 0 | -1) => {
+    // From a size in between, not to the one right beside it: a key press is to be seen.
+    const next = by > 0 ? sizes.find((z) => z > zoom * 1.05) : sizes.findLast((z) => z < zoom * 0.95);
+    setHost(host, { zoom: !by || next === fit ? undefined : (next ?? zoom) });
   };
   async function submit(e: Event) {
     e.preventDefault();
@@ -640,8 +645,15 @@
         >
           <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
         </Button>{/if}
-      {#if zoom !== 1 && live}<Button look="quiet" size="s" label="Back to 100%" keys="Mod+0" onclick={() => scale(0)}>
-          <span class="num">{Math.round(zoom * 100)}%</span>
+      {#if chosen && live}<Button
+          look="quiet"
+          size="s"
+          label="Back to its own size"
+          aria-label="{Math.round(chosen * 100)}%, back to its own size"
+          keys="Mod+0"
+          onclick={() => scale(0)}
+        >
+          <span class="num">{Math.round(chosen * 100)}%</span>
         </Button>{/if}
       <Menu {items} align="end" width={228}>
         {#snippet button({ toggle })}<Button
