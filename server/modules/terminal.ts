@@ -7,6 +7,7 @@ import type { TerminalInfo } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
 import { Once } from "../once.ts";
+import type { Tools } from "../tools.ts";
 import type { Workspaces } from "./workspaces.ts";
 import { PATH } from "./run/guard.ts";
 import { Show, Tape, Tty } from "./run/tty.ts";
@@ -56,7 +57,7 @@ export default function (app: App) {
     for (let n = 2; taken.has(name); n++) name = `${basename(shell)} ${n}`;
     const env: Record<string, string> = {
       ...(process.env as Record<string, string>),
-      PATH,
+      PATH: [PATH, ...app.use<Tools>("tools").bins].join(":"),
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
       TERM_PROGRAM: "ocsr",
@@ -128,11 +129,10 @@ export default function (app: App) {
   });
   app.route("PATCH", "/api/terminals/:workspace/:id", async (c) => {
     const s = one(c.params.workspace, c.params.id);
-    const { name } = await c.json();
-    s.name =
-      String(name || "")
-        .trim()
-        .slice(0, 40) || s.name;
+    const { name, type } = await c.json();
+    if (type) s.tty.write(String(type));
+    if (name === undefined) return info(s);
+    s.name = String(name).trim().slice(0, 40) || s.name;
     s.named = true;
     tell(s.workspace);
     return info(s);

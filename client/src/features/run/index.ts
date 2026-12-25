@@ -9,6 +9,7 @@ import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
 import { problems } from "./problems.svelte";
 import { runner, ways } from "./run.svelte";
+import "./tasks";
 
 const asm = () => import("./Asm.svelte");
 const shows = new Set(["c", "cpp", "rust", "zig"]);
@@ -116,6 +117,15 @@ command(
     group: "Run",
     when: () => here() && sql(),
     run: () => runner.database("empty"),
+  },
+  {
+    id: "run.task",
+    title: "Run a command of this project",
+    also: "task build make cargo npm test target script",
+    group: "Run",
+    keys: "Mod+Shift+B",
+    when: here,
+    run: () => run("palette.open", "", "tasks"),
   },
   {
     id: "run.output",

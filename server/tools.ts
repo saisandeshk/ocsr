@@ -112,6 +112,11 @@ export class Tools {
     const f = this.ready.get(name);
     return !!(f && existsSync(f.path)) || existsSync(this.at(name));
   }
+  /** The folders of the programs it has fetched, for a shell. They come after the machine's own, which win. */
+  get bins() {
+    const all = Object.keys(this.pins).map((n) => this.at(n));
+    return [...new Set(all.filter((p) => existsSync(p) && statSync(p).isFile()).map((p) => dirname(p)))];
+  }
   private at(name: string) {
     const t = this.pins[name];
     return join(this.dir, name, t.version, t.bin);

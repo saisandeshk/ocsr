@@ -123,6 +123,59 @@ test("a new name reaches files whose tabs were not looked at yet, letters typed 
   assert.deepEqual(a.errors, []);
 });
 
+test("a name in any file, the header beside a source, who calls it, and the project's own commands: all by keyboard", async (t) => {
+  const files = {
+    "shape.h": "double area(double r);\n",
+    "shape.c": '#include "shape.h"\n\ndouble area(double r) { return 3 * r * r; }\n',
+    "main.c":
+      '#include "shape.h"\nstatic double twice(double r) { return 2 * area(r); }\nint main(void) { return (int)twice(1); }\n',
+    Makefile: ".PHONY: hello\nhello: # says so\n\t@echo hello > said.txt\n",
+  };
+  const id = await space("Around", files, ["main.c"]);
+  const { page } = a;
+  const { keyboard } = page;
+  const ready = page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  if (!(await ready.waitFor().then(() => true, () => false))) return t.skip("clangd is not here yet"); // prettier-ignore
+  // The tab turns before its text is there, and a test is quicker than that.
+  const at = async (name: string, line: string) => {
+    await shown(page, page.locator('.pane [role="tab"][aria-selected="true"]', { hasText: name }));
+    await shown(page, page.locator(".view-line", { hasText: line }));
+    await page.waitForFunction(() => document.activeElement?.closest(".monaco-editor"));
+  };
+  await page.locator(".view-line").first().click();
+  // The server reads the files that are not open in its own time.
+  await until("the name in a closed file", async () => {
+    await keyboard.press("Control+T");
+    await page.locator("dialog[open] input").waitFor();
+    await keyboard.type("area");
+    const there = page.locator("dialog[open] [role=option]", { hasText: "shape.c" });
+    if (await there.waitFor({ timeout: 1000 }).then(() => true, () => false)) return true; // prettier-ignore
+    await keyboard.press("Escape");
+  });
+  await keyboard.press("Enter");
+  await at("shape.c", "return 3");
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
+  await keyboard.press("Alt+O");
+  await at("shape.h", "double area(double r);");
+  await keyboard.press("Alt+O");
+  await at("shape.c", "return 3");
+  await keyboard.press("Control+Alt+H");
+  await shown(page, page.locator("[role=treeitem]", { hasText: "static double twice" }));
+  await keyboard.press("ArrowRight"); // to the caller
+  await keyboard.press("ArrowRight"); // and to who calls that one
+  await shown(page, page.locator("[role=treeitem]", { hasText: "int main" }));
+  await keyboard.press("Control+Shift+B");
+  await page.locator("dialog[open] input").waitFor();
+  await keyboard.type("hello");
+  await shown(page, page.locator("dialog[open] [role=option]", { hasText: "make hello" }));
+  await keyboard.press("Enter");
+  await until("make hello", async () => (await text(id, "said.txt")) === "hello\n");
+  assert.deepEqual(
+    a.errors.filter((e) => !e.includes("said.txt")),
+    [],
+  );
+});
+
 test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {
   const files = {
     "a.c": "#include <stdio.h>\nint main(void)\n{\n    \n}\n",

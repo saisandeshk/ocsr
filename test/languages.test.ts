@@ -72,7 +72,7 @@ async function server(name: string, path: string, languageId: string, text: stri
         wait.set(next, (r) => ok(r.result));
         send({
           id: next++,
-          method: "textDocument/" + method,
+          method: method.includes("/") ? method : "textDocument/" + method,
           params: { textDocument: { uri }, position: { line, character }, ...more },
         });
       }),
@@ -348,7 +348,7 @@ test("a file of a library opens to read, and nothing else does", async () => {
   assert.ok((await d.api("GET", "/source?path=relative.h")).status >= 400);
   assert.ok((await d.api("GET", "/source?path=/no/such/file.h")).status >= 400);
 });
-test("a new name asked for at once reaches every file, also those the server has not read yet", async (t) => {
+test("who calls a function, and a new name for it, reach every file at once, also those the server has not read yet", async (t) => {
   const { id } = (await d.api("POST", "/workspaces", { name: "Many files" })).data;
   const here = (await d.api("GET", "/workspaces/" + id)).data;
   const files: Record<string, string> = { "sum.h": "int sum(int a, int b);\n" };
@@ -358,6 +358,8 @@ test("a new name asked for at once reaches every file, also those the server has
   await d.api("POST", `/workspaces/${here.id}/files`, { do: "write", path: "", files });
   const s = await server("clangd", "sum.c", "c", '#include "sum.h"\nint sum(int a, int b) { return a + b; }\n', here);
   if (!s) return t.skip("clangd is not here yet");
+  const [item] = await s.ask("prepareCallHierarchy", 1, 5);
+  assert.equal((await s.ask("callHierarchy/incomingCalls", 0, 0, { item })).length, 150);
   const r = await s.ask("rename", 1, 5, { newName: "add" });
   assert.equal(Object.keys(r.changes ?? {}).length, 152);
   s.close();

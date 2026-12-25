@@ -38,7 +38,8 @@ class Terminals {
       fail(e);
     }
   }
-  async open(o: { type?: string; name?: string } = {}) {
+  /** `still` leaves the keyboard where it is. */
+  async open(o: { type?: string; name?: string; still?: boolean } = {}) {
     const id = desk.ws?.id;
     if (!id || this.opening) return;
     this.opening = true;
@@ -46,8 +47,8 @@ class Terminals {
       const t = await api.post<TerminalInfo>(`/terminals/${id}`, {});
       if (o.type) this.first.set(t.id, o.type);
       if (!this.list.some((x) => x.id === t.id)) this.list = [...this.list, t];
-      this.focusNext = true;
-      this.pick(t.id);
+      this.focusNext = !o.still;
+      this.pick(t.id, !o.still);
       if (o.name) void this.rename(t.id, o.name);
       return t.id;
     } catch (e) {
@@ -67,11 +68,12 @@ class Terminals {
     this.focusNext = false;
     return f;
   }
-  pick(id: string) {
+  pick(id: string, focus = true) {
     this.front = id;
+    if (!focus) this.touched = 0;
     this.finding = false;
     if (desk.ws && desk.ws.ide.terminal !== id) desk.set({ ide: { ...desk.ws.ide, terminal: id } });
-    requestAnimationFrame(() => this.screens.get(id)?.focus());
+    if (focus) requestAnimationFrame(() => this.screens.get(id)?.focus());
   }
   step(d: number) {
     const i = this.list.findIndex((t) => t.id === this.shown?.id);

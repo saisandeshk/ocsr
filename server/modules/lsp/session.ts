@@ -651,7 +651,8 @@ export class Session {
       );
     // A list that is not complete is still a list. A name that was changed in some files only is a broken program.
     const rename = m.method === "textDocument/rename";
-    const everywhere = rename || /^textDocument\/(references|implementation)$/.test(m.method);
+    const everywhere =
+      rename || /^(textDocument\/(references|implementation)|\w+Hierarchy\/(incoming|sub)\w+)$/.test(m.method);
     void (everywhere ? this.read(rename ? 120_000 : 20_000) : Promise.resolve(true)).then((read) => {
       if (rename && !read && this.live)
         return reply({

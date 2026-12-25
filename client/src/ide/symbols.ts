@@ -5,7 +5,8 @@ import type { Doc } from "./docs.svelte";
 import { ide } from "./ide.svelte";
 export type Sym = { name: string; kind: string; line: number; column: number; endLine: number; depth: number };
 
-const kinds = [
+/** The protocol's kinds of symbols, from its number 1. */
+export const kinds = [
   "file",
   "module",
   "namespace",

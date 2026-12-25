@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { brings } from "../client/src/features/run/brings.ts";
 import type { RunState } from "../shared/types.ts";
 import { same } from "../shared/compare.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
@@ -343,6 +344,47 @@ test("a terminal outlives the window that opened it", async () => {
   await new Promise((f) => setTimeout(f, 400));
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);
   b.close();
+});
+test("a command typed into a terminal from outside runs there, and the desk's own tools are found", async () => {
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
+  const a = await open(`/ws/terminal/${w}/${id}`);
+  await d.api("PATCH", `/terminals/${w}/${id}`, { type: "echo sum-$((40 + 2)); echo $PATH\r" });
+  await a.until(() => a.text().includes("sum-42"));
+  if (existsSync(join(homedir(), ".cache/ocsr-work/cache/tools"))) await a.until(() => /cache\/tools/.test(a.text()));
+  await d.api("DELETE", `/terminals/${w}/${id}`);
+  a.close();
+});
+test("a project's commands: what a Makefile and a package.json have to call, and no files", () => {
+  const lines = (name: string, text: string, beside: string[] = []) =>
+    brings[name](text, (n) => beside.includes(n)).map((t) => t.line + (t.about ? "  " + t.about : ""));
+  const makefile = `CC := gcc
+OBJ = build/a.o \\
+  build/b.o
+.PHONY: all test clean
+all: lisp
+# Links it.
+lisp: $(OBJ)
+\t$(CC) -o $@ $^
+build/%.o: src/%.c | build
+\t$(CC) -c $< -o $@
+build:
+\tmkdir -p $@
+test: lisp ## Runs every test
+\t./run
+clean:
+\trm -rf build
+`;
+  assert.deepEqual(lines("Makefile", makefile), [
+    "make",
+    "make all",
+    "make test  Runs every test",
+    "make clean",
+    "make lisp  Links it.",
+  ]);
+  const json = '{ "scripts": { "dev": "vite", "build": "vite build" } }';
+  assert.deepEqual(lines("package.json", json), ["npm run dev  vite", "npm run build  vite build"]);
+  assert.deepEqual(lines("package.json", json, ["yarn.lock"])[0], "yarn run dev  vite");
+  assert.deepEqual(lines("package.json", '{ "scri'), []);
 });
 test("what is said again after the line was cut is taken once", async () => {
   await write("cat.py", "for l in iter(input, 'end'):\n    print('got', l, flush=True)\n");
