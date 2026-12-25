@@ -2,11 +2,11 @@
 // documentation as the library itself has it, and answers that are there when the first dot is typed. The server does the types.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { cut, hasCells, isNotebook } from "../../../../shared/cells.ts";
 import type { Around, Place } from "../servers.ts";
 import type { Message, Session } from "../session.ts";
 import { Library } from "./about.ts";
 import { markdown, marked, parts } from "./docstring.ts";
+import { cellAt, changes, complete, undefineds } from "./imports.ts";
 import { clear } from "./lent.ts";
 import { bound, bring, line, Names, type Offer } from "./names.ts";
 import { popular } from "./popular.ts";
@@ -94,12 +94,7 @@ function moduleOf(member: string, names: Map<string, string>, all: Names) {
   const module = root && [root, ...more].join(".");
   return module && all.has(module) ? module : undefined;
 }
-/** In a notebook and in a file with cells: the lines of the one that a place is in. */
-function cell(path: string, text: string, at: Spot): [number, number] | undefined {
-  if (!hasCells(path, text)) return;
-  const c = cut(text.split("\n"), isNotebook(path)).find((c) => c.mark <= at.line + 1 && at.line + 1 <= c.end);
-  return c && [c.mark, c.end];
-}
+const cell = (path: string, text: string, at: Spot) => cellAt(path, text, at.line);
 
 /* ── The answers ─────────────────────────────────────────────────────────── */
 
@@ -252,7 +247,7 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
     return r;
   },
 
-  async "textDocument/codeAction"({ place, path, text, params, ask }) {
+  async "textDocument/codeAction"({ place, session, path, text, params, ask }) {
     const r = await ask();
     const { names } = of(place);
     const uri = params.textDocument.uri;
@@ -270,6 +265,18 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
         })); // prettier-ignore
       });
     if (!ours.length) return r;
+    const lost = undefineds(session.said(path));
+    if (new Set(lost.map((l) => l.name)).size > 1) {
+      const { text: now, added } = complete(text, lost, path, names, place.dir);
+      if (added.length > 1)
+        ours.push({
+          title: `Add all ${added.length} missing imports`,
+          kind: "quickfix",
+          isPreferred: false,
+          diagnostics: params.context.diagnostics,
+          edit: { changes: { [uri]: changes(text, now) } },
+        });
+    }
     // What the server proposes of the same kind knows only what is loaded, and not what is likely.
     const theirs = (r.result ?? []).filter((a: any) => !/^(from \S+ import|import) /i.test(a.title));
     return { result: [...ours, ...theirs] };

@@ -120,6 +120,8 @@
         contextmenu: false,
         dragAndDrop: true,
         dropIntoEditor: { enabled: false },
+        // It asks around for other ways to paste, and gives the paste up when somebody writes on meanwhile.
+        pasteAs: { enabled: false },
         renderWhitespace: "selection",
         multiCursorModifier: "alt",
         accessibilitySupport: "off",

@@ -8,6 +8,7 @@ import { imports } from "../shared/python.ts";
 import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
 import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
+import { changes } from "../server/modules/lsp/python/imports.ts";
 import { called, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
@@ -323,6 +324,55 @@ test("a name that is not imported yet comes with its import, in the list and as 
   const n = (await python("brings_cells.py", cells))!;
   const it = (await n.ask("completion", 3, 5)).items.find((x: any) => x.label === "Linear");
   assert.deepEqual(it.additionalTextEdits[0].range.start, { line: 3, character: 0 });
+  n.close();
+});
+
+test("one key puts the imports in order: what is missing comes, what nobody uses goes, in cells too", async (t) => {
+  if (!d) return t.skip("no python3");
+  const change = (text: string, edits: any[]) => {
+    const all = text.split("\n");
+    const at = (p: { line: number; character: number }) =>
+      all.slice(0, p.line).join("\n").length + (p.line ? 1 : 0) + p.character;
+    for (const e of edits.toReversed())
+      text = text.slice(0, at(e.range.start)) + e.newText + text.slice(at(e.range.end));
+    return text;
+  };
+  for (const [a, b] of [
+    ["a\nb\nc", "a\nc"],
+    ["a", "x\na"],
+    ["a\n", "a\nb"],
+    ["a", "a\nb\nc"],
+    ["a\nb", "a"],
+    ["", "a\n"],
+    ["a\nb\nc\nd", "x\nb\nc\ny\nz"],
+  ])
+    assert.equal(change(a, changes(a, b)), b, JSON.stringify([a, b]));
+
+  const text =
+    "import sys\nimport tiny\nimport os\n\nprint(os.name, tiny.zeros(2))\nlayer = Linear(1, 2)\nprint(softmax(layer, dim=1))\n";
+  const s = await python("order.py", text);
+  if (!s) return t.skip("basedpyright is not here yet");
+  const wrong = await s.problem((x) => /"Linear" is not defined/.test(x.message));
+  const fixes = await s.ask("codeAction", 5, 8, { range: wrong.range, context: { diagnostics: [wrong] } });
+  const all = fixes.find((f: any) => f.title === "Add all 2 missing imports");
+  assert.match(change(text, Object.values<any>(all.edit.changes)[0]), /^from tiny\.nn import Linear$/m);
+  const r = await s.ask("ocsr/imports", 0, 0);
+  assert.equal(
+    change(text, r.edits),
+    "import os\n\nimport tiny\nfrom tiny.nn import Linear\nfrom tiny.nn.functional import softmax\n\nprint(os.name, tiny.zeros(2))\nlayer = Linear(1, 2)\nprint(softmax(layer, dim=1))\n",
+  );
+  assert.equal(r.said, "Added Linear and softmax, removed sys");
+  s.close();
+
+  const cells =
+    "# %%\nimport sys\nimport tiny\n# %%\n%time tiny.zeros(3)\nlayer = Linear(1, 2)\n# %% [markdown]\n# import nothing\n";
+  const n = (await python("order_cells.py", cells))!;
+  await n.problem((x) => /"Linear" is not defined/.test(x.message));
+  const c = await n.ask("ocsr/imports", 0, 0);
+  assert.equal(
+    change(cells, c.edits),
+    "# %%\nimport tiny\n# %%\n%time tiny.zeros(3)\nfrom tiny.nn import Linear\nlayer = Linear(1, 2)\n# %% [markdown]\n# import nothing\n",
+  );
   n.close();
 });
 

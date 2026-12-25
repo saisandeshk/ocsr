@@ -10,7 +10,7 @@ import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { kinds } from "../../ide/symbols";
 import { Connection } from "./connection";
-import { at, marker, problem } from "./convert";
+import { at, edit, marker, problem } from "./convert";
 import { apply, fromServer } from "./edits";
 import { teach } from "./places";
 import { provide } from "./providers";
@@ -292,6 +292,24 @@ class Languages {
         );
       },
     });
+  }
+  /** Adds the imports that are missing, takes out those that nobody uses, and sorts the rest. For Python the desk knows how; in other
+   *  languages their server does. */
+  async imports() {
+    const e = ide.editor;
+    const model = e?.getModel();
+    const c = this.main(model);
+    if (!e || !model || !c) return void toast("The language server is still starting. Try again in a moment.");
+    if (model.getLanguageId() !== "python") return void e.getAction("editor.action.organizeImports")?.run();
+    const v = model.getVersionId();
+    const r: { edits: any[]; said: string } = await c.ask("ocsr/imports", {
+      textDocument: { uri: model.uri.toString() },
+    });
+    if (!r || model.isDisposed() || model.getVersionId() !== v) return;
+    e.pushUndoStop();
+    e.executeEdits("imports", r.edits.map(edit));
+    e.pushUndoStop();
+    toast(r.said);
   }
   /** Opens the page about the name under the cursor beside the code. */
   async lookUp() {

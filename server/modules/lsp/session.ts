@@ -852,6 +852,10 @@ export class Session {
     const [n, i] = Array.isArray(item.data) ? item.data : [];
     return this.lists.get(n)?.[i] ?? {};
   }
+  /** What the server has found in a document, before anything was made of it. */
+  said(path: string): any[] {
+    return this.raw.get(path) ?? [];
+  }
   /** The text the server holds for a document. */
   text(path: string) {
     return this.docs.get(path)?.text;

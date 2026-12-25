@@ -11,7 +11,8 @@ import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
-import { forget } from "./python/index.ts";
+import { ordered, undefineds } from "./python/imports.ts";
+import { forget, modules } from "./python/index.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
 
@@ -58,6 +59,19 @@ export default function (app: App) {
         tools,
         ask: (method, params) => s.ask(method, params),
       });
+    if (name === "basedpyright")
+      s.own["ocsr/imports"] = async (path) => {
+        const { names } = modules(s.place.memo.python || "python3");
+        const lost = undefineds(s.said(path));
+        return ordered({
+          text: s.text(path) ?? "",
+          lost,
+          path,
+          top: dir,
+          names,
+          ruff: (await tools.ensure("ruff")).path,
+        });
+      };
     if (name === "ruff")
       for (const method of ["textDocument/formatting", "textDocument/rangeFormatting"])
         s.own[method] = async (path, p) => {
