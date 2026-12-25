@@ -54,11 +54,13 @@ class Languages {
     shown();
     this.documentation(m);
     // Every editor has this event; its public type does not say so.
-    const hear = (e: M.editor.ICodeEditor) =>
+    const hear = (e: M.editor.ICodeEditor) => {
       (e as any).onDidType?.((text: string) => {
         this.typed = { e, at: Date.now() };
         if (text === " ") this.importing(e);
       });
+      e.onKeyDown((k) => k.keyCode === m.KeyCode.Escape && (this.typed = undefined)); // nor does one come later
+    };
     m.editor.getEditors().forEach(hear);
     m.editor.onDidCreateEditor(hear);
     this.commands(m);

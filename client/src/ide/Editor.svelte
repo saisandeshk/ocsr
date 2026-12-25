@@ -147,6 +147,11 @@
       follow(ed);
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
+      // Esc means no list, also when it is still on its way: it would come a moment later and take the next Enter.
+      ed.onKeyDown((e) => {
+        if (e.keyCode === monaco.KeyCode.Escape)
+          ed!.getContribution<M.editor.IEditorContribution & { model: { cancel(): void } }>("editor.contrib.suggestController")?.model.cancel();
+      }); // prettier-ignore
       ide.attach(g, ed);
       const made = ed;
       void import("./snippets").then((s) => {
