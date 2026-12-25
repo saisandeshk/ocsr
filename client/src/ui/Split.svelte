@@ -48,6 +48,8 @@
     const r = el.getBoundingClientRect();
     at = column ? clamp(near(e.clientY, e.currentTarget) - r.top, r.height) : clamp(e.clientX - r.left, r.width);
   }
+  // Otherwise the browser would drag what lies there after the first step, a file or a tab, and leave the edge behind.
+  const alone = (e: MouseEvent) => e.preventDefault();
   function key(e: KeyboardEvent) {
     const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
     if (!d && e.key !== "Enter") return;
@@ -78,6 +80,7 @@
       at = start;
       onchange?.(at);
     }}
+    onmousedown={alone}
     onpointerdown={(e) => {
       if (e.button) return;
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -127,7 +130,7 @@
     top: 0;
     bottom: 0;
     left: calc(var(--at) - 4px);
-    width: 9px;
+    width: 11px; /* more on the right: a site at the left covers its half */
     cursor: col-resize;
     outline: none;
     touch-action: none;
@@ -144,7 +147,7 @@
   .edge::after {
     content: "";
     position: absolute;
-    inset: 0 3.5px;
+    inset: 0 5.5px 0 3.5px;
     background: var(--path);
     opacity: 0;
     transition: opacity var(--fast) 80ms;

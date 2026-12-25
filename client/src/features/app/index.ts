@@ -71,7 +71,7 @@ if (helper.app) {
       also: "zoom",
       group: "View",
       icon: ZoomIn,
-      keys: "Mod+= Mod+Shift++",
+      keys: "Mod+= Mod+Shift+=",
       when: known,
       last: true,
       run: () => shell({ app: "zoom", by: 1 }),

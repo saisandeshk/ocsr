@@ -113,9 +113,9 @@ test("a goal is chosen by what one can do there, and the front page leads to it"
     await page.getByText("Your goal. 3 stations to go, one after the other.").waitFor();
 
     // What is known already is marked in one go; until it is done, no station moves.
-    await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Mark what I know" }).click();
     await page.getByRole("heading", { name: "What do you know already?" }).waitFor();
+    await sheet.waitFor({ state: "detached" });
     await page.getByRole("listbox", { name: "Map" }).focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
@@ -129,6 +129,15 @@ test("a goal is chosen by what one can do there, and the front page leads to it"
     assert.equal(await way.getByRole("listitem").count(), 1);
     await page.reload();
     await way.waitFor();
+
+    // From the map straight into the lesson, with one click.
+    await way.getByText("1 to go").waitFor();
+    await go("#/map/core/c-programming");
+    const lesson = (await sheet.getByRole("button", { name: /^(Start with|Read|Continue) \d/ }).innerText())
+      .split("\n")
+      .at(-1)!;
+    await sheet.getByRole("button", { name: /^(Start with|Read|Continue) \d/ }).click();
+    await page.getByRole("heading", { level: 1, name: lesson.trim() }).waitFor();
 
     // The desk goes on without one as before.
     await go("#/map?goal");

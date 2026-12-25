@@ -205,6 +205,7 @@ const AT: Record<number, string> = {
   0x72: "strBase",
   0x73: "addrBase",
   0x74: "rangeBase",
+  0x8b: "defaulted",
   0x8c: "placeBase",
 };
 const T = {
@@ -1761,13 +1762,15 @@ export function describe(
   const rows: Row[] = [];
   const bases: { fn: Fn; base: Uint8Array | undefined; die: Die }[] = [];
   const seen = new Set<string>();
+  /** Those of the tests of an exercise, which call the reader's and hand them variables of their own. */
+  const callers = new Set<Fn>();
   // Only the units with lines of the user's are read in full: a program in Rust carries megabytes about its library.
   for (const u of e.units) {
     const root = e.read(u, true);
     if (root.tag !== T.unit || root.lines === undefined) continue;
     const home = String(e.get(root, "dir") ?? "/");
     const { rows: all, files: table } = readLines(elf, root.lines, home);
-    if (!all.some((x) => !x.end && fileOf(x.file) >= 0)) continue;
+    if (!all.some((x) => !x.end && fileOf(x.file) >= 0) && /rustc|^zig/.test(String(e.get(root, "producer")))) continue;
     rows.push(...all);
     const full = e.read(u);
     const scopeName = (d: Die) => {
@@ -1800,6 +1803,7 @@ export function describe(
             back: -8,
           };
           bases.push({ fn, base: k.frame, die: k });
+          if (table[Number(e.get(k, "file"))] === table[u.version >= 5 ? 0 : 1]) callers.add(fn);
           functions.push(fn);
           if (k.kids.some((x) => x.tag === T.function || x.tag === T.struct || x.tag === T.class)) visit(k);
         } else if (k.tag === T.variable) {
@@ -1869,6 +1873,23 @@ export function describe(
   const codeAt = (at: number) => {
     const s = [...elf.sections.values()].find((s) => s.code && at >= s.at && at < s.at + s.size);
     return s ? s.body.subarray(at - s.at) : new Uint8Array();
+  };
+  /** How many bytes a constructor makes an object of. What lay there before means nothing any more, unless the compiler has
+   *  written the constructor: then it may have been cleared first. */
+  const makes = (d: Die) => {
+    const own = d.specification ?? e.find(d.origin)?.specification ?? d.origin;
+    const o = own === undefined ? d : e.find(own);
+    const of = o?.parent;
+    if (!of || (of.tag !== T.struct && of.tag !== T.class) || o.artificial || o.defaulted === 1) return 0;
+    if (String(e.get(o, "name")) !== String(e.get(of, "name")).replace(/<.*/, "")) return 0;
+    // Bases that several share are made first, and where they are is not for one of the others to say.
+    const plain = (i: number): boolean => {
+      const t = types.list[i];
+      return t?.k !== "struct" || t.members.every((m) => m.virtual === undefined && (!m.base || plain(m.type)));
+    };
+    const i = types.of(of.at);
+    const t = types.list[i];
+    return t?.k === "struct" && t.members.length && plain(i) ? t.size : 0;
   };
   const rounds = new Map<Fn, Opening>();
   const plan: string[] = [];
@@ -2003,10 +2024,10 @@ export function describe(
     const fp = round ? (round.fp === undefined ? 0 : -round.fp) : (list.find((x) => x.reg === 6)?.off ?? 0);
     const sp = round ? -(round.sp ?? 0) : -(opening?.sp ?? 0);
     plan.push(
-      `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
+      `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0} ${makes(die)}`,
     );
   }
-  for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)}`);
+  for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)} ${+callers.has(f)}`);
   if (!elf.sections.has(".interp")) plan.push("alone");
   // Zig brings its own memcpy, which nothing but a stop in it would tell of.
   for (const s of symbols(elf))
@@ -2073,6 +2094,7 @@ export function describe(
       files,
       points,
       functions: mine,
+      others: others.map((f) => [f.name, f.low, f.high]),
       globals: globals.filter((g) => !inner.has(g.loc.in + g.loc.at)),
       types: types.list,
       classes: virtuals(elf, types.list),

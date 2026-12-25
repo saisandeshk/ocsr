@@ -1,15 +1,15 @@
 // Python: the recorder runs inside the program's own interpreter (record.py) and writes a line of JSON for each step.
-import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { cache } from "../../config.ts";
+import { start } from "./start.ts";
 
 const recorder = join(import.meta.dirname, "record.py");
 let count = 0;
 
 /** Starts a program under the recorder. What it records comes through `data`, as text. */
-export function recordPython(o: {
+export async function recordPython(o: {
   python: string;
   dir: string;
   path: string;
@@ -25,36 +25,33 @@ export function recordPython(o: {
   const at = join(cache, "trace");
   const name = join(at, `out-${process.pid}-${++count}`);
   mkdirSync(at, { recursive: true });
-  // Its output goes to files, which the recorder reads back between two steps: so it is known which line printed what.
-  const files = [name + ".1", name + ".2"].map((f) => {
-    const fd = openSync(f, "w+");
-    unlinkSync(f);
-    return fd;
-  });
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1", PYTHONUTF8: "1", ...o.env };
+  // Its output goes to the end of a file, which the recorder reads back between two steps: so it is known which line
+  // printed what. Both streams go to the same one, so the order is right too.
+  const files = ["a+", "a+", "r"].map((how) => openSync(name, how));
+  const [, , reader] = files;
+  unlinkSync(name);
   const what = o.test ? ["--test", program, o.test.folder, o.test.id] : [program, ...(o.args ?? [])];
-  const p = spawn(o.python, ["-u", recorder, root, String(o.limit ?? 20_000), ...what], {
+  const { process: p, ...r } = await start(o.python, ["-u", recorder, root, String(o.limit ?? 20_000), ...what], {
+    dir: o.dir,
     cwd: o.cwd ?? dirname(program),
-    stdio: ["pipe", files[0], files[1], "pipe", "pipe"],
-    detached: true,
-    env,
-  });
-  files.forEach((fd) => closeSync(fd));
-  p.stdin!.on("error", () => {});
-  p.stdin!.end(o.stdin ?? "");
+    stdin: o.stdin,
+    env: { PYTHONDONTWRITEBYTECODE: "1", PYTHONUTF8: "1", ...o.env },
+    stdio: ["ignore", files[0], files[1], "pipe", "pipe", reader],
+  }).finally(() => files.slice(0, 2).forEach((fd) => closeSync(fd)));
   const data = p.stdio[3] as Readable;
   const control = p.stdio[4] as Writable;
   control.on("error", () => {});
   return {
     process: p,
+    ...r,
     data,
     more: () => control.write("m"),
-    stop: () => {
-      try {
-        process.kill(-p.pid!, "SIGKILL");
-      } catch {
-        /* it has ended */
-      }
+    /** What it printed on its way to a sudden end. The recorder reads with the same place in the file, so this goes on there. */
+    rest: () => {
+      const text = Buffer.alloc(Math.min(fstatSync(reader).size, 1 << 20));
+      const n = readSync(reader, text, 0, text.length, null);
+      closeSync(reader);
+      return n ? JSON.stringify(["o", 1, text.toString("utf8", 0, n)]) + "\n" : "";
     },
   };
 }

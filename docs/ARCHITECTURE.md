@@ -144,12 +144,23 @@ desk.html ── http ──▶ 127.0.0.1:<local> (door.js) ── one SSH conne
 - `link.js` is the only one that decides: which machine, when to try again, what to say. It has one state (`shared/link.ts`), says it whenever it changes, and is told what a person answered. The window draws what it hears and keeps nothing.
 - **A machine that is new** goes through five steps, and each is said when it is true: found (its key is compared, or a person says yes to it), signed in, ocsr set up there if it is missing, the laptop's own key left there, the desk started. A password is only passed on: it is never written down or logged, and there are never more than three tries, because machines lock people out. From then on only the laptop's own key is used.
 - **The local port stays the same for years**, since a browser keeps what it remembers by address. The door outlives the connection: while that is made anew, whoever knocks waits a moment, so a short break is not seen.
-- **What went wrong** is a `Trouble`: a code to act on and a sentence to show. After a refused key it waits a minute, otherwise a few seconds. A desk that was stopped is started only when someone has just opened the app or asks for it.
+- **What went wrong** is a `Trouble`: a code to act on and a sentence to show. After a refused key it waits a minute, otherwise a few seconds. A desk that was stopped is started only when someone has just opened the app or asks for it. The app renews itself and the desk does not, so a desk can be too old to show that it is the right one: then the window offers to bring it up to date (`renew`, which is `ocsr update` there), and does it without a word when the machine is only now being added. The other way round, a desk can be newer than the app: its page (`helper/`) asks for a `level` in `helper/app.json`, and an app that has a lower one stays with the page it came with. `test/app.past.test.ts` opens the desk with the app of the last release.
 - What `~/.ssh/config` says about name, user, port and keys is read. Where it asks for more (a jump host, a condition), and for a Linux inside Windows, `ways.js` leaves the connection to the programs that are there.
 - `bring.js` fetches the helper that belongs to the machine's version, and puts it in place at the next start, never under an open window.
 - Everything the laptop keeps is in one folder: `settings`, `machines/<name>`, `key`, `known_hosts`, `link.log`, and `state` for other programs.
 
 `test/lib/machine.ts` is a machine that does as it is told (asks twice, falls silent, shows another key), and `test/lib/window.ts` a window with nothing behind it, so every state of the first screen can be looked at.
+
+## The time machine
+
+A program runs once, under a recorder, and the window moves through what was written down. The rule that decides everything: it never shows a wrong value. What nobody has stored is `?`, what cannot be known says so, and text ends in `…` where it goes on unknown.
+
+- **C, C++, Rust, Zig.** `shared/trace/dwarf.ts` turns the debug information into a plan (where to stop, where variables live). `native/recorder.c` follows the program with ptrace: at every line it compares the stack, the globals and the heap with how they were, and writes the differences. A zero stored over a zero changes nothing, so it also stops at the stores in the program's own code, and `native/shim.c`, loaded into the program, reports what the library stores, allocates and maps. A program without libraries is stopped at its system calls instead. `shared/trace/native.ts` turns the bytes back into values, in the browser. Always built without optimisation (`flagsFor`): optimised code has no place for many a variable.
+- **One test of an exercise.** Its main, the frames above the reader's functions and even malloc belong to the tests. What the tests store in their own variables is followed too, or an array they pass on would be `?`, and `native/include/heap.h` tells the shim which blocks it hands out.
+- **Python.** `record.py` runs inside the program's interpreter and writes JSON, which `shared/trace/objects.ts` reads. It never runs the program's own code to look at a value (`__repr__`, `__len__`, properties) and keeps nothing of it alive.
+- **The program must not notice.** Both start through `server/modules/trace/start.ts` under the guard that Run uses, so nothing outlives a recording. stdout waits for the end of its line as at a terminal; what waits is known (`held`) and shown as waiting.
+
+`node test/trace/against-gdb.ts FILE…` runs the same binary under gdb and compares every variable of every frame at every stop (`--exercises`: all references under `content/tests`, some 20 minutes); `against-settrace.ts` does the same for Python with a second tracer. After a change to a recorder, run them on `test/trace/programs`; a short form is part of `npm test`.
 
 ## Working on it
 

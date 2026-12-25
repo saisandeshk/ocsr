@@ -61,6 +61,11 @@
     else if (path) to("");
   }
   const ask = () => go("/map?goal", { still: true });
+  /** What is known already, in one go: over the whole way, with nothing beside it. */
+  function begin() {
+    marking = left;
+    if (topic) to(path!.id);
+  }
   const find = (m: Match) => {
     if (m.line) to(m.id, "", "");
     else to(m.path, m.id, "");
@@ -104,7 +109,7 @@
         {atlas}
         {view}
         selected={looked && !looked.line ? looked.id : topic?.id}
-        here={end ? left[0] : latest()}
+        here={end && !left.includes(latest()) ? left[0] : latest()}
         {cover}
         {head}
         onpick={pick}
@@ -156,7 +161,7 @@
     </header>
     <div class="tools">
       {#if marking}<Button look="solid" icon={Check} onclick={() => (marking = null)}>Done</Button>
-      {:else if end}{#if left.length && !topic}<Button look="line" icon={ListChecks} onclick={() => (marking = left)}>
+      {:else if end}{#if left.length && (!topic || w >= 1200)}<Button look="line" icon={ListChecks} onclick={begin}>
             Mark what I know
           </Button>{/if}{#if mine.id === goal}<Button look="line" icon={Flag} onclick={() => ask()}>
             Change my goal

@@ -2,7 +2,7 @@
 // that does as it is told (lib/machine.ts), and at the end a real sshd with a real desk.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { connect, createServer, type Socket } from "node:net";
 import { userInfo } from "node:os";
@@ -153,6 +153,58 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       assert.equal(again.link.config!.origin, origin);
       assert.deepEqual(m.tried, ["key"]);
       assert.ok(again.seen.every((s) => !s.ask && !s.add));
+    });
+
+    test("a desk that is older than the app is brought up to date, with a word from the reader", async () => {
+      const m = await there();
+      const l = laptop();
+      await l.in(m);
+      await l.link.stop();
+      m.old = true;
+      await m.up();
+      writeFileSync(join(m.home, "broken"), "");
+      m.ran.length = 0;
+      const again = laptop(l.dir);
+      again.link.start();
+      let s = await again.is("down");
+      assert.equal(s.offer, "renew");
+      assert.match(s.text!, /older than this app/);
+      assert.ok(!m.ran.some((r) => /update/.test(r)), "what runs there is not stopped without being asked");
+      assert.ok(
+        !m.desk!.asked.some((u) => u !== "/health" && !/^\/health\?prove=\w+$/.test(u)),
+        "it has not seen the key",
+      );
+      again.link.retry(true);
+      await until("the reason", () =>
+        /could not be brought up to date\. The new version cannot/.test(again.link.status.text ?? ""),
+      );
+      s = again.link.status;
+      assert.deepEqual([s.state, s.offer], ["down", "renew"]);
+      rmSync(join(m.home, "broken"));
+      again.link.retry(true);
+      await again.is("up");
+      assert.equal(await again.desk(), 200);
+      assert.ok(
+        again.seen.some((x) => x.state === "connecting" && /up to date/.test(x.text ?? "")),
+        "it says what it does",
+      );
+    });
+
+    test("an old desk on a machine that is added is brought up to date on the way", async () => {
+      const m = await there();
+      m.old = true;
+      await m.up();
+      const l = laptop();
+      l.link.add(`me@127.0.0.1:${m.port}`);
+      await l.asked("host");
+      l.link.answer([]);
+      await l.asked("password");
+      l.link.answer(["right"]);
+      await l.is("up");
+      assert.equal(await l.desk(), 200);
+      assert.equal(m.ran.filter((r) => /ocsr update$/.test(r)).length, 1);
+      const steps = l.seen.flatMap((s) => (s.add ? [s.add.done.join()] : []));
+      assert.equal(steps.at(-1), "found,in,key,set,up");
     });
 
     test("a wrong password is said, three are the end of it, and the next one starts from the front", async () => {

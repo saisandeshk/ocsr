@@ -34,6 +34,24 @@ test("arguments that stand under a bracket are not the indentation of the file",
   await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
 });
 
+test("a quick hand drags the edge between the two sides, not the file that lies under it after the first step", async () => {
+  const id = await space("Edge", Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`file${i + 10}.txt`, ""])));
+  await d.api("PATCH", "/workspaces/" + id, {
+    view: "both",
+    sources: [{ id: "s", kind: "site", title: "Page", url: "https://example.invalid/" }],
+  });
+  await a.go("/w/" + id);
+  const edge = a.page.getByRole("separator", { name: "Resize the two sides" });
+  if (!(await a.page.getByRole("treeitem").count())) await a.page.keyboard.press("Control+b");
+  await a.page.getByRole("treeitem").nth(12).waitFor();
+  const x = (await edge.boundingBox())!.x + 5;
+  await a.page.mouse.move(x, 420);
+  await a.page.mouse.down();
+  for (let i = 1; i <= 8; i++) await a.page.mouse.move(x - 30 * i, 420);
+  await a.page.mouse.up();
+  assert.ok(Math.abs((await edge.boundingBox())!.x + 5 - (x - 240)) < 3, "it is where the hand has let go");
+});
+
 test("the page of one's own server follows when the server is started again", async () => {
   const free = (p: number): Promise<number> =>
     new Promise((done) => {
@@ -57,6 +75,20 @@ test("the page of one's own server follows when the server is started again", as
   await line().click();
   await a.page.keyboard.press("Control+Enter");
   await inside.filter({ hasText: "Second" }).waitFor();
+});
+
+test("a page that a click in the bar has opened has the keyboard: Enter goes on, the arrows walk the map", async () => {
+  const id = await space("Tonight", { "a.txt": "" });
+  await a.go("/w/" + id);
+  await shown(a.page, line());
+  await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
+  await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
+  await a.page.getByRole("button", { name: "Map", exact: true }).click();
+  await a.page.waitForFunction(() => document.activeElement?.closest(".map"));
+  await a.page.getByRole("button", { name: "ocsr, go to the desk" }).click();
+  await shown(a.page, a.page.getByRole("button", { name: "Continue" }));
+  await a.page.keyboard.press("Enter");
+  await a.page.waitForURL("**/#/w/" + id);
 });
 
 test("back from the map, a workspace runs its programs, and shows what the last one said", async () => {

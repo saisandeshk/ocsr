@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The names of the terminals, at the right of the panel's bar.
+  // The names of the terminals, at the right of the panel's bar. A single one is just "Terminal": its name would look like one
+  // more part of the panel.
   import { Plus, Search, X } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
   import { grab } from "../../ui/grab";
@@ -27,7 +28,7 @@
           }
         }}
       />
-    {:else}<span class={["name", { here: here && many }]}>
+    {:else if many}<span class={["name", { here }]}>
         <button
           role="tab"
           tabindex={here ? 0 : -1}

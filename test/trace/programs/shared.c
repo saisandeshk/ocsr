@@ -10,6 +10,17 @@
 
 struct node { long size; struct node *next; };
 
+/** What a child changes must come while its parent waits, or each run would see it at another line. */
+static void until_it_waits(int parent) {
+    char path[32], about[512] = "";
+    snprintf(path, sizeof path, "/proc/%d/stat", parent);
+    while (!strstr(about, ") S ")) {
+        int fd = open(path, O_RDONLY);
+        about[read(fd, about, sizeof about - 1)] = 0;
+        close(fd);
+    }
+}
+
 int main(void) {
     char name[] = "/tmp/ocsr-maps-XXXXXX";
     int fd = mkstemp(name);
@@ -23,6 +34,7 @@ int main(void) {
     first = both[7];
     int *count = mmap(NULL, sizeof *count, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     if (fork() == 0) {
+        until_it_waits(getppid());
         *count = 5;
         both[1] = 'A';
         _exit(0);

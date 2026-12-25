@@ -1,6 +1,6 @@
 # Runs a Python program and writes down what it does, one line at a time.
 #
-#   python -u record.py ROOT LIMIT program.py args…    1, 2: files for its output   3: the recording   4: "m" records more
+#   python -u record.py ROOT LIMIT program.py args…    1, 2: the end of a file, 5: the same to read   3: the recording   4: "m" records more
 #   python -u record.py ROOT LIMIT --test program.py FOLDER TEST    one test of pytest's, of which only the program is followed
 #
 # Only code inside ROOT is followed. Before each line the variables and everything they lead to are compared with how
@@ -27,9 +27,12 @@ TEST = sys.argv[5:7] if sys.argv[3] == "--test" else None
 PROGRAM = sys.argv[4 if TEST else 3]
 
 import builtins
+import codecs
 import dis
+import fcntl
 import json
 import os
+import resource
 import types
 from collections import deque
 from itertools import islice
@@ -40,9 +43,20 @@ write_json = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"), check_c
 get = object.__getattribute__
 name_of, module_of = type.__dict__["__name__"].__get__, type.__dict__["__module__"].__get__  # a class of the program may answer for itself
 
-data = open(3, "w", encoding="utf-8", errors="surrogatepass", newline="\n", buffering=1 << 16)
-last_flush = 0.0
-clock = __import__("time").perf_counter
+HIGH = min(900, resource.getrlimit(resource.RLIMIT_NOFILE)[0] // 2)
+
+
+def aside(fd, close=True):
+    """The same file under a high number: the first one the program opens is to be 3, as it is without us."""
+    high = fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, HIGH)
+    if close:
+        os.close(fd)
+    return high
+
+
+streams = aside(1, False), aside(2, False)
+recording, control, printed = aside(3), aside(4), aside(5)
+data = open(recording, "w", encoding="utf-8", errors="surrogatepass", newline="\n", buffering=1 << 16)
 
 
 def put(record):
@@ -299,18 +313,33 @@ class Call:
 
 stack, calls, steps, since = [], 0, 0, 0
 files = {}
-output_seen = [0, 0]
+output_seen, MOST_OUTPUT = 0, 4 << 20
+decode = [codecs.getincrementaldecoder("utf-8")("replace").decode for _ in streams]
+
+
+def said(stream, to):
+    global output_seen
+    if to > output_seen:
+        put(["o", stream + 1, decode[stream](os.read(printed, to - output_seen))])
+        output_seen = to
 
 
 def output():
-    for i in (0, 1):
-        size = os.fstat(i + 1).st_size
-        if size > output_seen[i]:
-            if output_seen[i] < 4 << 20:
-                put(["o", i + 1, os.pread(i + 1, min(size - output_seen[i], 1 << 20), output_seen[i]).decode("utf-8", "replace")])
-                if size - output_seen[i] > 1 << 20:
-                    put(["n", "cut", "It printed too much. The rest of the output was not kept."])
-            output_seen[i] = size
+    """What was printed since the last look. Whoever wrote last stands at the end of the file."""
+    global output_seen
+    size = os.fstat(printed).st_size
+    if size == output_seen:
+        return
+    if size < output_seen:  # it has emptied the file: /dev/stdout opened anew
+        output_seen = os.lseek(printed, 0, os.SEEK_SET)
+    if output_seen >= MOST_OUTPUT:
+        output_seen = os.lseek(printed, size, os.SEEK_SET)
+        return
+    first, second = (os.lseek(s, 0, os.SEEK_CUR) for s in streams)
+    said(first > second, min(first, second, MOST_OUTPUT))
+    said(second > first, min(size, MOST_OUTPUT))
+    if size >= MOST_OUTPUT:
+        put(["n", "cut", "It printed too much. The rest of the output was not kept."])
 
 
 def visible(name, x):
@@ -357,7 +386,7 @@ def snapshot():
 
 
 def step(call, line, stop=1, only_changes=False):
-    global steps, since, last_flush
+    global steps, since
     output()
     variables, objects = snapshot()
     if only_changes and not variables and not objects:
@@ -365,14 +394,11 @@ def step(call, line, stop=1, only_changes=False):
     put(["s", files[call.frame.f_code.co_filename], line, stop, variables, objects])
     call.seen = True
     steps += 1
-    now = clock()
-    if now - last_flush > 0.03:
-        data.flush()
-        last_flush = now
+    data.flush()  # at once: the next line may be its last
     if steps - since >= LIMIT:
         put(["p"])
         data.flush()
-        if os.read(4, 1) != b"m":
+        if os.read(control, 1) != b"m":
             os._exit(0)
         since = steps
 
@@ -519,13 +545,16 @@ def words(v):
 # ── Start ───────────────────────────────────────────────────────────────────
 
 
-def in_child():
+in_child = False
+
+
+def forked():
+    global in_child
+    in_child = True
     sys.settrace(None)
     stack.clear()
-    try:
-        os.close(3)
-    except OSError:
-        pass
+    for fd in (*streams, recording, control, printed):
+        os.close(fd)
 
 
 def finish(code, why):
@@ -535,6 +564,8 @@ def finish(code, why):
         sys.stderr.flush()
     except Exception:
         pass
+    if in_child:
+        return
     output()
     put(["e", code, why])
     data.flush()
@@ -566,10 +597,9 @@ def main():
     Enum = enum.Enum
     if TEST:
         return one_test()
-    sys.argv = [PROGRAM, *sys.argv[4:]]
+    sys.argv = [os.path.relpath(PROGRAM), *sys.argv[4:]]
     sys.path[0] = os.path.dirname(PROGRAM)
-    if hasattr(os, "register_at_fork"):
-        os.register_at_fork(after_in_child=in_child)
+    os.register_at_fork(after_in_child=forked)
     module = types.ModuleType("__main__")
     module.__file__, module.__builtins__ = PROGRAM, builtins
     module.__package__ = os.environ.pop("OCSR_PACKAGE", None)  # what `from . import x` is relative to

@@ -94,7 +94,7 @@ const ours = (/** @type {number} */ local, /** @type {number} */ port, /** @type
     () => false,
   );
 const older = (/** @type {string} */ h) =>
-  `What answers on ${h} cannot show that it is your desk. If the desk there is old, run ocsr update.`;
+  `The desk on ${h} is older than this app. It takes about a minute to bring it up to date, and what runs there is stopped.`;
 /** An address as it is written down. */
 function written(/** @type {string} */ to) {
   try {
@@ -110,6 +110,8 @@ export class Link extends EventEmitter {
   config = null;
   /** The desk's port on its machine. */
   #port = 0;
+  /** A person has said that an old desk may be brought up to date. */
+  #agreed = false;
   /** @type {Status} */
   #is = { state: "none" };
   /** @type {New | null} */
@@ -168,6 +170,7 @@ export class Link extends EventEmitter {
     if (asked && this.#is.offer === "again") return void (this.#adding || this.add(this.#is.to ?? ""));
     if (asked) {
       this.#wanted = true;
+      if (this.#is.offer === "renew") this.#agreed = true;
       if (this.#is.state === "down") this.#tell({ state: "connecting" });
     }
     const n = this.#now;
@@ -382,7 +385,8 @@ export class Link extends EventEmitter {
       return true;
     };
     let missing = 0,
-      silent = 0;
+      silent = 0,
+      sorry = "";
     door.missed = () => missing || this.#wake(false);
     for (;;) {
       const is = await within(knock(way, port, key));
@@ -405,7 +409,22 @@ export class Link extends EventEmitter {
         continue;
       }
       if (is === 426) {
-        this.#tell({ state: "down", text: older(name) });
+        if (this.#agreed) {
+          this.#agreed = false;
+          this.#tell({ state: "connecting", text: `Bringing the desk on ${name} up to date.` });
+          const sad = await within(
+            this.#renew(way, name).then(
+              () => null,
+              (/** @type {Error} */ e) => e.message,
+            ),
+          );
+          if (sad === null) {
+            await ask(true);
+            continue;
+          }
+          sorry = sad;
+        }
+        this.#tell({ state: "down", text: sorry || older(name), offer: "renew" });
         await within(this.#rest(3000));
         continue;
       }
@@ -473,6 +492,12 @@ export class Link extends EventEmitter {
       "port",
       "Other programs hold all the ports that ocsr could use on this laptop. Restart the laptop.",
     );
+  }
+  /** Brings the desk there up to date. What runs in it is stopped for that, so somebody has to have said yes. */
+  async #renew(/** @type {Way} */ way, /** @type {string} */ h, hear = undefined) {
+    const { code, out, err } = await way.run(`${OCSR} update`, { ms: 15 * 60_000, hear });
+    if (code)
+      throw new Trouble("desk", `The desk on ${h} could not be brought up to date. ${last(err) || last(out)}`.trim());
   }
   /** Asks the machine about its desk. */
   async #hello(/** @type {Way} */ way, /** @type {string} */ words, /** @type {string} */ h, hear = undefined) {
@@ -590,13 +615,20 @@ export class Link extends EventEmitter {
         way = own;
         step("key");
       }
-      const said = await hello("");
-      const is = await knock(way, Number(said.port), said.key);
+      let said = await hello(""),
+        is = await knock(way, Number(said.port), said.key);
+      if (is === 426) {
+        // Somebody is setting it up just now, so an old one is brought up to date without another question.
+        a.sets = true;
+        this.#say();
+        await this.#renew(way, to.called, hear);
+        a.said = [];
+        step("set");
+        said = await hello("");
+        is = await knock(way, Number(said.port), said.key);
+      }
       if (is !== 200)
-        throw new Trouble(
-          "desk",
-          is === 426 ? older(to.called) : `The desk on ${to.called} was started, but does not answer. Try once more.`,
-        );
+        throw new Trouble("desk", `The desk on ${to.called} was started, but does not answer. Try once more.`);
       step("up");
       return { name: this.#note(to, said), way };
     } catch (e) {

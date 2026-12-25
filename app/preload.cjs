@@ -53,6 +53,7 @@ if (location.origin === "ocsr://window" && window === window.top) {
     },
   });
 } else if (window.name !== "ocsr-app" && location.protocol !== "chrome-error:") {
+  // Where a page did not come, the browser shows one of its own. That one is not what the tab is at.
   quiet();
   // Not randomUUID, which pages without encryption do not have.
   const id = [...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(36)).join("-"),

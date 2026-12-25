@@ -70,6 +70,14 @@ jobs:
           sudo apt-get remove -y ocsr
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node --test test/app.update.test.ts
+      # The two renew themselves at different times: an app from the last release has to open the desk of today.
+      - name: Open this desk with the app that is out there
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern ocsr-x86_64.AppImage --dir past || exit 0
+          chmod +x past/*.AppImage && (cd past && ./ocsr-x86_64.AppImage --appimage-extract >/dev/null)
+          OCSR_PAST_APP="$PWD/past/squashfs-root/ocsr-app" node --test test/app.past.test.ts
       - uses: actions/upload-artifact@v7
         with:
           name: app-linux

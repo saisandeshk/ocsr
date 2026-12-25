@@ -33,8 +33,8 @@ export type Status = {
   text?: string;
   name?: string;
   to?: string;
-  /** What a person can do about it, with retry(true): "start" the desk, or get in "again". */
-  offer?: "start" | "again";
+  /** What a person can do about it, with retry(true): "start" the desk, get in "again", or "renew" a desk that is older than the app. */
+  offer?: "start" | "again" | "renew";
   ask?: Ask;
   add?: Adding;
 };

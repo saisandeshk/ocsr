@@ -1,7 +1,7 @@
 // ocsr as an application on the laptop: one window with the desk in it, and the way to the machine it runs on. The window's page is
 // the helper's (helper/desk.html), the same as in a browser; what differs is in window/host.js. The desk itself, with all that it
 // knows and can do, comes from the machine, so this program stays small and seldom changes.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol, screen } from "electron";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { bring, settle } from "./bring.js";
@@ -13,8 +13,9 @@ import { earned, guard, isPage, sites, touch } from "./sites.js";
 import { Update } from "./update.js";
 
 const here = import.meta.dirname;
-/** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
-const LEVEL = 1;
+/** What the desk's page may count on in this app. Raise it, and helper/app.json with it, whenever window/host.js or `shell` changes in
+ *  a way that helper/desk.js relies on: an older app then stays with the page it came with (test/app.past.test.ts). */
+const LEVEL = 2;
 const BAR = 43; // the desk's top bar, which is the window's title bar here
 /** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
 const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
@@ -45,8 +46,8 @@ const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url
 let win = null;
 /** How the window was left. @type {{ x?: number, y?: number, width: number, height: number, full?: boolean, zoom?: number, quiet?: boolean, place?: string, look?: { dark: boolean, bg: string, ink: string } }} */
 const kept = {
-  width: 1440,
-  height: 900,
+  width: 1280,
+  height: 800,
   full: true,
   look: { dark: true, bg: "#09090b", ink: "#c9c9d0" },
   ...JSON.parse(read(join(laptop, "app.json")) || "{}"),
@@ -101,11 +102,26 @@ function preload() {
   return file;
 }
 
+/** Where the window stands when it does not fill the screen. The screen it was on may be gone, or be smaller now. */
+function spot() {
+  const { x, y, width, height } = kept;
+  const edge = 8; // On Windows a window reaches that far past the side it stands at: its border there is not to be seen.
+  const room = (
+    x === undefined || y === undefined ? screen.getPrimaryDisplay() : screen.getDisplayMatching({ x, y, width, height })
+  ).workArea;
+  const size = { width: Math.min(width, room.width + 2 * edge), height: Math.min(height, room.height + edge) };
+  if (x === undefined || y === undefined) return size;
+  return {
+    ...size,
+    x: Math.max(room.x - edge, Math.min(x, room.x + room.width + edge - size.width)),
+    y: Math.max(room.y, Math.min(y, room.y + room.height + edge - size.height)),
+  };
+}
 function open() {
   const { look } = kept;
   nativeTheme.themeSource = look.dark ? "dark" : "light";
   const w = (win = new BrowserWindow({
-    ...{ x: kept.x, y: kept.y, width: kept.width, height: kept.height },
+    ...spot(),
     minWidth: 720,
     minHeight: 480,
     show: false,

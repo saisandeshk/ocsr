@@ -88,7 +88,7 @@ export type AppState = {
   /** `to`: how each is reached; `used`: the one whose desk this is. */
   machines: { name: string; to: string; used: boolean }[];
   /** Why the desk is out of reach, and what only a person can do about it: start it, or be let in again. */
-  lost?: { text: string; offer?: "start" | "again" };
+  lost?: { text: string; offer?: "start" | "again" | "renew" };
 };
 
 /** The app that holds the window, when it is one. */

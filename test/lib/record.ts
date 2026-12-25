@@ -12,6 +12,7 @@ process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
 const { flagsFor, packets, recordNative } = await import("../../server/modules/trace/native.ts");
 const { build, which } = await import("../../server/modules/debug/build.ts");
+const { alone } = await import("../../server/modules/practice/unit.ts");
 const kept = join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
 /** The Zig that is here, if one is. */
 export const zig = which("zig") ?? (existsSync(kept) ? kept : "");
@@ -43,6 +44,10 @@ export async function record(
     env?: Record<string, string>;
     /** Build with the flags as they are, also those the time machine leaves out. */
     exact?: boolean;
+    /** What the program is told it is called. */
+    name?: string;
+    /** It is built already. */
+    exe?: string;
   } = {},
 ): Promise<Recording> {
   const dir = o.dir ?? scratch("ocsr-trace");
@@ -51,19 +56,21 @@ export async function record(
     writeFileSync(join(dir, name), text);
   }
   const main = o.main ?? Object.keys(files)[0];
-  const built = await build(
-    join(mine, basename(dir)),
-    dir,
-    {
-      path: main,
-      options: { ...o.options, flags: o.exact ? o.options?.flags : flagsFor(langOf(main) ?? "", o.options?.flags) },
-    },
-    { python: async () => "python3", zig: async () => zig },
-  );
+  const built = o.exe
+    ? { program: o.exe, env: {} }
+    : await build(
+        join(mine, basename(dir)),
+        dir,
+        {
+          path: main,
+          options: { ...o.options, flags: o.exact ? o.options?.flags : flagsFor(langOf(main) ?? "", o.options?.flags) },
+        },
+        { python: async () => "python3", zig: async () => zig },
+      );
   const exe = built.program;
   const env = { ...built.env, ...o.env };
   const from = performance.now();
-  const r = await recordNative({ exe, dir, stdin: o.stdin, args: o.args, limit: o.limit, env });
+  const r = await recordNative({ exe, name: o.name, dir, stdin: o.stdin, args: o.args, limit: o.limit, env });
   const t = new NativeTimeline(r.program, files);
   const state = { rest: Buffer.alloc(0) };
   let bytes = 0;
@@ -84,9 +91,22 @@ export async function record(
         } else r.stop();
       }
     });
-    r.process.on("close", () => done());
+    void r.ended.then((how) => {
+      if (how.why) t.broke(how.why);
+      done();
+    });
   });
   return { t, program: r.program, dir, exe, env, ms: performance.now() - from, bytes, problem: r.problem() };
+}
+
+/** Builds one of the tests in the file `tests`, for the reader's `files`, the way the app does it to record that test. */
+export async function tested(tests: string, id: string, files: Record<string, string>) {
+  const dir = scratch("ocsr-tested");
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  const t = await alone(tests, id, { dir, path: Object.keys(files)[0], signal: new AbortController().signal });
+  if ("exe" in t) return { dir, exe: t.exe as string, env: t.env, end: t.end };
+  t.end();
+  throw new Error("It does not build: " + t.broken);
 }
 
 /** Records a Python program from its source text. */
@@ -103,7 +123,7 @@ export async function recordPy(
   }
   const from = performance.now();
   const t = new ObjectTimeline(files);
-  const r = recordPython({
+  const r = await recordPython({
     python: o.python ?? "python3",
     dir,
     path: o.main ?? Object.keys(files)[0],
@@ -122,8 +142,10 @@ export async function recordPy(
       for (const text of lines(state, d)) t.add(text);
       if (t.paused) r.stop();
     });
-    r.process.on("close", (code, signal) => {
-      if (!t.paused) t.end(code, signal);
+    void r.ended.then((how) => {
+      t.add(r.rest());
+      if (how.why) t.broke(how.why);
+      else if (!t.paused) t.end(how.code, how.signal);
       done();
     });
   });

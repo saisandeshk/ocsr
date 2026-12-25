@@ -87,6 +87,14 @@ test("code copied from a page becomes a file with the right name", () => {
   );
   assert.equal(toFile("# app.py\nprint(1)\n", none, taken).name, "app.py");
   assert.doesNotMatch(toFile("// stdio.h is needed for printf\nint main() {}\n", none, taken).name, /stdio/);
+  const typed = "for n in [1]:\n    print(n)\n\nn\n";
+  assert.equal(toFile(">>> for n in [1]:\n...     print(n)\n...\n1\n>>> n\n1\n", none, taken).text, typed);
+  const ipython = toFile(
+    "In [1]: for n in [1]:\n   ...:     print(n)\n   ...:\n1\n\nIn [2]: n\nOut[2]: 1\n",
+    none,
+    taken,
+  );
+  assert.deepEqual([ipython.text, ipython.lang], [typed, "python"]);
   const f = toFile("def push(xs, x):\n    return xs\n", none, taken);
   assert.match(f.name, /\.py$/);
   assert.ok(!taken.has(f.name));
@@ -128,6 +136,8 @@ test("what keeps a page away says what else there is", () => {
   assert.ok(trouble(old, "CONNECTION_REFUSED").plain);
   assert.ok(trouble(old, "NAME_NOT_RESOLVED").old && !trouble(old, "NAME_NOT_RESOLVED").plain);
   assert.match(trouble(old, "SILENT").title, /has not answered yet/);
+  // Another Wi-Fi, or a laptop that has just woken up.
+  for (const e of ["INTERNET_DISCONNECTED", "NETWORK_CHANGED"]) assert.ok(trouble(old, e).waits, e);
   assert.equal(unlocked(old), "http://old.example.edu/book/");
 });
 test("the server looks at the web, never at this machine or its network", async () => {
@@ -244,7 +254,8 @@ test("a page that is too wide becomes smaller until its text is whole; the reade
   assert.ok(room > 900 && room < 1000, `not smaller than it has to be: ${room}`);
   await f.locator("#next").click();
   f = await at("/course/2");
-  assert.ok(Math.abs((await now()).began - room) < 12, "the next page of this site begins that way");
+  const began = await h.until(async () => (await now()).began, "the next page to begin");
+  assert.ok(Math.abs(began - room) < 12, `the next page of this site begins that way: ${began}, ${room}`);
   assert.equal(await a().getByRole("button", { name: "back to its own size" }).count(), 0);
   // The desk's window becomes narrower, and the page with it.
   await h.page.setViewportSize({ width: 1400, height: 864 });

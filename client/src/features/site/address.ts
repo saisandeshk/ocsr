@@ -90,6 +90,7 @@ type Trouble = {
   title: string;
   text: string;
   retry: boolean;
+  /** It is tried again without being asked. */ waits?: boolean;
   /** Worth a try without encryption. */ plain?: boolean;
   /** Worth looking for in the archive. */ old?: boolean;
 };
@@ -115,6 +116,7 @@ export function trouble(href: string, error: string): Trouble {
       title: "This laptop is offline",
       text: "The page opens by itself when the connection is back.",
       retry: true,
+      waits: true,
     };
   if (is(/CERT|SSL/))
     return {

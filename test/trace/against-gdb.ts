@@ -3,6 +3,7 @@
 //
 //   node test/trace/against-gdb.ts [--flags "-O1"] [--limit 1500] [--only word] [--show 40] [--exact] FILE|FOLDER…
 //   node test/trace/against-gdb.ts --lessons programs.json      [{ source, attrs: { file, args, stdin, cflags }, files }]
+//   node test/trace/against-gdb.ts --exercises                  the references under content/tests, also test by test
 //
 // `--exact` keeps the flags that the time machine leaves out, such as -O2.
 //
@@ -12,12 +13,13 @@
 // are shown, a vector as a list and a map as pairs, is held against the printers that come with the library.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { Type } from "../../shared/trace/program.ts";
 import type { Value } from "../../shared/trace/timeline.ts";
-import { record } from "../lib/record.ts";
+import { record, tested } from "../lib/record.ts";
 import { scratch as folder } from "../lib/scratch.ts";
 const { recorderTools } = await import("../../server/modules/trace/native.ts");
+const { launch } = await import("../../server/modules/run/guard.ts");
 
 type Leaf = [path: string, at: number, size: number, bit: number, bits: number, kind: string, names: Record<string, string> | null];
 type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number, shown: string[] | null];
@@ -37,11 +39,15 @@ execFileSync("gcc", ["-O2", "-fPIC", "-shared", "-w", join(here, "poison.c"), "-
 const printers = (() => { try { return join(execFileSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).trim(), "lib/rustlib/etc"); } catch { return ""; } })();
 
 async function underGdb(job: object, cwd: string, stdin: string, env: Record<string, string>) {
+  // The surroundings the recorder gives a program, so that its stack begins at the same place.
+  const l = await launch("", [], { dir: cwd, env });
+  l.report();
+  const { OCSR_WHERE: _, OCSR_DIR: __, ...same } = l.env;
   const dir = mkdtempSync(join(scratch, "job-"));
   const out = join(dir, "out");
   writeFileSync(join(dir, "job.json"), JSON.stringify({ ...job, out }));
   const p = spawn("gdb", ["-nx", "-batch", ...(printers ? ["--directory=" + printers, "-iex", "add-auto-load-safe-path " + printers] : []), "-x", join(here, "against_gdb.py")], {
-    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, ...env, PYTHONPATH: printers, OCSR_JOB: join(dir, "job.json") },
+    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...same, PYTHONPATH: printers, OCSR_JOB: join(dir, "job.json") },
   });
   p.stdin.on("error", () => {});
   p.stdin.end(stdin);
@@ -54,20 +60,30 @@ async function underGdb(job: object, cwd: string, stdin: string, env: Record<str
   clearTimeout(late);
   end();
   const types: Leaf[][] = [];
-  const contents: { type: number; values: string[] }[] = [];
+  // A large array is written down anew with every change: as many of those as there are would not fit in memory at once.
+  const contents: string[] = [];
+  let last: [number, { type: number; values: string[] }] | undefined;
+  const content = (i: number) => {
+    if (last?.[0] !== i) {
+      const [, , type, values] = JSON.parse(contents[i]);
+      last = [i, { type, values }];
+    }
+    return last![1];
+  };
   const stops: Stop[] = [];
   let why = "gdb was stopped";
   for (const line of existsSync(out) ? readFileSync(out, "utf8").split("\n") : []) {
+    const v = /^\["v",\s*(\d+)/.exec(line);
+    if (v) { contents[+v[1]] = line; continue; }
     let r;
     try { r = JSON.parse(line); } catch { continue; }
     if (r[0] === "t") types[r[1]] = r[2];
-    else if (r[0] === "v") contents[r[1]] = { type: r[2], values: r[3] };
     else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], sp: r[4], memory: [] });
     else if (r[0] === "m") stops.at(-1)!.memory = r[1];
     else if (r[0] === "e") why = r[1];
   }
   rmSync(dir, { recursive: true, force: true });
-  return { types, contents, stops, why: stops.length ? why : why + " " + said };
+  return { types, content, stops, why: stops.length ? why : why + " " + said };
 }
 
 /** The numbers of a long double in two notations, to 18 digits. */
@@ -124,7 +140,7 @@ function bitsOf(v: Value): [number, number] {
   return bit === undefined ? [parseInt(at, 36) * 8, Number(size) * 8] : [parseInt(at, 36) * 8 + Number(bit), Number(bits)];
 }
 
-export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean } = {}): Promise<Report> {
+export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean; exe?: string; env?: Record<string, string> } = {}): Promise<Report> {
   const from = performance.now();
   const limit = o.limit ?? 1500;
   const found = new Map<string, Difference>();
@@ -134,7 +150,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
   let r;
   let again;
-  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, options: { flags: o.flags, ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, exe: o.exe, options: { flags: o.flags, ...o.options }, env: { ...o.env, LD_PRELOAD: poison, OCSR_POISON: "0" } });
   try {
     r = await once();
     again = (await once()).t as any;
@@ -151,15 +167,14 @@ export async function against(name: string, files: Record<string, string>, o: { 
   if (!steps) return report(0, 0, "nothing was recorded " + r.problem);
   const points = r.program.points.at;
   const later: number[] = t.program.points.at.slice(points.length).filter((x: number | undefined) => x !== undefined);
-  const states = [];
-  const ask: [number, number][][] = [];
-  t.types = bare;
-  for (let n = 0; n < Math.min(steps, limit); n++) {
+  const bareState = (n: number) => {
+    t.types = bare;
     const s = t.state(n);
-    states.push(s);
-    ask.push(s.objects.filter((x: any) => x.where === "heap" && !x.freed && x.size).map((x: any) => [Number(x.address), Math.min(x.size, 4096)]));
-  }
-  t.types = types;
+    t.types = types;
+    return s;
+  };
+  const ask = Array.from({ length: Math.min(steps, limit) }, (_, n): [number, number][] =>
+    bareState(n).objects.filter((x: any) => x.where === "heap" && !x.freed && x.size).map((x: any) => [Number(x.address), Math.min(x.size, 4096)]));
   const elf = readFileSync(r.exe);
   const { shim } = await recorderTools();
   const g = await underGdb({
@@ -270,7 +285,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
 
   let n = 0;
   for (const stop of g.stops) {
-    if (n >= states.length) break;
+    if (n >= ask.length) break;
     const point = t.pointOf.data[n];
     if (t.program.points.at[point] + bias !== stop.pc) {
       differ("other order", n, "", "", `0x${(t.program.points.at[point] ?? 0).toString(16)}`, `0x${(stop.pc - bias).toString(16)}`);
@@ -278,7 +293,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     t.seek(n);
     again.seek(Math.min(n, again.length - 1));
-    const s = states[n];
+    const s = bareState(n);
     now = n;
     sp = stop.sp;
     const quiet = !!t.program.points.quiet[point];
@@ -332,11 +347,11 @@ export async function against(name: string, files: Record<string, string>, o: { 
           continue;
         }
         met.add(hit);
-        compare(n, f.name, v, hit[1], g.contents[hit[2]]);
+        compare(n, f.name, v, hit[1], g.content(hit[2]));
       }
       if (quiet && !i) continue;
       for (const x of frames[i].vars) {
-        const held = g.contents[x[2]];
+        const held = g.content(x[2]);
         if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^(__closure|__vtt_parm|_task_context|_Coro_.*|frame_ptr|T\d{3}|\w+\.\w.*)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
         const known = held.values.find((w) => w[0] !== "~" && w !== "!");
         if (known === "o") differ("optimised away, and this is not said", n, f.name, x[0], "", "o");
@@ -345,8 +360,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     for (const [name, at, held] of stop.globals) {
       const v = (s.globals as Value[]).find((v) => v.name.split(/::|\./).pop() === name.split(/::|\./).pop() && bitsOf(v)[0] / 8 === at);
-      if (v) compare(n, "globals", v, at, g.contents[held]);
-      else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.contents[held].values[0]);
+      if (v) compare(n, "globals", v, at, g.content(held));
+      else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.content(held).values[0]);
     }
     // The heap: gdb's bytes at the places the recorder shows.
     ask[n].forEach(([at], i) => {
@@ -380,9 +395,35 @@ export async function against(name: string, files: Record<string, string>, o: { 
 
 /* ── By hand ───────────────────────────────────────────────────────────────── */
 
+type Job = { name: string; files: Record<string, string>; o: NonNullable<Parameters<typeof against>[2]>; /** One test in a file of tests. */ test?: [string, string] };
 const isSource = /\.(c|cpp|cc|rs|zig)$/;
-function programs(paths: string[], flags: string) {
-  const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).flatMap((x) => walk(join(p, x))) : isSource.test(p) ? [p] : []);
+const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).flatMap((x) => walk(join(p, x))) : isSource.test(p) ? [p] : []);
+/** The solutions, and those that are wrong on purpose: with the input of a few cases, or called by a few of the tests. */
+function exercises(): Job[] {
+  const jobs: Job[] = [];
+  const top = join(here, "../../content/tests");
+  for (const at of new Set(walk(top).filter((f) => basename(dirname(f)) === "reference").map(dirname))) {
+    const home = dirname(at);
+    const all = Object.fromEntries(readdirSync(at).filter((f) => /\.(c|h|cpp|hpp|rs)$/.test(f)).map((f) => [f, readFileSync(join(at, f), "utf8")]));
+    const cases = existsSync(join(home, "cases.json")) ? JSON.parse(readFileSync(join(home, "cases.json"), "utf8")) : [];
+    const mains = Object.keys(all).filter((f) => /^(solution|wrong-.*)\.(c|cpp|rs)$/.test(f));
+    const others = Object.fromEntries(Object.entries(all).filter(([f]) => !mains.includes(f)));
+    for (const main of mains) {
+      const right = main.startsWith("solution");
+      const files = { [main]: all[main], ...others };
+      const name = `${relative(top, home)}/${main}:`;
+      const tests = join(home, "tests" + extname(main));
+      if (existsSync(tests)) {
+        const ids = [...readFileSync(tests, "utf8").matchAll(/^TEST\((\w+)\)/gm)].map((m) => m[1]);
+        for (const id of right ? ids.slice(0, 4) : ids.slice(1, 2)) jobs.push({ name: name + id, files, o: { main }, test: [tests, id] });
+      } else if (/\bmain\s*\(/.test(all[main]))
+        for (const c of cases.slice(0, right ? 3 : 1))
+          jobs.push({ name: name + c.name, files: { ...files, ...Object.fromEntries(Object.entries(c.files ?? {}).filter((x) => x[1] !== null)) }, o: { main, args: c.args ? c.args.split(/\s+/) : [], stdin: c.stdin ?? "", flags: main.endsWith(".rs") ? "" : "-pthread" } });
+    }
+  }
+  return jobs;
+}
+function programs(paths: string[], flags: string): Job[] {
   // A program is its file, the headers beside it, and the sources that belong to those.
   const beside = (p: string) => {
     const all = readdirSync(dirname(p));
@@ -400,7 +441,7 @@ if (process.argv[1] === import.meta.filename) {
   const many = Number(option("jobs") ?? 12);
   const save = option("save");
   const lessons = option("lessons");
-  const all: { name: string; files: Record<string, string>; o: Parameters<typeof against>[2] }[] = lessons
+  const all: Job[] = args.includes("--exercises") ? exercises() : lessons
     ? JSON.parse(readFileSync(lessons, "utf8")).flatMap((e: any, i: number) => {
         const a = e.attrs ?? {};
         const main = a.file || "main.c";
@@ -413,8 +454,13 @@ if (process.argv[1] === import.meta.filename) {
   await Promise.all(Array.from({ length: many }, async () => {
     while (next < chosen.length) {
       const p = chosen[next++];
-      try { reports.push(await against(p.name, p.files, { ...p.o, limit, exact: args.includes("--exact") })); }
+      let made: Awaited<ReturnType<typeof tested>> | undefined;
+      try {
+        made = p.test && (await tested(...p.test, p.files));
+        reports.push(await against(p.name, p.files, { ...p.o, limit, exact: args.includes("--exact"), dir: made?.dir, exe: made?.exe, env: made?.env }));
+      }
       catch (e: any) { reports.push({ name: p.name, stops: 0, values: 0, views: 0, varies: 0, differences: [], ms: 0, problem: "the tool failed: " + e.stack }); }
+      finally { made?.end(); }
     }
   }));
   const kinds = new Map<string, { programs: Set<string>; places: number; times: number }>();

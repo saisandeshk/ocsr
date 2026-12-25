@@ -57,6 +57,8 @@
       ],
     ].filter((r) => r[0]) as [string, string, string][],
   );
+  /** What the button names, and nothing in between: the topic itself is a tab beside it. */
+  const begin = async () => openTopic(topic, { path: home, ...(next && !known && { thing: await next.open() }) });
   function know() {
     const to = !known;
     mark(topic.id, { done: to });
@@ -115,7 +117,7 @@
         </div>{/if}{/each}
   </div>
   <footer>
-    <Button look="path" size="l" class="open" onclick={() => openTopic(topic, { path: home })}>
+    <Button look="path" size="l" class="open" onclick={begin}>
       {#if next && !known}<span>{next.verb}</span><small class="cut">{next.title}</small>{:else}Open{/if}<ArrowRight
         size={16}
         strokeWidth={2}

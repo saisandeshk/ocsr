@@ -95,7 +95,8 @@ function place(hole: HTMLElement): Rect | undefined {
   const r = hole.getBoundingClientRect();
   const x = Math.round(r.left);
   const y = Math.round(r.top);
-  if (r.width > 1 && r.height > 1) return [x, y, Math.round(r.right) - x, Math.round(r.bottom) - y];
+  // Not over the line at its right: that is the edge one drags.
+  if (r.width > 1 && r.height > 1) return [x, y, Math.floor(r.right) - x, Math.round(r.bottom) - y];
 }
 let last = "";
 function measure() {
