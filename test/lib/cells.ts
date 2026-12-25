@@ -1,7 +1,8 @@
 // A window on the cells of one file, over the same socket the real one uses.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import {
@@ -151,6 +152,19 @@ export class Got {
     assert(o?.t === "error", this.text);
     return o.wrong;
   }
+}
+
+const RICH = process.env.OCSR_RICH ?? join(homedir(), ".cache/ocsr-work/cells-scratch/rich");
+/** Gives a workspace a Python with these modules, if there is one here. Else says why the tests that need them are skipped. */
+export async function rich(d: Desk, workspace: string, ...modules: string[]): Promise<string | false> {
+  const env = join(d.home, "workspaces", workspace, ".venv");
+  if (existsSync(RICH) && !existsSync(env)) symlinkSync(RICH, env);
+  if (!modules.length) return false;
+  const w = await new Win(d, workspace, "rich.py").open();
+  const [a] = await w.run("import " + modules.join(", "));
+  w.say({ do: "end" });
+  w.close();
+  return a.phase === "failed" && `${a.text}. OCSR_RICH may name an environment that has it.`;
 }
 
 /** A package made by hand, as pip installs them: a zip file with modules and three files about it. Returns its file. */

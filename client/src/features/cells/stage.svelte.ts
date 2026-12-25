@@ -124,6 +124,10 @@ export class Stage {
     const root = (this.root = ed.getContainerDomNode());
     root.dataset.cells = "";
     this.off.push(() => delete root.dataset.cells);
+    // Monaco takes what lies between lines for decoration and hides it from screen readers.
+    const between = root.querySelector(".view-zones")!;
+    between.removeAttribute("aria-hidden");
+    this.off.push(() => between.setAttribute("aria-hidden", "true"));
     // The reader takes over.
     for (const e of ["wheel", "pointerdown", "keydown"] as const) {
       root.addEventListener(e, this.free, { capture: true, passive: true });

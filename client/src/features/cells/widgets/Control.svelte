@@ -88,7 +88,7 @@
     </div>
   </div>
 {:else}<p>
-    {text(c._view_name).replace(/View$/, "") || kind || "A control"}{from && !ours
+    {kind === "Any" ? "A control" : text(c._view_name).replace(/View$/, "") || kind || "A control"}{from && !ours
       ? ` comes from ${packages[from] ?? from}`
       : " is a rare control"}. It cannot be drawn here.
   </p>{/if}

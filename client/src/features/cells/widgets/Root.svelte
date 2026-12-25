@@ -9,7 +9,10 @@
   const waits = $derived(all.waits.length > 0 && [...inside(all, id)].some((x) => all.waits.includes(x)));
 </script>
 
-<div class="controls" {@attach tip(all.dead(id) ? "It is as it was. Run the cell to use it" : "")}>
+<div
+  class="controls"
+  {@attach tip(all.dead(id) ? "It is as it was. Run the cell to use it" : all.live ? "" : "The desk is not answering")}
+>
   <Control {id} {host} />
   {#if waits}<span class="say" role="status">waits for the cell that runs</span>{/if}
 </div>

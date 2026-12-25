@@ -3,7 +3,7 @@
 // however fast a slider goes, Python works on one value at a time, and next on the last there is.
 import { DEAD, partOf, partsOf, tied, type Control, type Output, type Ref } from "../../../shared/cells.ts";
 import { Cell } from "./book.ts";
-import type { Saved } from "./notebook.ts";
+import { STATES, type Saved, type State } from "./notebook.ts";
 import type { Paper } from "./paper.ts";
 import { opened } from "./saved.ts";
 import type { Store } from "./store.ts";
@@ -188,6 +188,31 @@ export class Controls {
   *refs(): Iterable<string> {
     for (const c of this.all.values()) yield* refsIn(c);
   }
+  /** These, and all they are made of, for a notebook to keep. `outputs`: what an Output holds, as the file has it. */
+  saved(names: Iterable<string>, outputs: (c: Cell) => Saved[]): Record<string, State> {
+    const out: Record<string, State> = {};
+    for (const id of this.within(names)) {
+      const c = this.all.get(id);
+      if (!c) continue;
+      const { _model_module, _model_module_version, _model_name, [DEAD]: _, ...all } = c;
+      const s: State = {
+        model_module: String(_model_module),
+        model_module_version: String(_model_module_version),
+        model_name: String(_model_name),
+        state: {},
+      };
+      for (const [k, v] of Object.entries(all)) {
+        const bytes = typeof (v as Ref | null)?.ref === "string" && this.host.store.get((v as Ref).ref)?.body;
+        if (bytes) (s.buffers ??= []).push({ data: bytes.toString("base64"), encoding: "base64", path: [k] });
+        // A layout names all that could be said about it, and says next to nothing.
+        else if (v !== null || _model_name !== "LayoutModel") s.state[k] = v;
+      }
+      const sheet = this.sheets.get(id);
+      if (sheet) s.state.outputs = outputs(sheet);
+      out[id] = s;
+    }
+    return out;
+  }
   /** Those that a notebook keeps, for what its results show. One that lives is not replaced by what the file says of it. */
   restore(kept: Kept) {
     for (const [id, c] of Object.entries(kept.all)) {
@@ -202,14 +227,18 @@ export class Controls {
     }
     this.host.stir();
   }
-  /** Nobody waits any longer, and nothing goes on by itself. */
+  /** What was pressed is called off, and nothing goes on by itself. But where a slider stands, there it stands: that value
+   * still has its turn, or Python would have another one than the page shows. */
   stop() {
-    this.moves = [];
-    for (const id of [...this.beats.keys(), ...this.late]) this.put(id, { playing: false });
+    const left = new Map<string, Control>();
+    for (const m of this.moves) if (m.state) left.set(m.id, { ...left.get(m.id), ...m.state });
+    this.moves = [...left].map(([id, state]) => ({ id, state }));
+    for (const id of [...this.beats.keys(), ...this.late]) this.move({ id, state: { playing: false } });
   }
   /** The session is over: they stay as they are. */
   end() {
-    this.stop();
+    this.moves = [];
+    for (const id of [...this.beats.keys(), ...this.late]) this.put(id, { playing: false });
     this.into = null;
     for (const [id, c] of this.all) if (!c[DEAD]) this.put(id, { [DEAD]: true });
   }
@@ -236,7 +265,6 @@ function typeOf(c: Control) {
 /* ── As a notebook keeps them ────────────────────────────────────────────── */
 
 export type Kept = { all: Record<string, Control>; sheets: Record<string, Output[]> };
-const STATES = "application/vnd.jupyter.widget-state+json";
 /** What the file knows of the controls that its results show. `cell`: which one a saved traceback means by its number. */
 export function kept(
   metadata: any,
@@ -251,7 +279,13 @@ export function kept(
     const s = Object.hasOwn(states, id) ? states[id] : null;
     if (out.all[id] || typeof s?.state !== "object" || !s.state) continue;
     const { outputs, ...state }: Control = s.state;
-    const c: Control = { _model_name: s.model_name, _model_module: s.model_module, ...state, [DEAD]: true };
+    const c: Control = {
+      _model_name: s.model_name,
+      _model_module: s.model_module,
+      _model_module_version: s.model_module_version,
+      ...state,
+      [DEAD]: true,
+    };
     for (const b of Array.isArray(s.buffers) ? s.buffers : [])
       if (b?.path?.length === 1 && typeof b.data === "string")
         c[b.path[0]] = store.put(typeOf(c), Buffer.from(b.data, b.encoding === "hex" ? "hex" : "base64"));

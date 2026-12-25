@@ -326,7 +326,9 @@ export class Book {
       const c = this.cells[i];
       if (!c?.ran || c === this.running || c.facts.phase === "waiting") return;
       const n = c.facts.n ?? null;
-      const r = { outputs: saved(c.outputs, this.host.store, n, number), n };
+      const shown = controlsIn(c.outputs);
+      const r: Result = { outputs: saved(c.outputs, this.host.store, n, number), n };
+      if (shown.length) r.controls = this.controls.saved(shown, (s) => saved(s.outputs, this.host.store, null, number));
       by.set(j, r);
       took.push([c, short(r)]);
     });

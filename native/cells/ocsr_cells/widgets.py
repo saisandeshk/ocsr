@@ -101,10 +101,7 @@ class Controls:
             line.state.update(state)
             if line.told:
                 self.note(name, state)
-        elif data.get("method") == "custom" and line.told:
-            self.flush()
-            self.wire.say(t="custom", id=name, content=data.get("content"))
-        # An "echo_update" says what the desk has just said itself.
+        # An "echo_update" says what the desk has just said itself, "custom" is for controls that bring scripts of their own.
 
     def note(self, name, state):
         new = {k: written(v) for k, v in state.items()}
