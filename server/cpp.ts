@@ -4,7 +4,10 @@
 const inner = (depth: number): string => (depth ? `(?:[^<>]|<${inner(depth - 1)}*>)` : "[^<>]");
 const any = inner(5);
 /** What the library adds to its containers. */
-const extras = new RegExp(`, std::(?:allocator|char_traits|less|default_delete|equal_to|hash)<${any}*>`, "g");
+const extras = new RegExp(
+  `, std::(?:allocator|char_traits|less|default_delete|equal_to|hash)<${any}*>(?: (?=>))?`,
+  "g",
+);
 const texts =
   /(?:std::)?(?:__cxx11::)?\bbasic_(string|ostream|istream|iostream|ostringstream|istringstream|stringstream|ofstream|ifstream|string_view)<char ?>/g;
 const steps = new RegExp(`(?:__gnu_cxx::)?__normal_iterator<(${any}*?) ?\\*, (?:std::)?(string|vector<${any}*>)>`, "g");

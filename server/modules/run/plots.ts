@@ -46,6 +46,7 @@ export class Plots {
         OCSR_PLOTS: dir,
         PYTHONPATH: [join(import.meta.dirname, "plots"), ...(own ? [own] : [])].join(delimiter),
       },
+      look,
       end() {
         w.close();
         look();

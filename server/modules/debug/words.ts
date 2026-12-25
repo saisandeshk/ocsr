@@ -1,4 +1,5 @@
 // What happened, the way one person would tell another.
+import { basename } from "node:path";
 import type { Point } from "../../../shared/debug.ts";
 import type { Ending, Seen, Why } from "./engine.ts";
 
@@ -154,4 +155,12 @@ export function ending(e: Ending, stopped: boolean, printed = ""): { title: stri
   }
   if (e.code === null) return { title: "The debugger ended", detail: "Start again to go on.", bad: true };
   return e.code ? { title: `Ended with code ${e.code}`, bad: true } : { title: "Ended normally" };
+}
+/** Breakpoints where a program that is over never stopped. */
+export function unreached(list: Point[], path?: string) {
+  const [p] = list;
+  if (list.length > 1) return `It stopped at none of its ${list.length} breakpoints.`;
+  if (p.kind === "function") return `${p.name} was never called.`;
+  if (p.kind === "data") return `${p.expr} never changed.`;
+  return `It never stopped at line ${p.line}${p.path === path ? "" : ` of ${basename(p.path!)}`}.`;
 }

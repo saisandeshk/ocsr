@@ -516,4 +516,6 @@ test("Python: figures are shown, one after the other and drawn again", async (t)
   assert.equal((await get("9.png")).status, 404);
   assert.equal((await get("..%2f1.png")).status, 404);
   assert.equal((await run("plain.py", "print(1)\n")).plots, undefined);
+  const quiet = await run("quiet.py", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\n");
+  assert.deepEqual([quiet.message, quiet.plots?.length], ["Finished", 1], "a figure is something to see");
 });

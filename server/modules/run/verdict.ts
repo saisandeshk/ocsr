@@ -152,13 +152,13 @@ export function crashOf(r: Report, output: string, f: Files): Crash {
 type Ended = Pick<RunState, "ok" | "code" | "signal" | "message" | "crash" | "runMs" | "peakKb"> & {
   problems: Problem[];
 };
-/** Everything there is to say about a finished run. `exit` is used when there is no report. */
+/** Everything there is to say about a finished run. `exit` is used when there is no report; `drew`: it has shown figures. */
 export function verdict(
   r: Report | null,
   exit: { code: number; signal: number },
   output: string,
   f: Files,
-  o: { lang: string; sanitize?: string; asked?: boolean },
+  o: { lang: string; sanitize?: string; asked?: boolean; drew?: boolean },
 ): Ended {
   const signal = r ? r.signal : exit.signal || (exit.code > 128 && exit.code < 160 ? exit.code - 128 : 0);
   const code = signal ? null : r ? r.code : exit.code;
@@ -250,7 +250,11 @@ export function verdict(
   return {
     ...base,
     ok: code === 0,
-    message: code ? `Ended with exit code ${code}` : output.trim() ? "Finished" : "Finished, and printed nothing",
+    message: code
+      ? `Ended with exit code ${code}`
+      : output.trim() || o.drew
+        ? "Finished"
+        : "Finished, and printed nothing",
     problems: o.lang === "bash" ? fromBash(output, f) : [],
   };
 }
