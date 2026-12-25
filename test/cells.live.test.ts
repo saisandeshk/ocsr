@@ -113,6 +113,9 @@ test("a folder and then a file in it, a magic, and a name that no text shows", a
   await offered("hidden", "hidden_size");
   // Whoever else knows it: it stands there once, and says what it is.
   same([await row("hidden_size").count(), await row("int 16").count()], [1, 1]);
+  // What the server has to say of it, and below that what it is now.
+  await offered("confi", /^config/);
+  await shown(a.page, a.page.locator(".suggest-details", { hasText: "Now dict, 3 keys" }));
 });
 
 test("what a name is now", async () => {

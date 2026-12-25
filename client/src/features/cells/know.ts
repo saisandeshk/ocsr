@@ -203,17 +203,20 @@ const completion: M.languages.CompletionItemProvider = {
   triggerCharacters: [".", "[", '"', "'", "/", "%", "-"],
   provideCompletionItems: (...asked) => (latest = { asked, list: suggest(...asked) }).list,
   async resolveCompletionItem(i, _) {
-    const { book, tell } = i as Item;
-    const told = tell && (await book.ask(tell))?.tell;
+    const told = await toldOf(i as Item);
     return told ? { ...i, documentation: { value: words(told) } } : i;
   },
 };
+const toldOf = async ({ book, tell }: Item) => tell && (await book.ask(tell))?.tell;
 
 /* ── One list out of two ─────────────────────────────────────────────────── */
 
 /** Those that did not answer in time, and how long that is. */
 const late = new Map<unknown, number>();
 const hurried = new WeakSet<M.languages.CompletionItemProvider>();
+/** The session's item of the same name, for one of the server's that stands in the list for both. */
+const besides = new WeakMap<M.languages.CompletionItem, Item>();
+const textOf = (d: M.languages.CompletionItem["documentation"]) => (typeof d === "string" ? d : (d?.value ?? ""));
 /** Monaco shows a list when all have answered. A language server may take a second to find the keys of a table, which the
  *  session knows at once: then the list opens without it, and it is asked again with the next letter. */
 function hurry(x: M.languages.CompletionItemProvider) {
@@ -236,6 +239,17 @@ function hurry(x: M.languages.CompletionItemProvider) {
     theirs.catch(() => {});
     return first;
   };
+  const resolve = x.resolveCompletionItem?.bind(x);
+  x.resolveCompletionItem = async (i, token) => {
+    const ours = besides.get(i);
+    const [theirs, told] = await Promise.all([resolve?.(i, token), ours && toldOf(ours)]);
+    const all = theirs ?? i;
+    const said = textOf(all.documentation);
+    const now = told && words(told, said);
+    if (!now) return all;
+    const more = typeof all.documentation === "object" ? all.documentation : {};
+    return { ...all, documentation: { ...more, value: said ? `${said}\n\n${now}` : now } };
+  };
 }
 type Entry = { provider: unknown; textLabel: string; completion: Item };
 const bare = (i: Entry) => i.textLabel.replace(/^["']|["']$|\(.*\)$/g, "");
@@ -257,6 +271,7 @@ function merge(all: Entry[]) {
       has = undefined;
     }
     if (has) {
+      besides.set(has.completion, c);
       const { description } = c.label as M.languages.CompletionItemLabel;
       const label = has.completion.label;
       if (description) has.completion.label = { ...(typeof label === "string" ? { label } : label), description };
@@ -273,12 +288,14 @@ function merge(all: Entry[]) {
 }
 const isMember = ({ completion: { tell } }: Entry) =>
   tell?.want === "tell" && tell.key === undefined && !!tell.of?.includes(".");
-const merged = new WeakSet();
+/** What each list has left out. */
+const merged = new WeakMap<object, Entry[]>();
 const make = CompletionModel.prototype._createCachedState;
 CompletionModel.prototype._createCachedState = function () {
   if (!merged.has(this)) {
-    merged.add(this);
     const { items, first } = merge(this._items);
+    const shown = new Set(items);
+    merged.set(this, this._items.filter((i: Entry) => !shown.has(i))); // prettier-ignore
     this._items = items;
     // Words that are used nearby go before others. Not before these.
     const near = this._wordDistance;
@@ -286,6 +303,12 @@ CompletionModel.prototype._createCachedState = function () {
       this._wordDistance = { distance: (p: unknown, c: unknown) => (first.has(c) ? -1 : near.distance(p, c)) };
   }
   make.call(this);
+  // With the next letter only those are asked whose list was not whole. Of the others Monaco takes what it finds here.
+  for (const i of merged.get(this)!) {
+    const all = this._itemsByProvider.get(i.provider);
+    if (all) all.push(i);
+    else this._itemsByProvider.set(i.provider, [i]);
+  }
   // To be asked again, a provider must have something in the list that is not all there is: an entry that is never shown.
   for (const provider of late.keys())
     if (!this._itemsByProvider.has(provider))
@@ -337,7 +360,7 @@ export function words(t: Told, said = ""): string {
     const has = (n: string) => new RegExp(`\\b${n}\\b`).test(code);
     // A long one is said in short by its overloads; that is enough where the pointer rests.
     const same = names.length > 12 ? names.some(has) : names.every(has);
-    const known = /\(.*\(/s.test(code) && same && (!names.length || !open.test(code));
+    const known = /\(.*\(|^\s*(async )?def \w+\(/s.test(code) && same && (!names.length || !open.test(code));
     // What is left without code and links: whether it has described it.
     const rest = said.replace(/```[^]*?```|!?\[[^\]]*\]\([^)]*\)/g, "").trim();
     const described = rest.length > 40 || rest.includes((t.doc ?? "").slice(0, 30));

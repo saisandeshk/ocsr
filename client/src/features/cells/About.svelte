@@ -181,6 +181,7 @@
   th {
     color: var(--ink);
     font-weight: 550;
+    text-align: left;
   }
   small {
     display: block;
