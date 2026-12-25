@@ -6,6 +6,7 @@ import { Fail, inside } from "../../http.ts";
 import { imports, type Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { Book, type Host } from "./book.ts";
+import { framed } from "./frame.ts";
 import { Store } from "./store.ts";
 
 const IDLE = 10 * 60_000; // a file without a session is forgotten when nobody has looked at it for so long
@@ -98,9 +99,13 @@ export default function (app: App) {
     books.drop(() => true, "The desk has stopped.");
   });
 
-  app.route("GET", "/api/cells/data/:ref", ({ params, req, res }) => {
-    const k = books.store.get(params.ref);
+  const kept = (ref: string) => {
+    const k = books.store.get(ref);
     if (!k) throw new Fail(404, "This result is no longer kept. Run the cell again.");
+    return k;
+  };
+  app.route("GET", "/api/cells/data/:ref", ({ params, req, res }) => {
+    const k = kept(params.ref);
     // It never changes: its name is made of what is in it. And it may be anything, so it gets no rights of ours.
     const head = {
       "Content-Type": k.type.startsWith("text/") ? "text/plain; charset=utf-8" : k.type,
@@ -111,6 +116,18 @@ export default function (app: App) {
     };
     if (req.headers["if-none-match"] === head.ETag) return void res.writeHead(304, head).end();
     res.writeHead(200, { ...head, "Content-Length": k.body.length }).end(k.body);
+  });
+  // A page of its own for what runs scripts: it may do that, and nothing here.
+  app.route("GET", "/api/cells/frame/:ref", ({ params, res }) => {
+    const k = kept(params.ref);
+    res
+      .writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads",
+        "X-Content-Type-Options": "nosniff",
+      })
+      .end(framed(k.type, k.body.toString()));
   });
   app.route("GET", "/api/cells/page/:workspace", async (c) => {
     const b = books.get(c.params.workspace, c.query("path"));

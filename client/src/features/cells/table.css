@@ -1,0 +1,96 @@
+/* Inside the wall around foreign HTML. The names at the top are Jupyter's: xarray, scikit-learn and others ask for them. */
+:host {
+  --jp-content-font-color0: var(--ink);
+  --jp-content-font-color1: var(--ink-2);
+  --jp-content-font-color2: var(--ink-3);
+  --jp-content-font-color3: var(--ink-4);
+  --jp-ui-font-color0: var(--ink);
+  --jp-ui-font-color1: var(--ink-2);
+  --jp-ui-font-color2: var(--ink-3);
+  --jp-layout-color0: var(--bg);
+  --jp-layout-color1: var(--surface);
+  --jp-layout-color2: var(--raised);
+  --jp-layout-color3: var(--hover);
+  --jp-border-color1: var(--line-3);
+  --jp-border-color2: var(--line-2);
+  --jp-border-color3: var(--line);
+  --jp-cell-editor-background: var(--surface);
+  color: var(--ink-2);
+  font: 400 13px/1.55 var(--sans);
+}
+* {
+  box-sizing: border-box;
+}
+table {
+  border: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font: 400 12.5px/1.45 var(--mono);
+  font-feature-settings: "tnum";
+}
+th,
+td {
+  padding: 3px 11px;
+  border: 0 solid var(--line);
+  border-width: 0 1px 1px 0;
+  text-align: right;
+  vertical-align: middle;
+  white-space: pre;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tr > :last-child {
+  border-right-width: 0;
+}
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  color: var(--ink);
+  font: 550 12.5px/1.45 var(--sans);
+}
+thead tr:last-child th {
+  border-bottom-color: var(--line-3);
+}
+tbody th {
+  color: var(--ink-4);
+  font-weight: 400;
+}
+tbody tr:hover > :is(td, th) {
+  background-color: var(--surface);
+}
+table .words {
+  text-align: left !important;
+}
+.dataframe + p,
+div > p {
+  margin: 7px 0 2px;
+  color: var(--ink-4);
+  font: 400 12px/1.4 var(--sans);
+}
+caption {
+  padding: 0 0 6px;
+  color: var(--ink-3);
+  font: 400 12.5px/1.45 var(--sans);
+  text-align: left;
+}
+a {
+  color: var(--ink);
+  text-decoration-color: var(--line-3);
+  text-underline-offset: 3px;
+}
+a:hover {
+  text-decoration-color: var(--path);
+}
+pre,
+code {
+  font-family: var(--mono);
+  font-size: 0.94em;
+}
+img,
+svg,
+video {
+  max-width: 100%;
+}

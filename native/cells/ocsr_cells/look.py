@@ -9,7 +9,8 @@ WIDE = 200  # columns
 
 
 def kind(value):
-    """What a value is for the table view: "frame" (pandas), "polars", "array" (numpy, torch, jax) or None."""
+    """What a value is for the table view: "frame" (pandas), "polars", "array" (numpy, torch, jax), "rows" (a list of
+    equally long lists, or of dicts) or None."""
     t = type(value)
     top = (t.__module__ or "").partition(".")[0]
     if top == "pandas" and t.__name__ in ("DataFrame", "Series"):
@@ -18,7 +19,20 @@ def kind(value):
         return "polars"
     if t.__name__ in ("ndarray", "Tensor", "Parameter", "ArrayImpl", "matrix") and hasattr(value, "shape"):
         return "array"
+    if t in (list, tuple) and len(value) > 1:
+        some = value[:20]
+        if all(type(r) is dict for r in some) and any(some):
+            return "rows"
+        if all(type(r) in (list, tuple) for r in some) and len({len(r) for r in some}) == 1 and len(some[0]) > 1:
+            return "rows"
     return None
+
+
+def across(rows):
+    """The columns of a list of rows: the names in its dicts, or numbers."""
+    if type(rows[0]) is dict:
+        return list(dict.fromkeys(k for r in rows[:200] if type(r) is dict for k in r))
+    return list(range(len(rows[0])))
 
 
 def times(shape):
@@ -28,6 +42,8 @@ def times(shape):
 def shape(value):
     """ "150 × 4" when it can be opened as a table."""
     k = kind(value)
+    if k == "rows":
+        return times((len(value), len(across(value))))
     if k in ("frame", "polars"):
         return times(value.shape)
     if k == "array" and len(value.shape) and all(value.shape):
@@ -44,6 +60,9 @@ def one(name, value):
     t = type(value)
     out = {"name": name, "type": t.__name__}
     k = kind(value)
+    if k == "rows":
+        out.update(size=shape(value), value=short.repr(value)[:200], table=True)
+        return out
     if k:
         out["size"] = times(value.shape)
         dtype = getattr(value, "dtype", None)
@@ -114,6 +133,25 @@ def page(value, start, count):
         columns = [{"name": c, "number": t.is_numeric()} for c, t in some.schema.items()]
         cells = [["null" if v is None else said(v) for v in some[c].to_list()] for c in some.columns]
         index = [str(start + i) for i in range(some.height)]
+    elif k == "rows":
+        names = across(value)
+        total, wide = len(value), len(names)
+        some = value[start : start + count]
+
+        def at(row, n):
+            if type(row) is dict:
+                return said(row[n]) if n in row else ""
+            return said(row[n]) if type(row) in (list, tuple) and type(n) is int and n < len(row) else ""
+
+        def number(n):
+            row = value[0]
+            v = row.get(n) if type(row) is dict else row[n]
+            return isinstance(v, (int, float, complex)) and not isinstance(v, bool)
+
+        names = names[:WIDE]
+        columns = [{"name": said(n), "number": number(n)} for n in names]
+        cells = [[at(r, n) for r in some] for n in names]
+        index = [str(start + i) for i in range(len(some))]
     else:
         dims = tuple(value.shape)
         rows = dims[:-1] if len(dims) > 1 else dims

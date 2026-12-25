@@ -1,10 +1,14 @@
 // Pictures and long texts of results. Windows get a name for them and fetch them when they are in view.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { Data, Output, Ref } from "../../../shared/cells.ts";
+import type { Data, Output, Ref, Shown } from "../../../shared/cells.ts";
 
 type Kept = { type: string; body: Buffer; at: number };
 const LONG = 24 << 10;
+const PLOTLY = "application/vnd.plotly.v1+json";
+// Without its scripts it would be nothing. (Tables that Colab saved and scikit-learn's models have some they can do without.)
+const LIVE = /<(?:script|iframe|object|embed|canvas)\b/i;
+const STILL = /<table\b[^>]*\bdataframe\b|\bsk-top-container\b/;
 const GRACE = 30_000; // a window may be fetching what was just replaced
 
 export class Store {
@@ -48,6 +52,16 @@ export class Store {
       else out[kind] = text.length > LONG ? this.put(kind, Buffer.from(text)) : text;
     }
     return out;
+  }
+  /** Something shown, as windows get it. */
+  shown(from: Record<string, unknown>): Shown {
+    const data = this.data(from);
+    const html = this.text(data["text/html"]);
+    const live = data[PLOTLY] ? PLOTLY : LIVE.test(html) && !STILL.test(html) ? "text/html" : "";
+    if (!live) return { t: "show", data };
+    const body = this.put(live, Buffer.from(this.text(data[live])));
+    data[live] = body;
+    return { t: "show", data, live: body };
   }
   /** Forgets what nothing shows any more. */
   sweep(shown: Iterable<Output>) {

@@ -12,6 +12,7 @@ import "./notes";
 import "./pdf";
 import "./languages";
 import "./run";
+import "./cells";
 import "./practice";
 import "./trace";
 import "./debug";

@@ -27,8 +27,8 @@ class Win {
   ws: WebSocket;
   private ids: string[] = [];
   private n = 0;
-  constructor(path: string) {
-    this.ws = new WebSocket(`ws://127.0.0.1:${d.port}/ws/cells/${ws}?path=${encodeURIComponent(path)}`, {
+  constructor(path: string, workspace: string) {
+    this.ws = new WebSocket(`ws://127.0.0.1:${d.port}/ws/cells/${workspace}?path=${encodeURIComponent(path)}`, {
       headers: { Authorization: "Bearer " + d.key },
     });
     this.ws.on("message", (b) => {
@@ -125,7 +125,7 @@ class Got {
     return o.wrong;
   }
 }
-const win = (path: string, sources?: string[]) => new Win(path).open(sources);
+const win = (path: string, sources?: string[], workspace = ws) => new Win(path, workspace).open(sources);
 
 describe("a session", { concurrency: true }, () => {
   test("cells share their names, run in order, and give their last value", async () => {
@@ -421,8 +421,11 @@ describe("a session", { concurrency: true }, () => {
         ["text", "str", "1,000", undefined],
       ],
     );
-    const page = async (from: number) =>
-      (await d.api("GET", `/cells/page/${ws}?path=names.py&of=%3Da&from=${from}&count=2`)).data;
+    const page = async (from: number) => {
+      const r = await d.api("GET", `/cells/page/${ws}?path=names.py&of=%3Da&from=${from}&count=2`);
+      assert.equal(r.status, 200, JSON.stringify(r.data));
+      return r.data;
+    };
     const p = await page(1000);
     assert.deepEqual([p.total, p.index, p.rows[1]], [2000, ["1, 0", "1, 1"], ["3003", "3004", "3005"]]);
     const [t] = await w.run("a[0, :2]");
@@ -455,10 +458,7 @@ describe("a session", { concurrency: true }, () => {
     w.close();
     v.close();
     const { id } = (await d.api("POST", "/workspaces", { name: "Short" })).data;
-    const old = ws;
-    ws = id;
-    const s = await win("s.py");
-    ws = old;
+    const s = await win("s.py", [], id);
     const [p] = await s.run("import os\nos.getpid()");
     const gone = new Promise((r) => s.ws.once("close", r));
     await d.api("DELETE", `/workspaces/${id}`);

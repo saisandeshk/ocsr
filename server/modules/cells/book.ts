@@ -512,8 +512,7 @@ export class Book {
     const { store } = this.host;
     const facts = m.facts ?? {};
     const o: Shown = {
-      t: "show",
-      data: store.data(m.data),
+      ...store.shown(m.data),
       ...(m.value ? { value: true } : {}),
       ...(m.size ? { size: m.size } : {}),
       ...(m.table ? { table: m.table } : {}),
@@ -525,9 +524,9 @@ export class Book {
       for (const c of [...this.cells, ...this.gone]) {
         const old = c.named.get(m.id);
         if (!old) continue;
-        const { dark: _, size: __, table: ___, script: ____, ...rest } = old as Shown;
+        const { value } = old as Shown;
         for (const k of Object.keys(old)) delete (old as any)[k];
-        Object.assign(old, rest, o);
+        Object.assign(old, o, value ? { value } : {});
         this.touch(c, old);
       }
       return;

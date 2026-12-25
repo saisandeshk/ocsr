@@ -586,7 +586,15 @@ class Ide {
   attach(g: Group, e: Ed | null) {
     if (!e) this.remember(g);
     g.editor = e;
-    if (e) this.put(g);
+    if (!e) return;
+    this.editors.forEach((f) => f(g, e));
+    this.put(g);
+  }
+  private editors = new Set<(g: Group, e: Ed) => unknown>();
+  /** Calls back with the editor of each group when it is made, before it shows its first text. */
+  onEditor(f: (g: Group, e: Ed) => unknown) {
+    this.editors.add(f);
+    return () => void this.editors.delete(f);
   }
   /** The cursor moved in a group's editor. */
   moved(g: Group) {

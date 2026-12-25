@@ -26,6 +26,7 @@ export class Kernel {
   private parts: Buffer[] = [];
   private reading = 0;
   private heard = 0;
+  /** The pipe that waits, with what Node has read of it already. */ private held: Readable | null = null;
   private decoders = [new StringDecoder("utf8"), new StringDecoder("utf8")];
 
   static async start(python: string, o: { dir: string; workspace: string; at: string }, ears: Ears) {
@@ -72,14 +73,17 @@ export class Kernel {
   private listen(s: Readable, f: (b: Buffer) => void) {
     s.on("error", () => {});
     s.on("data", (b: Buffer) => {
+      // Python says nothing new before the last has been read: what another pipe holds back came before this.
+      if (this.held !== s) while (this.held?.read());
       // A flood would take the whole event loop. After 8ms without a pause the program waits for 8ms.
       const now = performance.now();
       if (now - this.heard > 2) this.reading = now;
       f(b);
       this.heard = performance.now();
-      if (this.heard - this.reading < READS || s.isPaused()) return;
-      s.pause();
+      if (this.heard - this.reading < READS || this.held) return;
+      this.held = s.pause();
       setTimeout(() => {
+        this.held = null;
         this.reading = performance.now();
         s.resume();
       }, READS);

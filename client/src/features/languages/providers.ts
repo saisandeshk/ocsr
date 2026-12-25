@@ -53,19 +53,16 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       l.registerCompletionItemProvider(files, {
         triggerCharacters: (can("completion").triggerCharacters || []).filter((x: string) => x !== " "),
         async provideCompletionItems(model, p, context, token) {
-          const r = suggestions(
-            await ask(
-              "completion",
-              {
-                ...at(model, p),
-                context: { triggerKind: context.triggerKind + 1, triggerCharacter: context.triggerCharacter },
-              },
-              token,
-            ),
-            model,
-            p,
-            command,
+          const said = await ask(
+            "completion",
+            {
+              ...at(model, p),
+              context: { triggerKind: context.triggerKind + 1, triggerCharacter: context.triggerCharacter },
+            },
+            token,
           );
+          if (model.isDisposed()) return null; // its workspace was left meanwhile
+          const r = suggestions(said, model, p, command);
           const lang = model.getLanguageId();
           const ours = snippetWords(lang);
           return {

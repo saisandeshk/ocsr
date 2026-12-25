@@ -307,6 +307,7 @@ export type Shown = {
   /** The same picture for a dark page. */ dark?: Ref;
   size?: [number, number];
   /** It can be opened as a table, while the session lives. */ table?: { id: string; about: string };
+  /** It brings scripts of its own: this is shown in a frame that has no rights here. */ live?: Ref;
   /** What draws it: the library's own script. */ script?: Ref;
 };
 export type Failure = { t: "error"; wrong: Wrong[]; /** As it was saved, when nothing more is known. */ text?: string };
@@ -367,8 +368,7 @@ export function change(cell: CellState, c: Change) {
   for (const [i, o] of c.at ?? []) cell.outputs[i] = o;
   for (const { i, from, lines, gap } of c.text ?? []) {
     const o = cell.outputs[i] as Text;
-    o.lines.splice(from, Infinity, ...lines);
-    o.gap = gap;
+    cell.outputs[i] = { ...o, lines: [...o.lines.slice(0, from), ...lines], gap };
   }
   cell.outputs.length = c.count;
 }
