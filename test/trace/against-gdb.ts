@@ -304,7 +304,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
           const said = state === "null" ? "p0" : state === "gone" || state === "wild" ? "p-" : "p+";
           if (said !== leads && state !== "freed") differ("LEADS ELSEWHERE", n, whole.name, `${v.name} (${v.type})`, state, leads);
           const held = Buffer.from(text ?? "", "hex");
-          if (text !== undefined && v.text.startsWith('"') && !held.includes(0xa5) && v.text !== JSON.stringify(held.toString())) differ("SHOWN DIFFERENTLY", n, whole.name, `${v.name} (${v.type})`, v.text, held.toString());
+          const known = v.text.endsWith("…") ? held.toString().startsWith(JSON.parse(v.text.slice(0, -1))) : v.text === JSON.stringify(held.toString());
+          if (text !== undefined && v.text.startsWith('"') && !held.includes(0xa5) && !known) differ("SHOWN DIFFERENTLY", n, whole.name, `${v.name} (${v.type})`, v.text, held.toString());
           continue;
         }
         const mine = v && shownParts(t, v);

@@ -68,7 +68,7 @@ typedef struct { uint64_t at; int64_t off, round; int reg; } point_t;
 typedef struct { uint64_t at; int64_t off; int reg; } row_t;                             // from this address on, the frame's top is this register and that much
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
 typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; row_t rule; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
-typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists
+typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present, shared, opened; uint8_t *seen; uint64_t unseen; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists; `shared`: others may change it; `opened`: it was reserved before; `seen`: of a mapped file, which pages the program has come to, and how many it has not
 
 static int go = PTRACE_CONT;   // or PTRACE_SYSCALL for a program without libraries: nothing else tells what memory it asks the system for
 static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen[2];
@@ -132,8 +132,11 @@ static void compare(uint64_t at, const uint8_t *now, uint8_t *old, size_t n) {
 }
 // Memory that went back to the system. When it comes again it is zero, and whoever reads the recording still has the old bytes.
 static range_t *ghosts; static int ghost_count;
+static void from_file(range_t *r) { r->unseen = (r->hi - r->lo + PAGE - 1) / PAGE; r->seen = reserve(r->unseen); }
 static range_t copy_of(const range_t *r, uint64_t lo, uint64_t hi) {
-    range_t c = {.lo = lo, .hi = hi, .known = MIN(r->known, hi), .copy = reserve(hi - lo), .copy_lo = lo, .copy_hi = hi}; memcpy(c.copy, r->copy + (lo - r->copy_lo), hi - lo); return c;
+    range_t c = {.lo = lo, .hi = hi, .known = MIN(r->known, hi), .copy = reserve(hi - lo), .copy_lo = lo, .copy_hi = hi, .shared = r->shared, .opened = r->opened}; memcpy(c.copy, r->copy + (lo - r->copy_lo), MIN(hi, r->hi) - lo);
+    if (r->seen) { from_file(&c); for (uint64_t at = lo; at < hi; at += PAGE) if (r->seen[(at - r->copy_lo) / PAGE]) c.seen[(at - lo) / PAGE] = 1, c.unseen--; }
+    return c;
 }
 static void unfollow(uint64_t lo, uint64_t hi) {
     for (int i = range_count - 1; i >= 0; i--) {
@@ -146,12 +149,22 @@ static void unfollow(uint64_t lo, uint64_t hi) {
     }
 }
 static void unfollow_block(uint64_t at) { for (int i = 0; i < range_count; i++) if (!ranges[i].heap && ranges[i].lo == at) { unfollow(at, ranges[i].hi); return; } }
+static void emptied(uint64_t lo, uint64_t hi, uint8_t *copy) {
+    static const uint8_t zero[PAGE]; strange_lo = lo; strange_hi = hi; for (uint64_t at = lo; at < hi; at += PAGE) compare(at, zero, copy + (at - lo), MIN(PAGE, hi - at));
+    strange_hi = 0;
+}
 static void renew(uint64_t lo, uint64_t hi) {
-    static const uint8_t zero[PAGE];
     for (int i = ghost_count - 1; i >= 0; i--) {
         range_t *g = &ghosts[i]; const uint64_t a = MAX(g->lo, lo), b = MIN(g->hi, hi); if (a >= b) continue;
-        strange_lo = a; strange_hi = b; for (uint64_t at = a; at < b; at += PAGE) compare(at, zero, g->copy + (at - g->lo), MIN(PAGE, b - at));
-        strange_hi = 0; if (a == g->lo && b == g->hi) { munmap(g->copy, g->hi - g->lo); *g = ghosts[--ghost_count]; }
+        emptied(a, b, g->copy + (a - g->lo)); if (a == g->lo && b == g->hi) { munmap(g->copy, g->hi - g->lo); *g = ghosts[--ghost_count]; }
+    }
+}
+// The program has thrown these pages away but keeps their place. They will be empty when it comes back to them, or as the file has them.
+static void drop(uint64_t lo, uint64_t hi, bool heap_only) {
+    lo = (lo + PAGE - 1) & -PAGE; hi &= -PAGE;
+    for (int i = 0; i < range_count; i++) {
+        range_t *r = &ranges[i]; const uint64_t a = MAX(r->lo, lo), b = MIN(r->hi, hi); if (a >= b || r->shared || (heap_only && !r->heap)) continue;
+        r->present = false; if (!r->seen) emptied(a, b, r->copy + (a - r->copy_lo)); else for (uint64_t at = a; at < b; at += PAGE) { uint8_t *seen = &r->seen[(at - r->copy_lo) / PAGE]; r->unseen += *seen; *seen = 0; }
     }
 }
 static struct iovec *wanted; static uint8_t **wanted_copy; static int wanted_count, wanted_copy_count; static size_t wanted_bytes;
@@ -189,6 +202,16 @@ static void want_pages(uint64_t lo, uint64_t hi, uint8_t *copy, bool all) {
         for (uint64_t i = 0; i < pages; i++) if (bits[i] >> 62 && (all || bits[i] >> 55 & 1)) { const uint64_t a = MAX(at + i * PAGE, lo), b = MIN(at + (i + 1) * PAGE, hi); want(a, b, copy + (a - lo)); }
     }
 }
+// Pages of a mapped file that the program has come to since. All that is in them is news, also where it is zero.
+static void meet(range_t *r) {
+    uint64_t bits[512]; uint8_t now[PAGE];
+    for (uint64_t from = r->lo; r->unseen && from < r->hi && pread(pagemap, bits, sizeof bits, from / PAGE * 8) == sizeof bits; from += 512 * PAGE)
+        for (uint64_t at = from, i = 0; i < 512 && at < r->hi; i++, at += PAGE) {
+            uint8_t *seen = &r->seen[(at - r->copy_lo) / PAGE], *copy = r->copy + (at - r->copy_lo); const size_t n = MIN(PAGE, r->hi - at); if (*seen || !(bits[i] >> 62) || !peek(at, now, n)) continue;
+            for (size_t k = 0; k < n; k++) copy[k] = ~now[k];
+            *seen = 1; r->unseen--; want(at, at + n, copy);
+        }
+}
 // `below`: how much of the stack under `sp` is about to be used. What lies there now was left by others.
 static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64_t below) {
     uint64_t lo = 0;
@@ -199,7 +222,10 @@ static void differences(uint64_t frame_end, uint64_t sp, bool with_stack, uint64
     }
     for (int i = 0; i < range_count; i++) {
         range_t *r = &ranges[i]; uint8_t *copy = r->copy + (r->lo - r->copy_lo); if (r->hi != r->known) r->present = false;
-        if (by_page) { want_pages(r->lo, r->known, copy, false); want_pages(r->known, r->hi, copy + (r->known - r->lo), true); }
+        if (r->seen) meet(r);
+        if (r->shared && !r->seen) want(r->lo, r->hi, copy);   // the program has not come to a page that a child may have filled
+        else if (r->shared) want_pages(r->lo, r->hi, copy, true);
+        else if (by_page) { want_pages(r->lo, r->known, copy, false); want_pages(r->known, r->hi, copy + (r->known - r->lo), true); }
         else if (r->present) want(r->lo, r->hi, copy);
         else { const size_t before = wanted_bytes; want_pages(r->lo, r->hi, copy, true); r->present = wanted_bytes - before == r->hi - r->lo; }
         r->known = r->hi;
@@ -243,19 +269,39 @@ static void found(const entry_t *e, uint64_t when) {
         compare(lo, shared->kept + at, copy, first); compare(lo + first, shared->kept, copy + first, e->held - first); strange_hi = 0; return;
     }
 }
+// Blocks a library made for itself are marked, so that forgetting to free them is not held against anyone, and those of
+// a shared library once more: nobody sees what it stores in them.
+static int asked_by(uint64_t caller) { return !(caller >= own_lo && caller < own_hi) << 4 | (caller < file_lo || caller >= file_hi) << 5; }
+static uint64_t break_lo, break_hi;
+// Memory the program got from the system. What follows directly on a piece that it got the same way makes that larger.
+static void follow_map(const entry_t *e, bool opened) {
+    uint64_t lo = e->at, hi = lo + e->size; bool grown = false; const bool file = !opened && e->from & MAP_IS_FILE;
+    if (!opened && e->from & MAP_IS_BREAK) { if ((grown = lo == break_hi)) lo = break_lo; break_lo = lo; break_hi = hi; follow_block(lo, hi - lo); }
+    else {
+        range_t *before = NULL; for (int i = 0; i < range_count && opened; i++) if (ranges[i].opened && ranges[i].hi == lo) before = &ranges[i];
+        if (!opened) unfollow(lo, hi);
+        if (before) { grown = true; renew(lo, hi); const range_t all = copy_of(before, before->lo, hi); munmap(before->copy, before->copy_hi - before->copy_lo); *before = all; lo = all.lo; }
+        else { range_t *r = add_range(lo, hi, hi - lo, false); r->opened = opened; r->shared = !opened && e->from & MAP_IS_SHARED && e->size <= 4 << 20; if (file) from_file(r); }
+    }
+    byte(&out, T_HEAP); byte(&out, LOG_MAP | asked_by(e->more) | file << 6 | grown << 7); number(&out, lo); number(&out, hi - lo);
+}
+static bool is_followed(uint64_t lo, uint64_t hi) {
+    for (int i = 0; i < range_count; i++) if (ranges[i].lo < hi && ranges[i].hi > lo) return true;
+    return (lo < stack.copy_hi && hi > stack.copy_hi - (126 << 20)) || (lo < file_hi && hi > file_lo);
+}
 static void drain_log(void) {
     if (!shared) return;
     const uint64_t end = __atomic_load_n(&shared->written, __ATOMIC_ACQUIRE); uint64_t i = shared->read;
     for (; i < end; i++) {
         entry_t *e = &shared->entry[i % LOG_SIZE]; const uint32_t op = __atomic_load_n(&e->op, __ATOMIC_ACQUIRE); if (!op) break;   // another thread is still writing it
         if (op == LOG_WROTE) add_wrote(e->at, e->size, i + 1);
+        else if (op == LOG_DROP) drop(e->at, e->at + e->size, false);
+        else if (op == LOG_OPEN && is_followed(e->at, e->at + e->size)) ;
+        else if (op == LOG_MAP || op == LOG_OPEN) follow_map(e, op == LOG_OPEN);
         else {
-            // Blocks a library made for itself are marked, so that forgetting to free them is not held against anyone,
-            // and those of a shared library once more: nobody sees what it stores in them.
-            const bool own = e->more >= own_lo && e->more < own_hi, shared_library = e->more < file_lo || e->more >= file_hi; byte(&out, T_HEAP); byte(&out, op | (op == LOG_ALLOC || op == LOG_MAP ? !own << 4 | shared_library << 5 : 0)); number(&out, e->at); if (op != LOG_FREE) number(&out, e->size); if (op == LOG_MOVED) number(&out, e->more);
+            byte(&out, T_HEAP); byte(&out, op | (op == LOG_ALLOC ? asked_by(e->more) : 0)); number(&out, e->at); if (op != LOG_FREE) number(&out, e->size); if (op == LOG_MOVED) number(&out, e->more);
             if (op == LOG_ALLOC) { follow_block(e->at, e->size); if (e->held) found(e, i); }
-            else if (op == LOG_MAP) { unfollow(e->at, e->at + e->size); add_range(e->at, e->at + e->size, e->size, false); }
-            else if (op == LOG_UNMAP) unfollow(e->at, e->at + e->size);
+            else if (op == LOG_UNMAP) { unfollow(e->at, e->at + e->size); drop(e->at, e->at + e->size, true); if (e->at < break_hi && e->at + e->size >= break_hi) break_hi = MAX(e->at, break_lo); }
             else unfollow_block(op == LOG_MOVED ? e->more : e->at);
         }
         if (e->held) __atomic_store_n(&shared->kept_read, e->kept + e->held, __ATOMIC_RELEASE);
@@ -265,19 +311,20 @@ static void drain_log(void) {
 }
 
 // The same from a program without libraries, which asks the system itself.
-static struct { int op; uint64_t at, size; } *calls; static int call_count;
+static struct { int op; uint64_t at, size; int flags; } *calls; static int call_count;
 static void at_syscall(int tid) {
-    regs_t r; uint64_t lost[2] = {0}, got[2] = {0}; __typeof__(*calls) c;
-    if (!finished && !ptrace(PTRACE_GETREGS, tid, 0, &r) && memory_call(&r, lost, got)) {
-        if (lost[1]) { c = (__typeof__(c)){LOG_UNMAP, lost[0], lost[1]}; PUSH(calls, call_count, c); }
-        if (got[1]) { c = (__typeof__(c)){LOG_MAP, got[0], got[1]}; PUSH(calls, call_count, c); }
+    regs_t r; uint64_t lost[2] = {0}, got[2] = {0}; int flags = 0; __typeof__(*calls) c;
+    if (!finished && !ptrace(PTRACE_GETREGS, tid, 0, &r) && memory_call(&r, lost, got, &flags)) {
+        if (lost[1]) { c = (__typeof__(c)){LOG_UNMAP, lost[0], lost[1], 0}; PUSH(calls, call_count, c); }
+        if (got[1]) { c = (__typeof__(c)){LOG_MAP, got[0], got[1], flags}; PUSH(calls, call_count, c); }
     }
     ptrace(go, tid, 0, 0);
 }
 static void drain_calls(void) {
     for (int i = 0; i < call_count; i++) {
-        const uint64_t lo = calls[i].at, hi = lo + ((calls[i].size + PAGE - 1) & -PAGE); byte(&out, T_HEAP); byte(&out, calls[i].op); number(&out, lo); number(&out, hi - lo);
-        unfollow(lo, hi); if (calls[i].op == LOG_MAP) add_range(lo, hi, hi - lo, false);
+        const uint64_t lo = calls[i].at, hi = lo + ((calls[i].size + PAGE - 1) & -PAGE); const bool file = calls[i].op == LOG_MAP && !(calls[i].flags & MAP_ANONYMOUS); byte(&out, T_HEAP); byte(&out, calls[i].op | file << 6); number(&out, lo); number(&out, hi - lo);
+        unfollow(lo, hi); if (calls[i].op == LOG_UNMAP) continue;
+        range_t *r = add_range(lo, hi, hi - lo, false); r->shared = calls[i].flags & MAP_SHARED && hi - lo <= 4 << 20; if (file) from_file(r);
     }
     call_count = 0;
 }
