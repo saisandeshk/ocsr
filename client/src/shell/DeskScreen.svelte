@@ -81,13 +81,13 @@
   );
 </script>
 
-{#if desk.ws}
-  <h1 class="sr">{desk.ws.name}</h1>
-  <div class={["desk", { wide }]}>
-    {#if wide}<nav class="rail" aria-label="Outline">
-        {#each rail as s (s.id)}<Lazy load={s.load} />{/each}
-      </nav>{/if}
-    {#key desk.ws.id}<div class="work">
+{#key desk.ws?.id}{#if desk.ws}
+    <h1 class="sr">{desk.ws.name}</h1>
+    <div class={["desk", { wide }]}>
+      {#if wide}<nav class="rail" aria-label="Outline">
+          {#each rail as s (s.id)}<Lazy load={s.load} />{/each}
+        </nav>{/if}
+      <div class="work">
         <Split
           show={desk.ws.view === "both" ? "both" : desk.ws.view === "read" ? "a" : "b"}
           at={desk.size("read", 0.46)}
@@ -99,9 +99,9 @@
         >
           {#snippet a()}<SourcePane />{/snippet}{#snippet b()}<Ide />{/snippet}
         </Split>
-      </div>{/key}
-  </div>
-{/if}
+      </div>
+    </div>
+  {/if}{/key}
 
 <style>
   .desk {

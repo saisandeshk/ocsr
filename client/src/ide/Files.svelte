@@ -537,7 +537,7 @@
             </div>{/if}
         {/each}
       </div>
-    {:else}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
+    {:else if ide.ready}<p class="faint">Nothing yet. Drop files or folders here, or make a file.</p>{/if}
   </div>
 </div>
 <Menu bind:this={menu} {items} width={216} />

@@ -39,7 +39,7 @@
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
-  const blank = $derived(!two && !ide.groups[0].tabs.length);
+  const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
   $effect(() => {

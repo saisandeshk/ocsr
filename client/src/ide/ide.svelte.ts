@@ -102,6 +102,8 @@ class Ide {
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
+  /** The files and the tabs of this workspace are here. Until then nothing says that there are none. */
+  ready = $state(false);
   /** The workspace the open texts belong to. */
   private ws = "";
   private dir = "";
@@ -159,18 +161,18 @@ class Ide {
     const w = desk.ws;
     if (!w) return;
     if (this.ws === w.id) return void this.refresh();
+    const s = w.ide;
+    this.ready = false;
+    this.panel = s.panel ?? null;
+    this.down = !!s.down;
     await this.saveAll();
     this.reset();
     this.ws = this.docs.ws = w.id;
     this.dir = w.dir || "";
-    await this.lib();
-    await this.refresh();
+    await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
-    const s = w.ide;
     const here = (p: string) => this.known.has(p);
     const saved: any[] = (s.groups?.length ? s.groups : [{ tabs: s.tabs, active: s.active }]).slice(0, 2);
-    this.panel = s.panel ?? null;
-    this.down = !!s.down;
     const groups = saved
       .map((x) => {
         const g = new Group();
@@ -182,6 +184,7 @@ class Ide {
     if (groups.length > 1 && !groups[0].g.tabs.length) groups.shift();
     this.groups = groups.map((x) => x.g);
     this.at = Math.min(s.at ?? 0, groups.length - 1);
+    this.ready = true;
     await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
     if (this.ws === w.id) {
       await this.rescue();
