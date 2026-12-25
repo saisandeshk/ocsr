@@ -12,6 +12,8 @@ before(async () => {
   d = await startDesk();
   a = await openApp(d);
   a.page.setDefaultTimeout(slow);
+  // What a player does inside its frame is not what is tested here.
+  await a.context.route(/youtube/, (r) => r.abort());
 });
 after(async () => {
   await a.browser.close();
@@ -90,7 +92,7 @@ test("adding to the notes takes the moment at a video, and the line in the code"
 test("the palette goes back to the last workspace, and puts what is named so first", async () => {
   const { keyboard } = a.page;
   const one = await space("Sorting");
-  const two = await space("What is a neural network?");
+  const two = await space("What is a neural network?", { "my-theme.txt": "" });
   await visit(one, "Sorting");
   await visit(two, "What is a neural network?");
   const first = a.page.locator("#found [role=option]").first();
@@ -102,6 +104,12 @@ test("the palette goes back to the last workspace, and puts what is named so fir
   await keyboard.type("neural");
   await keyboard.press("Enter");
   await a.page.waitForFunction(() => document.title === "What is a neural network?");
+  // A command too, by any of its names; what only mentions the word comes after it.
+  await keyboard.press("Control+K");
+  await keyboard.type("theme");
+  await a.page.locator("#found [role=option]", { hasText: "my-theme.txt" }).waitFor();
+  await first.filter({ hasText: "dark and light" }).waitFor();
+  await keyboard.press("Escape");
 });
 
 test("a workspace without a name takes that of the first thing opened in it", async () => {
@@ -132,6 +140,38 @@ test("the keys of a page leave with it", async () => {
   assert.match(a.page.url(), /#\/map/);
 });
 
+test("a page at rest asks the server for nothing", async () => {
+  await space("Something written", { "notes.md": "# Heaps\n\nA tree in a list.\n" });
+  let asked: string[] = [];
+  const hear = (r: { url(): string }) => void (/\/api\//.test(r.url()) && asked.push(r.url()));
+  a.page.on("request", hear);
+  for (const to of ["/", "/map", "/library", "/review", "/search?q=heap", "/notes"]) {
+    await a.go(to);
+    for (const end = Date.now() + slow; ; assert.ok(Date.now() < end, `${to} asks on and on: ${asked.at(-1)}`)) {
+      asked = [];
+      await a.page.waitForTimeout(300);
+      if (!asked.length) break;
+    }
+  }
+  a.page.off("request", hear);
+});
+
+test("a page can be left over a slow line, also while an answer for it is still coming", async () => {
+  const id = await space("Far away");
+  const late = (ms: number) => async (r: { continue(): Promise<void> }) => {
+    await new Promise((ok) => setTimeout(ok, ms));
+    await r.continue();
+  };
+  await a.go("/search?q=heap");
+  await a.page.route("**/api/search?*", late(300));
+  await a.page.route(`**/api/workspaces/${id}`, late(900));
+  const asks = a.page.waitForRequest("**/api/search?*");
+  await a.page.locator("main input").first().fill("heaps");
+  await asks;
+  await visit(id, "Far away");
+  await a.page.unroute("**/api/search?*");
+});
+
 test("a line that has gone silent is said to be gone, without anyone closing it", async () => {
   const page = await a.context.newPage();
   await page.clock.install();
@@ -160,8 +200,8 @@ test("the server is heard from every ten seconds", () => {
 });
 
 test("nothing went wrong on the way", () =>
-  // The lecture itself is not on this machine.
+  // The lecture is refused, as above.
   assert.deepEqual(
-    a.errors.filter((e) => !/ERR_|Failed to load|youtube/i.test(e)),
+    a.errors.filter((e) => !/ERR_|Failed to load/i.test(e)),
     [],
   ));

@@ -26,6 +26,8 @@ export const moves = () => turn;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path;
   if (location.hash === hash || (hash === "#/" && !location.hash)) return;
+  // A page that only writes down where it is must not hold back a reader who is already leaving it.
+  if (o.replace && o.still && coming.path) return;
   const move = () => {
     history[o.replace ? "replaceState" : "pushState"](null, "", hash);
     address = location.hash;
