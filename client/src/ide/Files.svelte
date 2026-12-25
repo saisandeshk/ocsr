@@ -556,7 +556,7 @@
       .join(", ")}{doomed.flatMap(heavy).length > 3 ? " and more" : ""}
     {doomed.flatMap(heavy).length === 1 ? "is" : "are"} too large to keep a copy of. This cannot be undone.
   </p>
-  {#snippet footer()}<Button onclick={() => (asking = false)}>Keep</Button><Button
+  {#snippet footer()}<Button autofocus onclick={() => (asking = false)}>Keep</Button><Button
       look="solid"
       onclick={() => {
         asking = false;

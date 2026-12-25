@@ -490,6 +490,10 @@
     margin-left: auto;
     white-space: nowrap;
   }
+  .list:focus-visible:not([aria-activedescendant]) {
+    outline: 2px solid var(--path);
+    outline-offset: -2px;
+  }
   .list {
     position: relative;
     flex: 1;

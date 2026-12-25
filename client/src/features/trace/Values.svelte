@@ -85,12 +85,18 @@
     background: var(--hover);
   }
   .fold {
+    position: relative;
     display: grid;
     place-items: center;
     flex: none;
     width: 14px;
     height: 16px;
     color: var(--ink-4);
+  }
+  .fold::after {
+    content: "";
+    position: absolute;
+    inset: -3px -5px;
   }
   .fold :global(svg) {
     transition: rotate var(--fast);

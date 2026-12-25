@@ -20,6 +20,7 @@ const shell = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
 const HIDDEN = ["node:*", "/node_modules/"];
 
 export class Node implements Engine {
+  always = "uncaught";
   can = {
     data: false,
     jump: false,
@@ -27,10 +28,7 @@ export class Node implements Engine {
     registers: false,
     signals: false,
     commands: false,
-    exceptions: [
-      { name: "uncaught", label: "When an error is not caught" },
-      { name: "all", label: "When any error is thrown" },
-    ],
+    exceptions: [{ name: "all", label: "When any error is thrown, caught or not" }],
   };
   private hooks: Hooks;
   private ws?: WebSocket;

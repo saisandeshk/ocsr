@@ -26,15 +26,22 @@ export const moves = () => turn;
 export function go(path: string, o: { replace?: boolean; still?: boolean } = {}) {
   const hash = "#" + path;
   if (location.hash === hash || (hash === "#/" && !location.hash)) return;
-  const mine = ++turn;
   const move = () => {
     history[o.replace ? "replaceState" : "pushState"](null, "", hash);
     address = location.hash;
     Object.assign(route, parse());
   };
-  coming.path = "";
-  if (o.still || document.hidden) return move();
-  // The next screen is fetched first, so that the page turns to something that is there. A line under the bar says so when it takes long.
+  turnTo(path, move, o.still);
+}
+/** The next screen is fetched first, so that the page turns to something that is there. A line under the bar says so when it takes long. */
+function turnTo(path: string, move: () => void, still = false) {
+  const mine = ++turn;
+  const arrive = () => {
+    if (mine !== turn) return; // the reader has gone on meanwhile
+    coming.path = "";
+    move();
+  };
+  if (still || document.hidden) return arrive();
   const [, view, id] = path.split(/[/?]/);
   const screen = screens.get(view || "home");
   const late = new Promise((r) => setTimeout(r, 3000));
@@ -43,18 +50,17 @@ export function go(path: string, o: { replace?: boolean; still?: boolean } = {})
     .catch(() => {})
     .then(() => {
       if (mine !== turn) return;
-      coming.path = "";
-      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return move();
-      document.startViewTransition(async () => {
-        move();
+      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return arrive();
+      const turned = document.startViewTransition(async () => {
+        arrive();
         await tick();
       });
+      turned.ready.catch(() => {}); // the next one has overtaken it
     });
 }
 for (const e of ["popstate", "hashchange"])
   addEventListener(e, () => {
-    if (location.hash !== address) turn++; // one move can fire both events
+    if (location.hash === address) return; // one move can fire both events
     address = location.hash;
-    coming.path = "";
-    Object.assign(route, parse());
+    turnTo(address.slice(1) || "/", () => Object.assign(route, parse()));
   });

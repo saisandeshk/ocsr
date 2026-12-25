@@ -33,6 +33,8 @@ export const skip = new Set([
   ".ocsr",
   ".git",
   "node_modules",
+  ".venv",
+  "venv",
   "__pycache__",
   "target",
   ".zig-cache",
@@ -242,6 +244,11 @@ export default function (app: App) {
     const git_ = (path: string) => /(^|\/)\.git(\/|$)/.test(path);
     const telling = /(^|\/)\.git\/(index|HEAD|logs\/HEAD)$/;
     const worth = /(^|\/)\.git(\/(index|HEAD|logs(\/HEAD)?))?$/;
+    // Of a Python environment, only that it is there, and which packages are in it.
+    const env_ = /(^|\/)\.?venv(\/|$)/;
+    const packages = /(^|\/)\.?venv(\/lib(\/python[\d.]+(\/site-packages(\/[^/]+)?)?)?)?$/;
+    const installed = new Set<string>();
+    let env: NodeJS.Timeout | undefined;
     try {
       const w = watchTree(
         dir,
@@ -254,11 +261,25 @@ export default function (app: App) {
               }, 200);
             return;
           }
+          if (env_.test(path)) {
+            installed.add(join(dir, path));
+            clearTimeout(env);
+            env = setTimeout(() => {
+              app.emit("packages", { workspace: id, paths: [...installed] });
+              installed.clear();
+            }, 400);
+            return;
+          }
           changed.add(path);
           timer ??= setTimeout(tell, 60);
         },
         {
-          skip: (path) => (git_(path) ? !worth.test(path) : skip.has(path.slice(path.lastIndexOf("/") + 1))),
+          skip: (path) =>
+            git_(path)
+              ? !worth.test(path)
+              : env_.test(path)
+                ? !packages.test(path)
+                : skip.has(path.slice(path.lastIndexOf("/") + 1)),
           gone: stop,
         },
       );

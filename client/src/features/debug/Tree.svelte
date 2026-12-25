@@ -34,7 +34,7 @@
     const can = dbg.state.can;
     return [
       ...(!fixed ? [{ label: "Change it", run: () => edit(v) }] : []),
-      ...(v.expr && !v.id.startsWith("watch") ? [{ label: "Keep an eye on it", run: () => dbg.watch(v.expr!) }] : []),
+      ...(v.expr && !v.id.startsWith("watch") ? [{ label: "Watch it", run: () => dbg.watch(v.expr!) }] : []),
       ...(v.expr && can?.data
         ? [
             {
@@ -221,7 +221,7 @@
     min-width: 40px;
     height: 20px;
     padding: 0 5px;
-    border: 1px solid var(--path-mid);
+    border: 1px solid var(--path-line);
     border-radius: 4px;
     background: var(--bg);
     color: var(--ink);

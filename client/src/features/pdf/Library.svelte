@@ -571,7 +571,7 @@
   .book:hover .cover {
     box-shadow:
       0 0 0 1px var(--line-3),
-      0 10px 24px -10px rgb(0 0 0 / 0.5);
+      0 10px 24px -10px var(--veil);
     transform: translateY(-2px);
   }
   .cover .how {
@@ -581,7 +581,7 @@
     bottom: 0;
     height: 3px;
     border-radius: 0;
-    background: rgb(0 0 0 / 0.35);
+    background: var(--veil);
   }
   .cover small {
     padding: 0 14px;

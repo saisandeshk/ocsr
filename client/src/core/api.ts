@@ -23,7 +23,7 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
     });
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
-    throw new ApiError(0, "The desk is not answering. Is the tunnel to your machine up?");
+    throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");
   }
   if (r.ok) return (r.headers.get("content-type")?.includes("json") ? r.json() : r.text()) as Promise<T>;
   const said = await r.json().catch(() => null);

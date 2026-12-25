@@ -112,7 +112,7 @@
     width: 110px;
     height: 24px;
     padding: 0 8px;
-    border: 1px solid var(--path-mid);
+    border: 1px solid var(--path-line);
     border-radius: var(--r-2);
     background: var(--bg);
     outline: none;

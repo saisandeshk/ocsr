@@ -107,7 +107,7 @@
     </button>{/if}
   {#if ide.docs.late}<span
       class="late"
-      {@attach tip("Your machine does not answer. What you type is kept in this browser and saved when it does.")}
+      {@attach tip("Your machine is not answering. What you type is kept in this browser until it does.")}
     >
       Kept in this browser
     </span>{/if}
