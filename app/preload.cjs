@@ -95,7 +95,8 @@ function quiet() {
   if (!/^https?:$/.test(location.protocol)) return;
   const wear = (how) => {
     if (how?.styles) webFrame.insertCSS(how.styles, { cssOrigin: "user" });
-    for (const s of how?.scripts ?? []) void webFrame.executeJavaScript(s).catch(() => {});
+    // Each in a scope of its own: they bring helpers of the same names, and one would call another's.
+    for (const s of how?.scripts ?? []) void webFrame.executeJavaScript(`(() => {${s}\n})()`).catch(() => {});
     return !!how;
   };
   if (!wear(ipcRenderer.sendSync("quiet", location.href))) return;
