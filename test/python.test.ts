@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
+import { atEnds } from "../client/src/ide/ends.ts";
 import { imports } from "../shared/python.ts";
 import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
@@ -168,6 +169,20 @@ test("what people use most comes first, by what a thing is", () => {
   assert.equal(first("map2_", "unsqueeze", "shape", "mean"), "shape");
   assert.equal(first("abs", "iterrows", "head", "shape"), "head");
   assert.equal(first("casefold", "capitalize", "split"), "split");
+});
+
+test("beside the lines stand values, not what a name is all along", () => {
+  const lines = ["import torch", "x = torch.ones(2, 2)", "def f(): ...", "y = f(x)"];
+  const m: any = { getLineCount: () => lines.length, getLineContent: (n: number) => lines[n - 1] };
+  const values = new Map([
+    ["torch", "<module 'torch' from '/somewhere/torch/__init__.py'>"],
+    ["f", "<function f at 0x7f00>"],
+    ["x", "tensor([[1., 1.],\n        [1., 1.]])"],
+  ]);
+  assert.deepEqual(
+    atEnds(m, 1, 4, values).map((x) => [x.line, x.after]),
+    [[4, "x = tensor([[1., 1.], [1., 1.]])"]],
+  );
 });
 
 test("what a library says of itself, set as it was meant", () => {
