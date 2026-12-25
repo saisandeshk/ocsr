@@ -16,6 +16,7 @@ int main()
     std::vector<std::jthread> all;
     for (int i = 0; i < 3; i++) all.emplace_back([&] { long sum = 0; for (int k = 0; k < 300; k++) { auto e = t.find("a" + std::to_string(k % 20)); sum += e->count + e->version; } seen += sum; });
     for (int k = 0; k < 300; k++) t.set("a" + std::to_string(k % 20), k);
+    all.clear(); /* waits for them */
     return t.find("a19")->version == 16 && seen > 0 ? 0 : 1;
 }
 """)
