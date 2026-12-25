@@ -17,8 +17,11 @@ export function toast(
   text: string,
   o: { kind?: Toast["kind"]; action?: Toast["action"]; field?: Toast["field"]; ms?: number } = {},
 ) {
-  const t: Toast = { id: next++, text, kind: o.kind || "plain", action: o.action, field: o.field };
-  toasts.push(t);
+  // Said again while it still stands there: the one message stays longer.
+  const same = o.field ? undefined : toasts.find((t) => t.text === text && !t.field);
+  const t: Toast = { id: same?.id ?? next++, text, kind: o.kind || "plain", action: o.action, field: o.field };
+  if (same) Object.assign(same, t);
+  else toasts.push(t);
   if (toasts.length > 4) toasts.shift();
   release(t.id, o.ms ?? (o.action || o.kind === "bad" ? 8000 : 3500));
   return t.id;

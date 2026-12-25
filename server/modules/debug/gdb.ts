@@ -35,6 +35,7 @@ export class Gdb implements Engine {
     commands: true,
     exceptions: [] as { name: string; label: string }[],
   };
+  always?: string;
   private p?: ChildProcess;
   private dap!: Dap;
   private hooks: Hooks;
@@ -43,15 +44,12 @@ export class Gdb implements Engine {
   private dir = "";
   constructor(hooks: Hooks, lang: string) {
     this.hooks = hooks;
-    this.can.exceptions =
-      lang === "rust"
-        ? [{ name: "panic", label: "When it panics" }]
-        : lang === "cpp"
-          ? [
-              { name: "throw", label: "When an exception is thrown" },
-              { name: "catch", label: "When an exception is caught" },
-            ]
-          : [];
+    if (lang === "rust") this.always = "panic";
+    if (lang === "cpp")
+      this.can.exceptions = [
+        { name: "throw", label: "When an exception is thrown" },
+        { name: "catch", label: "When an exception is caught" },
+      ];
   }
 
   async start(o: Start) {

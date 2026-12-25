@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { openApp, startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
 let app: Awaited<ReturnType<typeof openApp>>;
@@ -67,19 +67,30 @@ test("the place in a lesson is kept to the line, at another width too", async (t
         .textContent!.trim()
         .slice(0, 40);
     });
+  // It is set once the page has its final height, which takes a slow machine longer.
+  const same = async (want: string) => {
+    for (const end = Date.now() + 8000 * patience; (await top()) !== want && Date.now() < end;) await settled(100);
+    assert.equal(await top(), want);
+  };
   await view().evaluate((v) => v.scrollTo(0, 6200));
   await settled(900);
   const was = await top();
   await page.reload();
   await body().waitFor();
-  await settled(700);
-  assert.equal(await top(), was);
+  await same(was);
   await page.setViewportSize({ width: 1180, height: 900 });
-  await settled(400);
-  assert.equal(await top(), was);
+  await same(was);
   await page.setViewportSize({ width: 1500, height: 900 });
+  await settled(600);
+  await same(was);
+  // Whoever scrolls and closes the window at once comes back to the same line as well.
+  await view().evaluate((v) => v.scrollTo(0, 5000));
+  const late = await top();
+  assert.notEqual(late, was);
+  await page.reload();
+  await body().waitFor();
+  await same(late);
   await view().evaluate((v) => v.scrollTo(0, 0));
-  await settled(900);
   await page.reload();
   await body().waitFor();
   await settled(700);

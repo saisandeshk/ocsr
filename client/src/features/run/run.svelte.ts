@@ -1,12 +1,14 @@
 // Running from the desk: one run for each workspace, seen by every window that has it open. This holds the connection,
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
-import type { Fix, Problem, RunOptions, RunState } from "../../../../shared/types";
+import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
 import { api, socket } from "../../core/api";
+import { Post } from "../../core/post";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
+import { terminals } from "../terminal/terminals.svelte";
 
 /** How a file is run, remembered with the workspace. `box`: its input comes from `stdin`, not from typing. */
 export type Kept = {
@@ -16,6 +18,8 @@ export type Kept = {
   options?: RunOptions;
   /** The course a lesson's program came from, also when it is not run the lesson's way. */ lesson?: string;
 };
+/** What runs, and stops, in another way than as a program: by language. */
+export const ways = new Map<string, { title: string; run: () => unknown; stop: () => unknown; busy: () => boolean }>();
 export const runs = new Set([
   "c",
   "cpp",
@@ -47,6 +51,7 @@ class Runner {
   began = $state(0);
   /** The server cannot be reached while something runs there. */
   away = $state(false);
+  /** Stop was pressed while the way to the program was cut. */ stopping = $state(false);
   busy = $derived(this.state?.phase === "building" || this.state?.phase === "running");
   private last = $state<string | null>(null);
   /** The file Run means now: the one in front, or the last one that ran when that is not a program. */
@@ -59,7 +64,7 @@ class Runner {
   private id = "";
   private tries = 0;
   private timer = 0;
-  private waiting: object[] = [];
+  private post = new Post();
   private sink: Sink | null = null;
   private early: (string | ArrayBuffer)[] = [];
   private pressed = 0;
@@ -92,14 +97,15 @@ class Runner {
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       this.tries = 0;
-      this.away = false;
-      for (const m of this.waiting.splice(0)) ws.send(JSON.stringify(m));
+      this.away = this.stopping = false;
+      this.post.open(ws);
     };
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
       if (typeof e.data !== "string" || e.data.startsWith('{"replay"')) return this.pass(e.data);
       const m = JSON.parse(e.data);
-      if (m.state) this.hear(m.state);
+      if (m.got) this.post.got(m.got);
+      else if (m.state) this.hear(m.state);
       else if (m.built) {
         if (!this.busy) this.report(m.built.problems);
       } else if (m.error) {
@@ -122,9 +128,10 @@ class Runner {
     this.state = null;
     this.problems = [];
     this.last = null;
+    this.plots = null;
     this.early = [];
-    this.waiting = [];
-    this.away = false;
+    this.post = new Post();
+    this.away = this.stopping = false;
     this.sink?.clear();
   }
   private pass(data: string | ArrayBuffer) {
@@ -146,8 +153,8 @@ class Runner {
     };
   }
   send(m: object) {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
-    else if ("do" in m) this.waiting.push(m);
+    if ("do" in m || "in" in m) this.post.send(m);
+    else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
   }
 
   /** What was typed into each program the last time it ran, so that recording it does not ask again. */
@@ -202,6 +209,7 @@ class Runner {
     });
   }
   stop() {
+    this.stopping = this.away;
     this.send({ do: "stop" });
   }
   installing = $state(false);
@@ -209,13 +217,23 @@ class Runner {
   async install(module: string) {
     this.installing = true;
     try {
-      await api.post("/python/add", { modules: [module] });
+      await api.post("/python/add", { modules: [module], workspace: desk.ws!.id, path: this.state!.path });
       await this.run(this.state?.path);
     } catch (e) {
       fail(e);
     } finally {
       this.installing = false;
     }
+  }
+  /** Puts a command into a new terminal. You press Enter. */
+  async byHand(command: string) {
+    await terminals.open({ type: command });
+    ide.show("terminal");
+  }
+  /** The last figures drawn, and by what. They stay until the same program has run again. */
+  plots = $state.raw<{ path: string; list: Plot[] } | null>(null);
+  showPlots() {
+    ide.openView("plots", { title: "Plots", beside: true, focus: false, load: () => import("./Plots.svelte") });
   }
   /** Puts the example database in, or takes everything out. */
   database(what: "bookshop" | "empty") {
@@ -228,6 +246,9 @@ class Runner {
     const fresh = was?.id !== s.id;
     this.state = s;
     this.last ??= s.path;
+    if (s.plots) this.plots = { path: s.path, list: s.plots };
+    else if (s.phase === "done" && s.path === this.plots?.path) this.plots = null;
+    if (s.plots && !was?.plots && !fresh) this.showPlots();
     if (s.phase === "running" && (fresh || was?.phase !== "running")) this.began = performance.now();
     if (fresh) {
       ide.unmark("run");

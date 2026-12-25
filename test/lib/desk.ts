@@ -92,6 +92,12 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
 }
 export type Desk = Awaited<ReturnType<typeof startDesk>>;
 
+/** Whether the exercises are here. A desk in a test downloads nothing by itself, so where they are missing it is asked to. */
+export async function exercises(d: Desk) {
+  const here = (r: { data: any }) => r.data.sources.find((s: { id: string }) => s.id === "oser").here as boolean;
+  return here(await d.api("GET", "/content")) || here(await d.api("POST", "/content/refresh"));
+}
+
 /** A machine that is shared and slow gets more time before a test gives up on it. */
 export const patience = process.env.CI ? 5 : 1;
 
@@ -128,7 +134,9 @@ export async function openApp(
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    // The browser says that something could not be loaded, but not what.
+    const what = m.text().startsWith("Failed to load") ? " " + m.location().url.replace(/^http:\/\/[^/]+/, "") : "";
+    if (m.type() === "error") errors.push(m.text() + what);
   });
   if (o.theme) await d.api("PATCH", "/prefs", { theme: o.theme });
   // Messages leave by themselves. A test that fails wants to know what they said.
@@ -150,9 +158,20 @@ export async function openApp(
     context,
     page,
     errors,
-    go: (hash: string) =>
-      page.evaluate((h) => {
+    /** Goes to another screen, and waits until the page has turned to it. */
+    go: async (hash: string) => {
+      await page.evaluate(async (h) => {
         location.hash = h;
-      }, hash),
+        await new Promise((r) => setTimeout(r));
+      }, hash);
+      // While it turns, a picture of the page lies above it and takes the clicks.
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("header .coming") &&
+          !document
+            .getAnimations()
+            .some((m) => (m.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")),
+      );
+    },
   };
 }

@@ -41,6 +41,8 @@ export type Build = {
   exe?: string;
   files: string[];
   message?: string;
+  /** The tests of a package in Rust: a program for each part that has some. */
+  exes?: string[];
 };
 type Job = {
   dir: string;
@@ -53,6 +55,8 @@ type Job = {
   out: string;
   files: Files;
   signal?: AbortSignal;
+  /** Not the program, but the tests it has in it (Rust, Zig, Go). */
+  test?: boolean;
 };
 
 const hash = (...parts: (string | Buffer)[]) => {
@@ -164,7 +168,7 @@ export class Builder {
   }
 
   /** Builds what `request` asks for. The same build asked for twice at once is done once. */
-  async build(id: string, request: RunRequest, signal?: AbortSignal): Promise<Build> {
+  async build(id: string, request: RunRequest, signal?: AbortSignal, test?: boolean): Promise<Build> {
     const dir = this.spaces.dir(id);
     const path = request.path;
     const entry = inside(dir, path);
@@ -188,6 +192,7 @@ export class Builder {
       out,
       files: new Files(dir, dirname(entry)),
       signal,
+      test,
     };
     const t = performance.now();
     try {
@@ -260,7 +265,7 @@ export class Builder {
       return { ...base, ...JSON.parse(readFileSync(note, "utf8")), ok: true, cached: true };
     }
     return this.once(exe, async () => {
-      const part = `${exe}.part`;
+      const part = `${exe}.${process.pid}.part`;
       const r = await work(part);
       if (r.ok) {
         renameSync(part, exe);
@@ -335,7 +340,10 @@ export class Builder {
         await this.version(cc),
         args.join("\n"),
         readFileSync(j.entry),
-        ...around.map((f) => f + statSync(f).mtimeMs + statSync(f).size),
+        ...around.map((f) => {
+          const s = statSync(f, { throwIfNoEntry: false });
+          return `${f}${s?.mtimeMs}${s?.size}`;
+        }),
       ),
       [j.entry],
       async (exe) => {
@@ -531,7 +539,7 @@ export class Builder {
       const r = await tool(
         cargo,
         [
-          "build",
+          ...(j.test ? ["test", "--no-run"] : ["build"]),
           "--message-format=json-diagnostic-rendered-ansi",
           "--color=always",
           ...(this.level(j.o) === "0" ? [] : ["--release"]),
@@ -544,7 +552,9 @@ export class Builder {
       const made = r.out.split("\n").flatMap((l) => {
         try {
           const d = JSON.parse(l);
-          return d.executable ? [{ exe: d.executable as string, src: d.target.src_path as string }] : [];
+          return d.executable && !!d.profile.test === !!j.test
+            ? [{ exe: d.executable as string, src: d.target.src_path as string }]
+            : [];
         } catch {
           return [];
         }
@@ -557,7 +567,7 @@ export class Builder {
           ...this.empty(j),
           problems: said.problems,
           message: "This is a library",
-          text: "This package has no program to start. Add src/main.rs, or run its tests in a terminal: cargo test\r\n",
+          text: "This package has no program to start. Add src/main.rs, or run its tests with Alt+T.\r\n",
         };
       return {
         ...this.empty(j),
@@ -566,6 +576,7 @@ export class Builder {
         problems: said.problems,
         text: said.text,
         exe,
+        exes: made.map((m) => m.exe),
         file: exe,
         cwd: project,
       };
@@ -573,8 +584,15 @@ export class Builder {
     const rustc = await this.find("rustc", "rust");
     const text = readFileSync(j.entry, "utf8");
     let entry = j.entry;
-    let test = false;
-    if (!/\bfn\s+main\s*\(/.test(text)) {
+    let test = !!j.test;
+    if (test) {
+      // A module by itself does not know its neighbors. The file that has it does.
+      const has = new RegExp(`^\\s*(pub\\S*\\s+)?mod\\s+${basename(entry, ".rs")}\\s*;`, "m");
+      entry =
+        ["main.rs", "lib.rs"]
+          .map((f) => join(j.cwd, f))
+          .find((f) => existsSync(f) && has.test(readFileSync(f, "utf8"))) ?? entry;
+    } else if (!/\bfn\s+main\s*\(/.test(text)) {
       if (/#\[test\]/.test(text)) test = true;
       else {
         const m = join(j.cwd, "main.rs");
@@ -619,7 +637,7 @@ export class Builder {
   }
   private async zig(j: Job): Promise<Build> {
     const zig = await this.find("zig");
-    const test = !/\bpub\s+fn\s+main\s*\(/.test(readFileSync(j.entry, "utf8"));
+    const test = j.test || !/\bpub\s+fn\s+main\s*\(/.test(readFileSync(j.entry, "utf8"));
     const mode =
       { 0: "Debug", s: "ReleaseSmall" }[this.level(j.o)] ?? (this.level(j.o) === "3" ? "ReleaseFast" : "ReleaseSafe");
     const args = [
@@ -656,15 +674,25 @@ export class Builder {
     const here = readdirSync(j.cwd)
       .filter((f) => f.endsWith(".go") && !f.endsWith("_test.go"))
       .map((f) => join(j.cwd, f));
-    if (/_test\.go$/.test(j.entry))
+    const main = (f: string) => /^func main\(/m.test(readFileSync(f, "utf8"));
+    const tests = /_test\.go$/.test(j.entry)
+      ? [j.entry]
+      : j.test
+        ? readdirSync(j.cwd).filter((f) => f.endsWith("_test.go"))
+        : [];
+    if (tests.length) {
+      // Loose files may be several programs. The one tested is named like its test, or is the only one.
+      const mains = here.filter(main);
+      const of = new Set(tests.map((f) => basename(f).replace("_test", "")));
+      const with_ = here.filter((f) => mains.length < 2 || !mains.includes(f) || of.has(basename(f)));
       return {
         ...this.empty(j),
         ok: true,
         cached: true,
         file: go,
-        args: ["test", "-v", ...(project ? ["."] : [basename(j.entry), ...here.map((f) => basename(f))])],
+        args: ["test", j.test ? "-json" : "-v", ...(project ? ["."] : [...tests, ...with_].map((f) => basename(f)))],
       };
-    const main = (f: string) => /^func main\(/m.test(readFileSync(f, "utf8"));
+    }
     const set = [
       j.entry,
       ...here.filter((f) => f !== j.entry && !main(f) && /^package main\b/m.test(readFileSync(f, "utf8"))),

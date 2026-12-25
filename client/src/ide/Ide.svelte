@@ -8,12 +8,12 @@
 <script lang="ts">
   // The building side: files, one or two groups of tabs, the panel under them (or beside, when you prefer that), the status bar.
   import { PanelBottom, PanelLeft, PanelRight, Plus, X } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { langName, langSign } from "../../../shared/syntax";
   import { command, run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { prefs, setPref } from "../core/prefs.svelte";
-  import { panels, slots } from "../core/registry";
+  import { panels, prepare, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
   import { arrows, follow } from "../ui/strip";
   import Button from "../ui/Button.svelte";
@@ -39,6 +39,23 @@
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
+  // The panels are fetched while nothing else happens. Then each opens at once and takes the first letter typed, and a tunnel
+  // that is down does not keep them away.
+  onMount(() => {
+    const id = requestIdleCallback(
+      async () => {
+        for (const p of panels) for (const part of [p.load, p.tools]) if (part) await prepare(part).catch(() => {});
+      },
+      { timeout: 1500 },
+    );
+    return () => cancelIdleCallback(id);
+  });
+  // Two columns need room. In a narrow window the second group is below.
+  const down = $derived(ide.down || narrow);
+  // The lesson's own language first, then those most people come for.
+  const offered = $derived(
+    [...new Set([...(ide.suits in starters ? [ide.suits] : []), ...Object.keys(starters)])].slice(0, 6),
+  );
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
@@ -203,7 +220,7 @@
         id: "ide.turn",
         title: "Put the two editors side by side or one below the other",
         group: "View",
-        when: () => two,
+        when: () => two && !narrow,
         run: () => {
           ide.down = !ide.down;
           ide.keep();
@@ -333,28 +350,28 @@
 {#snippet one()}{#key ide.groups[0].id}<Pane
       group={ide.groups[0]}
       start={toggle}
-      end={two && !ide.down ? none : tools}
+      end={two && !down ? none : tools}
     />{/key}{/snippet}
 {#snippet other()}{#if ide.groups[1]}{#key ide.groups[1].id}<Pane
         group={ide.groups[1]}
-        end={ide.down ? none : tools}
+        end={down ? none : tools}
       />{/key}{/if}{/snippet}
 {#snippet editor()}
   <Split
     a={one}
     b={other}
-    column={ide.down}
+    column={down}
     show={two ? "both" : "a"}
-    at={desk.size(ide.down ? "groupsy" : "groups", 0.5)}
-    min={ide.down ? 110 : 160}
+    at={desk.size(down ? "groupsy" : "groups", 0.5)}
+    min={down ? 110 : 160}
     label="Resize the two editors"
-    onchange={(v) => desk.resize(ide.down ? "groupsy" : "groups", v)}
+    onchange={(v) => desk.resize(down ? "groupsy" : "groups", v)}
   />
   {#if blank}<div class="blank">
       <p class="first">Start writing in</p>
       <div>
-        {#each Object.keys(starters).slice(0, 6) as l}<button
-            class={[{ last: l === prefs.lang }]}
+        {#each offered as l (l)}<button
+            class={[{ last: l === (ide.suits in starters ? ide.suits : prefs.lang) }]}
             onclick={() => create(starters[l], l)}
           >
             <span class="sign lang">{langSign[l]}</span>{langName[l]}

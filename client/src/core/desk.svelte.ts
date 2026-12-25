@@ -36,6 +36,7 @@ class Desk {
     try {
       const w = await this.fetch(id);
       if (this.loading !== id) return;
+      if (this.ws) emit("leaving");
       void this.flush(); // changed while the next one was on its way
       this.ws = w;
       this.color();
@@ -51,6 +52,7 @@ class Desk {
   }
   /** A moment later, so that whatever leaves with it can still say where it was. */
   async close() {
+    emit("leaving");
     await Promise.resolve();
     const sent = this.flush();
     this.ws = null;
@@ -68,7 +70,7 @@ class Desk {
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.flush(), 400);
   }
-  /** Writes what has changed. While the server is away nothing is lost: it waits, and goes out when there is an answer. */
+  /** Writes what has changed. While the server is away, or its disk is full, nothing is lost: it waits, and goes out when it can. */
   async flush(leaving = false) {
     clearTimeout(this.timer);
     const q = $state.snapshot(this.queue) as Partial<Workspace>;
@@ -80,7 +82,9 @@ class Desk {
         this.away = 0;
       },
       (e) => {
-        if (!(e instanceof ApiError) || e.status) return fail(e);
+        const full = e instanceof ApiError && e.status === 507;
+        if (!full && (!(e instanceof ApiError) || e.status)) return fail(e);
+        if (full && !this.away) fail(e); // said once
         if (this.ws?.id !== id) return;
         this.queue = { ...q, ...this.queue };
         clearTimeout(this.timer);
@@ -101,7 +105,15 @@ class Desk {
   takes(id: string) {
     const asked = this.asked === id;
     if (asked) this.asked = "";
-    return asked || !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]");
+    return asked || (this.free && this.ws?.side !== "code");
+  }
+  /** Whether nobody is writing anywhere. */
+  get free() {
+    return !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]");
+  }
+  /** The reader is at work in this half. */
+  at(side: "read" | "code") {
+    if (this.ws && this.ws.side !== side) this.set({ side });
   }
   /** Open something on the reading side. If it is already open, its tab comes forward. */
   add(s: Omit<Source, "id"> & { id?: string }, o: { after?: string; quiet?: boolean } = {}) {
@@ -122,6 +134,8 @@ class Desk {
     list.splice(i < 0 ? list.length : i + 1, 0, n);
     this.set({
       sources: list,
+      // One that was begun without a name is about the first thing opened in it.
+      ...(this.ws.name === "Untitled" && list.length === 1 ? { name: s.title } : {}),
       ...(o.quiet ? {} : { active: n.id, view: this.ws.view === "code" ? "both" : this.ws.view }),
     });
     return n;
@@ -149,8 +163,12 @@ class Desk {
   show(id: string) {
     if (this.ws) this.set({ active: id, view: this.ws.view === "code" ? "both" : this.ws.view });
   }
-  patch(id: string, change: Partial<Source>) {
-    this.set({ sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)) });
+  /** `stood` is what stood in the title until the real one was known. A workspace that was named after it takes the real one too. */
+  patch(id: string, change: Partial<Source>, stood?: string) {
+    this.set({
+      sources: this.sources.map((s) => (s.id === id ? { ...s, ...change } : s)),
+      ...(change.title && stood && stood === this.ws?.name && this.sources.length === 1 ? { name: change.title } : {}),
+    });
   }
   /** Remember a place inside a source (page, scroll, seconds) without disturbing anything else. */
   mark(id: string, at: Record<string, any>) {

@@ -2,6 +2,7 @@
   import { api } from "./core/api";
   import { command, keyboard } from "./core/commands.svelte";
   import { desk } from "./core/desk.svelte";
+  import { emit } from "./core/events.svelte";
   import { screens } from "./core/registry";
   import { go, route } from "./core/router.svelte";
   import DeskScreen from "./shell/DeskScreen.svelte";
@@ -28,9 +29,14 @@
       run: async () => go("/w/" + (await api.post("/workspaces", { name: "Untitled" })).id),
     },
   );
+  /** The window closes. Whoever still waits to write down where the reader is does it now, and then it all goes out. */
+  function leave() {
+    emit("leaving");
+    void desk.flush(true);
+  }
 </script>
 
-<svelte:window onkeydowncapture={keyboard} onpagehide={() => void desk.flush(true)} />
+<svelte:window onkeydowncapture={keyboard} onpagehide={leave} />
 <div class="app">
   <TopBar />
   <main class="screen">

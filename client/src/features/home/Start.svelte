@@ -82,11 +82,14 @@
           run: () => go(m.line ? "/map/" + m.id : "/topic/" + m.id),
         }))
       : [];
+    // Typed out in full, a station is meant, and all there is about it comes with it.
+    const meant = (r: Row) => r.title.toLowerCase() === text.toLowerCase();
     return [
       ...named.slice(0, 4).map(card),
+      ...stations.filter(meant),
       { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin },
       ...other.slice(0, 4).map(card),
-      ...stations,
+      ...stations.filter((r) => !meant(r)),
     ];
   });
   export const focus = () => box.focus();

@@ -1,0 +1,14 @@
+[
+  {"name": "First in, first out", "args": "fifo", "stdin": "1 2 3 4 2 5\n", "stdout": "4 replaces 1\n5 replaces 2\nmisses 5\n", "code": 0},
+  {"name": "Clock gives a page that was read again a second chance", "args": "clock", "stdin": "1 2 3 4 2 5\n", "stdout": "4 replaces 1\n5 replaces 3\nmisses 5\n", "code": 0},
+  {"name": "Three pages fit", "args": "fifo", "stdin": "1 2 3 3 2 1 1\n", "stdout": "misses 3\n", "code": 0},
+  {"name": "For first in, first out reading a page again changes nothing", "args": "fifo", "stdin": "1 2 3 1 4 1\n", "stdout": "4 replaces 1\n1 replaces 2\nmisses 5\n", "code": 0},
+  {"name": "When all pages are marked, clock takes the one at the hand", "args": "clock", "stdin": "1 2 3 1 4\n", "stdout": "4 replaces 1\nmisses 4\n", "code": 0},
+  {"name": "After replacing a page the hand moves on", "args": "clock", "stdin": "1 2 3 4 1 3 2\n", "stdout": "4 replaces 1\n1 replaces 2\n2 replaces 3\nmisses 6\n", "code": 0},
+  {"name": "A new page is marked too", "args": "clock", "stdin": "1 2 3 4 2 3 5 6\n", "stdout": "4 replaces 1\n5 replaces 2\n6 replaces 3\nmisses 6\n", "code": 0},
+  {"name": "Reading a page does not move the hand", "args": "clock", "stdin": "1 2 3 2 4\n", "stdout": "4 replaces 1\nmisses 4\n", "code": 0},
+  {"name": "A page that left can come back", "args": "fifo", "stdin": "1 2 3 4 1 2 3 4\n", "stdout": "4 replaces 1\n1 replaces 2\n2 replaces 3\n3 replaces 4\n4 replaces 1\nmisses 8\n", "code": 0},
+  {"name": "No pages at all", "args": "clock", "stdin": "\n", "stdout": "misses 0\n", "code": 0},
+  {"name": "A longer trace, first in, first out", "args": "fifo", "stdin": "7 1 2 1 3 1 4 2 3 1 3 2 1 2 1 7 1 7\n", "stdout": "3 replaces 7\n4 replaces 1\n1 replaces 2\n2 replaces 3\n7 replaces 4\nmisses 8\n", "code": 0},
+  {"name": "The same trace with clock", "args": "clock", "stdin": "7 1 2 1 3 1 4 2 3 1 3 2 1 2 1 7 1 7\n", "stdout": "3 replaces 7\n4 replaces 2\n2 replaces 1\n1 replaces 4\n7 replaces 3\nmisses 8\n", "code": 0}
+]

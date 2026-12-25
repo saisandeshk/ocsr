@@ -1,12 +1,15 @@
 // Holds the time machine against gdb: records a program, runs the same binary under gdb with the same surroundings, stops
 // at the same places, and compares every variable of every frame, the globals and the heap. Run by hand:
 //
-//   node test/trace/against-gdb.ts [--flags "-O1"] [--limit 1500] [--only word] [--show 40] FILE|FOLDER…
+//   node test/trace/against-gdb.ts [--flags "-O1"] [--limit 1500] [--only word] [--show 40] [--exact] FILE|FOLDER…
 //   node test/trace/against-gdb.ts --lessons programs.json      [{ source, attrs: { file, args, stdin, cflags }, files }]
+//
+// `--exact` keeps the flags that the time machine leaves out, such as -O2.
 //
 // Under gdb, memory that nobody has written holds a byte of its own (poison.c, against_gdb.py). So it is also known
 // whether the program has stored a value, and both mistakes show: "unknown" for a value that is there, and a value for
-// a place that nobody has written. What is compared are bare fields: the library's containers are taken apart.
+// a place that nobody has written. What is compared are bare fields: the library's containers are taken apart. How they
+// are shown, a vector as a list and a map as pairs, is held against the printers that come with the library.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,31 +20,33 @@ import { record } from "../lib/record.ts";
 const { recorderTools } = await import("../../server/modules/trace/native.ts");
 
 type Leaf = [path: string, at: number, size: number, bit: number, bits: number, kind: string, names: Record<string, string> | null];
-type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number];
-type Stop = { pc: number; frames: [low: number, line: number, inlined: number, vars: Var[]][]; globals: [string, number | null, number][]; memory: string[] };
+type Var = [name: string, at: number | null, content: number, line: number, param: number, hidden: number, shown: string[] | null];
+type Stop = { pc: number; sp: number; frames: [low: number, line: number, inlined: number, vars: Var[]][]; globals: [string, number | null, number][]; memory: string[] };
 /** `kind`: what is wrong. The rest says where, and what each of the two shows. */
 export type Difference = { kind: string; where: string; what: string; here: string; there: string; times: number };
-/** `varies`: values that differ from run to run by themselves, such as the time. */
-export type Report = { name: string; stops: number; values: number; varies: number; problem?: string; differences: Difference[]; ms: number };
+/** `views`: containers of the library, compared as they are shown. `varies`: values that differ from run to run by themselves, such as the time. */
+export type Report = { name: string; stops: number; values: number; views: number; varies: number; problem?: string; differences: Difference[]; ms: number };
 
 const here = import.meta.dirname;
-const show_times = process.argv.includes("--times");
 const scratch = mkdtempSync(join(tmpdir(), "ocsr-gdb-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const poison = join(scratch, "poison.so");
 execFileSync("gcc", ["-O2", "-fPIC", "-shared", "-w", join(here, "poison.c"), "-o", poison]);
 
+/** Rust's own printers for gdb, which its compiler brings along. */
+const printers = (() => { try { return join(execFileSync("rustc", ["--print", "sysroot"], { encoding: "utf8" }).trim(), "lib/rustlib/etc"); } catch { return ""; } })();
+
 async function underGdb(job: object, cwd: string, stdin: string, env: Record<string, string>) {
   const dir = mkdtempSync(join(scratch, "job-"));
   const out = join(dir, "out");
   writeFileSync(join(dir, "job.json"), JSON.stringify({ ...job, out }));
-  const p = spawn("gdb", ["-nx", "-batch", "-x", join(here, "against_gdb.py")], {
-    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, ...env, OCSR_JOB: join(dir, "job.json") },
+  const p = spawn("gdb", ["-nx", "-batch", ...(printers ? ["--directory=" + printers, "-iex", "add-auto-load-safe-path " + printers] : []), "-x", join(here, "against_gdb.py")], {
+    cwd, detached: true, stdio: ["pipe", "ignore", "pipe"], env: { ...process.env, ...env, PYTHONPATH: printers, OCSR_JOB: join(dir, "job.json") },
   });
   p.stdin.on("error", () => {});
   p.stdin.end(stdin);
   let said = "";
-  p.stderr.on("data", (d) => (said = (said + d).slice(-1500)));
+  p.stderr.on("data", (d) => (said = said.length > 1500 ? said : said + d));
   // The program is in a group of its own, and what it has started may outlive it.
   const end = () => { for (const pid of [p.pid!, Number(/^\["i",(\d+)\]/m.exec(existsSync(out) ? readFileSync(out, "utf8").slice(0, 100) : "")?.[1])]) try { process.kill(-pid, "SIGKILL"); } catch {} };
   const late = setTimeout(end, 120_000);
@@ -57,7 +62,7 @@ async function underGdb(job: object, cwd: string, stdin: string, env: Record<str
     try { r = JSON.parse(line); } catch { continue; }
     if (r[0] === "t") types[r[1]] = r[2];
     else if (r[0] === "v") contents[r[1]] = { type: r[2], values: r[3] };
-    else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], memory: [] });
+    else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], sp: r[4], memory: [] });
     else if (r[0] === "m") stops.at(-1)!.memory = r[1];
     else if (r[0] === "e") why = r[1];
   }
@@ -85,39 +90,62 @@ const near = (a: string, b: string) => {
 };
 
 /** A value taken apart: what is simple in it, and the stretches of memory it does not show whole. */
-function parts(v: Value, out: { v: Value; path: string }[], cut: [number, number][], path = "") {
+function parts(v: Value, out: { v: Value; path: string }[], cut: [number, number][], cased: Set<string>, kinds: Value[] = [], path = "") {
   if (v.to && /&( const)?$/.test(v.type)) return void out.push({ v, path }); // another name for something: only where it leads is compared
   const [, at, size] = v.place.split("/");
   const lo = parseInt(at, 36);
-  if (v.items ? v.items.length < (v.total ?? 0) : v.kind === "text" || v.kind === "array" || v.kind === "struct" || v.kind === "table") cut.push([lo, lo + Number(size)]);
-  if (v.items) for (const x of v.items) parts(x, out, cut, `${path}.${x.name}`);
-  else if (v.kind !== "text" && v.kind !== "array" && v.kind !== "struct") out.push({ v, path });
+  if (cased.has(v.type)) kinds.push(v);
+  if (cased.has(v.type) || (v.items ? v.items.length < (v.total ?? 0) : v.kind === "text" || v.kind === "array" || v.kind === "struct" || v.kind === "table")) cut.push([lo, lo + Number(size)]);
+  if (v.items) for (const x of v.items) parts(x, out, cut, cased, kinds, `${path}.${x.name}`);
+  else if (v.kind !== "text" && v.kind !== "array" && v.kind !== "struct" && !(cased.has(v.type) && v.num === undefined)) out.push({ v, path });
 }
+/** The simple parts of a value the way it is shown, in order. Nothing if a part of it is not known. */
+function shownParts(t: any, v: Value, out: string[] = []): string[] | undefined {
+  if (!v.set) return;
+  if (v.items) {
+    for (const x of v.items) if (!shownParts(t, x, out)) return;
+  } else if (v.kind === "text") {
+    try { out.push("s" + JSON.parse(v.text.replace(/…$/, ""))); } catch { return; }
+  } else if (v.kind === "bool") out.push(v.text === "true" ? "i1" : "i0");
+  else if (v.kind === "pointer") out.push("i" + BigInt(t.word(Number.parseInt(v.place.split("/")[1], 36))));
+  else if (v.kind === "number" && v.num !== undefined && /\.|e|inf|nan/.test(String(v.text)) ) out.push("f" + v.num);
+  else if (v.kind === "none") return out;
+  else if (v.kind === "enum" && v.num === undefined) out.push("=" + v.text);
+  else if (v.num !== undefined || v.kind === "number") out.push("i" + (v.num ?? v.text));
+  else return;
+  return out;
+}
+/** Whether two parts mean the same. */
+const alike = (a: string, b: string) =>
+  a === b || (a[0] !== "s" && b[0] !== "s" && (Number(a.slice(1).replace("inf", "Infinity")) === Number(b.slice(1).replace("inf", "Infinity")) || (/nan/i.test(a) && /nan/i.test(b))));
 /** The first bit of a value's place, and how many it has. */
 function bitsOf(v: Value): [number, number] {
   const [, at, size, , , bit, bits] = v.place.split("/");
   return bit === undefined ? [parseInt(at, 36) * 8, Number(size) * 8] : [parseInt(at, 36) * 8 + Number(bit), Number(bits)];
 }
 
-export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean } = {}): Promise<Report> {
+export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean } = {}): Promise<Report> {
   const from = performance.now();
   const limit = o.limit ?? 1500;
   const found = new Map<string, Difference>();
-  const report = (stops: number, values: number, problem?: string): Report => ({ name, stops, values, varies, problem, differences: [...found.values()], ms: performance.now() - from });
+  const report = (stops: number, values: number, problem?: string): Report => ({ name, stops, values, views, varies, problem, differences: [...found.values()], ms: performance.now() - from });
   let varies = 0;
+  let views = 0;
   const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
   let r;
   let again;
-  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, options: { flags: `${o.flags ?? ""}${/\.zig$/.test(o.main ?? name) ? " -fllvm" : ""}`.trim(), ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, options: { flags: o.flags, ...o.options }, env: { LD_PRELOAD: poison, OCSR_POISON: "0" } });
   try {
     r = await once();
     again = (await once()).t as any;
   } catch (e: any) {
-    return report(0, 0, "not recorded: " + e.message + " " + String(e.log ?? "").replace(/\x1b\[[\d;]*[mK]/g, "").slice(0, 300));
+    return report(0, 0, "not recorded: " + e.message + " " + String(e.output ?? "").replace(/\x1b\[[\d;]*[mK]/g, "").slice(0, 600));
   }
   const t = r.t as any;
   const types: Type[] = t.types;
   const bare = types.map((x) => (x.k === "struct" && x.view ? { ...x, view: undefined } : x));
+  /** Of these only one case is shown, by its name. */
+  const cased = new Set(types.filter((x) => x.k === "struct" && x.cases).map((x) => x.name));
   const bias: number = t.bias;
   const steps: number = t.length;
   if (!steps) return report(0, 0, "nothing was recorded " + r.problem);
@@ -157,7 +185,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
     if (held.type < 0) return; // gdb does not know
     const mine: { v: Value; path: string }[] = [];
     const cut: [number, number][] = [];
-    parts(v, mine, cut);
+    const kinds: Value[] = [];
+    parts(v, mine, cut, cased, kinds);
     const base = at ?? bitsOf(v)[0] / 8;
     const all = new Map<string, { said: string; leaf: Leaf; met: boolean }[]>();
     g.types[held.type].forEach((leaf, i) => {
@@ -166,12 +195,23 @@ export async function against(name: string, files: Record<string, string>, o: { 
       if (!same.length) all.set(key, same);
       same.push({ said: held.values[i], leaf, met: false });
     });
+    // Which case one of Rust's enums is in.
+    for (const c of kinds) {
+      const said = all.get(`${bitsOf(c).join(":")}`)?.find((s) => s.leaf[5] === "n" && !s.met);
+      if (!said) continue;
+      said.met = true;
+      const [mark, size] = said.leaf[6] as any;
+      if (said.said === "~" || t.memory.read(base + mark, size).every((b: number) => b === 0xff)) continue; // gdb takes the highest number for -1
+      values++;
+      const name = said.leaf[0].split("=").pop()!;
+      if (c.set && (c.kind === "pointer" ? (c.to?.state === "null" ? "None" : "Some") !== name : !new RegExp(`(^|::)${name}\\b`).test(c.text))) differ("VALUE DIFFERS", n, frame, `${v.name} (${c.type})`, c.text, name);
+    }
     for (const { v: x, path } of mine) {
       const [bit, bits] = bitsOf(x);
       const same = all.get(`${bit}:${bits}`);
       const what = `${v.name}${path} (${x.type})`;
       if (!same) {
-        if (x.kind !== "none" && x.kind !== "enum" && bits) differ("gdb has no such part", n, frame, what, x.text, "");
+        if (x.set && x.kind !== "none" && x.kind !== "enum" && bits) differ("gdb has no such part", n, frame, what, x.text, "");
         continue;
       }
       values++;
@@ -181,37 +221,48 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     for (const [key, same] of all) {
       const at = Number(key.split(":")[0]) / 8;
-      const s = same.find((s) => !s.met && s.said[0] !== "~" && s.said !== "o" && s.said !== "!");
+      const s = same.find((s) => !s.met && s.leaf[5] !== "n" && s.said[0] !== "~" && s.said !== "o" && s.said !== "!");
       if (s && !same.some((s) => s.met) && !cut.some(([lo, hi]) => at >= lo && at < hi)) differ("a part is missing here", n, frame, v.name + s.leaf[0], "", s.said);
     }
   };
+  let sp = 0;
+  let now = 0;
+  const word = (said: string) => said.slice(1);
   /** What is wrong with a simple value, if anything is. */
   const unlike = (x: Value, at: number, said: string, leaf: Leaf): string | undefined => {
     if (said === "o" || said === "!") return;
     if (/^(_Float128|f128|__float128)$/.test(x.type)) return; // gdb's Python cannot say what one holds
-    if (said === "~") return x.set ? "shown, but never written" : undefined;
-    if (!x.set) return "unknown here, but written";
+    // An array of variable length is released before its function ends, and what it held is still there.
+    if (said === "~") return x.set && !(at < sp && at > sp - 2 ** 24) ? "shown, but never written" : undefined;
+    if (!x.set && t.zig && [...t.memory.read(at, leaf[2])].every((b) => b === 0xaa)) return; // what Zig writes for `undefined`
+    if (!x.set) return t.written(at, leaf[2], 0, now) < 0 ? "unknown here, but written" : "unknown here, and written before it began";
+    if (leaf[5] === "m") return Buffer.compare(t.memory.read(at, leaf[2]), Buffer.from(word(said), "hex")) ? "VALUE DIFFERS" : undefined;
     if (said[0] === "~") {
       const mine: Uint8Array = t.memory.read(at, leaf[2]);
       return Buffer.from(said.slice(1), "hex").every((b, i) => b === 0xa5 || b === mine[i]) ? undefined : "VALUE DIFFERS";
     }
-    const word = said.slice(1);
     let same = true;
+    if (x.text === "None" && !leaf[6]) return; // what marks an Option without anything is no value of its own
+    if (said[0] === "x") return x.kind === "number" ? (word(said) === Buffer.from(t.memory.read(at, leaf[2])).toString("hex") ? undefined : "VALUE DIFFERS") : "not shown";
     if (said[0] === "i") {
-      const n = BigInt(word);
+      const n = BigInt(word(said));
       if (/&( const)?$/.test(x.type)) same = BigInt(t.word(at)) === n;
       else if (x.kind === "bool") same = x.text === (n ? "true" : "false");
       else if (x.kind === "char") same = BigInt(x.num!) === n || BigInt.asUintN(leaf[2] * 8, BigInt(x.num!)) === BigInt.asUintN(leaf[2] * 8, n);
-      else if (x.kind === "pointer" || x.to) same = BigInt(t.word(at)) === n || n > 2n ** 53n;
-      else if (x.kind === "enum" && leaf[6]) same = (x.num === undefined && word in leaf[6] ? leaf[6][word].split("::").pop() === x.text.split("::").pop() : BigInt(x.num ?? x.text) === n) && (!(word in leaf[6]) || r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word)));
-      else if (x.kind === "number") same = x.text === word;
+      // A reference to a box is shown as what the box leads to.
+      else if (x.kind === "pointer" || x.to) same = (x.text.startsWith("0x") && !/^&.*Box</.test(x.type) ? BigInt(x.text) : BigInt(t.word(at))) === n;
+      else if (x.kind === "enum" && leaf[6]) {
+        const called = leaf[6][word(said)]?.split("::").pop();
+        same = called === undefined ? BigInt(x.num ?? x.text) === n : r.program.types.some((y) => y.k === "enum" && y.names.some((z) => z[0] === x.text.split("::").pop() && String(z[1]) === word(said)));
+      }
+      else if (x.kind === "number") same = x.text === word(said);
       else return "not shown";
     } else if (said[0] === "f") {
-      const n = Number(word.replace("inf", "Infinity"));
+      const n = Number(word(said).replace("inf", "Infinity"));
       same = Object.is(Number(x.text.replace("inf", "Infinity")), n) || (leaf[2] < 8 && Object.is(x.num, n));
-    } else if (said[0] === "L") same = near(x.text, word) || (/nan/i.test(word) && x.text === "nan") || word === x.text;
+    } else if (said[0] === "L") same = near(x.text, word(said)) || (/nan/i.test(word(said)) && x.text === "nan") || word(said) === x.text;
     else if (said[0] === "c") {
-      const [a, b, a2, b2] = [...x.text.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g), ...word.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g)].map((m) => (m[1] === "-" ? "-" : "") + m[2]);
+      const [a, b, a2, b2] = [...x.text.matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g), ...word(said).matchAll(/([+-]?) ?([\d.]+(?:e[+-]?\d+)?|inf|nan)/g)].map((m) => (m[1] === "-" ? "-" : "") + m[2]);
       same = a2 !== undefined && (near(a, a2) || Math.fround(+a) === Math.fround(+a2)) && (near(b, b2) || Math.fround(+b) === Math.fround(+b2));
     } else return "not shown";
     return same ? undefined : "VALUE DIFFERS";
@@ -228,6 +279,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
     t.seek(n);
     again.seek(Math.min(n, again.length - 1));
     const s = states[n];
+    now = n;
+    sp = stop.sp;
     const quiet = !!t.program.points.quiet[point];
     stops++;
     // Inlined functions are part of the one they stand in.
@@ -240,6 +293,17 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     const shown = s.gap ? s.frames.slice(0, 40) : s.frames;
     const count = Math.min(frames.length, shown.length);
+    if (frames[0]?.vars.some((x) => x[6]) && !quiet) {
+      const whole = t.state(n).frames[0];
+      for (const x of frames[0].vars) {
+        const v = x[6] && !x[5] && whole?.vars.find((y: Value) => y.name === x[0] && bitsOf(y)[0] / 8 === x[1]);
+        const mine = v && shownParts(t, v);
+        if (!mine) continue;
+        views++;
+        const cut = mine.length < x[6]!.length && JSON.stringify(v).includes('"total"');
+        if ((!cut && mine.length !== x[6]!.length) || mine.some((y, i) => !alike(y, x[6]![i] ?? ""))) differ("SHOWN DIFFERENTLY", n, whole.name, `${v.name} (${v.type})`, v.text, x[6]!.join(" "));
+      }
+    }
     if (stop.frames.length < 12 && frames.length !== s.frames.length) differ("other frames", n, s.frames[0]?.name ?? "", "", s.frames.map((f: any) => f.name).join(" < "), String(frames.length));
     for (let i = 0; i < count; i++) {
       const f = shown[i];
@@ -262,7 +326,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
       if (quiet && !i) continue;
       for (const x of frames[i].vars) {
         const held = g.contents[x[2]];
-        if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^__(closure|vtt_parm)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
+        if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^(__closure|__vtt_parm|_task_context|_Coro_.*|frame_ptr|T\d{3}|\w+\.\w.*)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
         const known = held.values.find((w) => w[0] !== "~" && w !== "!");
         if (known === "o") differ("optimised away, and this is not said", n, f.name, x[0], "", "o");
         else if (known !== undefined) differ("a variable is missing here", n, f.name, x[0], "", known);
@@ -278,7 +342,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
       const bytes = Buffer.from(stop.memory[i] ?? "", "hex");
       const o = s.objects.find((x: any) => x.where === "heap" && Number(x.address) === at);
       const all: { v: Value; path: string }[] = [];
-      parts(o.value, all, []);
+      parts(o.value, all, [], cased);
       for (const { v, path } of all) {
         const [bit, bits] = bitsOf(v);
         const lo = Math.floor(bit / 8) - at;
@@ -293,7 +357,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
         if (!steady(at + lo, hi - lo)) varies++;
         else if (never && v.set) differ("shown, but never written", n, "heap", what, v.text, "~");
         else if (!never && !v.set) differ("unknown here, but written", n, "heap", what, "?", b.toString("hex"));
-        else if (!never && (b.filter((x) => x === 0xa5).length > 1 ? b.some((x, i) => x !== 0xa5 && x !== mine[i]) : Buffer.compare(b, mine))) differ("VALUE DIFFERS", n, "heap", what, v.text, b.toString("hex"));
+        else if (!never && b.some((x, i) => x !== 0xa5 && x !== mine[i])) differ("VALUE DIFFERS", n, "heap", what, v.text, b.toString("hex"));
       }
     });
     n++;
@@ -338,8 +402,8 @@ if (process.argv[1] === import.meta.filename) {
   await Promise.all(Array.from({ length: many }, async () => {
     while (next < chosen.length) {
       const p = chosen[next++];
-      try { reports.push(await against(p.name, p.files, { ...p.o, limit })); }
-      catch (e: any) { reports.push({ name: p.name, stops: 0, values: 0, varies: 0, differences: [], ms: 0, problem: "the tool failed: " + e.stack }); }
+      try { reports.push(await against(p.name, p.files, { ...p.o, limit, exact: args.includes("--exact") })); }
+      catch (e: any) { reports.push({ name: p.name, stops: 0, values: 0, views: 0, varies: 0, differences: [], ms: 0, problem: "the tool failed: " + e.stack }); }
     }
   }));
   const kinds = new Map<string, { programs: Set<string>; places: number; times: number }>();
@@ -353,9 +417,9 @@ if (process.argv[1] === import.meta.filename) {
   let left = show;
   for (const r of reports.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })))
     for (const d of r.differences) if (left-- > 0) console.log(`${r.name}\n    ${d.kind}: ${d.where}: ${d.what}   here ${d.here.slice(0, 90)}   gdb ${d.there.slice(0, 90)}   ×${d.times}`);
-  for (const r of reports) if (r.problem) console.log(`${r.name}: ${r.problem.replaceAll("\n", " | ").slice(-300)}`);
+  for (const r of reports) if (r.problem) console.log(`${r.name}: ${r.problem.replaceAll("\n", " | ").slice(0, 700)}`);
   const sum = (f: (r: Report) => number) => reports.reduce((n, r) => n + f(r), 0);
-  console.log(`\n${reports.filter((r) => r.stops).length} of ${reports.length} programs, ${sum((r) => r.stops)} stops, ${sum((r) => r.values)} values (${sum((r) => r.varies)} vary by themselves)`);
+  console.log(`\n${reports.filter((r) => r.stops).length} of ${reports.length} programs, ${sum((r) => r.stops)} stops, ${sum((r) => r.values)} values, ${sum((r) => r.views)} views (${sum((r) => r.varies)} vary by themselves)`);
   for (const [k, v] of [...kinds].sort()) console.log(`  ${k}: ${v.places} places, ${v.times} times, in ${v.programs.size} programs`);
   if (save) mkdirSync(dirname(resolve(save)), { recursive: true }), writeFileSync(save, JSON.stringify(reports, null, 1));
   process.exit(0);

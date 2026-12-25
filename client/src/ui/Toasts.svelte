@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { prefersReducedMotion } from "svelte/motion";
   import { fly } from "svelte/transition";
   import { X } from "@lucide/svelte";
   import { dismiss, hold, release, toasts, type Toast } from "../core/toast.svelte";
   import { pretty } from "./tip";
   let back: HTMLElement | null = null;
+  // Animated by script, so the rule in base.css for less motion does not reach it.
+  const move = (y: number, duration: number) => ({ y, duration: prefersReducedMotion.current ? 0 : duration });
   // The field gives the focus back to wherever it came from, with Enter and with Esc.
   function key(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: Toast) {
     if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return;
@@ -21,8 +24,8 @@
   {#each toasts as t (t.id)}<div
       class="toast {t.kind}"
       role="group"
-      in:fly={{ y: 10, duration: 160 }}
-      out:fly={{ y: 6, duration: 110 }}
+      in:fly={move(10, 220)}
+      out:fly={move(6, 120)}
       onpointerenter={() => hold(t.id)}
       onpointerleave={(e) => !e.currentTarget.contains(document.activeElement) && release(t.id)}
       onfocusin={() => hold(t.id)}
@@ -91,7 +94,7 @@
   }
   button:hover {
     opacity: 1;
-    background: rgb(128 128 128 / 0.22);
+    background: color-mix(in srgb, currentColor 18%, transparent);
   }
   .act {
     padding: 0 8px;

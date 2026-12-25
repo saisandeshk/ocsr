@@ -11,7 +11,7 @@ import { importsOf, type Pythons } from "../../python.ts";
 import { build, NotBuilt, which, type Built } from "../debug/build.ts";
 import type { Trial } from "../practice/index.ts";
 import type { Workspaces } from "../workspaces.ts";
-import { packets, recordNative, TraceError } from "./native.ts";
+import { flagsFor, packets, recordNative, TraceError } from "./native.ts";
 import { lines, recordPython, textOf } from "./python.ts";
 
 type Recorder = { process: ChildProcess; more: () => void; stop: () => void };
@@ -99,7 +99,7 @@ export default function (app: App) {
         source = p.data;
       } else {
         const { sanitize: _, opt: __, ...options } = r.options ?? {};
-        if (lang === "zig") options.flags = `${options.flags ?? ""} -fllvm`; // its own backend describes programs in a dialect of its own
+        options.flags = flagsFor(lang, options.flags);
         const built: Built =
           t?.kind === "built"
             ? { kind: "native", lang, program: t.exe, args: "", cwd: t.cwd, files: [], env: t.env }

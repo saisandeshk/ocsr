@@ -46,6 +46,7 @@
       id: "look.theme",
       title: "Switch between dark and light",
       group: "View",
+      also: "theme",
       run: () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
     },
   );
@@ -59,7 +60,11 @@
 <Dialog bind:open title="Settings" width={680}>
   <div class="cols">
     <nav aria-label="Settings">
-      {#each pages as [id, label]}<button aria-current={page === id ? "page" : undefined} onclick={() => (page = id)}>
+      {#each pages as [id, label]}<!-- svelte-ignore a11y_autofocus --><button
+          autofocus={page === id}
+          aria-current={page === id ? "page" : undefined}
+          onclick={() => (page = id)}
+        >
           {label}
         </button>{/each}
     </nav>

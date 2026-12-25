@@ -1,23 +1,28 @@
 // Running code: the Run button, the output, the problems, and the assembly beside the code.
 import { CircleAlert, SquareTerminal } from "@lucide/svelte";
 import { langOf } from "../../../../shared/syntax";
-import { command } from "../../core/commands.svelte";
+import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
 import { problems } from "./problems.svelte";
-import { runner } from "./run.svelte";
+import { runner, ways } from "./run.svelte";
 
-const output = () => import("./Output.svelte");
 const asm = () => import("./Asm.svelte");
 const shows = new Set(["c", "cpp", "rust", "zig"]);
 const source = () => {
   const p = ide.active;
   return p && !ide.tab?.virtual && shows.has(langOf(p)) ? p : null;
 };
-registerPanel({ id: "output", title: "Output", icon: SquareTerminal, order: 10, load: output });
+registerPanel({
+  id: "output",
+  title: "Output",
+  icon: SquareTerminal,
+  order: 10,
+  load: () => import("./Output.svelte"),
+});
 registerPanel({
   id: "problems",
   title: "Problems",
@@ -36,9 +41,26 @@ registerSlot({
 });
 
 const here = () => !!desk.ws;
+/** A file that only holds tests does nothing when it runs, so running it means running them. */
+const tests = () => {
+  const p = ide.active ?? "";
+  if (p.endsWith("_test.go")) return true;
+  const text = /\.zig$|(^|\/)(test_[^/]*|[^/]*_test)\.py$/.test(p) && ide.model(p)?.getValue();
+  if (!text) return false;
+  return p.endsWith(".zig")
+    ? /^test\b/m.test(text) && !/\bpub\s+fn\s+main\b/.test(text)
+    : /^\s*(async )?def test|^class Test/m.test(text) && !text.includes("__main__");
+};
 const sql = () => !!runner.path && langOf(runner.path) === "sql";
 command(
-  { id: "run.go", title: "Run this file", group: "Run", keys: "Mod+Enter", when: here, run: () => runner.run() },
+  {
+    id: "run.go",
+    title: "Run this file",
+    group: "Run",
+    keys: "Mod+Enter",
+    when: () => here() && !ways.has(ide.lang),
+    run: () => (tests() ? run("check") : runner.run()),
+  },
   {
     id: "run.stop",
     title: "Stop the program",
@@ -96,6 +118,23 @@ command(
     run: () => runner.database("empty"),
   },
   {
+    id: "run.output",
+    title: "Output",
+    also: "console panel",
+    group: "Run",
+    when: here,
+    run: () => ide.toggle("output"),
+  },
+  {
+    id: "problems.show",
+    title: "Problems",
+    also: "errors warnings diagnostics panel",
+    group: "Run",
+    keys: "Mod+Shift+M",
+    when: here,
+    run: () => ide.toggle("problems"),
+  },
+  {
     id: "problems.next",
     title: "Next problem",
     also: "error warning",
@@ -116,16 +155,8 @@ command(
 );
 runner.listen();
 
-// The first run should not wait for the terminal's code.
 let ready = false;
 on("ide", () => {
-  requestIdleCallback(
-    () => {
-      void output();
-      void import("../terminal/screen");
-    },
-    { timeout: 3000 },
-  );
   if (ready || !ide.monaco) return;
   ready = true;
   void import("./editor").then((m) => m.teach(ide.monaco!));

@@ -23,6 +23,7 @@ export type Message = {
 };
 type Doc = {
   text: string;
+  /** What the server was given for it. */ given: string;
   version: number;
   lang: string;
   tail: string;
@@ -57,6 +58,8 @@ export function applied(text: string, changes: { range?: any; text: string }[]) 
   return text;
 }
 
+/** What a server calls the work of reading all files. */
+const reads = /index|load|graph|scan|workspace/i;
 /** Takes messages out of a stream. Large ones arrive in many pieces, which are joined once. */
 function frames(stream: Readable, take: (m: Message) => void) {
   let parts: Buffer[] = [];
@@ -113,12 +116,13 @@ export class Session {
   private since = 0;
   private told = "";
   private work = new Map<string, string>();
-  /** When it was last given files to read. */
+  /** When it was last given files to read, and when it last had read them all. */
   private fed = 0;
+  private went = 0;
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
 
-  constructor(o: { name: string; dir: string; tools: Tools; files: () => string[]; ended?: () => void }) {
+  constructor(o: Pick<Place, "dir" | "tools" | "python" | "files"> & { name: string; ended?: () => void }) {
     this.name = o.name;
     this.dir = o.dir;
     this.tools = o.tools;
@@ -127,6 +131,7 @@ export class Session {
     this.place = {
       dir: o.dir,
       tools: o.tools,
+      python: o.python,
       memo: {},
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
@@ -166,6 +171,7 @@ export class Session {
         stdio: ["pipe", "pipe", "pipe"],
       });
       this.child = p;
+      this.went = 0;
       this.launching = false;
       this.note(`Started ${l.cmd}`);
       const over = (why: string) => {
@@ -316,21 +322,28 @@ export class Session {
       const title = v.title || this.work.get(p.token)?.split("\t")[0] || "";
       const more =
         v.percentage !== undefined ? `${Math.round(v.percentage)}%` : /^\d+\/\d+/.exec(v.message || "")?.[0] || "";
-      if (v.kind === "end") this.work.delete(p.token);
-      else this.work.set(p.token, `${title}\t${more}`);
+      if (v.kind === "end") {
+        this.work.delete(p.token);
+        if (reads.test(title)) this.went = Date.now();
+      } else this.work.set(p.token, `${title}\t${more}`);
       if (!this.timers.has("work"))
         this.soon("work", 300, () => this.every({ method: "ocsr/work", params: { message: this.busy } }));
     } else if (m.method === "window/logMessage" || m.method === "window/showMessage") {
       if (p.type <= 2) this.note(p.message);
     }
   }
-  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others. */
-  private async read() {
-    const reading = () => [...this.work.values()].some((w) => /index|load|graph|scan|workspace/i.test(w));
-    for (const end = Date.now() + 20_000; this.live && Date.now() < end;) {
-      if (!reading() && Date.now() - this.fed > 300) return;
+  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others.
+   *  Says whether they have been read. */
+  private async read(most: number) {
+    for (const end = Date.now() + most; this.live && Date.now() < end;) {
+      const long = Date.now() - this.fed;
+      // Quiet can also mean that a slow machine has not begun. One that always says when it is done is waited for, unless
+      // it was only told of something that leaves it nothing to read.
+      const done = this.spec.tells ? this.went >= this.fed || (this.went > 0 && long > 2000) : long > 300;
+      if (done && ![...this.work.values()].some((w) => reads.test(w))) return true;
       await sleep(40);
     }
+    return false;
   }
   get busy() {
     return [...this.work.values()].at(-1)?.replace("\t", " ").trim() || "";
@@ -378,9 +391,10 @@ export class Session {
   private open(path: string, d: Doc) {
     this.hide(path);
     d.version = 1;
+    d.given = this.spec.seen?.(d.text, path) ?? d.text;
     d.tail = this.tail(d.text);
     this.say("textDocument/didOpen", {
-      textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.text + d.tail },
+      textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.given + d.tail },
     });
     this.pull(path, 20);
     if (this.name === "rust-analyzer")
@@ -400,10 +414,13 @@ export class Session {
     this.changed(path, d, mine, [{ text: mine }]);
   }
   private changed(path: string, d: Doc, text: string, contentChanges: any[]) {
+    const same = d.given === d.text;
     d.text = text;
     d.version++;
     d.checked = undefined;
     if (!this.live) return;
+    d.given = this.spec.seen?.(text, path) ?? text;
+    if (!same || d.given !== text) contentChanges = [{ text: d.given }];
     const tail = this.tail(text);
     if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }];
     this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges });
@@ -446,6 +463,8 @@ export class Session {
       });
   }
   private found(path: string, list: any[]) {
+    const text = this.docs.get(path)?.text;
+    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path);
     this.problems.set(path, this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list)).filter(Boolean) : list);
     this.publish(path);
   }
@@ -486,19 +505,29 @@ export class Session {
   private hide(path: string) {
     if (this.showing.delete(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
   }
-  /** Files changed on disk, by us or by anything else. */
-  files(paths: string[]) {
+  /** Files changed on disk, by us or by anything else. Null: so many at once that one has to look what came and went. */
+  files(paths: string[] | null) {
     const known = new Set(this.list || []);
     this.list = undefined;
     if (!this.live) return;
     const now = new Set(this.place.files());
-    const changes = paths
+    const changes = (paths ?? [...now.symmetricDifference(known)].slice(0, 3000))
       .filter((p) => now.has(p) || known.has(p))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
+  }
+
+  /** Python packages came or went, or a whole environment, which may change which Python this is. */
+  async packages(paths: string[]) {
+    if (!this.live || !this.spec.later) return;
+    await this.spec.later(this.place).catch(() => {});
+    this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
+    // By itself it would wait five seconds for more of them. Settings, also those it has, make it look at once.
+    this.told = "";
+    this.follow();
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
@@ -569,7 +598,7 @@ export class Session {
         const alone = ![...this.windows].some((o) => o !== w && o.texts.has(path));
         w.texts.set(path, text);
         if (!d) {
-          const n: Doc = { text, lang: languageId, version: 1, tail: "" };
+          const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "" };
           this.docs.set(path, n);
           if (this.live) {
             this.follow();
@@ -615,10 +644,19 @@ export class Session {
           reply({ result: null });
         },
       );
-    const everywhere = /^textDocument\/(rename|references|implementation)$/.test(m.method);
-    void (everywhere ? this.read() : Promise.resolve())
-      .then(() => this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)))
-      .then(reply);
+    // A list that is not complete is still a list. A name that was changed in some files only is a broken program.
+    const rename = m.method === "textDocument/rename";
+    const everywhere = rename || /^textDocument\/(references|implementation)$/.test(m.method);
+    void (everywhere ? this.read(rename ? 120_000 : 20_000) : Promise.resolve(true)).then((read) => {
+      if (rename && !read && this.live)
+        return reply({
+          error: {
+            code: 1,
+            message: `${this.name} is still reading the other files. Nothing was changed. Try again when it is done.`,
+          },
+        });
+      return this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)).then(reply);
+    });
   }
   /** The text the server holds for a document. */
   text(path: string) {

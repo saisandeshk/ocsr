@@ -9,6 +9,6 @@
 <button class="entry" onclick={() => go("/review")}>
   <GalleryVerticalEnd size={16} strokeWidth={1.75} /><span class="cut">
     <b>{n} {n === 1 ? "question" : "questions"}</b>
-    {n === 1 ? "is" : "are"} about to fade
+    from what you have learned
   </span><small>Review</small>
 </button>

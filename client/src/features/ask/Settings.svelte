@@ -1,16 +1,11 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import type { How } from "../../../../shared/ask";
   import Button from "../../ui/Button.svelte";
   import Choice from "../../ui/Choice.svelte";
   import Menu from "../../ui/Menu.svelte";
-  import { asking } from "./ask.svelte";
+  import { asking, HOW } from "./ask.svelte";
   void asking.look();
-  const who = $derived<[string, string][]>([
-    ["", "Nobody"],
-    ...(asking.who?.found ?? []).map((n): [string, string] => [n, n]),
-    ...(asking.who?.own ? [["own", asking.who.own] as [string, string]] : []),
-  ]);
+  const who = $derived([{ value: "", label: "Nobody" }, ...asking.people]);
 </script>
 
 <p class="about">
@@ -23,25 +18,21 @@
   <Menu
     align="end"
     width={200}
-    items={who.map(([v, l]) => ({ label: l, checked: asking.using === v, run: () => asking.choose({ using: v }) }))}
+    items={who.map((p) => ({
+      label: p.label,
+      note: asking.spent[p.value],
+      checked: asking.using === p.value,
+      run: () => asking.choose({ using: p.value }),
+    }))}
   >
     {#snippet button({ toggle, open })}<Button onclick={toggle} pressed={open}>
-        {who.find(([v]) => v === asking.using)?.[1] ?? asking.using}<ChevronDown size={13} strokeWidth={1.75} />
+        {asking.using ? asking.name(asking.using) : "Nobody"}<ChevronDown size={13} strokeWidth={1.75} />
       </Button>{/snippet}
   </Menu>
 </div>
 {#if asking.using && asking.using !== "own"}<div class="row">
     <span>How</span>
-    <Choice
-      label="How"
-      value={asking.how}
-      options={[
-        { value: "quick", label: "Quick" },
-        { value: "balanced", label: "Balanced" },
-        { value: "thorough", label: "Thorough" },
-      ]}
-      onpick={(v: How) => asking.choose({ how: v })}
-    />
+    <Choice label="How" value={asking.how} options={HOW} onpick={(v) => asking.choose({ how: v })} />
   </div>{/if}
 {#if asking.who && who.length === 1}<p class="about">
     There is no <code>claude</code> command on this machine. Another program can answer as well: name it as

@@ -1,0 +1,4 @@
+[
+  { "name": "A private mapping", "args": "private", "stdout": "child AbCd\nparent abcd\n", "code": 0 },
+  { "name": "A shared mapping", "args": "shared", "stdout": "child AbCd\nparent AbCd\n", "code": 0 }
+]

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Asked, AskEvent, Part } from "../shared/ask.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
@@ -20,7 +20,7 @@ fs.writeFileSync(${JSON.stringify(join(bin, "seen.txt"))}, said);
 fs.writeFileSync(${JSON.stringify(join(bin, "args.txt"))}, process.argv.slice(2).join("\\n"));
 const put = (o) => process.stdout.write(JSON.stringify(o) + "\\n"), text = (t) => put({ type: "stream_event", event: { delta: { type: "text_delta", text: t } } });
 const asked = said.split("Their question: ").pop();
-if (/limit/.test(asked)) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
+if (/limit/.test(asked) && !/work$/.test(process.argv[1])) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
 if (/login/.test(asked)) { console.error("Not logged in · Please run /login"); process.exit(1); }
 if (/forever/.test(asked)) { text("It goes on"); fs.writeFileSync(${JSON.stringify(join(bin, "pid"))}, String(process.pid)); setInterval(() => {}, 1000); }
 else { put({ type: "system" }); put({ type: "stream_event", event: { delta: { type: "thinking_delta", thinking: "hm" } } }); text("Look at \`prog.c:3\`: "); setTimeout(() => { text("**why** is $n$ still 0?\\n\\n<img src=x onerror=alert(1)>"); put({ type: "result", subtype: "success", result: "" }); }, 60); }
@@ -31,7 +31,8 @@ before(async () => {
     chmodSync(join(bin, name), 0o755);
   }
   writeFileSync(join(bin, "claude-notes.txt"), "not a command");
-  d = await startDesk({ env: { PATH: `${bin}:${process.env.PATH}` } });
+  // Only these two, whoever else is on this machine.
+  d = await startDesk({ env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter) } });
   w = (await d.api("POST", "/workspaces", { name: "Lists" })).data.id;
 });
 after(async () => {
@@ -111,6 +112,24 @@ test("when it cannot answer it says why, and what to do", async () => {
   );
 });
 
+test("a question can name who is asked and how; what is missing is found, what is wrong is not taken", async () => {
+  const bare = async (body: object) => {
+    const r = await fetch(`${d.base}/api/ask/${w}`, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + d.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "What is the limit?", parts: [], ...body }),
+    });
+    return { status: r.status, text: await r.text() };
+  };
+  // The settings say claude, quick.
+  assert.match((await bare({})).text, /5-hour limit/);
+  assert.match((await bare({ using: "claude-work", how: "thorough" })).text, /still 0\?[^]*"done":true/);
+  assert.equal(args()[args().indexOf("--model") + 1], "opus");
+  await bare({ using: "claude-work", how: "constructor" });
+  assert.equal(args()[args().indexOf("--model") + 1], "haiku");
+  assert.equal((await bare({ using: "sh" })).status, 409);
+});
+
 test("whoever stops waiting ends it", async () => {
   const stop = new AbortController();
   const going = ask("forever", [], { signal: stop.signal }).catch((e) => e.name);
@@ -167,6 +186,31 @@ test(
         assert.ok(i < 99, "the answer is in the notes");
         await p.waitForTimeout(50);
       }
+      // One who has reached a limit: another is asked with one press, and answers from then on.
+      await field.fill("What is the limit?");
+      await field.press("Enter");
+      const last = p.locator(".ask article").last();
+      await last.getByText("5-hour limit · resets 9am").waitFor();
+      await last.getByRole("button", { name: "Ask claude-work" }).click();
+      await last.locator(".prose strong").waitFor();
+      assert.equal(await p.getByText("5-hour limit").count(), 0);
+      const how = p.locator(".ask header").getByRole("button", { name: "Quick" });
+      await how.click();
+      const ways = p.locator(".menu:popover-open").getByRole("menuitemradio");
+      await ways.last().waitFor();
+      assert.deepEqual(await ways.allInnerTexts(), [
+        "Quick",
+        "Balanced",
+        "Thorough",
+        "claude\nresets 9am",
+        "claude-work",
+      ]);
+      await p.getByRole("menuitemradio", { name: "Thorough" }).click();
+      await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Your question");
+      await field.fill("And in depth?");
+      await field.press("Enter");
+      await p.waitForFunction(() => document.querySelectorAll(".ask article .prose strong").length === 4);
+      assert.equal(args()[args().indexOf("--model") + 1], "opus");
       await field.press("Escape");
       await field.waitFor({ state: "detached" });
       assert.deepEqual(a.errors, []);

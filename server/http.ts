@@ -9,11 +9,16 @@ import { WebSocketServer, type WebSocket } from "ws";
 
 export class Fail extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** What to type in a terminal, where only that helps. */ type?: string;
+  constructor(status: number, message: string, type?: string) {
     super(message);
     this.status = status;
+    this.type = type;
   }
 }
+
+/** The disk has no room, or this user's part of it. 13: how SQLite says so. */
+export const full = (e: any) => ["ENOSPC", "EDQUOT"].includes(e?.code) || e?.errcode === 13;
 
 export type Ctx = {
   req: IncomingMessage;
@@ -125,6 +130,11 @@ export class Http {
   fallback: (c: Ctx) => unknown = () => {
     throw new Fail(404, "Nothing here.");
   };
+  /** Set by the ports module: takes what is meant for a program of the owner's, by the name it was asked for. */
+  aside?: {
+    request: (req: IncomingMessage, res: ServerResponse) => boolean;
+    upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
+  };
   server = createServer((req, res) => void this.handle(req, res));
   wss = new WebSocketServer({ noServer: true, maxPayload: 32 << 20 });
 
@@ -200,6 +210,7 @@ export class Http {
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
+    if (this.aside?.request(req, res)) return;
     const url = new URL(req.url || "/", "http://x");
     const c = this.ctx(req, res, url);
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -237,18 +248,21 @@ export class Http {
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");
       await this.fallback(c);
     } catch (e: any) {
+      if (full(e)) e = new Fail(507, "The disk is full, so nothing can be kept until there is room again.");
       const status = e instanceof Fail ? e.status : e?.code === "ENOENT" ? 404 : 500;
       if (status === 500) console.error(`${req.method} ${url.pathname}`, e);
       if (res.headersSent) return void res.destroy();
       res.writeHead(status, { "Content-Type": "application/json" }).end(
         JSON.stringify({
           error: status === 500 ? "Something went wrong on the server. Its log has the details." : e.message,
+          type: e instanceof Fail ? e.type : undefined,
         }),
       );
     }
   }
 
   private upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+    if (this.aside?.upgrade(req, socket, head)) return;
     const url = new URL(req.url || "/", "http://x");
     if (!this.ours(req) || this.foreign(req) || !this.allowed(req))
       return void socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");

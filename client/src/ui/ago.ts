@@ -22,6 +22,14 @@ export function day(t: number, now = Date.now()) {
         },
   );
 }
+/** "today", "tomorrow", "on Monday", "on 3 March": a day that is still to come. */
+export function due(t: number, now = Date.now()) {
+  const n = Math.round((midnight(t) - midnight(now)) / 864e5);
+  if (n <= 1) return n < 1 ? "today" : "tomorrow";
+  return (
+    "on " + new Date(t).toLocaleDateString("en-GB", n < 7 ? { weekday: "long" } : { day: "numeric", month: "long" })
+  );
+}
 /** "just now", "12 min ago", "14:05", "yesterday", "3 March". */
 export function ago(t: number, now = Date.now()) {
   const s = (now - t) / 1000;

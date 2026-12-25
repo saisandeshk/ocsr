@@ -1,7 +1,9 @@
 // The words the server and the client share. Change these with care: every module speaks them.
+import type { Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
-export type SourceKind = "lesson" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
+export type SourceKind =
+  "lesson" | "notebook" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
 export type Source = {
   id: string;
   kind: SourceKind;
@@ -37,6 +39,8 @@ export type Workspace = {
   /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
   left?: Record<string, Record<string, any>>;
   view: View;
+  /** The half that had the keys last. They are there again when you come back. */
+  side?: "read" | "code";
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** What the reader folded or unfolded in the rail. */
@@ -59,6 +63,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
 export type Version = {
@@ -251,6 +256,25 @@ export type Doc = {
   files?: { path: string; text: string; role: "starter" | "tests" }[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
+  /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */
+  notebook?: {
+    page: string;
+    /** Where the file is, and what is beside it. */ raw: string;
+    /** What the file is called. */ name: string;
+    lang: string;
+    cells: NotebookCell[];
+    /** Programs inside its text, already in color: "python\0print(1)" → HTML. */ colors: Record<string, string>;
+  };
+};
+export type NotebookCell = {
+  id: string;
+  kind: "code" | "text" | "raw";
+  source: string;
+  /** Its code in color. */ html?: string;
+  n?: number | null;
+  outputs?: Output[];
+  /** Pictures that came with it: name → what they are called in the store. */ files?: Record<string, string>;
+  /** Its author folded the code away. */ hidden?: boolean;
 };
 
 /* ── Running, recording ──────────────────────────────────────────────────── */
@@ -312,7 +336,13 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
-  /** A Python module it could not find, and that can be installed. */
+  /** A Python module it could not find. */
   missing?: string;
+  /** For one the desk does not know, and so does not install by itself: the command that does. */
+  install?: string;
+  /** What it drew with matplotlib so far. */
+  plots?: Plot[];
 };
+/** A figure: its name under /api/run/:workspace/plots/, and when it was drawn. */
+export type Plot = { name: string; at: number };
 export type TerminalInfo = { id: string; name: string; began: number };

@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { differ, type Checked } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 
+const which = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(join(p, tool)));
 let d: Desk;
 let w = "";
 let here = false;
@@ -92,6 +93,11 @@ test("a program is held against its cases: output, status, files", async (t) => 
   assert.equal(r.passed, 1);
   assert.match(r.results[1].message!, /end of the output|line break/);
   assert.equal(r.results[2].ok, false);
+  if (process.platform === "linux") {
+    // One byte: a crash in a case leaves no core and starts no crash reporter.
+    await write({ "core.py": "import resource\nprint(resource.getrlimit(resource.RLIMIT_CORE)[0])\n" });
+    assert.equal((await check("core.py", [{ stdout: "1\n" }])).passed, 1);
+  }
   await write({ "no.c": "int main(void) { return x; }\n" });
   const bad = await check("no.c", [{ stdout: "" }]);
   assert.ok(bad.broken);
@@ -181,4 +187,171 @@ test("whoever runs a test may be killed: the test does not run on by itself", as
   const it = child();
   p.kill("SIGKILL");
   await until("nothing of it is left", () => !existsSync("/proc/" + it));
+});
+const told = (c: Checked) =>
+  Object.fromEntries(
+    c.results.map((r) => [r.name, r.ok === null ? "skipped" : r.ok ? "ok" : (r.want ?? r.error ?? "")]),
+  );
+test("tests in Rust: of a package, of a loose file and its modules, and one that ends the program", async (t) => {
+  if (!which("cargo")) return t.skip("no cargo");
+  const bank = `pub fn sum(a: i32, b: i32) -> i32 {
+    a + b
+}
+pub fn nth(v: &[i32], i: usize) -> i32 {
+    v[i]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_numbers() {
+        assert_eq!(sum(1, 2), 3);
+    }
+    #[test]
+    fn wrong_sum() {
+        println!("about to");
+        assert_eq!(sum(1, 2), 4, "adding");
+    }
+    #[test]
+    fn past_the_end() {
+        nth(&[1], 3);
+    }
+    #[test]
+    #[ignore]
+    fn later() {}
+    #[test]
+    fn leaves() {
+        std::process::exit(3);
+    }
+}
+`;
+  const main = 'mod bank;\n\nfn main() {\n    println!("{} {}", bank::sum(1, 2), bank::nth(&[1], 0));\n}\n';
+  await write({
+    "pkg/Cargo.toml": '[package]\nname = "pkg"\nversion = "0.1.0"\nedition = "2024"\n',
+    "pkg/src/main.rs": main,
+    "pkg/src/bank.rs": bank,
+    "loose/main.rs": main,
+    "loose/bank.rs": bank,
+    "alone.rs": "fn main() {}\n",
+  });
+  assert.equal((await d.api("GET", `/check/${w}?path=alone.rs`)).data, null);
+  assert.equal((await d.api("GET", `/check/${w}?path=pkg/src/main.rs`)).data.langs, true);
+  for (const path of ["pkg/src/main.rs", "loose/bank.rs"]) {
+    const c = await check(path);
+    assert.deepEqual(told(c), {
+      "Small numbers": "ok",
+      "Wrong sum": "4",
+      "Past the end": "Panic",
+      Later: "skipped",
+      Leaves: "",
+    });
+    const by = (name: string) => c.results.find((r) => r.name === name)!;
+    const file = path.replace("main", "bank");
+    assert.deepEqual([by("Wrong sum").got, by("Wrong sum").message, by("Wrong sum").out], ["3", "adding", "about to"]);
+    assert.deepEqual(by("Wrong sum").at, { path: file, line: 19 });
+    assert.deepEqual(by("Past the end").own, { path: file, line: 5 });
+    assert.deepEqual(by("Past the end").at, { path: file, line: 22 });
+    assert.match(by("Leaves").message!, /status 3/);
+  }
+  await write({ "loose/bank.rs": bank.replace("a + b", "a + c") });
+  const broken = await check("loose/bank.rs");
+  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.problems![0].line, 2);
+});
+test("tests in Go: a table, a panic, one that is skipped, and an error in the code", async () => {
+  await write({
+    "go/sum.go": "package main\n\nfunc Sum(a, b int) int { return a + b }\n\nfunc main() { println(Sum(1, 2)) }\n",
+    "go/other.go": "package main\n\nfunc main() {}\n",
+    "go/sum_test.go": `package main
+
+import "testing"
+
+func TestSumOfTwo(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		a, b, want int
+	}{{"small", 1, 2, 3}, {"below zero", -1, -2, -4}} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Sum(c.a, c.b); got != c.want {
+				t.Errorf("Sum(%d, %d) = %d; want %d", c.a, c.b, got, c.want)
+			}
+		})
+	}
+}
+
+func TestSkip(t *testing.T) { t.Skip("later") }
+
+func TestPanics(t *testing.T) {
+	var a []int
+	_ = a[Sum(1, 2)]
+}
+`,
+  });
+  const c = await check("go/sum.go");
+  assert.deepEqual(told(c), {
+    "Sum of two: small": "ok",
+    "Sum of two: below zero": "-4",
+    Skip: "skipped",
+    Panics: "Panic",
+  });
+  const wrong = c.results[1];
+  assert.deepEqual([wrong.call, wrong.got, wrong.at], ["Sum(-1, -2)", "-3", { path: "go/sum_test.go", line: 12 }]);
+  assert.equal(c.results[3].at!.line, 22);
+  await write({ "go/sum.go": "package main\n\nfunc Sum(a, b int) int { return a + c }\n" });
+  const broken = await check("go/sum_test.go");
+  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.problems![0].path, "go/sum.go");
+});
+test("tests in Zig: values, texts, one that is skipped, and a panic that leaves the rest undone", async () => {
+  const f = (body: string) =>
+    `const std = @import("std");\n\npub fn add(a: i32, b: i32) i32 {\n    return a + b;\n}\n${body}`;
+  await write({
+    "z.zig": f(`
+test "small numbers" {
+    try std.testing.expectEqual(3, add(1, 2));
+}
+
+test "wrong" {
+    std.debug.print("hello\\n", .{});
+    try std.testing.expectEqual(@as(i32, 5), add(1, 2));
+}
+
+test "later" {
+    return error.SkipZigTest;
+}
+
+test add {
+    try std.testing.expect(add(1, 1) == 3);
+}
+
+test "text" {
+    try std.testing.expectEqualStrings("abc", "abd");
+}
+
+test "crash" {
+    var i: usize = 2;
+    _ = &i;
+    const a = [_]i32{ 1, 2 };
+    try std.testing.expectEqual(3, a[i]);
+}
+
+test "after" {}
+`),
+  });
+  const c = await check("z.zig");
+  assert.deepEqual(told(c), {
+    "Small numbers": "ok",
+    Wrong: "5",
+    Later: "skipped",
+    Add: "",
+    Text: "abc",
+    Crash: "Panic",
+    "1 more": "skipped",
+  });
+  assert.deepEqual([c.results[1].got, c.results[1].out, c.results[1].at], ["3", "hello", { path: "z.zig", line: 13 }]);
+  assert.equal(c.results[4].got, "abd");
+  assert.equal(c.results[5].at!.line, 32);
+  assert.deepEqual([c.passed, c.total], [1, 6]);
 });

@@ -55,6 +55,7 @@ function theme() {
     "editorGutter.background": v("--bg"),
     "editorLineNumber.foreground": v("--ink-4"),
     "editorLineNumber.activeForeground": v("--ink-2"),
+    "editorUnnecessaryCode.opacity": "#000000b8", // what is not used is quieter, and can still be read
     "editor.lineHighlightBackground": v("--surface"),
     "editor.lineHighlightBorder": "#00000000",
     "editor.selectionBackground": v("--press"),
@@ -176,6 +177,8 @@ function color(lang: string) {
     getInitialState: () => new State(INITIAL),
     tokenizeEncoded(line: string, state: any) {
       if (line.length > 20000) return { tokens: new Uint32Array([0, id | (1 << 15) | paper]), endState: state };
+      // A quote left open in one cell is none in the next.
+      if (lang === "python" && /^# ?%%/.test(line)) state = new State(INITIAL);
       const { tokens, ruleStack } = grammar.tokenizeLine2(line, state.stack, 500);
       for (let i = 1; i < tokens.length; i += 2)
         tokens[i] = (tokens[i] & 0x7f00) | id | (seat[(tokens[i] >>> 15) & 0x1ff] << 15) | paper;

@@ -8,13 +8,15 @@ import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
-import { Fail, inside } from "../../http.ts";
+import { Fail, full, inside } from "../../http.ts";
+import { Once } from "../../once.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
 import { guard, launch, PATH, pipes, words } from "./guard.ts";
 import { bookshop, Postgres } from "./sql.ts";
+import { Plots } from "./plots.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
@@ -38,7 +40,8 @@ export type StartOptions = {
   /** SQL: only this part of the file. */ only?: [number, number];
 };
 export type Run = {
-  build(workspace: string, request: RunRequest, signal?: AbortSignal): Promise<Build>;
+  /** With `test`, the tests in a file of Rust, Go or Zig, as programs that run them. */
+  build(workspace: string, request: RunRequest, signal?: AbortSignal, test?: boolean): Promise<Build>;
   /** Builds and starts. `on` hears every change of state and all output. */
   start(
     workspace: string,
@@ -59,6 +62,7 @@ export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
   const builder = new Builder(app);
   const pg = new Postgres(app);
+  const plots = new Plots(app);
   const live = new Map<string, Live>();
   void guard();
 
@@ -67,6 +71,7 @@ export default function (app: App) {
     const entry = inside(dir, request.path);
     const lang = langOf(request.path);
     const abort = new AbortController();
+    let drawing: ReturnType<Plots["begin"]> | undefined;
     const id = randomUUID().slice(0, 8);
     const l: Live = {
       id,
@@ -111,6 +116,8 @@ export default function (app: App) {
       const args = [...b.args, ...words(request.args)];
       const files = new Files(dir, b.cwd);
       if (request.options?.warnings && b.text) out(says(b.text));
+      if (lang === "python" && !lesson && !o.plain)
+        drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
       const how = await launch(b.file, args, {
         stdin: request.stdin,
@@ -119,7 +126,11 @@ export default function (app: App) {
         fixed: request.options?.fixed || !!lesson,
         clean: !!lesson,
         exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined,
-        env: { ...b.env, ...(lesson ? await recorded(lesson, b.cwd) : {}) },
+        env: {
+          ...b.env,
+          ...drawing?.env,
+          ...(lesson ? await recorded(lesson, b.cwd) : { OCSR_WORKSPACE: workspace }),
+        },
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");
@@ -188,9 +199,14 @@ export default function (app: App) {
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       const lacks =
         lang === "python" && end.code
-          ? /ModuleNotFoundError: No module named '(\w+)/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
+          ? // Not `sklearn.cross_validation`: sklearn is there, and has no such part any more.
+            /ModuleNotFoundError: No module named '(\w+)'/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
           : undefined;
-      const missing = lacks && app.use<Pythons>("pythons").offers(lacks) ? { missing: lacks } : {};
+      const pythons = app.use<Pythons>("pythons");
+      const missing = lacks && {
+        missing: lacks,
+        ...(pythons.offers(lacks) ? {} : { install: pythons.command(lacks, dirname(entry), dir) }),
+      };
       if (types)
         void types.then(
           (p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] }),
@@ -202,10 +218,12 @@ export default function (app: App) {
       .catch((e): Partial<RunState> => {
         if (e?.name === "AbortError") return { ok: false, code: null, message: "Stopped" };
         if (!(e instanceof Fail)) console.error(e);
-        out(says((e instanceof Fail ? e.message : `ocsr could not run this: ${e?.message || e}`) + "\n"));
+        const why = full(e) ? "The disk is full." : `ocsr could not run this: ${e?.message || e}`;
+        out(says((e instanceof Fail ? e.message : why) + "\n"));
         return { ok: false, code: null, message: "Could not run" };
       })
       .then((end) => {
+        drawing?.end();
         l.show.end();
         set({ ...end, phase: "done", flood: undefined, waiting: undefined });
         live.delete(id);
@@ -311,7 +329,7 @@ export default function (app: App) {
     await l.done;
   };
   const api: Run = {
-    build: (w, r, s) => builder.build(w, r, s),
+    build: (w, r, s, t) => builder.build(w, r, s, t),
     stop,
     start: (w, r, on, o) => {
       const l = start(w, r, on, o);
@@ -330,11 +348,11 @@ export default function (app: App) {
 
   /* ── The windows of a workspace ────────────────────────────────────────── */
   type Seat = { ws: WebSocket; watching?: ReturnType<Show["watch"]> };
-  type Room = { seats: Set<Seat>; now?: Live; turn: number };
+  type Room = { seats: Set<Seat>; now?: Live; turn: number; once: Once };
   const rooms = new Map<string, Room>();
   const room = (id: string) => {
     let r = rooms.get(id);
-    if (!r) rooms.set(id, (r = { seats: new Set(), turn: 0 }));
+    if (!r) rooms.set(id, (r = { seats: new Set(), turn: 0, once: new Once() }));
     return r;
   };
   app.socket("/ws/run/:workspace", (ws, c) => {
@@ -382,6 +400,7 @@ export default function (app: App) {
       } catch {
         return;
       }
+      if (!r.once.take(ws, m)) return;
       const l = r.now;
       if (m.drawn) seat.watching?.drawn(m.drawn);
       else if (m.in !== undefined) l?.tty?.write(String(m.in));

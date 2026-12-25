@@ -167,12 +167,16 @@
     desk.mark(id, { seconds: phase === "ended" ? 0 : Math.floor(reel.at) });
     last = desk.sources.find((s) => s.id === id)?.at;
   }
+  $effect(() => on("leaving", mark));
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
   function call(title: string, by?: string) {
     if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
-    if (desk.sources.length === 1 && Object.values(names).includes(desk.ws!.name)) desk.set({ name: title });
     reel.title = title;
-    desk.patch(id, { title, ...(by ? { by } : {}) });
+    desk.patch(
+      id,
+      { title, ...(by ? { by } : {}) },
+      Object.values(names).find((n) => n === desk.ws!.name),
+    );
   }
 
   /* ── And is spoken to ── */

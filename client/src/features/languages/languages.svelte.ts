@@ -73,8 +73,14 @@ class Languages {
   }
 
   private follow(model: M.editor.ITextModel) {
-    if (model.uri.scheme === "file")
-      for (const name of serversFor[langOf(model.uri.path)] || []) this.link(name)?.add(model);
+    if (model.uri.scheme !== "file") return;
+    const lang = langOf(model.uri.path);
+    const go = () => (serversFor[lang] || []).forEach((name) => this.link(name)?.add(model));
+    if (lang !== "notebook") return go();
+    // One written for R, or one that cannot be read, is not Python. Whose text this is, is known a moment later.
+    queueMicrotask(() => {
+      if (!model.isDisposed() && [...ide.docs.all.values()].some((d) => d.model === model && d.lang === lang)) go();
+    });
   }
   private link(name: string) {
     const id = desk.ws?.id;

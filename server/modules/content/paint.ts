@@ -96,7 +96,10 @@ export async function ready(langs: Iterable<string>) {
         got.get(g!) ??
         (got.set(
           g!,
-          import(`shiki/langs/${g}.mjs`).then((m) => now!.loadLanguage(m.default)),
+          // Python with what people write in notebooks besides it, as in the editor.
+          (g === "python" ? import("../../../shared/magics.ts") : import(`shiki/langs/${g}.mjs`)).then((m) =>
+            now!.loadLanguage(m.default),
+          ),
         ),
         got.get(g!)),
     ),

@@ -80,7 +80,7 @@
   );
   /** Whether the time machine can follow this test: it needs a program it can record, and a test that has a run of its own. */
   const watchable = (t: Result) =>
-    !!commands["trace.record"] && t.id !== "end" && traced.has(langOf(checker.path ?? ""));
+    !!commands["trace.record"] && t.id !== "end" && !checker.what?.langs && traced.has(langOf(checker.path ?? ""));
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
@@ -517,6 +517,9 @@
     text-decoration: underline;
     text-decoration-color: var(--line-3);
     text-underline-offset: 3px;
+  }
+  .link:first-child {
+    margin-left: 0;
   }
   .link:hover {
     color: var(--ink);

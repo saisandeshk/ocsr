@@ -30,6 +30,7 @@
   } from "@lucide/svelte";
   import { onMount, untrack } from "svelte";
   import type { Place, SiteSays } from "../../../../shared/helper";
+  import { enter, portOf, through } from "../../../../shared/ports";
   import type { Source } from "../../../../shared/types";
   import type { Look } from "../../../../shared/web";
   import { api } from "../../core/api";
@@ -84,12 +85,15 @@
   let box = $state<HTMLInputElement>();
   let nudge = $state(0);
   const at = $derived(pretty(url));
-  const host = $derived(hostOf(url));
+  /** A program of the reader's own shows itself as it is, unless they want it dark. */
+  const mine = $derived(!!portOf(url));
+  const host = $derived(hostOf(through(url, location.origin)));
   const zoom = $derived(hostPrefs(host).zoom || 1);
-  const dark = $derived(hostPrefs(host).dark ?? prefs.darkPages);
+  const dark = $derived(hostPrefs(host).dark ?? (!mine && prefs.darkPages));
   const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
   const live = $derived(helper.ready && !bad);
-  const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change);
+  const patch = (change: Partial<Source>, stood?: string) =>
+    desk.sources.some((s) => s.id === id) && desk.patch(id, change, stood);
   const named = titleOf(first);
 
   /* ── The page speaks ── */
@@ -102,9 +106,10 @@
       loading = false;
       void fell(m.url, m.error);
     } else if (m.say === "here") here(m);
-    else if (m.say === "title") call(m.title);
+    else if (m.say === "title") call(m.title, m.head);
     else if (m.say === "icon") patch({ icon: m.data || undefined });
     else if (m.say === "scroll") {
+      if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
       trail.steps[trail.i].at = m.at;
       mark(m.at);
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
@@ -151,7 +156,7 @@
     url = m.url;
     failed = null;
     silent = false;
-    gone = (m.status === 404 || m.status === 410) && !m.url.startsWith("https://web.archive.org/");
+    gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
     draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
@@ -162,13 +167,21 @@
   }
   const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
-  function call(said: string) {
+  function call(said: string, head?: string) {
     if (failed) return;
     const title = nameOf(said, url);
-    if (desk.ws?.name === named && desk.sources.length === 1 && !gate(url)) desk.set({ name: title });
-    patch({ title });
+    const path = (href?: string) => (href ? split(href).url.replace(/#.*/, "") : "");
+    const here = path(url);
+    // The same name for another page, in this tab or beside it, tells nobody which one this is.
+    const taken =
+      (titles.get(title) ?? here) !== here ||
+      desk.sources.some((s) => s.id !== id && s.title === title && path(s.url) !== here);
+    if (!titles.has(title)) titles.set(title, here);
+    patch({ title: taken && head ? head : title }, gate(url) ? undefined : named);
   }
-  const ask = (at: string) => api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
+  const titles = new Map<string, string>();
+  const ask = async (at: string) =>
+    portOf(at) ? null : api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
   /** The desk reads a PDF better than a frame does. When nothing else was open here, it takes this tab's place. */
   function pdf(at: string, l: Look | null, instead: boolean) {
     if (l?.type !== "application/pdf" || !sourceViews.has("pdf")) return false;
@@ -266,12 +279,12 @@
     site.ask(id, { ask: "find", text: "" });
     site.focus(id);
   }
-  const tab = () => void window.open(url, "_blank", "noopener");
+  const tab = () => void window.open(enter(url, location.origin), "_blank", "noopener");
   const copy = () => navigator.clipboard.writeText(url).then(() => toast("Copied the address"), fail);
   /** For sites that insist on a window of their own: one that covers the reading side and leaves the code in view. */
   const aside = () =>
     void window.open(
-      url,
+      enter(url, location.origin),
       "ocsr-beside",
       `popup,width=${Math.round(hole!.clientWidth)},height=${Math.round(innerHeight)},left=${screenX + Math.round(hole!.getBoundingClientRect().left)},top=${screenY}`,
     );
@@ -468,7 +481,7 @@
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
-    { label: "Archived copy", icon: Archive, run: () => visit(archived(url)) },
+    ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
     { label: "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
 </script>
@@ -603,7 +616,7 @@
         <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
-          src={url}
+          src={enter(url, location.origin)}
           title={source.title}
           allow="fullscreen; clipboard-write; autoplay"
         ></iframe>{/key}
@@ -650,7 +663,8 @@
     width: 100%;
     height: 100%;
     border: 0;
-    background: #fff;
+    /* Seen until the site answers. From then on the browser puts white under a page that has no color of its own. */
+    background: var(--surface);
   }
   /* The page lies behind the app here while something floats over it, so nothing may be painted in front of it. */
   :global(.pane:has(> .views > .on > .site > .clear)) {

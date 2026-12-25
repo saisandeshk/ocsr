@@ -65,7 +65,8 @@ export type SiteSays =
   /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there; `status` is what the
    *  server answered, when it was asked. */
   | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload"; status?: number }
-  | { say: "title"; title: string }
+  /** `head`: the heading at the top of the page, once it is there. */
+  | { say: "title"; title: string; head?: string }
   | { say: "icon"; data: string }
   | { say: "scroll"; at: Place }
   | { say: "open"; url: string; quiet: boolean }

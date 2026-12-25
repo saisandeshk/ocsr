@@ -115,11 +115,11 @@ class Program:
             return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
 
     def busy(self, seconds):
-        """The share of this time in which the program kept a processor busy."""
+        """The share of this time in which the program kept a processor busy, or stood in line for one."""
 
         def used():
-            with open(f"/proc/{self.pid}/stat") as f:
-                return sum(map(int, f.read().rpartition(")")[2].split()[11:13])) / os.sysconf("SC_CLK_TCK")
+            with open(f"/proc/{self.pid}/schedstat") as f:
+                return sum(map(int, f.read().split()[:2])) / 1e9
 
         before = used()
         time.sleep(seconds)

@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { api, socket } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
+  import { Post } from "../../core/post";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Find from "./Find.svelte";
@@ -21,13 +22,10 @@
     let tries = 0;
     let timer = 0;
     let look_ = 0;
+    let quiet = 0;
     let gone = false;
-    const waiting: string[] = [];
-    const send = (m: object) => {
-      const s = JSON.stringify(m);
-      if (ws?.readyState === 1) ws.send(s);
-      else if ("in" in m && waiting.length < 400) waiting.push(s);
-    };
+    const post = new Post();
+    const send = (m: object) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
     // Paths in the output are relative to where the shell stands, so that is asked again whenever it has said something.
     const where = () => {
       clearTimeout(look_);
@@ -42,7 +40,7 @@
     };
     const t = new Screen(host, {
       label: `Terminal ${name}`,
-      onInput: (text) => send({ in: text }),
+      onInput: (text) => post.send({ in: text }),
       onSize: (cols, rows) => send({ size: [cols, rows] }),
       onDrawn: (n) => send({ drawn: n }),
       find: (p) => fileAt(p, cwd),
@@ -58,17 +56,24 @@
         tries = 0;
         away = false;
         t.announce();
-        for (const s of waiting.splice(0)) w.send(s);
-        const first = terminals.typed(id);
-        if (first) setTimeout(() => send({ in: first }), 250);
+        post.open(w);
       };
       w.onmessage = (e) => {
-        if (typeof e.data === "string" && e.data.startsWith('{"ended"')) {
-          gone = true;
+        if (typeof e.data === "string" && !e.data.startsWith('{"replay"')) {
+          const m = JSON.parse(e.data);
+          if (m.got) post.got(m.got);
+          else gone = !!m.ended;
           return;
         }
         t.receive(e.data);
         where();
+        // What is to be typed waits for the prompt: a shell that is still starting would show it twice.
+        if (typeof e.data === "string") return;
+        clearTimeout(quiet);
+        quiet = window.setTimeout(() => {
+          const first = terminals.typed(id);
+          if (first) post.send({ in: first });
+        }, 120);
       };
       w.onclose = () => {
         if (gone || ws !== w) return;
@@ -82,6 +87,7 @@
       gone = true;
       clearTimeout(timer);
       clearTimeout(look_);
+      clearTimeout(quiet);
       ws?.close();
       terminals.screens.delete(id);
       t.end();

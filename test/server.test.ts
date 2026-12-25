@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
 let d: Desk;
@@ -62,4 +64,28 @@ test("files stay inside their workspace, and a change on disk is not overwritten
     (await d.api("PUT", `/workspaces/${w}/file/a.txt`, { text: "mine", at: one.at, force: true })).status,
     200,
   );
+});
+test("a tree is complete however wide it is, and a long text is known by where its lines begin", async () => {
+  const w = (await d.api("POST", "/workspaces", { name: "large" })).data.id;
+  const { dir } = (await d.api("GET", "/workspaces/" + w)).data;
+  for (const f of ["many", "shut"]) mkdirSync(join(dir, f));
+  for (let i = 0; i < 4000; i++) writeFileSync(join(dir, "many", `f${i}.txt`), "");
+  chmodSync(join(dir, "shut"), 0);
+  const tree = (await d.api("GET", `/workspaces/${w}/tree`)).data;
+  chmodSync(join(dir, "shut"), 0o755);
+  assert.deepEqual(tree.map((e: any) => [e.path, e.children?.length]).slice(0, 2), [
+    ["many", 4000],
+    ["shut", 0],
+  ]);
+  assert.equal(tree[0].children[3999].path, "many/f3999.txt");
+  const url = `/workspaces/${w}/file/run.log?lines=`;
+  const log = (n: number, end = "\n") => writeFileSync(join(dir, "run.log"), "a line\n".repeat(n) + "last" + end);
+  log(1200);
+  const all = (await d.api("GET", url + 0)).data;
+  assert.deepEqual(all, { from: 0, at: [3500, 7000], rest: 201, end: 8405 });
+  log(1700, "");
+  assert.deepEqual((await d.api("GET", url + 7000)).data, { from: 7000, at: [10500], rest: 201, end: 11904 });
+  // Written anew, and shorter: what was counted before counts no longer.
+  log(3);
+  assert.deepEqual((await d.api("GET", url + 7000)).data, { from: 0, at: [], rest: 4, end: 26 });
 });

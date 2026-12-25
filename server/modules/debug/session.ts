@@ -40,6 +40,8 @@ export class Session {
   private reason?: Why;
   private last?: number;
   private once?: Point;
+  /** How many of Rust's panics were seen on this screen. */
+  private panics = 0;
   private libraries = false;
   private stepping?: Go;
   private leaving?: string;
@@ -210,6 +212,7 @@ export class Session {
     this.built = built;
     this.near = reached(built, this.dir);
     this.mark = randomUUID();
+    this.panics = 0;
     const screen = (this.screen = new Screen(
       this.size,
       (data) => this.screen === screen && this.tell({ say: "out", data }),
@@ -247,11 +250,12 @@ export class Session {
         COLORTERM: "truecolor",
         ...built.env,
         OCSR_DEBUG: this.mark,
+        OCSR_WORKSPACE: this.workspace,
       }).filter(
         ([k, v]) => v !== undefined && !/^(OCSR_(HOME|CACHE|PORT)|NODE_OPTIONS|INVOCATION_ID|JOURNAL_STREAM)$/.test(k),
       ),
     ) as Record<string, string>;
-    const points = this.points.filter((p) => p.kind !== "data" || p.lasting);
+    const points = this.stops.filter((p) => p.kind !== "data" || p.lasting);
     const start =
       this.first ??
       !points.some(
@@ -309,7 +313,7 @@ export class Session {
     this.n++;
     const run = this.run;
     const e = this.engine!;
-    const panic = this.points.find((p) => p.kind === "exception" && p.name === "panic");
+    const panic = this.stops.find((p) => p.kind === "exception" && p.name === "panic");
     const how = this.stepping;
     this.stepping = undefined;
     if (w.kind === "step" && how === "out") w.out = this.leaving;
@@ -318,8 +322,13 @@ export class Session {
       if (w.kind === "point" && w.points?.every((p) => p === "once")) this.reason = { ...w, kind: "step" };
       void this.sync().catch(() => {});
     }
-    if (panic && w.points?.includes(panic.id))
-      w.message = [...(this.screen?.kept ?? "").matchAll(/panicked at [^\r\n]*:\r?\n([^\r\n]+)/g)].at(-1)?.[1]; // Rust has just printed why
+    if (panic && w.points?.includes(panic.id)) {
+      // Rust has just printed why. That may still be on its way through the terminal.
+      const said = () => [...(this.screen?.kept ?? "").matchAll(/panicked at [^\r\n]*:\r?\n([^\r\n]+)\r?\n/g)];
+      for (let i = 0; i < 50 && said().length <= this.panics; i++) await new Promise((r) => setTimeout(r, 10));
+      this.panics = said().length;
+      w.message = said().at(-1)?.[1];
+    }
     const seen = await e.look({ ...this.want, thread: w.thread, depth: 40 });
     if (run !== this.run || this.engine !== e) return;
     // Stepping past the end of main lands in the C library, where there is nothing to see. Let the program finish.
@@ -374,16 +383,22 @@ export class Session {
       frames,
       threads,
       ...(rest.code ? { code: { ...rest.code, path: own(rest.code.path ?? undefined) } } : {}),
-      ...why(this.reason ?? { kind: "pause" }, seen, this.points, this.last, this.screen?.kept),
+      ...why(this.reason ?? { kind: "pause" }, seen, this.stops, this.last, this.screen?.kept),
     };
     this.tell({ say: "state", state: this.state });
     this.tell({ say: "shot", shot: this.shot });
     if (points) this.tell({ say: "points", list: this.ours(points) });
   }
+  /** Where the program stops: what was asked for, and always the failure nobody handles. */
+  private get stops(): Point[] {
+    const name = this.engine?.always;
+    if (!name || this.points.some((p) => p.kind === "exception" && p.name === name)) return this.points;
+    return [...this.points, { id: name, kind: "exception", name }];
+  }
   private async sync() {
     if (!this.engine || !["running", "stopped"].includes(this.state.phase)) return [];
     const list = await this.engine.points(
-      this.once ? [...this.points, this.once] : this.points,
+      this.once ? [...this.stops, this.once] : this.stops,
       this.state.phase === "stopped" ? this.spot() : {},
     );
     this.tell({ say: "points", list: this.ours(list) });

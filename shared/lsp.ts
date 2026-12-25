@@ -5,6 +5,7 @@ export const serversFor: Record<string, string[]> = {
   c: ["clangd"],
   cpp: ["clangd"],
   python: ["basedpyright", "ruff"],
+  notebook: ["basedpyright", "ruff"],
   rust: ["rust-analyzer"],
   zig: ["zls"],
   go: ["gopls"],
@@ -19,6 +20,7 @@ export const protocolName: Record<string, string> = {
   jsx: "javascriptreact",
   tsx: "typescriptreact",
   bash: "shellscript",
+  notebook: "python",
 };
 
 /** Sent as "ocsr/state" when it changes, and to every window that connects. `caps` comes with "ready"; `message` says what went wrong. */

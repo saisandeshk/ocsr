@@ -40,6 +40,8 @@ class Debugger {
   private waits = new Map<number, { ok: (r: any) => void; no: (e: Error) => void }>();
   private queue: string[] = [];
   private tries = 0;
+  /** The line was cut in the middle, and what the server says first tells whether the program is still there. */
+  private back = false;
   private timer = 0;
   private lag = 0;
   private sink: Sink | null = null;
@@ -58,7 +60,10 @@ class Debugger {
   private setPoints(points: Point[]) {
     this.keep({ points });
     this.draw();
-    if (this.live) void this.ask({ do: "points", list: $state.snapshot(points) as Point[] }).catch(fail);
+    if (this.live) this.sync();
+  }
+  private sync() {
+    void this.ask({ do: "points", list: $state.snapshot(this.points) as Point[] }).catch(() => {});
   }
   at(path: string, line: number) {
     return (
@@ -109,15 +114,20 @@ class Debugger {
     const ws = (this.ws = socket(`/ws/debug/${id}?window=${me}`));
     ws.onopen = () => {
       this.tries = 0;
+      this.back = this.away;
       this.away = false;
       for (const m of this.queue.splice(0)) ws.send(m);
+      if (!this.back) return;
+      this.sync(); // the points and what is unfolded may have changed meanwhile
+      this.want();
     };
     ws.onmessage = (e) => this.ws === ws && this.hear(JSON.parse(e.data));
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      for (const w of this.waits.values()) w.no(new Error("The desk is not answering."));
+      for (const w of this.waits.values()) w.no(new Error("Your machine is not answering."));
       this.waits.clear();
+      this.queue = [];
       if (this.live) {
         this.away = true;
         this.timer = window.setTimeout(() => this.connect(), Math.min(6000, 300 * 1.7 ** this.tries++));
@@ -126,6 +136,8 @@ class Debugger {
   }
   ask<T = any>(m: Asks): Promise<T> {
     this.connect();
+    // A step that is made when the line is back, minutes after the key, surprises more than it helps.
+    if (this.away) return Promise.reject(new Error("Your machine is not answering."));
     return new Promise((ok, no) => {
       const n = this.n++;
       this.waits.set(n, { ok, no });
@@ -159,6 +171,8 @@ class Debugger {
     }
     if (m.say === "state") {
       const was = this.state.phase;
+      const lost = this.back && m.state.phase === "idle";
+      this.back = false;
       this.state = m.state;
       clearTimeout(this.lag);
       this.slow = false;
@@ -170,7 +184,8 @@ class Debugger {
             this.draw();
           }
         }, 250);
-      if (m.state.phase === "ended") {
+      if (lost) toast("Debugging has ended, because the desk was started again.");
+      if (m.state.phase === "ended" || lost) {
         this.shot = null;
         this.status = {};
         this.draw();
@@ -209,12 +224,7 @@ class Debugger {
   /* ── Doing ─────────────────────────────────────────────────────────────── */
   /** `first`: stop at the first line, or never there. Left out: there when nothing else would stop it, neither a breakpoint nor
       the crash its last run ended with. */
-  async launch(
-    first?: boolean,
-    path = ide.active && !ide.tab?.virtual && debugs.has(langOf(ide.active))
-      ? ide.active
-      : (this.state.path ?? runner.path),
-  ) {
+  async launch(first?: boolean, path = runner.path ?? this.state.path) {
     if (!path || !debugs.has(langOf(path)))
       return void toast(
         path ? `${path.split("/").pop()} is not something the debugger can run.` : "Open a program to debug it.",
@@ -419,16 +429,21 @@ class Debugger {
   }
   private taught = false;
   edit = $state.raw<Point | null>(null);
+  /** Asks when to stop at a line, or what to print there. */
+  shape(path: string, line: number, prints = false) {
+    const p = this.at(path, line) ?? { id: crypto.randomUUID().slice(0, 8), kind: "line", path, line };
+    this.edit = { ...p, ...(prints ? { log: p.log ?? "" } : {}) };
+  }
   private menu(path: string, line: number) {
     const p = this.at(path, line);
-    const fresh = (): Point => p ?? { id: crypto.randomUUID().slice(0, 8), kind: "line", path, line };
     return [
       { label: p ? "Remove the breakpoint" : "Stop here (breakpoint)", keys: "F9", run: () => this.toggle(path, line) },
       {
-        label: p?.if || p?.hits ? "Change its condition" : "Stop here only when …",
-        run: () => (this.edit = { ...fresh() }),
+        label: p?.if || p?.hits ? "Change its condition" : "Stop here only when…",
+        keys: "Shift+F9",
+        run: () => this.shape(path, line),
       },
-      { label: "Print something here instead", run: () => (this.edit = { ...fresh(), log: p?.log ?? "" }) },
+      { label: "Print something here instead", run: () => this.shape(path, line, true) },
       ...(this.stopped
         ? [
             { label: "Run to this line", keys: "Mod+F10", run: () => this.to(path, line) },

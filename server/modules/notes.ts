@@ -7,7 +7,7 @@ import { blocksOf, exported, type NoteBlock, type NoteGroup, type NoteLink } fro
 import type { Atlas, WorkspaceCard } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail, inside } from "../http.ts";
-import { tree } from "./files.ts";
+import { names } from "./files.ts";
 import type { Workspaces } from "./workspaces.ts";
 
 const wordsOf = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -160,10 +160,7 @@ export default function (app: App) {
   });
   app.route("GET", "/api/notes/links", async (c) => {
     const here = c.query("workspace");
-    const files: string[] = [];
-    const walk = (list: ReturnType<typeof tree>) =>
-      list.forEach((e) => (e.dir ? walk(e.children || []) : files.push(e.path)));
-    if (here) walk(tree(spaces.dir(here)));
+    const files = here ? names(spaces.dir(here)) : [];
     let atlas: Atlas | undefined;
     try {
       const offered = app.use("content").atlas;

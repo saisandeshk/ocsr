@@ -18,7 +18,7 @@ export const free = (name: string) => {
 };
 export async function create(s: Starter, lang = langOf(s.name)) {
   const name = free(s.name);
-  if (starters[lang]) setPref("lang", lang);
+  if (starters[lang] && lang !== "notebook") setPref("lang", lang);
   try {
     await ide.write({ [name]: s.text }, { open: false });
     await ide.open(name, s.at ? { line: s.at[0], column: s.at[1] } : {});
@@ -33,6 +33,7 @@ export const fresh = (): Item[] => [
   "line",
   ...Object.keys(starters)
     .slice(0, 9)
+    .concat("notebook")
     .map((l) => ({
       label: langName[l] || l,
       note: starters[l].name,
@@ -87,7 +88,7 @@ registerLookup({
     const lang = langOf(name);
     const s = starters[lang];
     const here = (text: string, at?: [number, number]) => create({ name, text, at });
-    const plain = /\.h(pp)?$/.test(name) || !s?.text ? undefined : s;
+    const plain = /\.h(pp)?$/.test(name) || !s?.text || lang === "notebook" ? undefined : s;
     // The first file of a language, and one called main, are programs. The others are their parts.
     const program =
       /(^|\/)(main|index|app|test)\b[^/]*$/i.test(name) || !ide.files().some((f) => langOf(f.path) === lang);
@@ -100,7 +101,7 @@ registerLookup({
     });
     return [
       ...(!plain
-        ? [row(`Create ${name}`)]
+        ? [row(`Create ${name}`, lang === "notebook" ? s : undefined)]
         : program
           ? [row(`Create ${name}`, plain), row(`Create ${name}, empty`)]
           : [row(`Create ${name}`), row(`Create ${name}, with a program to start from`, plain)]),

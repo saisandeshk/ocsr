@@ -128,9 +128,16 @@ test("Shift steps over a call; up and down go to where a call begins and ends", 
 });
 test("a click in the margin goes to the next time that line ran", async () => {
   const click = async (n: number, shift = false) => {
-    const b = (await page
-      .locator(".monaco-editor .margin-view-overlays .line-numbers", { hasText: new RegExp(`^${n}$`) })
-      .boundingBox())!;
+    const number = page.locator(".monaco-editor .margin-view-overlays .line-numbers", {
+      hasText: new RegExp(`^${n}$`),
+    });
+    // The editor may be drawing its lines anew just now.
+    let b = await number.boundingBox();
+    for (let i = 0; !b && i < 50; i++) {
+      await page.waitForTimeout(40);
+      b = await number.boundingBox();
+    }
+    assert.ok(b, `line ${n} is on the screen`);
     if (shift) await page.keyboard.down("Shift");
     await page.mouse.click(b.x - 8, b.y + b.height / 2);
     if (shift) await page.keyboard.up("Shift");

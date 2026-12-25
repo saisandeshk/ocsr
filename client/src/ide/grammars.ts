@@ -2,7 +2,7 @@
 export const grammars: Record<string, () => Promise<any>> = {
   c: () => import("shiki/langs/c.mjs"),
   cpp: () => import("shiki/langs/cpp.mjs"),
-  python: () => import("shiki/langs/python.mjs"),
+  python: () => import("../../../shared/magics"),
   rust: () => import("shiki/langs/rust.mjs"),
   zig: () => import("shiki/langs/zig.mjs"),
   go: () => import("shiki/langs/go.mjs"),

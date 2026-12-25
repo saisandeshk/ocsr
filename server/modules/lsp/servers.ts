@@ -4,11 +4,15 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
+import { fitting, seen } from "../cells/checks.ts";
+import { certain, telling } from "./certain.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
   dir: string;
   tools: Tools;
+  /** The Python that runs this folder's programs. */
+  python: () => Promise<string>;
   files: () => string[];
   open: () => string[];
   memo: Record<string, any>;
@@ -25,6 +29,12 @@ export type Spec = {
   pull?: boolean;
   /** It learns of a file that changed or went while closed only by being shown it. */
   shown?: RegExp;
+  /** It says when it begins to read all files and when it is done, even when it knew them already. */
+  tells?: boolean;
+  /** What it is given instead of a text, as many lines of the same length. */
+  seen?: (text: string, path: string) => string;
+  /** Which of the problems it reports are any. */
+  fitting?: (list: any[], text: string, path: string) => any[];
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
   diagnose?: (d: any, all: any[]) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
@@ -85,6 +95,7 @@ export function makeFlags(text: string) {
     ),
   ];
 }
+const MANY = 4000;
 function compileCommands(p: Place) {
   const files = p.files();
   const sources = files.filter((f) => /\.(c|h)$/i.test(f) || cpp.test(f));
@@ -97,7 +108,10 @@ function compileCommands(p: Place) {
   const gcc = which("gcc") || which("clang") || "gcc";
   const gxx = which("g++") || which("clang++") || "g++";
   const out: Record<string, { workingDirectory: string; compilationCommand: string[] }> = {};
-  for (const f of new Set([...(project ? [] : sources), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
+  // More than a few thousand would keep the machine busy for an hour. Then only what stands beside the open files is read.
+  const near = new Set(p.open().map((f) => dirname(f)));
+  const own = sources.length > MANY ? sources.filter((f) => near.has(dirname(f))) : sources;
+  for (const f of new Set([...(project ? [] : own), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
     const inside = f.startsWith(p.dir + "/");
     const stem = f.replace(/\.[^.]+$/, "");
     const isHeader = header.test(f) || !inside;
@@ -231,6 +245,7 @@ export const specs: Record<string, Spec> = {
         cmd,
         args: [
           "--background-index",
+          "--background-index-priority=normal", // somebody may be waiting for a new name
           "-j=4",
           "--completion-style=detailed",
           "--header-insertion=iwyu",
@@ -247,6 +262,7 @@ export const specs: Record<string, Spec> = {
       };
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
+    tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
@@ -273,13 +289,16 @@ export const specs: Record<string, Spec> = {
 
   basedpyright: {
     tool: "basedpyright",
+    seen,
+    fitting: (list, text, path) => certain(fitting(list, text, path), text),
+    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
     async later(p) {
-      p.memo.python = await p.tools.python(p.dir);
+      p.memo.python = await p.python();
     },
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },
@@ -331,6 +350,8 @@ export const specs: Record<string, Spec> = {
   // Formatting, imports, and the few checks that catch real mistakes rather than taste.
   ruff: {
     tool: "ruff",
+    seen,
+    fitting,
     async launch(p) {
       return {
         cmd: (await p.tools.ensure("ruff")).path,
@@ -568,8 +589,20 @@ export const specs: Record<string, Spec> = {
         logLevel: "error",
       },
     }),
-    // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
     mend: {
+      // What mends the code first, in words; then the ways to have ShellCheck be quiet about it.
+      "textDocument/codeAction": (r: any[]) => {
+        const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
+        const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+          const [, rule, where] = quiet(a) ?? [];
+          return {
+            ...a,
+            title: rule ? `Ignore ${rule} ${where === "this" ? "here" : "in this file"}` : says(a) || a.title,
+          };
+        });
+      },
+      // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
       "textDocument/hover": (r) => {
         const v = r?.contents?.value;
         if (!v?.startsWith("``` man")) return r;

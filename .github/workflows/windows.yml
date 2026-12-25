@@ -27,6 +27,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: The machine
+        timeout-minutes: 12 # WSL sometimes never ends its own installation
         shell: pwsh
         run: |
           wsl --install -d Ubuntu-24.04 --no-launch

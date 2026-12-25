@@ -1,4 +1,5 @@
 // Addresses as people read them.
+import { portOf } from "../../../../shared/ports.ts";
 import { address } from "../../core/link.ts";
 
 /** Takes the ":~:text=…" part off an address: the page never sees it, and with it the same page would look like another. */
@@ -23,7 +24,8 @@ export const hostOf = (href: string) => {
     return "";
   }
 };
-export const siteName = (href: string) => hostOf(href).replace(/^www\./, "");
+/** On the reader's own machine, the port says which program it is. */
+export const siteName = (href: string) => (portOf(href) ? new URL(href).host : hostOf(href).replace(/^www\./, ""));
 
 /** A title from the address alone, to show until the page has said its own. */
 export function titleOf(href: string) {
@@ -67,8 +69,8 @@ export const walled = (href: string) =>
 export function pretty(href: string) {
   const u = new URL(href);
   return {
-    plain: u.protocol === "http:" ? "http://" : "",
-    host: siteName(href) + (u.port ? ":" + u.port : ""),
+    plain: u.protocol === "http:" && !portOf(u) ? "http://" : "",
+    host: hostOf(href).replace(/^www\./, "") + (u.port ? ":" + u.port : ""),
     rest: decode((u.pathname + u.search).replace(/\/$/, "") + u.hash),
   };
 }

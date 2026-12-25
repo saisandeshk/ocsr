@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { telling } from "../server/modules/lsp/certain.ts";
+import { Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
 // The real language servers. The first time on a machine they are fetched, which these tests do not wait for: then they skip.
@@ -80,6 +84,12 @@ async function server(name: string, path: string, languageId: string, text: stri
               m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length,
           )?.params.diagnostics,
       ),
+    /** Nothing is wrong any more. */
+    clean: () =>
+      until(() => {
+        const last = said.findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri);
+        return last && !last.params.diagnostics.some((x: any) => x.severity < 4);
+      }),
     close: () => ws.close(),
   };
 }
@@ -170,6 +180,137 @@ test("Python: numpy completes, and a wrong name is found", async (t) => {
   assert.ok((await s.problems())?.some((x: any) => /undefined_name/.test(x.message)));
   s.close();
 });
+test("Python without types: what will go wrong is said, and what is only guessed is not", async (t) => {
+  const lines = async (path: string, text: string) => {
+    const s = await server("basedpyright", path, "python", text);
+    if (!s) return null;
+    const all: any[] = (await s.problems())!;
+    s.close();
+    // What is only drawn paler, as a name nobody uses, is no complaint.
+    return [...new Set(all.filter((x) => x.severity < 4).map((x) => x.range.start.line + 1))].sort((a, b) => a - b);
+  };
+  // Right, every line of it, whatever a checker thinks of `None`.
+  const right = `import re
+
+
+class Node:
+    def __init__(self, value, next=None):
+        self.value = value
+        self.next = next
+        self.left = None
+
+
+head = None
+for v in "abc":
+    head = Node(v, head)
+print(head.value, head.next.value)
+head.left = Node(1)
+print(re.match("a", "abc").group())
+
+
+def count(node, unused=0):
+    count.calls = 1
+    while node.next.next:
+        node = node.next
+    return node.value + 1
+`;
+  const said = await lines("right.py", right);
+  if (!said) return t.skip("basedpyright is not here yet");
+  assert.deepEqual(said, []);
+  const wrong = `import math
+
+nums = [3, 1, 2]
+nums.add(4)
+"abc".push("d")
+print("total: " + 5)
+print(math.sqr(4), len(5))
+for i in len(nums):
+    pass
+
+
+def area(w, h):
+    return w * h
+
+
+area(3)
+area(w=3, height=4)
+a, b = 1, 2, 3
+
+
+class Node:
+    def __init__(self, value):
+        self.value = value
+
+    def show(self):
+        return self.valeu
+
+
+Node(1).vaule
+
+
+def half(n: int) -> int:
+    return "x"
+
+
+half("3")
+`;
+  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36]);
+});
+test("a package that a cell installs is there at once, and the checker knows it", async (t) => {
+  const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
+  here.dir = (await d.api("GET", "/workspaces/" + here.id)).data.dir;
+  execFileSync("python3", ["-m", "venv", "--without-pip", join(here.dir, ".venv")]);
+  // A package made by hand: a zip file with a module and three files about it.
+  const parts = {
+    "ocsr_tiny/__init__.py": "def four() -> int:\n    return 4\n",
+    "ocsr_tiny-1.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: ocsr-tiny\nVersion: 1.0\n",
+    "ocsr_tiny-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\nGenerator: ocsr\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+  };
+  const record = [...Object.keys(parts), "ocsr_tiny-1.0.dist-info/RECORD"].map((p) => p + ",,\n").join("");
+  const pack =
+    "import sys, json, zipfile\nz = zipfile.ZipFile(sys.argv[1], 'w')\nfor k, v in json.loads(sys.argv[2]).items(): z.writestr(k, v)\nz.close()";
+  const all = JSON.stringify({ ...parts, "ocsr_tiny-1.0.dist-info/RECORD": record });
+  execFileSync("python3", ["-c", pack, join(here.dir, "ocsr_tiny-1.0-py3-none-any.whl"), all]);
+
+  const s = await server("basedpyright", "uses.py", "python", "import ocsr_tiny\nprint(ocsr_tiny.four())\n", here);
+  if (!s) return t.skip("basedpyright is not here yet");
+  assert.match((await s.problems())!.map((x: any) => x.message).join(), /could not be resolved/);
+  const w = await new Win(d, here.id, "cells.py").open();
+  const [a] = await w.run(
+    "!pip install -q ./ocsr_tiny-1.0-py3-none-any.whl && echo done\nimport ocsr_tiny\nocsr_tiny.four()",
+  );
+  if (/could not be (fetched|downloaded)/.test(a.text)) return t.skip("uv is not here yet");
+  assert.match(a.text, /done\n4$/);
+  assert.ok(await s.clean(), "the checker has looked again");
+  w.close();
+  s.close();
+});
+test("a type behind a name is one that is known and short", () => {
+  const kept = [": int", "-> list[str]", ": DataFrame"].map((label) => ({ kind: 1, label }));
+  const left = [": Any | ndarray[_AnyShape, _dtype]", ": Unknown", ": tuple[Series | DataFrame, dict[str, int]]"];
+  assert.deepEqual([...kept, ...left.map((label) => ({ kind: 1, label }))].filter(telling), kept);
+  assert.ok(telling({ kind: 2, label: [{ value: "seed=" }] }));
+});
+test("a notebook: nothing in its cells is underlined that runs, and each is formatted for itself", async (t) => {
+  const text = "# %%\n!ls\nimport os\nawait os.x()\n\n# %%\ndef f( a ):\n  return a\n# %%\nif (\n# %%\nf( 2 )\n";
+  const s = await server("ruff", "a.ipynb", "python", text);
+  if (!s) return t.skip("ruff is not here yet");
+  const edits = await s.ask("formatting", 0, 0, { options: { tabSize: 4, insertSpaces: true } });
+  assert.deepEqual(
+    edits.map((e: any) => [e.range.start.line, e.newText]),
+    [
+      [1, "!ls\nimport os\n\nawait os.x()"],
+      [6, "def f(a):\n    return a"],
+      [11, "f(2)"],
+    ],
+  );
+  s.close();
+  const p = await server("basedpyright", "b.ipynb", "python", text.replace("if (\n", "") + "nowhere\n");
+  if (!p) return t.skip("basedpyright is not here yet");
+  const wrong = (await p.problems())!.filter((x: any) => x.severity === 1);
+  assert.deepEqual(wrong.map((x: any) => x.message), ['"nowhere" is not defined']); // prettier-ignore
+  p.close();
+});
 test("Rust: the method you mean is in the list", async (t) => {
   const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n");
   if (!s) return t.skip("rust-analyzer is not here yet");
@@ -198,5 +339,17 @@ test("a new name asked for at once reaches every file, also those the server has
   if (!s) return t.skip("clangd is not here yet");
   const r = await s.ask("rename", 1, 5, { newName: "add" });
   assert.equal(Object.keys(r.changes ?? {}).length, 152);
+  s.close();
+});
+test("a shell script: the fix comes before the ways to be rid of the warning", async (t) => {
+  const s = await server("bash-language-server", "a.sh", "shellscript", "#!/bin/bash\nname=$1\necho $name\n");
+  if (!s) return t.skip("the shell's language server is not here yet");
+  const [one] = (await s.problems()) ?? [];
+  if (!one) return t.skip("ShellCheck is not here yet");
+  const r = await s.ask("codeAction", 0, 0, { range: one.range, context: { diagnostics: [one] } });
+  assert.deepEqual(
+    r.map((a: any) => a.title),
+    ["Double quote to prevent globbing and word splitting", "Ignore SC2086 here", "Ignore SC2086 in this file"],
+  );
   s.close();
 });

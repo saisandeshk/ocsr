@@ -9,13 +9,26 @@ import { sights } from "../../core/sights.svelte";
 import { fail } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
-export type Turn = Asked & { live?: boolean; thinking?: boolean };
+/** `lost`: it never reached the one who answers. */
+export type Turn = Asked & { live?: boolean; thinking?: boolean; lost?: boolean };
 /** What another part can ask for: a passage to talk about, and perhaps the question itself. */
 export type Wanted = { part?: Part; question?: string };
+export const HOW: { value: How; label: string }[] = [
+  { value: "quick", label: "Quick" },
+  { value: "balanced", label: "Balanced" },
+  { value: "thorough", label: "Thorough" },
+];
 const id = () => crypto.randomUUID().slice(0, 12);
 
 class Asking {
   who = $state.raw<Answerers | null>(null);
+  /** Everyone who could answer here, and what they are called. */
+  people = $derived<{ value: string; label: string }[]>([
+    ...(this.who?.found ?? []).map((n) => ({ value: n, label: n })),
+    ...(this.who?.own ? [{ value: "own", label: this.who.own }] : []),
+  ]);
+  /** Those who said that their plan is used up, with when it goes on. */
+  spent = $state<Record<string, string>>({});
   using = $derived<string>(prefs.ask?.using ?? "");
   how = $derived<How>(prefs.ask?.how ?? "balanced");
   /** On the screen. The notes lie over it while they are open in the same place. */
@@ -52,6 +65,7 @@ class Asking {
   choose(change: { using?: string; how?: How }) {
     setPref("ask", { using: this.using, how: this.how, ...change });
   }
+  name = (value: string) => this.people.find((p) => p.value === value)?.label ?? value;
   async look() {
     this.who = await api.get<Answerers>("/ask").catch(() => ({ found: [] }));
   }
@@ -135,15 +149,17 @@ class Asking {
       live: true,
     });
     const turn = this.turns.at(-1)!;
+    const { using, how } = this;
+    turn.lost = true;
     try {
       const r = await fetch("/api/ask/" + ws, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: turn.id, thread: turn.thread, question, parts } satisfies Question),
+        body: JSON.stringify({ id: turn.id, thread: turn.thread, question, parts, using, how } satisfies Question),
         signal: stop.signal,
       });
       if (!r.ok || !r.body)
-        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine did not answer.");
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       for (let rest = ""; ;) {
         const { value, done } = await reader.read();
@@ -152,11 +168,17 @@ class Asking {
         rest = lines.pop()!;
         for (const l of lines) {
           const e = JSON.parse(l) as AskEvent;
+          turn.lost = false;
           if ("text" in e) {
             turn.answer += e.text;
             turn.thinking = false;
+            delete this.spent[using];
           } else if ("thinking" in e) turn.thinking = true;
-          else if ("error" in e) turn.error = e.error;
+          else if ("error" in e) {
+            turn.error = e.error;
+            if (/limit/i.test(e.error))
+              this.spent[using] = /resets? [^·(,.]+/i.exec(e.error)?.[0].trim() ?? "at its limit";
+          }
         }
       }
     } catch (e: any) {
@@ -173,8 +195,9 @@ class Asking {
   stop() {
     this.stopping?.abort();
   }
-  /** The same question again, after it could not be answered. */
-  again(t: Turn) {
+  /** The same question again, after it could not be answered, perhaps to someone else. */
+  again(t: Turn, using = this.using) {
+    if (using !== this.using) this.choose({ using });
     this.turns = this.turns.filter((x) => x.id !== t.id);
     void api.del(`/ask/${desk.ws!.id}?id=${t.id}`).catch(() => {});
     void this.send(t.question);

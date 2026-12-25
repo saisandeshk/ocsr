@@ -1,12 +1,13 @@
 // Which Python runs a program: the folder's own environment if it has one; else the first of the desk's, and the courses',
 // that has everything the program imports. What is missing can be added to an environment of the desk's own.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import type { App } from "./app.ts";
 import { cache } from "./config.ts";
-import { Fail } from "./http.ts";
-import type { Tools } from "./tools.ts";
+import { Fail, inside } from "./http.ts";
+import type { Workspaces } from "./modules/workspaces.ts";
+import { venv, type Tools } from "./tools.ts";
 
 /** Modules we offer to install, with the name of their package where it differs. Anything else may be a slip of the finger, or worse. */
 const KNOWN: Record<string, string> = Object.fromEntries(
@@ -17,6 +18,8 @@ const KNOWN: Record<string, string> = Object.fromEntries(
       return [m, p];
     }),
 );
+/** Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use. */
+const card = () => existsSync("/proc/driver/nvidia/version");
 /** What a program imports, first names only. */
 export const imports = (text: string) => [
   ...new Set(
@@ -39,6 +42,34 @@ export class Pythons {
   private get own() {
     const p = join(this.env, "bin/python");
     return existsSync(join(this.env, ".ready")) && existsSync(p) ? p : null;
+  }
+  /** The desk's own environment, made now if there is none. */
+  private async make(uv: string, env: Record<string, string>) {
+    if (!this.own) {
+      const tools = this.app.use<Tools>("tools");
+      mkdirSync(dirname(this.env), { recursive: true });
+      await tools.run(
+        uv,
+        ["venv", "--clear", "--seed", "--system-site-packages", "--python", await tools.python(), this.env],
+        { env },
+      );
+      writeFileSync(join(this.env, ".ready"), "");
+    }
+    return this.own!;
+  }
+  /** Where `pip` of a Python that runs belongs: its own environment, or the desk's, whose packages it finds in `site`. */
+  async pip(exe: string, version: string) {
+    const uv = (await this.app.use<Tools>("tools").ensure("uv")).path;
+    const env = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1", ...(card() ? {} : { UV_TORCH_BACKEND: "cpu" }) };
+    if (existsSync(join(dirname(dirname(exe)), "pyvenv.cfg")) && !exe.startsWith(join(cache, "tools", "python") + "/"))
+      return { uv, env, python: exe };
+    const python = await this.make(uv, env);
+    return { uv, env, python, site: python === exe ? undefined : this.site(version) };
+  }
+  /** What was added to the desk's own environment, for a Python of another place. */
+  site(version: string) {
+    const site = join(this.env, `lib/python${version.replace(/\.\d+$/, "")}/site-packages`);
+    return this.own && existsSync(site) ? site : undefined;
   }
   private lacks(python: string, modules: string[], dir: string) {
     const key = [python, dir, ...modules].join("\0");
@@ -64,6 +95,8 @@ export class Pythons {
         ),
       );
       this.has.set(key, p);
+      // What is missing now may be installed the next moment, here or in a terminal.
+      void p.then((missing) => missing.length && this.has.delete(key));
       if (this.has.size > 500) this.has.clear();
     }
     return p;
@@ -71,9 +104,9 @@ export class Pythons {
   /** `dir`: the folder of the program, whose own modules count as present. */
   async pick(dir: string, modules: string[] = []): Promise<{ python: string; missing: string[] }> {
     const tools = this.app.use<Tools>("tools");
-    const base = await tools.python(dir);
-    if (/\/\.?venv\/bin\/python$/.test(base) && base.startsWith(dir))
-      return { python: base, missing: await this.lacks(base, modules, dir) };
+    const local = venv(dir);
+    if (local) return { python: local, missing: await this.lacks(local, modules, dir) };
+    const base = await tools.python();
     const content = (() => {
       try {
         return this.app.use("content");
@@ -99,8 +132,15 @@ export class Pythons {
   offers(module: string) {
     return module in KNOWN;
   }
-  /** Adds packages to the desk's own environment, which sees everything the usual Python has. */
-  add(modules: string[]): Promise<void> {
+  /** For a module we do not offer: what one types in the workspace to install it, into an environment that may first be made. */
+  command(module: string, dir: string, workspace: string) {
+    const local = venv(dir);
+    const env = local ? relative(workspace, dirname(dirname(local))) : ".venv";
+    if (local && !existsSync(join(dirname(local), "pip"))) return `uv pip install --python ${env} ${module}`;
+    return `${local ? "" : `python3 -m venv --system-site-packages ${env} && `}${env}/bin/pip install ${module}`;
+  }
+  /** Adds packages to the environment of the program's folder, or to the desk's own, which sees everything the usual Python has. */
+  add(modules: string[], dir?: string): Promise<void> {
     const names = modules.map((m) => {
       const p = KNOWN[m];
       if (!p) throw new Fail(400, `${m} is not a package the desk knows. If it is one, add it in a terminal.`);
@@ -115,31 +155,20 @@ export class Pythons {
           tell({ phase: "installing" });
           const uv = (await tools.ensure("uv")).path;
           const vars = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1" };
-          const python = join(this.env, "bin/python");
-          if (!this.own) {
-            mkdirSync(dirname(this.env), { recursive: true });
-            await tools.run(
-              uv,
-              ["venv", "--clear", "--seed", "--system-site-packages", "--python", await tools.python(), this.env],
-              { env: vars },
-            );
-            writeFileSync(join(this.env, ".ready"), "");
-          }
-          // Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use.
+          const local = dir && venv(dir);
+          const python = local || (await this.make(uv, vars));
           await tools.run(
             uv,
-            [
-              "pip",
-              "install",
-              "--python",
-              python,
-              ...(existsSync("/proc/driver/nvidia/version") ? [] : ["--torch-backend", "cpu"]),
-              ...names,
-            ],
+            ["pip", "install", "--python", python, ...(card() ? [] : ["--torch-backend", "cpu"]), ...names],
             { env: vars },
           );
-          this.has.clear();
           tell({ phase: "ready" });
+          // The folder's own environment is watched with the folder.
+          if (!local) {
+            const lib = join(this.env, "lib");
+            const paths = readdirSync(lib).flatMap((v) => names.map((n) => join(lib, v, "site-packages", n)));
+            this.app.emit("packages", { paths });
+          }
         } catch (e: any) {
           tell({ phase: "failed", message: e.message });
           throw new Fail(502, `${names.join(" and ")} could not be installed. ${e.message}`);
@@ -154,10 +183,11 @@ export default function (app: App) {
   const all = new Pythons(app);
   app.offer("pythons", all);
   app.route("POST", "/api/python/add", async (c) => {
-    const { modules } = await c.json();
+    const { modules, workspace, path } = await c.json();
     if (!Array.isArray(modules) || !modules.length || modules.length > 20 || modules.some((m) => typeof m !== "string"))
       throw new Fail(400, "Say which modules.");
-    await all.add(modules);
+    const dir = app.use<Workspaces>("workspaces").dir(String(workspace));
+    await all.add(modules, dirname(inside(dir, String(path))));
     return { ok: true };
   });
 }

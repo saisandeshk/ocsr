@@ -1,12 +1,12 @@
 // Which file of the workspace a printed path means.
 import type { Entry } from "../../../../shared/types";
 import { ide } from "../../ide/ide.svelte";
-let tree: Entry[] | null = null;
+let list: Entry[] | null = null;
 let files = new Set<string>();
 const all = () => {
-  if (tree !== ide.tree) {
-    tree = ide.tree;
-    files = new Set(ide.files().map((f) => f.path));
+  if (list !== ide.files()) {
+    list = ide.files();
+    files = new Set(list.map((f) => f.path));
   }
   return files;
 };

@@ -1,6 +1,6 @@
 // Checks someone's work: the tests of a problem, the cases of an exercise, test files of their own.
 // GET /api/check/:workspace?path=… says whether there is something to check a file with; POST does it.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +17,7 @@ import type { Progress } from "../progress.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
+import { hasTests, langs } from "./langs.ts";
 import { alone, unit } from "./unit.ts";
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
@@ -100,6 +101,9 @@ export type Trial = { end: () => void } & (
 );
 
 export default function (app: App) {
+  // A program that crashes would start the system's crash reporter, which takes a second each time. A core limit of one
+  // byte is how the kernel is told not to, and all that we start inherits it.
+  if (process.platform === "linux") execFile("prlimit", ["--core=1:", "--pid", String(process.pid)], () => {});
   const spaces = app.use<Workspaces>("workspaces");
   const lib = app.use<Content>("content");
   const runs = app.use<Run>("run");
@@ -168,6 +172,7 @@ export default function (app: App) {
       );
       if (files.length) return { kind: "tests", files };
     }
+    if (hasTests(inside(dir, path), dir)) return { kind: "tests", langs: true };
     return null;
   }
 
@@ -433,7 +438,8 @@ export default function (app: App) {
           missing: x.missing,
         };
       }
-    } else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
+    } else if (w?.langs) r = await langs({ workspace, dir, path, runs, signal });
+    else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
     else {
       const list = [...(w?.doc?.cases ?? []), ...own];
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
@@ -457,6 +463,7 @@ export default function (app: App) {
       if ("broken" in t) throw new Fail(400, t.broken!);
       return { kind: "built", ...t };
     }
+    if (w?.langs) throw new Fail(400, "Only the whole program can be recorded, not one of its tests.");
     if (w?.kind === "tests" && !w.unit) {
       const { python: py, missing } = await pythons.pick(
         folder,
@@ -496,12 +503,12 @@ export default function (app: App) {
     const p = c.query("path");
     if (!p) return null;
     const w = await what(spaces.dir(c.params.workspace), p).catch(() => null);
-    if (w?.kind === "tests" && !w.unit)
+    if (w?.files)
       void pythons
         .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
-    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution } : null;
+    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution, langs: w.langs } : null;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     const { path, cases: own } = await c.json();

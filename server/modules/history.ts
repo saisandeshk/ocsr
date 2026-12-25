@@ -33,6 +33,9 @@ export class History {
   private spaces: Workspaces;
   private kept = 0;
   private counts = new Map<string, [number, number]>();
+  /** What a file reads as, and what of it is kept. `files` knows more kinds than this. */
+  read: (path: string, data: Buffer) => { text: string } | null = (_, data) => decode(data);
+  lean: (path: string, data: Buffer) => Buffer = (_, data) => data;
   /** Called after a version was added. */
   onKeep: (workspace: string, path: string) => void = () => {};
   constructor(spaces: Workspaces, path = join(home, "history.db")) {
@@ -55,11 +58,12 @@ export class History {
       .get(space, path) as Row | undefined;
   }
 
-  /** Keeps a version of a file: what is on disk now, or `data`. Nothing is added when the newest version already says the same. */
+  /** Keeps a version of a file: what is on disk now, or `data`. Nothing is added when the newest version already says the same.
+   *  Of a notebook that is its cells, without the pictures; `whole`: with all it holds. */
   keep(
     id: string,
     path: string,
-    o: { data?: Buffer; at?: number; why?: string; name?: string } = {},
+    o: { data?: Buffer; at?: number; why?: string; name?: string; whole?: boolean } = {},
   ): number | undefined {
     const file = inside(this.spaces.dir(id), path);
     if (path.split("/").some((p) => skip.has(p))) return;
@@ -71,6 +75,7 @@ export class History {
       data = readFileSync(file);
       at = Math.min(at, Math.round(s.mtimeMs));
     }
+    if (!o.whole) data = this.lean(path, data);
     if (data.length > KEEP) return;
     const space = this.space(id);
     const hash = createHash("sha256").update(data).digest("base64url");
@@ -110,7 +115,7 @@ export class History {
         if (!skip.has(e.name) && !e.isSymbolicLink()) this.gone(id, path + "/" + e.name);
       return;
     }
-    const kept = this.keep(id, path);
+    const kept = this.keep(id, path, { whole: true });
     if (kept)
       this.db
         .prepare(
@@ -150,7 +155,7 @@ export class History {
     const known = this.counts.get(key);
     if (known) return known;
     const text = (r?: Row) => {
-      const t = r && decode(this.data(r.hash));
+      const t = r && this.read(r.path, this.data(r.hash));
       return t?.text ? lines(t.text.replace(/\n$/, "")) : [];
     };
     const n = compare(text(from), text(to), 600).reduce<[number, number]>(
@@ -231,7 +236,7 @@ export default function (app: App) {
           "Content-Security-Policy": "sandbox",
         })
         .end(v.data);
-    const t = decode(v.data);
+    const t = all.read(v.path, v.data);
     return { id: v.id, path: v.path, at: v.at, ...(t ? { text: t.text } : { binary: true }) };
   });
   // Keep a version on purpose: under a name, or a text the editor is about to give up.
@@ -254,6 +259,12 @@ export default function (app: App) {
   });
   app.route("POST", "/api/history/:ws/restore", async (c) => {
     const v = all.get(c.params.ws, Number((await c.json()).id));
-    return { path: v.path, ...files().put(c.params.ws, v.path, v.data, { why: "Before going back" }) };
+    const why = "Before going back";
+    // Of a notebook the cells were kept: they go back into the file as it is, and what they gave stays.
+    const text = files().guise(v.path) && decode(v.data)?.text;
+    const put = text
+      ? files().write(c.params.ws, v.path, text, { why })
+      : files().put(c.params.ws, v.path, v.data, { why });
+    return { path: v.path, ...put };
   });
 }

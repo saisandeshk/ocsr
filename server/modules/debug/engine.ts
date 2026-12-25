@@ -48,6 +48,8 @@ export type Look = Spot & {
 export type Seen = Omit<Shot, "n" | "title" | "detail" | "bad"> & { key: string; points?: PointState[] };
 
 export interface Engine {
+  /** The failure it stops at without being asked: one nobody handles. In C that is a signal, which stops it anyway. */
+  always?: string;
   can: NonNullable<import("../../../shared/debug.ts").DebugState["can"]>;
   start(o: Start): Promise<void>;
   points(list: Point[], at: Spot): Promise<PointState[]>;

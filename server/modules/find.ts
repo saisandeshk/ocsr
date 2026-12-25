@@ -1,6 +1,6 @@
 // Finding and replacing text in all files of a workspace. ripgrep does the work when it is installed; otherwise a
 // worker of our own does the same more slowly, off the main thread so that a hopeless pattern cannot stop the desk.
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { accessSync, constants, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -20,6 +20,7 @@ export type Match = {
   text: Buffer;
   spans: { start: number; end: number; to?: Buffer }[];
 };
+type Found = { matches: Match[]; cut: boolean };
 const SHOWN = 2000;
 const WINDOW = 200;
 
@@ -53,12 +54,7 @@ const replacement = (q: Query) =>
         .replace(/\$(\d+)/g, "$${$1}")
     : q.to!.replaceAll("$", "$$$$");
 
-export async function search(
-  dir: string,
-  q: Query,
-  limit: number,
-  signal?: AbortSignal,
-): Promise<{ matches: Match[]; cut: boolean }> {
+export async function search(dir: string, q: Query, limit: number, signal?: AbortSignal): Promise<Found> {
   const bin = process.env.OCSR_NO_RG ? undefined : rg();
   if (!bin) return scan(dir, q, limit, signal);
   const args = [
@@ -78,8 +74,18 @@ export async function search(
   // Our own exclusions come last: in ripgrep the last glob that matches decides.
   for (const g of globs(q.include)) args.push("--glob", "/" + g);
   for (const g of globs(q.exclude)) args.push("--glob", "!/" + g);
-  for (const s of skip) args.push("--glob", `!**/${s}`);
-  return new Promise((done, fail) => {
+  const never = [...skip].flatMap((s) => ["--glob", `!**/${s}`]);
+  args.push(...never, "--glob", "!*.ipynb");
+  // Notebooks are searched as they are read: in their cells, not in the JSON around them.
+  const books = new Promise<string[]>((done) =>
+    execFile(
+      bin,
+      ["--files", "--hidden", "--no-config", "--glob", "*.ipynb", ...never],
+      { cwd: dir, signal, maxBuffer: 16 << 20 },
+      (_, out) => done(out ? out.trim().split("\n") : []),
+    ),
+  ).then((files) => (files.length ? scan(dir, q, limit, signal, files) : { matches: [], cut: false }));
+  const others = new Promise<Found>((done, fail) => {
     const p = spawn(bin, [...args, "--regexp", q.text, "./"], { cwd: dir, stdio: ["ignore", "pipe", "pipe"], signal });
     const matches: Match[] = [];
     const bytes = (x: any) => (x?.text !== undefined ? Buffer.from(x.text) : Buffer.from(x?.bytes ?? "", "base64"));
@@ -117,6 +123,11 @@ export async function search(
       !cut && code === 2 && !matches.length && wrong ? fail(new Fail(400, sentence(wrong))) : done({ matches, cut }),
     );
   });
+  // Which patterns there are is for ripgrep to say. One that our own search does not know finds nothing in notebooks.
+  const [a, b] = await Promise.all([others, books.catch((): Found => ({ matches: [], cut: true }))]);
+  if (!b.matches.length) return { ...a, cut: a.cut || b.cut };
+  const all = [...a.matches, ...b.matches].sort((x, y) => (x.path === y.path ? 0 : x.path < y.path ? -1 : 1));
+  return { matches: all.slice(0, limit), cut: a.cut || b.cut || all.length > limit };
 }
 const sentence = (e: string) =>
   /regex|PCRE|pattern|parse/i.test(e)
@@ -131,10 +142,11 @@ const sentence = (e: string) =>
         ".")
     : "The search did not work: " + e.trim().split("\n").pop();
 
-function scan(dir: string, q: Query, limit: number, signal?: AbortSignal): Promise<{ matches: Match[]; cut: boolean }> {
+/** `files`: only in these. */
+function scan(dir: string, q: Query, limit: number, signal?: AbortSignal, files?: string[]): Promise<Found> {
   return new Promise((done, fail) => {
     const w = new Worker(new URL("./find-scan.ts", import.meta.url), {
-      workerData: { dir, q, limit, skip: [...skip], include: globs(q.include), exclude: globs(q.exclude) },
+      workerData: { dir, q, limit, skip: [...skip], include: globs(q.include), exclude: globs(q.exclude), files },
     });
     const end = (f: () => void) => {
       clearTimeout(late);
@@ -206,6 +218,15 @@ export default function (app: App) {
     return out;
   });
 
+  /** A file as the search sees it, and back: of a notebook, its cells. */
+  const read = (dir: string, path: string) => {
+    const b = readFileSync(inside(dir, path));
+    const t = files.guise(path) && files.read(path, b);
+    return t && !t.broken ? Buffer.from(t.text) : b;
+  };
+  const put = (id: string, path: string, data: Buffer, why?: string) =>
+    files.guise(path) ? files.write(id, path, data.toString(), { why }) : files.put(id, path, data, { why });
+
   // Replaces everything the search finds, except what the owner left out ("path" or "path:line").
   const undos = new Map<string, { id: string; files: { path: string; before: Buffer; after: Buffer }[] }>();
   app.route("POST", "/api/workspaces/:id/replace", async (c) => {
@@ -223,7 +244,7 @@ export default function (app: App) {
     const done: { path: string; before: Buffer; after: Buffer }[] = [];
     let count = 0;
     for (const [path, list] of by) {
-      const before = readFileSync(inside(dir, path));
+      const before = read(dir, path);
       const parts: Buffer[] = [];
       let at = 0;
       let n = 0;
@@ -237,7 +258,7 @@ export default function (app: App) {
       }
       const after = Buffer.concat([...parts, before.subarray(at)]);
       if (!n || after.equals(before)) continue;
-      files.put(id, path, after, { why: `Before replacing “${q.text.slice(0, 40)}”` });
+      put(id, path, after, `Before replacing “${q.text.slice(0, 40)}”`);
       done.push({ path, before, after });
       count += n;
     }
@@ -255,12 +276,12 @@ export default function (app: App) {
     // A file edited since keeps those edits, when the two do not touch.
     for (const f of u.files) {
       const full = inside(dir, f.path);
-      const now = existsSync(full) ? readFileSync(full) : f.after;
+      const now = existsSync(full) ? read(dir, f.path) : f.after;
       const back = now.equals(f.after)
         ? f.before
         : merge(f.after.toString("latin1"), now.toString("latin1"), f.before.toString("latin1"));
       if (back === null) kept.push(f.path);
-      else files.put(u.id, f.path, typeof back === "string" ? Buffer.from(back, "latin1") : back);
+      else put(u.id, f.path, typeof back === "string" ? Buffer.from(back, "latin1") : back);
     }
     return { files: u.files.map((f) => f.path).filter((p) => !kept.includes(p)), kept };
   });

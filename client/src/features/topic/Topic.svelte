@@ -11,6 +11,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { onward } from "../map/graph";
   import { around, layers, links } from "../map/layout";
   import Junction from "./Junction.svelte";
   import Station from "./Station.svelte";
@@ -36,6 +37,12 @@
   const known = $derived(at.state === "known" || at.state === "fading");
   const next = $derived(nextStep(topic, progress.marks));
   const mine = $derived(desk.ws?.topic === topic.id);
+  // Where the line goes from here, once this is known.
+  const onto = $derived(
+    known && roadmap.atlas
+      ? roadmap.topic(onward(roadmap.atlas, home, (t) => standingOf(t).state, topic.id)[0])
+      : undefined,
+  );
   const stage = $derived.by(() => {
     const a = roadmap.atlas;
     if (!a) return 0;
@@ -197,20 +204,27 @@
               Review it
             </Button>{:else if !mine}<Button look="path" size="l" onclick={() => openTopic(topic, { path: home })}>
               Open
+            </Button>{:else if onto}<Button
+              look="path"
+              size="l"
+              class="next"
+              onclick={() => openTopic(onto, { path: home })}
+            >
+              <span>Next</span><small class="cut">{onto.title}</small><ArrowRight size={16} strokeWidth={2} />
             </Button>{/if}
         </div>
         <div class="stand">
           <p class="eyebrow">
-            <Station state={at.state} size={16} ground="var(--surface)" />{at.why}{#if recall?.asked}<i
-              ></i>{recall.remembered}
-              of {recall.asked} answers remembered{/if}
+            <Station state={at.state} size={16} ground="var(--surface)" /><span>
+              {at.why}{#if recall?.asked}&nbsp;· {recall.remembered} of {recall.asked} answers remembered{/if}
+            </span>
           </p>
           <Button size="s" class="state" icon={known ? Undo2 : Check} onclick={know}>
             {known ? "Not known yet" : "I know this"}
           </Button>{#if askable}<Button
               size="s"
               about="A few questions from all over it. Nothing is counted."
-              onclick={() => go(`/review?check=${topic.id}`)}
+              onclick={() => go(`/review?check=${topic.id}${desk.ws ? `&in=${desk.ws.id}` : ""}`)}
             >
               Check what I know
             </Button>{/if}

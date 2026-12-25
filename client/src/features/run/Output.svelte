@@ -1,11 +1,11 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { emit } from "../../core/events.svelte";
-  import { BookOpen, Bug, Hand, ScanSearch, TextCursorInput } from "@lucide/svelte";
+  import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
+  import { emit } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
@@ -14,6 +14,7 @@
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
+  import { former } from "./former";
   import { hintFor } from "./hints";
   import { runner } from "./run.svelte";
   import { amount, code, took } from "./words";
@@ -29,6 +30,11 @@
   const crash = $derived(done ? s?.crash : undefined);
   const mine = $derived((crash?.frames || []).filter((f) => f.path));
   const hint = $derived(done && s ? hintFor(s) : null);
+  /** What became of something a library no longer has. */
+  const instead = $derived.by(() => {
+    const p = done && s?.lang === "python" && s.problems?.find((p) => p.severity === "error");
+    return p ? former(`${p.code}: ${p.message}`) : null;
+  });
   const native = $derived(s && ["c", "cpp"].includes(s.lang));
   const check = $derived(
     done &&
@@ -62,19 +68,24 @@
             : s.message || "Running",
   );
   const clock = $derived(!done && s ? Math.max(0, now - (s.phase === "running" ? runner.began : started)) : 0);
+  /** Named when it is not the file in front: a header runs its program, and a run stays here while one looks at other files. */
+  const other = $derived(s && s.path !== ide.active && s.path.split("/").pop());
   const facts = $derived(
     !s
       ? []
-      : done
-        ? [
-            s.runMs !== undefined && took(s.runMs),
-            s.peakKb && amount(s.peakKb * 1024),
-            s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
-          ].filter(Boolean)
-        : [
-            clock > 700 && took(clock, true),
-            s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
-          ].filter(Boolean),
+      : [
+          other,
+          ...(done
+            ? [
+                s.runMs !== undefined && took(s.runMs),
+                s.peakKb && amount(s.peakKb * 1024),
+                s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
+              ]
+            : [
+                clock > 700 && took(clock, true),
+                s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
+              ]),
+        ].filter(Boolean),
   );
   let old = "";
   $effect(() => {
@@ -142,7 +153,9 @@
       <i class={["lamp", tone]}></i><b class="cut" role="status">{says}</b><span class="num facts cut">
         {facts.join("  ·  ")}
       </span>
-      {#if runner.away}<span class="away">Connecting again. The program goes on.</span>{/if}
+      {#if runner.away}<span class="away">
+          Connecting again. {runner.stopping ? "The program is stopped then." : "The program goes on."}
+        </span>{/if}
       <span class="end">
         {#if crash && can("debug.start")}<Button
             size="s"
@@ -163,6 +176,12 @@
             }}
           >
             Check memory
+          </Button>{/if}{#if s.plots && !ide.isOpen("plots")}<Button
+            size="s"
+            icon={ChartSpline}
+            onclick={() => runner.showPlots()}
+          >
+            Plots
           </Button>{/if}
         {#if done && s.ok === false && can("ask.open")}<Button
             look="quiet"
@@ -200,12 +219,21 @@
         <Button size="s" onclick={() => runner.database("bookshop")}>Load the Bookshop</Button>
       </div>{/if}
     {#if s.missing && done}<div class="offer">
-        <p><code>{s.missing}</code> is not installed here.</p>
-        <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
-          {runner.installing ? "Installing" : "Install it and run again"}
-        </Button>
+        {#if s.install}<p>
+            <code>{s.missing}</code> is not installed here, and the desk knows no package of that name. If it is spelled right,
+            install it from a terminal.
+          </p>
+          <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(s!.install!)}>Write the command</Button>
+        {:else}<p><code>{s.missing}</code> is not installed here.</p>
+          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
+            {runner.installing ? "Installing" : "Install it and run again"}
+          </Button>{/if}
       </div>{/if}
-    {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}>
+    {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}
+    {#if hint && !instead}<button
+        class="hint"
+        onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}
+      >
         <BookOpen size={14} strokeWidth={1.75} /><span class="cut">
           <b>{hint.title}</b>
           {hint.many ? "are" : "is"} explained in {hint.lesson}
@@ -232,7 +260,7 @@
       What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
           "Mod+Enter",
         )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
-            Run {runner.path.split("/").pop()}
+            <span class="cut">Run {runner.path.split("/").pop()}</span>
           </Button>{/if}{/snippet}
     </Blank>{/if}
 </div>
