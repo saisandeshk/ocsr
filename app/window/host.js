@@ -29,6 +29,8 @@ let veiled = false;
 /** A dialog has darkened the window, and the system's buttons are to go along. */
 export const veil = (/** @type {boolean} */ on) => void (on !== veiled && shell.veil((veiled = on)));
 export const mind = shell.mind;
+/** @type {import("../../shared/link.ts").Link} */
+export const link = shell.link;
 
 /* ── The element that shows a site ───────────────────────────────────────── */
 

@@ -1,13 +1,23 @@
 /* The app fills the window. Sites lie on top of it, exactly over the room it leaves for them. While something of the
    app floats over a site, the order turns round: the app comes to the front, clear where the site is, so its menus,
    shadows and veil fall on the page as if both were one. Turning round changes no pixel, so nothing flashes. */
+@font-face {
+  font-family: Inter;
+  src: url("fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/mono.woff2") format("woff2");
+  font-weight: 100 800;
+}
 :root {
   color-scheme: dark;
   --bg: #09090b;
   --surface: #0d0d0f;
   --ink: #f4f4f5;
-  --ink-3: #9292a0;
-  --ink-4: #62626e;
+  --ink-3: #a3a3b0;
+  --ink-4: #838391;
   --line: #2b2b31;
   --hover: #1a1a1e;
   --path: #6aa5ff;
@@ -17,8 +27,8 @@
   --bg: #fafafa;
   --surface: #fff;
   --ink: #09090b;
-  --ink-3: #5c5c68;
-  --ink-4: #8b8b98;
+  --ink-3: #4e4e59;
+  --ink-4: #696975;
   --line: #d6d6dc;
   --hover: #ededf0;
   --path: #1f63e0;
@@ -67,10 +77,11 @@ webview {
 
 main {
   display: grid;
-  place-content: center;
+  /* From the top, so that the title stays where it is when there is more to say. */
+  place-content: start center;
   justify-items: center;
   height: 100%;
-  padding: 0 24px;
+  padding: max(60px, 36vh - 60px) 24px 0;
   box-sizing: border-box;
   text-align: center;
   font:
@@ -83,6 +94,15 @@ main {
 }
 main[hidden] {
   display: none;
+}
+menu {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.opening menu {
+  visibility: hidden;
 }
 @keyframes in {
   from {

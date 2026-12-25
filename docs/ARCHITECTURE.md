@@ -113,6 +113,25 @@ YouTube's player must be framed by our own page (it refuses an extension page), 
 
 **Files a site offers** go into the workspace. `shared/take.ts` knows what an address has: a file that a browser would only save (`fileAt`), or the code behind a page of a repository (`repoAt`). `helper/site.js` tells the app of a click on such a link instead of letting it go; opened anywhere else, the address is claimed by the source kind `files`, which has a `take` in place of a view. The server (`server/modules/take/`) fetches it, or lets git do it, into `<workspace>/.ocsr/take-…`, takes archives apart (`archive.ts`, our own reader for zip and tar, because these come from strangers), and moves the result into place when it is complete; nothing of the reader's is ever written over. When a site refuses the machine, the helper fetches the file with the reader's sign-in (`fetch`), but only one that a click has led to or that is on the site of an open page, and the window hands it on. `client/src/core/signed.ts` is that way, for PDFs too.
 
+## The way to the machine
+
+In the app (`app/`, Electron) the connection is part of the program, and nothing else is needed on the laptop. The window still shows `helper/desk.html`; `app/window/host.js` takes the place of `helper/host.js`.
+
+```
+desk.html ── http ──▶ 127.0.0.1:<local> (door.js) ── one SSH connection (ssh.js) ──▶ the desk's port there
+    ▲ status, questions ── link.js ── addresses and known keys (hosts.js), files of the laptop (folder.js)
+```
+
+- `link.js` is the only one that decides: which machine, when to try again, what to say. It has one state (`shared/link.ts`), says it whenever it changes, and is told what a person answered. The window draws what it hears and keeps nothing.
+- **A machine that is new** goes through five steps, and each is said when it is true: found (its key is compared, or a person says yes to it), signed in, ocsr set up there if it is missing, the laptop's own key left there, the desk started. A password is only passed on: it is never written down or logged, and there are never more than three tries, because machines lock people out. From then on only the laptop's own key is used.
+- **The local port stays the same for years**, since a browser keeps what it remembers by address. The door outlives the connection: while that is made anew, whoever knocks waits a moment, so a short break is not seen.
+- **What went wrong** is a `Trouble`: a code to act on and a sentence to show. After a refused key it waits a minute, otherwise a few seconds. A desk that was stopped is started only when someone has just opened the app or asks for it.
+- What `~/.ssh/config` says about name, user, port and keys is read. Where it asks for more (a jump host, a condition), and for a Linux inside Windows, `ways.js` leaves the connection to the programs that are there.
+- `bring.js` fetches the helper that belongs to the machine's version, and puts it in place at the next start, never under an open window.
+- Everything the laptop keeps is in one folder: `settings`, `machines/<name>`, `key`, `known_hosts`, `link.log`, and `state` for other programs.
+
+`test/lib/machine.ts` is a machine that does as it is told (asks twice, falls silent, shows another key), and `test/lib/window.ts` a window with nothing behind it, so every state of the first screen can be looked at.
+
 ## Working on it
 
 ```sh

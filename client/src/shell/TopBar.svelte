@@ -118,7 +118,7 @@
   <div class="right">
     {#if !link.up && link.tries > 1}<span
         class="off"
-        {@attach tip("Trying to reach your machine. Your last changes are kept here.")}
+        {@attach tip(`${link.why || "Trying to reach your machine."} Your last changes are kept here.`)}
       >
         Reconnecting
       </span>{/if}

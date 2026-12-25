@@ -18,7 +18,7 @@ import { enter, plain } from "../../../../shared/ports";
 import { saved } from "../../../../shared/take";
 import { commands, keysOf, press, run, strong } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
-import { emit } from "../../core/events.svelte";
+import { emit, link } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go, route } from "../../core/router.svelte";
 import { signed } from "../../core/signed";
@@ -123,9 +123,15 @@ function measure() {
 }
 /** In the app the top bar is the window's own: where nothing stands in it, it moves the window. */
 let held = "";
+let bar: Element | null = null;
 function grip() {
-  const bar = helper.app && document.querySelector("header.bar");
-  if (!bar) return;
+  if (!helper.app) return;
+  if (!bar) {
+    // The first word to the app is often said before the desk is drawn.
+    bar = document.querySelector("header.bar");
+    if (!bar) return;
+    new MutationObserver(() => requestAnimationFrame(grip)).observe(bar, { childList: true, subtree: true });
+  }
   const r = bar.getBoundingClientRect();
   const taken = [...bar.querySelectorAll("button, a, input, [data-tip]")]
     .map((b) => b.getBoundingClientRect())
@@ -281,8 +287,10 @@ export function start() {
       for (const side of ["left", "right"] as const)
         document.documentElement.style.setProperty(`--bar-${side}`, m[side] + "px");
       measure();
-    } else if (m.on === "app") helper.state = m.state;
-    else if (m.on === "open") void openLink(m.url).catch(fail);
+    } else if (m.on === "app") {
+      helper.state = m.state;
+      link.why = m.state.lost?.text ?? "";
+    } else if (m.on === "open") void openLink(m.url).catch(fail);
     else if (m.on === "run") inside(m.site, () => run(m.id));
     else if (m.on === "menu") emit("app-menu", m);
     else if (m.on === "files") emit("app-files", m);
@@ -310,8 +318,6 @@ export function start() {
   new MutationObserver(look).observe(document.querySelector("title")!, { childList: true });
   addEventListener("resize", measure);
   if (helper.app) addEventListener("pointerdown", retake, true);
-  const bar = helper.app && document.querySelector("header.bar");
-  if (bar) new MutationObserver(() => requestAnimationFrame(grip)).observe(bar, { childList: true, subtree: true });
   // Heard before it is drawn, so the page is already behind the app when a menu or a dialog appears.
   document.addEventListener(
     "beforetoggle",

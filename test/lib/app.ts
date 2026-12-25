@@ -35,25 +35,36 @@ const display = () =>
     server.once("exit", () => fail(new Error("Xvfb did not start")));
   }));
 
-/** Starts the app beside a desk, and nothing more. `place`: where in the desk; `before`: what has to be on its screen first. */
+/** Starts the app beside a desk, and nothing more. `d`: the desk that this laptop knows already; without one it is a new laptop.
+ *  `place`: where in the desk; `before`: what has to be on its screen first; `words`: what another program calls it with. */
 export async function startApp(
-  d: Pick<Desk, "base" | "key">,
-  o: { args?: string[]; dir?: string; place?: string; before?: (display: string) => unknown } = {},
+  d: Pick<Desk, "base" | "key"> | null,
+  o: {
+    args?: string[];
+    words?: string[];
+    dir?: string;
+    env?: Record<string, string>;
+    place?: string;
+    before?: (display: string) => unknown;
+  } = {},
 ) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
-  mkdirSync(join(dir, "machines"), { recursive: true });
-  const port = new URL(d.base).port;
-  writeFileSync(join(dir, "settings"), "use=here\n");
-  writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
+  if (d) {
+    mkdirSync(join(dir, "machines"), { recursive: true });
+    const port = new URL(d.base).port;
+    writeFileSync(join(dir, "settings"), "use=here\n");
+    writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
+  }
   if (o.place) writeFileSync(join(dir, "app.json"), JSON.stringify({ place: o.place }));
   const on = await display();
   await o.before?.(on);
-  const env = { ...process.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never" };
+  const env = { ...process.env, ...o.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never" };
   const args = [
     "--no-sandbox", // this machine may forbid it to programs that are not installed
     "--host-resolver-rules=MAP *.test 127.0.0.1",
     ...(o.args ?? []),
     ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+    ...(o.words ?? []),
   ];
   const p = spawn(electron, args, { env, stdio: ["ignore", "pipe", "pipe"] });
   return {
@@ -62,14 +73,15 @@ export async function startApp(
     display: on,
     env,
     close: async () => {
+      if (p.exitCode !== null || p.signalCode) return;
       const gone = new Promise((done) => p.once("exit", done));
-      if (p.exitCode === null) p.kill();
+      p.kill();
       await gone;
     },
   };
 }
 /** The same, with what is inside in reach. */
-export async function openInApp(d: Pick<Desk, "base" | "key">, o: Parameters<typeof startApp>[1] = {}) {
+export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Parameters<typeof startApp>[1] = {}) {
   const { p, dir, env, close } = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
   const log: string[] = [];
   let at = "";
@@ -106,7 +118,9 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: Parameters<typ
     (m) => m.type() === "error" && !m.text().startsWith("Blocked autofocusing") && errors.push(m.text()),
   );
   const app = () =>
-    page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
+    page
+      .frames()
+      .find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d?.base ?? "http://127.0.0.1")) as Frame;
   return {
     p,
     /** Starts it once more, as an icon or a link does. */

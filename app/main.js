@@ -4,6 +4,7 @@
 import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { bring, settle } from "./bring.js";
 import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
@@ -25,7 +26,8 @@ app.userAgentFallback = app.userAgentFallback.replace(/ (?:ocsr|Electron)\/\S+/g
 protocol.registerSchemesAsPrivileged([
   { scheme: "ocsr", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
 ]);
-if (!app.requestSingleInstanceLock()) app.exit();
+const alone = app.requestSingleInstanceLock();
+if (!alone) app.exit();
 
 const link = new Link(laptop);
 const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url));
@@ -46,6 +48,11 @@ const keep = (/** @type {Partial<typeof kept>} */ change) => {
 
 /* ── The window's page ───────────────────────────────────────────────────── */
 
+try {
+  if (alone) settle(laptop); // what the machine has sent the last time, but not under the window of another one
+} catch (e) {
+  console.error("What the machine has sent could not be put in its place.", e);
+}
 /** The helper as the machine has it, when this app can carry it; else the one that came with the app. */
 const own = app.isPackaged ? join(process.resourcesPath, "helper") : join(here, "../helper");
 const helper = (() => {
@@ -53,9 +60,12 @@ const helper = (() => {
     needs = Number(JSON.parse(read(join(sent, "app.json")) || "{}").level);
   return needs && needs <= LEVEL ? sent : own;
 })();
-const types = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", txt: "text/plain" };
+const types = {
+  ...{ html: "text/html", js: "text/javascript", css: "text/css", txt: "text/plain" },
+  ...{ png: "image/png", woff2: "font/woff2" },
+};
 const rules =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' data: blob:; frame-src http://127.0.0.1:*; frame-ancestors 'none'";
 /** @param {Request} r */
 function page(r) {
   const name = /^\/([\w-]+(?:\/[\w-]+)*\.(\w+))$/.exec(new URL(r.url).pathname);
@@ -184,6 +194,7 @@ const steps = [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
 /** @param {import("../shared/helper.ts").FromHelper} m */
 const desk = (m) => tell("desk", m);
 function state() {
+  const { state, text = "", offer } = link.status;
   desk({
     on: "app",
     state: {
@@ -193,6 +204,7 @@ function state() {
       quiet: quiet.on,
       update: { state: "none" },
       machines: link.machines(),
+      lost: state === "down" ? { text, offer } : undefined,
     },
   });
 }
@@ -212,6 +224,7 @@ on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
     keep({ quiet: quiet.on });
   } else if (m.app === "use") link.use(String(m.name));
   else if (m.app === "forget") link.forget(String(m.name));
+  else if (m.app === "retry") link.retry(true);
   state();
 });
 on("mind", (hosts) => {
@@ -239,8 +252,8 @@ function received(/** @type {string[]} */ words, /** @type {string} */ from) {
     const url = u.hostname === "open" && u.searchParams.get("url"),
       to = u.hostname === "add" && u.searchParams.get("to");
     if (url && /^https?:\/\//i.test(url)) ready(() => desk({ on: "open", url }));
-    // Any page can make such a link, so it counts only for the first machine: later ones are added by hand.
-    if (to && !link.machines().length && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to);
+    // Any page can make such a link: only for the first machine it needs nobody's yes, and that one asks who it is.
+    if (to && /^[\w.-]+@(?:[\w.-]+|\[[\da-f:]+\])(?::\d{1,5})?$/i.test(to)) link.add(to, true);
   }
 }
 /** The desk takes nothing before it has opened. @type {(() => void)[] | null} */
@@ -294,18 +307,27 @@ answer("link:status", () => link.status);
 answer("link:machines", () => link.machines());
 on("link:add", (address) => link.add(String(address)));
 on("link:answer", (words) => link.answer(Array.isArray(words) ? words.map(String) : null));
-on("link:retry", () => link.retry());
+on("link:retry", (asked) => link.retry(asked === true));
+on("link:anew", (address) => link.anew(String(address)));
 on("link:use", (name) => link.use(String(name)));
 on("link:forget", (name) => link.forget(String(name)));
+let was = "";
 link.on("status", () => {
   tell("link", link.status);
   tell("news");
+  const { state: is, text } = link.status;
+  if (is + text === was) return;
+  was = is + text;
+  state(); // there may be a machine more, or a reason why the desk is out of reach
+  if (is === "up" && link.config)
+    bring(laptop, link.config.origin, link.config.key).catch((e) => console.error("Nothing new from the machine.", e));
 });
 link.on("config", () => tell("news"));
 
 /* ── Starting and ending ─────────────────────────────────────────────────── */
 
 app.on("second-instance", (_, words, from) => {
+  link.start(); // the icon asks for a desk that was stopped, and for the machine that is in use by now
   received(words, from);
   if (!win) return open();
   if (win.isMinimized()) win.restore();

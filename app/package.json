@@ -12,9 +12,11 @@
     "start": "electron ."
   },
   "devDependencies": {
+    "@types/ssh2": "1.15.6",
     "electron": "45.8.2"
   },
   "dependencies": {
-    "@ghostery/adblocker": "2.20.3"
+    "@ghostery/adblocker": "2.20.3",
+    "ssh2": "2.0.0"
   }
 }

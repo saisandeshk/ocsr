@@ -4,6 +4,7 @@
 import { allowed, fixFor, parse } from "./fixes.js";
 import * as host from "./host.js";
 /** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
+/** @import { Status } from "../shared/link.ts" */
 /** @typedef {{ view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
@@ -59,12 +60,58 @@ const words = {
 /** @param {keyof typeof words} why @param {string} [reason] What the launcher knows about it, when it runs. */
 function say(why, reason) {
   const [title, text] = words[why];
+  show(title, reason || text, config?.origin.replace("http://", ""));
+  away.querySelector("button").hidden = why === "bare";
+}
+function show(/** @type {string} */ title, /** @type {string} */ text, small = "") {
   if (away.hidden) document.title = "ocsr";
   away.hidden = false;
   away.querySelector("h1").textContent = title;
-  away.querySelector("p").textContent = reason || text;
-  away.querySelector("button").hidden = why === "bare";
-  away.querySelector("small").textContent = config?.origin.replace("http://", "") || "";
+  away.querySelector("p").textContent = text;
+  away.querySelector("small").textContent = small;
+}
+
+/* In the app the way to the machine is part of the program (app/link.js), so this page knows how it stands with it, and a machine
+   is added here too (connect.js). */
+/** @type {typeof import("./connect.js") | undefined} */
+let first;
+async function connect(asked = false) {
+  first ??= await import("./connect.js");
+  first.open(host.link, await host.link.status(), asked);
+}
+/** Since when the desk is waited for. Most of the time it is here within a second, and there is nothing to say. */
+let since = 0,
+  later = 0;
+const standing = async () => stands(await host.link.status());
+function stands(/** @type {Status} */ s) {
+  if (s.state === "none" || s.add) {
+    since = performance.now(); // The waiting begins when the machine has been added.
+    return void connect();
+  }
+  if (!reaching) return;
+  const left = since + 1000 - performance.now();
+  clearTimeout(later);
+  if (left > 0) return void (later = window.setTimeout(standing, left + 1));
+  first?.close();
+  // What was open belongs to a desk that is not there any more.
+  sites.forEach((_, id) => shut(id));
+  app?.remove();
+  app = undefined;
+  const down = s.state === "down",
+    [go, other] = away.querySelectorAll("button");
+  if (!down) show("Opening your desk", s.text ?? "", s.to);
+  else if (s.offer === "start") show("Your desk is not running", `It was stopped on ${s.name}.`, s.to);
+  else if (s.offer) show("Connect once more", s.text, s.to);
+  else show("Your machine is not answering", `${s.text} Your desk opens by itself as soon as it can.`, s.to);
+  go.textContent = s.offer === "start" ? "Start it" : s.offer ? "Connect" : "Try now";
+  go.onclick = () => host.link.retry(true);
+  other.hidden = false;
+  away.classList.toggle("opening", !down);
+}
+if (host.link) {
+  away.querySelectorAll("button")[1].onclick = () => connect(true);
+  host.link.on(stands);
+  addEventListener("online", () => host.link.retry());
 }
 
 let wake = () => {},
@@ -73,12 +120,16 @@ let wake = () => {},
 async function reach() {
   if (reaching) return wake();
   reaching = true;
+  if (host.link) {
+    since = performance.now();
+    void standing();
+  }
   for (let n = 0; ; n++) {
     config = await host.known();
     const is = config?.origin ? await knock() : "bare";
     if (is === "open") break;
     const status = is === "away" ? await host.news() : null;
-    say(is, status?.state !== "up" && status?.text);
+    if (!host.link) say(is, status?.state !== "up" && status?.text);
     await new Promise((done) => {
       wake = () => done(0);
       setTimeout(done, Math.min(4000, 700 * 1.35 ** n));
@@ -158,6 +209,7 @@ if (host.app) /** @type {any} */ (navigator).windowControlsOverlay?.addEventList
 const wishes = {
   hello() {
     heard = true;
+    first?.close();
     pass();
     sites.forEach((_, id) => shut(id));
     tell({ on: "hello", protocol: parseInt(host.version), version: host.version, app: host.app });
@@ -246,7 +298,10 @@ const wishes = {
       Object.assign(g.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     }
   },
-  app: ({ ask }) => host.ask(ask),
+  app({ ask }) {
+    if (ask.app === "add") void connect(true);
+    else host.ask(ask);
+  },
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
     const f = id ? sites.get(id)?.view : app,
@@ -458,9 +513,13 @@ const kind = once(async (url) => {
 });
 
 host.hear(tell);
-await reach();
 // The launcher may move the desk to another port, or bring a new key, while this window is open.
 host.follow(async () => {
+  if (reaching) return wake();
   const now = await host.known();
-  if (now?.origin && !reaching && (now.origin !== config?.origin || now.key !== config?.key)) void reach();
+  if (reaching || !now?.origin) return;
+  if (now.origin !== config?.origin || now.key !== config?.key) void reach();
+  // Someone has signed in again, and the desk that is open is the right one.
+  else if (first && (await host.link.status()).state === "up") first.close();
 });
+await reach();
