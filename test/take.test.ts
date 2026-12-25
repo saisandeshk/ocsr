@@ -315,6 +315,9 @@ test("an archive lands in a folder of its own, and a second time only when it is
   // Many things at its top: they get a folder with the archive's name. One file needs none.
   const loose = serve("/hw1.tar.gz", readFileSync(pack("b.tar.gz", { "x.c": "1", "y.c": "2" })));
   assert.deepEqual((await w.take({ url: loose })).data, { path: "hw1", dir: true });
+  // A name that could be any week's gives way to the archive's.
+  const week = serve("/a1.zip", readFileSync(pack("d.zip", { "student/x.py": "1", "student/y.py": "2" })));
+  assert.deepEqual((await w.take({ url: week })).data, { path: "a1", dir: true });
   const one = serve("/one.zip", readFileSync(pack("c.zip", { "only.c": "1" })));
   assert.deepEqual((await w.take({ url: one })).data, { path: "only.c", dir: false, open: "only.c" });
   assert.deepEqual(
