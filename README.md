@@ -22,6 +22,11 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **It knows the way.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/torch-dark.png" />
+  <img alt="A small network in PyTorch. Behind the last word, torch.optim.Ada, stands a list with Adam at the top, and beside it what Adam takes and its whole algorithm, set as in a paper." src="docs/images/torch-light.png" />
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kernel-dark.png" />
   <img alt="A C program that makes a pipeline of ls and wc by hand, and beside it every system call in words: a pipe is made, two children are started, each closes the ends it does not need, one becomes ls and the other wc." src="docs/images/kernel-light.png" />
 </picture>
@@ -61,6 +66,7 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
+| `Alt+Shift+O` | put the imports in order: add what is missing, take out what nobody uses |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |

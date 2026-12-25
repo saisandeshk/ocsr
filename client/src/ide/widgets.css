@@ -101,6 +101,16 @@
 .monaco-editor .parameter-hints-widget .docs {
   padding: 0 12px 4px;
 }
+/* Where a formula is measured before it is shown. */
+.monaco-hover.formulas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 :is(.monaco-hover, .suggest-details, .parameter-hints-widget) .rendered-markdown {
   max-width: 600px;
   color: var(--ink-2);

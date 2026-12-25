@@ -15,6 +15,22 @@ export const math = () =>
     () => void (coming = undefined),
   ));
 
+/** So much room a formula has in the narrower of the two places where it is shown. A wider one is set smaller, as far as one can still
+ *  read it. How wide it is shows only in the page. */
+const ROOM = 400;
+let ruler: HTMLElement | undefined;
+function fit(formula: HTMLElement) {
+  if (!ruler) {
+    ruler = document.body.appendChild(document.createElement("div"));
+    ruler.className = "monaco-hover formulas";
+    ruler.ariaHidden = "true";
+    ruler.appendChild(document.createElement("div")).className = "rendered-markdown";
+  }
+  const at = ruler.firstElementChild!;
+  at.replaceChildren(formula);
+  const wide = formula.querySelector(".katex-html")?.scrollWidth ?? 0;
+  if (wide > ROOM) formula.style.fontSize = `${Math.max(0.74, ROOM / wide)}em`;
+}
 function set(root: HTMLElement) {
   for (const code of root.querySelectorAll("code")) {
     const text = code.textContent ?? "";
@@ -25,6 +41,7 @@ function set(root: HTMLElement) {
     at.className = wide ? "formula wide" : "formula";
     try {
       katex!.render(tex, at, { displayMode: wide, throwOnError: true, strict: false });
+      if (wide) fit(at);
       code.replaceWith(at);
     } catch {
       code.textContent = tex; // not one it can set: then as it was written
