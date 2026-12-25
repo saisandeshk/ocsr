@@ -9,7 +9,8 @@ ocsr is one person's learning desk. The left side shows whatever they are learni
 | `server/` | Node 24, TypeScript run directly (type stripping: **erasable syntax only**, no enums, no parameter properties, import paths end in `.ts`). `http.ts` routes and guards, `store.ts` SQLite, `app.ts` what a module gets, `modules/` one file or folder per feature, `modules.ts` the list. |
 | `client/` | Svelte 5 (runes) and Vite. `core/` state and plug-in points, `ui/` shared components, `shell/` the frame, `ide/` the editor, `features/<name>/` everything else. |
 | `shared/` | Types and pure functions used by both. `types.ts` is the contract between modules. |
-| `helper/` | The browser extension that lets any site open inside the desk. |
+| `app/` | The desk as an application on the laptop: one window, and the way to the machine. |
+| `helper/` | The page of that window, with the scripts for the sites in it. A browser extension brings the same page to Brave, Edge or Chromium. |
 | `native/` | C sources compiled on the user's machine at setup. |
 | `content/` | The hand-made links between roadmap topics and course parts, and where course material comes from. |
 | `laptop/` | What runs on the laptop: the tunnel and the window. |
@@ -80,9 +81,29 @@ A notebook is Python text with `# %%` lines in the one editor there is, never on
 - **Controls** are the workspace's own `ipywidgets`, which believes to be in Jupyter: `native/cells/ocsr_cells/widgets.py` carries what it says about each slider over the session's wire. Their state lives in `server/modules/cells/controls.ts`, so every window sees the same and a window that comes later finds them where they stand. There the newest value waits while Python is busy: a function under a slider never runs behind the hand. `client/src/features/cells/widgets/` draws them, one component for each family; nothing of Jupyter's own scripts runs. A notebook file keeps the state of what its results show in `metadata.widgets`, as everywhere.
 - **From the web** (`server/modules/cells/web.ts`, `shared/notebooks.ts`) a notebook is a document like a lesson, with the ref `web/github.com/…`. The server sends its cells, results and colors; `client/src/features/lesson/notebook.ts` makes the page of them and cleans what strangers wrote. So highlights, notes, the outline and Ask work on it. `dialects.ts` is for books with a Markdown of their own. The reader's copy is an ordinary file; `.ocsr/taken.json` in the workspace remembers where it came from.
 
+## The app
+
+`app/` is an Electron program that stays small, because everything else comes from the machine: the desk itself over the tunnel, and with it, when it is newer, the page of the window and the scripts for sites. It is plain JavaScript with types in comments and has its own `package.json`; `npm install` in `app/`, then `npx electron app/`.
+
+| File | What it does |
+| --- | --- |
+| `main.js` | One instance, one window, what the desk can ask of the laptop, and what comes from outside: links, files on the icon. |
+| `window/host.js` | Stands in the place of `helper/host.js`: a site is a `<webview>`, so it is nobody's frame and no site refuses it. |
+| `preload.cjs` | Two things in one file. In the window's page it gives `shell`. In every site, and in a player inside the desk, it is the line to the window: it gives `site.js` and `study.js` the few functions of an extension that they use. |
+| `sites.js` | What sites get: a session of their own that never sees the desk's key, requests, permissions, files, the windows they open. |
+| `quiet.js` | Keeps advertising, trackers and cookie notices out, with the lists of EasyList and uBlock Origin. |
+| `menu.js` | The menu of the right mouse button. The desk draws it (`features/app/Menu.svelte`), the app does what is chosen. |
+| `folder.js` | The one folder on the laptop that belongs to ocsr. |
+
+The desk finds out in `hello` that an app holds its window (`helper.app`), and what the laptop is like in `helper.state`; it asks with `shell({ app: "zoom", by: 1 })`. All of it is in `features/app/`. Its top bar is the window's title bar: `--bar-left` and `--bar-right` keep the room of the system's buttons, and where the bar is empty the desk says so, and strips of the window's page lie there by which the window is moved.
+
+Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
+
+What must hold: the key goes only into requests of the desk's own page (`sites.js`), only the window's page may ask anything of `main.js` (`ours`), nothing that a site says is used as a path, a program or an address without being checked, and a site reaches the desk's address only when the desk has sent it there.
+
 ## The helper and the page
 
-The laptop opens `chrome-extension://<id>/desk.html`. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
+In the app the window shows `ocsr://window/desk.html`, in a browser `chrome-extension://<id>/desk.html`: the same page, and only `host.js` differs. What follows is about the browser, where sites are frames. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
 
 What the helper changes in the browser (`helper/rules.js`) is set by that page each time it opens, because the page is always read from the folder. Its background script is not: a browser that loads the helper from a folder keeps the first one it saw for good. So `background.js` holds only what need never change.
 
