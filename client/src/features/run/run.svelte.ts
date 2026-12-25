@@ -3,6 +3,7 @@
 import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
 import { api, socket } from "../../core/api";
+import { Post } from "../../core/post";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -48,6 +49,7 @@ class Runner {
   began = $state(0);
   /** The server cannot be reached while something runs there. */
   away = $state(false);
+  /** Stop was pressed while the way to the program was cut. */ stopping = $state(false);
   busy = $derived(this.state?.phase === "building" || this.state?.phase === "running");
   private last = $state<string | null>(null);
   /** The file Run means now: the one in front, or the last one that ran when that is not a program. */
@@ -60,7 +62,7 @@ class Runner {
   private id = "";
   private tries = 0;
   private timer = 0;
-  private waiting: object[] = [];
+  private post = new Post();
   private sink: Sink | null = null;
   private early: (string | ArrayBuffer)[] = [];
   private pressed = 0;
@@ -93,14 +95,15 @@ class Runner {
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       this.tries = 0;
-      this.away = false;
-      for (const m of this.waiting.splice(0)) ws.send(JSON.stringify(m));
+      this.away = this.stopping = false;
+      this.post.open(ws);
     };
     ws.onmessage = (e) => {
       if (this.ws !== ws) return;
       if (typeof e.data !== "string" || e.data.startsWith('{"replay"')) return this.pass(e.data);
       const m = JSON.parse(e.data);
-      if (m.state) this.hear(m.state);
+      if (m.got) this.post.got(m.got);
+      else if (m.state) this.hear(m.state);
       else if (m.built) {
         if (!this.busy) this.report(m.built.problems);
       } else if (m.error) {
@@ -125,8 +128,8 @@ class Runner {
     this.last = null;
     this.plots = null;
     this.early = [];
-    this.waiting = [];
-    this.away = false;
+    this.post = new Post();
+    this.away = this.stopping = false;
     this.sink?.clear();
   }
   private pass(data: string | ArrayBuffer) {
@@ -148,8 +151,8 @@ class Runner {
     };
   }
   send(m: object) {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
-    else if ("do" in m) this.waiting.push(m);
+    if ("do" in m || "in" in m) this.post.send(m);
+    else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
   }
 
   /** What was typed into each program the last time it ran, so that recording it does not ask again. */
@@ -204,6 +207,7 @@ class Runner {
     });
   }
   stop() {
+    this.stopping = this.away;
     this.send({ do: "stop" });
   }
   installing = $state(false);

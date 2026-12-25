@@ -142,7 +142,9 @@
       <i class={["lamp", tone]}></i><b class="cut" role="status">{says}</b><span class="num facts cut">
         {facts.join("  ·  ")}
       </span>
-      {#if runner.away}<span class="away">Connecting again. The program goes on.</span>{/if}
+      {#if runner.away}<span class="away">
+          Connecting again. {runner.stopping ? "The program is stopped then." : "The program goes on."}
+        </span>{/if}
       <span class="end">
         {#if crash && can("debug.start")}<Button
             size="s"

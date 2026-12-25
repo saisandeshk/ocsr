@@ -131,6 +131,8 @@ class Terminals {
       this.front = "";
       void this.load();
     });
+    // Some may have ended meanwhile, and all of them when the server was started again.
+    on("reconnected", () => void this.load(ide.panel === "terminal"));
     on("terminals", (e: { workspace: string; list: TerminalInfo[] }) => {
       if (e.workspace !== desk.ws?.id) return;
       const had = this.list.length;

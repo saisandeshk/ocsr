@@ -40,6 +40,8 @@ class Debugger {
   private waits = new Map<number, { ok: (r: any) => void; no: (e: Error) => void }>();
   private queue: string[] = [];
   private tries = 0;
+  /** The line was cut in the middle, and what the server says first tells whether the program is still there. */
+  private back = false;
   private timer = 0;
   private lag = 0;
   private sink: Sink | null = null;
@@ -58,7 +60,10 @@ class Debugger {
   private setPoints(points: Point[]) {
     this.keep({ points });
     this.draw();
-    if (this.live) void this.ask({ do: "points", list: $state.snapshot(points) as Point[] }).catch(fail);
+    if (this.live) this.sync();
+  }
+  private sync() {
+    void this.ask({ do: "points", list: $state.snapshot(this.points) as Point[] }).catch(() => {});
   }
   at(path: string, line: number) {
     return (
@@ -109,8 +114,12 @@ class Debugger {
     const ws = (this.ws = socket(`/ws/debug/${id}?window=${me}`));
     ws.onopen = () => {
       this.tries = 0;
+      this.back = this.away;
       this.away = false;
       for (const m of this.queue.splice(0)) ws.send(m);
+      if (!this.back) return;
+      this.sync(); // the points and what is unfolded may have changed meanwhile
+      this.want();
     };
     ws.onmessage = (e) => this.ws === ws && this.hear(JSON.parse(e.data));
     ws.onclose = () => {
@@ -118,6 +127,7 @@ class Debugger {
       this.ws = null;
       for (const w of this.waits.values()) w.no(new Error("Your machine is not answering."));
       this.waits.clear();
+      this.queue = [];
       if (this.live) {
         this.away = true;
         this.timer = window.setTimeout(() => this.connect(), Math.min(6000, 300 * 1.7 ** this.tries++));
@@ -126,6 +136,8 @@ class Debugger {
   }
   ask<T = any>(m: Asks): Promise<T> {
     this.connect();
+    // A step that is made when the line is back, minutes after the key, surprises more than it helps.
+    if (this.away) return Promise.reject(new Error("Your machine is not answering."));
     return new Promise((ok, no) => {
       const n = this.n++;
       this.waits.set(n, { ok, no });
@@ -159,6 +171,8 @@ class Debugger {
     }
     if (m.say === "state") {
       const was = this.state.phase;
+      const lost = this.back && m.state.phase === "idle";
+      this.back = false;
       this.state = m.state;
       clearTimeout(this.lag);
       this.slow = false;
@@ -170,7 +184,8 @@ class Debugger {
             this.draw();
           }
         }, 250);
-      if (m.state.phase === "ended") {
+      if (lost) toast("Debugging has ended, because the desk was started again.");
+      if (m.state.phase === "ended" || lost) {
         this.shot = null;
         this.status = {};
         this.draw();

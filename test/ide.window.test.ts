@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { tunnel } from "./lib/tunnel.ts";
 
 // The IDE as someone uses it, by keyboard: what only shows when the parts work together.
 let d: Desk;
@@ -16,6 +17,7 @@ before(async () => {
 after(async () => {
   await a.browser.close();
   await d.stop();
+  rmSync(d.home, { recursive: true, force: true }); // the second desk does not own it
 });
 
 async function space(name: string, files: Record<string, string>, tabs: string[] = []) {
@@ -230,4 +232,51 @@ test("a text too long to be loaded shows its lines and stays at its end; what a 
   await page.locator(".view-line", { hasText: "entry 100 of" }).waitFor();
   appendFileSync(join(dir, "small.log"), some(101, 80));
   await page.locator(".view-line", { hasText: "entry 180 of" }).waitFor();
+});
+
+test("a bad line: what is typed into a shell arrives whole and once, a terminal opens late, and a new server ends the debugging", async (t) => {
+  if (!existsSync("/usr/bin/gdb")) return t.skip("no gdb here");
+  const id = await space("Bad line", { "a.c": "int main(void)\n{\n    int n = 1;\n    return n - 1;\n}\n" }, ["a.c"]);
+  await a.go("/");
+  const line = await tunnel(d.port);
+  const page = await a.page.context().newPage();
+  page.setDefaultTimeout(slow);
+  const { keyboard } = page;
+  try {
+    await page.goto(`${line.base}/?key=${d.key}#/w/${id}`);
+    await page.locator(".view-line").first().waitFor();
+    await page.waitForLoadState("networkidle"); // the parts that are fetched ahead
+    line.set("cut");
+    await page.locator(".view-lines").first().click();
+    await keyboard.press("Control+Backquote");
+    await page.locator(".toast", { hasText: "not answering" }).waitFor();
+    line.set("up");
+    await page.locator(".shell .xterm").waitFor();
+    await page.locator(".shell .xterm").click();
+    await keyboard.type("echo ready > out.txt\n");
+    await until("the shell listens", async () => (await text(id, "out.txt")) === "ready\n");
+    line.set("hang");
+    await keyboard.type("echo said into ");
+    await new Promise((r) => setTimeout(r, 100));
+    line.set("cut");
+    await keyboard.type("the dark >> out.txt\n");
+    line.set("up");
+    await until("the command arrives", async () => /dark/.test(await text(id, "out.txt")));
+    assert.equal(await text(id, "out.txt"), "ready\nsaid into the dark\n");
+
+    await page.locator(".view-lines").first().click();
+    await keyboard.press("F5");
+    await page.locator(".monaco-editor .here").waitFor();
+    const old = d;
+    d = await startDesk({ home: old.home });
+    line.set("cut");
+    line.lead(d.port);
+    process.kill(old.pid);
+    line.set("up");
+    await page.locator(".toast", { hasText: "Debugging has ended" }).waitFor();
+    assert.equal(await page.locator(".monaco-editor .here").count(), 0, "no line is marked for a program that is gone");
+  } finally {
+    await page.close();
+    line.close();
+  }
 });

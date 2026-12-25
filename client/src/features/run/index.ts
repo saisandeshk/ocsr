@@ -10,14 +10,19 @@ import "./marks.css";
 import { problems } from "./problems.svelte";
 import { runner } from "./run.svelte";
 
-const output = () => import("./Output.svelte");
 const asm = () => import("./Asm.svelte");
 const shows = new Set(["c", "cpp", "rust", "zig"]);
 const source = () => {
   const p = ide.active;
   return p && !ide.tab?.virtual && shows.has(langOf(p)) ? p : null;
 };
-registerPanel({ id: "output", title: "Output", icon: SquareTerminal, order: 10, load: output });
+registerPanel({
+  id: "output",
+  title: "Output",
+  icon: SquareTerminal,
+  order: 10,
+  load: () => import("./Output.svelte"),
+});
 registerPanel({
   id: "problems",
   title: "Problems",
@@ -150,16 +155,8 @@ command(
 );
 runner.listen();
 
-// The first run should not wait for the terminal's code.
 let ready = false;
 on("ide", () => {
-  requestIdleCallback(
-    () => {
-      void output();
-      void import("../terminal/screen");
-    },
-    { timeout: 3000 },
-  );
   if (ready || !ide.monaco) return;
   ready = true;
   void import("./editor").then((m) => m.teach(ide.monaco!));
