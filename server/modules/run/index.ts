@@ -8,7 +8,7 @@ import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
-import { Fail, inside } from "../../http.ts";
+import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -217,7 +217,8 @@ export default function (app: App) {
       .catch((e): Partial<RunState> => {
         if (e?.name === "AbortError") return { ok: false, code: null, message: "Stopped" };
         if (!(e instanceof Fail)) console.error(e);
-        out(says((e instanceof Fail ? e.message : `ocsr could not run this: ${e?.message || e}`) + "\n"));
+        const why = full(e) ? "The disk is full." : `ocsr could not run this: ${e?.message || e}`;
+        out(says((e instanceof Fail ? e.message : why) + "\n"));
         return { ok: false, code: null, message: "Could not run" };
       })
       .then((end) => {

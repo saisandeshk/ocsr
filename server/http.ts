@@ -17,6 +17,9 @@ export class Fail extends Error {
   }
 }
 
+/** The disk has no room, or this user's part of it. 13: how SQLite says so. */
+export const full = (e: any) => ["ENOSPC", "EDQUOT"].includes(e?.code) || e?.errcode === 13;
+
 export type Ctx = {
   req: IncomingMessage;
   res: ServerResponse;
@@ -245,6 +248,7 @@ export class Http {
       if (url.pathname.startsWith("/api/")) throw new Fail(404, "No such address.");
       await this.fallback(c);
     } catch (e: any) {
+      if (full(e)) e = new Fail(507, "The disk is full, so nothing can be kept until there is room again.");
       const status = e instanceof Fail ? e.status : e?.code === "ENOENT" ? 404 : 500;
       if (status === 500) console.error(`${req.method} ${url.pathname}`, e);
       if (res.headersSent) return void res.destroy();

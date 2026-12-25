@@ -215,6 +215,20 @@ test("a save whose answer was lost is known again, also when the window closes a
     "all three changes on the disk",
   );
 });
+test("what is taken back while nobody answers is taken back on the disk too", async () => {
+  await code();
+  await key("Control+End");
+  await until(async () => !/Kept in this browser/.test(await page.locator("body").innerText()), "all is saved");
+  const whole = disk("main.c")!;
+  line.set("deaf");
+  await type("//oops");
+  await until(() => disk("main.c") === whole + "//oops", "written, and nobody was told");
+  line.set("cut");
+  await key("Control+z");
+  await until(async () => !(await text()).includes("//oops"), "taken back");
+  line.set("up");
+  await until(() => disk("main.c") === whole, "the disk has what the window shows", 15_000);
+});
 test("a window closed beside another one leaves its text to that one, which is typing itself", async () => {
   const other = await app.context.newPage();
   other.setDefaultTimeout(6000 * patience);

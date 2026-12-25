@@ -6,6 +6,7 @@
 //   POST   /api/ask/:workspace   Question    the answer as it comes: one AskEvent to a line
 //   DELETE /api/ask/:workspace?id=           forgets one, or all of them
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { accessSync, constants, mkdirSync, readdirSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
 import type { Answerers, Asked, AskEvent, How, Part, Question } from "../../shared/ask.ts";
@@ -118,9 +119,11 @@ export default function (app: App) {
     const w = app.use("workspaces").get(c.params.workspace);
     const q = await c.json<Question>();
     if (!q.question?.trim() || !Array.isArray(q.parts)) throw new Fail(400, "There is no question.");
+    q.id = String(q.id || randomUUID());
+    q.thread = String(q.thread || q.id);
     const prefs = app.store.get("prefs", "main")?.ask ?? {};
-    const using = String(prefs.using ?? "");
-    const how: How = prefs.how in MODEL ? prefs.how : "balanced";
+    const using = String(q.using ?? prefs.using ?? "");
+    const how = [q.how, prefs.how].find((h): h is How => !!h && Object.hasOwn(MODEL, h)) ?? "balanced";
     const mine = using === "own" && ownCommand;
     if (!mine && !commands().includes(using))
       throw new Fail(409, "Nobody is chosen to answer. Settings, Asking, has the choice.");

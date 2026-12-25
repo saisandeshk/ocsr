@@ -26,7 +26,7 @@ import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
 import { langOf } from "../../shared/syntax.ts";
 import type { App } from "../app.ts";
-import { Fail, inside, sendFile } from "../http.ts";
+import { Fail, full, inside, sendFile } from "../http.ts";
 import { watchTree } from "../watch.ts";
 import type { History } from "./history.ts";
 import type { Workspaces } from "./workspaces.ts";
@@ -191,7 +191,7 @@ function replace(file: string, data: Buffer, scratch: string) {
     }
   } catch (e: any) {
     const name = basename(file);
-    if (["ENOSPC", "EDQUOT"].includes(e.code)) throw new Fail(507, `The disk is full, so ${name} was not saved.`);
+    if (full(e)) throw new Fail(507, `The disk is full, so ${name} was not saved.`);
     if (["EACCES", "EPERM", "EROFS"].includes(e.code))
       throw new Fail(403, `${name} is read-only on disk, so it was not saved.`);
     if (["ENOTDIR", "EEXIST"].includes(e.code)) throw new Fail(409, `A file is in the way of ${name}.`);
