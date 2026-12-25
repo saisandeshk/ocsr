@@ -147,3 +147,52 @@ test("in C a loop is suggested once, and names of C++ from the file beside it ar
   assert.ok(!names.some((x) => x.includes("::")), names.join(" | "));
   assert.ok((await suggested("prin")).some((x) => x.startsWith("printf")));
 });
+
+test("a shell: its last row is whole, it copies for a program, is called after what runs, and leaves the keyboard to its neighbour", async () => {
+  const id = await space("Shells", { "a.txt": "" }, ["a.txt"]);
+  const { page } = a;
+  const { keyboard } = page;
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await until("the code has the keyboard", () =>
+    page.evaluate(() => !!document.activeElement?.closest(".monaco-editor")),
+  );
+  const front = page.locator(".shell:not([hidden]) .xterm-screen");
+  const inShell = () => page.evaluate(() => !!document.activeElement?.closest(".shell:not([hidden]) .xterm"));
+  const names = async () => (await page.locator(".names .name").allInnerTexts()).map((s) => s.trim()).join();
+  await keyboard.press("Control+Backquote");
+  await until("the shell has the keyboard", inShell);
+  const [rows, room] = await Promise.all([front.boundingBox(), page.locator(".shell:not([hidden])").boundingBox()]);
+  assert.ok(rows!.y + rows!.height <= room!.y + room!.height, "no row is cut");
+  // Asked by a program, the way tmux and vim do it.
+  await keyboard.type("printf '\\e]52;c;%s\\a' $(printf copied | base64); sleep 60\n");
+  await until(
+    "the clipboard has it",
+    async () => (await page.evaluate(() => navigator.clipboard.readText())) === "copied",
+  );
+  await until("it is called sleep", async () => (await names()) === "sleep");
+  await keyboard.press("Control+Shift+Backquote");
+  await until("a second one", async () => (await names()).startsWith("sleep,") && (await inShell()));
+  await keyboard.press("Control+Shift+F");
+  await until("the box to search in it", async () => (await focused()) === "Find");
+  await keyboard.press("Escape");
+  await until("the shell again", inShell);
+  await keyboard.type("exit\n");
+  await until("the first is in front with the keyboard", async () => (await names()) === "sleep" && (await inShell()));
+  await keyboard.press("Control+C");
+  await keyboard.type("echo here > a.txt\n");
+  await until("typed into the first", async () => (await text(id, "a.txt")) === "here\n");
+});
+
+test("a version is named where it stands in the list", async () => {
+  const id = await space("Versions", { "a.txt": "one\n" }, ["a.txt"]);
+  await d.api("PUT", `/workspaces/${id}/file/a.txt`, { text: "two\n" });
+  const { keyboard } = a.page;
+  await keyboard.press("Control+Shift+P");
+  await keyboard.type("history of this");
+  await a.page.locator("#found [aria-selected=true]", { hasText: /history/i }).waitFor();
+  await keyboard.press("Enter");
+  await a.page.locator(".stop").first().dblclick();
+  await until("the box has the keyboard", async () => (await focused()) === "Name this version");
+  await keyboard.type("before the change\n");
+  await a.page.locator(".stop", { hasText: "before the change" }).waitFor();
+});

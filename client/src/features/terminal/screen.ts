@@ -127,14 +127,29 @@ export class Screen {
     t.loadAddon(new WebLinksAddon((_, uri) => this.follow(uri)));
     t.registerLinkProvider({ provideLinks: (y, done) => done(this.links(y)) });
     t.attachCustomKeyEventHandler((e) => this.key(e));
-    t.open(host);
+    // In a box of its own: the fit takes the whole height of what is around it for room, the padding too, and the last row was cut.
+    const box = host.appendChild(document.createElement("div"));
+    box.style.height = "100%";
+    t.open(box);
     t.textarea?.setAttribute("aria-label", o.label);
+    // Two windows may show one shell. It has the size of the one that is used.
+    t.textarea?.addEventListener("focus", () => this.announce());
     // While old output is drawn again the terminal must not answer the questions in it.
     t.onData((d) => {
       if (!this.old) o.onInput(d);
     });
     t.onBinary((d) => {
       if (!this.old) o.onInput(d);
+    });
+    // How tmux and vim copy (OSC 52). What the clipboard holds is never told to a program that asks.
+    t.parser.registerOscHandler(52, (d) => {
+      const text = d.slice(d.indexOf(";") + 1);
+      if (this.old || text === "?") return true;
+      try {
+        const b = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+        void navigator.clipboard.writeText(new TextDecoder().decode(b)).catch(() => {});
+      } catch {}
+      return true;
     });
     t.onResize(({ cols, rows }) => this.tell(cols, rows));
     t.onSelectionChange(() => {

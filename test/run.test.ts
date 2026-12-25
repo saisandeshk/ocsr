@@ -262,7 +262,18 @@ test("a terminal outlives the window that opened it", async () => {
   await b.until(() => b.text().includes("it-is-42"));
   b.send({ in: "echo still-$WHERE\r" });
   await b.until(() => b.text().includes("still-desk"));
-  assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 1);
+  // While something runs in it, that is its name.
+  const names = async () => (await d.api("GET", `/terminals/${w}`)).data.map((t: any) => t.name);
+  const named = async (name: RegExp) => {
+    for (let i = 0; i < 60 && !name.test(await names()); i++) await new Promise((f) => setTimeout(f, 50));
+    assert.match(String(await names()), name);
+  };
+  const [name] = await names();
+  b.send({ in: "node -e 'setInterval(() => {}, 1000)'\r" });
+  await named(/^node$/);
+  assert.equal((await d.api("GET", `/terminals/${w}/${id}`)).data.busy, "node");
+  b.send({ in: "\x03" });
+  await named(new RegExp(`^${name}$`));
   await d.api("DELETE", `/terminals/${w}/${id}`);
   await new Promise((f) => setTimeout(f, 400));
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);

@@ -11,7 +11,26 @@ import { PATH } from "./run/guard.ts";
 import { Show, Tape, Tty } from "./run/tty.ts";
 
 const KEEP = { head: 0, headLines: 0, tail: 4 << 20, tailLines: 20_000 };
-type Shell = { id: string; workspace: string; name: string; named: boolean; tty: Tty; began: number };
+type Shell = {
+  id: string;
+  workspace: string;
+  name: string;
+  named: boolean;
+  tty: Tty;
+  began: number;
+  /** What runs in it now. */ busy: string;
+  looking?: NodeJS.Timeout;
+};
+/** The program that has the keyboard, or nothing while that is the shell. */
+function busy({ tty }: Shell) {
+  try {
+    if (tty.front === tty.pid) return "";
+    const name = readFileSync(`/proc/${tty.front}/comm`, "utf8").trim();
+    return name.endsWith("MainThread") ? "node" : name; // what Node calls its first thread
+  } catch {
+    return "";
+  }
+}
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
@@ -23,7 +42,7 @@ export default function (app: App) {
     if (!s || s.workspace !== workspace) throw new Fail(404, "That terminal has ended.");
     return s;
   };
-  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: s.name, began: s.began });
+  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: (!s.named && s.busy) || s.name, began: s.began });
   const tell = (workspace: string) => app.emit("terminals", { workspace, list: of(workspace).map(info) });
 
   function open(workspace: string, cols?: number, rows?: number): Shell {
@@ -43,7 +62,7 @@ export default function (app: App) {
     };
     for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "NODE_OPTIONS", "TMUX", "TMUX_PANE", "STY"]) delete env[k];
     const id = (++last).toString(36) + Math.random().toString(36).slice(2, 8);
-    const s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined! };
+    const s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined!, busy: "" };
     s.tty = new Tty({
       file: shell,
       args: ["-l"],
@@ -52,7 +71,19 @@ export default function (app: App) {
       cols,
       rows,
       show: { tape: new Tape(KEEP) },
+      // Its name is what runs in it, as long as it has no other. A command prints its own line before it starts, and the
+      // shell a prompt after it: a moment later is the time to look. What is over by then is not worth a name.
+      onOutput: () => {
+        s.looking ??= setTimeout(() => {
+          s.looking = undefined;
+          const now = busy(s);
+          if (now === s.busy) return;
+          s.busy = now;
+          if (!s.named && shells.has(id)) tell(workspace);
+        }, 400).unref();
+      },
       onExit: () => {
+        clearTimeout(s.looking);
         shells.delete(id);
         tell(workspace);
       },
@@ -104,18 +135,11 @@ export default function (app: App) {
     const s = one(c.params.workspace, c.params.id);
     const root = spaces.dir(s.workspace);
     let cwd = "";
-    let busy = "";
     try {
       const at = relative(root, readlinkSync(`/proc/${s.tty.pid}/cwd`));
       cwd = at.startsWith("..") ? "" : at;
     } catch {}
-    try {
-      const stat = readFileSync(`/proc/${s.tty.pid}/stat`, "utf8");
-      const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      const front = +f[5];
-      if (front > 0 && front !== s.tty.pid) busy = readFileSync(`/proc/${front}/comm`, "utf8").trim();
-    } catch {}
-    return { ...info(s), cwd, busy };
+    return { ...info(s), cwd, busy: busy(s) };
   });
   // A path as a terminal prints it, relative to where the shell stands. Answers with the file inside the workspace, if it is one.
   app.route("GET", "/api/terminals/:workspace/:id/path", (c) => {

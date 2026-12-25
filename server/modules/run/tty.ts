@@ -222,6 +222,7 @@ export class Tty {
     cols?: number;
     rows?: number;
     show: ConstructorParameters<typeof Show>[0] | Show;
+    onOutput?: () => void;
     onExit: (code: number, signal: number) => void;
   }) {
     this.cols = o.cols || 80;
@@ -242,6 +243,7 @@ export class Tty {
       if (now - this.heard > 2) this.reading = now;
       this.heard = now;
       this.show.push(b);
+      o.onOutput?.();
       if (now - this.reading > 8 && !this.rested) {
         this.rested = true;
         this.pty.pause();
@@ -279,12 +281,16 @@ export class Tty {
       this.pty.resize(cols, rows);
     } catch {}
   }
+  /** The process group the keyboard belongs to: a program that was started, or the shell itself. */
+  get front() {
+    const stat = readFileSync(`/proc/${this.pid}/stat`, "utf8");
+    return +stat.slice(stat.lastIndexOf(")") + 2).split(" ")[5];
+  }
   /** Whether a program in front is waiting for something to be typed: it stands in a read of standard input. */
   asks() {
     if (!this.alive || performance.now() - this.heard < 30) return false;
     const [read, ...select] = process.arch === "arm64" ? [63, 72] : [0, 270, 23];
     try {
-      const stat = readFileSync(`/proc/${this.pid}/stat`, "utf8");
       const look = (pid: number, depth = 0): boolean => {
         const c = readFileSync(`/proc/${pid}/syscall`, "utf8").split(" ");
         if ((+c[0] === read && +c[1] === 0) || (select.includes(+c[0]) && +c[1] === 1)) return true;
@@ -295,7 +301,7 @@ export class Tty {
             .some((k) => +k > 0 && look(+k, depth + 1))
         );
       };
-      return look(+stat.slice(stat.lastIndexOf(")") + 2).split(" ")[5]);
+      return look(this.front);
     } catch {
       return false;
     }
