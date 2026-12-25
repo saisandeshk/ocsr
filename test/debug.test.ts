@@ -1,5 +1,6 @@
 // The debugger against real programs (test/debug/): what a window is told, over the socket a window uses.
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -114,6 +115,12 @@ async function open(window = Math.random().toString(36)) {
         .filter((m) => m.say === "out")
         .map((m) => m.data)
         .join(""),
+    /** The last words of a program may arrive after the news of its end. */
+    says: async (what: RegExp) => {
+      const said = () => heard.flatMap((m) => (m.say === "out" ? [m.data] : [])).join("");
+      for (const end = Date.now() + 3000 * patience; !what.test(said()) && Date.now() < end;) await sleep(20);
+      assert.match(said(), what);
+    },
     launch: (path: string, points: Point[] = [], more: object = {}, o: object = {}) =>
       ask({ do: "launch", request: { path, ...more }, points, ...o }),
     go: (how: string) => void ask({ do: "go", how }).catch(() => {}),
@@ -238,7 +245,7 @@ test("a crash inside the library shows the reader's own line", async () => {
   w.go("continue");
   const e = await w.ended();
   assert.equal(e.title, "Ended by a segmentation fault");
-  assert.match(w.out(), /measuring/);
+  await w.says(/measuring/);
   w.close();
 });
 
@@ -273,15 +280,15 @@ test("an endless loop is paused, input is asked for, and children end with the s
   assert.deepEqual([row(t.locals, "a").text, row(t.locals, "b").text], ["19", "23"]);
   w.go("continue");
   await w.ended();
-  assert.match(w.out(), /sum 42/);
+  await w.says(/sum 42/);
   void w.launch("ask.c", [], { stdin: "1 2\n" }, {});
   await w.shot();
   w.go("continue");
   await w.ended();
-  assert.match(w.out(), /sum 3/);
+  await w.says(/sum 3/);
   void w.launch("fork.c", [point("fork.c", "return x")]);
   await w.shot();
-  assert.match(w.out(), /child x 2/);
+  await w.says(/child x 2/);
   await w.ask({ do: "stop" });
   await new Promise((r) => setTimeout(r, 500));
   assert.ok(
@@ -325,7 +332,7 @@ test("a program that does not build says what the compiler said", async () => {
   void w.launch("broken.c");
   const e = await w.ended();
   assert.equal(e.title, "Did not build");
-  assert.match(w.out(), /missing.*undeclared/);
+  await w.says(/missing.*undeclared/);
   w.close();
 });
 
@@ -406,7 +413,7 @@ test("Python: objects, generators, a library call, and an exception nobody catch
   assert.match(s.detail!, /list index out of range/);
   w.go("continue");
   assert.equal((await w.ended()).title, "Ended with code 1");
-  assert.match(w.out(), /Traceback/);
+  await w.says(/Traceback/);
   w.close();
 });
 

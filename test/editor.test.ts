@@ -195,6 +195,42 @@ test("a window closed while the line is cut gives its text back, merged with wha
     "both changes on the disk",
   );
 });
+test("a window closed beside another one leaves its text to that one, which is typing itself", async () => {
+  const other = await app.context.newPage();
+  other.setDefaultTimeout(6000 * patience);
+  await visit(other);
+  await code(other);
+  await other.keyboard.press("Control+Home");
+  line.set("cut");
+  await type("// from the one that closed\n", other);
+  await code();
+  await key("Control+End");
+  await type("// from the one that stays\n");
+  await other.goto("about:blank"); // closing it at once would be a crash: the page would not hear of it
+  await other.close();
+  line.set("up");
+  await until(
+    () => /^\/\/ from the one that closed\n[^]*\/\/ from the one that stays\n$/.test(disk("main.c")!),
+    "both on the disk",
+    15_000,
+  );
+});
+test("text that could not be saved is there again when its workspace is opened again", async () => {
+  await page.locator(".ide .native-edit-context, .ide textarea.inputarea").first().focus();
+  await key("Control+End");
+  line.set("cut");
+  await type("// left behind\n");
+  const go = (hash: string) => page.evaluate((h) => void (location.hash = h), hash);
+  await go("/");
+  await page.waitForTimeout(600);
+  line.set("up");
+  const second = (await d.api("POST", "/workspaces", { name: "Elsewhere" })).data.id;
+  await go("/w/" + second);
+  await page.locator(".blank").waitFor();
+  await go("/w/" + ws.id);
+  await page.locator(".view-line").first().waitFor();
+  await until(() => disk("main.c")!.endsWith("// left behind\n"), "it is saved", 15_000);
+});
 test("two windows on one file: both texts stay, and where they meet the owner chooses", async () => {
   writeFileSync(join(dir, "main.c"), files["main.c"]);
   await until(async () => (await text()).startsWith("#include <stdio.h>"), "a change on disk is shown");
@@ -413,6 +449,6 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
 });
 test("nothing went wrong on the page", () =>
   assert.deepEqual(
-    app.errors.filter((e) => !/ERR_|WebSocket|not answering|Failed to fetch|status of 40[04]/.test(e)),
+    app.errors.filter((e) => !/ERR_|WebSocket|not answering|Failed to fetch|status of 40[049]/.test(e)),
     [],
   ));

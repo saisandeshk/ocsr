@@ -128,6 +128,10 @@ export class Docs {
         heavy ? 4000 : 350,
       );
   }
+  /** Keeps a text in this browser now. */
+  hold(d: Doc) {
+    return drafts.put(this.draft(d));
+  }
   private draft(d: Doc) {
     return { ws: this.ws, path: d.path, text: d.text(), base: d.base, at: d.at };
   }
