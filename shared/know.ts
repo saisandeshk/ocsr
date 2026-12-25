@@ -58,7 +58,7 @@ export type Told = {
   rows?: [string, string][];
   /** Rows there are besides. */ more?: number;
   sign?: string;
-  doc?: string;
+  /** What is written about it, as Markdown. */ doc?: string;
   /** The description goes on. */ rest?: boolean;
 };
 /** All there is to say about something: `name?` */

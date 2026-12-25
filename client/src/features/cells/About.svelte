@@ -2,10 +2,11 @@
   // What `name?` asks for: what something is now, how it is called and what is written about it; its source for `name??`.
   // It stands below the editor, so that one reads it while writing on.
   import { numeric, type About } from "../../../../shared/know";
+  import { DISPLAY, MATH } from "../../../../shared/lsp";
   import Blank from "../../ui/Blank.svelte";
   import { front } from "./front.svelte";
   import { code, onColors } from "./prose";
-  import "../notes/prose.css";
+  import Prose from "./Prose.svelte";
   let { active }: { active: boolean } = $props();
   const book = $derived(front.book);
   const about = $derived(book?.about);
@@ -17,37 +18,11 @@
     again;
     return code(text, "python");
   };
-  type Part = { text: string; deep: number; apart: boolean; head?: boolean; open?: boolean };
-  /** A description in its paragraphs. Their lines were broken for a terminal; here they flow. Examples and tables stay as they are. */
-  function parts(doc: string) {
-    const out: Part[] = [];
-    let apart = false;
-    let code = Infinity;
-    for (const line of doc.split("\n")) {
-      const text = line.trim();
-      const deep = line.search(/\S/);
-      const last = out.at(-1);
-      if (!text) {
-        apart = true;
-        continue;
-      }
-      if (last && !apart && !deep && !last.deep && /^([-=~])\1{2,}$/.test(text)) {
-        last.head = true;
-        continue;
-      }
-      if (last?.text.endsWith("::")) code = last.deep;
-      else if (deep <= code) code = Infinity;
-      const fixed = deep > code || /^(>>>|\.\.\. )|\S {3,}\S/.test(text);
-      if (last?.open && !apart && deep === last.deep && !fixed && !/^([-*+|]|\d+[.)]) /.test(text))
-        last.text += " " + text;
-      else out.push({ text, deep, apart });
-      Object.assign(out.at(-1)!, { open: !fixed && line.length >= 50 });
-      apart = false;
-    }
-    return out;
-  }
-  /** ``code`` and `names` in it. */
-  const words = (text: string) => text.split(/(``[^`]+``|(?<![\w`:])`[^`]+`)/);
+  /** Formulas are marked for the editor's help; here they stand between the signs of Markdown. */
+  const formulas = (doc: string) =>
+    doc.replace(new RegExp("`([" + MATH + DISPLAY + "])([^`]*)`", "g"), (_, kind, tex) =>
+      kind === MATH ? `$${tex}$` : `$$${tex}$$`,
+    );
   let page = $state<HTMLElement>();
   $effect(() => {
     if (about) page?.scrollTo(0, 0);
@@ -68,7 +43,7 @@
     Run a cell with a question mark behind a name, <code>np.dot?</code>, and what it is stands here.
   </Blank>
 {:else}
-  <div class="about prose" bind:this={page} inert={!active}>
+  <div class="about" bind:this={page} inert={!active}>
     <header>
       <b>{about.name}</b>{#each about.what as w, i}<span class={{ kind: !i }}>{w}</span>{/each}
       {#if where}<button onclick={() => goto(about)}>{where}</button>{/if}
@@ -100,14 +75,7 @@
           <dd class="cut">{v}</dd>{/each}
       </dl>
       {#if about.more}<p class="more">{about.more.toLocaleString("en")} more</p>{/if}{/if}
-    {#if about.doc}<div class="doc">
-        {#each parts(about.doc) as { text, deep, apart, head }}{#if head}<h4>{text}</h4>{:else}<p
-              class={{ apart }}
-              style:padding-left="{deep}ch"
-            >
-              {#each words(text) as w, i}{#if i % 2}<i>{w.replace(/`/g, "")}</i>{:else}{w}{/if}{/each}
-            </p>{/if}{/each}
-      </div>
+    {#if about.doc}<Prose text={formulas(about.doc)} />
     {:else if about.sign}<p class="more">Nothing is written about it.</p>{/if}
     {#if about.names}<ul>
         {#each about.names as n}<li><button onclick={() => ask(n)}>{n}</button></li>{/each}
@@ -153,6 +121,7 @@
   pre {
     margin: 0 0 12px;
     padding: 8px 12px;
+    border: 1px solid var(--line);
     border-radius: var(--r-2);
     background: var(--surface);
     font: 400 12.5px/1.6 var(--mono);
@@ -162,25 +131,10 @@
   pre code {
     font: inherit;
   }
-  .doc {
-    max-width: 92ch;
-    font: 400 12.5px/1.6 var(--mono);
-    color: var(--ink-2);
-    overflow-wrap: break-word;
-  }
-  .doc p {
-    margin: 0;
-    white-space: pre-wrap;
-  }
-  .doc p.apart {
-    margin-top: 12px;
-  }
-  .doc h4 + p {
-    margin-top: 0;
-  }
-  .doc i {
-    font-style: normal;
-    color: var(--ink);
+  .about > :global(.prose) {
+    max-width: 760px;
+    font: var(--t-ui);
+    line-height: 1.6;
   }
   h4 {
     margin: 18px 0 8px;

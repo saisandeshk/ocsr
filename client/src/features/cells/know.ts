@@ -311,12 +311,6 @@ SuggestModel.prototype._onNewContext = function (now: any) {
 // Also what would become a link or a letter by itself: an address in a table is shown as it is written.
 const plain = (s: string) => s.replace(/[\\`*_{}[\]()#+\-.!<>|~:@&]/g, "\\$&");
 const python = (code: string) => "```python\n" + code.replace(/```/g, "'''") + "\n```";
-/** The first words of a description, without the signs of its markup that Markdown has no use for. */
-const prose = (s: string) =>
-  s
-    .replace(/:(?:\w+:)?\w+:`~?(?:[\w.]*\.)?([^`<]+?)(?:\s*<[^>]*>)?`/g, "`$1`")
-    .replace(/``([^`]+)``/g, "`$1`")
-    .replace(/</g, "&lt;");
 const isCode = ({ what: [kind] }: Told) => ["function", "method", "class"].includes(kind);
 function table({ columns, types, rows, index, wide }: NonNullable<Told["table"]>) {
   const more = wide > columns.length;
@@ -347,7 +341,7 @@ export function words(t: Told, said = ""): string {
     // What is left without code and links: whether it has described it.
     const rest = said.replace(/```[^]*?```|!?\[[^\]]*\]\([^)]*\)/g, "").trim();
     const described = rest.length > 40 || rest.includes((t.doc ?? "").slice(0, 30));
-    return [t.sign && !known ? python(t.sign) : "", t.doc && !described ? prose(t.doc) : ""].filter(Boolean).join("\n\n"); // prettier-ignore
+    return [t.sign && !known ? python(t.sign) : "", t.doc && !described ? t.doc : ""].filter(Boolean).join("\n\n"); // prettier-ignore
   }
   if (t.what[0] === "module") return t.what[1] ? `Now **${plain(t.name ?? "")}**, ${plain(t.what[1])}` : "";
   const [type, ...more] = t.what;
@@ -418,7 +412,7 @@ const signature: M.languages.SignatureHelpProvider = {
     const c = await known;
     const said = await (c ? Promise.race([others, after(400)]) : others);
     if (!c) return said;
-    const documentation = c.doc ? { value: prose(c.doc) } : undefined;
+    const documentation = c.doc ? { value: c.doc } : undefined;
     if (said && !said.value.signatures.every(({ label }) => open.test(label))) {
       for (const s of said.value.signatures) s.documentation ||= documentation;
       return said;

@@ -24,9 +24,10 @@ import {
   type Shown,
   type Wrong,
 } from "../../../shared/cells.ts";
-import type { Answer, Question } from "../../../shared/know.ts";
+import type { About, Answer, Question } from "../../../shared/know.ts";
 import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { markdown } from "../lsp/python/docstring.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Controls, controlsIn, kept, type Move } from "./controls.ts";
@@ -717,7 +718,7 @@ export class Book {
     } else if (m.t === "know") {
       this.questions.get(m.ask)?.(m.r);
       this.late.delete(m.ask);
-    } else if (m.t === "about") this.asker?.say({ about: this.located(m.about) });
+    } else if (m.t === "about") this.asker?.say({ about: this.about(m.about) });
     else if (m.t === "ask")
       void this.host.pip(this.kernel!.exe, this.state.python!).then(
         (to) => this.kernel?.send({ do: "answer", ...to }),
@@ -868,14 +869,15 @@ export class Book {
     const { kernel } = this;
     const rests = !!kernel?.pid && this.state.phase === "idle" && !this.turning && !this.late.size;
     const got = !rests || q.want === "files" ? null : await this.question(kernel, q);
-    if (got?.about) got.about = this.located(got.about);
+    if (got?.about) got.about = this.about(got.about);
+    for (const x of [got?.tell, got?.call]) if (x?.doc) x.doc = markdown(x.doc);
     if (got?.files) this.where = got.files;
     const typed = got?.files || (!got && (q.want === "files" || (q.want === "list" && q.file)));
     return typed ? { list: await files(this.where || dirname(this.file), (q as { typed: string }).typed) } : got;
   }
   private question(kernel: Kernel, q: Question) {
     const ask = ++this.asked;
-    return new Promise<(Answer & { files?: string; about?: { cell?: number } }) | null>((done) => {
+    return new Promise<(Answer & { files?: string }) | null>((done) => {
       const timer = setTimeout(
         () => {
           this.late.add(ask);
@@ -893,8 +895,10 @@ export class Book {
       kernel.send({ do: "know", ask, ...q });
     });
   }
-  private located<T extends { cell?: number }>(a: T) {
-    return { ...a, cell: a.cell === undefined ? undefined : this.runs.get(a.cell)?.id };
+  private about(a: Omit<About, "cell"> & { cell?: unknown }): About {
+    const cell = this.runs.get(a.cell as number)?.id;
+    // How it is called stands above its description already.
+    return { ...a, cell, ...(a.doc ? { doc: markdown(a.doc, /\w+$/.exec(a.name ?? "")?.[0]) } : {}) };
   }
 
   /** Those who show the names want to know what became of them. */

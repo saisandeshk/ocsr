@@ -165,7 +165,11 @@ test("odd text is read without an end or an error, and a long one at once", () =
         f([a + b + "."], 1, a.length + 2);
       }
   const long = Array.from({ length: 5000 }, (_, i) => `x${i} = f(x${i - 1}, "a", [1, 2])`);
-  const began = performance.now();
-  spotAt([...long, "x1."], 5001, 4);
-  ok(performance.now() - began < 200 * patience);
+  // The best of a few: another program may have had the processor.
+  const times = [1, 2, 3, 4, 5].map(() => {
+    const began = performance.now();
+    spotAt([...long, "x1."], 5001, 4);
+    return performance.now() - began;
+  });
+  ok(Math.min(...times) < 200 * patience, `${times}`);
 });
