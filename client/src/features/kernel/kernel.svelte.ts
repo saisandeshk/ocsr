@@ -92,6 +92,7 @@ class Watcher {
     const id = desk.ws!.id;
     clearTimeout(this.timer);
     this.id = id;
+    this.turn = Promise.resolve();
     const ws = (this.ws = socket(`/ws/kernel/${id}`));
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
@@ -145,13 +146,13 @@ class Watcher {
   /** `show`: the list goes there too. */
   choose(id: number | null, show = false) {
     this.chosen = id;
+    clearTimeout(this.later);
     const c = this.story.call(id ?? undefined);
     if (!c) return;
     if (show) {
       this.reveal(c);
       this.goal = { id: c.id };
     }
-    clearTimeout(this.later);
     const at = this.spot(c);
     // Whoever holds a key down passes many lines.
     if (at) this.later = window.setTimeout(() => this.go(at), 70);

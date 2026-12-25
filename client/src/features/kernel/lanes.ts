@@ -12,6 +12,7 @@ export type Row =
 export type Want = {
   kind?: Kind | "all";
   search?: string;
+  /** Also what is folded away: where a search finds nothing else. */ deep?: true;
   /** Only this process. */ pid?: number | null;
   /** The library's own calls too. */ house?: boolean;
   open?: ReadonlySet<number>;
@@ -54,7 +55,7 @@ export function rows(w: Story, want: Want): Row[] {
       gap = undefined;
     }
     if (want.pid && w.main(c.pid) !== want.pid) continue;
-    if (c.fold !== undefined) {
+    if (c.fold !== undefined && !want.deep) {
       const f = w.folds.get(c.fold);
       if (!all || !f) continue;
       const open = !!want.open?.has(f.id);
@@ -63,14 +64,14 @@ export function rows(w: Story, want: Want): Row[] {
       if (open) out.push({ key: c.id, c, faint: true });
       continue;
     }
-    if (c.house && !want.house) continue;
+    if (c.house && !want.house && !want.deep) continue;
     if (!all) {
       if (want.kind && want.kind !== "all" && !sorts(c).has(want.kind)) continue;
       if (search && !words(c, w).includes(search)) continue;
     }
-    out.push(c.house ? { key: c.id, c, faint: true } : { key: c.id, c });
+    out.push(c.house || c.fold !== undefined ? { key: c.id, c, faint: true } : { key: c.id, c });
   }
-  return out;
+  return out.length || !search || want.deep ? out : rows(w, { ...want, deep: true });
 }
 const id = (r: Row) => (r.c ? r.c.id : "fold" in r ? r.fold.first : r.gap.from);
 /** The last row that began no later than a call. */

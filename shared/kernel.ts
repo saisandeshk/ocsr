@@ -23,6 +23,7 @@ export type Call = {
   /** The last thing that began anywhere before this one returned. */ until?: number;
   /** What it was waiting for: the write whose bytes it got, the end of the process, the `kill`. */ from?: number;
   /** The thread whose end it waits for. */ whom?: number;
+  /** For an `execve` that failed: how many folders were looked in for the program. */ tries?: number;
   /** For `poll`, `select` and `epoll_wait`: the descriptors that have something, and what. */
   ready?: [fd: string, events: string][];
   /** What it did to the table of open files: a number, and what it stands for from now on, or null. */ fds?: Change[];
@@ -180,6 +181,17 @@ const named_ = (s: string) =>
   s[0] === "/"
     ? (text(`"${s.replace(/<(?:char|block) [\d:]+>$/, "")}"`) ?? s)
     : s.replace(/^\{?eventfd-count=.*?(eventfd-id=\d+).*$/, "$1");
+// Between the addresses of a connection stands an arrow, and it is not the end of the name.
+const NAME = String.raw`<(?:->(?=[^\s,<>]*\]>)|[^<>\\]|\\.|<[^>]*>)*>`;
+/** What was given, without what strace adds to a descriptor. */
+export const bare = (s: string) => s.replace(new RegExp(String.raw`((?:\b|^)(?:\d+|AT_FDCWD))` + NAME, "g"), "$1");
+/** The descriptors that a `poll` or `select` asks about; for `select` by what it asks: to read, to write, for trouble. */
+export const sets = ({ name, args }: Pick<Call, "args" | "name">): string[][] =>
+  /^p?poll$/.test(name)
+    ? [items(args[0]).map((x) => field(x, "fd") ?? "")]
+    : /select/.test(name)
+      ? args.slice(1, 4).map((x) => x.match(new RegExp(String.raw`\d+(?:${NAME})?`, "g")) ?? [])
+      : [];
 /** The number that came back. */
 export const result = (c: Pick<Call, "back">) => {
   const m = /^(?:-?\d+(?![\dx])|0x[\da-f]+)/.exec(c.back ?? "");
@@ -235,9 +247,7 @@ const files = list(
 
 /** The first descriptor a call is about. */
 export const about = (c: Pick<Call, "args" | "name">) =>
-  fd(c.args[0]) ??
-  (c.name === "poll" || c.name === "ppoll" ? fd(field(items(c.args[0])[0], "fd")) : undefined) ??
-  (c.name === "mmap" ? fd(c.args[4]) : undefined);
+  fd(c.args[0]) ?? fd(sets(c).flat()[0]) ?? (c.name === "mmap" ? fd(c.args[4]) : undefined);
 /** What a program waits for in a call that can take as long as it likes. */
 export function cause(c: Pick<Call, "name" | "args" | "whom">): Cause | undefined {
   const { name } = c;
@@ -248,7 +258,7 @@ export function cause(c: Pick<Call, "name" | "args" | "whom">): Cause | undefine
   const kind = sort(about(c)?.name ?? "");
   if (/^(?:accept4?|connect)$/.test(name)) return "network";
   if (polls.has(name))
-    return kind === "terminal" || (/select/.test(name) && /^\[0[ <\]]/.test(c.args[1] ?? ""))
+    return kind === "terminal"
       ? "keyboard"
       : kind === "pipe"
         ? "pipe"

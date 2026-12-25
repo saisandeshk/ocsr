@@ -1,5 +1,6 @@
 <script lang="ts">
   // The calls, one below the other, and beside them a lane for each process. Only what is in sight is drawn.
+  import { untrack } from "svelte";
   import { ChevronRight } from "@lucide/svelte";
   import { cause, type Spot } from "../../../../shared/kernel";
   import { took } from "../run/words";
@@ -74,8 +75,18 @@
     if (i < 0) return;
     const [a, b] = [y[i], y[i + 1]];
     if (a >= box.scrollTop && b <= box.scrollTop + box.clientHeight) return;
-    box.scrollTop = middle ? a - box.clientHeight / 3 : a < box.scrollTop ? a : b - box.clientHeight;
+    box.scrollTop = middle ? a - box.clientHeight / 3 : a < box.scrollTop ? a : Math.min(a, b - box.clientHeight);
   }
+  // The details may open below the list and cover the row that was clicked.
+  let was = 0;
+  $effect(() => {
+    const now = high;
+    untrack(() => {
+      const i = now < was && at !== null ? rows.findIndex((r) => r.key === at) : -1;
+      if (i >= 0 && y[i] >= box.scrollTop && y[i] < box.scrollTop + was) sight(i);
+      was = now;
+    });
+  });
   $effect(() => {
     const r = watcher.run;
     void y;
@@ -92,7 +103,8 @@
   });
   $effect(() => {
     const goal = watcher.goal;
-    if (goal) sight(rows.findIndex((r) => r.c?.id === goal.id), true); // prettier-ignore
+    // Once: when other rows appear later, nobody wants to go there again.
+    if (goal) untrack(() => sight(rows.findIndex((r) => r.c?.id === goal.id), true)); // prettier-ignore
   });
   // A hidden box has no height, and forgets where it was.
   $effect(() => {

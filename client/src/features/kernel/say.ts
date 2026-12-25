@@ -2,6 +2,8 @@
 // in or out. For most calls it is one thing said in three ways: it was done, it could not be done and why, it is still waiting.
 import {
   about,
+  sets,
+  bare,
   bytes,
   cause,
   crashes,
@@ -418,15 +420,13 @@ const acts: Record<string, Tell> = {
       : ["Reached", "read", say`the end of the names in ${on(c, w)}`];
   },
   umask: (_, __, a) => ["Set", "set", say`which rights new files do not get: ${code(a[0])}`],
-  ...list(
-    (c, w, a) => [
-      "Copied",
-      "copy",
-      say`from ${thing(fd(a[c.name === "sendfile" ? 1 : 0])?.name ?? "", w)} to ${thing(fd(a[c.name === "sendfile" ? 0 : c.name === "tee" ? 1 : 2])?.name ?? "", w)} within the kernel`,
-      [`: ${size(c.sum ?? result(c) ?? 0)}`],
-    ],
-    "sendfile copy_file_range splice tee",
-  ),
+  ...list((c, w, a) => {
+    const end = (i: number) => thing(fd(a[i])?.name ?? "", w);
+    const [from, to] = c.name === "sendfile" ? [1, 0] : [0, c.name === "tee" ? 1 : 2];
+    const n = c.sum ?? result(c) ?? 0;
+    if (!n && !c.err && c.back) return ["Reached", "reach", say`the end of ${end(from)}`];
+    return ["Copied", "copy", say`from ${end(from)} to ${end(to)} within the kernel`, [`: ${size(n)}`]];
+  }, "sendfile copy_file_range splice tee"),
   ioctl: (c, w, a) => {
     if (a[1] === "TIOCGWINSZ")
       return ["Asked", "ask", ["how large the terminal is"], [`: ${field(a[2], "ws_col")} × ${field(a[2], "ws_row")}`]];
@@ -540,7 +540,7 @@ const acts: Record<string, Tell> = {
   setpgid: (c, w, a) => [
     "Put",
     "put",
-    say`${a[0] === "0" ? ["itself"] : who(Number(a[0]), w, c.id)} into the group ${a[1] === "0" ? "of its own" : a[1]}`,
+    say`${a[0] === "0" ? ["itself"] : who(Number(a[0]), w, c.id)} into ${a[1] === "0" ? "a group of its own" : `the group ${a[1]}`}`,
   ],
   ...asked({
     getpid: "its own number",
@@ -756,7 +756,7 @@ function patience(c: Call, w: Story): Part[] {
   if (/^accept/.test(name)) return say`for somebody to connect to ${where(c)}`;
   if (name === "connect") return say`for the connection to ${address(a[1])}`;
   if (polls.has(name)) {
-    const all = /^p?poll$/.test(name) ? items(a[0]).map((x) => field(x, "fd")) : [];
+    const all = sets(c).flat();
     if (all.length === 1) return say`for ${thing(fd(all[0])?.name ?? "", w, false)}`;
     return [
       cause(c) === "keyboard"
@@ -955,6 +955,11 @@ function missing(c: Call, w: Story, path: string | undefined): Part[] | undefine
   if (c.name === "connect") return say`There is no socket ${address(c.args[1])}`;
   if (!path) return;
   const at = /at2?$/.test(c.name) ? file(path, w, c.args[0]) : file(path, w);
+  if (c.tries) {
+    // A long path is cut off, and then the name is missing.
+    const name = (path.endsWith("...") ? text(items(c.args[1])[0]) : text(path))?.split("/").pop() ?? "";
+    return say`There is no program ${code(name)} in the ${c.tries} folders of PATH`;
+  }
   if (/^exec/.test(c.name)) return say`There is no program ${at}`;
   const up = (text(path) ?? "").replace(/\/[^/]*$/, "");
   if (/O_CREAT/.test(c.args.join()) || /^(?:creat|mkdir)/.test(c.name))
@@ -1032,6 +1037,7 @@ export function whole(w: Story): string {
   const share = most ? most / Math.max(ms, 1) : 0;
   const now = w.run?.done ? undefined : w.calls.findLast((c) => c.took === undefined && w.main(c.pid) === all[0]?.pid);
   const pending = now && cause(now);
+  const { signal, code } = all[0] ?? {};
   return (
     [
       many(own, "process", "processes") + (threads ? ` with ${many(threads, "more thread")}` : ""),
@@ -1044,6 +1050,7 @@ export function whole(w: Story): string {
           : share > 0.1
             ? `${took(most!)} of ${took(ms)} ${waitings[why!]}`
             : "",
+      signal ? `ended by ${signal}` : code ? `ended with ${code}` : "",
     ]
       .filter(Boolean)
       .join(", ") + "."
@@ -1059,10 +1066,7 @@ const names: Record<string, string> = Object.fromEntries(
 /** The arguments with their names, without what strace adds to a descriptor. */
 export const given = (c: Call): [name: string, value: string][] => {
   const all = names[c.name]?.split(" ").slice(1) ?? [];
-  return c.args.map((a, i) => [
-    all[i] ?? "",
-    a.replace(/((?:\b|^)(?:\d+|AT_FDCWD))<(?:[^<>\\]|\\.|->|<[^>]*>)*>/g, "$1"),
-  ]);
+  return c.args.map((a, i) => [all[i] ?? "", bare(a)]);
 };
 /** What came back, in the same way. */
 export const answer = (c: Call) => c.back?.replace(/^(\d+)<.*>(?:\(deleted\))?$/s, "$1") ?? "";

@@ -2,9 +2,7 @@
 // their waits, sentences that say what happened, and programs that behave under watch as they do without it. The saved outputs
 // in test/kernel come from the programs beside them; in their stacks the address of a frame is its line.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { gunzipSync } from "node:zlib";
@@ -14,7 +12,8 @@ import { Story } from "../client/src/features/kernel/story.ts";
 import { Reader, type About } from "../server/modules/kernel/reader.ts";
 import { bytes, fd, field, items, split, text, way, type Call, type News } from "../shared/kernel.ts";
 import type { RunState } from "../shared/types.ts";
-import { startDesk, type Desk } from "./lib/desk.ts";
+import { patience, startDesk, type Desk } from "./lib/desk.ts";
+import { skip } from "./lib/kernel.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const here = join(import.meta.dirname, "kernel");
@@ -99,7 +98,7 @@ test("more than thirty kinds of calls are said in words, and why some of them fa
   assert.ok(kinds.size > 45, `${kinds.size} kinds: ${[...kinds].join(" ")}`);
   const expected = readFileSync(join(here, "kinds.said.txt"), "utf8").trimEnd().split(/\r?\n/);
   assert.deepEqual(lines(w), expected);
-  assert.equal(say.whole(w), "1 process, 118 calls, 7 failed, 5.1 ms of 44 ms waiting for a pipe.");
+  assert.equal(say.whole(w), "1 process, 118 calls, 7 failed, 5.1 ms of 44 ms waiting for a pipe, ended with 3.");
 });
 
 test("lines that arrive in pieces, and calls that others come between, make the same story", () => {
@@ -109,16 +108,17 @@ test("lines that arrive in pieces, and calls that others come between, make the 
     const r = reader("pipeline");
     const w = new Story();
     w.apply({ run: run("pipeline", false), all: true, ...r.whole() });
+    const tell = () => {
+      const news = r.flush();
+      if (news) w.apply(JSON.parse(JSON.stringify(news)));
+    };
     for (let i = 0; i < b.length; i += size) {
       r.feed(b.subarray(i, i + size));
       // The window is told now and then, also in the middle of a line.
-      if (i % (size * 7) === 0) {
-        const n = r.flush();
-        if (n) w.apply(JSON.parse(JSON.stringify(n)));
-      }
+      if (i % (size * 7) === 0) tell();
     }
     r.end();
-    w.apply(JSON.parse(JSON.stringify(r.flush())));
+    tell();
     assert.deepEqual(w.calls, JSON.parse(JSON.stringify(whole.calls)), `in pieces of ${size}`);
     assert.deepEqual([...w.procs.values()], JSON.parse(JSON.stringify(whole.procs)));
     assert.deepEqual(w.sum, whole.sum);
@@ -204,9 +204,20 @@ test("a server and its clients: who was heard, and what for", () => {
   const heard = nth(/^Read 8 bytes/, 0);
   assert.match(say.plain(say.tell(w.call(heard.from)!, w)), /^Wrote 8 bytes to the connection with :\d+: GET \/one$/);
   assert.match(all.at(-1)!, /^- server: Ended with 0\. Still open: 3 \(the socket at :\d+\), 4 \(the watch list\)$/);
+  assert.deepEqual(
+    say.given(heard).slice(0, 1),
+    [["fd", String(fd(heard.args[0])!.n)]],
+    "a number, without its addresses",
+  );
   // Only some of it.
   assert.ok(lines(w, { kind: "network" }).every((l) => /connect|socket|watch list|listen|:\d+/.test(l)));
   assert.equal(lines(w, { search: "get /two" }).length, 2);
+  assert.ok(!lines(w, { search: "close" }).some((l) => /ld\.so|libc/.test(l)));
+  assert.match(
+    lines(w, { search: "ld.so.cache" })[0],
+    /Opened \/etc\/ld\.so\.cache/,
+    "what is folded away is found too",
+  );
   const child = [...w.procs.values()][1].pid;
   assert.ok(lines(w, { pid: child }).every((l) => /child 1: /.test(l)));
   assert.deepEqual(lines(w, { kind: "failures" }), []);
@@ -224,6 +235,7 @@ test("threads wait for a lock and for each other", () => {
 
 test("a crash is at its line, with what the kernel said about it", () => {
   const { r, w } = story("crash");
+  assert.match(say.whole(w), /, ended by SIGSEGV\.$/);
   assert.deepEqual(r.fault, { code: "SEGV_MAPERR", addr: "0x8", place: [["crash.c", 16, "main"]] });
   assert.ok(lines(w).includes("16 ! SIGSEGV arrived: it followed a null pointer, to the address 0x8"));
   assert.match(lines(w).at(-1)!, /^- ! Ended by SIGSEGV/);
@@ -280,7 +292,7 @@ test("of a hundred thousand calls the oldest and the newest are kept, and the wi
   }
   r.end();
   w.apply(JSON.parse(JSON.stringify(r.flush())));
-  assert.ok(performance.now() - began < 8000, "it keeps up");
+  assert.ok(performance.now() - began < 8000 * patience, "it keeps up");
   assert.equal(w.sum.calls, 100_002);
   assert.ok(most < 3000 && w.calls.length <= 1200, `${most} at most, ${w.calls.length} at the end`);
   assert.deepEqual(w.calls, JSON.parse(JSON.stringify(r.whole().calls)), "both have the same");
@@ -317,6 +329,49 @@ test("a reader that waits for ever is told who still holds the other end", () =>
   );
 });
 
+test("a program that is nowhere was looked for in every folder; the same one tried twice failed twice", () => {
+  const tries = (...paths: string[]) =>
+    paths
+      .map(
+        (p, i) =>
+          `9 ${at(i + 1)} execve("${p}", ["x"], 0x1) = -1 ENOENT (No such file or directory) <0.0001>\n${own(3)}`,
+      )
+      .join("");
+  const nowhere = story("x", start + tries("/usr/bin/nosuch", "/bin/nosuch", "/bin/nosuch", "/opt/nosuch")).w;
+  assert.deepEqual(lines(nowhere), [
+    "- Began as x",
+    "3 ! There is no program nosuch in the 3 folders of PATH (ENOENT)",
+  ]);
+  assert.equal(nowhere.sum.failed, 1);
+  const twice = story("x", start + tries("./nosuch", "./nosuch")).w;
+  assert.equal(twice.sum.failed, 2);
+  assert.ok(!lines(twice).some((l) => /PATH/.test(l)));
+});
+
+test("select says which of its descriptors has something, and what the wait was for", () => {
+  const said = (s: string) => {
+    const { w } = story("x", `${start}9 ${at(1)} pselect6(20, ${s}\n${own(3)}`);
+    return [lines(w)[1], w.calls.at(-1)!.args.length, say.given(w.calls.at(-1)!)[1][1]];
+  };
+  assert.deepEqual(
+    said(
+      "[3<pipe:[5]> 7<TCP:[127.0.0.1:80->127.0.0.1:4711]>], [8</dev/pts/0<char 136:0>>], NULL, NULL, NULL) = 1 (in [7]) <0.020000>",
+    ),
+    ["3 Waited 20 ms until the connection with :4711 has something to read", 6, "[3 7]"],
+  );
+  assert.equal(said("[3<pipe:[5]> 4<pipe:[6]>], NULL, NULL, NULL, NULL) = 2 (in [3 4]) <0.000008>")[0], "3 Saw that 2 descriptors are ready"); // prettier-ignore
+  assert.equal(said("[0</dev/pts/0<char 136:0>>], NULL, NULL, {tv_sec=0, tv_nsec=5000000}, NULL) = 0 (Timeout) <0.005000>")[0], "3 Waited 5.0 ms for the keyboard: nothing came"); // prettier-ignore
+});
+
+test("the end of a child is told by its signal only to a program that listens for it", () => {
+  const signal = `9 ${at(3)} --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=10, si_uid=1000, si_status=0} ---\n${own(5)}`;
+  const listens = `9 ${at(1)} rt_sigaction(SIGCHLD, {sa_handler=0x401136, sa_mask=[], sa_flags=0}, NULL, 8) = 0 <0.00001>\n${own(3)}`;
+  const closes = `9 ${at(2)} close(3</home/me/desk/a>) = 0 <0.00001>\n${own(4)}`;
+  const told = (s: string) => lines(story("x", start + s).w).filter((l) => /arrived/.test(l)).length;
+  assert.equal(told(closes + signal), 0);
+  assert.equal(told(listens + closes + signal), 1);
+});
+
 test("what breaks off, or was never strace's, does no harm", () => {
   for (const s of [
     "",
@@ -339,21 +394,6 @@ test("what breaks off, or was never strace's, does no harm", () => {
 });
 
 /* ── Programs ────────────────────────────────────────────────────────────── */
-
-const cache = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
-const path = [...(process.env.PATH ?? "").split(delimiter), join(cache, "tools/libs/usr/bin")];
-const strace = path.map((p) => join(p, "strace")).find((p) => existsSync(p));
-const skip =
-  process.platform !== "linux" || !strace
-    ? "strace is not here"
-    : (() => {
-        try {
-          execFileSync(strace, ["-f", "-o", "/dev/null", "true"], { stdio: "ignore" });
-          return false;
-        } catch {
-          return "this machine lets no program watch another";
-        }
-      })();
 
 describe("programs", { skip }, () => {
   let d: Desk;
@@ -405,7 +445,7 @@ describe("programs", { skip }, () => {
     await d?.stop();
   });
   const until = async (ok: () => unknown) => {
-    for (const end = Date.now() + 40_000; !ok();) {
+    for (const end = Date.now() + 40_000 * patience; !ok();) {
       assert.ok(Date.now() < end, `it took too long: ${JSON.stringify(state)} ${out.slice(-500)}`);
       await new Promise<void>((go) => {
         wake = go;
@@ -442,7 +482,7 @@ describe("programs", { skip }, () => {
       await until(over);
       const { ok, code, signal, message, crash, runMs } = state!;
       all.push({ ok, code, signal, message, line: crash?.line, out: out.replace(/\b\d{4,}\b/g, "N") });
-      if (watch) assert.ok(runMs! < 6000, `${path} took ${runMs} ms`);
+      if (watch) assert.ok(runMs! < 6000 * patience, `${path} took ${runMs} ms`);
     }
     assert.deepEqual(all[1], all[0], `${path} does the same under watch`);
     return state!;

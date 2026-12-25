@@ -18,8 +18,8 @@
   let line = $state<HTMLInputElement>();
   const run = $derived(watcher.run);
   const s = $derived(runner.state);
-  /** The program of this panel is the one that runs. */
-  const goes = $derived(!!run && !run.done && !watcher.away && s?.kernel === run.id && s.phase === "running");
+  /** The program of this panel is the one that runs. That it is over is for the runner to say: it gives the keyboard back. */
+  const goes = $derived(!!run && !watcher.away && s?.kernel === run.id && s.phase === "running");
   const starts = $derived(runner.busy && !s?.kernel && s?.phase === "building");
   const says = $derived.by(() => {
     void watcher.version;
@@ -42,8 +42,8 @@
     { label: "All processes", checked: !watcher.pid, run: () => (watcher.pid = null) },
     "line",
     ...procs.slice(0, MANY).map((p) => ({
-      label: plain(who(p.pid, watcher.story)),
-      note: p.signal ?? (p.code === undefined ? "runs" : `ended with ${p.code}`),
+      label: plain(who(p.pid, watcher.story).filter((x) => typeof x === "string" || !("pid" in x))),
+      note: String(p.pid),
       checked: watcher.pid === p.pid,
       run: () => (watcher.pid = p.pid),
     })),
@@ -82,10 +82,10 @@
     <div class="bar">
       <div class="whole">
         <i class={["lamp", starts ? "on" : how]}></i><b class="cut" role="status">
-          {starts ? "Building" : says}
-        </b>{#if watcher.away}<span class="away">Connecting again</span>{/if}{#if name && run.path !== ide.active}<span
-            class="num cut"
-          >
+          {starts ? `Building ${s?.path.split("/").pop()}` : says}
+        </b>{#if watcher.away}<span class="away">
+            Connecting again
+          </span>{/if}{#if name && !starts && run.path !== ide.active}<span class="num cut">
             {name}
           </span>{/if}
       </div>
@@ -113,7 +113,7 @@
           </Menu>
         </div>
         {#if procs.length > 1}<Menu items={which} align="end">
-            {#snippet button({ toggle })}<Button size="s" look="quiet" onclick={toggle} label="Which process">
+            {#snippet button({ toggle })}<Button size="s" look="quiet" onclick={toggle} about="Whose calls">
                 <span class="cut one">
                   {chosen ? plain(who(chosen.pid, watcher.story)) : "All processes"}
                 </span><ChevronDown size={12} />
@@ -339,24 +339,23 @@
   }
   @container (max-width: 619px) {
     .near {
-      grid-template: minmax(0, 1fr) minmax(0, auto) / minmax(0, 1fr);
+      grid-template: minmax(0, 1fr) minmax(0, 46%) / minmax(0, 1fr);
     }
     .main :global(aside) {
       max-height: 100%;
       border: 0;
       border-top: 1px solid var(--line);
     }
-    .near {
-      grid-template-rows: minmax(0, 1fr) minmax(0, 46%);
-    }
   }
-  @container (max-width: 560px) {
+  @container (max-width: 660px) {
     .wide {
       display: none;
     }
     .narrow {
       display: block;
     }
+  }
+  @container (max-width: 560px) {
     .one {
       max-width: 84px;
     }

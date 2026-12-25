@@ -3,6 +3,7 @@
 // marked so that they can be folded, and between the oldest and the newest there may be a gap.
 import {
   about,
+  sets,
   cause,
   fd,
   field,
@@ -479,7 +480,12 @@ export class Reader {
               this.listed.get(life.main.proc.pid + args[0] + field(x, "data")) ?? "",
               field(x, "events") ?? "",
             ])
-          : [];
+          : sets(c).flatMap((set, i) => {
+              const on = new RegExp(`${["in", "out", "except"][i]} \\[([\\d ]*)\\]`).exec(c.back ?? "")?.[1].split(" ");
+              return set
+                .filter((f) => on?.includes(f.split("<")[0]))
+                .map((f) => [f, ["POLLIN", "POLLOUT", "POLLPRI"][i]] as [string, string]);
+            });
     if (!all.length) return;
     c.ready = all.slice(0, 8);
     const f = fd(all[0][0])?.name;
@@ -609,13 +615,17 @@ export class Reader {
     }
     if (name === "execve" || name === "execveat") {
       // `execvp` tries one folder after the other. Only the last answer matters.
-      if (life.tried && life.tried.place === c.place) {
-        life.tried.house = true;
+      // Whoever tries the same file again does not search; but a folder can be named twice.
+      const was = life.tried;
+      const same = (i: number) => was?.args[i] === c.args[i];
+      if (was && was.place === c.place && name === "execve" && same(1) && (was.tries || !same(0))) {
+        if (c.err) c.tries = (was.tries ?? 1) + (same(0) ? 0 : 1);
+        was.house = true;
         this.sum.failed--;
         const at = this.places[c.place ?? -1]?.[0];
         const l = at && this.lines.get(at[0] + ":" + at[1]);
         if (l) l[2]--;
-        this.news.calls.add(this.row(life.tried)!);
+        this.news.calls.add(this.row(was)!);
       }
       life.tried = c.err ? c : undefined;
       return;
