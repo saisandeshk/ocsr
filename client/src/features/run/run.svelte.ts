@@ -398,10 +398,10 @@ class Runner {
       if (this.id && this.id !== desk.ws?.id) this.leave();
     });
     on("ide", () => {
-      if (this.id !== desk.ws?.id) {
-        this.leave();
-        this.connect();
-      }
+      if (this.id === desk.ws?.id) return;
+      // The program was seen a moment ago, and Run may have been pressed since: that waits for the connection.
+      if (this.id) this.leave();
+      this.connect();
     });
     ide.onChange((path) => {
       if (this.state?.crash?.path === path) ide.unmark("run");
