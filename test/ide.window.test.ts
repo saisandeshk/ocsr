@@ -21,6 +21,7 @@ async function space(name: string, files: Record<string, string>, tabs: string[]
   await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
   await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs, active: tabs.at(-1) ?? null } });
   await a.go("/w/" + id);
+  await a.page.waitForFunction((n) => document.title === n, name);
   await a.page.waitForSelector(tabs.length ? ".view-line" : ".blank");
   return id as string;
 }

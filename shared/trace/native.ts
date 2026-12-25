@@ -718,7 +718,14 @@ export class NativeTimeline extends Timeline {
       if (it.kind !== "opaque")
         return { ...v, text: it.text, num: it.num, ...(it.items || it.kind === "pointer" ? {} : { kind: it.kind }) };
     }
+    // In Rust a reference to a box stands for what is in the box.
+    if (to.state === "ok" && target?.k === "pointer" && /^&(mut )?(alloc::boxed::)?Box</.test(label))
+      return this.pointer(name, label, target, address, place, set, n);
+    const empty =
+      target?.k === "struct" && target.cases && to.state === "ok" ? this.caseAt(target.cases, address) : undefined;
+    const holds = empty && this.type(empty.member.type);
     if (to.state === "null") v.text = "NULL";
+    else if (empty && (!holds?.size || (holds.k === "struct" && !holds.members.length))) v.text = empty.member.name;
     else if (to.state === "function") v.text = "&" + this.functionAt(address);
     else if (
       (to.state === "ok" || to.state === "freed") &&
@@ -914,13 +921,7 @@ export class NativeTimeline extends Timeline {
       }
     }
     if (t.cases) {
-      const c = t.cases;
-      const which = c.size ? BigInt(this.integer(at + c.at, c.size, false)) : 0n;
-      // Without a mark there is only one case that a value can be: the others hold something that no value can be.
-      const hit = c.size
-        ? (c.of.find((x) => x.is !== null && BigInt.asUintN(c.size * 8, BigInt(x.is)) === which) ??
-          c.of.find((x) => x.is === null))
-        : (c.of.find((x) => this.possible(x.member.type)) ?? c.of[0]);
+      const hit = this.caseAt(t.cases, at);
       if (hit) {
         const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1);
         if (inner.kind !== "struct" && inner.kind !== "none")
@@ -1238,6 +1239,16 @@ export class NativeTimeline extends Timeline {
     }
   }
 
+  /** Which case of an enum with contents stands at a place. */
+  private caseAt(c: NonNullable<(Type & { k: "struct" })["cases"]>, at: number) {
+    // Without a mark there is only one case that a value can be: the others hold something that no value can be.
+    if (!c.size) return c.of.find((x) => this.possible(x.member.type)) ?? c.of[0];
+    const which = BigInt(this.integer(at + c.at, c.size, false));
+    return (
+      c.of.find((x) => x.is !== null && BigInt.asUintN(c.size * 8, BigInt(x.is)) === which) ??
+      c.of.find((x) => x.is === null)
+    );
+  }
   /** Rust has types without any value, like `!` and Infallible, and what holds one of them cannot exist either. */
   private possible(i: number, depth = 0): boolean {
     const t = this.type(i);
