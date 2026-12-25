@@ -2,7 +2,10 @@
 // trace.test.ts, and trace.gdb.test.ts holds larger ones against gdb; here is what neither can tell.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
+import { root } from "./lib/desk.ts";
 import { find, record, zig } from "./lib/record.ts";
 import { flagsFor } from "../server/modules/trace/native.ts";
 import type { State, Timeline, Value } from "../shared/trace/timeline.ts";
@@ -375,3 +378,14 @@ pub fn main() !void {
   );
   assert.deepEqual([...new Set(seen)], ["null [] [0, 0, 0] 0", '"" null [0, 0, 0] 0']);
 });
+
+// Names, values, which names lead to one object, the order of steps, what calls give back, exceptions, output and exit code.
+for (const file of ["programs/flow.py", "programs/things.py", "programs/counts.py", "kinds.py"])
+  test(`Python: ${file} is recorded as a second, plain tracer sees it`, async () => {
+    const { against } = await import("./trace/against-settrace.ts");
+    const source = readFileSync(join(root, "test/trace", file), "utf8");
+    const r = await against(file, { "main.py": source }, { limit: 4000 });
+    assert.equal(r.problem, undefined);
+    assert.ok(r.events > 60 && r.values > 350, `${r.events} events, ${r.values} values`);
+    assert.deepEqual(r.differences, []);
+  });
