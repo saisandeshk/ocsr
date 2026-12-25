@@ -4,20 +4,24 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
+import { goWork, type Packages } from "../../packages.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
+import * as crates from "./crates.ts";
+import * as golang from "./golang.ts";
 import * as node from "./node.ts";
 import { fromRustc } from "./rustc.ts";
 import type { Message, Session } from "./session.ts";
 import * as slips from "./slips.ts";
-import { brief, python, rust } from "./wording.ts";
+import { python, rust, wayOut } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
   dir: string;
   tools: Tools;
+  packages: Packages;
   /** The Python that runs this folder's programs. */
   python: () => Promise<string>;
   files: () => string[];
@@ -177,34 +181,15 @@ function cStyle() {
 
 /* ── Rust ────────────────────────────────────────────────────────────────── */
 
-/** The files that are programs or libraries of their own: every .rs that no other file includes with `mod`. */
-export function rustRoots(files: string[], text = read) {
-  const rs = files.filter((f) => f.endsWith(".rs"));
-  const parts = new Set<string>();
-  for (const f of rs) {
-    const at = /^(main|lib|mod)\.rs$/.test(basename(f)) ? dirname(f) : f.slice(0, -3);
-    for (const m of text(f).matchAll(/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/gm))
-      for (const c of [
-        join(at, m[1] + ".rs"),
-        join(at, m[1], "mod.rs"),
-        join(dirname(f), m[1] + ".rs"),
-        join(dirname(f), m[1], "mod.rs"),
-      ])
-        if (c !== f) parts.add(c);
-  }
-  return rs.filter((f) => !parts.has(f));
-}
 /** The compiler's word on a program without Cargo. */
 async function rustCheck(p: Place, file: string) {
   for (let d = dirname(file); d.startsWith(p.dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return;
   // One that has only now been made is not in the list yet.
-  const roots = rustRoots([...new Set([...p.files(), file])]);
-  // The file itself when it is a program; otherwise the nearest program that could include it.
-  const near = roots.filter((r) => file.startsWith(dirname(r) + "/")).sort((a, b) => b.length - a.length)[0];
-  const program = roots.includes(file) ? file : (near ?? file);
+  const program = crates.programOf(file, crates.rustRoots([...new Set([...p.files(), file])]));
   const kind = /\bfn\s+main\b/.test(read(program)) ? "bin" : "lib";
   const out = join(cache, `check-${randomUUID()}.rmeta`);
-  const args = ["--edition", p.memo.edition, "--crate-type", kind, "--error-format=json", "--emit=metadata"];
+  const lent = await p.packages.externsOf(program).catch(() => []); // without them it says which are missing
+  const args = ["--edition", p.memo.edition, "--crate-type", kind, "--error-format=json", "--emit=metadata", ...lent];
   const said = await p.tools
     .run(p.memo.rustc, [...args, "-o", out, program], { cwd: p.dir, ms: 30_000, all: true })
     .catch((e) => String(e.message));
@@ -221,7 +206,11 @@ async function rustCheck(p: Place, file: string) {
       return [];
     }
   });
-  return { program, found: rust(found) };
+  const files = Map.groupBy(rust(found), (d) => d.path);
+  return {
+    program,
+    found: [...files].flatMap(([path, l]) => crates.told(l, read(path), path, p).map((d) => ({ ...d, path }))),
+  };
 }
 const edition = (version: string) =>
   /^1\.(\d+)/.test(version) && Number(version.split(".")[1]) >= 85 ? "2024" : "2021";
@@ -382,7 +371,8 @@ export const specs: Record<string, Spec> = {
 
   "rust-analyzer": {
     tool: "rust-analyzer",
-    fitting: rust,
+    fitting: (list, text, path, p) => crates.told(rust(list), text, path, p),
+    around: crates.around,
     async launch(p) {
       const [{ path: cmd }, rustc] = await Promise.all([p.tools.ensure("rust-analyzer"), p.tools.ensure("rust")]);
       p.memo.edition = edition(rustc.version);
@@ -393,7 +383,7 @@ export const specs: Record<string, Spec> = {
       return { cmd, args: [], env: { PATH: path(bin) }, init: this.settings!(p)["rust-analyzer"] };
     },
     mend: {
-      "textDocument/codeAction": (r: any[]) => r.map((a) => ({ ...a, title: brief(a.title) })),
+      "textDocument/codeAction": (r: any[]) => r.map((a) => ({ ...a, title: wayOut(a.title) })),
       // The path and the declaration come as two blocks. One is enough.
       "textDocument/hover": (r) => {
         const v = r.contents?.value;
@@ -409,8 +399,7 @@ export const specs: Record<string, Spec> = {
       },
     },
     settings(p) {
-      const cargo = existsSync(join(p.dir, "Cargo.toml")) || p.files().some((f) => basename(f) === "Cargo.toml");
-      const roots = cargo ? [] : rustRoots(p.files());
+      const { cargo, linkedProjects } = crates.projects(p);
       return {
         "rust-analyzer": {
           cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) },
@@ -420,24 +409,7 @@ export const specs: Record<string, Spec> = {
           inlayHints: { closingBraceHints: { enable: false } },
           notifications: { cargoTomlNotFound: false },
           lens: { enable: false },
-          // Without Cargo each loose file is a program of its own.
-          ...(cargo
-            ? {}
-            : {
-                linkedProjects: [
-                  {
-                    sysroot: p.memo.sysroot,
-                    sysroot_src: p.memo.source,
-                    crates: roots.map((root_module) => ({
-                      root_module,
-                      edition: p.memo.edition,
-                      deps: [],
-                      is_workspace_member: true,
-                      cfg: ["debug_assertions"],
-                    })),
-                  },
-                ],
-              }),
+          linkedProjects,
         },
       };
     },
@@ -516,11 +488,10 @@ export const specs: Record<string, Spec> = {
 
   gopls: {
     tool: "gopls",
-    // Pages it would open in a browser on this machine, where nobody sits.
-    mend: { "textDocument/codeAction": (r: any[]) => r.filter((a) => !/^Browse /.test(a.title)) },
+    around: golang.around,
     async launch(p) {
       const go = (await p.tools.ensure("go")).path;
-      p.memo.go = go;
+      p.memo.goroot = (await p.tools.run(go, ["env", "GOROOT"])).trim();
       return {
         cmd: (await p.tools.ensure("gopls")).path,
         args: [],
@@ -528,15 +499,18 @@ export const specs: Record<string, Spec> = {
         init: this.settings!(p).gopls,
       };
     },
-    fitting: slips.go,
+    fitting: (list, text, path, p) => golang.told(slips.go(list, text), text, path, p),
     // A folder of loose programs, each run on its own, is not one broken package.
     diagnose: (d) =>
       /^(main redeclared in this block|other declaration of main|C source files not allowed)/.test(d.message)
         ? undefined
         : d,
-    settings: () => ({
+    settings: (p) => ({
       gopls: {
+        // Files that are in no module find what the desk keeps for them, as they do when they run.
+        env: p.files().some((f) => /^go\.(mod|work)$/.test(basename(f))) ? {} : goWork(join(p.dir, "a.go"), p.dir),
         semanticTokens: true,
+        diagnosticsDelay: "300ms", // of itself it waits a second
         usePlaceholders: true,
         completeUnimported: true,
         hints: {

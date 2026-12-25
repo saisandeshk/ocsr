@@ -3,6 +3,7 @@
 // is saved.
 import { pathToFileURL } from "node:url";
 import type { Fix, Range } from "./slips.ts";
+import { aside, idle, wayOut } from "./wording.ts";
 
 type Span = {
   file_name: string;
@@ -17,13 +18,6 @@ type Span = {
   expansion: { span: Span } | null;
 };
 type Rustc = { message: string; code: { code: string } | null; level: string; spans: Span[]; children: Rustc[] };
-
-/** Labels that repeat the message, or are true of any mistake. */
-const idle =
-  /^(not found in this scope|use of undeclared type .+|unexpected token|expected one of \d+ possible tokens|closing delimiter possibly meant for this)$/;
-/** How rustc itself works, and where to read more. */
-const aside =
-  / on by default$|^(this (error|warning) originates in|for more information|the full (name|type)|consider using `--verbose)/;
 
 /** A complaint as editors take it. `lines` gives the lines of a file of the workspace, and nothing for others. */
 export function fromRustc(d: Rustc, lines: (path: string) => string[] | undefined) {
@@ -80,7 +74,7 @@ export function fromRustc(d: Rustc, lines: (path: string) => string[] | undefine
       if (!lack) note(way[0]?.span ?? c.spans[0], says);
       if (way.length && way.every((e) => e.span.suggestion_applicability !== "HasPlaceholders"))
         fixes.push({
-          title: says,
+          title: wayOut(says),
           edits: way.map(({ range, newText }) => ({ range, newText })),
           unsure: way.some((e) => e.span.suggestion_applicability !== "MachineApplicable"),
         });

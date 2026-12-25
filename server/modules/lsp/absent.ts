@@ -21,7 +21,8 @@ export function absent(
   });
   return lacks.map(({ name, range }) => {
     const comes = all.includes(name);
-    const meant = comes ? "" : closest(name, near);
+    // Go fetches from anywhere, so that any name may be one.
+    const meant = comes && kind !== "go" ? "" : closest(name, near);
     const { start, end } = range;
     const fixes: Fix[] = [];
     if (meant) fixes.push(change(start.line, start.character, end.character, meant, `Change to ${meant}`));
@@ -37,10 +38,10 @@ export function absent(
     return {
       range,
       severity: 1,
-      message: comes
-        ? `${name} is not installed here.`
-        : meant
-          ? `${name} is not installed here. Did you mean ${meant}?`
+      message: meant
+        ? `${name} is not installed here. Did you mean ${meant}?`
+        : comes
+          ? `${name} is not installed here.`
           : `${name} is not installed here, and the desk knows no package of that name.`,
       fixes,
     };

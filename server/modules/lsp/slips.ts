@@ -52,7 +52,7 @@ export const offers = (asked: { textDocument: { uri: string }; context: { diagno
   );
 
 /** How many letters are wrong, missing, too many or in each other's place. */
-function apart(a: string, b: string) {
+export function apart(a: string, b: string) {
   const rows = [Array.from({ length: b.length + 1 }, (_, i) => i)];
   for (let i = 1; i <= a.length; i++) {
     rows[i] = [i];
