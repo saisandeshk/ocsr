@@ -8,6 +8,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 </picture>
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
+- **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. (Ctrl+click still saves to the laptop.)
 - **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made.
 - **Notebooks are at home here.** An `.ipynb` opens in the editor with its results and runs cell by cell, and so does a Python file with `# %%` lines. Paste a link to one on GitHub, Colab or Kaggle and it reads like a lesson. Press Run on a cell, and your own copy opens beside it and runs up to there; the packages it asks for are installed on the way.
 - **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.

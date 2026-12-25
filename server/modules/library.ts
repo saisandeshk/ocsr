@@ -591,7 +591,8 @@ export class Library {
     this.changed();
     return this.book(id);
   }
-  async upload(c: Ctx, name: string) {
+  /** `url`: where the window has fetched it from, with the reader's own sign-in. */
+  async upload(c: Ctx, name: string, url?: string) {
     const part = this.part();
     const out = createWriteStream(part);
     const hash = createHash("sha256");
@@ -611,7 +612,10 @@ export class Library {
       }
       await new Promise<void>((done, fail) => out.on("error", fail).end(() => done()));
       if (!head.subarray(0, 1024).includes("%PDF-")) throw new Fail(415, `${name} is not a PDF.`);
-      return await this.settle(part, hash.digest("hex").slice(0, 32), name, {});
+      const id = hash.digest("hex").slice(0, 32);
+      const book = await this.settle(part, id, name, url ? { url } : {});
+      if (url) this.app.store.put("pdf-url", url, id);
+      return book;
     } catch (e) {
       out.destroy();
       rmSync(part, { force: true });
@@ -741,7 +745,9 @@ export default function (app: App) {
     return c.params.id;
   };
   app.route("GET", "/api/library", () => lib.list());
-  app.route("POST", "/api/library", (c) => lib.upload(c, c.query("name") || "Untitled.pdf"));
+  app.route("POST", "/api/library", (c) =>
+    lib.upload(c, c.query("name") || "Untitled.pdf", c.query("url") || undefined),
+  );
   app.route("PUT", "/api/library/folders", async (c) => {
     lib.setFolders((await c.json()).folders || []);
     return lib.list();
