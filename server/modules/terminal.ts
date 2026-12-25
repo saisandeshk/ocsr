@@ -6,6 +6,7 @@ import { basename, relative, resolve } from "node:path";
 import type { TerminalInfo } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
+import { Once } from "../once.ts";
 import type { Workspaces } from "./workspaces.ts";
 import { PATH } from "./run/guard.ts";
 import { Show, Tape, Tty } from "./run/tty.ts";
@@ -18,6 +19,7 @@ type Shell = {
   named: boolean;
   tty: Tty;
   began: number;
+  once: Once;
   /** What runs in it now. */ busy: string;
   looking?: NodeJS.Timeout;
 };
@@ -62,7 +64,16 @@ export default function (app: App) {
     };
     for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "NODE_OPTIONS", "TMUX", "TMUX_PANE", "STY"]) delete env[k];
     const id = (++last).toString(36) + Math.random().toString(36).slice(2, 8);
-    const s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined!, busy: "" };
+    const s: Shell = {
+      id,
+      workspace,
+      name,
+      named: false,
+      began: Date.now(),
+      tty: undefined!,
+      once: new Once(),
+      busy: "",
+    };
     s.tty = new Tty({
       file: shell,
       args: ["-l"],
@@ -171,7 +182,7 @@ export default function (app: App) {
       } catch {
         return;
       }
-      if (m.in !== undefined) s.tty.write(String(m.in));
+      if (m.in !== undefined) s.once.take(ws, m) && s.tty.write(String(m.in));
       else if (m.drawn) seat.drawn(m.drawn);
       else if (m.size) s.tty.resize(m.size[0], m.size[1]);
     });

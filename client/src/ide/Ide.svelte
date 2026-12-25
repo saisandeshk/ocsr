@@ -8,12 +8,12 @@
 <script lang="ts">
   // The building side: files, one or two groups of tabs, the panel under them (or beside, when you prefer that), the status bar.
   import { PanelBottom, PanelLeft, PanelRight, Plus, X } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { langName, langSign } from "../../../shared/syntax";
   import { command, run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { prefs, setPref } from "../core/prefs.svelte";
-  import { panels, slots } from "../core/registry";
+  import { panels, prepare, slots } from "../core/registry";
   import { fail, toast } from "../core/toast.svelte";
   import { arrows, follow } from "../ui/strip";
   import Button from "../ui/Button.svelte";
@@ -39,6 +39,17 @@
   const open = $derived(list.find((p) => p.id === ide.panel));
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
+  // The panels are fetched while nothing else happens. Then each opens at once and takes the first letter typed, and a tunnel
+  // that is down does not keep them away.
+  onMount(() => {
+    const id = requestIdleCallback(
+      async () => {
+        for (const p of panels) for (const part of [p.load, p.tools]) if (part) await prepare(part).catch(() => {});
+      },
+      { timeout: 1500 },
+    );
+    return () => cancelIdleCallback(id);
+  });
   // Two columns need room. In a narrow window the second group is below.
   const down = $derived(ide.down || narrow);
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);

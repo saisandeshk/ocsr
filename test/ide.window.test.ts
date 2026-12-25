@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { appendFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { tunnel } from "./lib/tunnel.ts";
 
 // The IDE as someone uses it, by keyboard: what only shows when the parts work together.
 let d: Desk;
@@ -14,6 +17,7 @@ before(async () => {
 after(async () => {
   await a.browser.close();
   await d.stop();
+  rmSync(d.home, { recursive: true, force: true }); // the second desk does not own it
 });
 
 async function space(name: string, files: Record<string, string>, tabs: string[] = []) {
@@ -61,6 +65,9 @@ test("a command is found under the name another editor gives it, and a word nobo
   await keyboard.press("Control+Shift+P");
   await keyboard.type("breakpoint");
   await a.page.locator("#found [aria-selected=true]", { hasText: "Stop at this line" }).waitFor();
+  await keyboard.press("Control+A");
+  await keyboard.type("problems");
+  await a.page.locator("#found [aria-selected=true]", { hasText: "Problems" }).waitFor();
   await keyboard.press("Control+A");
   await keyboard.type("qqq");
   await a.page.locator("#found", { hasText: /^\s*Nothing matches that\.\s*$/ }).waitFor();
@@ -195,4 +202,81 @@ test("a version is named where it stands in the list", async () => {
   await until("the box has the keyboard", async () => (await focused()) === "Name this version");
   await keyboard.type("before the change\n");
   await a.page.locator(".stop", { hasText: "before the change" }).waitFor();
+});
+
+test("a text too long to be loaded shows its lines and stays at its end; what a program writes is followed", async () => {
+  const some = (from: number, n: number) =>
+    Array.from({ length: n }, (_, i) => `entry ${from + i} of a log that is rather long`).join("\n") + "\n";
+  const id = await space("Logs", { "big.log": "", "small.log": some(1, 100), "a.txt": "" }, ["a.txt"]);
+  const { dir } = (await d.api("GET", "/workspaces/" + id)).data;
+  writeFileSync(join(dir, "big.log"), some(1, 250_000));
+  const { page } = a;
+  const { keyboard } = page;
+  const open = async (name: string) => {
+    await keyboard.press("Control+P");
+    await keyboard.type(name);
+    await page.locator("#found [aria-selected=true]", { hasText: name }).waitFor();
+    await keyboard.press("Enter");
+  };
+  await open("big.log");
+  await page.locator(".tool", { hasText: "250,000 lines" }).waitFor();
+  await page.locator(".row", { hasText: "entry 1 of" }).waitFor();
+  await page.getByLabel("Text of the file").focus();
+  await keyboard.press("End");
+  await page.locator(".row", { hasText: "entry 250000 of" }).waitFor();
+  appendFileSync(join(dir, "big.log"), some(250_001, 700));
+  await page.locator(".row", { hasText: "entry 250700 of" }).waitFor();
+  await open("small.log");
+  await page.locator(".view-line", { hasText: "entry 1 of" }).waitFor();
+  await keyboard.press("Control+End");
+  await page.locator(".view-line", { hasText: "entry 100 of" }).waitFor();
+  appendFileSync(join(dir, "small.log"), some(101, 80));
+  await page.locator(".view-line", { hasText: "entry 180 of" }).waitFor();
+});
+
+test("a bad line: what is typed into a shell arrives whole and once, a terminal opens late, and a new server ends the debugging", async (t) => {
+  if (!existsSync("/usr/bin/gdb")) return t.skip("no gdb here");
+  const id = await space("Bad line", { "a.c": "int main(void)\n{\n    int n = 1;\n    return n - 1;\n}\n" }, ["a.c"]);
+  await a.go("/");
+  const line = await tunnel(d.port);
+  const page = await a.page.context().newPage();
+  page.setDefaultTimeout(slow);
+  const { keyboard } = page;
+  try {
+    await page.goto(`${line.base}/?key=${d.key}#/w/${id}`);
+    await page.locator(".view-line").first().waitFor();
+    await page.waitForLoadState("networkidle"); // the parts that are fetched ahead
+    line.set("cut");
+    await page.locator(".view-lines").first().click();
+    await keyboard.press("Control+Backquote");
+    await page.locator(".toast", { hasText: "not answering" }).waitFor();
+    line.set("up");
+    await page.locator(".shell .xterm").waitFor();
+    await page.locator(".shell .xterm").click();
+    await keyboard.type("echo ready > out.txt\n");
+    await until("the shell listens", async () => (await text(id, "out.txt")) === "ready\n");
+    line.set("hang");
+    await keyboard.type("echo said into ");
+    await new Promise((r) => setTimeout(r, 100));
+    line.set("cut");
+    await keyboard.type("the dark >> out.txt\n");
+    line.set("up");
+    await until("the command arrives", async () => /dark/.test(await text(id, "out.txt")));
+    assert.equal(await text(id, "out.txt"), "ready\nsaid into the dark\n");
+
+    await page.locator(".view-lines").first().click();
+    await keyboard.press("F5");
+    await page.locator(".monaco-editor .here").waitFor();
+    const old = d;
+    d = await startDesk({ home: old.home });
+    line.set("cut");
+    line.lead(d.port);
+    process.kill(old.pid);
+    line.set("up");
+    await page.locator(".toast", { hasText: "Debugging has ended" }).waitFor();
+    assert.equal(await page.locator(".monaco-editor .here").count(), 0, "no line is marked for a program that is gone");
+  } finally {
+    await page.close();
+    line.close();
+  }
 });

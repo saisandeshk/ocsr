@@ -7,18 +7,21 @@ import {
   type Dirent,
   constants,
   cpSync,
+  createReadStream,
   existsSync,
   fdatasyncSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
   writeSync,
+  type Dirent,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { Entry } from "../../shared/types.ts";
@@ -64,7 +67,8 @@ export function tree(dir: string, open: string[] = []): Entry[] {
     let all: Dirent[] = [];
     try {
       all = readdirSync(join(dir, path), { withFileTypes: true });
-    } catch {
+    } catch (e) {
+      if (!path) throw e;
       continue; // gone meanwhile, or not ours to read
     }
     all = all
@@ -99,6 +103,26 @@ export function names(dir: string, limit = 20_000): string[] {
   }
   return out.slice(0, limit);
 }
+/** For a text too long to be loaded: where every 500th line begins, from a place where one is known to begin. If none does any more, from the start. */
+async function lines(file: string, from: number) {
+  if (from) {
+    const fd = openSync(file, "r");
+    const b = Buffer.alloc(1);
+    if (!readSync(fd, b, 0, 1, from - 1) || b[0] !== LF) from = 0;
+    closeSync(fd);
+  }
+  const at: number[] = [];
+  let n = 0;
+  let end = from;
+  let last = LF;
+  for await (const b of createReadStream(file, { start: from, highWaterMark: 1 << 20 }) as AsyncIterable<Buffer>) {
+    for (let i = b.indexOf(LF); i >= 0; i = b.indexOf(LF, i + 1)) if (++n % 500 === 0) at.push(end + i + 1);
+    end += b.length;
+    last = b[b.length - 1];
+  }
+  return { from, at, rest: (n % 500) + (last === LF ? 0 : 1), end };
+}
+const LF = 10;
 
 export type Encoding = "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" | "latin1";
 /** The text in a file, or null when it holds something else. The encoding comes along so that saving does not change it. */
@@ -382,6 +406,7 @@ export default function (app: App) {
     const s = statSync(f);
     const info = { size: s.size, at: s.mtimeMs };
     if (s.isDirectory()) throw new Fail(400, "That is a folder.");
+    if (c.query("lines")) return lines(f, Number(c.query("lines")) || 0);
     const anyway = !!c.query("text");
     if (s.size > (anyway ? 4 : 1) * TEXT) return { binary: true, large: true, ...info };
     const b = readFileSync(f);

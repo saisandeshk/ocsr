@@ -9,6 +9,7 @@ import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
+import { Once } from "../../once.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
@@ -345,11 +346,11 @@ export default function (app: App) {
 
   /* ── The windows of a workspace ────────────────────────────────────────── */
   type Seat = { ws: WebSocket; watching?: ReturnType<Show["watch"]> };
-  type Room = { seats: Set<Seat>; now?: Live; turn: number };
+  type Room = { seats: Set<Seat>; now?: Live; turn: number; once: Once };
   const rooms = new Map<string, Room>();
   const room = (id: string) => {
     let r = rooms.get(id);
-    if (!r) rooms.set(id, (r = { seats: new Set(), turn: 0 }));
+    if (!r) rooms.set(id, (r = { seats: new Set(), turn: 0, once: new Once() }));
     return r;
   };
   app.socket("/ws/run/:workspace", (ws, c) => {
@@ -397,6 +398,7 @@ export default function (app: App) {
       } catch {
         return;
       }
+      if (!r.once.take(ws, m)) return;
       const l = r.now;
       if (m.drawn) seat.watching?.drawn(m.drawn);
       else if (m.in !== undefined) l?.tty?.write(String(m.in));

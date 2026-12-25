@@ -279,6 +279,33 @@ test("a terminal outlives the window that opened it", async () => {
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);
   b.close();
 });
+test("what is said again after the line was cut is taken once", async () => {
+  await write("cat.py", "for l in iter(input, 'end'):\n    print('got', l, flush=True)\n");
+  const one = await open("/ws/run/" + w);
+  one.send({ do: "run", request: { path: "cat.py" }, n: 1, by: "me" });
+  await one.until(() => one.states().some((s) => s.phase === "running"));
+  one.send({ in: "a\n", n: 2, by: "me" });
+  await one.until(() => one.text().includes("got a") && one.said.some((m) => m.got === 2));
+  one.ws.close();
+  const two = await open("/ws/run/" + w);
+  for (const [n, t] of [
+    [2, "a"],
+    [3, "b"],
+    [3, "b"],
+    [4, "end"],
+  ] as const)
+    two.send({ in: t + "\n", n, by: "me" });
+  await two.until(() => two.states().some((s) => s.phase === "done"));
+  assert.equal(
+    two
+      .text()
+      .match(/got \w/g)
+      ?.join(),
+    "got a,got b",
+  );
+  two.ws.close();
+});
+
 test("Python: an unknown module can be installed by hand, and the environment above a program is its own", async () => {
   const dir = (await d.api("GET", "/workspaces/" + w)).data.dir as string;
   await d.api("GET", `/workspaces/${w}/tree`); // from now on the folder is watched

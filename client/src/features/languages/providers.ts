@@ -18,6 +18,7 @@ import {
   type Suggestion,
 } from "./convert";
 import { toast } from "../../core/toast.svelte";
+import { dense } from "../../ide/docs.svelte";
 import { offerSnippets, snippetWords } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
@@ -354,6 +355,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       l.registerInlayHintsProvider(files, {
         onDidChangeInlayHints: changed.event,
         async provideInlayHints(model, r, token) {
+          if (dense.has(model)) return { hints: [], dispose() {} };
           const list =
             (await ask("inlayHint", { textDocument: { uri: model.uri.toString() }, range: stretch(r) }, token)) || [];
           return {
@@ -415,7 +417,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           getLegend: () => legend,
           releaseDocumentSemanticTokens() {},
           async provideDocumentSemanticTokens(model, _, token) {
-            if (!short(model)) return null;
+            if (!short(model) || dense.has(model)) return null;
             const old = last.get(model);
             const version = model.getVersionId();
             const textDocument = { uri: model.uri.toString() };
@@ -446,6 +448,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           onDidChange: changed.event,
           getLegend: () => legend,
           async provideDocumentRangeSemanticTokens(model, r, token) {
+            if (dense.has(model)) return null;
             if (tokens.full && short(model)) return null;
             const x = await c
               .ask(
