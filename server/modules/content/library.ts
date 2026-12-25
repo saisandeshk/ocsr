@@ -300,7 +300,7 @@ export class Library {
     }));
     this.docs.set(ref, p);
     p.catch(() => this.docs.delete(ref));
-    if (this.docs.size > 400) this.docs.delete(this.docs.keys().next().value!);
+    if (this.docs.size > 60) this.docs.delete(this.docs.keys().next().value!); // each takes a few megabytes
     return p;
   }
   private async render(ref: string): Promise<Doc & Faults> {
