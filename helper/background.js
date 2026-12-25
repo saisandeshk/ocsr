@@ -60,7 +60,8 @@ async function settle() {
   if (tabIds.length && !has)
     await chrome.scripting.registerContentScripts(
       [
-        { id: "site", js: ["site.js", "study.js"] },
+        // Some pages write their content into an empty frame, which has no address of its own.
+        { id: "site", js: ["site.js", "study.js"], matchOriginAsFallback: true },
         { id: "cookies", js: ["cookies.js"], world: "MAIN" },
       ].map((s) => ({
         ...s,

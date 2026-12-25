@@ -42,11 +42,9 @@ function start() {
     if (first) {
       if (m.role === "site") follow();
       if (m.role === "player") captions();
-      else {
-        links();
-        if (m.role === "site") scrolling();
-      }
-      keys();
+      else if (m.role === "site") scrolling();
+      listen();
+      written();
     }
     if (first && !m.dark) unveil();
     darken();
@@ -54,10 +52,36 @@ function start() {
     changed.forEach((f) => f(m));
   });
 
+  let heard = false;
+  function listen() {
+    if (now.role !== "player") links();
+    keys();
+    addEventListener("ocsr:heard", () => (heard = true));
+  }
+  /** A page can write itself anew when it is already there (document.open). That takes away everything that was put into it,
+      also what listens. */
+  function written() {
+    let root = document.documentElement;
+    new MutationObserver(() => {
+      if (!document.documentElement || document.documentElement === root) return;
+      root = document.documentElement;
+      heard = false;
+      dispatchEvent(new Event("ocsr:heard"));
+      if (heard) return;
+      document.adoptedStyleSheets.push(small);
+      listen();
+      if (worn) {
+        worn = "";
+        DarkReader.disable();
+      }
+      void darken();
+    }).observe(document, { childList: true });
+  }
+
   /* ── Where the page is ── */
   function follow() {
-    const here = (/** @type {string} */ nav) =>
-      say({ say: "here", url: location.href, key: navigation.currentEntry?.key || "", nav });
+    const here = (/** @type {string} */ nav, /** @type {number | undefined} */ status = undefined) =>
+      say({ say: "here", url: location.href, key: navigation.currentEntry?.key || "", nav, status });
     let title = "",
       icon = "";
     const name = () => {
@@ -72,7 +96,8 @@ function start() {
         url = best?.href || new URL("/favicon.ico", location.href).href;
       if (url !== icon) say({ say: "icon", url: (icon = url) });
     };
-    here(navigation.activation?.navigationType || "push");
+    const [asked] = /** @type {any[]} */ (performance.getEntriesByType("navigation"));
+    here(navigation.activation?.navigationType || "push", asked?.responseStatus);
     navigation.addEventListener("currententrychange", (/** @type {any} */ e) => {
       if (e.navigationType) here(e.navigationType);
     });
@@ -340,7 +365,9 @@ function start() {
     return all ? dark > all / 2 : behind(document.body || root) < 0.3;
   }
   let worn = "",
-    turn = 0;
+    turn = 0,
+    /** What this site needs to look right. @type {any} */
+    cure = null;
   async function darken() {
     const mine = ++turn;
     if (!now.dark) {
@@ -354,7 +381,8 @@ function start() {
       return;
     }
     if (worn) return wear();
-    await ink;
+    // An older desk page does not know what this site needs. Then it gets what all sites get.
+    [cure] = await Promise.all([cure ?? request({ fixes: document.baseURI }).catch(() => null), ink]);
     if (typeof DarkReader === "undefined") return unveil();
     await new Promise((done) => (document.hidden ? done(0) : requestAnimationFrame(done)));
     if (mine !== turn) return;
@@ -405,14 +433,15 @@ function start() {
       soon();
     }
     worn = next;
-    DarkReader.setFetchMethod(async (/** @type {string} */ url) => {
-      const r = await request({ sheet: url });
-      if (!r) throw new Error("No style sheet at " + url);
-      return new Response(
-        Uint8Array.from(atob(r.data.split(",")[1]), (c) => c.charCodeAt(0)),
-        { headers: { "Content-Type": r.type } },
-      );
-    });
+    // Its own way asks for nothing that is not encrypted, but old pages on a secure address still link such sheets.
+    DarkReader.Plugins = {
+      fetch: async (/** @type {{ url: string, responseType: string }} */ { url, responseType }) => {
+        const r = await request({ sheet: url });
+        if (!r) throw new Error("No style sheet at " + url);
+        if (responseType === "data-url") return r.data;
+        return new TextDecoder().decode(Uint8Array.from(atob(r.data.split(",")[1]), (c) => c.charCodeAt(0)));
+      },
+    };
     DarkReader.enable(
       {
         brightness: 100,
@@ -423,10 +452,7 @@ function start() {
         selectionColor: path,
       },
       {
-        invert: [],
-        css: "",
-        ignoreInlineStyle: [],
-        ignoreImageAnalysis: [],
+        ...(cure ?? { invert: [], css: "", ignoreInlineStyle: [], ignoreImageAnalysis: [], ignoreCSSUrl: [] }),
         disableStyleSheetsProxy: true,
         disableCustomElementRegistryProxy: true,
       },

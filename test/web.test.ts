@@ -1,15 +1,18 @@
 // Websites and videos beside the code: what an address is, what the server refuses to look at, and a walk through a small
 // town of awkward websites with the real helper in a real browser.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { isPrivate, mayFrame } from "../server/modules/web.ts";
 import { clipOf } from "../shared/web.ts";
-import { gate, nameOf, split, titleOf, typed, walled } from "../client/src/features/site/address.ts";
+import { gate, nameOf, split, titleOf, trouble, typed, unlocked, walled } from "../client/src/features/site/address.ts";
 import { address as addressIn } from "../client/src/core/link.ts";
 import { guessLang, toFile } from "../client/src/features/site/code.ts";
 import { walkable, type Trail } from "../client/src/features/site/trail.ts";
+import { allowed, fits, fixFor, parse } from "../helper/fixes.js";
 import { openHelped, type Helped } from "./lib/helper.ts";
-import { startDesk, type Desk } from "./lib/desk.ts";
+import { root, startDesk, type Desk } from "./lib/desk.ts";
 import { town } from "./lib/town.ts";
 
 test("every kind of YouTube address is the same film at the right second", () => {
@@ -87,6 +90,45 @@ test("code copied from a page becomes a file with the right name", () => {
   const f = toFile("def push(xs, x):\n    return xs\n", none, taken);
   assert.match(f.name, /\.py$/);
   assert.ok(!taken.has(f.name));
+});
+test("what single sites need to look right in the dark is found by their address", () => {
+  for (const [href, site, does] of [
+    ["https://www.deeplearningbook.org/", "deeplearningbook.org", true],
+    ["https://numba.readthedocs.io/en/stable/", "*.readthedocs.io", true],
+    ["https://readthedocs.io/", "*.readthedocs.io", false],
+    ["https://docs.google.com/document/d/1", "docs.google.com/document", true],
+    ["https://docs.google.com/spreadsheets/d/1", "docs.google.com/document", false],
+    ["https://www.google.co.in/search?q=a", "google.*.*", true],
+    ["https://my-arxiv.org/", "arxiv.org", false],
+    ["https://sub.arxiv.org/", "arxiv.org", false],
+  ] as const)
+    assert.equal(fits(href, site), does, `${href} ${site}`);
+  const all = parse(readFileSync(join(root, "helper/fixes.txt"), "utf8"));
+  assert.ok(all.length > 2500, `${all.length} blocks`);
+  const everywhere = fixFor(all, "https://example.com/");
+  const here = fixFor(all, "https://en.wikipedia.org/wiki/Linked_list");
+  assert.ok(everywhere.css.length > 100 && here.css.length > everywhere.css.length);
+  assert.ok(here.invert.length > everywhere.invert.length);
+  assert.ok(allowed("http://old.example.edu/style.css", "https://example.edu/"));
+  assert.ok(allowed("http://localhost:3000/a.css", "http://localhost:8080/"), "a page of this laptop itself");
+  for (const url of [
+    "http://192.168.1.1/a.css",
+    "http://localhost/a.css",
+    "http://nas/a.css",
+    "http://a.lvh.me/",
+    "http://[::1]/",
+    "file:///etc/passwd",
+  ])
+    // prettier-ignore
+    assert.ok(!allowed(url, "https://example.edu/"), url);
+});
+test("what keeps a page away says what else there is", () => {
+  const old = "https://old.example.edu/book/";
+  assert.ok(trouble(old, "CERT_COMMON_NAME_INVALID").plain);
+  assert.ok(trouble(old, "CONNECTION_REFUSED").plain);
+  assert.ok(trouble(old, "NAME_NOT_RESOLVED").old && !trouble(old, "NAME_NOT_RESOLVED").plain);
+  assert.match(trouble(old, "SILENT").title, /has not answered yet/);
+  assert.equal(unlocked(old), "http://old.example.edu/book/");
 });
 test("the server looks at the web, never at this machine or its network", async () => {
   for (const ip of [
@@ -306,6 +348,25 @@ test("code and words inside a page's own elements are code and words too", async
   await h.page.keyboard.press("Escape");
   await take(f, "list.reduce(add)");
   assert.match(JSON.stringify((await d.api("GET", `/workspaces/${ws}/tree`)).data), /own\.js/);
+});
+test("a page that is gone says so, and one that writes itself anew is dark and has its keys", async () => {
+  await go(t.url + "/no-such-page");
+  await a().getByText("The site no longer has this page.").waitFor();
+  await a().getByRole("button", { name: "Open the archived copy" }).waitFor();
+  await go(t.url + "/late");
+  const f = await at("/late");
+  await f.locator("h1", { hasText: "Written late" }).click();
+  await h.until(
+    () => a().evaluate(() => !document.body.innerText.includes("no longer has this page")),
+    "the note is gone with its page",
+  );
+  await h.until(
+    () => f.evaluate(() => /^rgb\((\d|[1-4]\d), /.test(getComputedStyle(document.body).backgroundColor)),
+    "it is dark",
+  );
+  await h.page.keyboard.press("Control+k");
+  await a().locator("dialog[open] input").waitFor();
+  await h.page.keyboard.press("Escape");
 });
 test("without the helper the desk says what a page that refuses needs", async () => {
   const look = await d.api("GET", "/web/look?url=" + encodeURIComponent("not an address"));

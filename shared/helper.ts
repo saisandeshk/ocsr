@@ -62,8 +62,9 @@ export type SiteSays =
   | { say: "loading"; url: string }
   | { say: "loaded" }
   | { say: "failed"; url: string; error: string }
-  /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there. */
-  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload" }
+  /** The page arrived somewhere. `key` names the entry of its history; `nav` is how it got there; `status` is what the
+   *  server answered, when it was asked. */
+  | { say: "here"; url: string; key: string; nav: "push" | "replace" | "traverse" | "reload"; status?: number }
   | { say: "title"; title: string }
   | { say: "icon"; data: string }
   | { say: "scroll"; at: Place }

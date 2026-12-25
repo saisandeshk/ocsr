@@ -79,8 +79,20 @@ export function typed(text: string) {
   return t ? (address(t)?.href ?? "https://duckduckgo.com/?q=" + encodeURIComponent(t)) : null;
 }
 
+/** The Internet Archive's newest copy of a page. */
+export const archived = (href: string) => "https://web.archive.org/web/2/" + href;
+/** The same address without encryption, for sites that are older than it. */
+export const unlocked = (href: string) => href.replace(/^https:/, "http:");
+
+type Trouble = {
+  title: string;
+  text: string;
+  retry: boolean;
+  /** Worth a try without encryption. */ plain?: boolean;
+  /** Worth looking for in the archive. */ old?: boolean;
+};
 /** Why a page did not open, in the reader's words. The codes are Chromium's own. */
-export function trouble(href: string, error: string): { title: string; text: string; retry: boolean } {
+export function trouble(href: string, error: string): Trouble {
   const host = siteName(href);
   const is = (r: RegExp) => r.test(error);
   if (is(/SIGN_IN/))
@@ -90,7 +102,12 @@ export function trouble(href: string, error: string): { title: string; text: str
       retry: false,
     };
   if (is(/NAME_NOT_RESOLVED|INVALID_URL|NAME_RESOLUTION/))
-    return { title: `${host} cannot be found`, text: "Check the address for a typing mistake.", retry: true };
+    return {
+      title: `${host} cannot be found`,
+      text: "Check the address for a typing mistake. The site may also be gone.",
+      retry: true,
+      old: true,
+    };
   if (is(/INTERNET_DISCONNECTED|NETWORK_CHANGED|NETWORK_IO/))
     return {
       title: "This laptop is offline",
@@ -100,8 +117,18 @@ export function trouble(href: string, error: string): { title: string; text: str
   if (is(/CERT|SSL/))
     return {
       title: `The connection to ${host} is not private`,
-      text: "Its certificate is not valid. A browser tab shows the details, and lets you decide.",
+      text: "Its certificate is not valid. Old sites often still open without encryption. A browser tab shows the details.",
       retry: false,
+      plain: true,
+      old: true,
+    };
+  if (is(/SILENT/))
+    return {
+      title: `${host} has not answered yet`,
+      text: "It may be slow, down, or older than encryption. If it answers, it opens here by itself.",
+      retry: false,
+      plain: true,
+      old: true,
     };
   if (is(/BLOCKED_BY_CLIENT/))
     return {
@@ -120,6 +147,8 @@ export function trouble(href: string, error: string): { title: string; text: str
       title: `${host} does not answer`,
       text: "It may be down, or not reachable from this network.",
       retry: true,
+      plain: true,
+      old: true,
     };
   return { title: `${host} did not open`, text: "Try again, or open it in a browser tab.", retry: true };
 }

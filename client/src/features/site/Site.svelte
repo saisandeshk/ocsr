@@ -10,6 +10,7 @@
   // A website beside the code. With the helper the page lies in the room this component leaves for it, signed in and with
   // the study tools; in an ordinary browser window, pages that allow it are shown in a plain frame.
   import {
+    Archive,
     ArrowDown,
     ArrowLeft,
     ArrowRight,
@@ -41,7 +42,20 @@
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { gate, hostOf, nameOf, pretty, siteName, split, titleOf, trouble, typed, walled } from "./address";
+  import {
+    archived,
+    gate,
+    hostOf,
+    nameOf,
+    pretty,
+    siteName,
+    split,
+    titleOf,
+    trouble,
+    typed,
+    unlocked,
+    walled,
+  } from "./address";
   import { toFile } from "./code";
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
@@ -56,6 +70,10 @@
   let trail = $state.raw(start());
   let loading = $state(true);
   let failed = $state<{ url: string; error: string } | null>(null);
+  /** The first page of this tab has been silent for a while. It may still come. */
+  let silent = $state(false);
+  /** The site says that this page no longer exists. */
+  let gone = $state(false);
   let seen = $state.raw<Look | null>(null);
   let hole = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -69,8 +87,8 @@
   const host = $derived(hostOf(url));
   const zoom = $derived(hostPrefs(host).zoom || 1);
   const dark = $derived(hostPrefs(host).dark ?? prefs.darkPages);
-  const bad = $derived(failed && trouble(failed.url, failed.error));
-  const live = $derived(helper.ready && !failed);
+  const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
+  const live = $derived(helper.ready && !bad);
   const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change);
   const named = titleOf(first);
 
@@ -132,6 +150,8 @@
     trails.set(id, trail);
     url = m.url;
     failed = null;
+    silent = false;
+    gone = (m.status === 404 || m.status === 410) && !m.url.startsWith("https://web.archive.org/");
     draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
@@ -197,6 +217,7 @@
   }
   const visit = (href: string) => {
     failed = null;
+    silent = gone = false;
     loading = true;
     if (helper.ready) site.go(id, href);
     else {
@@ -290,6 +311,12 @@
     return () => clearInterval(t);
   });
 
+  // A browser gives a server minutes to answer. A reader wants to know sooner what else there is.
+  $effect(() => {
+    if (!loading || !helper.ready || trail.i >= 0) return;
+    const t = setTimeout(() => (silent = true), 12_000);
+    return () => clearTimeout(t);
+  });
   $effect(() => {
     if (failed?.error !== "SIGN_IN") return;
     addEventListener("focus", reload);
@@ -441,6 +468,7 @@
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
+    { label: "Archived copy", icon: Archive, run: () => visit(archived(url)) },
     { label: "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
 </script>
@@ -550,14 +578,22 @@
     {/if}
     {#if loading}<i class="line" aria-hidden="true"></i>{/if}
   </div>
+  {#if gone && live}<p class="gone">
+      <span>The site no longer has this page.</span>
+      <Button look="quiet" size="s" icon={Archive} onclick={() => visit(archived(url))}>Open the archived copy</Button>
+      <Button look="quiet" size="s" icon={X} label="Close" onclick={() => (gone = false)} />
+    </p>{/if}
   <div bind:this={hole} class={["hole", { clear: live }]}>
     {#if bad}<Notice icon={source.icon} name={siteName(url)} title={bad.title} text={bad.text}>
-        {#if bad.retry}<Button onclick={reload}>Try again</Button>{/if}<Button
-          look={bad.retry ? "quiet" : "line"}
-          icon={ExternalLink}
-          onclick={tab}
-        >
-          Open in a browser tab
+        {#if bad.retry}<Button onclick={reload}>Try again</Button>{/if}
+        {#if bad.plain && url.startsWith("https:")}<Button onclick={() => visit(unlocked(url))}>
+            Open without encryption
+          </Button>{/if}
+        {#if bad.old}<Button look="quiet" icon={Archive} onclick={() => visit(archived(url))}>
+            Archived copy
+          </Button>{/if}
+        <Button look={bad.retry || bad.plain ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>
+          {bad.old ? "Browser tab" : "Open in a browser tab"}
         </Button>
       </Notice>
     {:else if helper.old}<Notice
@@ -590,6 +626,20 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+  }
+  .gone {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 4px 5px 4px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    font: var(--t-control);
+    color: var(--ink-3);
+  }
+  .gone span {
+    flex: 1;
   }
   .hole {
     position: relative;
