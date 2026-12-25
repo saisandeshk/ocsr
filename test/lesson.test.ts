@@ -81,8 +81,16 @@ test("the place in a lesson is kept to the line, at another width too", async (t
   await page.setViewportSize({ width: 1180, height: 900 });
   await same(was);
   await page.setViewportSize({ width: 1500, height: 900 });
+  await settled(600);
+  await same(was);
+  // Whoever scrolls and closes the window at once comes back to the same line as well.
+  await view().evaluate((v) => v.scrollTo(0, 5000));
+  const late = await top();
+  assert.notEqual(late, was);
+  await page.reload();
+  await body().waitFor();
+  await same(late);
   await view().evaluate((v) => v.scrollTo(0, 0));
-  await settled(900);
   await page.reload();
   await body().waitFor();
   await settled(700);

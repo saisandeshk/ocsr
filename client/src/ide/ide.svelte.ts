@@ -219,22 +219,36 @@ class Ide {
   }
   /** What was typed and never reached the server: a closed lid, a crash, a tunnel that did not come back. */
   private rescuing: Promise<void> | null = null;
+  private more = false;
   private rescue() {
-    return (this.rescuing ??= this.giveBack().finally(() => (this.rescuing = null)));
+    // Asked again while it is at work, it looks again afterwards: what came in between was not on its list.
+    this.more = true;
+    const all = async () => {
+      while (this.more) {
+        this.more = false;
+        await this.giveBack();
+      }
+    };
+    return (this.rescuing ??= all().finally(() => (this.rescuing = null)));
+  }
+  private later(ws: string) {
+    setTimeout(() => this.ws === ws && void this.rescue(), 2000);
   }
   private async giveBack() {
     const ws = this.ws;
     const back: string[] = [];
     for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
-      const old = await this.doc(d.path).catch(() => undefined);
+      let away = false;
+      const old = await this.doc(d.path).catch((e) => void (away = !e.status));
       if (this.ws !== ws) return;
+      if (away) this.later(ws);
       if (old === undefined) continue;
       const doc = old ?? this.docs.make(d.path, "");
       // What is being typed here comes first. Once it is saved, the other text meets it like any change on disk.
       if (doc.dirty) await this.docs.push(doc).catch(() => {});
       if (this.ws !== ws) return;
       if (doc.dirty) {
-        setTimeout(() => this.ws === ws && void this.rescue(), 2000);
+        this.later(ws);
         continue;
       }
       const disk = { text: doc.text(), at: doc.at };
@@ -244,6 +258,7 @@ class Ide {
         continue;
       }
       doc.base = d.base;
+      doc.tried = d.tried ?? [];
       this.docs.turn(doc, d.text);
       doc.saved = -1;
       doc.dirty = true;
@@ -1030,6 +1045,10 @@ class Ide {
       await this.rescue();
     });
     on("desk", () => void this.load().catch(fail));
+    drafts.arrive(
+      () => this.ws ?? "",
+      () => this.ready && void this.rescue(),
+    );
     addEventListener("pagehide", () => {
       this.keep();
       this.docs.leave();

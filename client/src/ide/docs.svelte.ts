@@ -133,7 +133,15 @@ export class Docs {
     return drafts.put(this.draft(d));
   }
   private draft(d: Doc) {
-    return { ws: this.ws, path: d.path, text: d.text(), base: d.base, at: d.at };
+    const text = d.text();
+    // What was sent without an answer may be on the disk. It is worth its room, but not that of a huge file.
+    const tried = text.length < 100_000 ? d.tried : d.tried.slice(-1);
+    return { ws: this.ws, path: d.path, text, base: d.base, tried, at: d.at };
+  }
+  /** What our text and the one on the disk both come from: the last of ours that arrived there, even when the answer to its save
+   *  was lost and somebody has changed the file since. */
+  private common(d: Doc, theirs: string) {
+    return d.tried.toReversed().find((t) => t === theirs || merge(d.base, t, theirs) === theirs) ?? d.base;
   }
   /** The file has another name now. Its text goes with it, saved or not. */
   rename(d: Doc, path: string, lang?: string) {
@@ -247,7 +255,7 @@ export class Docs {
     if (d.model.isDisposed()) return;
     const theirs = plain(disk.text);
     const mine = d.text();
-    const base = d.tried.includes(theirs) ? theirs : d.base;
+    const base = this.common(d, theirs);
     const whole = d.dirty ? merge(base, mine, theirs) : theirs;
     d.gone = false;
     if (whole === null) {
