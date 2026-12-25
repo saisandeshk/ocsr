@@ -200,6 +200,23 @@ function inside(id: string | undefined, what: () => unknown) {
     else if (!document.hasFocus()) site.focus();
   }, 60);
 }
+/** In the app a site is a page of its own, in another process than the desk. On a click that leads back from it, the two race: now
+ *  and then the desk gets the keys but not the focus, and what is typed is lost. Then it takes the focus, where the click went. */
+function retake(e: PointerEvent) {
+  const at = (e.target as Element).closest?.(
+    ".monaco-editor, .xterm, input, textarea, select, button, a[href], [tabindex], [contenteditable]",
+  );
+  const inner = at?.querySelector<HTMLElement>(".native-edit-context, textarea.inputarea, .xterm-helper-textarea");
+  const take = (n: number) => {
+    if (document.hasFocus() || !n) return;
+    const el = inner ?? (at as HTMLElement | null) ?? document.body;
+    if (el === document.activeElement) el.blur(); // else it would do nothing
+    el.focus();
+    if (!document.hasFocus() && el === document.body) site.focus();
+    setTimeout(take, 30, n - 1);
+  };
+  setTimeout(take, 30, 10);
+}
 /** The page in which the shortcut being run was pressed, if it was one. */
 export const pressedIn = () => from?.id;
 /** Esc in the palette goes back to the page the reader was on, unless something was chosen that took them elsewhere. */
@@ -284,6 +301,7 @@ export function start() {
   });
   new MutationObserver(look).observe(document.querySelector("title")!, { childList: true });
   addEventListener("resize", measure);
+  if (helper.app) addEventListener("pointerdown", retake, true);
   const bar = helper.app && document.querySelector("header.bar");
   if (bar) new MutationObserver(() => requestAnimationFrame(grip)).observe(bar, { childList: true, subtree: true });
   // Heard before it is drawn, so the page is already behind the app when a menu or a dialog appears.

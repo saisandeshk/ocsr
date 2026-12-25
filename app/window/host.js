@@ -4,9 +4,10 @@
 /** @type {any} */
 const shell = /** @type {any} */ (window).shell;
 
-export const version = shell.about.version;
+const { helper, ...about } = shell.about;
+export const version = helper;
 /** What the desk should know about the window it lies in. */
-export const app = shell.about;
+export const app = about;
 export const known = shell.known;
 export const news = shell.news;
 export const knock = shell.knock;

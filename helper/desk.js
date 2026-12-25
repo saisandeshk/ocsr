@@ -125,7 +125,9 @@ away.querySelector("button").onclick = () => wake();
 addEventListener("online", () => wake());
 addEventListener("focus", () => {
   wake();
-  pass();
+  // In the app every site is a page of its own, and this window hears "focus" with each click that leads from one back to the
+  // desk. The click has given the keyboard to the right place by then.
+  if (!host.app) pass();
 });
 addEventListener("hashchange", () => tell({ on: "place", hash: location.hash }));
 
@@ -245,8 +247,10 @@ const wishes = {
   app: ({ ask }) => host.ask(ask),
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
-    const f = id ? sites.get(id)?.view : app;
-    if (id && f === document.activeElement) f?.blur();
+    const f = id ? sites.get(id)?.view : app,
+      had = /** @type {HTMLElement | null} */ (document.activeElement);
+    // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was.
+    if ((id && f === had) || (host.app && had !== f)) had?.blur();
     f?.focus();
   },
   ask({ id, ask }) {
