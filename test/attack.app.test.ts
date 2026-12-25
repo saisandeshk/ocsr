@@ -129,7 +129,10 @@ describe("a website in the app", { skip: noApp, timeout: 90_000 * patience }, ()
     const field = h.app().locator('.on input[aria-label="Address"]');
     await field.fill(evil.url + path);
     await field.press("Enter");
-    return h.site(evil.url + path);
+    const page = await h.site(evil.url + path);
+    // The desk has to know as well: else what is typed next is taken for an old address.
+    await h.app().locator("[role=tab]", { hasText: path }).first().waitFor();
+    return page;
   };
   /** Runs in the app itself, and not in one of its pages. `E`: what `electron` has there. */
   const inside = async (js: string) => {
