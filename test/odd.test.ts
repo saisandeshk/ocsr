@@ -94,6 +94,15 @@ test("what nobody may read says so, and how to change that", { skip: root }, asy
   // One such file does not keep the others from being searched.
   const [, , found] = await ask("POST", `/workspaces/${id}/find`, { text: "words" });
   assert.match(JSON.stringify(found), /main\.c/);
+  // Nor does a folder, where there is no ripgrep to look for it.
+  const other = await startDesk({ home: d.home, env: { OCSR_NO_RG: "1" } });
+  try {
+    const r = await other.api("POST", `/workspaces/${id}/find`, { text: "words" });
+    assert.match(JSON.stringify(r.data), /main\.c/);
+    assert.equal((await other.api("POST", `/workspaces/${id}/find`, { text: "a(", regex: true })).status, 400);
+  } finally {
+    await other.stop();
+  }
 });
 
 test("copying stops at them, leaves no half, and the desk goes on", { skip: root }, async () => {

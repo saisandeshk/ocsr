@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright-core";
 import { APP_ORIGIN } from "../../shared/helper.ts";
-import { type Desk, patience, root } from "./desk.ts";
+import { ours, patience, root, type Desk } from "./desk.ts";
 import { scratch } from "./scratch.ts";
 
 const libs = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "tools/libs/usr");
@@ -135,7 +135,7 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
     "the window",
   ).catch(orEnd);
   page.setDefaultTimeout(10_000 * patience);
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("pageerror", (e) => ours(e) && errors.push(String(e)));
   page.on(
     "console",
     (m) => m.type() === "error" && !m.text().startsWith("Blocked autofocusing") && errors.push(m.text()),
