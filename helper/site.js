@@ -124,9 +124,12 @@ function start() {
     on("cookies", ({ list }) =>
       document.dispatchEvent(new CustomEvent("ocsr:cookies", { detail: JSON.stringify(list) })),
     );
+    // Only the cookie's own fields are forwarded, and "wrote" is fixed: the page's world dispatches this event, so a page
+    // must not be able to name another message and have the app act on it.
     document.addEventListener("ocsr:wrote", (/** @type {any} */ e) => {
       try {
-        say({ say: "wrote", ...JSON.parse(e.detail) });
+        const { name, secure, sameSite } = JSON.parse(e.detail);
+        say({ say: "wrote", name, secure, sameSite });
       } catch {}
     });
   }
