@@ -17,6 +17,7 @@ import {
   symbol,
   type Suggestion,
 } from "./convert";
+import { toast } from "../../core/toast.svelte";
 import { offerSnippets, snippetWords } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
@@ -219,11 +220,17 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     all.push(
       l.registerRenameProvider(files, {
         async provideRenameEdits(model, p, newName, token) {
+          const slow = setTimeout(
+            () => toast("Reading all files first, so that the new name reaches every one of them"),
+            1500,
+          );
           try {
             const r = await c.ask("textDocument/rename", { ...at(model, p), newName }, token);
             return r ? fromServer(m, r) : { edits: [], rejectReason: "Nothing here can be renamed." };
           } catch (e: any) {
             return { edits: [], rejectReason: e.message };
+          } finally {
+            clearTimeout(slow);
           }
         },
         async resolveRenameLocation(model, p, token) {

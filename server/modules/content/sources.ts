@@ -119,7 +119,7 @@ export class Branch implements Tree {
   }
   /** The files of the commit, unpacked once: starting git for each of them would take ten times as long as reading it. */
   private unpacked() {
-    if (this.copy) return this.copy;
+    if (this.copy && existsSync(this.copy.where)) return this.copy;
     const dir = join(this.aside, this.at.slice(0, 16));
     const tmp = `${dir}.${process.pid}.${threadId}`;
     if (!existsSync(dir)) {
@@ -167,15 +167,20 @@ export function specs(own: Record<string, Partial<SourceRepo>> = {}): Spec[] {
   }));
 }
 
-const run = (cwd: string, args: string[]) => {
+const run = (cwd: string, args: string[], failed = "") => {
   try {
-    return execFileSync("git", ["-C", cwd, ...args], { stdio: ["ignore", "pipe", "ignore"] })
+    return execFileSync("git", ["-C", cwd, ...args], {
+      stdio: ["ignore", "pipe", "ignore"],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1" },
+    })
       .toString()
       .trim();
   } catch {
-    return "";
+    return failed;
   }
 };
+/** Whether every file of a copy of ours is there and as it came. A full disk or a power cut can leave half of one. */
+const whole = (dir: string) => !run(dir, ["status", "--porcelain", "--untracked-files=no"], "no repository");
 const holds = (dir: string, s: Spec) => existsSync(join(dir, s.keep[0]));
 
 /** The source as it is on this machine, or null when it has to be fetched first. */
@@ -191,7 +196,7 @@ export function find(s: Spec, cache: string): Tree | null {
     if (holds(dir, s)) return new Folder(dir, s.keep);
   }
   const own = join(cache, s.id);
-  return !s.path && existsSync(own) && holds(own, s) ? new Folder(own, s.keep) : null;
+  return !s.path && existsSync(own) && holds(own, s) && whole(own) ? new Folder(own, s.keep) : null;
 }
 
 const quiet = {
@@ -231,12 +236,30 @@ const address = (s: Spec, ssh = false) =>
       : `https://github.com/${s.repo}.git`
     : s.repo;
 
+/** Puts a finished copy in the place of the one before. Whoever reads just then finds either of them, and never a half. */
+function publish(from: string, to: string) {
+  const old = `${from}.old`;
+  if (existsSync(to)) renameSync(to, old);
+  try {
+    renameSync(from, to);
+  } catch (e) {
+    // Another desk on this machine may have been quicker. Then there is one, and it is as good.
+    rmSync(from, { recursive: true, force: true });
+    if (!existsSync(to)) throw e;
+  }
+  rmSync(old, { recursive: true, force: true });
+}
 /** Clones the folders we need, without history. The copy appears only when it is complete. */
 export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
   const dest = join(cache, s.id);
-  const tmp = `${dest}.new`;
+  // Two desks may be at it at once: while one is updated, the new version is tried beside the old one.
+  const tmp = `${dest}.${process.pid}-${Date.now().toString(36)}.new`;
   const own = !/:|^\//.test(s.repo);
   mkdirSync(cache, { recursive: true });
+  for (const f of readdirSync(cache))
+    if (f.startsWith(s.id + ".") && /\.(new|old)$/.test(f))
+      if (Date.now() - (statSync(join(cache, f), { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > 864e5)
+        rmSync(join(cache, f), { recursive: true, force: true });
   // The owner's own repositories may be private; over ssh their key opens them.
   for (const url of own ? [address(s), address(s, true)] : [address(s)])
     try {
@@ -260,8 +283,7 @@ export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, p
       await git(["-C", tmp, "sparse-checkout", "set", "--no-cone", ...s.keep.map((k) => "/" + k)], signal, () => {});
       await git(["-C", tmp, "checkout", "--progress"], signal, (x) => progress(0.1 + x * 0.9));
       if (!holds(tmp, s)) throw new Error(`${s.repo} does not hold ${s.keep[0]}`);
-      rmSync(dest, { recursive: true, force: true });
-      renameSync(tmp, dest);
+      publish(tmp, dest);
       return;
     } catch (e) {
       rmSync(tmp, { recursive: true, force: true });
@@ -269,13 +291,16 @@ export async function fetchSource(s: Spec, cache: string, signal: AbortSignal, p
     }
 }
 
-/** Brings our own clone up to date. A checkout that belongs to the reader is theirs to update. */
+/** Brings our own copy up to date: a new one takes its place. A checkout that belongs to the reader is theirs to update. */
 export async function refreshSource(s: Spec, cache: string, signal: AbortSignal, progress: (share: number) => void) {
   const dir = join(cache, s.id);
-  const exec = promisify(execFile);
-  const head = () => run(dir, ["rev-parse", "HEAD"]);
-  const before = head();
-  await git(["-C", dir, "fetch", "--progress", "--depth", "1", "origin", s.ref || "HEAD"], signal, progress);
-  await exec("git", ["-C", dir, "reset", "-q", "--hard", "FETCH_HEAD"], { env: quiet, signal });
-  return head() !== before;
+  const { stdout } = await promisify(execFile)("git", ["-C", dir, "ls-remote", "origin", s.ref || "HEAD"], {
+    env: quiet,
+    signal,
+  });
+  const there = stdout.split(/\s/)[0];
+  if (!there) throw new Error(`${s.repo} has no ${s.ref || "commits"}`);
+  if (there === run(dir, ["rev-parse", "HEAD"])) return false;
+  await fetchSource(s, cache, signal, progress);
+  return true;
 }

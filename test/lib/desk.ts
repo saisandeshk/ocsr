@@ -128,7 +128,9 @@ export async function openApp(
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+    // The browser says that something could not be loaded, but not what.
+    const what = m.text().startsWith("Failed to load") ? " " + m.location().url.replace(/^http:\/\/[^/]+/, "") : "";
+    if (m.type() === "error") errors.push(m.text() + what);
   });
   if (o.theme) await d.api("PATCH", "/prefs", { theme: o.theme });
   // Messages leave by themselves. A test that fails wants to know what they said.

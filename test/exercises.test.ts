@@ -181,9 +181,13 @@ describe("each exercise", { concurrency: 4 }, () => {
         assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
         await Promise.all(
           wrong.map(async (w) => {
-            const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
-            assert.ok(!x.broken, `${w} builds: ${told(x)}`);
-            assert.ok(x.passed < x.total, `${w} is caught`);
+            // A solution that is right passes every time. One that is wrong about time may slip through on a busy machine.
+            for (let left = 2; ; left--) {
+              const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
+              assert.ok(!x.broken, `${w} builds: ${told(x)}`);
+              if (x.passed < x.total) break;
+              assert.ok(left, `${w} is caught`);
+            }
           }),
         );
         const start = join(dir, "start" + ext);

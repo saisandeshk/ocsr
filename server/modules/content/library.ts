@@ -1,9 +1,10 @@
 // Everything there is to learn from, in one object: found on disk, indexed once, rendered when asked.
 // It has no web server in it, so worker threads (plans, search, the audit) can hold one of their own.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, posix } from "node:path";
+import { threadId } from "node:worker_threads";
 import { parse as yaml } from "yaml";
 import type { Atlas, Case, Doc, Question, Unit } from "../../../shared/types.ts";
 import { readable } from "../../../shared/tex.ts";
@@ -53,6 +54,8 @@ export class Library {
   courses = new Map<string, Course>();
   links: Links;
   stamp = "";
+  /** What could not be read this time, and why. The rest is there all the same. */
+  hurt: string[] = [];
   private dir: string;
   private places = new Map<string, Place>();
   private docs = new Map<string, Promise<Doc & Faults>>();
@@ -80,9 +83,40 @@ export class Library {
         /* written again below */
       }
     const v = make();
-    writeFileSync(f + ".new", JSON.stringify(v));
-    renameSync(f + ".new", f);
+    // What could not be read may only have been in the middle of being written. Next time it is tried again.
+    if (this.hurt.length) return v;
+    const tmp = `${f}.${process.pid}.${threadId}`;
+    writeFileSync(tmp, JSON.stringify(v));
+    renameSync(tmp, f);
+    if (name.startsWith("index-")) this.tidy();
     return v;
+  }
+  /** Every change of the material leaves an index and plans of its own. The latest three stay: two desks may be reading. */
+  private tidy() {
+    const age = new Map<string, number>();
+    const all = readdirSync(this.dir).flatMap((f) => {
+      const of = /^(?:index|plans-.+)-([0-9a-f]{16})\.json/.exec(f)?.[1];
+      const at = of ? (statSync(join(this.dir, f), { throwIfNoEntry: false })?.mtimeMs ?? 0) : 0;
+      if (of) age.set(of, Math.max(at, age.get(of) ?? 0));
+      return of ? [{ f, of }] : [];
+    });
+    const keep = new Set(
+      [...age]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([k]) => k),
+    ).add(this.stamp);
+    for (const { f, of } of all) if (!keep.has(of)) rmSync(join(this.dir, f), { force: true });
+  }
+  /** Reads one part. When that fails, the others go on without it. */
+  private sure<T>(what: string, read: () => T): T | null {
+    try {
+      return read();
+    } catch (e: any) {
+      this.hurt.push(what);
+      console.error(`${what} could not be read:`, e);
+      return null;
+    }
   }
   /** Finds the sources and reads their shape. Quick when nothing changed since last time. Returns whether anything did. */
   load(): boolean {
@@ -92,8 +126,9 @@ export class Library {
       h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
     for (const f of ["content/links.yaml", "content/sources.json"]) h.update(readFileSync(join(root, f)));
     const stamp = h.digest("hex").slice(0, 16);
-    if (stamp === this.stamp) return false;
+    if (stamp === this.stamp && !this.hurt.length) return false;
     this.stamp = stamp;
+    this.hurt = [];
     this.index = this.saved(`index-${stamp}.json`, () => this.read());
     this.courses = new Map(this.index.courses.map((c) => [c.id, c]));
     this.places.clear();
@@ -125,14 +160,14 @@ export class Library {
           ),
         ].sort()
       : [];
-    const courses = ids.map((id) => readCourse(c!, id, hidden.has(id)));
-    const oser = o ? readOser(o) : null;
-    const trentorch = t ? readTrenTorch(t) : null;
-    const units = a ? readUnits(a) : {};
-    const made = compile(
-      { roadmap, courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units },
-      this.links,
-    );
+    const courses = ids.flatMap((id) => this.sure(`The course ${id}`, () => readCourse(c!, id, hidden.has(id))) ?? []);
+    const oser = o && this.sure("OSER", () => readOser(o));
+    const trentorch = t && this.sure("TrenTorch", () => readTrenTorch(t));
+    const units = (a && this.sure("AI Atlas", () => readUnits(a))) ?? {};
+    const parts = { courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units };
+    const made =
+      this.sure("The roadmap", () => compile({ roadmap, ...parts }, this.links)) ??
+      compile({ roadmap: null, ...parts }, this.links);
     return { courses, oser, trentorch, units, ...made };
   }
   get atlas() {

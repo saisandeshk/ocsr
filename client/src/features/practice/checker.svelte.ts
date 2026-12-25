@@ -44,7 +44,9 @@ class Checker {
     try {
       this.known[path] = await api.get<Checkable>(`/check/${desk.ws.id}?path=${encodeURIComponent(path)}`);
     } catch {
-      delete this.known[path];
+      // Nothing to check it with, or no answer. Asked again later, and not at once: this is asked whenever a file is in front.
+      const { known } = this;
+      setTimeout(() => delete known[path], 10_000);
     }
   }
 

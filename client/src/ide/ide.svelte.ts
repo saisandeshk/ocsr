@@ -238,10 +238,16 @@ class Ide {
     const ws = this.ws;
     const back: string[] = [];
     for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
-      let away = false;
-      const old = await this.doc(d.path).catch((e) => void (away = !e.status));
+      let status = -1;
+      const old = await this.doc(d.path).catch((e) => void (status = e.status ?? -1));
       if (this.ws !== ws) return;
-      if (away) this.later(ws);
+      if (status === 0) this.later(ws);
+      if (status === 404) {
+        // The file is gone. What was typed in it is not.
+        await this.write({ [d.path]: d.text }, { open: false });
+        void drafts.drop(ws, d.path, d.key);
+        back.push(d.path);
+      }
       if (old === undefined) continue;
       const doc = old ?? this.docs.make(d.path, "");
       // What is being typed here comes first. Once it is saved, the other text meets it like any change on disk.
