@@ -28,6 +28,7 @@ import type { About, Answer, Question } from "../../../shared/know.ts";
 import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { markdown } from "../lsp/python/docstring.ts";
+import { usualFirst } from "../lsp/python/popular.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Controls, controlsIn, kept, type Move } from "./controls.ts";
@@ -870,6 +871,11 @@ export class Book {
     const rests = !!kernel?.pid && this.state.phase === "idle" && !this.turning && !this.late.size;
     const got = !rests || q.want === "files" ? null : await this.question(kernel, q);
     if (got?.about) got.about = this.about(got.about);
+    // It may stand there alone for a moment, before the language server has answered.
+    if (got?.list && q.want === "list" && q.at === "attr") {
+      const mine = got.list.filter((r) => r[3]);
+      got.list = [...mine, ...usualFirst(got.list.filter((r) => !r[3]), (r) => r[0])]; // prettier-ignore
+    }
     for (const x of [got?.tell, got?.call]) if (x?.doc) x.doc = markdown(x.doc);
     if (got?.files) this.where = got.files;
     const typed = got?.files || (!got && (q.want === "files" || (q.want === "list" && q.file)));

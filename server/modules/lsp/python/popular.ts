@@ -158,3 +158,8 @@ export function popular(module: string | undefined, names: Iterable<string>): Ma
   const has = new Set(names);
   return ofThings.find(([mark]) => !mark || has.has(mark))![1];
 }
+/** The members of some thing in the order in which people want them. */
+export function usualFirst<T>(all: T[], name: (one: T) => string): T[] {
+  const at = popular(undefined, all.map(name));
+  return all.toSorted((a, b) => (at.get(name(a)) ?? 999) - (at.get(name(b)) ?? 999));
+}

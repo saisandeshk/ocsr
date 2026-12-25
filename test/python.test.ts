@@ -12,7 +12,7 @@ import { changes } from "../server/modules/lsp/python/imports.ts";
 import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
-import { popular } from "../server/modules/lsp/python/popular.ts";
+import { popular, usualFirst } from "../server/modules/lsp/python/popular.ts";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 import { labels, speak, type Space } from "./lib/server.ts";
@@ -170,6 +170,11 @@ test("what people use most comes first, by what a thing is", () => {
   assert.equal(first("map2_", "unsqueeze", "shape", "mean"), "shape");
   assert.equal(first("abs", "iterrows", "head", "shape"), "head");
   assert.equal(first("casefold", "capitalize", "split"), "split");
+  const members = ["append", "forward", "load_state_dict", "parameters", "zzz"];
+  assert.deepEqual(
+    usualFirst(members, (m) => m),
+    ["forward", "parameters", "load_state_dict", "append", "zzz"],
+  );
 });
 
 test("beside the lines stand values, not what a name is all along", () => {
