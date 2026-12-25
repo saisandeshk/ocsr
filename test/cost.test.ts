@@ -376,7 +376,7 @@ int main() {
   printf("%ld\\n", total(v));
 }
 `,
-      { opt: "-O2" },
+      { opt: "-O2", flags: "-fno-tree-vectorize" }, // several at a time would be fewer turns
     );
     assert.ok(by()[13][WORK] >= 20000 * 5, `push_back is on its line: ${by()[13]}`);
     assert.ok(by()[6][TURNS] >= 20000 && by()[7][WORK] >= 20000, "a loop over a vector has its turns");

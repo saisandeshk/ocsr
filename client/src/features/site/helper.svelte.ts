@@ -47,7 +47,7 @@ export const site = {
   /** Opens a site in the room `hole` leaves for it. What it says comes to `hear`. */
   open(id: string, url: string, hole: HTMLElement, hear: Page["hear"]) {
     pages.set(id, { hole, shown: false, hear });
-    tell({ do: "open", id, url: enter(url, location.origin) });
+    tell({ do: "open", id, url: enter(url, location.origin), at: place(hole) });
     size.observe(hole);
     return () => {
       size.unobserve(hole);
@@ -85,16 +85,20 @@ export function setHost(host: string, change: Host) {
 
 /* ── Where they lie, and what floats over them ───────────────────────────── */
 
+function place(hole: HTMLElement): Rect | undefined {
+  const r = hole.getBoundingClientRect();
+  const x = Math.round(r.left);
+  const y = Math.round(r.top);
+  if (r.width > 1 && r.height > 1) return [x, y, Math.round(r.right) - x, Math.round(r.bottom) - y];
+}
 let last = "";
 function measure() {
   if (!helper.here) return;
   const sites: Record<string, Rect> = {};
   for (const [id, p] of pages)
     if (p.shown) {
-      const r = p.hole.getBoundingClientRect();
-      const x = Math.round(r.left);
-      const y = Math.round(r.top);
-      if (r.width > 1 && r.height > 1) sites[id] = [x, y, Math.round(r.right) - x, Math.round(r.bottom) - y];
+      const at = place(p.hole);
+      if (at) sites[id] = at;
     }
   const m: ToHelper = { do: "lay", sites, over: floating(Object.values(sites)) };
   const now = JSON.stringify(m);

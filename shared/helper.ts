@@ -38,7 +38,8 @@ export type ToHelper =
    *  are for the workspace and not for the laptop. */
   | { do: "keys"; chords: string[]; links: string[]; files: string[] }
   | { do: "hosts"; hosts: Record<string, Host>; dark: boolean }
-  | { do: "open"; id: string; url: string }
+  /** `at`: where it will lie, so that its page is laid out for that from the start. */
+  | { do: "open"; id: string; url: string; at?: Rect }
   | { do: "close"; id: string }
   | { do: "go"; id: string; url: string; replace?: boolean }
   /** Where the sites are. Those not named are hidden and stay alive. `over`: true while a menu or a dialog is open, or the places of small things that float over a site. */

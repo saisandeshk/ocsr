@@ -197,13 +197,15 @@ const wishes = {
       } catch {}
     tell({ on: "fetched", url, ...got });
   },
-  open({ id, url }) {
+  open({ id, url, at }) {
     shut(id);
     if (!/^https?:/.test(url)) return;
     url = new URL(url).href;
     const view = host.view(url);
     view.className = "site";
-    sites.set(id, { view, url, page: null, inner: new Set(), quiet: false });
+    const s = { view, url, page: null, inner: new Set(), quiet: false, rect: at };
+    sites.set(id, s);
+    size(s);
     document.body.append(view);
   },
   close({ id }) {

@@ -168,7 +168,8 @@
     failed = null;
     silent = false;
     gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
-    draft = null;
+    // A page may move by itself while the reader writes where to go next.
+    if (document.activeElement !== field) draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
     if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });

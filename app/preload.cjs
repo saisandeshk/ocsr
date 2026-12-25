@@ -63,16 +63,27 @@ if (location.origin === "ocsr://window") {
   });
   addEventListener("pagehide", () => say({ say: "gone" }));
   addEventListener("pageshow", (e) => e.persisted && say({ say: "begun" }));
-  scripts({
-    runtime: {
-      app: true,
-      connect() {
-        say({ say: "begun" });
-        return { postMessage: say, onMessage: { addListener: (f) => ears.add(f) } };
+  const begin = () =>
+    scripts({
+      runtime: {
+        app: true,
+        connect() {
+          say({ say: "begun" });
+          return { postMessage: say, onMessage: { addListener: (f) => ears.add(f) } };
+        },
+        sendMessage: (m) => ipcRenderer.invoke("page:ask", m),
       },
-      sendMessage: (m) => ipcRenderer.invoke("page:ask", m),
-    },
-  });
+    });
+  // This runs even before there is an <html>, and an extension's scripts right after. A page's own come later than both.
+  if (document.documentElement) begin();
+  else {
+    const o = new MutationObserver(() => {
+      if (!document.documentElement) return;
+      o.disconnect();
+      begin();
+    });
+    o.observe(document, { childList: true });
+  }
 }
 
 function scripts(chrome) {
