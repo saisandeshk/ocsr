@@ -38,6 +38,7 @@ export type Host = {
   /** Which Python runs a file, by what it imports. */ python(dir: string, imports: string): Promise<string>;
   /** Where `pip install` goes from a Python. */ pip(exe: string, version: string): Promise<object>;
   /** Packages came or went, here. */ packages(paths: string[]): void;
+  /** Where a session finds modules besides the usual places. */ path(workspace: string, paths: string[]): void;
   /** Whether a missing module can be added with one click. */ offers(module: string): boolean;
   /** Where a running Python finds what was added since it began. */ site(version: string): string | undefined;
 };
@@ -527,6 +528,7 @@ export class Book {
         (e) => this.kernel?.send({ do: "answer", why: e.message }),
       );
     else if (m.t === "packages") this.host.packages(m.paths);
+    else if (m.t === "path") this.host.path(this.workspace, m.paths);
     else if (!cell) return;
     else if (m.t === "show") this.show(cell, m);
     else if (m.t === "dark") {

@@ -16,7 +16,7 @@ function start() {
   // Kept from before Dark Reader is loaded: it puts one of its own in this place, which does not answer.
   const request = /** @type {(m: any) => Promise<any>} */ (chrome.runtime.sendMessage.bind(chrome.runtime));
   /** @type {any} */
-  let now = { role: "", chords: [], links: [], colors: {}, dark: false, mute: false };
+  let now = { role: "", chords: [], links: [], files: [], colors: {}, dark: false, mute: false };
   const asked = new Map(),
     changed = new Set();
   const on = (/** @type {string} */ ask, /** @type {(m: any) => void} */ f) => asked.set(ask, f);
@@ -81,7 +81,14 @@ function start() {
   /* ── Where the page is ── */
   function follow() {
     const here = (/** @type {string} */ nav, /** @type {number | undefined} */ status = undefined) =>
-      say({ say: "here", url: location.href, key: navigation.currentEntry?.key || "", nav, status });
+      say({
+        say: "here",
+        url: location.href,
+        key: navigation.currentEntry?.key || "",
+        nav,
+        status,
+        type: document.contentType,
+      });
     let title = "",
       icon = "";
     const name = () => {
@@ -219,21 +226,29 @@ function start() {
   /** What Esc closes first: study.js adds its own things. Each says whether it closed something. @type {Set<() => boolean>} */
   const closers = new Set();
 
-  /* ── Links: some open beside this page, some the app opens in its own way ── */
+  /* ── Links: some open beside this page, some the app opens in its own way, and files go into the workspace ── */
   function links() {
     const follow = (/** @type {MouseEvent} */ e) => {
       if (e.defaultPrevented || e.button > 1) return;
       const a = /** @type {HTMLAnchorElement | undefined} */ (
         e.composedPath().find((n) => n instanceof HTMLAnchorElement && n.href)
       );
-      if (!a || a.hasAttribute("download") || !/^https?:$/.test(a.protocol)) return;
+      if (!a || !/^https?:$/.test(a.protocol)) return;
+      const is = (/** @type {string[]} */ list) => list.some((r) => new RegExp(r, "i").test(a.href)),
+        file = now.files && (a.hasAttribute("download") || is(now.files));
+      // Only what the reader has clicked: a page can press its own links as well.
+      if (file && e.button === 0 && e.isTrusted) {
+        e.preventDefault();
+        return say({ say: "take", url: a.href, name: a.download || undefined });
+      }
+      if (file || a.hasAttribute("download")) return;
       const aside = e.button === 1 || e.ctrlKey || e.metaKey,
         target = (a.target || document.querySelector("base")?.target || "").toLowerCase(),
         own = a.hostname !== location.hostname || /\.pdf$/i.test(a.pathname);
       if (
         aside ||
         (target && !["_self", "_top", "_parent"].includes(target) && !window.frames[target]) ||
-        (own && now.links.some((/** @type {string} */ r) => new RegExp(r, "i").test(a.href)))
+        (own && is(now.links))
       ) {
         e.preventDefault();
         say({ say: "open", url: a.href, quiet: aside && !e.shiftKey });

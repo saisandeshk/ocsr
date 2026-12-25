@@ -206,6 +206,9 @@ for v in "abc":
 print(head.value, head.next.value)
 head.left = Node(1)
 print(re.match("a", "abc").group())
+for i in range(3):
+    model = i * 2
+print(model)
 
 
 def count(node, unused=0):
@@ -253,8 +256,14 @@ def half(n: int) -> int:
 
 
 half("3")
+
+
+def last(xs):
+    for x in xs:
+        found = x
+    return found
 `;
-  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36]);
+  assert.deepEqual(await lines("wrong.py", wrong), [4, 5, 6, 7, 8, 16, 17, 18, 26, 29, 33, 36, 42]);
 });
 test("a package that a cell installs is there at once, and the checker knows it", async (t) => {
   const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
@@ -272,6 +281,28 @@ test("a package that a cell installs is there at once, and the checker knows it"
   if (/could not be (fetched|downloaded)/.test(a.text)) return t.skip("uv is not here yet");
   assert.match(a.text, /done\n4$/);
   assert.ok(await s.clean(), "the checker has looked again");
+  w.close();
+  s.close();
+});
+test("what a cell puts on Python's path, the checker finds as well", async (t) => {
+  const here = (await d.api("POST", "/workspaces", { name: "Paths" })).data;
+  here.dir = (await d.api("GET", "/workspaces/" + here.id)).data.dir;
+  await d.api("PUT", `/workspaces/${here.id}/file/elsewhere/src/helper_of_mine.py`, {
+    text: "def six():\n    return 6\n",
+  });
+  const s = await server(
+    "basedpyright",
+    "uses.py",
+    "python",
+    "import helper_of_mine\nprint(helper_of_mine.six())\n",
+    here,
+  );
+  if (!s) return t.skip("basedpyright is not here yet");
+  assert.match((await s.problems())!.map((x: any) => x.message).join(), /could not be resolved/);
+  const w = await new Win(d, here.id, "cells.py").open();
+  const [a] = await w.run("import sys\nsys.path.append('elsewhere/src')\nimport helper_of_mine\nhelper_of_mine.six()");
+  assert.equal(a.text, "6");
+  assert.ok(await s.clean(), "it has looked there");
   w.close();
   s.close();
 });

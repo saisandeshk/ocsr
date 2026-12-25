@@ -18,7 +18,7 @@ import types
 
 from . import look, shim, wrong
 from . import shows as display
-from .magics import Magics
+from .magics import Magics, adopt
 from .wire import IN, Asked, Stream, Wire
 from .wrong import Say
 
@@ -41,6 +41,7 @@ class Session:
         sys.modules["__main__"] = self.main
         self.shows = display.shows = display.Shows(self.wire)
         self.magics = Magics(self)
+        adopt(self.magics)
         shim.install(self)
         self.n = 0
         self.flags = ast.PyCF_ALLOW_TOP_LEVEL_AWAIT
@@ -65,6 +66,7 @@ class Session:
 
     def serve(self):
         self.loop.add_reader(IN, self.heard)
+        self.base, self.found = set(sys.path), []
         self.wire.say(t="hello", pid=os.getpid(), version=".".join(map(str, sys.version_info[:3])), exe=sys.executable)
         self.loop.run_forever()
         self.flush()
@@ -159,8 +161,16 @@ class Session:
             if figures:
                 figures.rest(self.wire)
             self.magics.after()
+            self.ways()
             shim.shell.events.trigger("post_execute")
             shim.shell.events.trigger("post_run_cell", None)
+
+    def ways(self):
+        """Where modules are found besides the usual places, `sys.path.append("../src")`: what checks the code looks there too."""
+        found = [os.path.abspath(p) for p in sys.path if isinstance(p, str) and p and p not in self.base and os.path.isdir(p)]
+        if found != self.found:
+            self.found = found
+            self.wire.say(t="path", paths=found)
 
     def parts(self, code, name):
         """The code of a cell: everything up to its last line, and that line when it has a value to show."""

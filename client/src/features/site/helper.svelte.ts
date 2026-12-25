@@ -11,10 +11,12 @@ import {
   type ToHelper,
 } from "../../../../shared/helper";
 import { enter, plain } from "../../../../shared/ports";
+import { saved } from "../../../../shared/take";
 import { commands, keysOf, press, strong } from "../../core/commands.svelte";
 import { emit } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go, route } from "../../core/router.svelte";
+import { signed } from "../../core/signed";
 import { toasts } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
@@ -59,7 +61,14 @@ export const site = {
   go: (id: string, url: string, replace = false) => tell({ do: "go", id, url: enter(url, location.origin), replace }),
   ask: (id: string, ask: SiteAsk) => tell({ do: "ask", id, ask }),
   focus: (id?: string) => tell({ do: "focus", id }),
+  /** A file as the reader gets it, signed in where they are. Null when the site gives none to them either. */
+  fetch: (url: string) =>
+    new Promise<{ data: Blob; name?: string } | null>((done) => {
+      fetching.set(url, done);
+      tell({ do: "fetch", url });
+    }),
 };
+const fetching = new Map<string, (got: { data: Blob; name?: string } | null) => void>();
 export const hostPrefs = (host: string): Host => prefs.sites?.[host] || {};
 export function setHost(host: string, change: Host) {
   const { [host]: old, ...rest } = prefs.sites || {};
@@ -188,6 +197,7 @@ function look() {
 }
 
 export function start() {
+  signed.fetch = site.fetch;
   addEventListener("message", (e: MessageEvent<FromHelper & { ocsr?: boolean }>) => {
     if (e.source !== parent || e.origin !== HELPER_ORIGIN || !e.data?.ocsr) return;
     const m = e.data;
@@ -201,6 +211,10 @@ export function start() {
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
     else if (m.on === "captions") emit("captions", m);
+    else if (m.on === "fetched") {
+      fetching.get(m.url)?.(m.data ? { data: m.data, name: m.name } : null);
+      fetching.delete(m.url);
+    }
   });
   tell({ do: "hello" });
   setTimeout(() => {
@@ -245,6 +259,7 @@ export function start() {
           .flatMap((c) => keysOf(c.id).split(" "))
           .filter(strong),
         links: own,
+        files: takes,
       }),
     );
     $effect(() => {
@@ -269,6 +284,8 @@ for (const n of ["focusin", "focusout", "focus", "blur"])
     setTimeout(() => (writing.on = document.hasFocus() && !!document.activeElement?.closest(".monaco-editor, .xterm"))),
   );
 
+/** Links to files: a click on one puts it into the workspace. */
+const takes = [saved.source];
 /** Links in a page that are not pages: a click on one opens it as what it is. */
 const own = [
   "^[^?#]+\\.pdf([?#]|$)",

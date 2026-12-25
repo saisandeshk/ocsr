@@ -19,6 +19,7 @@ import {
   type Transcript,
   type VideoFacts,
 } from "../../shared/web.ts";
+import { decoded, lastOf } from "../../shared/pdf.ts";
 import type { App } from "../app.ts";
 import { cache } from "../config.ts";
 import { Fail } from "../http.ts";
@@ -61,12 +62,14 @@ type Options = {
   limit?: number;
   ms?: number;
   /** Which kinds of answers are worth reading. */ want?: RegExp;
-  /** Tests may allow this machine. */ may?: (ip: string) => boolean;
+  may?: (ip: string) => boolean;
 };
+// Tests keep their web on this machine; nothing else sets this.
+const allowed = process.env.OCSR_ALLOW_PRIVATE === "1" ? () => true : (ip: string) => !isPrivate(ip);
 type Got = { url: string; status: number; headers: IncomingHttpHeaders; type: string; body: Buffer };
 const inward = () => new Fail(403, "That address is on a private network. The desk only looks at pages on the web.");
 
-function once(url: URL, { limit = 512 << 10, want = /./, may = (ip) => !isPrivate(ip) }: Options, signal: AbortSignal) {
+function once(url: URL, { limit = 512 << 10, want = /./, may = allowed }: Options, signal: AbortSignal) {
   return new Promise<Got>((done, fail) => {
     if (!/^https?:$/.test(url.protocol)) throw new Fail(400, "Only web addresses can be looked at.");
     const ip = url.hostname.replace(/^\[|\]$/g, "");
@@ -147,6 +150,14 @@ export async function get(href: string, o: Options = {}): Promise<Got> {
     }
   }
   throw new Fail(502, `${url.hostname} keeps sending us elsewhere.`);
+}
+
+/** What the site calls a file that it sends, when it says so. */
+export function nameIn(h: IncomingHttpHeaders) {
+  const said = String(h["content-disposition"] ?? "");
+  const [, exact, plain] =
+    /filename\*=(?:utf-8|iso-8859-1)?''([^;]+)/i.exec(said) ?? /()filename="?([^";]+)/i.exec(said) ?? [];
+  return decoded((exact || plain || "").trim());
 }
 
 /* ── A page ──────────────────────────────────────────────────────────────── */
@@ -241,7 +252,8 @@ export async function look(href: string, o: Options = {}): Promise<Look> {
   // An error page, or a check for robots, does not speak for the page behind it.
   return {
     frame: mayFrame(r.headers) ? "yes" : "no",
-    title: r.status < 400 ? title : "",
+    // A file is known by its name.
+    title: r.status >= 400 ? "" : /html/.test(r.type) ? title : nameIn(r.headers) || lastOf(new URL(r.url)),
     type: r.type,
     icon:
       p?.status === 200 && p.body.length && p.body.length < 64 << 10

@@ -10,7 +10,7 @@ import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { keepNewest } from "../../newest.ts";
 import { langId, paint, ready } from "../content/paint.ts";
-import { get as read } from "../web.ts";
+import { get as read, nameIn } from "../web.ts";
 import { Notebook, type Saved } from "./notebook.ts";
 import { Paper } from "./paper.ts";
 import { opened } from "./saved.ts";
@@ -19,10 +19,8 @@ import type { Store } from "./store.ts";
 const DAY = 86_400_000;
 const LARGEST = 80 << 20;
 const OPEN = 12;
-// Tests keep their web on this machine; nothing else sets this.
-const may = process.env.OCSR_ALLOW_PRIVATE === "1" ? { may: () => true } : {};
 // Whatever a site calls it: some call a notebook text, some nothing at all.
-const web = (href: string, o: { limit: number; ms: number }) => read(href, { ...o, want: /^/, ...may });
+const web = (href: string, o: { limit: number; ms: number }) => read(href, { ...o, want: /^/ });
 
 /** What a cell is written in when it begins with one of these. */
 const others: Record<string, string> = {
@@ -133,6 +131,7 @@ export class WebNotebooks {
         ...(meta.cellView === "form" ||
         meta.jupyter?.source_hidden ||
         meta._kg_hide_input ||
+        [meta.tags].flat().some((t) => /^(?:hide|remove)[-_](?:input|cell)$|-setup$/.test(String(t))) ||
         /^#\s*(hide|hide_input|hidden)\b/i.test(c.source)
           ? { hidden: true }
           : {}),
@@ -214,8 +213,8 @@ export class WebNotebooks {
       if (r.body.length >= LARGEST) throw new Fail(413, "This notebook is larger than 80 MB.");
       const { data, ...said } = bare(r.body);
       if (!data.length) throw new Fail(422, "There is nothing in this file.");
-      const named = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(String(r.headers?.["content-disposition"] ?? ""))?.[1];
-      if (named && !at.name) said.name = decodeURIComponent(named);
+      const named = nameIn(r.headers ?? {});
+      if (named && !at.name) said.name = named;
       new Notebook(data); // throws, and says why, when it is none
       if (said.name || said.title) this.keep(about, JSON.stringify(said));
       this.keep(file, data);
@@ -235,12 +234,27 @@ export class WebNotebooks {
     const list = `https://api.github.com/repos/${f.repo}/contents/${f.dir}?ref=${f.rev}`;
     const r = await this.get(list, { limit: 8 << 20, ms: 4000 });
     if (r.status !== 200) return at ? JSON.parse(readFileSync(file, "utf8")) : [];
+    const order = await this.order(f);
+    const rank = (name: string) => (name === "index.ipynb" ? -1 : (order.get(name.toLowerCase()) ?? order.size));
     const names: string[] = JSON.parse(r.body.toString())
       .filter((x: any) => x.type === "file" && /\.ipynb$/i.test(x.name))
       .map((x: any) => x.name)
-      .sort((a: string, b: string) => a.localeCompare(b, "en", { numeric: true }));
+      .sort((a: string, b: string) => rank(a) - rank(b) || a.localeCompare(b, "en", { numeric: true }));
     this.keep(file, JSON.stringify(names));
     return names;
+  }
+  /** Dive into Deep Learning does not number its files. Its text says in which order a chapter is read. */
+  private async order({ repo, dir }: NonNullable<WebNotebook["folder"]>): Promise<Map<string, number>> {
+    const text =
+      repo === "smolix/d2l-neu"
+        ? "smolix/d2l-neu/main"
+        : /^d2l-ai\/d2l-\w+-colab$/.test(repo)
+          ? "d2l-ai/d2l-en/master"
+          : "";
+    const url = `https://raw.githubusercontent.com/${text}/${dir.split("/").at(-1)}/index.md`;
+    const r = text ? await this.get(url, { limit: 1 << 20, ms: 4000 }).catch(() => null) : null;
+    const list = r?.status === 200 ? /^```toc\s([^]*?)^```/m.exec(r.body.toString())?.[1] : undefined;
+    return new Map((list?.match(/^[\w-]+$/gm) ?? []).map((name, i) => [name + ".ipynb", i]));
   }
 }
 

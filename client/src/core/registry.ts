@@ -18,6 +18,9 @@ export type SourceView = {
     url: URL,
   ) => Partial<Source> | undefined | Promise<Partial<Source> | undefined>;
   rank?: number;
+  /** For what is not looked at but kept: opening it does this, and no tab appears. */ take?: (
+    s: Omit<Source, "id">,
+  ) => unknown;
 };
 export const sourceViews = new Map<string, SourceView>();
 export const registerSource = (v: SourceView) => void sourceViews.set(v.kind, v);

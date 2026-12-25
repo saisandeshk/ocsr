@@ -39,15 +39,15 @@ function head(all: string[], line: number) {
   return out;
 }
 const typed = (all: string[], line: number) => /->|[(,]\s*\**\w+\s*:/.test(head(all, line));
-/** Whether a line stands in a function that says of which types it is. */
-function within(all: string[], line: number) {
+/** Whether a line stands in a function that says of which types it is, or in any if `every`. */
+function within(all: string[], line: number, every = false) {
   let depth = /^\s*/.exec(all[line] ?? "")![0].length;
   if (/^\s*(async\s+)?def\b/.test(all[line] ?? "") && typed(all, line)) return true;
   for (let i = line - 1; i >= 0 && depth; i--) {
     const l = all[i];
     const own = l.length - l.trimStart().length;
     if (!l.trim() || own >= depth) continue;
-    if (/^\s*(async\s+)?def\b/.test(l) && typed(all, i)) return true;
+    if (/^\s*(async\s+)?def\b/.test(l) && (every || typed(all, i))) return true;
     depth = own;
   }
   return false;
@@ -68,12 +68,13 @@ type Said = {
   range: { start: { line: number }; end: { line: number; character: number } };
 };
 export function certain<T extends Said>(list: T[], text: string): T[] {
-  if (!list.some((d) => never.test(String(d.code)) || guesses.test(String(d.code)))) return list;
   const all = text.split("\n");
   const open = /\b(__getattr\w*__|setattr|__dict__|__slots__)\b/.test(text);
   return list.filter((d) => {
     const rule = String(d.code);
     if (never.test(rule)) return false;
+    // A loop at the top of a script or a cell is taken to run at least once: otherwise nothing after it would make sense.
+    if (/is possibly unbound$/.test(d.message.split("\n")[0])) return within(all, d.range.start.line, true);
     if (!guesses.test(rule)) return true;
     // It could not find out itself.
     if (/\bUnknown\b/.test(d.message)) return false;

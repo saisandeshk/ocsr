@@ -28,6 +28,7 @@ import web from "./modules/web.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
 import ask from "./modules/ask.ts";
+import take from "./modules/take/index.ts";
 
 export const modules: Record<string, Module> = {
   prefs,
@@ -57,4 +58,5 @@ export const modules: Record<string, Module> = {
   ports,
   cells,
   ask,
+  take,
 };
