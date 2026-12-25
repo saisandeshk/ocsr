@@ -1,12 +1,15 @@
 // Cells of Python files and notebooks, run one by one in a session that lives here: /ws/cells/:workspace?path=….
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";
+import { cut, isNotebook, keyOf, sourceOf } from "../../../shared/cells.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import { imports, type Pythons } from "../../python.ts";
+import type { Files } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { Book, type Host } from "./book.ts";
 import { framed } from "./frame.ts";
+import { Notebook } from "./notebook.ts";
 import { Store } from "./store.ts";
 
 const IDLE = 10 * 60_000; // a file without a session is forgotten when nobody has looked at it for so long
@@ -15,9 +18,12 @@ export class Books {
   store = new Store();
   private all = new Map<string, Book>();
   private spaces: Workspaces;
+  private files: Files;
   private host: Host;
+  private soon = new Map<Book, NodeJS.Timeout>();
   constructor(app: App) {
     this.spaces = app.use<Workspaces>("workspaces");
+    this.files = app.use<Files>("files");
     const pythons = () => app.use<Pythons>("pythons");
     this.host = {
       store: this.store,
@@ -36,8 +42,79 @@ export class Books {
     const dir = this.spaces.dir(workspace);
     path = relative(dir, inside(dir, path));
     let b = this.get(workspace, path);
-    if (!b) this.all.set(this.key(workspace, path), (b = new Book(workspace, dir, path, this.host)));
+    if (!b) {
+      const book = (b = new Book(workspace, dir, path, this.host));
+      this.all.set(this.key(workspace, path), book);
+      if (isNotebook(path)) {
+        this.look(book);
+        book.onResults = () => this.later(book);
+      }
+    }
     return b;
+  }
+
+  /* A notebook's results live in its file. They go into it a moment after they came, and come from it when somebody else
+     has changed it. The text of its cells belongs to the windows: they save it as any other. */
+
+  /** Reads the results again, when the file is not as it was left here. */
+  look(b: Book) {
+    const at = statSync(b.file, { throwIfNoEntry: false })?.mtimeMs;
+    if (!at || at === b.at) return;
+    b.at = at;
+    try {
+      b.fill(new Notebook(readFileSync(b.file)));
+    } catch (e) {
+      if (!(e instanceof Fail)) throw e; // the window shows what is wrong with it
+    }
+  }
+  private later(b: Book, ms = 500) {
+    if (!this.soon.has(b))
+      this.soon.set(
+        b,
+        setTimeout(() => this.keep(b), ms),
+      );
+  }
+  private keep(b: Book) {
+    clearTimeout(this.soon.get(b));
+    this.soon.delete(b);
+    try {
+      const was = statSync(b.file).mtimeMs;
+      const data = readFileSync(b.file);
+      const nb = new Notebook(data);
+      const { by, done } = b.results(nb.cells.map((c) => c.key));
+      const next = Buffer.from(nb.filled(by));
+      if (!next.equals(data)) {
+        const { at } = this.files.put(b.workspace, b.path, next, { still: true });
+        b.wrote.set(was, at);
+        if (b.at === was) b.at = at;
+        b.tell({ at: [was, at] });
+      }
+      done();
+    } catch (e: any) {
+      if (!(e instanceof Fail) && e.code !== "ENOENT") throw e;
+      // Gone, broken by somebody, or a full disk: the results wait for the next time the file is written.
+    }
+  }
+  /** A text goes into the file, with everything that was run since. */
+  write(text: string, now: Buffer | null, { workspace, path }: { workspace: string; path: string }) {
+    const nb = new Notebook(now ?? "");
+    const b = this.get(workspace, path);
+    if (!b) return { data: Buffer.from(nb.with(text)) };
+    const lines = text.split(/\r\n?|\n/);
+    const { by, done } = b.results(cut(lines, true).map((c) => keyOf({ ...c, source: sourceOf(lines, c, true) })));
+    return {
+      data: Buffer.from(nb.with(text, by)),
+      done: (at: number) => {
+        done();
+        b.at = at;
+      },
+    };
+  }
+  same({ workspace, path }: { workspace: string; path: string }, from: number, to: number) {
+    const b = this.get(workspace, path);
+    let at: number | undefined = from;
+    while (at !== undefined && at !== to) at = b?.wrote.get(at);
+    return at === to;
   }
   /** A file or a folder got another name: what is in it goes along. */
   moved(workspace: string, from: string, to: string) {
@@ -48,9 +125,14 @@ export class Books {
       this.all.set(this.key(workspace, b.path), b);
     }
   }
+  /** Files changed on the disk. */
+  changed(workspace: string) {
+    for (const b of this.all.values()) if (b.workspace === workspace && isNotebook(b.path)) this.look(b);
+  }
   drop(test: (b: Book) => boolean, why?: string) {
     for (const [key, b] of [...this.all])
       if (test(b)) {
+        if (this.soon.has(b)) this.keep(b);
         this.all.delete(key);
         b.close(why);
       }
@@ -61,6 +143,14 @@ export default function (app: App) {
   const books = new Books(app);
   const spaces = app.use<Workspaces>("workspaces");
   app.offer("cells", books);
+  app.use<Files>("files").guises.push({
+    name: "notebook",
+    is: isNotebook,
+    most: 300 << 20,
+    read: (data) => new Notebook(data).text,
+    write: (text, now, at) => books.write(text, now, at),
+    same: (at, from, to) => books.same(at, from, to),
+  });
 
   const sockets = new Set<{ ws: import("ws").WebSocket; alive: boolean }>();
   app.socket("/ws/cells/:workspace", (ws, c) => {
@@ -85,6 +175,7 @@ export default function (app: App) {
   }, 30_000).unref();
 
   app.on("moved", (e) => books.moved(e.workspace, e.from, e.to));
+  app.on("files", (e) => books.changed(e.workspace));
   app.on("workspaces", () =>
     books.drop((b) => {
       try {

@@ -225,7 +225,8 @@ export default function (app: App) {
       inside(dir, path);
       const b =
         root === undefined ? null : await git(join(dir, root), "show", at + path.slice(root ? root.length + 1 : 0));
-      return { text: b && b.length < 8 << 20 ? (decode(b)?.text ?? null) : null };
+      const { most } = app.use<Files>("files").guise(path) ?? { most: 8 << 20 };
+      return { text: b && b.length < most ? (app.use<Files>("files").read(path, b)?.text ?? null) : null };
     });
 
   async function look(id: string, root: string): Promise<Repo> {

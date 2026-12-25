@@ -145,6 +145,23 @@ export function encode(text: string, as: Encoding = "utf-8") {
   return Buffer.from((as === "utf-8-bom" ? "\ufeff" : "") + text, "utf8");
 }
 
+/** A kind of file that is worked on as another text, as a notebook is on its cells. */
+export type Guise = {
+  /** What its encoding is called. */ name: string;
+  is(path: string): boolean;
+  /** Larger ones are not read. */ most: number;
+  /** Throws a Fail that says why it cannot be read; then it is shown as it is. */
+  read(data: Buffer): string;
+  /** The file with this text in it. `done` hears when that is on the disk. */
+  write(
+    text: string,
+    now: Buffer | null,
+    at: { workspace: string; path: string },
+  ): { data: Buffer; done?: (at: number) => void };
+  /** Whether between these two times only that has changed which the text does not show. */
+  same(at: { workspace: string; path: string }, from: number, to: number): boolean;
+};
+
 /** Writes a file whole or not at all: a crash halfway leaves the old one. */
 function replace(file: string, data: Buffer, scratch: string) {
   const old = statSync(file, { throwIfNoEntry: false });
@@ -198,9 +215,41 @@ function tooMuch(at: string) {
 export class Files {
   private spaces: Workspaces;
   private history: History;
+  guises: Guise[] = [];
   constructor(spaces: Workspaces, history: History) {
     this.spaces = spaces;
     this.history = history;
+    history.read = (path, data) => this.read(path, data);
+    history.lean = (path, data) => {
+      const t = this.guise(path) && this.read(path, data);
+      return t && !t.broken ? Buffer.from(t.text) : data;
+    };
+  }
+  guise(path: string) {
+    return this.guises.find((g) => g.is(path));
+  }
+  /** What a file reads as, or null when it holds no text. `broken`: why it is not shown as what it should be. */
+  read(path: string, data: Buffer): { text: string; encoding: string; broken?: string } | null {
+    const g = this.guise(path);
+    let broken: string | undefined;
+    try {
+      if (g) return { text: g.read(data), encoding: g.name };
+    } catch (e: any) {
+      if (!(e instanceof Fail)) throw e;
+      broken = e.message;
+    }
+    const t = decode(data);
+    return t && { ...t, ...(broken ? { broken } : {}) };
+  }
+  /** Puts a text into a file, as an editor has it: for some files that is not what stands on the disk. */
+  write(id: string, path: string, text: string, o: { why?: string } = {}) {
+    const g = this.guise(path);
+    if (!g || /^\s*\{/.test(text)) return this.put(id, path, text, o);
+    const f = inside(this.spaces.dir(id), path);
+    const { data, done } = g.write(text, existsSync(f) ? readFileSync(f) : null, { workspace: id, path });
+    const r = this.put(id, path, data, o);
+    done?.(r.at);
+    return r;
   }
   // Losing a version must never stop someone from saving.
   private past(f: () => unknown) {
@@ -211,16 +260,18 @@ export class Files {
       console.error("The history could not be written:", e);
     }
   }
-  put(id: string, path: string, data: Buffer | string, o: { why?: string } = {}) {
+  /** `still`: nothing the history would show has changed. */
+  put(id: string, path: string, data: Buffer | string, o: { why?: string; still?: boolean } = {}) {
     const dir = this.spaces.dir(id);
     const f = inside(dir, path);
     const b = typeof data === "string" ? Buffer.from(data) : data;
     if (f === dir) throw new Fail(400, "That file has no name.");
     const p = relative(dir, f);
-    this.past(() => {
-      this.history.keep(id, p, { why: o.why });
-      this.history.keep(id, p, { data: b });
-    });
+    if (!o.still)
+      this.past(() => {
+        this.history.keep(id, p, { why: o.why });
+        this.history.keep(id, p, { data: b });
+      });
     replace(f, b, join(dir, ".ocsr"));
     return { at: statSync(f).mtimeMs };
   }
@@ -319,8 +370,8 @@ export default function (app: App) {
             setTimeout(() => {
               past.delete(p);
               try {
-                if ((statSync(join(dir, p), { throwIfNoEntry: false })?.size ?? Infinity) < 512 << 10)
-                  history.keep(id, p);
+                const most = files.guise(p) ? 16 << 20 : 512 << 10; // of a notebook only the cells are kept
+                if ((statSync(join(dir, p), { throwIfNoEntry: false })?.size ?? Infinity) < most) history.keep(id, p);
               } catch {}
             }, 2000).unref(),
           );
@@ -407,9 +458,11 @@ export default function (app: App) {
     if (s.isDirectory()) throw new Fail(400, "That is a folder.");
     if (c.query("lines")) return lines(f, Number(c.query("lines")) || 0);
     const anyway = !!c.query("text");
-    if (s.size > (anyway ? 4 : 1) * TEXT) return { binary: true, large: true, ...info };
+    const most = (anyway ? 4 : 1) * TEXT;
+    if (s.size > Math.max(most, files.guise(f)?.most ?? 0)) return { binary: true, large: true, ...info };
     const b = readFileSync(f);
-    const t = decode(b);
+    const t = files.read(f, b);
+    if (t?.broken && s.size > most) throw new Fail(422, t.broken);
     return t
       ? { ...t, ...info }
       : anyway
@@ -422,14 +475,20 @@ export default function (app: App) {
     if (typeof text !== "string") throw new Fail(400, "Expected text.");
     const f = at(c.params.id, c.params.path);
     const now = statSync(f, { throwIfNoEntry: false });
-    const data = encode(text, encoding);
     if (now?.isDirectory()) throw new Fail(400, "That is a folder.");
+    const own = { workspace: c.params.id, path: c.params.path };
+    const g = files.guise(f);
+    const { data, done } =
+      g && encoding === g.name ? g.write(text, now ? readFileSync(f) : null, own) : { data: encode(text, encoding) };
     if (now && now.mtimeMs !== seen) {
       const same = now.size === data.length && readFileSync(f).equals(data);
       if (same) return { at: now.mtimeMs };
-      if (seen !== undefined && !force) throw new Fail(409, "This file changed on disk.");
+      if (seen !== undefined && !force && !g?.same(own, seen, now.mtimeMs))
+        throw new Fail(409, "This file changed on disk.");
     }
-    return files.put(c.params.id, c.params.path, data, { why });
+    const r = files.put(c.params.id, c.params.path, data, { why });
+    done?.(r.at);
+    return r;
   });
   app.route("POST", "/api/workspaces/:id/files", async (c) => {
     const o = await c.json<{
@@ -450,7 +509,7 @@ export default function (app: App) {
       for (const [name, text] of Object.entries(o.files || {})) {
         const p = join(o.path || "", name);
         if (o.keep && existsSync(at(id, p))) continue;
-        files.put(id, p, text, { why: o.why });
+        files.write(id, p, text, { why: o.why });
       }
     } else {
       const t = at(id, o.to || "");

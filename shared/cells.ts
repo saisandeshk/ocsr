@@ -383,7 +383,7 @@ export type Said = {
   session?: SessionState;
   names?: Named[];
   /** The server's clock. */ now?: number;
-  /** Results were written into the file, which has this time now. */ at?: number;
+  /** Results were written into the file: it had the first time, and has the second. */ at?: [from: number, to: number];
   fail?: string;
 };
 export type Known = { id: string; /** Left out when it is as it was. */ key?: string };

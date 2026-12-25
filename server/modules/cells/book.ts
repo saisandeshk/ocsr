@@ -1,6 +1,7 @@
 // The cells of one file: what each gave, which run and which wait, the session they run in, and the windows that watch.
 // The windows say which cells there are and what they are called; what they gave is known here, so it is there again after
 // a reload, a lost connection, or in a second window.
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import type { WebSocket } from "ws";
 import {
@@ -26,7 +27,9 @@ import { Fail } from "../../http.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Kernel } from "./kernel.ts";
+import { plain as sayings, type Notebook, type Result } from "./notebook.ts";
 import { Paper } from "./paper.ts";
+import { opened, saved } from "./saved.ts";
 import type { Store } from "./store.ts";
 
 export type Host = {
@@ -55,7 +58,8 @@ export class Cell {
   /** What was shown under a name, to be shown again in its place. */ named = new Map<string, Output>();
   later = new Map<string, Shown>();
   /** Not yet told to the windows. */ news = { facts: false, at: new Set<Out>() };
-  /** The results are not those of the file any more. */ ran = false;
+  /** Its results are not those in the file any more. */ ran = false;
+  /** A short name for the results it has in the file. */ saw = "";
   constructor(id: string, key: string) {
     this.id = id;
     this.key = key;
@@ -65,6 +69,7 @@ export class Cell {
   }
 }
 const plain = (o: Out): Output => (o instanceof Paper ? o.all() : o);
+const short = (r: Result) => createHash("sha1").update(String(r.n)).update(sayings(r.outputs)).digest("base64url");
 
 class Window {
   ws: WebSocket;
@@ -90,6 +95,10 @@ export class Book {
   names: Named[] = [];
   used = Date.now();
   /** Runs after a cell has ended or was cleared: a notebook keeps its results. */ onResults: () => void = () => {};
+  /** The time of the file when it was last read or written here, and each time that only results went into it. */
+  at = 0;
+  wrote = new Map<number, number>();
+  /** What a notebook is written in, when that is not Python. */ private foreign = "";
   private windows = new Set<Window>();
   private kernel: Kernel | null = null;
   private queue: { cell: Cell; source: string; before: Facts }[] = [];
@@ -138,7 +147,7 @@ export class Book {
       this.used = Date.now();
     });
   }
-  private tell(m: Said) {
+  tell(m: Said) {
     for (const w of this.windows) w.say(m);
   }
   private hear(w: Window, m: Asks) {
@@ -202,6 +211,61 @@ export class Book {
       w.say({ same, cells: this.cells.filter((c) => Object.values(same).includes(c.id)).map(whole) });
   }
 
+  /* ── The file of a notebook ──────────────────────────────────────────── */
+
+  get file() {
+    return join(this.dir, this.path);
+  }
+  /** Takes the results from the file, but for cells that gave others since. */
+  fill(nb: Notebook) {
+    this.foreign = /^i?python/.test(nb.lang) ? "" : (nb.metadata.kernelspec?.display_name ?? nb.lang);
+    const all = [...this.cells, ...this.gone];
+    const to = align(
+      all.map((c) => c.key),
+      nb.cells.map((c) => c.key),
+    );
+    const cells = nb.cells.map((s, i) => {
+      if (to[i] >= 0) return all[to[i]];
+      const c = new Cell(Math.random().toString(36).slice(2, 12), s.key);
+      this.gone.push(c); // until a window says that it is there
+      return c;
+    });
+    const results = nb.cells.map((s): Result => ({ outputs: s.outputs, n: s.value("execution_count") ?? null }));
+    const by = new Map(results.map((r, i) => [r.n, cells[i].id]));
+    cells.forEach((c, i) => {
+      const saw = short(results[i]);
+      if (nb.cells[i].kind !== "code" || c.ran || c.saw === saw || c.facts.phase === "waiting" || c === this.running)
+        return;
+      const { outputs, n } = results[i];
+      c.saw = saw;
+      c.outputs = opened(outputs, this.host.store, (n) => by.get(n));
+      c.named.clear();
+      const phase = c.outputs.some((o) => !(o instanceof Paper) && o.t === "error") ? "failed" : "done";
+      c.facts = n !== null || outputs.length ? { phase, n, ran: printOf(nb.cells[i].source) } : {};
+      c.outputs.forEach((o) => this.touch(c, o));
+      this.touch(c);
+    });
+  }
+  /** What was run since the file was last written, for the cells of a text. `done`: it is in the file now. */
+  results(keys: string[]) {
+    const to = align(
+      this.cells.map((c) => c.key),
+      keys,
+    );
+    const by = new Map<number, Result>();
+    const took: [Cell, string][] = [];
+    const number = (id: string) => this.cells.find((c) => c.id === id)?.facts.n;
+    to.forEach((i, j) => {
+      const c = this.cells[i];
+      if (!c?.ran || c === this.running || c.facts.phase === "waiting") return;
+      const n = c.facts.n ?? null;
+      const r = { outputs: saved(c.outputs, this.host.store, n, number), n };
+      by.set(j, r);
+      took.push([c, short(r)]);
+    });
+    return { by, done: () => took.forEach(([c, saw]) => ((c.ran = false), (c.saw = saw))) };
+  }
+
   /* ── What changed, a few times a second ──────────────────────────────── */
 
   private touch(c: Cell, o?: Out) {
@@ -245,6 +309,7 @@ export class Book {
   /* ── Running ─────────────────────────────────────────────────────────── */
 
   run(list: { cell: Cell; source: string }[]) {
+    if (this.foreign) throw new Fail(400, `This notebook is written for ${this.foreign}. Only Python runs here.`);
     for (const { cell, source } of list) {
       const has = this.queue.find((q) => q.cell === cell);
       if (has) has.source = source;
@@ -448,6 +513,8 @@ export class Book {
       if (!o) return;
       o.dark = this.host.store.put("image/png", Buffer.from(m.data, "base64"));
       this.touch(cell, o);
+      cell.ran = true;
+      this.onResults();
     } else if (m.t === "clear") {
       cell.wipe = true;
       if (!m.wait) this.empty(cell);

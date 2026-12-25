@@ -187,7 +187,7 @@ export class Book {
       this.session = m.session;
     }
     if (m.names) this.names = m.names;
-    if (m.at) this.doc.at = m.at;
+    if (m.at && this.doc.at === m.at[0]) this.doc.at = m.at[1];
     if (m.fail) toast(m.fail, { kind: "bad" });
     if (m.all || m.cells) {
       this.busy = this.cells.some((c) => c.busy);
