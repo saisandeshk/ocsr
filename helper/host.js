@@ -3,12 +3,7 @@
 // is going, and reach what a page may not reach by itself.
 import { settle } from "./rules.js";
 
-/**
- * A document that has begun: a site's own (`top`), one in a frame inside it, or a player's inside the app, which has no view.
- * @typedef {{ url: string, view: HTMLElement | null, top: boolean, post: (m: any) => void, hear: (m: any) => void, left: () => void, ink: () => Promise<unknown>, site?: any, inked?: boolean }} Page
- * @typedef {{ at: "loading" | "arrived" | "ready" | "left" | "failed", url: string, error?: string }} Move
- * @typedef {{ page: (p: Page) => void, move: (view: HTMLElement, m: Move) => void, asked: (m: any, url: string) => Promise<any> | null }} Ears
- */
+/** @import { Ears, Move, Page } from "../shared/helper.ts" */
 
 export const { version } = chrome.runtime.getManifest();
 const tab = (await chrome.tabs.getCurrent()).id;
@@ -23,8 +18,21 @@ export const known = () => own("config.json");
 /** What is known about the way to it. @returns {Promise<{ state: string, text?: string } | null>} */
 export const news = () => own("status.json");
 export const follow = (/** @type {() => void} */ f) => void setInterval(f, 4000);
+/** What the desk's address answers: its status, or 0 when it is somebody else who does. */
+export async function knock(/** @type {string} */ path, { origin, key }) {
+  const r = await fetch(origin + path, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+    headers: path === "/health" ? {} : { Authorization: "Bearer " + key },
+  });
+  return path === "/health" && (await r.json().catch(() => null))?.app !== "ocsr" ? 0 : r.status;
+}
+/** What the desk should know about an app that holds its window. Here there is none. @type {any} */
+export const app = undefined;
 /** What has to be in force before the app opens. */
 export const ready = settle;
+/** The desk's look, for what is around the page. */
+export const look = (/** @type {{ dark: boolean, colors: Record<string, string> }} */ _) => {};
 
 /* ── The element that shows a site ───────────────────────────────────────── */
 

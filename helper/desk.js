@@ -3,8 +3,7 @@
 // the extension in a browser, or that of the app; host.js knows the difference.
 import { allowed, fixFor, parse } from "./fixes.js";
 import * as host from "./host.js";
-/** @import { FromHelper, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
-/** @import { Move, Page } from "./host.js" */
+/** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @typedef {{ view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
@@ -29,6 +28,7 @@ const paint = () => {
   root.dataset.look = look.dark ? "dark" : "light";
   for (const [k, v] of Object.entries(look.colors)) root.style.setProperty("--" + k, v);
   if (app) app.style.colorScheme = look.dark ? "dark" : "light";
+  host.look(look);
 };
 try {
   look = { ...look, ...JSON.parse(localStorage.look) };
@@ -38,13 +38,8 @@ paint();
 /** @returns {Promise<"open" | "away" | "other" | "locked">} */
 async function knock() {
   try {
-    const at = (path, o = {}) =>
-        fetch(config.origin + path, { cache: "no-store", signal: AbortSignal.timeout(5000), ...o }),
-      r = await at("/health");
-    if ((await r.json().catch(() => null))?.app !== "ocsr") return "other";
-    return (await at("/api/about", { headers: { Authorization: "Bearer " + config.key } })).status === 401
-      ? "locked"
-      : "open";
+    if (!(await host.knock("/health", config))) return "other";
+    return (await host.knock("/api/about", config)) === 401 ? "locked" : "open";
   } catch {
     return "away";
   }
@@ -149,13 +144,22 @@ const hostOf = (url) => {
   }
 };
 
+/* In the app the desk's top bar is the window's: the system's buttons lie over it, and where it is empty it moves the window. A
+   frame cannot say that of itself, so it tells where, and strips of this page lie there. */
+const edges = () => {
+  const area = host.app && /** @type {any} */ (navigator).windowControlsOverlay?.getTitlebarAreaRect();
+  if (area) tell({ on: "bar", left: Math.round(area.x), right: area.width ? Math.round(innerWidth - area.right) : 0 });
+};
+if (host.app) /** @type {any} */ (navigator).windowControlsOverlay?.addEventListener("geometrychange", edges);
+
 /** @type {{ [K in ToHelper["do"]]: (m: Extract<ToHelper, { do: K }>) => void }} */
 const wishes = {
   hello() {
     heard = true;
     pass();
     sites.forEach((_, id) => shut(id));
-    tell({ on: "hello", protocol: parseInt(host.version), version: host.version });
+    tell({ on: "hello", protocol: parseInt(host.version), version: host.version, app: host.app });
+    edges();
   },
   look({ dark, colors, title }) {
     look = { dark, colors };
@@ -225,6 +229,14 @@ const wishes = {
       m.over === true || !m.over.length
         ? ""
         : `path(evenodd, "${[[0, 0, innerWidth, innerHeight], ...Object.values(m.sites), ...m.over].map(box).join("")}")`;
+  },
+  bar({ grips }) {
+    document.querySelectorAll(".grip").forEach((g) => g.remove());
+    for (const [x, y, w, h] of grips) {
+      const g = document.body.appendChild(document.createElement("div"));
+      g.className = "grip";
+      Object.assign(g.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    }
   },
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
@@ -315,7 +327,7 @@ host.listen({
     };
     settle(p);
   },
-  move(view, { at, url, error }) {
+  move(view, { at, url, error, name }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
     if (at === "loading") report(id, { say: "loading", url });
@@ -326,6 +338,13 @@ host.listen({
     else if (at === "left") {
       led.add(url);
       report(id, { say: "loaded", saved: url });
+    } else if (at === "file") {
+      led.add(url);
+      report(id, { say: "loaded" });
+      report(id, { say: "take", url, name });
+    } else if (at === "opens") {
+      led.add(url);
+      report(id, { say: "open", url, quiet: false });
     } else {
       s.url = url;
       report(id, { say: "failed", url, error });

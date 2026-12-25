@@ -153,7 +153,7 @@
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {
-    const back = walled(m.url);
+    const back = helper.app ? "" : walled(m.url);
     if (back) {
       url = back;
       return void (failed = { url: back, error: "SIGN_IN" });

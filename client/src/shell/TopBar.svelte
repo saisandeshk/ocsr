@@ -80,7 +80,7 @@
   }
 </script>
 
-<header>
+<header class="bar">
   <div class="left">
     {#if slots.some((s) => s.place === "rail" && (s.when?.() ?? true)) && desk.ws}<Button
         look="quiet"
@@ -189,7 +189,8 @@
     align-items: center;
     gap: 12px;
     height: var(--h-bar);
-    padding: 0 8px;
+    /* In the app the window's own buttons lie over an end of it. */
+    padding: 0 calc(8px + var(--bar-right, 0px)) 0 calc(8px + var(--bar-left, 0px));
     border-bottom: 1px solid var(--line);
     background: var(--bg);
   }

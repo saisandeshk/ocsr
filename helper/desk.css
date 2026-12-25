@@ -29,9 +29,23 @@ body {
   overflow: hidden;
   background: var(--bg);
 }
-iframe {
+iframe,
+webview {
   position: fixed;
   border: 0;
+}
+/* In the app: here the window can be taken and moved. */
+.grip {
+  position: fixed;
+  z-index: 3;
+  -webkit-app-region: drag;
+}
+#away::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 43px;
+  -webkit-app-region: drag;
 }
 #app {
   inset: 0;

@@ -1,8 +1,10 @@
 // Runs in every page opened beside the code, before the page's own scripts, and does nothing in any other tab.
 // Here: where the page is, the keys, the links, the scroll, the sound and the dark look. In study.js: finding, notes, code.
 /** @import { Place } from "../shared/helper.ts" */
+// The app (app/preload.cjs) loads this only where it belongs.
 var ocsr =
-  [...location.ancestorOrigins].at(-1) === "chrome-extension://" + chrome.runtime.id && window.name !== "ocsr-app"
+  chrome.runtime.app ||
+  ([...location.ancestorOrigins].at(-1) === "chrome-extension://" + chrome.runtime.id && window.name !== "ocsr-app")
     ? start()
     : null;
 

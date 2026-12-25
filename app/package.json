@@ -1,0 +1,17 @@
+{
+  "name": "ocsr",
+  "productName": "ocsr",
+  "version": "1.0.0",
+  "description": "Your learning desk, in a window of its own",
+  "homepage": "https://github.com/saisandeshk/ocsr",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

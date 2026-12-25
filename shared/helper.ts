@@ -9,6 +9,8 @@
 /** Fixed by the `key` in the helper's manifest. */
 export const HELPER_ID = "fmdnogmfnnkpdhemcfpkgcgbehpkfnnn";
 export const HELPER_ORIGIN = `chrome-extension://${HELPER_ID}`;
+/** The same page in the app (app/). */
+export const APP_ORIGIN = "ocsr://window";
 /** Raise it, and the first number of the helper's manifest version, when an old helper could no longer follow. */
 export const PROTOCOL = 1;
 
@@ -46,10 +48,16 @@ export type ToHelper =
   | { do: "ask"; id: string; ask: SiteAsk }
   /** Fetches a file as the reader, who may have signed in where the machine has not: one that a page here has led to, or that is
    *  on the site of an open page. */
-  | { do: "fetch"; url: string };
+  | { do: "fetch"; url: string }
+  /** In the app: the empty places of the top bar, by which the window can be moved. */
+  | { do: "bar"; grips: Rect[] };
 
+/** The app that holds the window, when it is one. */
+export type Shell = { version: string; platform: string; level: number };
 export type FromHelper =
-  | { on: "hello"; protocol: number; version: string }
+  | { on: "hello"; protocol: number; version: string; app?: Shell }
+  /** In the app: how much of the top bar the window's own buttons take, on each side. */
+  | { on: "bar"; left: number; right: number }
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
   | { on: "site"; id: string; say: SiteSays }
@@ -97,3 +105,31 @@ export type SiteSays =
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 };
+
+/* ── Between the window's page (helper/desk.js) and what carries it: the extension (helper/host.js) or the app (app/window/host.js) ── */
+
+/** A document that has begun: a site's own (`top`), one in a frame inside it, or a player's inside the desk, which has no view. */
+export type Page = {
+  url: string;
+  /** The element that shows it. */ view: any;
+  top: boolean;
+  post: (m: any) => void;
+  hear: (m: any) => void;
+  left: () => void;
+  /** Loads what recolors a page. */ ink: () => Promise<unknown>;
+  site?: any;
+  inked?: boolean;
+};
+/** Where a view is going. "left": it went away before it arrived, or the browser has saved a file instead. "file": here is one,
+ *  and nobody has saved it. "opens": a page wants a new tab. */
+export type Move = {
+  at: "loading" | "arrived" | "ready" | "left" | "failed" | "file" | "opens";
+  url: string;
+  error?: string;
+  name?: string;
+};
+export type Ears = {
+  page: (p: Page) => void;
+  move: (view: any, m: Move) => void;
+  asked: (m: any, url: string) => Promise<any> | null;
+};

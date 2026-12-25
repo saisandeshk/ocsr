@@ -1,11 +1,13 @@
-// The line to the helper: the browser extension whose page holds this app and, beside it, every open website.
-// The words are in shared/helper.ts. Nothing here runs in an ordinary browser window.
+// The line to the helper: the page that holds this app and, beside it, every open website. It belongs to the browser extension, or
+// to the application on the laptop. The words are in shared/helper.ts. Nothing here runs in an ordinary browser window.
 import {
+  APP_ORIGIN,
   HELPER_ORIGIN,
   PROTOCOL,
   type FromHelper,
   type Host,
   type Rect,
+  type Shell,
   type SiteAsk,
   type SiteSays,
   type ToHelper,
@@ -20,17 +22,20 @@ import { signed } from "../../core/signed";
 import { toasts } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
+const around = [HELPER_ORIGIN, APP_ORIGIN].find((o) => parent !== window && o === location.ancestorOrigins?.[0]);
 export const helper = $state({
-  here: parent !== window && location.ancestorOrigins?.[0] === HELPER_ORIGIN,
+  here: !!around,
   ready: false,
   old: false,
+  /** The application, when it is that and not a browser. */
+  app: around === APP_ORIGIN ? ({} as Partial<Shell>) : null,
 });
 /** Whether the keys belong to an editor just now. Shortcuts that an editor also knows (Ctrl+F) look here first. */
 export const writing = $state({ on: false });
 
 const waiting: ToHelper[] = [];
 function tell(m: ToHelper) {
-  if (helper.ready || m.do === "hello") parent.postMessage({ ocsr: true, ...m }, HELPER_ORIGIN);
+  if (helper.ready || m.do === "hello") parent.postMessage({ ocsr: true, ...m }, around!);
   else waiting.push(m);
 }
 
@@ -96,6 +101,31 @@ function measure() {
   if (now !== last) {
     last = now;
     tell(m);
+  }
+  grip();
+}
+/** In the app the top bar is the window's own: where nothing stands in it, it moves the window. */
+let held = "";
+function grip() {
+  const bar = helper.app && document.querySelector("header.bar");
+  if (!bar) return;
+  const r = bar.getBoundingClientRect();
+  const taken = [...bar.querySelectorAll("button, a, input, [data-tip]")]
+    .map((b) => b.getBoundingClientRect())
+    .filter((b) => b.width && b.top < r.bottom && b.bottom > r.top)
+    .sort((a, b) => a.left - b.left);
+  const over = [...document.querySelectorAll('dialog[open], [popover="auto"]:popover-open')].some(
+    (d) => d.getBoundingClientRect().top < r.bottom,
+  );
+  const grips: Rect[] = [];
+  let x = r.left;
+  for (const b of over ? [] : [...taken, { left: r.right, right: r.right }]) {
+    if (b.left - x > 24) grips.push([Math.ceil(x) + 4, r.top, Math.floor(b.left - x) - 8, r.height]);
+    x = Math.max(x, b.right);
+  }
+  if (JSON.stringify(grips) !== held) {
+    held = JSON.stringify(grips);
+    tell({ do: "bar", grips });
   }
 }
 const size = new ResizeObserver(measure);
@@ -199,14 +229,20 @@ function look() {
 export function start() {
   signed.fetch = site.fetch;
   addEventListener("message", (e: MessageEvent<FromHelper & { ocsr?: boolean }>) => {
-    if (e.source !== parent || e.origin !== HELPER_ORIGIN || !e.data?.ocsr) return;
+    if (e.source !== parent || e.origin !== around || !e.data?.ocsr) return;
     const m = e.data;
     if (m.on === "hello") {
       if (m.protocol < PROTOCOL) return void (helper.old = true);
       helper.ready = true;
       helper.old = false;
+      if (m.app) helper.app = m.app;
       document.body.style.background = "transparent";
       waiting.splice(0).forEach(tell);
+    } else if (m.on === "bar") {
+      // What the window's own buttons cover.
+      for (const side of ["left", "right"] as const)
+        document.documentElement.style.setProperty(`--bar-${side}`, m[side] + "px");
+      measure();
     } else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
@@ -230,6 +266,8 @@ export function start() {
   });
   new MutationObserver(look).observe(document.querySelector("title")!, { childList: true });
   addEventListener("resize", measure);
+  const bar = helper.app && document.querySelector("header.bar");
+  if (bar) new MutationObserver(() => requestAnimationFrame(grip)).observe(bar, { childList: true, subtree: true });
   // Heard before it is drawn, so the page is already behind the app when a menu or a dialog appears.
   document.addEventListener(
     "beforetoggle",
