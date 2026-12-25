@@ -63,13 +63,14 @@ def count():
     yield 1
 trap, grab, odd, keys, holder, made, gen = Trap(), Grab(), Odd, Keys(a=1), Holder(), defaultdict(lambda: rang.append("default")), count()
 many = {"trap": trap, "in": [trap, grab]}
+keyed = {trap: 1}
 rang.clear()`;
 
 describe("a session", { concurrency: true }, () => {
   test("asking changes nothing and runs nothing", async () => {
     const w = await session("traps.py", TRAPS);
     const ends = ["", ".prop", ".inside", ".lazy", ".zzz", "[0]", "['a']", "['trap']", "['trap'].prop", ".x", "()"];
-    for (const n of ["trap", "grab", "odd", "keys", "holder", "made", "gen", "many"])
+    for (const n of ["trap", "grab", "odd", "keys", "holder", "made", "gen", "many", "keyed"])
       for (const e of ends) {
         await w.tell(n + e);
         for (const text of [".", "._", '["', "[", "("]) await w.list(n + e + text);
@@ -294,6 +295,7 @@ for i in range(3000): globals()[f'name{i}'] = i`,
       for (let i = 0; ; i++) {
         const a = await ask();
         if (has(a) || i > 20 * patience) return a;
+        await new Promise((r) => setTimeout(r, 100));
       }
     };
     for (const n of ["big", "deep", "text", "n"]) assert(await soon(() => w.tell(n), Boolean), n);

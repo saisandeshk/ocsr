@@ -960,10 +960,14 @@ def keys(v, place=0, typed=""):
     if k in ("frame", "polars", "group"):
         return columns(v, typed)
     if k == "dict":
-        pairs, until = dict.items(v), time.perf_counter() + SOON
-        if len(pairs) > MOST and typed:
-            pairs = ((n, x) for n, x in pairs if type(n) in PLAIN and typed.lower() in str(n).lower())
-            pairs = itertools.takewhile(lambda _: time.perf_counter() < until, pairs)
+        pairs, count = dict.items(v), dict.__len__(v)
+        if count > MOST and typed:
+            every, names, low, until = iter(dict.keys(v)), [], typed.lower(), time.perf_counter() + SOON
+            for _ in range(0, count, 10_000):
+                names += [n for n in itertools.islice(every, 10_000) if low in (n.lower() if type(n) is str else str(n) if type(n) is int else "")]
+                if len(names) > MOST or time.perf_counter() > until:
+                    break
+            pairs = ((n, dict.__getitem__(v, n)) for n in names)
         return [(n, short(x)) for n, x in itertools.islice(pairs, MOST + 1)]
     if k == "network":
         some = dict(parts(v)).get("_modules", {})
@@ -991,6 +995,13 @@ def choices(all_, typed, quoted):
         seen.add(n if type(n) is str else None)
         out.append([n, kind_, about, 1] if type(n) is str else [say(n), kind_, about, 1, repr(n)])
     return out, len(some) > MOST
+
+
+def inside(v, place, typed, quoted):
+    """The keys of something as a list, and whether to ask again with the next letter: not all that there are were looked at."""
+    v = v.value if type(v) is Like else v
+    rows_, more = choices(keys(v, place, typed), typed, quoted)
+    return {"list": rows_, "more": more or kind(v) == "dict" and dict.__len__(v) > MOST}
 
 
 # Parameters that take the name of a file, whatever the function is called.
@@ -1081,12 +1092,10 @@ class Know:
             return {"list": members(find(m["of"], space), typed)}
         if at in ("key", "text"):
             if m.get("of"):
-                rows_, more = choices(keys(find(m["of"], space), m.get("place", 0), typed), typed, at == "text")
-                return {"list": rows_, "more": more}
+                return inside(find(m["of"], space), m.get("place", 0), typed, at == "text")
             table = in_call(m, space)
             if table is not None:
-                rows_, more = choices(keys(table, 0, typed), typed, True)
-                return {"list": rows_, "more": more}
+                return inside(table, 0, typed, True)
             if m.get("calls") and takes_file(m["calls"][0], space) or m.get("file"):
                 return {"files": os.getcwd()}
             return None

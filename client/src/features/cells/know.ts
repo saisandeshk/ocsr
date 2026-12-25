@@ -308,7 +308,8 @@ SuggestModel.prototype._onNewContext = function (now: any) {
 
 /* ── What it is now ──────────────────────────────────────────────────────── */
 
-const plain = (s: string) => s.replace(/[\\`*_{}[\]()#+\-.!<>|~]/g, "\\$&");
+// Also what would become a link or a letter by itself: an address in a table is shown as it is written.
+const plain = (s: string) => s.replace(/[\\`*_{}[\]()#+\-.!<>|~:@&]/g, "\\$&");
 const python = (code: string) => "```python\n" + code.replace(/```/g, "'''") + "\n```";
 /** The first words of a description, without the signs of its markup that Markdown has no use for. */
 const prose = (s: string) =>
