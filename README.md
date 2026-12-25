@@ -20,6 +20,16 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 - **It knows the way.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/kernel-dark.png" />
+  <img alt="A C program that makes a pipeline of ls and wc by hand, and beside it every system call in words: a pipe is made, two children are started, each closes the ends it does not need, one becomes ls and the other wc." src="docs/images/kernel-light.png" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/way-dark.png" />
+  <img alt="The way to a goal as a line with nineteen stations, from discrete math over C, data structures and operating systems to Linux device drivers." src="docs/images/way-light.png" />
+</picture>
+
 ## Set it up
 
 **1. On the Linux machine**
