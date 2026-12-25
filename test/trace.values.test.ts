@@ -52,9 +52,9 @@ int main(void) {
   struct P *q = &(struct P){4, 5};
   const char *t = "text";
   int s = sum((int[]){10, 20}, 2);
-  int *gone = lost();
   int *room = __builtin_alloca(12);
   room[0] = 1;
+  int *gone = lost();
   int *wild = (int *)0x1234567890;
   void *code = __builtin_extract_return_addr(__builtin_return_address(0));
   int (*f)(const int *, int) = sum;

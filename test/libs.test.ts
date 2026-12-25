@@ -163,6 +163,8 @@ test(
       join(dir, "tri.c"),
     ]);
     symlinkSync("libocsrtri.so.1", join(deb, `usr/lib/${triple}/libocsrtri.so`));
+    put(join(deb, "usr/bin/ocsrtri"), "#!/bin/sh\necho a program of the package\n");
+    chmodSync(join(deb, "usr/bin/ocsrtri"), 0o755);
     const file = join(dir, `libocsrtri-dev_1.0_${arch}.deb`);
     execFileSync("dpkg-deb", ["--root-owner-group", "-b", deb, file], { stdio: "ignore" });
     put(
@@ -211,6 +213,10 @@ test(
       assert.ok(s.ok, text);
       assert.match(text, /^10\b/m, "it is linked with it, and finds it when it runs");
       assert.equal(s.library, undefined);
+      // Its programs are there for what a run starts, at once.
+      await write("Makefile", "all:\n\t@ocsrtri\n");
+      assert.ok((await run("Makefile")).ok, text);
+      assert.match(text, /a program of the package/);
       // What no package has is said, and nothing changes.
       const none = await d.api("POST", "/libs/add", { what: "no/such.h" });
       assert.deepEqual([none.status, /has no\/such\.h/.test(none.data.error)], [404, true]);

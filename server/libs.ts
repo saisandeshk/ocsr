@@ -26,6 +26,8 @@ import type { App } from "./app.ts";
 import { cache } from "./config.ts";
 import { Fail } from "./http.ts";
 
+/** Where programs are that the desk has got for itself. After all others: what the system has is meant first. */
+export const bins = ["usr/bin", "usr/sbin", "usr/games"].map((d) => join(cache, "tools", "libs", d));
 const triple = process.arch === "arm64" ? "aarch64-linux-gnu" : "x86_64-linux-gnu";
 const arch = process.arch === "arm64" ? "arm64" : "amd64";
 const DAY = 86_400_000;
@@ -272,7 +274,7 @@ export class Libs {
     add("LD_LIBRARY_PATH", libs, true);
     add("PKG_CONFIG_PATH", [at("usr/lib", triple, "pkgconfig"), at("usr/share/pkgconfig")]);
     add("CMAKE_PREFIX_PATH", [at("usr")]);
-    add("PATH", [at("usr/bin"), at("usr/sbin"), at("usr/games")], true);
+    add("PATH", bins, true);
     // These look for their other half where the system would have it.
     if (existsSync(at("usr/libexec/valgrind"))) process.env.VALGRIND_LIB = at("usr/libexec/valgrind");
   }
