@@ -130,6 +130,15 @@ test("a goal is chosen by what one can do there, and the front page leads to it"
     await page.reload();
     await way.waitFor();
 
+    // From the map straight into the lesson, with one click.
+    await way.getByText("1 to go").waitFor();
+    await go("#/map/core/c-programming");
+    const lesson = (await sheet.getByRole("button", { name: /^(Start with|Read|Continue) \d/ }).innerText())
+      .split("\n")
+      .at(-1)!;
+    await sheet.getByRole("button", { name: /^(Start with|Read|Continue) \d/ }).click();
+    await page.getByRole("heading", { level: 1, name: lesson.trim() }).waitFor();
+
     // The desk goes on without one as before.
     await go("#/map?goal");
     await page.getByRole("button", { name: "Go on without a goal" }).click();
