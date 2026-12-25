@@ -32,8 +32,10 @@ if (location.origin === "ocsr://window") {
     go: tell("go"),
     get: ask("get"),
     look: tell("look"),
-    onBar: on("bar"),
-    onOpen: on("open"),
+    mind: tell("mind"),
+    app: tell("app"),
+    onDesk: on("desk"),
+    opened: tell("opened"),
     onLogin: on("login"),
     login: tell("login"),
     link: {
@@ -48,6 +50,7 @@ if (location.origin === "ocsr://window") {
     },
   });
 } else if (window.name !== "ocsr-app") {
+  quiet();
   // Not randomUUID, which pages without encryption do not have.
   const id = [...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(36)).join("-"),
     ears = new Set(),
@@ -84,6 +87,40 @@ if (location.origin === "ocsr://window") {
     });
     o.observe(document, { childList: true });
   }
+}
+
+/** Against advertising (quiet.js). What a page's own scripts would do has to be prevented before the first of them runs, so this
+ *  one question waits for its answer. */
+function quiet() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const wear = (how) => {
+    if (how?.styles) webFrame.insertCSS(how.styles, { cssOrigin: "user" });
+    // Each in a scope of its own: they bring helpers of the same names, and one would call another's.
+    for (const s of how?.scripts ?? []) void webFrame.executeJavaScript(`(() => {${s}\n})()`).catch(() => {});
+    return !!how;
+  };
+  if (!wear(ipcRenderer.sendSync("quiet", location.href))) return;
+  const known = new Set();
+  const look = async () => {
+    const seen = { classes: [], ids: [], hrefs: [] };
+    const add = (kind, name) => {
+      if (!name || known.has(kind + name) || known.size > 20_000) return;
+      known.add(kind + name);
+      seen[kind].push(name);
+    };
+    for (const e of document.querySelectorAll("[id], [class], a[href]")) {
+      add("ids", e.id);
+      for (const c of e.classList) add("classes", c);
+      if (e.href && typeof e.href === "string") add("hrefs", e.href);
+    }
+    if (seen.classes.length + seen.ids.length + seen.hrefs.length)
+      wear(await ipcRenderer.invoke("quiet:more", location.href, seen));
+  };
+  addEventListener("DOMContentLoaded", look);
+  addEventListener("load", () => {
+    void look();
+    setTimeout(look, 2500);
+  });
 }
 
 function scripts(chrome) {

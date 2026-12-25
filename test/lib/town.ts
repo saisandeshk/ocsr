@@ -69,6 +69,20 @@ export const town = () =>
           "Content-Disposition": 'attachment; filename="given.c"',
         });
         return r.end("int given;\n");
+      case "/members": {
+        // asks for a name by itself, as the pages of a course sometimes do
+        const right = q.headers.authorization === "Basic " + Buffer.from("ada:engine").toString("base64");
+        if (right) return html(page("Members", "<h1>Come in</h1>"));
+        r.writeHead(401, { "Content-Type": "text/html", "WWW-Authenticate": 'Basic realm="Solutions of the course"' });
+        return r.end(page("No", "<h1>Not without a name</h1>"));
+      }
+      case "/noisy":
+        return html(
+          page("Noisy", `<h1>Noisy</h1><div class="ad-banner">Buy this</div><script src="/ads/tag.js"></script>`),
+        );
+      case "/ads/tag.js":
+        r.writeHead(200, { "Content-Type": "text/javascript" });
+        return r.end("document.title = 'An advertisement ran'");
       case "/spy": // wants the desk: its address is a guess any page can make
         return html(page("Spy", "<h1>Spy</h1>"));
       case "/icon.svg":

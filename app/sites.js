@@ -4,6 +4,7 @@
 import { app, BrowserWindow, ipcMain, session, shell, webContents } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { menu } from "./menu.js";
 
 const web = (/** @type {string} */ url) => /^https?:\/\//i.test(url);
 /** Addresses that the desk itself sends a view to: only these may ask the desk for something. @type {Set<string>} */
@@ -12,9 +13,9 @@ const sent = new Set();
 const wanted = new Set();
 
 /**
- * @param {{ window: () => BrowserWindow | null, ours: (e: any) => boolean, tell: (name: string, ...what: any[]) => void, link: import("./link.js").Link, helper: string }} o
+ * @param {{ window: () => BrowserWindow | null, ours: (e: any) => boolean, tell: (name: string, ...what: any[]) => void, link: import("./link.js").Link, helper: string, quiet: import("./quiet.js").Quiet }} o
  */
-export function sites({ window, ours, tell, link, helper }) {
+export function sites({ window, ours, tell, link, helper, quiet }) {
   const them = session.fromPartition("persist:sites"),
     desk = () => link.config && { ...link.config, host: new URL(link.config.origin).host };
   const from = (/** @type {any} */ d) => URL.parse(d.frame?.url || d.referrer || "");
@@ -29,6 +30,28 @@ export function sites({ window, ours, tell, link, helper }) {
     const first = d.resourceType === "subFrame" && d.frame?.parent === window()?.webContents.mainFrame,
       its = d.frame ? d.frame.origin === at.origin : from(d)?.origin === at.origin;
     done(first || its ? { requestHeaders: { ...d.requestHeaders, Authorization: "Bearer " + at.key } } : {});
+  });
+
+  /** The host of the page that a request, or a frame, belongs to. */
+  const topOf = (/** @type {number | undefined} */ id) =>
+    URL.parse((id && webContents.fromId(id)?.getURL()) || "")?.hostname ?? "";
+  // The players inside the desk are other people's pages too.
+  session.defaultSession.webRequest.onBeforeRequest((d, done) => {
+    const by = d.frame?.url || d.referrer;
+    done((web(by) && !by.startsWith(link.config?.origin ?? "-") && quiet.answer(d, by, "")) || {});
+  });
+  ipcMain.on("quiet", (e, url) => {
+    e.returnValue = whose(e) === undefined ? null : quiet.dress(String(url), topOf(e.sender.id));
+  });
+  ipcMain.handle("quiet:more", (e, url, seen) => {
+    const list = (/** @type {any} */ l) => (Array.isArray(l) ? l.slice(0, 20_000).map(String) : []);
+    return whose(e) === undefined
+      ? null
+      : quiet.dress(String(url), topOf(e.sender.id), {
+          classes: list(seen?.classes),
+          ids: list(seen?.ids),
+          hrefs: list(seen?.hrefs),
+        });
   });
 
   /* ── What sites ask for ────────────────────────────────────────────────── */
@@ -47,7 +70,7 @@ export function sites({ window, ours, tell, link, helper }) {
       const there = `${scheme}://${s}${port}.localhost:${new URL(at.origin).port}${to.pathname}${to.search}`;
       return done({ redirectURL: there });
     }
-    done({});
+    done(quiet.answer(d, d.frame?.url || d.referrer, topOf(d.webContentsId)) ?? {});
   });
   them.webRequest.onBeforeSendHeaders((d, done) => {
     const at = desk(),
@@ -190,19 +213,30 @@ export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./lin
   });
   win.webContents.on("did-attach-webview", (_, view) => {
     const tell = (/** @type {any} */ m) => !win.isDestroyed() && win.webContents.mainFrame.send("view", view.id, m);
+    const save = (/** @type {string} */ url) => {
+      wanted.add(url);
+      view.downloadURL(url);
+    };
+    menu(view, tell, save);
+    view.on("before-input-event", (e, k) => {
+      if (k.type !== "keyDown" || !(k.key === "F12" || (k.control && k.shift && k.key.toLowerCase() === "i"))) return;
+      e.preventDefault();
+      if (view.isDevToolsOpened()) view.closeDevTools();
+      else view.openDevTools({ mode: "detach" });
+    });
     view.on("will-navigate", (e) => {
       if (web(e.url)) return;
       e.preventDefault();
       if (/^mailto:/i.test(e.url)) outside(e.url);
     });
     view.setWindowOpenHandler(({ url, disposition, features }) =>
-      windows(win, view, { url, disposition, features }, tell),
+      windows(win, { url, disposition, features }, tell, save),
     );
   });
 }
 /** A small window that a site opens to sign someone in, or to ask something, has to be able to speak with the page that opened it.
  *  Everything else that would be a new tab opens beside the code. */
-function windows(win, view, { url, disposition, features }, tell) {
+function windows(win, { url, disposition, features }, tell, save) {
   const small = disposition === "new-window" || /\b(width|height|popup)\b/.test(features);
   if (small || url === "about:blank")
     return {
@@ -222,10 +256,8 @@ function windows(win, view, { url, disposition, features }, tell) {
     };
   if (web(url)) {
     // site.js opens links by itself. What still comes with Ctrl is a file that the reader wants on the laptop.
-    if (disposition === "background-tab") {
-      wanted.add(url);
-      view.downloadURL(url);
-    } else tell({ at: "opens", url });
+    if (disposition === "background-tab") save(url);
+    else tell({ at: "opens", url });
   }
   return { action: /** @type {const} */ ("deny") };
 }

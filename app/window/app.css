@@ -1,0 +1,69 @@
+/* What only the app has in its window. The colours are those of helper/desk.css. */
+.ask {
+  width: 320px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+  font:
+    400 13px/1.5 Inter,
+    system-ui,
+    "Segoe UI",
+    sans-serif;
+}
+.ask::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.ask h2 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ask p {
+  margin: 0 0 14px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.ask label {
+  display: block;
+  margin-bottom: 11px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.ask input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.ask input:focus {
+  outline: 2px solid var(--path);
+  outline-offset: -1px;
+}
+.ask menu {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+}
+.ask .go {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--bg);
+}
+.ask .go:hover {
+  background: var(--ink);
+  opacity: 0.9;
+}

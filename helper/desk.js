@@ -125,7 +125,9 @@ away.querySelector("button").onclick = () => wake();
 addEventListener("online", () => wake());
 addEventListener("focus", () => {
   wake();
-  pass();
+  // In the app every site is a page of its own, and this window hears "focus" with each click that leads from one back to the
+  // desk. The click has given the keyboard to the right place by then.
+  if (!host.app) pass();
 });
 addEventListener("hashchange", () => tell({ on: "place", hash: location.hash }));
 
@@ -160,6 +162,7 @@ const wishes = {
     sites.forEach((_, id) => shut(id));
     tell({ on: "hello", protocol: parseInt(host.version), version: host.version, app: host.app });
     edges();
+    host.opened();
   },
   look({ dark, colors, title }) {
     look = { dark, colors };
@@ -177,6 +180,7 @@ const wishes = {
   },
   hosts(m) {
     hosts = m;
+    host.mind(m.hosts);
     sites.forEach(size);
     all().forEach(settle);
   },
@@ -240,10 +244,13 @@ const wishes = {
       Object.assign(g.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     }
   },
+  app: ({ ask }) => host.ask(ask),
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
-    const f = id ? sites.get(id)?.view : app;
-    if (id && f === document.activeElement) f?.blur();
+    const f = id ? sites.get(id)?.view : app,
+      had = /** @type {HTMLElement | null} */ (document.activeElement);
+    // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was.
+    if ((id && f === had) || (host.app && had !== f)) had?.blur();
     f?.focus();
   },
   ask({ id, ask }) {
@@ -347,7 +354,8 @@ host.listen({
     } else if (at === "opens") {
       led.add(url);
       report(id, { say: "open", url, quiet: false });
-    } else {
+    } else if (at === "runs") tell({ on: "run", id: name, site: id });
+    else {
       s.url = url;
       report(id, { say: "failed", url, error });
     }
@@ -446,6 +454,7 @@ const kind = once(async (url) => {
   return white > all * 0.6 && color < ink * 0.25 ? "paper" : white > all * 0.35 ? "bright" : "";
 });
 
+host.hear(tell);
 await reach();
 // The launcher may move the desk to another port, or bring a new key, while this window is open.
 host.follow(async () => {

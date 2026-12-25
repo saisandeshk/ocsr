@@ -27,8 +27,14 @@ export async function knock(/** @type {string} */ path, { origin, key }) {
   });
   return path === "/health" && (await r.json().catch(() => null))?.app !== "ocsr" ? 0 : r.status;
 }
-/** What the desk should know about an app that holds its window. Here there is none. @type {any} */
+/** What the desk should know about an app that holds its window, what it asks of it, and what it hears from it. Here is none.
+ * @type {any} */
 export const app = undefined;
+export const ask = (/** @type {import("../shared/helper.ts").AppAsk} */ _) => {};
+export const hear = (/** @type {(m: import("../shared/helper.ts").FromHelper) => void} */ _) => {};
+export const opened = () => {};
+/** What the reader chose for single sites. */
+export const mind = (/** @type {Record<string, import("../shared/helper.ts").Host>} */ _) => {};
 /** What has to be in force before the app opens. */
 export const ready = settle;
 /** The desk's look, for what is around the page. */
