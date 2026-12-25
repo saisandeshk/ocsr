@@ -4,13 +4,15 @@
 //   1 begin      where the program was loaded, where its thread storage starts, where its arguments are and how many
 //   2 point      an extra place to stop, after a call: its number, its address
 //   3 output     1 or 2, length, bytes
-//   4 heap       what (1 allocated, 2 freed, 3 moved, 5 mapped, 6 unmapped; 16 added when a library asked), address, size, for "moved" the old address
+//   4 heap       what (1 allocated, 2 freed, 3 moved, 5 mapped, 6 unmapped; 16 added when a library asked, 32 when a shared one did), address, size, for "moved" the old address
 //   5 wrote      an address from the frame's top, size: stored to, whether or not the bytes changed
-//   6 result     length, the registers a function returns in
+//   6 returns    length, the registers a function returns in, or none when it gives nothing back
 //   7 signal     number, flags (1 fatal, 2 in another thread, 4 with an address), address
 //   8 note       1 a thread began, 2 a child process, 3 became another program, 4 output cut; a number
 //   9 paused    10 last: the next step shows how things ended    11 end: 0 exit or 1 signal, number
-//   128…  step   flags (1 the frame changed, 2 memory changed), point, [frame], [runs: distance from the run before, length, bytes]
+//   128…  step   flags (1 the frame changed, 2 memory changed, 4 leftovers), point, [frame], [leftovers], [changes]
+// Leftovers and changes are a count and that many runs: distance from the run before (at first from the frame's top),
+// length, bytes. Leftovers are what lay in memory when the program got it; nobody has stored them there.
 // Everything before a step happened on the way to it.
 import type { Fn, Loc, Program, Type, Var } from "./program.ts";
 import {
@@ -30,6 +32,8 @@ const PAGE = 4096;
 const GRAIN = 8;
 const REGISTERS = 256;
 const SCRATCH = 2 ** 50;
+/** No program has memory above this, but it may well hold numbers that would lead there. */
+const HIGHEST = 2 ** 48;
 const LIST = 200;
 const DEEP = 60;
 const signals: Record<number, [string, string]> = {
@@ -104,6 +108,7 @@ type Block = {
   born: number;
   died: number;
   library: boolean;
+  /** A shared library made it, and what that stores goes unseen. */ unseen: boolean;
   /** The block it was moved from. */ was: number;
   mapped: boolean;
   /** What argv points to. */ args?: boolean;
@@ -132,6 +137,8 @@ export class NativeTimeline extends Timeline {
   private frameTop = new Column(Float64Array);
   private runEnd = new Column(Int32Array);
   private wroteEnd = new Column(Int32Array);
+  /** Where the runs of a step begin that were stored, after the leftovers. */
+  private storedFrom = new Column(Int32Array);
   private runAt = new Column(Float64Array);
   private runSize = new Column(Int32Array);
   private runFrom = new Column(Float64Array);
@@ -150,9 +157,9 @@ export class NativeTimeline extends Timeline {
   private lastStop = { line: -1, call: -1 };
   private ends = [new TextDecoder(), new TextDecoder()];
   private last = false;
+  private returning = false;
   private failed = false;
   private highest = 0;
-  private callEnds: number[] = [];
   private anchor: { at: number; stop: number[] } = { at: 0, stop: [] };
 
   constructor(program: Program, sources: Record<string, string>) {
@@ -208,22 +215,26 @@ export class NativeTimeline extends Timeline {
             ? (this.frameTop.n ? this.frameTop.data[this.frameTop.n - 1] : 0) + signed()
             : this.frameTop.data[this.frameTop.n - 1];
         const n = this.length;
-        const runs = tag & 2 ? number() : 0;
-        let at = top;
-        for (let k = 0; k < runs; k++) {
-          at += signed();
-          const size = number();
-          this.runAt.push(at);
-          this.runSize.push(size);
-          this.runFrom.push(this.now.n);
-          this.now.room(size);
-          this.now.data.set(d.subarray(i, i + size), this.now.n);
-          this.now.n += size;
-          i += size;
-          this.index(at, size, n);
-          at += size;
-        }
-        const quiet = !runs && !wrote.length;
+        const runs = (stored: boolean) => {
+          let at = top;
+          for (let k = number(); k > 0; k--) {
+            at += signed();
+            const size = number();
+            this.runAt.push(at);
+            this.runSize.push(size);
+            this.runFrom.push(this.now.n);
+            this.now.room(size);
+            this.now.data.set(d.subarray(i, i + size), this.now.n);
+            this.now.n += size;
+            i += size;
+            if (stored) this.index(at, size, n);
+            at += size;
+          }
+        };
+        if (tag & 4) runs(false);
+        this.storedFrom.push(this.runAt.n);
+        if (tag & 2) runs(true);
+        const quiet = !(tag & 2) && !wrote.length;
         for (const [a, size] of wrote) {
           this.wroteAt.push(a + top);
           this.wroteSize.push(size);
@@ -237,7 +248,7 @@ export class NativeTimeline extends Timeline {
         const at = number();
         const count = number();
         if (count) {
-          this.heap(5, at, 8 * (count + 1), 0, true);
+          this.heap(5, at, 8 * (count + 1), 0, 16);
           this.blocks[0].args = true;
         }
       } else if (tag === 2) {
@@ -257,14 +268,12 @@ export class NativeTimeline extends Timeline {
         const at = number();
         const size = op === 2 ? 0 : number();
         const was = op === 3 ? number() : 0;
-        this.heap(op, at, size, was, !!(what & 16));
+        this.heap(op, at, size, was, what);
       } else if (tag === 5) wrote.push([signed(), number()]);
       else if (tag === 6) {
         const size = d[i++];
-        if (this.top >= 0) {
-          this.results.set(this.top, d.slice(i, i + size));
-          this.leaving();
-        }
+        if (size && this.top >= 0) this.results.set(this.top, d.slice(i, i + size));
+        this.returning = true;
         i += size;
       } else if (tag === 7) {
         const n = d[i++];
@@ -318,6 +327,7 @@ export class NativeTimeline extends Timeline {
     p.quiet[n] = 0;
   }
   private index(at: number, size: number, step: number) {
+    if (at > HIGHEST) return;
     if (size > PAGE) return void this.large.push(step);
     for (let g = Math.floor(at / GRAIN), e = Math.floor((at + size - 1) / GRAIN); g <= e; g++) {
       const l = this.grains.get(g);
@@ -325,10 +335,11 @@ export class NativeTimeline extends Timeline {
       else if (l[l.length - 1] !== step) l.push(step);
     }
   }
-  private heap(op: number, at: number, size: number, was: number, library: boolean) {
+  private heap(op: number, at: number, size: number, was: number, what: number) {
     const n = this.length;
     if (op === 1 || op === 5) {
-      const b = this.blocks.push({ at, size, born: n, died: Infinity, library, was: -1, mapped: op === 5 }) - 1;
+      const by = { library: !!(what & 16), unseen: !!(what & 32) };
+      const b = this.blocks.push({ at, size, born: n, died: Infinity, ...by, was: -1, mapped: op === 5 }) - 1;
       if (size > PAGE * 16) this.largeBlocks.push(b);
       else
         for (let p = Math.floor(at / PAGE); p <= Math.floor((at + Math.max(size, 1) - 1) / PAGE); p++) {
@@ -350,15 +361,14 @@ export class NativeTimeline extends Timeline {
       }
     }
   }
-  private leaving() {
-    this.callEnds.push(this.top);
-  }
   private step(p: number, top: number, quiet: boolean) {
     const points = this.program.points;
     const f = points.fn[p];
     const fn = this.program.functions[f];
     const at = points.at[p];
     const entry = at === fn.low;
+    if (this.returning && !this.last && this.top >= 0) this.leave();
+    this.returning = false;
     let slot = this.slots[this.top];
     if (this.last) {
       this.fresh = true;
@@ -367,7 +377,7 @@ export class NativeTimeline extends Timeline {
         this.leave();
         slot = this.slots[this.top];
       }
-      this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+      this.slots[this.enter(fn.name)] = { fn, frame: top };
     } else {
       let c = this.top;
       while (c >= 0 && (this.slots[c].frame !== top || this.slots[c].fn !== fn)) c = this.calls[c].parent;
@@ -376,7 +386,7 @@ export class NativeTimeline extends Timeline {
           this.leave();
           slot = this.slots[this.top];
         }
-        this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+        this.slots[this.enter(fn.name)] = { fn, frame: top };
       } else while (this.top !== c) this.leave();
     }
     if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
@@ -424,8 +434,12 @@ export class NativeTimeline extends Timeline {
   /* ── Who wrote it ── */
 
   private hits(step: number, at: number, size: number) {
-    for (let i = step ? this.runEnd.data[step - 1] : 0; i < this.runEnd.data[step]; i++)
+    for (let i = this.storedFrom.data[step]; i < this.runEnd.data[step]; i++)
       if (this.runAt.data[i] < at + size && this.runAt.data[i] + this.runSize.data[i] > at) return true;
+    return this.noted(step, at, size);
+  }
+  /** Whether a store to these bytes was seen as such, not by what it changed. */
+  private noted(step: number, at: number, size: number) {
     for (let i = step ? this.wroteEnd.data[step - 1] : 0; i < this.wroteEnd.data[step]; i++)
       if (this.wroteAt.data[i] < at + size && this.wroteAt.data[i] + this.wroteSize.data[i] > at) return true;
     return false;
@@ -433,6 +447,7 @@ export class NativeTimeline extends Timeline {
   /** The last step in (since, n] whose memory shows a store to these bytes, or -1. */
   private written(at: number, size: number, since: number, n: number): number {
     let best = -1;
+    if (at > HIGHEST) return best;
     const look = (l: number[]) => {
       for (let i = atMost(l, n); i >= 0 && l[i] > since && l[i] > best; i--)
         if (this.hits(l[i], at, size)) {
@@ -462,18 +477,13 @@ export class NativeTimeline extends Timeline {
     if (o.passed || this.written(at, size, o.since, n) >= 0) return true;
     if (o.id[0] !== "b") return o.id[0] === "g" || o.id[0] === "s";
     const b = this.blocks[Number(o.id.slice(1))];
-    if (b.mapped) return true;
+    if (b.mapped || b.unseen) return true;
     const was = this.blocks[b.was];
-    return (
-      !!was &&
-      at - b.at < was.size &&
-      this.isSet(
-        was.at + at - b.at,
-        size,
-        { ...o, id: "b" + b.was, at: was.at, size: was.size, since: was.born - 1 },
-        b.born,
-      )
-    );
+    if (!was || at - b.at >= was.size) return false;
+    // At the step that moved it, malloc writes notes of its own into the old block.
+    const then = was.at + at - b.at;
+    const before = { ...o, id: "b" + b.was, at: was.at, size: was.size, since: was.born - 1 };
+    return this.noted(b.born, then, size) || this.isSet(then, size, before, b.born - 1);
   }
 
   /* ── Where things are ── */

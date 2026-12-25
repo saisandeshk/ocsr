@@ -41,7 +41,7 @@ export const recorderTools = () =>
     if (process.arch !== "x64" || process.platform !== "linux")
       throw new TraceError("The time machine records compiled programs on x86-64 Linux only.");
     const from = join(root, "native");
-    const files = ["recorder.c", "x86_64.h", "shim.c", "log.h"];
+    const files = ["recorder.c", "x86_64.h", "shim.c", "library.h", "log.h"];
     const dir = join(cache, "trace", "tools-" + hash(...files.map((f) => readFileSync(join(from, f)))));
     const recorder = join(dir, "recorder");
     const shim = join(dir, "shim.so");

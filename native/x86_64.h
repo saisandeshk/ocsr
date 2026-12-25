@@ -36,7 +36,7 @@ typedef struct {
     int64_t target;
     int modrm, disp, disp_size;    // offsets into the instruction, 0 when absent
     bool pc_relative;
-    int store;                     // bytes written to memory, 0 for none
+    int store;                     // bytes written to memory, 0 for none or when they cannot be told (a masked store)
     bool repeat;                   // …times rcx (rep stos, rep movs)
     int base, index, scale; int64_t offset; bool thread_local_;
 } insn_t;
@@ -53,13 +53,17 @@ static insn_t decode(const uint8_t *code) {
         if (p - code > 10) return unknown;
     }
     if ((*p & 0xF0) == 0x40) rex = *p++;
-    int op = *p++, imm = 0; bool modrm = false, wide = rex & 8;
+    int op = *p++, imm = 0, vector = 0, scale = 1; bool modrm = false, wide = rex & 8, masked = false;   // `scale`: AVX-512 counts short distances in units of what it moves
     if (op == 0xC5 || op == 0xC4) {   // VEX: the prefixes folded into one
         int a = *p++, b = a; vex = true; map = 1; rex = a & 0x80 ? 0 : 4;
         if (op == 0xC4) { map = a & 31; rex = (a & 0x80 ? 0 : 4) | (a & 0x40 ? 0 : 2) | (a & 0x20 ? 0 : 1); b = *p++; wide = b & 0x80; }
         prefix = (const int[]){0, 0x66, 0xF3, 0xF2}[b & 3]; word = b & 4; op = *p++;
         if (map < 1 || map > 3) return unknown;
-    } else if (op == 0x62) return unknown;
+    } else if (op == 0x62) {          // EVEX, for AVX-512
+        const int a = *p++, b = *p++, c = *p++; vex = true; map = a & 7; rex = (a & 0x80 ? 0 : 4) | (a & 0x40 ? 0 : 2) | (a & 0x20 ? 0 : 1);
+        prefix = (const int[]){0, 0x66, 0xF3, 0xF2}[b & 3]; wide = b & 0x80; vector = 16 << (c >> 5 & 3); masked = c & 7; op = *p++;
+        if (map < 1 || map == 4 || map > 6 || vector > 64) return unknown;
+    }
     else if (op == 0x0F) { map = 1; op = *p++; if (op == 0x38) map = 2, op = *p++; else if (op == 0x3A) map = 3, op = *p++; }
     const int size = wide ? 8 : word && !vex ? 2 : 4, low = op & 7; const int imm_size = size == 2 ? 2 : 4;
 
@@ -95,19 +99,28 @@ static insn_t decode(const uint8_t *code) {
         else return unknown;
         if (imm && i.flow != NEXT && i.flow != RETURN && !modrm) i.near_target = true;
     } else if (map == 1) {
-        const int full = vex && word ? 32 : 16; modrm = true;
+        const int full = vector ? vector : vex && word ? 32 : 16; modrm = true;
         if (op == 0x05 || op == 0x0B || op == 0x31 || op == 0x77 || op == 0xA2 || (op >= 0xC8 && op < 0xD0)) { modrm = false; if (op == 0x0B) i.flow = OTHER; }
         else if (op >= 0x80 && op < 0x90) modrm = false, i.flow = BRANCH, imm = 4, i.near_target = true;
-        else if (op >= 0x90 && op < 0xA0) i.store = 1;
+        else if (op >= 0x90 && op < 0xA0) i.store = !vex ? 1 : op != 0x91 ? 0 : wide ? (prefix ? 4 : 8) : prefix ? 1 : 2;   // setcc, or kmov with AVX-512
+        else if (op == 0xAE && (p[0] >> 3 & 7) == 3) i.store = 4;   // stmxcsr
         else if ((op >= 0x70 && op < 0x74) || op == 0xA4 || op == 0xAC || op == 0xC2 || (op >= 0xC4 && op < 0xC7)) imm = 1;
         else if (op == 0xBA) { imm = 1; if ((p[0] >> 3 & 7) > 4) i.store = size; }
-        else if (op < 0x10 || (op >= 0x20 && op < 0x28) || (op > 0x31 && op < 0x40)) return unknown;
+        else if ((op < 0x10 && op > 0x01 && op != 0x0D) || (op >= 0x20 && op < 0x28) || (op > 0x31 && op < 0x40)) return unknown;
         if (op == 0xB0 || op == 0xC0) i.store = 1; else if (op == 0xB1 || op == 0xC1 || op == 0xAB || op == 0xB3 || op == 0xBB || op == 0xC3) i.store = size;
         else if (op == 0x11) i.store = prefix == 0xF3 ? 4 : prefix == 0xF2 ? 8 : full;
         else if (op == 0x29 || op == 0xE7 || op == 0x2B || (op == 0x7F && prefix)) i.store = full;
         else if (op == 0x13 || op == 0x17 || op == 0xD6 || op == 0x7F) i.store = 8;
         else if (op == 0x7E && prefix != 0xF3) i.store = wide ? 8 : 4;
-    } else { modrm = true; if (map == 3) imm = 1; }
+        else if (op == 0xC7 && (p[0] >> 3 & 7) == 1) i.store = wide ? 16 : 8;   // cmpxchg16b
+    } else if (map == 2) {
+        modrm = true; if (op == 0xF1 && !vex && prefix != 0xF2) i.store = size;   // movbe
+        if (vector && prefix == 0xF3 && op >= 0x10 && op < 0x36 && (op & 15) < 6) i.store = vector / (const int[]){2, 4, 8, 2, 4, 2}[op & 15];   // vpmov…: narrower on the way out
+    } else if (map == 3) {
+        modrm = true; imm = 1; if (op >= 0x14 && op < 0x18) i.store = op == 0x14 ? 1 : op == 0x15 ? 2 : op == 0x16 && wide ? 8 : 4;
+        else if (vex && (op == 0x19 || op == 0x39)) i.store = 16; else if (vex && (op == 0x1B || op == 0x3B)) i.store = 32; else if (vex && op == 0x1D) i.store = (vector ? vector : word ? 32 : 16) / 2;
+    } else { modrm = true; if (map == 5 && (op == 0x11 || op == 0x7E)) i.store = 2; }   // half precision
+    if (vector) { scale = i.store ? i.store : vector; if (masked) i.store = 0; }
 
     if (modrm) {
         i.modrm = p - code; const int m = *p >> 6, rm = *p & 7; p++;
@@ -118,7 +131,7 @@ static insn_t decode(const uint8_t *code) {
             else i.base = dwarf_of[rm | (rex & 1 ? 8 : 0)];
             if (m) i.disp_size = m == 1 ? 1 : 4;
             if (i.disp_size) i.disp = p - code;
-            if (i.disp_size == 1) i.offset = (int8_t)*p; else if (i.disp_size) { int32_t d; memcpy(&d, p, 4); i.offset = d; }
+            if (i.disp_size == 1) i.offset = (int8_t)*p * scale; else if (i.disp_size) { int32_t d; memcpy(&d, p, 4); i.offset = d; }
             p += i.disp_size;
         }
     } else if (i.store) {   // string instructions write through rdi
