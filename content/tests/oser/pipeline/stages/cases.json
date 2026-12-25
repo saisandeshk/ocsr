@@ -1,0 +1,47 @@
+[
+  {
+    "name": "A lone HALT takes three cycles",
+    "stdin": "f000\n",
+    "stdout": "1 F0 E- R-\n2 F- E0 R-\n3 F- E- R0\nhalt: 1 instructions, 3 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "One instruction behind the other",
+    "stdin": "1003 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F- E1 R0 r0=0003\n4 F- E- R1\nhalt: 2 instructions, 4 cycles\nr0=0003 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The third cycle has an instruction in every stage",
+    "stdin": "1003 1404 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F- E2 R1 r1=0004\n5 F- E- R2\nhalt: 3 instructions, 5 cycles\nr0=0003 r1=0004 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A NOP is an instruction and has a PC",
+    "stdin": "0000 0000 0000 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0\n4 F3 E2 R1\n5 F- E3 R2\n6 F- E- R3\nhalt: 4 instructions, 6 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "All four registers are written",
+    "stdin": "1001 1402 1803 1cff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r1=0002\n5 F4 E3 R2 r2=0003\n6 F- E4 R3 r3=00ff\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0001 r1=0002 r2=0003 r3=00ff\n"
+  },
+  {
+    "name": "The last write to a register stays",
+    "stdin": "1001 1002 1403 1002 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r0=0002\n5 F4 E3 R2 r1=0003\n6 F- E4 R3 r0=0002\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0002 r1=0003 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A zero is written too",
+    "stdin": "1005 1000 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0005\n4 F- E2 R1 r0=0000\n5 F- E- R2\nhalt: 3 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "Nothing behind HALT is fetched",
+    "stdin": "1003 f000 1004 1005 1006\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F- E1 R0 r0=0003\n4 F- E- R1\nhalt: 2 instructions, 4 cycles\nr0=0003 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A longer program",
+    "stdin": "1001 1402 0000 1803 1c04 0000 1005 1406 1807 1c08 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r1=0002\n5 F4 E3 R2\n6 F5 E4 R3 r2=0003\n7 F6 E5 R4 r3=0004\n8 F7 E6 R5\n9 F8 E7 R6 r0=0005\n10 F9 E8 R7 r1=0006\n11 F10 E9 R8 r2=0007\n12 F- E10 R9 r3=0008\n13 F- E- R10\nhalt: 11 instructions, 13 cycles\nr0=0005 r1=0006 r2=0007 r3=0008\n"
+  }
+]

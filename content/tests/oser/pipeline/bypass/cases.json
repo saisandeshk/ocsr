@@ -1,0 +1,72 @@
+[
+  {
+    "name": "A sum of two registers that are written already",
+    "stdin": "1003 1404 0000 2100 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 r1=0004\n5 F4 E3 R2\n6 F- E4 R3 r0=0007\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0007 r1=0004 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The first operand comes from the instruction before",
+    "stdin": "1404 1003 2100 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r1=0004\n4 F3 E2 R1 r0=0003\n5 F- E3 R2 r0=0007\n6 F- E- R3\nhalt: 4 instructions, 6 cycles\nr0=0007 r1=0004 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The second operand comes from the instruction before",
+    "stdin": "1003 1404 2100 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 r1=0004\n5 F- E3 R2 r0=0007\n6 F- E- R3\nhalt: 4 instructions, 6 cycles\nr0=0007 r1=0004 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "Both operands come from the instruction before",
+    "stdin": "1003 2000 2000 4009 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 r0=0006\n5 F4 E3 R2 r0=000c\n6 F- E4 R3 [9]=000c\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=000c r1=0000 r2=0000 r3=0000\n[9]=000c\n"
+  },
+  {
+    "name": "Of two writes the last one counts",
+    "stdin": "1001 1002 2000 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r0=0002\n5 F- E3 R2 r0=0004\n6 F- E- R3\nhalt: 4 instructions, 6 cycles\nr0=0004 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The result for another register is not taken",
+    "stdin": "1001 1402 1803 2100 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r1=0002\n5 F4 E3 R2 r2=0003\n6 F- E4 R3 r0=0003\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0003 r1=0002 r2=0003 r3=0000\n"
+  },
+  {
+    "name": "A NOP has no result to pass on",
+    "stdin": "1003 0000 2000 4009 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1\n5 F4 E3 R2 r0=0006\n6 F- E4 R3 [9]=0006\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0006 r1=0000 r2=0000 r3=0000\n[9]=0006\n"
+  },
+  {
+    "name": "A store has no result to pass on",
+    "stdin": "1003 1405 4007 2000 4408 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 r1=0005\n5 F4 E3 R2 [7]=0003\n6 F5 E4 R3 r0=0006\n7 F- E5 R4 [8]=0005\n8 F- E- R5\nhalt: 6 instructions, 8 cycles\nr0=0006 r1=0005 r2=0000 r3=0000\n[7]=0003\n[8]=0005\n"
+  },
+  {
+    "name": "A store takes the value of the instruction before",
+    "stdin": "1007 4003 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F- E2 R1 [3]=0007\n5 F- E- R2\nhalt: 3 instructions, 5 cycles\nr0=0007 r1=0000 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "A store keeps its value when the register changes behind it",
+    "stdin": "1003 4009 1005 4008 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 [9]=0003\n5 F4 E3 R2 r0=0005\n6 F- E4 R3 [8]=0005\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0005 r1=0000 r2=0000 r3=0000\n[8]=0005\n[9]=0003\n"
+  },
+  {
+    "name": "Two stores to one word",
+    "stdin": "1003 4009 1004 4009 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F3 E2 R1 [9]=0003\n5 F4 E3 R2 r0=0004\n6 F- E4 R3 [9]=0004\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0004 r1=0000 r2=0000 r3=0000\n[9]=0004\n"
+  },
+  {
+    "name": "A sum wraps at sixteen bits",
+    "stdin": "10ff 2000 2000 2000 2000 2000 2000 2000 2000 2000 4005 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=00ff\n4 F3 E2 R1 r0=01fe\n5 F4 E3 R2 r0=03fc\n6 F5 E4 R3 r0=07f8\n7 F6 E5 R4 r0=0ff0\n8 F7 E6 R5 r0=1fe0\n9 F8 E7 R6 r0=3fc0\n10 F9 E8 R7 r0=7f80\n11 F10 E9 R8 r0=ff00\n12 F11 E10 R9 r0=fe00\n13 F- E11 R10 [5]=fe00\n14 F- E- R11\nhalt: 12 instructions, 14 cycles\nr0=fe00 r1=0000 r2=0000 r3=0000\n[5]=fe00\n"
+  },
+  {
+    "name": "The last word of the data",
+    "stdin": "1c21 4cff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r3=0021\n4 F- E2 R1 [255]=0021\n5 F- E- R2\nhalt: 3 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0021\n[255]=0021\n"
+  },
+  {
+    "name": "Sums into every register",
+    "stdin": "1001 1402 1803 1c04 2400 2900 2e00 2300 4c00 4001 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1 r1=0002\n5 F4 E3 R2 r2=0003\n6 F5 E4 R3 r3=0004\n7 F6 E5 R4 r1=0003\n8 F7 E6 R5 r2=0006\n9 F8 E7 R6 r3=000a\n10 F9 E8 R7 r0=000b\n11 F10 E9 R8 [0]=000a\n12 F- E10 R9 [1]=000b\n13 F- E- R10\nhalt: 11 instructions, 13 cycles\nr0=000b r1=0003 r2=0006 r3=000a\n[0]=000a\n[1]=000b\n"
+  }
+]
