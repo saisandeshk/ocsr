@@ -14,15 +14,19 @@ const find = (m: M.editor.ITextModel) =>
     ? conflicts(m.getLinesContent())
     : [];
 
+/** Monaco forgets the choice when the editor loses the keyboard just before it is drawn. Said once more a little later, it is there. */
+let remind = () => {};
 function draw(d: Doc) {
   if (d.model.isDisposed()) return;
+  const all = find(d.model);
+  if (all.length) remind();
   const part = (a: number, b: number, which: string): Mark[] => [
     { line: a + 1, endLine: b, whole: true, class: `conflict ${which}` },
   ];
   ide.mark(
     "conflict",
     d.path,
-    find(d.model).flatMap((c) => [...part(c.from, c.base ?? c.mid, "first"), ...part(c.mid + 1, c.to + 1, "second")]),
+    all.flatMap((c) => [...part(c.from, c.base ?? c.mid, "first"), ...part(c.mid + 1, c.to + 1, "second")]),
   );
 }
 function settle(m: M.editor.ITextModel, line: number, keep: Keep) {
@@ -56,13 +60,14 @@ export function teach(m: typeof M) {
     const model = m.editor.getModel(uri);
     if (model) settle(model, line, keep);
   });
-  // An editor that loses the keys in the moment after a change gives up asking for these lines, so it is told to ask again.
-  const again = new m.Emitter<any>();
-  const hear = (ed: M.editor.ICodeEditor) => ed.onDidBlurEditorText(() => setTimeout(() => again.fire(null)));
-  m.editor.getEditors().forEach(hear);
-  m.editor.onDidCreateEditor(hear);
-  m.languages.registerCodeLensProvider("*", {
-    onDidChange: again.event,
+  const changed = new m.Emitter<M.languages.CodeLensProvider>();
+  let timer = 0;
+  remind = () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(() => changed.fire(lenses), 500);
+  };
+  const lenses: M.languages.CodeLensProvider = {
+    onDidChange: changed.event,
     provideCodeLenses: (model) => ({
       dispose() {},
       lenses: find(model).flatMap((c) =>
@@ -78,7 +83,8 @@ export function teach(m: typeof M) {
         })),
       ),
     }),
-  });
+  };
+  m.languages.registerCodeLensProvider("*", lenses);
   const soon = new Map<string, number>();
   ide.onChange((path) => {
     clearTimeout(soon.get(path));

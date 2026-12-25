@@ -17,7 +17,8 @@ class FigureManager(FigureManagerBase):
         for m in managers:
             figure = m.canvas.figure
             name = os.path.join(os.environ["OCSR_PLOTS"], f"{gone + m.num}.png")
-            figure.savefig(name + ".part", format="png", dpi=2 * figure.dpi)
+            # Cropped to what is drawn, as notebooks do: otherwise a label at the edge is cut in half.
+            figure.savefig(name + ".part", format="png", dpi=2 * figure.dpi, bbox_inches="tight", pad_inches=0.15)
             os.replace(name + ".part", name)
         if managers and block is not False:
             gone += max(m.num for m in managers)
