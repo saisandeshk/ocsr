@@ -1,0 +1,18 @@
+[
+  {"name": "The example: five bytes come twice", "stdin": "> 100 - 10\n> 105 - 10\n", "stdout": "> new 100-109\n> again 105-109 new 110-114\n> 15 bytes\n", "code": 0},
+  {"name": "Bytes that follow each other leave nothing missing", "stdin": "> 1 A 5\n> 6 A 5\n> 11 AP 1\n", "stdout": "> new 1-5\n> new 6-10\n> new 11-11\n> 11 bytes\n", "code": 0},
+  {"name": "A whole segment again brings nothing new", "stdin": "> 1 - 5\n> 6 - 5\n> 1 - 5\n> 1 - 10\n", "stdout": "> new 1-5\n> new 6-10\n> again 1-5\n> again 1-10\n> 10 bytes\n", "code": 0},
+  {"name": "SYN and FIN take a position each but are no bytes", "stdin": "> 1000 S 0\n> 1001 A 5\n> 1006 AF 0\n", "stdout": "> new 1000-1000\n> new 1001-1005\n> new 1006-1006\n> 5 bytes\n", "code": 0},
+  {"name": "SYN stands before the data and FIN behind them", "stdin": "> 1000 SF 3\n> 1000 S 0\n> 1001 A 3\n> 1004 AF 0\n", "stdout": "> new 1000-1004\n> again 1000-1000\n> again 1001-1003\n> again 1004-1004\n> 3 bytes\n", "code": 0},
+  {"name": "A segment that only acknowledges has no position", "stdin": "> 1000 S 0\n> 1001 A 0\n< 5 A 0\n", "stdout": "> new 1000-1000\n> nothing\n< nothing\n> 0 bytes\n< 0 bytes\n", "code": 0},
+  {"name": "The directions number their bytes separately", "stdin": "> 100 - 10\n< 100 - 10\n< 110 - 5\n> 105 - 5\n", "stdout": "> new 100-109\n< new 100-109\n< new 110-114\n> again 105-109\n> 10 bytes\n< 15 bytes\n", "code": 0},
+  {"name": "What never came is missing", "stdin": "> 100 - 10\n> 120 - 10\n> 131 - 9\n", "stdout": "> new 100-109\n> new 120-129\n> new 131-139\n> 29 bytes, missing 110-119 130-130\n", "code": 0},
+  {"name": "What fills a gap later is new", "stdin": "> 100 - 10\n> 120 - 10\n> 110 - 10\n", "stdout": "> new 100-109\n> new 120-129\n> new 110-119\n> 30 bytes\n", "code": 0},
+  {"name": "A gap can be filled in part", "stdin": "> 100 - 10\n> 120 - 10\n> 113 - 4\n", "stdout": "> new 100-109\n> new 120-129\n> new 113-116\n> 24 bytes, missing 110-112 117-119\n", "code": 0},
+  {"name": "One segment can cover several that were there", "stdin": "> 100 - 5\n> 110 - 5\n> 95 - 30\n", "stdout": "> new 100-104\n> new 110-114\n> new 95-99 again 100-104 new 105-109 again 110-114 new 115-124\n> 30 bytes\n", "code": 0},
+  {"name": "The first segment of the capture need not be the lowest", "stdin": "> 200 - 10\n> 180 - 10\n", "stdout": "> new 200-209\n> new 180-189\n> 20 bytes, missing 190-199\n", "code": 0},
+  {"name": "After 4294967295 the numbers begin again at 0", "stdin": "> 4294967290 - 10\n> 4 - 6\n> 4294967295 - 2\n", "stdout": "> new 4294967290-3\n> new 4-9\n> again 4294967295-0\n> 16 bytes\n", "code": 0},
+  {"name": "A gap can lie across the end of the numbers", "stdin": "> 4294967286 - 5\n> 5 - 5\n> 4294967291 - 5\n", "stdout": "> new 4294967286-4294967290\n> new 5-9\n> new 4294967291-4294967295\n> 15 bytes, missing 0-4\n", "code": 0},
+  {"name": "An older segment can come from before the end of the numbers", "stdin": "< 3 - 4\n< 4294967294 - 5\n", "stdout": "< new 3-6\n< new 4294967294-2\n< 9 bytes\n", "code": 0},
+  {"name": "Behind four gigabytes the same numbers are new bytes", "stdin": "> 0 - 1000000000\n> 1000000000 - 1000000000\n> 2000000000 - 1000000000\n> 3000000000 - 1000000000\n> 4000000000 - 1000000000\n> 705032704 - 1000000000\n> 0 - 10\n", "stdout": "> new 0-999999999\n> new 1000000000-1999999999\n> new 2000000000-2999999999\n> new 3000000000-3999999999\n> new 4000000000-705032703\n> new 705032704-1705032703\n> again 0-9\n> 6000000000 bytes\n", "code": 0}
+]
