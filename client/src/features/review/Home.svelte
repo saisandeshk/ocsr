@@ -7,7 +7,7 @@
 </script>
 
 <button class="due" onclick={() => go("/review")}>
-  <b>{n}</b><span>{n === 1 ? "question is" : "questions are"} about to fade</span><ArrowRight size={15} />
+  <b>{n}</b><span>{n === 1 ? "question" : "questions"} to review</span><ArrowRight size={15} />
 </button>
 
 <style>

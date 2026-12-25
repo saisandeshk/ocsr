@@ -363,8 +363,8 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 * pa
     assert.equal(await page.locator(".cm-line.h1").innerText(), "Title");
     assert.equal(await page.locator(".strong").innerText(), "bold");
     await page.waitForSelector(".cm-line.code [style*=color]");
-    assert.equal(await page.locator(".table img, .table a[href^=javascript]").count(), 0);
-    await page.locator('.check[role="checkbox"]').click();
+    assert.equal(await page.locator(".note-table img, .note-table a[href^=javascript]").count(), 0);
+    await page.locator('.note-check[role="checkbox"]').click();
     assert.match(await doc(), /- \[x\] do it/);
     await type("Control+Home");
     assert.equal(await page.locator(".cm-line.h1").innerText(), "# Title");

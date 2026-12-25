@@ -66,10 +66,10 @@
 .prose li::marker {
   color: var(--ink-4);
 }
-.prose li:has(> .check) {
+.prose li:has(> .note-check) {
   list-style: none;
 }
-.prose li > .check {
+.prose li > .note-check {
   margin: 0 8px 0 -23px;
 }
 .prose code {
@@ -120,7 +120,7 @@
 .prose [align="center"] {
   text-align: center;
 }
-.table {
+.note-table {
   overflow-x: auto;
 }
 .prose img {
@@ -150,7 +150,7 @@
   font-size: 1.12em;
 }
 
-.check {
+.note-check {
   display: inline-grid;
   place-items: center;
   width: 15px;
@@ -163,20 +163,20 @@
     border-color var(--fast),
     background var(--fast);
 }
-[role="checkbox"].check {
+[role="checkbox"].note-check {
   cursor: pointer;
 }
-[role="checkbox"].check:hover {
+[role="checkbox"].note-check:hover {
   border-color: var(--ink-3);
 }
-.check[data-on] {
+.note-check[data-on] {
   background: var(--ink-4);
   border-color: var(--ink-4);
 }
-.check {
+.note-check {
   position: relative;
 }
-.check[data-on]::after {
+.note-check[data-on]::after {
   content: "";
   position: absolute;
   left: 2px;

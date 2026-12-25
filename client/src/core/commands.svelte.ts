@@ -1,5 +1,5 @@
 // Everything the app can do, by name. The palette lists them, keys call them, buttons share them.
-import type { Component } from "svelte";
+import { untrack, type Component } from "svelte";
 import { fail } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
 export type Command = {
@@ -17,7 +17,9 @@ export type Command = {
 export const commands = $state<Record<string, Command>>({});
 export function command(...list: Command[]) {
   for (const c of list) commands[c.id] = c;
-  return () => list.forEach((c) => commands[c.id] === c && delete commands[c.id]);
+  // What the list holds is a proxy of what it was given, and only that is equal to itself later.
+  const held = untrack(() => list.map((c) => commands[c.id]));
+  return () => held.forEach((c) => commands[c.id] === c && delete commands[c.id]);
 }
 export const can = (id: string) => !!commands[id] && (commands[id].when?.() ?? true);
 export async function run(id: string, ...args: any[]) {

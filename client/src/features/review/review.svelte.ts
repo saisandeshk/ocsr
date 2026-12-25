@@ -27,7 +27,14 @@ class Review {
 export const review = new Review();
 
 type Done = { card: Asked; grade: Grade };
-export class Sitting {
+let left: Sitting | null = null;
+/** The sitting you left in the middle today, to look something up; otherwise a new one. */
+export function sitting(o: { check: string; topic: string }) {
+  if (!left?.now || left.day !== new Date().toDateString() || left.check !== o.check || left.topic !== o.topic)
+    left = new Sitting(o);
+  return left;
+}
+class Sitting {
   cards = $state.raw<Card[]>([]);
   at = $state(0);
   later = $state(0);
@@ -37,22 +44,23 @@ export class Sitting {
   now = $state.raw<Asked | null>(null);
   done = $state.raw<Done[]>([]);
   said = $state("");
+  /** The answer you wrote to this one. */
+  words = $state("");
   /** Trying what is known of a topic, without putting anything on the calendar. */
   check: string;
-  private topic: string;
-  private more = false;
+  topic: string;
+  day = new Date().toDateString();
   private texts = new Map<string, Promise<Asked>>();
   private since = 0;
   private turn = 0;
   /** Missed in this session and not known since. */
   again = new SvelteSet<string>();
   second = $derived(!!this.now && this.done.some((d) => d.card.id === this.now!.id));
-  constructor(o: { check?: string; topic?: string } = {}) {
-    this.check = o.check ?? "";
-    this.topic = o.topic ?? "";
+  constructor(o: { check: string; topic: string }) {
+    this.check = o.check;
+    this.topic = o.topic;
   }
   async begin(more = false) {
-    this.more = more;
     this.ready = false;
     this.failed = "";
     this.at = 0;
@@ -84,6 +92,7 @@ export class Sitting {
     const n = ++this.turn;
     const c = this.cards[this.at];
     this.open = false;
+    this.words = "";
     if (!c) {
       this.now = null;
       return;

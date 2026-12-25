@@ -304,7 +304,7 @@
       white-space: nowrap;
       user-select: none;
     }
-    .lead .check {
+    .lead .note-check {
       flex: none;
       vertical-align: 0;
       translate: 0 2px;
@@ -424,7 +424,7 @@
       color: var(--ink);
       cursor: text;
     }
-    .table {
+    .note-table {
       padding: 6px var(--pad);
       cursor: text;
     }

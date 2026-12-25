@@ -7,9 +7,10 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import WebSocket from "ws";
 import { front, inside, match, named, place, ago } from "../client/src/features/home/words.ts";
-import { before as rests, nextOn, way } from "../client/src/features/map/graph.ts";
+import { before as rests, onward, way } from "../client/src/features/map/graph.ts";
 import { line, route, system, type Scene } from "../client/src/features/map/layout.ts";
 import { search } from "../client/src/features/map/search.ts";
+import { due } from "../client/src/ui/ago.ts";
 import { standing, type Marks } from "../shared/progress.ts";
 import type { Atlas, WorkspaceCard } from "../shared/types.ts";
 import { type Desk, openApp, patience, root } from "./lib/desk.ts";
@@ -261,18 +262,19 @@ test("the way to a goal has only what is missing, in an order that can be follow
   }
   assert.deepEqual(way(atlas, "nope", is), []);
   assert.deepEqual(way(atlas, "python-programming", is), ["python-programming"]);
-  assert.equal(
-    nextOn(atlas, "core", () => "new"),
-    atlas.paths.find((p) => p.id === "core")!.topics[0],
-  );
-  assert.equal(
-    nextOn(atlas, "core", (t) => (t === "data-structures" ? "underway" : "new")),
-    "data-structures",
-  );
-  assert.equal(
-    nextOn(atlas, "core", () => "known"),
-    undefined,
-  );
+});
+
+test("after a station comes what you are ready for, as the line goes, then what you left behind", () => {
+  const known =
+    (...ids: string[]) =>
+    (t: string) =>
+      ids.includes(t) ? "known" : "new";
+  const core = atlas.paths.find((p) => p.id === "core")!.topics;
+  assert.equal(onward(atlas, "core", known())[0], core[0]);
+  const on = onward(atlas, "core", known("probability"), "probability");
+  assert.equal(on[0], "statistics");
+  assert.equal(on.length, core.length - 1);
+  assert.deepEqual(onward(atlas, "core", known(...core)), []);
 });
 
 test("search finds a station by the start of a word, and takes any text", () => {
@@ -280,6 +282,14 @@ test("search finds a station by the start of a word, and takes any text", () => 
   assert.equal(search(atlas, "data str", 5)[0].id, "data-structures");
   for (const q of ["(", "\\", "[a-", "*", "💥", "c++", "x".repeat(4000)])
     assert.ok(Array.isArray(search(atlas, q, 5)), q.slice(0, 9));
+});
+
+test("a day to come is said the way one says it", () => {
+  const now = new Date(2026, 11, 25, 23, 30).getTime();
+  assert.equal(due(now - 1e7, now), "today");
+  assert.equal(due(now + 36e5, now), "tomorrow");
+  assert.equal(due(now + 3 * 864e5, now), "on Monday");
+  assert.equal(due(now + 9 * 864e5, now), "on 3 January");
 });
 
 test("home speaks about places, times and contents plainly", () => {

@@ -151,7 +151,7 @@ const lead = (l: Lead) =>
     e.style.width = l.signs.length * ITEM + "px";
     e.style.marginLeft = -l.signs.length * ITEM + "px";
     for (const s of l.signs) {
-      const i = e.appendChild(el(s.kind === "task" ? "i" : "span", s.kind === "task" ? "check" : s.kind));
+      const i = e.appendChild(el(s.kind === "task" ? "i" : "span", s.kind === "task" ? "note-check" : s.kind));
       if (s.kind === "number") i.textContent = s.text;
       if (s.kind === "task") {
         i.setAttribute("role", "checkbox");
@@ -260,7 +260,7 @@ const table = (source: string, workspace: string) =>
   new Drawn(
     "table" + tableHtml(source, workspace),
     (view) => {
-      const e = el("div", "table prose", tableHtml(source, workspace));
+      const e = el("div", "note-table prose", tableHtml(source, workspace));
       e.addEventListener("mousedown", (m) => {
         const a = (m.target as HTMLElement).closest("a");
         m.preventDefault();

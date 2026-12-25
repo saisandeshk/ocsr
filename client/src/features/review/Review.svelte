@@ -2,7 +2,7 @@
   // One question at a time, large and quiet. Space turns it over, 1 to 4 say how it went, and it comes back when it is about to fade.
   import "katex/dist/katex.min.css";
   import "../lesson/lesson.css";
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
   import { ArrowRight, BookOpenText, Check, EyeOff, Undo2 } from "@lucide/svelte";
   import { grades, type Grade } from "../../../../shared/review";
   import { mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
@@ -10,40 +10,45 @@
   import { look } from "../../core/prefs.svelte";
   import { go, route } from "../../core/router.svelte";
   import { fail, toast } from "../../core/toast.svelte";
+  import { due } from "../../ui/ago";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
-  import { review, Sitting } from "./review.svelte";
+  import { review, sitting } from "./review.svelte";
   /** Whether there is a lesson behind it to go back to. */
   const placed = (c: { ref: string }) => !!c.ref && !c.ref.startsWith("atlas/");
-  const check = route.query.get("check") ?? "";
-  const topic = route.query.get("topic") ?? "";
-  const s = new Sitting({ check, topic });
+  const check = $derived(route.query.get("check") ?? "");
+  const topic = $derived(route.query.get("topic") ?? "");
+  /** Where a check leads back to: the workspace it was asked from, or the topic's page. */
+  const from = $derived(route.query.get("in") ? "/w/" + route.query.get("in") : "/topic/" + check);
+  const s = $derived.by(() => {
+    const o = { check, topic };
+    return untrack(() => sitting(o));
+  });
   void roadmap.load();
-  onMount(() => {
-    void s.begin();
+  $effect(() => {
+    const now = s;
+    untrack(() => now.now || void now.begin());
   });
   const about = $derived(roadmap.topic(check || topic));
   const total = $derived(s.cards.length);
   const over = $derived(s.ready && !s.now && !s.failed && s.at >= total);
-  const right = $derived(s.done.filter((d) => d.grade >= 3).length);
+  // What was missed is asked twice; the first answer is the one that counts.
+  const asked = $derived(s.done.filter((d, i) => s.done.findIndex((x) => x.card.id === d.card.id) === i));
+  const right = $derived(asked.filter((d) => d.grade >= 3).length);
   const hard = $derived([
     ...new Map(s.done.filter((d) => d.grade <= 2 && placed(d.card)).map((d) => [d.card.ref, d.card])).values(),
   ]);
-  let words = $state("");
   let field = $state<HTMLTextAreaElement>();
   let box = $state<HTMLElement>();
+  let end = $state<HTMLElement>();
   const grow = (t: HTMLTextAreaElement) => {
     t.style.height = "0";
     t.style.height = t.scrollHeight + "px";
   };
-  let last = "";
   $effect(() => {
-    if (s.now?.id !== last) {
-      last = s.now?.id ?? "";
-      words = "";
-      box?.scrollTo({ top: 0 });
-    }
+    void s.now;
+    box?.scrollTo({ top: 0 });
   });
   const dark = (h: string) => (look.dark ? h.replace(/(<img src="\/api\/figure\/[^"?]+)"/g, '$1?theme=dark"') : h);
   function key(e: KeyboardEvent) {
@@ -68,7 +73,8 @@
       void f();
     };
     if (over) {
-      if (e.key === "Enter") act(() => go("/"));
+      if (e.key === "Enter" && !(e.target as HTMLElement).closest("button, a"))
+        act(() => end?.querySelector<HTMLElement>(".acts button")?.click());
       return;
     }
     if (e.key === " " || e.key === "Enter") act(() => (s.open ? s.grade(3) : s.turnOver()));
@@ -97,7 +103,7 @@
     toast(`Marked ${about?.title ?? "it"} as known`, {
       action: { label: "Undo", run: () => mark(check, { done: false }) },
     });
-    go("/topic/" + check);
+    go(from);
   };
 </script>
 
@@ -130,18 +136,18 @@
         <div class="lesson q">{@html dark(c.q)}</div>
         {#if !s.open}<textarea
             bind:this={field}
-            bind:value={words}
+            bind:value={s.words}
             rows="1"
             placeholder="Think of the answer, or write it"
             aria-label="Your answer"
             spellcheck="false"
             {@attach (t: HTMLTextAreaElement) => {
-              void words;
+              void s.words;
               grow(t);
             }}></textarea>
         {:else}<div class="answer">
-            {#if words.trim()}<p class="label">You wrote</p>
-              <p class="mine">{words}</p>{/if}
+            {#if s.words.trim()}<p class="label">You wrote</p>
+              <p class="mine">{s.words}</p>{/if}
             <div class="lesson a">{@html dark(c.a)}</div>
           </div>{/if}
       </article>
@@ -185,7 +191,7 @@
       <h1>{s.failed}</h1>
       <Button onclick={() => s.begin()}>Try again</Button>
     </div>
-  {:else if over}<div class="say">
+  {:else if over}<div class="say" bind:this={end}>
       {#if check}<h1>{right} of {total} known</h1>
         <p>
           {right >= total - 1
@@ -197,18 +203,14 @@
         <div class="acts">
           {#if right >= total - 1}<Button look="path" size="l" icon={Check} onclick={known}>
               Mark it as known
-            </Button>{/if}<Button
-            look={right >= total - 1 ? "quiet" : "path"}
-            size="l"
-            onclick={() => go("/topic/" + check)}
-          >
+            </Button>{/if}<Button look={right >= total - 1 ? "quiet" : "path"} size="l" onclick={() => go(from)}>
             Open {about?.title ?? "the topic"}
           </Button>
         </div>
       {:else if s.done.length}<h1>Done for now</h1>
         <p>
-          {s.done.length}
-          {s.done.length === 1 ? "question" : "questions"}, {right} of them known.{#if s.later}
+          {asked.length}
+          {asked.length === 1 ? "question" : "questions"}, {right} of them known.{#if s.later}
             {s.later} more can wait: they are spread over the coming days.{/if}
         </p>
         <div class="acts">
@@ -227,11 +229,7 @@
           {review.summary?.total
             ? "Everything you have learned is still fresh."
             : "When you have read a lesson, its questions come here, a few a day, just before you would forget them."}{#if review.summary?.next}{" "}The
-            next one is due {new Date(review.summary.next).toLocaleDateString("en", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-            })}.{/if}
+            next one is due {due(review.summary.next)}.{/if}
         </p>
         <div class="acts"><Button look="solid" size="l" onclick={() => go("/")}>Back to the desk</Button></div>{/if}
       {#if hard.length}<div class="hard">
