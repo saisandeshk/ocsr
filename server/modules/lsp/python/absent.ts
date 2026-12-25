@@ -1,4 +1,5 @@
 // A module that is not here, said in the editor as Run says it: whether the desk can get it, or which one was meant.
+import { dirname, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Place } from "../servers.ts";
 import { change, closest, type Fix } from "../slips.ts";
@@ -66,6 +67,13 @@ export function absent(all: any[], text: string, path: string, place: Place) {
         ? say(`${above} has no module ${last}. Did you mean ${meant}?`, change(start.line, end.character - last.length, end.character, meant, `Change to ${meant}`))
         : say(`${above} has no module ${last}.`);
     } // prettier-ignore
+    const own = place.files().find((f) => f.endsWith(`/${top}.py`) || f.endsWith(`/${top}/__init__.py`));
+    if (own) {
+      const folder = relative(place.dir, dirname(own.replace(/\/__init__\.py$/, "")));
+      return say(
+        `${top} is in ${folder || "the workspace's own folder"}, and from this file Python does not look there.`,
+      );
+    }
     if (comes.includes(top)) return say(`${top} is not installed here.`, install([top]), ...(comes.length > 1 ? [install(comes)] : [])); // prettier-ignore
     const meant = closest(top, names.roots());
     if (meant) return say(`${top} is not installed here. Did you mean ${meant}?`, change(start.line, start.character, start.character + top.length, meant, `Change to ${meant}`)); // prettier-ignore
