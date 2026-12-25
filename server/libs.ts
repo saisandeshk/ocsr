@@ -4,7 +4,7 @@
 // environment, which everything the desk starts inherits. Nothing of the system changes. Without the folder they are gone again.
 //
 // What is wanted is said as a program would: "readline/readline.h", "-lreadline", "-m32" for 32-bit C, ":valgrind" for the program
-// of that name, "=qemu-system-riscv" for a package.
+// of that name, "=nasm,gdb-multiarch" for packages.
 import { execFile, spawn } from "node:child_process";
 import {
   existsSync,
@@ -20,6 +20,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { userInfo } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import type { App } from "./app.ts";
 import { cache } from "./config.ts";
@@ -181,23 +182,54 @@ const run = (cmd: string, args: string[], cwd = "/", ms = 60_000) =>
   );
 const has = (name: string) => (process.env.PATH ?? "").split(delimiter).some((d) => d && existsSync(join(d, name)));
 
+let may: boolean | undefined;
+/** Whether the owner may install things for the whole machine. */
+export function isAdmin() {
+  if (may !== undefined) return may;
+  try {
+    const me = userInfo();
+    may =
+      me.uid === 0 ||
+      readFileSync("/etc/group", "utf8")
+        .split("\n")
+        .map((l) => l.split(":"))
+        .some(
+          ([name, , gid, who = ""]) =>
+            /^(sudo|wheel|admin)$/.test(name) && (Number(gid) === me.gid || who.split(",").includes(me.username)),
+        );
+  } catch {
+    may = false;
+  }
+  return may;
+}
+
 type State = {
   packages: string[];
   /** Folders to look for headers in as well: Eigen's are in one of their own. */ dirs: string[];
   /** What a program is linked with when it includes this: "SDL2" → "-lSDL2". */ links: Record<string, string[]>;
 };
 export class Libs {
-  private app: App;
+  private app: Pick<App, "emit">;
   readonly root = join(cache, "tools", "libs");
   private state: State = { packages: [], dirs: [], links: {} };
   private before = { ...process.env };
   private going: Promise<unknown> = Promise.resolve();
-  constructor(app: App) {
+  constructor(app: Pick<App, "emit">) {
     this.app = app;
+    this.look();
+    this.apply();
+  }
+  /** What is here is written down in the folder itself, which `ocsr get` adds to as well. */
+  private look() {
     try {
       this.state = { ...this.state, ...JSON.parse(readFileSync(this.file, "utf8")) };
     } catch {}
+  }
+  /** Something else has added to the folder. */
+  again() {
+    this.look();
     this.apply();
+    this.app.emit("libs", { what: "", phase: "ready" });
   }
   private get file() {
     return join(this.root, "desk.json");
@@ -336,19 +368,21 @@ export class Libs {
     return job;
   }
   private async bring(what: string) {
-    if (!this.able) throw new Fail(501, "Only on Debian and Ubuntu can the desk fetch libraries by itself.");
+    if (!this.able) throw new Fail(501, "Only on Debian and Ubuntu can the desk fetch packages by itself.");
+    this.look();
     const tell = (o: object) => this.app.emit("libs", { what, ...o });
     tell({ phase: "looking" });
     const { package: name, dir } = await this.find(what);
     const work = join(cache, "tools", `libs-${process.pid}`);
     try {
       if (name) {
-        const asked = await run("apt-get", ["-qq", "--print-uris", "--no-install-recommends", "install", name]);
+        const names = name.split(",");
+        const asked = await run("apt-get", ["-qq", "--print-uris", "--no-install-recommends", "install", ...names]);
         if (asked.code)
           throw new Fail(
             502,
             /Unable to locate/.test(asked.err)
-              ? `This machine's list of packages does not have ${name}. An administrator can renew it with: sudo apt update`
+              ? `This machine's list of packages does not have ${/package (\S+)/.exec(asked.err)?.[1] ?? name}.`
               : `apt could not say what ${name} needs: ${asked.err.trim().split("\n")[0]}`,
           );
         // Newer versions of what is installed are not wanted, nor the third kind of C that nobody uses.
@@ -375,11 +409,8 @@ export class Libs {
             const r = await run("dpkg-deb", ["-x", join(work, "deb", f), join(work, "out")]);
             if (r.code) throw new Fail(502, `${f} could not be unpacked. ${r.err.trim().split("\n")[0]}`);
           }
-          const said = await run("dpkg-deb", [
-            "-c",
-            join(work, "deb", readdirSync(join(work, "deb")).find((f) => f.startsWith(name + "_")) ?? ""),
-          ]);
-          this.learn(said.out);
+          for (const f of readdirSync(join(work, "deb")))
+            if (names.includes(f.split("_")[0])) this.learn((await run("dpkg-deb", ["-c", join(work, "deb", f)])).out);
           merge(join(work, "out"), this.root);
           mend(this.root);
         }
@@ -447,11 +478,13 @@ export class Libs {
 export default function (app: App) {
   const libs = new Libs(app);
   app.offer("libs", libs);
+  app.route("GET", "/api/libs", () => ({ able: libs.able, admin: isAdmin() }));
+  app.route("POST", "/api/libs/again", () => (libs.again(), { ok: true }));
   app.route("POST", "/api/libs/add", async (c) => {
     const { what } = await c.json();
     if (
       typeof what !== "string" ||
-      !/^(-l[\w+.-]+|-m32(\+\+)?|=[a-z\d][a-z\d+.-]+|:[\w+.-]+|[\w+.-]+(\/[\w+.-]+)*)$/.test(what) ||
+      !/^(-l[\w+.-]+|-m32(\+\+)?|=[a-z\d][a-z\d+.,-]+|:[\w+.-]+|[\w+.-]+(\/[\w+.-]+)*)$/.test(what) ||
       what.includes("..")
     )
       throw new Fail(400, "Say which header it is, as the program names it.");

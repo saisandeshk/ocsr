@@ -7,6 +7,8 @@ import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import type { Screen } from "./screen";
+import { get, mayGet } from "../run/libraries";
+import { packagesIn } from "../run/packages";
 
 class Terminals {
   list = $state.raw<TerminalInfo[]>([]);
@@ -66,6 +68,9 @@ class Terminals {
       .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
       .trim()
       .split("\n");
+    // On a machine where one is no administrator, such a line would only fail. The desk gets the same for this account alone.
+    const packages = packagesIn(lines);
+    if (packages && (await mayGet())) return void (await get("=" + packages.join(",")));
     await this.load();
     const w = desk.ws!;
     const front = this.shown;

@@ -293,6 +293,16 @@ update_apart() {
 how() { # how to install something here
   if [ "$(command -v apt)" ]; then echo "sudo apt install $1"; elif [ "$(command -v dnf)" ]; then echo "sudo dnf install $1"; elif [ "$(command -v pacman)" ]; then echo "sudo pacman -S $1"; elif [ "$(command -v apk)" ]; then echo "sudo apk add $1"; else echo "Install $1 with this system's package manager"; fi
 }
+# Programs and libraries for this account alone, from the system's own packages. The desk hears of them when it runs.
+get() {
+  find_node || die "This needs Node, which $(me) fetches." "Run: $(me)"
+  [ $# != 0 ] || die "What do you need?" "$(me) get valgrind" "$(me) get readline/readline.h"
+  "$node" "$root/server/get.ts" "$@"; local code=$?
+  [ "$1" = --env ] || { if answers; then curl -fsS -m 5 --noproxy '*' -o /dev/null -X POST -K - "http://127.0.0.1:$(port)/api/libs/again" <<<"header = \"Authorization: Bearer $(conf key)\"" 2>/dev/null; fi
+    [ $code != 0 ] || case :$PATH: in *":$cache/tools/libs/usr/bin:"*) ;; *) line "" "Terminals of the desk find them. For this one: eval \"\$($(me) get --env)\"" ;; esac; }
+  return $code
+}
+
 doctor() {
   local bad=0 free t; ok() { row "$1" "$G$2$X${3:+  $D$3$X}"; }; no() { row "$1" "$R$2$X"; row "" "$3"; bad=1; }; hm() { row "$1" "$Y$2$X"; row "" "$3"; }; echo
   if find_node; then ok Node "$("$node" --version)" "$(tilde "$node")"; else no Node missing "$(me) fetches a private copy"; fi
@@ -324,6 +334,7 @@ help() {
   ${B}./ocsr down$X         stop       ${B}up$X  start       ${B}restart$X
   ${B}./ocsr doctor$X       check every tool, and how to get what is missing
   ${B}./ocsr update$X       get the new version; goes back by itself if it fails
+  ${B}./ocsr get$X NAME     a program or library for you alone, without sudo: ${D}get valgrind$X
 
   ${B}./ocsr backup$X [FILE]     everything in $(tilde "$home"), as one file
   ${B}./ocsr restore$X FILE      put a backup in place; what was there is kept
@@ -339,7 +350,7 @@ main() {
   local cmd=${1:-up}; [ $# = 0 ] || shift
   case $cmd in
     up) ensure; report ;; down) down ;; restart) halt; ensure; report ;; status) status ;; logs) logs ;; open) open ;;
-    laptop) laptop "$@" ;; icon) icon ;; key) new_key "$@" ;; backup) backup "$@" ;; restore) restore "$@" ;; update) update ;; doctor) doctor ;; uninstall) uninstall ;; help | -h | --help) help ;;
+    laptop) laptop "$@" ;; icon) icon ;; key) new_key "$@" ;; backup) backup "$@" ;; restore) restore "$@" ;; update) update ;; get) get "$@" ;; doctor) doctor ;; uninstall) uninstall ;; help | -h | --help) help ;;
     _serve) serve ;; _start) start ;; _hold) ensure >&2; exec sleep infinity ;; _hello) hello "$@" ;; _bundle) bundle ;; _lines) lines; laptops | sed 's/^/laptop=/' ;; _version) bundle_version ;; _forget) drop_key "${1:?}" ;; _update) update_apart ;;
     # These belong to the laptop's command. On a computer that is both, pass them on.
     use | stop | add | forget | browser) if [ -x "$HOME/.local/share/ocsr/ocsr.sh" ]; then exec "$HOME/.local/share/ocsr/ocsr.sh" "$cmd" "$@"; fi; die "$cmd is a command of ocsr on the laptop, not here." "What there is here: $(me) help" ;;

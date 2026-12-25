@@ -263,7 +263,7 @@ export function start() {
       }),
     );
     $effect(() => {
-      void toasts.length;
+      for (const t of toasts) void t.text; // a longer text is a wider message
       measure();
       const t = setTimeout(measure, 220);
       return () => clearTimeout(t);

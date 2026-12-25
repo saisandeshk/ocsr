@@ -83,6 +83,7 @@ ocsr opens in a window of its own, in the first of these it finds: Brave, Edge, 
 | `ocsr restore FILE` | put a backup in place. What was there is kept beside it |
 | `ocsr status`, `logs`, `down`, `up`, `restart` | look after the service |
 | `ocsr doctor` | check everything, and say how to get what is missing |
+| `ocsr get valgrind` | a program or a library for you alone, without `sudo` (Debian and Ubuntu) |
 | `ocsr uninstall` | remove it. Your work stays in `~/ocsr` |
 
 Most of this is also in the app, under **Settings, This desk**: the version and what is new in it, a backup, the line for another laptop, the disk, the courses and the tools.

@@ -5,11 +5,12 @@ import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { packagesIn, wanted } from "../client/src/features/run/packages.ts";
 import { choose, mend, merge, parcels } from "../server/libs.ts";
 import { bringsMain } from "../server/modules/run/belong.ts";
 import { lacks } from "../server/modules/run/lacks.ts";
 import type { RunState } from "../shared/types.ts";
-import { startDesk } from "./lib/desk.ts";
+import { root, startDesk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const triple = process.arch === "arm64" ? "aarch64-linux-gnu" : "x86_64-linux-gnu";
@@ -54,9 +55,40 @@ test("what a program lacks, from what the compiler and the linker say", () => {
     "-m32++",
   );
   assert.equal(lacks("a.c:3: error: expected ';'"), undefined);
+  assert.equal(lacks("nasm -felf64 x.asm\nmake: nasm: No such file or directory\nmake: *** [x.o] Error 127"), ":nasm");
+  assert.equal(lacks("/bin/sh: 1: riscv64-linux-gnu-gcc: not found\n"), ":riscv64-linux-gnu-gcc");
+  assert.equal(lacks("make: *** No rule to make target 'x'.  Stop."), undefined);
   // Tests that leave main to their library are programs all the same.
   assert.ok(bringsMain("#include <gtest/gtest.h>\nTEST(Sum, adds) { EXPECT_EQ(1 + 1, 2); }\n"));
   assert.ok(!bringsMain('#include "sum.h"\nTEST(sum_adds) { CHECK_EQ(1 + 1, 2); }\n'));
+});
+
+test("what a page tells one to install", () => {
+  const is = (text: string) => packagesIn(text.split("\n"));
+  assert.deepEqual(is("sudo apt-get install -y git gdb-multiarch \\\n  qemu-system-misc"), [
+    "git",
+    "gdb-multiarch",
+    "qemu-system-misc",
+  ]);
+  assert.deepEqual(is("sudo apt update && sudo apt install libsdl2-dev"), ["libsdl2-dev"]);
+  assert.deepEqual(is("# the tools\nsudo apt install nasm\napt install nasm bochs"), ["nasm", "bochs"]);
+  for (const x of [
+    "sudo apt update",
+    "make && sudo apt install x",
+    "pip install numpy",
+    "sudo apt install ./x.deb",
+    "sudo apt remove x",
+  ])
+    assert.equal(is(x), null, x);
+  assert.deepEqual(wanted("#include <ncurses.h>"), [{ what: "ncurses.h", as: "Header" }]);
+  assert.deepEqual(
+    wanted("valgrind").map((w) => w.what),
+    [":valgrind", "-lvalgrind", "=valgrind"],
+  );
+  assert.deepEqual(
+    wanted("sudo apt install nasm bochs").map((w) => w.what),
+    ["=nasm,bochs"],
+  );
 });
 
 const put = (file: string, text: string) => {
@@ -65,7 +97,7 @@ const put = (file: string, text: string) => {
 };
 test("half a system beside the other half", () => {
   const dir = scratch("ocsr-libs");
-  const [system, root, next] = ["system", "root", "next"].map((x) => join(dir, x));
+  const [system, own, next] = ["system", "own", "next"].map((x) => join(dir, x));
   // What the system has: the library itself, and the usual part of a folder of headers.
   put(join(system, `usr/lib/${triple}/libx.so.8`), "elf");
   put(join(system, `usr/include/${triple}/gnu/stubs.h`), "usual");
@@ -80,22 +112,22 @@ test("half a system beside the other half", () => {
   put(join(next, "usr/lib32/libc.so"), "GROUP ( /usr/lib/libthere.a /usr/lib32/libc_nonshared.a )");
   put(join(next, "usr/lib32/libc_nonshared.a"), "");
   // A link stands where the package has a folder. Nothing may be written through it.
-  mkdirSync(join(root, "usr"), { recursive: true });
-  symlinkSync(join(system, "usr/lib"), join(root, "usr/lib"));
-  merge(next, root);
-  mend(root, system);
-  mend(root, system); // again, as after the next package
+  mkdirSync(join(own, "usr"), { recursive: true });
+  symlinkSync(join(system, "usr/lib"), join(own, "usr/lib"));
+  merge(next, own);
+  mend(own, system);
+  mend(own, system); // again, as after the next package
   assert.ok(!existsSync(join(system, "usr/lib/libown.so")));
-  assert.equal(readFileSync(join(root, `usr/lib/${triple}/libx.so`), "utf8"), "elf");
-  assert.equal(readlinkSync(join(root, "usr/lib/libown.so")), join(root, "usr/lib/libown.so.1"));
-  assert.equal(readFileSync(join(root, `usr/include/${triple}/gnu/stubs.h`), "utf8"), "usual");
+  assert.equal(readFileSync(join(own, `usr/lib/${triple}/libx.so`), "utf8"), "elf");
+  assert.equal(readlinkSync(join(own, "usr/lib/libown.so")), join(own, "usr/lib/libown.so.1"));
+  assert.equal(readFileSync(join(own, `usr/include/${triple}/gnu/stubs.h`), "utf8"), "usual");
   assert.equal(
-    readFileSync(join(root, `usr/lib/${triple}/pkgconfig/x.pc`), "utf8"),
-    `prefix=${root}/usr\nlibdir=\${prefix}/lib\nother=/usr/share\n`,
+    readFileSync(join(own, `usr/lib/${triple}/pkgconfig/x.pc`), "utf8"),
+    `prefix=${own}/usr\nlibdir=\${prefix}/lib\nother=/usr/share\n`,
   );
   assert.equal(
-    readFileSync(join(root, "usr/lib32/libc.so"), "utf8"),
-    `GROUP ( /usr/lib/libthere.a ${root}/usr/lib32/libc_nonshared.a )`,
+    readFileSync(join(own, "usr/lib32/libc.so"), "utf8"),
+    `GROUP ( /usr/lib/libthere.a ${own}/usr/lib32/libc_nonshared.a )`,
   );
 });
 
@@ -184,6 +216,20 @@ test(
       assert.deepEqual([none.status, /has no\/such\.h/.test(none.data.error)], [404, true]);
       assert.equal((await d.api("POST", "/libs/add", { what: "../../etc/passwd" })).status, 400);
       ws.close();
+      // The same from a terminal.
+      const env = {
+        ...process.env,
+        OCSR_HOME: d.home,
+        OCSR_CACHE: join(dir, "cache"),
+        OCSR_PORT: String(d.port),
+        PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+      };
+      const ocsr = (...args: string[]) =>
+        execFileSync("bash", [join(root, "ocsr"), "get", ...args], { env, encoding: "utf8" });
+      const said = ocsr("ocsrtri/tri.h");
+      assert.match(said, /ocsrtri\/tri\.h +libocsrtri-dev/);
+      assert.match(said, /eval "\$\(.*get --env\)"/, "and how a shell outside the desk finds it");
+      assert.match(ocsr("--env"), /^export PATH='[^']*tools\/libs\/usr\/bin/m);
     } finally {
       await d.stop();
     }

@@ -238,7 +238,9 @@
     {#if s.library && done}<div class="offer">
         <p>
           {#if s.library.startsWith("-m32")}This program is built for 32-bit machines (<code>-m32</code>), and this one
-            has no C for them.{:else}<code>{s.library}</code> belongs to a library that is not on this machine.{/if}
+            has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
+              {s.library}
+            </code> belongs to a library that is not on this machine.{/if}
           {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
             administrator.{/if}
         </p>

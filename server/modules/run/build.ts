@@ -42,6 +42,7 @@ export type Build = {
   exe?: string;
   files: string[];
   message?: string;
+  /** The package of a tool that is not on this machine. */ wants?: string;
   /** The tests of a package in Rust: a program for each part that has some. */
   exes?: string[];
 };
@@ -227,6 +228,7 @@ export class Builder {
       return {
         ...this.empty(j),
         message: e.message,
+        wants: /^sudo apt install ([\w.+-]+)$/.exec(e.how ?? "")?.[1],
         text: `${e.message}\r\n${e.how ? `\r\nTo get it, run this in a terminal:\r\n\r\n  \x1b[1m${e.how}\x1b[0m\r\n` : ""}`,
       };
     }

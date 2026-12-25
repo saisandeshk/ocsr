@@ -99,8 +99,8 @@ export default function (app: App) {
     };
 
     /** What the compiler or the linker did not find on this machine, and how it can be had. */
-    const wanting = (text: string) => {
-      const what = lacks(text);
+    const wanting = (text: string, tool?: string) => {
+      const what = tool ? "=" + tool : lacks(text);
       const libs = app.use<Libs>("libs");
       return what ? { library: what, ...(libs.able ? {} : { libraryBy: libs.command(what) }) } : {};
     };
@@ -113,7 +113,7 @@ export default function (app: App) {
         const n = b.problems.filter((p) => p.severity === "error").length;
         return {
           ...built,
-          ...wanting(b.text),
+          ...wanting(b.text, b.wants),
           ok: false,
           code: null,
           message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build"),
