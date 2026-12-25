@@ -398,7 +398,7 @@ host.listen({
     p.site = s;
     if (s && p.top) {
       s.page = p;
-      s.view.style.background = "";
+      s.view.style.backgroundColor = "";
       arrive(s, p.url);
       p.left = () => {
         if (s.page === p) s.page = null;
@@ -410,7 +410,7 @@ host.listen({
     }
     p.hear = (m) => {
       if (m.say === "key") tell({ on: "key", chord: m.chord, id });
-      else if (m.say === "paper") p.top && s && (s.view.style.background = m.color);
+      else if (m.say === "paper") p.top && s && (s.view.style.backgroundColor = m.color);
       else if (m.say === "captions") {
         if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
