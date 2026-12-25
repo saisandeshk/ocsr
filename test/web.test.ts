@@ -278,6 +278,10 @@ test("the desk's keys work inside a page, and Esc goes back to the code", async 
   await h.page.keyboard.press("Escape");
   await h.until(async () => (await a().locator("dialog[open]").count()) === 0, "the palette is closed");
   await f.locator("#name").click();
+  await h.until(
+    () => f.locator("#name").evaluate((e) => document.activeElement === e && document.hasFocus()),
+    "the page has the keys",
+  );
   await h.page.keyboard.type("abc");
   assert.equal(await f.locator("#name").inputValue(), "abc", "letters belong to the page");
   await f.locator("h1").click();
