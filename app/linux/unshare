@@ -1,0 +1,5 @@
+#!/bin/sh
+# What starts an AppImage (electron-builder's AppRun) tries `unshare`, and when that fails it starts the program with --no-sandbox.
+# This app shows the open web and never runs without its sandbox. So AppRun, which looks in here first, always hears that all is
+# well; where it is not, Chromium says so and ends, and laptop/ocsr.sh opens the desk another way.
+exit 0

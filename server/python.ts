@@ -155,8 +155,10 @@ export class Pythons {
     }
     return p;
   }
-  /** `dir`: the folder of the program, whose own modules count as present, as do those of the folders above it up to `top`. */
-  async pick(dir: string, modules: string[] = [], top = dir): Promise<Pick> {
+  /** `dir`: the folder of the program, whose own modules count as present, as do those of the folders above it up to `top`.
+   *  `now`: somebody waits for this program. While the desk's Python is still being fetched, one that does not need its
+   *  packages runs with the Python that is here. */
+  async pick(dir: string, modules: string[] = [], top = dir, now = false): Promise<Pick> {
     const tools = this.app.use<Tools>("tools");
     const look = async (python: string): Promise<Pick> => {
       const dirs = new Set<string>();
@@ -169,6 +171,14 @@ export class Pythons {
     };
     const local = venv(dir);
     if (local) return look(local);
+    const quick = now && !tools.settled && tools.quickPython();
+    if (quick) {
+      const it = await look(quick);
+      if (!it.missing.length) {
+        tools.python().catch(() => {}); // the next one may need them
+        return it;
+      }
+    }
     const base = await tools.python();
     const content = (() => {
       try {
@@ -194,7 +204,7 @@ export class Pythons {
   }
   /** For a program of a workspace, whose folder is `top`. */
   async start(file: string, top: string, also: string[] = []): Promise<Start> {
-    const { python, above } = await this.pick(dirname(file), [...importsOf(file), ...also], top);
+    const { python, above } = await this.pick(dirname(file), [...importsOf(file), ...also], top, true);
     const of = part(file, top);
     return { python, env: looking([...new Set([...(of ? [of.from] : []), ...above])]), package: of?.package };
   }

@@ -6,6 +6,7 @@ import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
+import { runner } from "../run/run.svelte";
 
 class Checker {
   /** What each file can be checked with. undefined: not asked yet. */
@@ -69,7 +70,7 @@ class Checker {
       );
       if (this.stop !== stop) return;
       this.results = { ...this.results, [path]: r };
-      ide.setProblems("check", r.problems ?? []);
+      runner.report(r.problems ?? []);
       ide.unmark("check");
       const bad = r.results.find((x) => x.ok === false && x.own);
       if (bad?.own)
@@ -86,7 +87,8 @@ class Checker {
           kind: "ok",
           action: { label: "Then and now", run: async () => (await import("../review/again")).compareAgain(path) },
         });
-      else if (r.ref && r.total && r.passed === r.total && was?.passed !== was?.total)
+      // With the tests in front, that they all pass is said there.
+      else if (r.ref && r.total && r.passed === r.total && was?.passed !== was?.total && ide.panel !== "tests")
         toast(`${r.title ?? "It"} is done`, { kind: "ok" });
     } catch (e: any) {
       if (e?.name !== "AbortError" && this.stop === stop) this.failed = e.message;

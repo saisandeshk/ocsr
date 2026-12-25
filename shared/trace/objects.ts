@@ -401,17 +401,20 @@ const some = (parts: string[], total: number, most = 12) =>
     .slice(0, most)
     .map((p) => short(p))
     .join(", ") + (total > most ? ", …" : "");
-/** The way Python writes a string. */
+/** The way Python writes a string: what cannot be seen is written as its number. */
 const quoted = (s: string) => {
   const q = s.includes("'") && !s.includes('"') ? '"' : "'";
+  const number = (c: string) => {
+    const n = c.codePointAt(0)!;
+    const [mark, digits] = n < 0x100 ? ["\\x", 2] : n < 0x10000 ? ["\\u", 4] : ["\\U", 8];
+    return mark + n.toString(16).padStart(digits as number, "0");
+  };
   return (
     q +
     s
       .replace(
-        /[\\\n\r\t\0]|[\x01-\x1f\x7f]/g,
-        (c) =>
-          ({ "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t", "\0": "\\x00" })[c] ??
-          "\\x" + c.charCodeAt(0).toString(16).padStart(2, "0"),
+        /[\\\p{C}\p{Zl}\p{Zp}]|(?! )\p{Zs}/gu,
+        (c) => ({ "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t" })[c] ?? number(c),
       )
       .replaceAll(q, "\\" + q) +
     q

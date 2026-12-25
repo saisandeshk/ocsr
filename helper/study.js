@@ -285,7 +285,8 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
         .replace(/^\n+|\s+$/g, "") + "\n"
     );
   }
-  function send(/** @type {Element | null} */ block, /** @type {string} */ text = textOf(block)) {
+  /** What the page says about a block of code: the names it gives it and what is around it. */
+  function namesOf(/** @type {Element | null} */ block) {
     const chain = [];
     for (let x = block?.querySelector("code") || block, i = 0; x && i < 5; x = up(x), i++)
       chain.push(
@@ -293,6 +294,24 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
         x.getAttribute("data-lang") || x.getAttribute("data-language") || x.getAttribute("lang") || "",
         x.getAttribute("data-filename") || x.getAttribute("title") || "",
       );
+    return chain.join(" ").replace(/\s+/g, " ").trim();
+  }
+  /** Commands to type rather than a program to keep: they stand at a prompt, or the page says that they are for a shell, or
+      every line of them begins with a command one knows. */
+  const command =
+    /^\s*(#|$|(sudo|git|make|cd|ls|cat|curl|wget|pip3?|python3?|node|npm|npx|docker|cargo|rustup|go|gcc|g\+\+|clang|cmake|apt(-get)?|brew|conda|uv|mkdir|cp|mv|tar|unzip|chmod|export|source|ssh|qemu\S*|\.\/\S+)( |$))/;
+  const isShell = (/** @type {string} */ text, /** @type {string} */ names) => {
+    const lines = text.trim().split("\n");
+    return (
+      lines.length <= 15 &&
+      !/^#!|^\s*(function )?\w+ ?\(\) ?\{/m.test(text) &&
+      (lines.some((l) => /^\s*[$%] \S/.test(l)) ||
+        /(^|[\s-])(bash|sh|shell|console|zsh|terminal|shell-?session)(\s|$)/i.test(names) ||
+        lines.every((l) => command.test(l)))
+    );
+  };
+  function send(/** @type {Element | null} */ block, /** @type {string} */ text = textOf(block)) {
+    const names = namesOf(block);
     // A name is often written just above the code, or in its frame's first line.
     const near = [
       block?.previousElementSibling,
@@ -306,10 +325,11 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
       say: "code",
       text,
       hints: {
-        names: chain.join(" ").replace(/\s+/g, " ").trim(),
+        names,
         near: near.trim(),
         title: document.title,
         url: location.href,
+        ...(isShell(text, names) ? { shell: true } : {}),
       },
     });
   }
@@ -347,6 +367,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }); // keeps the selection
     dom.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (!e.isTrusted) return;
       const what = /** @type {Element} */ (e.target).closest("button")?.dataset.do;
       if (what === "note") note();
       else if (what === "code") {
@@ -456,7 +477,9 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     if (r.width < 90 || r.height < 24) return;
     over = block;
     const u = make(),
-      fresh = u.code.hidden;
+      fresh = u.code.hidden,
+      says = isShell(textOf(block), namesOf(block)) ? "Into a terminal" : "Open in the editor";
+    u.code.firstElementChild.ariaLabel = u.code.querySelector("span").textContent = says;
     u.code.hidden = false;
     if (fresh) raise();
     const w = 30,

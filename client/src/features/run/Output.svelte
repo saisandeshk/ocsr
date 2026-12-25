@@ -11,6 +11,7 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
+  import { languages } from "../languages/languages.svelte";
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
@@ -56,13 +57,17 @@
               ? "warn"
               : "bad",
   );
+  /** The first program of a language may wait for its compiler or its packages to arrive. */
+  const comes = $derived(s?.phase === "building" ? languages.tools[s.lang] : undefined);
   const says = $derived(
     !s
       ? ""
       : done
         ? s.message || "Finished"
         : s.phase === "building"
-          ? "Building"
+          ? comes && comes.phase !== "failed"
+            ? `${comes.phase === "installing" ? "Installing" : "Fetching"} ${comes.what}`
+            : "Building"
           : s.waiting
             ? "Waiting for input"
             : s.message || "Running",
@@ -79,9 +84,10 @@
             ? [
                 s.runMs !== undefined && took(s.runMs),
                 s.peakKb && amount(s.peakKb * 1024),
-                s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
+                s.cached || !s.buildMs || s.buildMs < 5 || s.runMs === undefined ? "" : `built in ${took(s.buildMs)}`,
               ]
             : [
+                comes?.phase === "downloading" && `${amount(comes.loaded)} of ${amount(comes.total)}`,
                 clock > 700 && took(clock, true),
                 s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
               ]),
@@ -227,6 +233,30 @@
         {:else}<p><code>{s.missing}</code> is not installed here.</p>
           <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
             {runner.installing ? "Installing" : "Install it and run again"}
+          </Button>{/if}
+      </div>{/if}
+    {#if s.library && done}<div class="offer">
+        <p>
+          {#if s.library.startsWith("-m32")}This program is built for 32-bit machines (<code>-m32</code>), and this one
+            has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
+              {s.library}
+            </code> belongs to a library that is not on this machine.{/if}
+          {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
+            administrator.{/if}
+        </p>
+        {#if s.libraryBy === undefined}<Button
+            size="s"
+            look="path"
+            busy={!!runner.library}
+            onclick={() => runner.fetch(s!.library!)}
+          >
+            {runner.library || "Get it and run again"}
+          </Button>{:else if s.libraryBy}<Button
+            size="s"
+            icon={SquareTerminal}
+            onclick={() => runner.byHand(s!.libraryBy!)}
+          >
+            Write the command
           </Button>{/if}
       </div>{/if}
     {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}

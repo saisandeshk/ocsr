@@ -42,7 +42,7 @@
         ? ([
             "line",
             { label: "Copy address", run: () => void navigator.clipboard.writeText(s.url!) },
-            { label: "Open in a browser tab", run: () => void window.open(s.url, "_blank", "noopener") },
+            { label: "Open in your browser", run: () => void window.open(s.url, "_blank", "noopener") },
           ] as Item[])
         : []),
     ];

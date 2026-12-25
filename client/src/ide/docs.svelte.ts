@@ -114,10 +114,17 @@ export class Docs {
         bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
       });
     }
-    if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
-    // What stands below a colon says it better than lines that were moved under a bracket.
-    const step = grammarOf(lang) === "python" && /:[ \t]*(?:#.*)?\r?\n( +)\S/.exec(text)?.[1].length;
-    if (step) model.updateOptions({ tabSize: step, indentSize: step, insertSpaces: true });
+    if (text) {
+      model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
+      // Lines moved under a bracket are taken for steps of 5 or 7, which nobody uses. In Python only what stands below a colon tells.
+      const guess = model.getOptions().tabSize;
+      const below = /:[ \t]*(?:#.*)?\r?\n( +|\t)\S/.exec(text)?.[1];
+      const step =
+        grammarOf(lang) === "python"
+          ? below !== "\t" && (below?.length ?? prefs.tabSize)
+          : (guess === 5 || guess === 7) && prefs.tabSize;
+      if (step) model.updateOptions({ tabSize: step, indentSize: step, insertSpaces: true });
+    }
     void this.color(d, lang);
     model.onDidChangeContent(() => {
       // A text that was sent and never answered may be on the disk: then the old one has to be sent again.

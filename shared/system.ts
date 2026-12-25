@@ -18,7 +18,8 @@ export type System = {
   runs: "service" | "background";
   boot: boolean;
   /** What to paste on a laptop, for each kind there is a way for. */
-  lines: { windows?: string; linux?: string };
+  /** `tab`: for a browser on a laptop where nothing is installed. */
+  lines: { windows?: string; linux?: string; tab?: string };
   laptops: string[];
   /** How the last update ended, for a while after it: what it brought, or why it failed. */
   updated: (UpdateEnd & { changes: string[] }) | null;

@@ -2,7 +2,6 @@
 import { Search } from "@lucide/svelte";
 import type { Found } from "../../../../shared/search";
 import { command, run } from "../../core/commands.svelte";
-import { on } from "../../core/events.svelte";
 import { registerFinder, registerScreen, type Found as Row } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
 import { ide } from "../../ide/ide.svelte";
@@ -23,6 +22,7 @@ const row = (h: Found): Row => ({
   text: h.kind === "topic" ? undefined : h.kind === "word" ? h.text : h.head ? `${h.head}: ${h.text}` : h.text,
   run: () => openHit(h),
 });
+const many = (s: string) => s.trim().split(/\s+/).length;
 const some = (id: string, heading: string, order: number, kinds: string[], most: number) =>
   registerFinder({
     id,
@@ -33,6 +33,8 @@ const some = (id: string, heading: string, order: number, kinds: string[], most:
       const best = a.hits[0]?.score ?? 1;
       const list = a.hits
         .filter((h) => kinds.includes(h.kind) && h.score > best * (id === "words" ? 0.5 : 0.22))
+        // "git bisect run" is not what "git" means.
+        .filter((h) => h.kind !== "word" || many(h.title) <= many(q))
         .slice(0, most);
       return list.map(row);
     },
@@ -92,14 +94,12 @@ command(
     run: (q?: string) => go("/search" + (typeof q === "string" && q ? "?q=" + encodeURIComponent(q) : "")),
   },
 );
-on("ide", () => {
-  ide.onMenu(() => [
-    {
-      label: "Find in your lessons",
-      icon: Search,
-      keys: "Alt+F1",
-      run: () =>
-        void run("palette.open", here() || (ide.model()?.getWordAtPosition(ide.editor!.getPosition()!)?.word ?? "")),
-    },
-  ]);
-});
+ide.onMenu(() => [
+  {
+    label: "Find in your lessons",
+    icon: Search,
+    keys: "Alt+F1",
+    run: () =>
+      void run("palette.open", here() || (ide.model()?.getWordAtPosition(ide.editor!.getPosition()!)?.word ?? "")),
+  },
+]);

@@ -39,7 +39,7 @@ export class App {
       } catch (e) {
         console.error(e);
       }
-    const m = JSON.stringify({ name, ...data });
+    const m = JSON.stringify({ name, data });
     for (const c of this.clients) if (c.readyState === 1) c.send(m);
   }
   on(name: string, f: (e: any) => void) {

@@ -252,7 +252,13 @@ test("a shell: its last row is whole, it copies for a program, is called after w
   );
   await until("it is called sleep", async () => (await names()) === "sleep");
   await keyboard.press("Control+Shift+Backquote");
-  await until("a second one", async () => (await names()).startsWith("sleep,") && (await inShell()));
+  const front2 = page.locator(".names [role=tab][aria-selected=true]");
+  // It is in the list before it is in front.
+  await until(
+    "a second one",
+    async () => (await names()).startsWith("sleep,") && (await front2.innerText()).trim() !== "sleep",
+  );
+  await until("with the keyboard", inShell);
   await keyboard.press("Control+Shift+F");
   await until("the box to search in it", async () => (await focused()) === "Find");
   await keyboard.press("Escape");

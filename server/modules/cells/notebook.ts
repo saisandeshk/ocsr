@@ -1,7 +1,7 @@
 // A notebook file (.ipynb) as the text one edits, and that text back into the file. What nobody changed stays as it was,
 // byte for byte: every cell is known by where it stands in the file, and only what is new is written, the way the file
 // is written elsewhere. So a difference in git shows what the owner did, and nothing else.
-import { align, cut, keyOf, markOf, printed, sourceOf, type Kind } from "../../../shared/cells.ts";
+import { align, cut, keyOf, markOf, partsOf, printed, sourceOf, type Kind } from "../../../shared/cells.ts";
 import { Fail } from "../../http.ts";
 
 /** Where something stands: from its first letter to after its last. */
@@ -9,8 +9,21 @@ type Span = [from: number, to: number];
 type Member = { key: string; name: Span; at: Span };
 /** An output as the format has it. */
 export type Saved = { output_type: string; [key: string]: any };
-/** What a run gave: what goes into the file, and the number that stands beside it. */
-export type Result = { outputs: Saved[]; n: number | null };
+/** A control (ipywidgets) as the format has it. */
+export type State = {
+  model_module: string;
+  model_module_version: string;
+  model_name: string;
+  state: Record<string, any>;
+  buffers?: { data: string; encoding: string; path: string[] }[];
+};
+/** Where a notebook keeps them, and the kind of an output that shows one. */
+export const STATES = "application/vnd.jupyter.widget-state+json";
+const VIEW = "application/vnd.jupyter.widget-view+json";
+const shownIn = (all: unknown): string[] =>
+  Array.isArray(all) ? all.flatMap((o) => o?.data?.[VIEW]?.model_id ?? []) : [];
+/** What a run gave: what goes into the file, the number that stands beside it, and the controls that it shows. */
+export type Result = { outputs: Saved[]; n: number | null; controls?: Record<string, State> };
 
 export class Cell {
   at: Span;
@@ -258,6 +271,7 @@ export class Notebook {
   minor = 0;
   private bom = "";
   private list: Span = [0, 0];
+  private about: Span | undefined; // the metadata
 
   /** Throws with one sentence that says what is wrong with it. */
   constructor(data: Buffer | string) {
@@ -297,6 +311,7 @@ export class Notebook {
     const cells = all.get("cells");
     if (!cells || raw[cells.at[0]] !== "[") throw new Error("It has no cells");
     this.list = cells.at;
+    this.about = all.get("metadata")?.at;
     this.metadata = value("metadata") ?? {};
     this.minor = value("nbformat_minor") ?? 0;
     this.cells = elements(raw, cells.at).map((at) => new Cell(raw, at));
@@ -353,13 +368,19 @@ export class Notebook {
       return old && old.kind === c.kind ? this.changed(old, c, style, pad) : this.fresh(old, c, style, pad, ids);
     });
     const between = (a: number, b: number) => raw.slice(cells[a].at[1], cells[b].at[0]);
+    const kept = this.kept(now, style);
+    /** What stands before the cells, or after them. */
+    const around = (from: number, to: number) =>
+      kept && from <= kept.at[0] && kept.at[1] <= to
+        ? raw.slice(from, kept.at[0]) + kept.text + raw.slice(kept.at[1], to)
+        : raw.slice(from, to);
     if (same)
       return (
         this.bom +
         (cells.length
-          ? raw.slice(0, first) +
+          ? around(0, first) +
             made.map((m, i) => (i ? between(i - 1, i) : "") + m).join("") +
-            raw.slice(cells.at(-1)!.at[1])
+            around(cells.at(-1)!.at[1], raw.length)
           : raw)
       );
     const usual = cells.length > 1 ? between(0, 1) : style.step ? "," + style.nl + pad : style.comma;
@@ -370,7 +391,77 @@ export class Notebook {
       const [a, b] = [now[i - 1].old, now[i].old];
       all += (a !== null && b === a + 1 ? between(a, b) : usual) + made[i];
     }
-    return this.bom + raw.slice(0, list[0]) + (made.length ? open + all + end : "[]") + raw.slice(list[1]);
+    return this.bom + around(0, list[0]) + (made.length ? open + all + end : "[]") + around(list[1], raw.length);
+  }
+
+  /** The metadata with the controls that the results show now. One goes when the last result that showed it is gone; one
+   * that no result has shown is somebody's, and stays. */
+  private kept(now: { kind: Kind; old: number | null; result?: Result }[], style: Style) {
+    const { raw, cells, about } = this;
+    const news: Record<string, State> = Object.assign({}, ...now.map((c) => c.result?.controls));
+    const at = (inside: Span | undefined, key: string) =>
+      inside && raw[inside[0]] === "{" ? members(raw, inside).find((m) => m.key === key)?.at : undefined;
+    const widgets = at(about, "widgets");
+    const ours = at(widgets, STATES);
+    const state = at(ours, "state");
+    if (!about || (!state && !Object.keys(news).length)) return null;
+    const had = new Map(state ? members(raw, state).map((m) => [m.key, m.at]) : []);
+    const old = (id: string): State | undefined => had.has(id) && JSON.parse(raw.slice(...had.get(id)!));
+    /** These, all they are made of, and what is shown inside them. */
+    const within = (todo: string[], get: typeof old) => {
+      const all = new Set<string>();
+      for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
+        if (all.has(id)) continue;
+        all.add(id);
+        const s = get(id)?.state;
+        todo.push(...partsOf(s), ...shownIn(s?.outputs));
+      }
+      return all;
+    };
+    const its = (c: Cell) => (raw.slice(...c.at).includes(VIEW) ? shownIn(c.outputs) : []);
+    const after = now.flatMap((c) => {
+      const from = c.old === null ? undefined : cells[c.old];
+      return c.result ? shownIn(c.result.outputs) : from?.kind === c.kind ? its(from) : [];
+    });
+    const shown = within(after, (id) => news[id] ?? old(id));
+    const edits = new Map<string, string | null>();
+    for (const id of within(cells.flatMap(its), old)) if (had.has(id) && !shown.has(id)) edits.set(id, null);
+    const pad = style.step.repeat(4);
+    for (const [id, s] of Object.entries(news))
+      if (JSON.stringify(old(id)) !== JSON.stringify(s)) edits.set(id, written(s, style, pad + style.step));
+    if (!edits.size) return null;
+    if (state) {
+      const text = this.edited(state, edits, style, pad);
+      if (text !== "{}") return { at: state, text };
+      const only = members(raw, widgets!).length === 1;
+      const [from, key, deep] = only ? ([about, "widgets", 1] as const) : ([widgets!, STATES, 2] as const);
+      return { at: from, text: this.edited(from, new Map([[key, null]]), style, style.step.repeat(deep)) };
+    }
+    const all = { state: news, version_major: 2, version_minor: 0 };
+    const [from, key, value, deep] = widgets
+      ? ([widgets, STATES, all, 2] as const)
+      : ([about, "widgets", { [STATES]: all }, 1] as const);
+    const text = written(value, style, style.step.repeat(deep + 1));
+    return { at: from, text: this.edited(from, new Map([[key, text]]), style, style.step.repeat(deep)) };
+  }
+  /** An object with some of its members written anew, added at the end, or taken out (null). The others keep every letter. */
+  private edited(at: Span, news: Map<string, string | null>, style: Style, pad: string): string {
+    const { raw } = this;
+    const all = members(raw, at);
+    const in_ = style.step ? style.nl + pad + style.step : "";
+    const out: string[] = [];
+    const more = new Map(news);
+    for (const m of all) {
+      const text = more.get(m.key);
+      more.delete(m.key);
+      if (text !== null) out.push(raw.slice(m.name[0], m.at[0]) + (text ?? raw.slice(...m.at)));
+    }
+    for (const [key, text] of more) if (text !== null) out.push(quoted(key, style.ascii) + style.colon + text);
+    if (!out.length) return "{}";
+    const open = all.length ? raw.slice(at[0], all[0].name[0]) : "{" + in_;
+    const end = all.length ? raw.slice(all.at(-1)!.at[1], at[1]) : (in_ && style.nl + pad) + "}";
+    const usual = all.length > 1 ? raw.slice(all[0].at[1], all[1].name[0]) : in_ ? "," + in_ : style.comma;
+    return open + out.join(usual) + end;
   }
 
   /** A cell that was there, with only that written anew which is other than before. */

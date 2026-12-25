@@ -116,7 +116,7 @@ test("marks are kept, taken back, announced to every window, and nonsense is ref
   });
   ws.on("message", (m) => {
     const e = JSON.parse(String(m));
-    if (e.name === "progress") heard.push(e.marks);
+    if (e.name === "progress") heard.push(e.data.marks);
   });
   await new Promise((ok, no) => ws.once("open", ok).once("error", no));
   const [a, b] = lessons;

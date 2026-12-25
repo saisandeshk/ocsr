@@ -10,7 +10,8 @@ import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { keepNewest } from "../../newest.ts";
 import { langId, paint, ready } from "../content/paint.ts";
-import { get as read } from "../web.ts";
+import { get as read, nameIn } from "../web.ts";
+import { controlsIn, kept, refsOf } from "./controls.ts";
 import { Notebook, type Saved } from "./notebook.ts";
 import { Paper } from "./paper.ts";
 import { opened } from "./saved.ts";
@@ -19,10 +20,8 @@ import type { Store } from "./store.ts";
 const DAY = 86_400_000;
 const LARGEST = 80 << 20;
 const OPEN = 12;
-// Tests keep their web on this machine; nothing else sets this.
-const may = process.env.OCSR_ALLOW_PRIVATE === "1" ? { may: () => true } : {};
 // Whatever a site calls it: some call a notebook text, some nothing at all.
-const web = (href: string, o: { limit: number; ms: number }) => read(href, { ...o, want: /^/, ...may });
+const web = (href: string, o: { limit: number; ms: number }) => read(href, { ...o, want: /^/ });
 
 /** What a cell is written in when it begins with one of these. */
 const others: Record<string, string> = {
@@ -139,6 +138,9 @@ export class WebNotebooks {
           : {}),
       };
     });
+    const shows = controlsIn(cells.flatMap((c) => c.outputs ?? []));
+    const saved = kept(nb.metadata, shows, this.store, (n) => number.get(n));
+    for (const r of [...refsOf(saved), ...held(Object.values(saved.sheets).flat())]) hold(r);
     const { title, no } = called(name);
     const i = near.indexOf(at.name);
     const beside = (k: number): LessonRef | undefined => {
@@ -170,6 +172,7 @@ export class WebNotebooks {
         lang,
         cells,
         colors: Object.fromEntries(texts.map((f) => [`${f.lang}\0${f.code}`, paint(f.code, f.lang)])),
+        ...(shows.length ? { controls: saved.all, sheets: saved.sheets } : {}),
       },
     };
   }
@@ -215,8 +218,8 @@ export class WebNotebooks {
       if (r.body.length >= LARGEST) throw new Fail(413, "This notebook is larger than 80 MB.");
       const { data, ...said } = bare(r.body);
       if (!data.length) throw new Fail(422, "There is nothing in this file.");
-      const named = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(String(r.headers?.["content-disposition"] ?? ""))?.[1];
-      if (named && !at.name) said.name = decodeURIComponent(named);
+      const named = nameIn(r.headers ?? {});
+      if (named && !at.name) said.name = named;
       new Notebook(data); // throws, and says why, when it is none
       if (said.name || said.title) this.keep(about, JSON.stringify(said));
       this.keep(file, data);

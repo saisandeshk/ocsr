@@ -2,6 +2,7 @@
 import type { Call, Data, Output, Ref, Shown } from "../../../../shared/cells";
 import { emit } from "../../core/events.svelte";
 import { plain } from "./ansi";
+import type { Controls } from "./widgets/controls.svelte";
 
 /** Where results are shown, and what can be done with them there. */
 export type Host = {
@@ -10,6 +11,7 @@ export type Host = {
     ref?: string;
     url?: string;
   };
+  /** Those of the file. */ controls?: Controls;
   /** Goes to the line of a call; without it calls are only words. */ open?: (c: Call) => void;
   /** How a cell is called, and the line in the file, when it still stands there. */ place?: (
     c: Call,

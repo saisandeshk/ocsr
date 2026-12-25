@@ -33,6 +33,7 @@ import type { App } from "./app.ts";
 import { cache, home } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { pins as pinned, python as wanted, type Arch, type Pack, type Tool } from "./pins.ts";
+import { bins } from "./libs.ts";
 
 /** `path` is the program to run. For servers written in JavaScript it is the script to give to Node; for debugpy, the folder for PYTHONPATH. */
 export type Found = { path: string; version: string };
@@ -54,6 +55,7 @@ export const searchPath = [
     join(homedir(), "go/bin"),
     "/usr/local/go/bin",
     "/usr/local/bin",
+    ...bins,
   ]),
 ].filter(Boolean);
 export function which(cmd: string) {
@@ -428,6 +430,10 @@ export class Tools {
     return (await this.ensure(name)).path;
   }
 
+  /** Whether `python` answers at once. The first time it may have packages to fetch. */
+  get settled() {
+    return !!this.best;
+  }
   /** What can run Python this moment: the folder's own environment, ours if it is finished, or the system's. */
   quickPython(dir?: string) {
     return (
@@ -594,6 +600,7 @@ export default function (app: App) {
   if (app.config.fetch !== "later" && process.env.OCSR_FETCH !== "later" && !existsSync(join(cache, "tools")))
     setTimeout(async () => {
       for (const name of ["clangd", "basedpyright", "ruff", "debugpy"]) await tools.ensure(name).catch(() => {});
+      await tools.python().catch(() => {});
     }, 3000).unref();
   app.route("GET", "/api/tools", () => [...tools.busy.values()]);
 }

@@ -6,7 +6,8 @@
 #                                    x bytes, ~ nobody has written this, ~hex only some of its bytes were written, o optimised away, ! gdb cannot say
 #   ["s", address, frames, globals, stack pointer]  a stop. A frame is [function, line, inlined, variables]; a variable is
 #                                    [name, address or null, content, line, parameter, hidden by an inner one, what gdb's
-#                                    printer for a type of the library makes of it: its simple parts in order, or null]
+#                                    printer for a type of the library makes of it: its simple parts in order, or null;
+#                                    for a pointer where it leads, and the text there in hex]
 #   ["m", [content of memory]]       what the recorder shows of the heap at this stop: the bytes at the places asked for
 #   ["i", process]                   the program
 #   ["e", why]                       the end
@@ -276,9 +277,26 @@ def flat(v, out, depth=0):
         out.append("i%d" % int(v))
 
 
-def printed(v):
+def leads(v, sp):
+    """Where a pointer leads: "p0" to NULL, "p-" to nowhere or below the stack, "p+" to somewhere, and for a string its text."""
+    at, to = int(v), v.type.strip_typedefs().target().strip_typedefs()
+    if not at:
+        return ["p0"]
+    if sp - (1 << 22) < at < sp or read(at, 1) is None:
+        return ["p-"]
+    if to.sizeof != 1 or to.code not in (gdb.TYPE_CODE_INT, gdb.TYPE_CODE_CHAR):
+        return ["p+"]
+    raw = b""
+    while len(raw) < 400 and b"\0" not in raw and (more := read(at + len(raw), 8)):
+        raw += more
+    return ["p+", raw[:400].split(b"\0")[0].hex()]
+
+
+def printed(v, sp):
     out = []
     try:
+        if v.type.strip_typedefs().code == gdb.TYPE_CODE_PTR:
+            return leads(v, sp)
         if v.type.strip_typedefs().code != gdb.TYPE_CODE_STRUCT or gdb.default_visualizer(v) is None:
             return None
         flat(v, out)
@@ -312,13 +330,13 @@ def variables_of(frame):
                 break
             b = b.superblock
         symbols[key] = found
-    out, line = [], frame.find_sal().line
+    out, line, sp = [], frame.find_sal().line, int(gdb.newest_frame().read_register("rsp"))
     for s, hidden in symbols[key]:
         try:
             value = s.value(frame) if s.needs_frame else s.value()
             at, held = content(value)
             # Before its line a variable holds anything, and there are values at which gdb falls over.
-            shown = printed(value) if not frame.level() and (s.is_argument or s.line < line) else None
+            shown = printed(value, sp) if not frame.level() and (s.is_argument or s.line < line) else None
         except gdb.error:
             at, held, shown = None, plain("!"), None
         out.append([s.name, at, held, s.line, int(s.is_argument), int(hidden), shown])

@@ -21,6 +21,7 @@ import { Fail, inside } from "../../http.ts";
 import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
+import type { Libs } from "../../libs.ts";
 import { tool, which, words, type Out } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
@@ -41,6 +42,7 @@ export type Build = {
   exe?: string;
   files: string[];
   message?: string;
+  /** The package of a tool that is not on this machine. */ wants?: string;
   /** The tests of a package in Rust: a program for each part that has some. */
   exes?: string[];
 };
@@ -91,6 +93,22 @@ const libraries: [RegExp, string[]][] = [
   [/^sqlite3\.h/, ["-lsqlite3"]],
   [/^openssl\//, ["-lssl", "-lcrypto"]],
   [/^curl\//, ["-lcurl"]],
+  [/^gtest\//, ["-lgtest_main", "-lgtest"]],
+  [/^gmock\//, ["-lgmock_main", "-lgmock", "-lgtest"]],
+  [/^catch2\//, ["-lCatch2Main", "-lCatch2"]],
+  [/^cmocka\.h/, ["-lcmocka"]],
+  [/^SDL2\//, ["-lSDL2"]],
+  [/^liburing/, ["-luring"]],
+  [/^uv\.h/, ["-luv"]],
+  [/^pcap/, ["-lpcap"]],
+  [/^png\.h/, ["-lpng"]],
+  [/^GL\/gl/, ["-lGL"]],
+  [/^GLFW\//, ["-lglfw"]],
+  [/^X11\//, ["-lX11"]],
+];
+/** The flags for a program that includes these headers of the system, from the list above or from what the desk has fetched. */
+export const linked = (app: App, systems: Iterable<string>) => [
+  ...new Set([...systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] ?? app.use<Libs>("libs").links(s))),
 ];
 /** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
@@ -210,6 +228,7 @@ export class Builder {
       return {
         ...this.empty(j),
         message: e.message,
+        wants: /^sudo apt install ([\w.+-]+)$/.exec(e.how ?? "")?.[1],
         text: `${e.message}\r\n${e.how ? `\r\nTo get it, run this in a terminal:\r\n\r\n  \x1b[1m${e.how}\x1b[0m\r\n` : ""}`,
       };
     }
@@ -393,7 +412,7 @@ export class Builder {
       ...flags.filter((f) => /^-(?:Wl,|L|pie|no-pie|static|shared|f(?:no-)?pi[ce])/.test(f)),
       "--",
       ...flags.filter((f) => f.startsWith("-l")),
-      ...[...p.systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] || []),
+      ...linked(this.app, p.systems),
       ...(bare ? [] : ["-lm"]),
     ];
     const cut = link.indexOf("--");

@@ -26,8 +26,11 @@ if (parent !== window) void import("./helper.svelte").then((h) => h.helper.here 
 
 type Serving = { workspace: string; port: number; by: string };
 const beside = (port: number) => openLink(`http://localhost:${port}/`);
+/** Ports where one expects a page. A name server or a game on another port is nobody's website. */
+const pages = /^(80|3\d{3}|4200|4321|5000|5001|5173|5174|6006|7860|8\d{3}|9000|9090)$/;
 on("port", (e: Serving) => {
-  if (e.workspace !== desk.ws?.id || desk.sources.some((s) => s.url && portOf(s.url)?.port === e.port)) return;
+  if (!pages.test(String(e.port)) || e.workspace !== desk.ws?.id) return;
+  if (desk.sources.some((s) => s.url && portOf(s.url)?.port === e.port)) return;
   toast(`${e.by} answers at localhost:${e.port}`, {
     ms: 12_000,
     action: { label: "Open it beside the code", run: () => void beside(e.port) },

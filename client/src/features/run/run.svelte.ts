@@ -9,6 +9,7 @@ import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { terminals } from "../terminal/terminals.svelte";
+import { getLibrary } from "./libraries";
 
 /** How a file is run, remembered with the workspace. `box`: its input comes from `stdin`, not from typing. */
 export type Kept = {
@@ -172,7 +173,8 @@ class Runner {
   }
 
   /* ── Doing ─────────────────────────────────────────────────────────────── */
-  async run(path = this.path) {
+  /** `more`: options for this once. */
+  async run(path = this.path, more?: Partial<RunOptions>) {
     if (!desk.ws) return;
     if (!path)
       return void toast(
@@ -201,7 +203,7 @@ class Runner {
         path,
         args: k.args,
         stdin: k.box ? (k.stdin ?? "") : undefined,
-        options: k.options && $state.snapshot(k.options),
+        options: k.options || more ? { ...$state.snapshot(k.options), ...more } : undefined,
       },
       cols,
       rows,
@@ -225,10 +227,23 @@ class Runner {
       this.installing = false;
     }
   }
-  /** Puts a command into a new terminal. You press Enter. */
-  async byHand(command: string) {
-    await terminals.open({ type: command });
-    ide.show("terminal");
+  /** How far a library is that is being fetched. */
+  library = $state("");
+  /** Gets a header, a library or 32-bit C for the desk alone, then runs the program again. */
+  async fetch(what: string) {
+    this.library = "Looking for it";
+    try {
+      await getLibrary(what, (said) => (this.library = said));
+      await this.run(this.state?.path);
+    } catch (e) {
+      fail(e);
+    } finally {
+      this.library = "";
+    }
+  }
+  /** Puts a command to a prompt. You press Enter. */
+  byHand(command: string) {
+    return terminals.put(command);
   }
   /** The last figures drawn, and by what. They stay until the same program has run again. */
   plots = $state.raw<{ path: string; list: Plot[] } | null>(null);
@@ -275,7 +290,8 @@ class Runner {
   }
 
   /* ── In the editor ─────────────────────────────────────────────────────── */
-  private report(list: Problem[], s?: RunState) {
+  /** What the last build said, whether it was for a run or for the tests. */
+  report(list: Problem[], s?: RunState) {
     this.problems = list;
     ide.setProblems("build", list);
     const c = s?.crash;

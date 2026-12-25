@@ -19,24 +19,19 @@ Nothing here is permanent. Your work is one folder, `~/ocsr`. Everything else ca
    ~/ocsr-code/ocsr restore ocsr-2026-12-25.tar.gz
    ```
 
-3. Paste the line it prints on your laptop. The icon now opens the new machine.
+3. In the app on your laptop, add the new machine under **Settings, This app**. The icon now opens that one.
 
-When you are satisfied, run `ocsr forget OLD-NAME` on the laptop and `ocsr uninstall` on the old machine. That leaves `~/ocsr` there for you to delete.
+When you are satisfied, forget the old one in the same place and run `ocsr uninstall` on it. That leaves `~/ocsr` there for you to delete.
 
 Some courses come from private repositories. For those the new machine has to be signed in to GitHub (`gh auth login`), or you copy the folder over and [name it in the settings](#other-courses).
 
-Two things do not travel by themselves. Books in folders of your own (`books` in the settings) are not inside `~/ocsr`, so copy those too. And if you had set `address` in `~/ocsr/config.json`, it still names the old machine: correct it before you paste the line.
+Two things do not travel by themselves. Books in folders of your own (`books` in the settings) are not inside `~/ocsr`, so copy those too. And if you had set `address` in `~/ocsr/config.json`, it still names the old machine: correct it before you add the machine.
 
 Copying `~/ocsr` yourself works as well. Stop the desk first with `ocsr down`, so that its databases are whole.
 
 ## Two machines
 
-Paste the line of each one on the laptop, or add the second with `ocsr add you@other`.
-
-```sh
-ocsr use          # what there is, and which one the icon opens
-ocsr use tower    # the icon opens tower from now on
-```
+Add the second in the app, under **Settings, This app**. There you also switch between them; the icon opens the one you used last.
 
 The machines know nothing of each other: each has its own workspaces and progress. If two have the same host name, give one a `name` in its settings before you add it.
 
@@ -44,8 +39,10 @@ The machines know nothing of each other: each has its own workspaces and progres
 
 You do not need a second computer.
 
-- **Linux:** set ocsr up on the laptop, then run `ocsr icon`. The same window opens, without a tunnel.
+- **Linux:** set ocsr up on the laptop, then run `ocsr icon`.
 - **Windows:** set it up inside WSL. `ocsr` notices where it is and prints a line for PowerShell on the same computer. Windows then starts WSL and the desk when you click the icon.
+
+Here the desk opens in a window of your browser and not in the app, which is made for a machine somewhere else.
 
 Your work moves in both directions with a backup, as above.
 
@@ -54,6 +51,8 @@ Your work moves in both directions with a backup, as above.
 Change `port` in `~/ocsr/config.json` and run `ocsr restart`. Laptops find the new one by themselves. The port on the laptop is a different one and needs no attention: if it is taken, ocsr uses the next.
 
 ## Another browser
+
+This is for a laptop where the desk opens [in a browser](SETUP.md#in-a-browser-instead) and not in the app.
 
 ```sh
 ocsr browser                   # what it uses now
@@ -111,8 +110,6 @@ If the machine has a recent enough `clangd`, `rust-analyzer`, `gopls`, `zls`, `r
 
 ## Leaving
 
-```sh
-ocsr uninstall    # on the laptop, then on the machine
-```
+[Take the app off the laptop](SETUP.md#taking-it-off), then run `ocsr uninstall` on the machine.
 
 What stays is `~/ocsr`, and you can read it without ocsr: workspaces are plain folders, each with its notes in `notes.md`, books are PDFs, and `desk.db`, with your progress and marks, is a SQLite database.

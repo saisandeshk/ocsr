@@ -18,6 +18,7 @@ import { ending, why } from "./words.ts";
 export type Tools = {
   python(file: string, dir: string, also: string[]): Promise<Start>;
   zig(): Promise<string>;
+  linked?(systems: Iterable<string>): string[];
   debugpy(python: string): Promise<string>;
 };
 

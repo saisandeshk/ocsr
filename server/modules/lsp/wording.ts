@@ -1,25 +1,19 @@
 // What the servers complain of, said once, where the mistake is, and in the words of whoever writes the program.
 import { plainly } from "../../cpp.ts";
 
-type At = { line: number; character: number };
-/** `said` and `was`: the message and the place it came with. A server finds its fixes by them. */
-type Said = { code?: any; message: string; range: { start: At; end: At }; said?: string; was?: { start: At; end: At } };
+/** `said`: the message it came with. A server finds its fixes by it. */
+type Said = { code?: any; message: string; range: { start: { line: number } }; said?: string };
 
-/** clangd marks what comes after a missing semicolon, often on the next line. It belongs behind what comes before. */
-export function semicolons<T extends Said>(list: T[], text: string): T[] {
-  if (!list.some((d) => d.message.startsWith("Expected ';'"))) return list;
-  const lines = text.split("\n");
-  return list.map((d) => {
-    const { line, character } = d.range.start;
-    if (!d.message.startsWith("Expected ';'") || lines[line]?.slice(0, character).trim()) return d;
-    // Only blank lines are between the two: at a comment it marks the right place itself.
-    let n = line - 1;
-    while (n >= 0 && !lines[n].trim()) n--;
-    if (n < 0) return d;
-    const end = lines[n].trimEnd().length;
-    const range = { start: { line: n, character: end - 1 }, end: { line: n, character: end } };
-    return { ...d, was: d.range, range };
-  });
+/** Clang misses a `;` at the word that comes next, often on another line. To the reader it is missing where the line before ends. */
+export function unended(d: any, text: string) {
+  const { line, character } = d.range.start;
+  const all = text.split("\n");
+  if (!/^Expected ';'/.test(d.message) || all[line]?.slice(0, character).trim()) return;
+  const ends = (l: string) => l.replace(/\s*(\/\/[^"]*)?$/, "").length;
+  const i = all.slice(0, line).findLastIndex(ends);
+  if (i < 0) return;
+  const end = { line: i, character: ends(all[i]) };
+  return { start: end, end };
 }
 /** Types as one writes them. Of a long one and the one it stands for, the shorter. */
 export const clang = (message: string) =>

@@ -246,6 +246,15 @@
             }}
           >
             Show the assembly
+          </Button>{/if}{#if can("cost.count")}<Button
+            onclick={() => {
+              sheet.hidePopover();
+              void run("cost.count");
+            }}
+            about="Counts instructions and cache misses, or time, and shows them beside the code"
+            keys="Mod+Alt+Enter"
+          >
+            What each line costs
           </Button>{/if}<Button
           onclick={() => {
             sheet.hidePopover();

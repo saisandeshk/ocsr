@@ -1,8 +1,10 @@
 // Runs in every page opened beside the code, before the page's own scripts, and does nothing in any other tab.
 // Here: where the page is, the keys, the links, the scroll, the sound and the dark look. In study.js: finding, notes, code.
 /** @import { Place } from "../shared/helper.ts" */
+// The app (app/preload.cjs) loads this only where it belongs.
 var ocsr =
-  [...location.ancestorOrigins].at(-1) === "chrome-extension://" + chrome.runtime.id && window.name !== "ocsr-app"
+  chrome.runtime.app ||
+  ([...location.ancestorOrigins].at(-1) === "chrome-extension://" + chrome.runtime.id && window.name !== "ocsr-app")
     ? start()
     : null;
 
@@ -16,7 +18,7 @@ function start() {
   // Kept from before Dark Reader is loaded: it puts one of its own in this place, which does not answer.
   const request = /** @type {(m: any) => Promise<any>} */ (chrome.runtime.sendMessage.bind(chrome.runtime));
   /** @type {any} */
-  let now = { role: "", chords: [], links: [], colors: {}, dark: false, mute: false };
+  let now = { role: "", chords: [], links: [], files: [], colors: {}, dark: false, mute: false };
   const asked = new Map(),
     changed = new Set();
   const on = (/** @type {string} */ ask, /** @type {(m: any) => void} */ f) => asked.set(ask, f);
@@ -81,7 +83,14 @@ function start() {
   /* ── Where the page is ── */
   function follow() {
     const here = (/** @type {string} */ nav, /** @type {number | undefined} */ status = undefined) =>
-      say({ say: "here", url: location.href, key: navigation.currentEntry?.key || "", nav, status });
+      say({
+        say: "here",
+        url: location.href,
+        key: navigation.currentEntry?.key || "",
+        nav,
+        status,
+        type: document.contentType,
+      });
     let title = "",
       icon = "";
     const name = () => {
@@ -124,14 +133,19 @@ function start() {
     on("cookies", ({ list }) =>
       document.dispatchEvent(new CustomEvent("ocsr:cookies", { detail: JSON.stringify(list) })),
     );
+    // Only the cookie's own fields are forwarded, and "wrote" is fixed: the page's world dispatches this event, so a page
+    // must not be able to name another message and have the app act on it.
     document.addEventListener("ocsr:wrote", (/** @type {any} */ e) => {
       try {
-        say({ say: "wrote", ...JSON.parse(e.detail) });
+        const { name, secure, sameSite } = JSON.parse(e.detail);
+        say({ say: "wrote", name, secure, sameSite });
       } catch {}
     });
   }
 
-  /* ── The app's keys. In a text field of the page, the page comes first ── */
+  /* ── The app's keys. In a text field of the page, the page comes first ──
+     A page can make up any event: a key that nobody pressed would start a program here. So only what the reader did counts,
+     and `isTrusted` says so: a page cannot set it. */
   const field = (/** @type {any} */ el) =>
     !!el?.closest?.(
       "textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])",
@@ -166,7 +180,7 @@ function start() {
   function keys() {
     const press = (/** @type {KeyboardEvent} */ e) => {
       const c = chord(e);
-      if (e.isComposing || !now.chords.includes(c)) return false;
+      if (!e.isTrusted || e.isComposing || !now.chords.includes(c)) return false;
       e.preventDefault();
       e.stopImmediatePropagation();
       say({ say: "key", chord: c });
@@ -183,7 +197,7 @@ function start() {
       if (e.defaultPrevented) return;
       const el = /** @type {HTMLElement} */ (e.composedPath()[0]);
       if (field(el) && press(e)) return;
-      if (e.key === "Escape" && !e.isComposing && !document.fullscreenElement) {
+      if (e.isTrusted && e.key === "Escape" && !e.isComposing && !document.fullscreenElement) {
         if ([...closers].some((f) => f())) return;
         if (field(el)) el.blur();
         else say({ say: "key", chord: "Escape" });
@@ -191,7 +205,7 @@ function start() {
     });
     // Ctrl and the wheel zoom this page, not the whole window. Listening only while Ctrl is down keeps scrolling smooth.
     const wheel = (/** @type {WheelEvent} */ e) => {
-      if (!e.ctrlKey) return;
+      if (!e.isTrusted || !e.ctrlKey) return;
       e.preventDefault();
       say({ say: "zoom", by: e.deltaY < 0 ? 1 : -1 });
     };
@@ -216,21 +230,33 @@ function start() {
   /** What Esc closes first: study.js adds its own things. Each says whether it closed something. @type {Set<() => boolean>} */
   const closers = new Set();
 
-  /* ── Links: some open beside this page, some the app opens in its own way ── */
+  /* ── Links: some open beside this page, some the app opens in its own way, and files go into the workspace ── */
   function links() {
+    // A script may press a link for the reader who has just pressed its button, but not by itself. The browser's own word for
+    // that (navigator.userActivation) says yes after a click anywhere in the desk: it travels with the helper's messages.
+    let touched = 0;
+    for (const n of ["pointerdown", "keydown"])
+      addEventListener(n, (e) => e.isTrusted && (touched = Date.now()), { capture: true, passive: true });
     const follow = (/** @type {MouseEvent} */ e) => {
       if (e.defaultPrevented || e.button > 1) return;
       const a = /** @type {HTMLAnchorElement | undefined} */ (
         e.composedPath().find((n) => n instanceof HTMLAnchorElement && n.href)
       );
-      if (!a || a.hasAttribute("download") || !/^https?:$/.test(a.protocol)) return;
+      if (!a || !/^https?:$/.test(a.protocol) || !(e.isTrusted || Date.now() - touched < 1000)) return;
+      const is = (/** @type {string[]} */ list) => list.some((r) => new RegExp(r, "i").test(a.href)),
+        file = now.files && (a.hasAttribute("download") || is(now.files));
+      if (file && e.button === 0 && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        return say({ say: "take", url: a.href, name: a.download || undefined });
+      }
+      if (file || a.hasAttribute("download")) return;
       const aside = e.button === 1 || e.ctrlKey || e.metaKey,
         target = (a.target || document.querySelector("base")?.target || "").toLowerCase(),
         own = a.hostname !== location.hostname || /\.pdf$/i.test(a.pathname);
       if (
         aside ||
         (target && !["_self", "_top", "_parent"].includes(target) && !window.frames[target]) ||
-        (own && now.links.some((/** @type {string} */ r) => new RegExp(r, "i").test(a.href)))
+        (own && is(now.links))
       ) {
         e.preventDefault();
         say({ say: "open", url: a.href, quiet: aside && !e.shiftKey });
@@ -246,7 +272,7 @@ function start() {
     addEventListener(
       "mouseup",
       (e) => {
-        if (e.button === 3 || e.button === 4) {
+        if (e.isTrusted && (e.button === 3 || e.button === 4)) {
           e.preventDefault();
           say({ say: "key", chord: e.button === 3 ? "Alt+ArrowLeft" : "Alt+ArrowRight" });
         }

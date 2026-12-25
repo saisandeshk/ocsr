@@ -124,6 +124,10 @@ export class Stage {
     const root = (this.root = ed.getContainerDomNode());
     root.dataset.cells = "";
     this.off.push(() => delete root.dataset.cells);
+    // Monaco takes what lies between lines for decoration and hides it from screen readers.
+    const between = root.querySelector(".view-zones")!;
+    between.removeAttribute("aria-hidden");
+    this.off.push(() => between.setAttribute("aria-hidden", "true"));
     // The reader takes over.
     for (const e of ["wheel", "pointerdown", "keydown"] as const) {
       root.addEventListener(e, this.free, { capture: true, passive: true });
@@ -642,6 +646,7 @@ export class Stage {
     const name = book.path.split("/").pop()!;
     return {
       from: { title: name, ref: book.path },
+      controls: book.controls,
       place: (call) => {
         const c = call.cell === undefined ? undefined : book.cells.find((c) => c.id === call.cell);
         if (!c) return null;
@@ -721,10 +726,12 @@ function guess(c: Cell, row: number) {
       ? Math.min(24, o.lines.length) * row
       : o.t === "error"
         ? 90
-        : o.size
-          ? Math.min(600, o.size[1])
-          : "text/html" in o.data
-            ? 200
-            : row;
+        : o.control
+          ? 40
+          : o.size
+            ? Math.min(600, o.size[1])
+            : "text/html" in o.data
+              ? 200
+              : row;
   return Math.max(20, 16 + c.outputs.reduce((n, o) => n + one(o) + 8, 0));
 }

@@ -19,6 +19,7 @@
     Ellipsis,
     ExternalLink,
     FileCode,
+    FolderDown,
     Moon,
     PanelRight,
     RotateCw,
@@ -36,10 +37,11 @@
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
   import { desk, identify } from "../../core/desk.svelte";
-  import { emit } from "../../core/events.svelte";
+  import { emit, on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { sourceViews } from "../../core/registry";
   import { fail, toast } from "../../core/toast.svelte";
+  import { offerOf } from "../../../../shared/take";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
@@ -60,6 +62,8 @@
   import { toFile } from "./code";
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
+  import { take } from "../take/take.svelte";
+  import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
   let { source, active }: { source: Source; active: boolean } = $props();
@@ -75,6 +79,9 @@
   let silent = $state(false);
   /** The site says that this page no longer exists. */
   let gone = $state(false);
+  /** What the browser says it is, when it is more than its address. */
+  let type = $state<string>();
+  const offer = $derived(portOf(url) ? undefined : offerOf(url, type));
   let seen = $state.raw<Look | null>(null);
   let hole = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -101,8 +108,10 @@
     if (m.say === "loading") {
       loading = true;
       failed = null;
-    } else if (m.say === "loaded") loading = false;
-    else if (m.say === "failed") {
+    } else if (m.say === "loaded") {
+      loading = false;
+      if (m.saved) void wentAway(m.saved);
+    } else if (m.say === "failed") {
       loading = false;
       void fell(m.url, m.error);
     } else if (m.say === "here") here(m);
@@ -113,6 +122,7 @@
       trail.steps[trail.i].at = m.at;
       mark(m.at);
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
+    else if (m.say === "take") void keepFile(m.url, m.name).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
     else if (m.say === "looks") looked?.(m.text);
@@ -143,7 +153,7 @@
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {
-    const back = walled(m.url);
+    const back = helper.app ? "" : walled(m.url);
     if (back) {
       url = back;
       return void (failed = { url: back, error: "SIGN_IN" });
@@ -154,10 +164,12 @@
     trail = arrive(trail, m, ++seq);
     trails.set(id, trail);
     url = m.url;
+    type = m.type;
     failed = null;
     silent = false;
     gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
-    draft = null;
+    // A page may move by itself while the reader writes where to go next.
+    if (document.activeElement !== field) draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
     if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });
@@ -197,6 +209,23 @@
     url = at;
     failed = { url: at, error };
   }
+  /** A click ended with a file: a PDF opens, anything else may be wanted beside the code. */
+  async function wentAway(at: string) {
+    const l = await ask(at);
+    if (!l?.type || /html/.test(l.type)) return;
+    const first = trail.i < 0;
+    if (pdf(at, l, first)) return;
+    toast(`${l.title} went to your laptop`, {
+      ms: 12_000,
+      action: { label: "Put it into the workspace", run: () => void take(at, { type: l.type, name: "" }) },
+    });
+    if (first) desk.set({ sources: desk.sources.filter((s) => s.id !== id) });
+  }
+  async function keepFile(at: string, name = "") {
+    const s = await identify(at);
+    if (s && s.kind !== "site" && s.kind !== "files") desk.add(s, { after: id });
+    else await take(at, { name });
+  }
   let kin = id; // the last tab opened from here, so that several opened in a row keep their order
   async function beside(href: string, quiet = false) {
     const s = await identify(href);
@@ -206,6 +235,7 @@
   }
   async function keep(text: string, hints: Parameters<typeof toFile>[1]) {
     const f = toFile(text, hints, new Set(ide.files().map((x) => x.path)));
+    if (hints.shell) return void (await terminals.put(f.text));
     await ide.write({ [f.name]: f.text });
     toEditor();
   }
@@ -317,6 +347,8 @@
       untrack(() => desk.mark(id, { passage: undefined }));
     }
   });
+  // The reader's own program was started again: its page follows.
+  $effect(() => on("port", (e) => void (portOf(url)?.port === e.port && reload())));
   // The browser says it is online a little before anything gets through, so once is not enough.
   $effect(() => {
     if (failed?.error !== "INTERNET_DISCONNECTED") return;
@@ -443,7 +475,7 @@
         when: () => live,
         run: () => site.ask(id, { ask: "take", what: "code" }),
       },
-      { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab },
+      { id: "site.tab", title: "Open this page in your browser", group: "Page", icon: ExternalLink, run: tab },
       {
         id: "source.focus",
         title: "Go between the page and the code",
@@ -477,12 +509,25 @@
                 },
               ]
             : []),
+          ...(helper.state?.quiet && !mine
+            ? [
+                {
+                  label: "Advertising",
+                  checked: !!hostPrefs(host).ads,
+                  note: "this site",
+                  run: () => {
+                    setHost(host, { ads: hostPrefs(host).ads ? undefined : true });
+                    setTimeout(reload, 100);
+                  },
+                },
+              ]
+            : []),
           "line",
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
 </script>
 
@@ -576,6 +621,15 @@
           {#if at.plain}<i>{at.plain}</i>{/if}<b>{at.host}</b>{at.rest}
         </span>
       </form>
+      {#if offer}<Button
+          look="quiet"
+          size="s"
+          icon={FolderDown}
+          label="Put {offer.name || 'this file'} into the workspace"
+          onclick={() => void take(url, { type })}
+        >
+          <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
+        </Button>{/if}
       {#if zoom !== 1 && live}<Button look="quiet" size="s" label="Back to 100%" keys="Mod+0" onclick={() => scale(0)}>
           <span class="num">{Math.round(zoom * 100)}%</span>
         </Button>{/if}
@@ -606,14 +660,14 @@
             Archived copy
           </Button>{/if}
         <Button look={bad.retry || bad.plain ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>
-          {bad.old ? "Browser tab" : "Open in a browser tab"}
+          {bad.old ? "Your browser" : "Open in your browser"}
         </Button>
       </Notice>
     {:else if helper.old}<Notice
         title="The helper is older than the desk"
-        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in a browser tab."
+        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in your browser."
       >
-        <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
+        <Button icon={ExternalLink} onclick={tab}>Open in your browser</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
           src={enter(url, location.origin)}
@@ -625,7 +679,7 @@
         name={siteName(url)}
         title={seen.title || titleOf(url)}
         text="This site does not open inside other pages. It can stand beside this window instead."
-        note="Opened from the ocsr icon on your laptop, every site opens right here, with your own sign-ins."
+        note="In the ocsr app every site opens right here, with your own sign-ins. Settings, This desk says how to get it."
       >
         <Button look="solid" icon={PanelRight} onclick={aside}>Open beside this window</Button><Button onclick={tab}>
           Open in a tab

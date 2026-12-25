@@ -85,7 +85,7 @@ const levels = [8, 8, 4, 2, 1];
 const names: Severity[] = ["error", "error", "warning", "info", "hint"];
 const code = (d: any) => (d.code === undefined ? undefined : String(d.code?.value ?? d.code));
 export const marker = (d: any, uri: (u: string) => M.Uri): M.editor.IMarkerData => ({
-  ...range(d.range),
+  ...range(d.at || d.range),
   severity: levels[d.severity || 1],
   message: d.message,
   source: d.source,
@@ -97,17 +97,20 @@ export const marker = (d: any, uri: (u: string) => M.Uri): M.editor.IMarkerData 
     message: r.message,
   })),
 });
-export const problem = (d: any, path: string, server: string): Problem => ({
-  path,
-  line: d.range.start.line + 1,
-  column: d.range.start.character + 1,
-  endLine: d.range.end.line + 1,
-  endColumn: d.range.end.character + 1,
-  severity: names[d.severity || 1],
-  message: d.message,
-  source: d.source || server,
-  code: code(d),
-});
+export const problem = (d: any, path: string, server: string): Problem => {
+  const at = range(d.at || d.range);
+  return {
+    path,
+    line: at.startLineNumber,
+    column: at.startColumn,
+    endLine: at.endLineNumber,
+    endColumn: at.endColumn,
+    severity: names[d.severity || 1],
+    message: d.message,
+    source: d.source || server,
+    code: code(d),
+  };
+};
 
 /* ── Symbols and places ──────────────────────────────────────────────────── */
 

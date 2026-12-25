@@ -1,0 +1,26 @@
+{
+  "name": "ocsr",
+  "productName": "ocsr",
+  "desktopName": "ocsr.desktop",
+  "version": "1.0.0",
+  "description": "Your learning desk, in a window of its own",
+  "homepage": "https://github.com/saisandeshk/ocsr",
+  "author": "saisandeshk",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --config builder.yml --publish never"
+  },
+  "devDependencies": {
+    "@types/ssh2": "1.15.6",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@ghostery/adblocker": "2.20.3",
+    "ssh2": "2.0.0"
+  }
+}

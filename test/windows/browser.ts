@@ -1,45 +1,16 @@
-// On a real Windows: someone pastes the line, says yes and types a password, opens the icon, loses the connection and
-// leaves again. Windows PowerShell 5.1, Windows' own SSH, a real browser; the keyboard is a pseudo console.
-// GitHub runs this (.github/workflows/windows.yml). The machine is Ubuntu in WSL (machine.sh), reached over real SSH.
+// The second way on a real Windows, for a laptop that refuses the app: someone pastes the line, says yes and types a password, opens the
+// icon, loses the connection and leaves again. Windows PowerShell 5.1, Windows' own SSH, a real browser.
+// GitHub runs this (.github/workflows/windows.yml).
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { spawn } from "@lydell/node-pty";
+import { Console, local, look, picture, place, running, titles, until, wait } from "./lib.ts";
 
-const from = process.env.FROM!; // https://raw.githubusercontent.com/<owner>/<repo>/<commit>/laptop
-const local = join(process.env.LOCALAPPDATA!, "ocsr");
-const pictures = resolve("pictures");
-mkdirSync(pictures, { recursive: true });
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until<T>(what: string, ask: () => T, seconds = 60): Promise<NonNullable<T>> {
-  for (const end = Date.now() + seconds * 1000; ; await wait(400)) {
-    const v = ask();
-    if (v) return v;
-    if (Date.now() > end) throw new Error(`Waited in vain: ${what}`);
-  }
-}
-/** Runs a piece of PowerShell on the side, to look at the laptop. */
-const look = (script: string) =>
-  execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], {
-    encoding: "utf8",
-  }).trim();
-const picture = (name: string) =>
-  look(
-    `Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $p = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($p); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $p.Save('${join(pictures, name + ".png")}')`,
-  );
-const running = (match: string) =>
-  look(
-    `@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ${match} } | ForEach-Object { $_.ProcessId }) -join ' '`,
-  ).split(" ").filter(Boolean).map(Number); // prettier-ignore
 const keepers = () => running(`$_.Name -eq 'powershell.exe' -and $_.CommandLine -like '*ocsr.ps1* _keep*'`);
 const tunnels = () => running(`$_.Name -eq 'ssh.exe' -and $_.CommandLine -like '* -N -L *'`);
 const windows = () =>
   running(`$_.CommandLine -like '*--user-data-dir=*ocsr*profile*' -and $_.CommandLine -notlike '*--type=*'`);
-const titles = () =>
-  look(`(Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }) -join "\n"`); // prettier-ignore
 const state = () => (existsSync(join(local, "state")) ? readFileSync(join(local, "state"), "utf8").trim() : "");
 const close = (pids: number[]) =>
   pids.forEach((p) => look(`Stop-Process -Id ${p} -Force -ErrorAction SilentlyContinue`));
@@ -48,55 +19,12 @@ const desk = async (path: string): Promise<any> => {
   const { origin, key } = JSON.parse(readFileSync(join(local, "helper", "config.json"), "utf8"));
   return (await fetch(origin + path, { headers: { Authorization: "Bearer " + key } })).json();
 };
-const place = (name: string) => look(`[Environment]::GetFolderPath('${name}')`);
-
-/** Someone at a PowerShell window, as it is on a new laptop: no script files allowed. */
-class Console {
-  said = "";
-  private p = spawn("powershell.exe", ["-NoLogo", "-ExecutionPolicy", "Restricted"], {
-    cols: 160,
-    rows: 50,
-    cwd: process.env.USERPROFILE,
-    env: process.env as Record<string, string>,
-  });
-  constructor() {
-    this.p.onData((d) => {
-      this.said += d.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, "");
-    });
-  }
-  type(text: string) {
-    this.p.write(text + "\r");
-  }
-  async hears(what: RegExp, seconds = 90) {
-    try {
-      await until(String(what), () => what.test(this.said), seconds);
-    } catch (e) {
-      picture("console-" + Date.now());
-      throw new Error(`${(e as Error).message}\nThe window says:\n${this.said.slice(-3000)}`);
-    }
-    const heard = this.said;
-    this.said = "";
-    return heard;
-  }
-  shut() {
-    this.p.kill();
-  }
-}
 const ps = new Console();
 after(() => ps.shut());
-/** GitHub sometimes answers that it is busy. Then one pastes the line again. */
-async function paste(to: string, then: RegExp) {
-  for (let left = 4; ; left--) {
-    ps.type(`$ocsr='${to}'; irm ${from}/ocsr.ps1 | iex`);
-    const heard = await ps.hears(new RegExp(`${then.source}|Error 50[0-9][\\s\\S]*PS .*>`), 120);
-    if (then.test(heard) || !left) return heard;
-    await wait(5000);
-  }
-}
 
 test("the line is pasted, and the icon and the window are there", { timeout: 240_000 }, async (t) => {
   await ps.hears(/PS .*>/);
-  await paste("ada@127.0.0.1:2222", /continue connecting/);
+  await ps.paste("browser.ps1", "ada@127.0.0.1:2222", /continue connecting/);
   ps.type("yes");
   await ps.hears(/password:/);
   ps.type("open sesame");
@@ -249,7 +177,7 @@ test("nothing is left after uninstalling", { timeout: 60_000 }, async (t) => {
 });
 
 test("without a second computer: ocsr in WSL opens the same way", { timeout: 180_000 }, async (t) => {
-  t.diagnostic(await paste("wsl:Ubuntu-24.04", /ocsr is ready[\s\S]*PS .*>/));
+  t.diagnostic(await ps.paste("browser.ps1", "wsl:Ubuntu-24.04", /ocsr is ready[\s\S]*PS .*>/));
   await until("the desk", () => state().startsWith("up"));
   await until("the window", () => windows().length);
   await wait(10_000);

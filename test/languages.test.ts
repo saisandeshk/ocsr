@@ -288,10 +288,7 @@ test("a mistake is said once, where it was made, in types as one writes them, an
   const s = await server("clangd", "semi.c", "c", c);
   if (!s) return t.skip("clangd is not here yet");
   const [semi] = (await s.problems())!;
-  assert.deepEqual(
-    [semi.message, semi.range.start],
-    ["Expected ';' at end of declaration", { line: 3, character: 12 }],
-  );
+  assert.deepEqual([semi.message, semi.at.start], ["Expected ';' at end of declaration", { line: 3, character: 13 }]);
   const fix = await s.ask("codeAction", 0, 0, { range: semi.range, context: { diagnostics: [semi] } });
   assert.ok(
     fix.some((a: any) => /insert ';'/i.test(a.title)),

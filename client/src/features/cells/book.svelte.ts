@@ -21,6 +21,7 @@ import { socket } from "../../core/api";
 import { toast } from "../../core/toast.svelte";
 import type { Doc } from "../../ide/docs.svelte";
 import { dialectOf, type Dialect } from "../lesson/dialects";
+import { Controls } from "./widgets/controls.svelte";
 
 export class Cell {
   id = Math.random().toString(36).slice(2, 12);
@@ -53,6 +54,7 @@ export class Book {
   cells = $state.raw<Cell[]>([]);
   session = $state.raw<SessionState>({ phase: "none" });
   names = $state.raw<Named[]>([]);
+  controls = new Controls((m) => this.say(m));
   /** Something runs or waits. */ busy = $state(false);
   /** How often the session came to rest: what lives in it may be other than before. */ turns = $state(0);
   /** The desk's clock, minus this one. */ ahead = 0;
@@ -138,6 +140,7 @@ export class Book {
     ws.onmessage = (e) => this.said(JSON.parse(e.data));
     ws.onclose = (e) => {
       this.open = false;
+      this.controls.lost();
       if (!this.closed && e.code !== 4004) this.retry = window.setTimeout(() => this.connect(workspace), 1000);
     };
   }
@@ -183,6 +186,7 @@ export class Book {
       this.order = this.cells.map((c) => c.id).join();
     }
     const by = new Map(this.cells.map((c) => [c.id, c]));
+    this.controls.hear(m, by);
     if (m.all) {
       const here = new Map(m.all.map((s) => [s.id, s]));
       for (const c of this.cells) {

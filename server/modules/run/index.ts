@@ -10,11 +10,14 @@ import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
+import type { Libs } from "../../libs.ts";
+import type { Counter } from "../cost/index.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
-import { guard, launch, PATH, pipes, words } from "./guard.ts";
+import { guard, launch, PATH, pipes, which, words } from "./guard.ts";
+import { lacks } from "./lacks.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Plots } from "./plots.ts";
 import { Files, fromText, fromTsc } from "./problems.ts";
@@ -71,6 +74,18 @@ export default function (app: App) {
     const entry = inside(dir, request.path);
     const lang = langOf(request.path);
     const abort = new AbortController();
+    // Counting and checking exclude each other, and a lesson's surroundings have no room for either.
+    const counts = !!request.options?.count && ["c", "cpp", "asm", "rust", "zig", "python"].includes(lang);
+    if (counts)
+      request = {
+        ...request,
+        options: {
+          ...request.options,
+          sanitize: "",
+          lesson: undefined,
+          flags: request.options!.flags?.replace(/-fsanitize=\S+/g, ""),
+        },
+      };
     let drawing: ReturnType<Plots["begin"]> | undefined;
     const id = randomUUID().slice(0, 8);
     const l: Live = {
@@ -96,6 +111,12 @@ export default function (app: App) {
       abort.abort();
     };
 
+    /** What the compiler or the linker did not find on this machine, and how it can be had. */
+    const wanting = (text: string, tool?: string) => {
+      const what = tool ? "=" + tool : lacks(text);
+      const libs = app.use<Libs>("libs");
+      return what ? { library: what, ...(libs.able ? {} : { libraryBy: libs.command(what) }) } : {};
+    };
     const run = async (): Promise<Partial<RunState>> => {
       if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
       const b = await builder.build(workspace, request, abort.signal);
@@ -105,6 +126,7 @@ export default function (app: App) {
         const n = b.problems.filter((p) => p.severity === "error").length;
         return {
           ...built,
+          ...wanting(b.text, b.wants),
           ok: false,
           code: null,
           message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build"),
@@ -114,27 +136,46 @@ export default function (app: App) {
       const lesson = request.options?.lesson;
       const sanitize = native ? checked(request.options) : "";
       const args = [...b.args, ...words(request.args)];
+      const counting =
+        counts &&
+        (await app.use<Counter>("cost").wrap(
+          {
+            file: b.file,
+            args,
+            own: b.args.length - (b.args.at(-2) === "-m" ? 2 : 1),
+            lang,
+            path: request.path,
+            cwd: b.cwd,
+            dir,
+            options: request.options!,
+          },
+          (message) => set({ message }),
+        ));
       const files = new Files(dir, b.cwd);
       if (request.options?.warnings && b.text) out(says(b.text));
       if (lang === "python" && !lesson && !o.plain)
         drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
-      const how = await launch(b.file, args, {
+      const how = await launch(counting ? counting.file : b.file, counting ? counting.args : args, {
         stdin: request.stdin,
-        name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
-        watch: native && !sanitize,
-        fixed: request.options?.fixed || !!lesson,
+        name: counting ? undefined : b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
+        watch: native && !sanitize && !counting,
+        // ThreadSanitizer keeps its notes at fixed addresses. Where the kernel scatters memory widely, it loses its way now and
+        // then, and never ends.
+        fixed: request.options?.fixed || !!lesson || sanitize === "thread",
         clean: !!lesson,
         exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined,
         env: {
           ...b.env,
           ...drawing?.env,
-          ...(lesson ? await recorded(lesson, b.cwd) : { OCSR_WORKSPACE: workspace }),
+          ...(lesson
+            ? await recorded(lesson, b.cwd, lang === "python" ? b.file : "", lang)
+            : { OCSR_WORKSPACE: workspace }),
         },
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");
-      set({ ...built, phase: "running", began: Date.now() });
+      set({ ...built, phase: "running", began: Date.now(), message: counting ? "Counting" : undefined });
       const types =
         lang === "typescript"
           ? builder.types(workspace, request.path, abort.signal).then(
@@ -193,25 +234,34 @@ export default function (app: App) {
           look(60);
         }
       });
+      const cost = counting ? await counting.done() : null;
+      const trouble = counting && !cost ? counting.trouble() : "";
+      if (trouble) out(says(trouble + "\n"));
       const text = l.show.tape.text().toString();
       const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped });
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
-      const lacks =
+      const module =
         lang === "python" && end.code
           ? // Not `sklearn.cross_validation`: sklearn is there, and has no such part any more.
             /ModuleNotFoundError: No module named '(\w+)'/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
           : undefined;
       const pythons = app.use<Pythons>("pythons");
-      const missing = lacks && {
-        missing: lacks,
-        ...(pythons.offers(lacks) ? {} : { install: pythons.command([lacks], dirname(entry), dir) }),
+      const missing = module && {
+        missing: module,
+        ...(pythons.offers(module) ? {} : { install: pythons.command([module], dirname(entry), dir) }),
       };
       if (types)
         void types.then(
           (p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] }),
         );
-      return { ...end, ...missing, problems: [...b.problems, ...end.problems, ...more] };
+      return {
+        ...end,
+        ...(cost ? { cost } : {}),
+        ...missing,
+        ...(lang === "make" && end.code ? wanting(text) : {}),
+        problems: [...b.problems, ...end.problems, ...more],
+      };
     };
     on({ state: l.state });
     l.done = run()
@@ -234,18 +284,19 @@ export default function (app: App) {
   }
 
   /** The surroundings the programs of a course were recorded in: its Python first on the path, plain English, a home of their own. */
-  async function recorded(lesson: string, cwd: string): Promise<Record<string, string>> {
+  async function recorded(lesson: string, cwd: string, own: string, lang: string): Promise<Record<string, string>> {
     const c = builder.course(lesson);
-    const path = c?.path.length
-      ? c.path
-      : [
-          dirname(
-            await builder.python(lesson).then(
-              (p) => p.python,
-              () => "/usr/bin/python3",
-            ),
-          ),
-        ];
+    // Only a script may want Python too, with its packages, and only it waits for them.
+    const python =
+      own ||
+      (lang === "bash" &&
+        (await builder.python(lesson).then(
+          (p) => p.python,
+          () => "",
+        ))) ||
+      which("python3") ||
+      "/usr/bin/python3";
+    const path = c?.path.length ? c.path : [dirname(python)];
     return {
       LANG: "C.UTF-8",
       LC_ALL: "C.UTF-8",

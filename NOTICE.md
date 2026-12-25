@@ -39,6 +39,16 @@ Websites, videos and books you open belong to their authors. ocsr shows them to 
 | [marked](https://marked.js.org/) | MarkedJS, Christopher Jeffrey | MIT |
 | [jsdiff](https://github.com/kpdecker/jsdiff) | Kevin Decker | BSD-3-Clause |
 
+## In the app on the laptop
+
+| What | By | Licence |
+| --- | --- | --- |
+| [Electron](https://www.electronjs.org/), with Chromium and Node.js in it | OpenJS Foundation and Electron contributors; The Chromium Authors | MIT; Chromium's parts are named in `LICENSES.chromium.html` beside the app |
+| [Ghostery's adblocker](https://github.com/ghostery/adblocker) and its parts, which keep advertising away | Ghostery, Rémi Berson and contributors | MPL-2.0 |
+| [tldts](https://github.com/remusao/tldts) | Rémi Berson | MIT |
+
+[electron-builder](https://www.electron.build/) packs it.
+
 ## Used by the server
 
 | What | By | Licence |

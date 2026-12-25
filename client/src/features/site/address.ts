@@ -99,7 +99,7 @@ export function trouble(href: string, error: string): Trouble {
   const is = (r: RegExp) => r.test(error);
   if (is(/SIGN_IN/))
     return {
-      title: "Google signs you in only in a browser tab",
+      title: "Google signs you in only in your browser",
       text: "Sign in there and come back. The page then opens here by itself.",
       retry: false,
     };
@@ -119,7 +119,7 @@ export function trouble(href: string, error: string): Trouble {
   if (is(/CERT|SSL/))
     return {
       title: `The connection to ${host} is not private`,
-      text: "Its certificate is not valid. Old sites often still open without encryption. A browser tab shows the details.",
+      text: "Its certificate is not valid. Old sites often still open without encryption. Your browser shows the details.",
       retry: false,
       plain: true,
       old: true,
@@ -152,5 +152,5 @@ export function trouble(href: string, error: string): Trouble {
       plain: true,
       old: true,
     };
-  return { title: `${host} did not open`, text: "Try again, or open it in a browser tab.", retry: true };
+  return { title: `${host} did not open`, text: "Try again, or open it in your browser.", retry: true };
 }

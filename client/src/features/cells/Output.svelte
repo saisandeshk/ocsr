@@ -29,7 +29,7 @@
         <Table2 size={13} strokeWidth={1.75} />{table.about}
       </button>
     </p>{/if}
-  {#if !(o.t === "show" && o.live)}<span class="acts">
+  {#if !(o.t === "show" && (o.live || o.control))}<span class="acts">
       <Button look="quiet" size="s" icon={copied ? Check : Copy} label="Copy" onclick={take} /><Button
         look="quiet"
         size="s"

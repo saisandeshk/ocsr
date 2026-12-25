@@ -452,11 +452,11 @@ test("Python: an unknown module can be installed by hand, and the environment ab
   mkdirSync(join(lib, "madeup"));
   writeFileSync(join(lib, "madeup/__init__.py"), 'word = "found"\n');
   await news.until(() =>
-    news.said.some((m) => m.name === "packages" && m.paths.some((p: string) => p.includes("madeup"))),
+    news.said.some((m) => m.name === "packages" && m.data.paths.some((p: string) => p.includes("madeup"))),
   );
   assert.equal((await run("src/odd.py")).text, "found\n");
   assert.ok(!JSON.stringify((await d.api("GET", `/workspaces/${w}/tree`)).data).includes("venv"));
-  assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.paths).includes("venv")));
+  assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.data.paths).includes("venv")));
   // A shell has the same one, first on its path.
   const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
   const shell = await open(`/ws/terminal/${w}/${id}`);

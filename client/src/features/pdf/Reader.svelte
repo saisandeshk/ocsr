@@ -16,13 +16,14 @@
     X,
   } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
-  import type { Book, Highlight, Place } from "../../../../shared/pdf";
+  import { lastOf, type Book, type Highlight, type Place } from "../../../../shared/pdf";
   import type { Source } from "../../../../shared/types";
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit, on } from "../../core/events.svelte";
   import { look, prefs, setPref } from "../../core/prefs.svelte";
+  import { signed } from "../../core/signed";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
@@ -81,7 +82,13 @@
       if (e.url === url) getting = { got: e.got, total: e.total };
     });
     try {
-      const b = await api.post<Book>("/library/fetch", { url });
+      const b = await api.post<Book>("/library/fetch", { url }).catch(async (e) => {
+        // Refused, or a page instead of it: the reader may have signed in there.
+        const got = [403, 415].includes(e.status) && (await signed.fetch?.(url));
+        if (!got || !(await got.data.slice(0, 1024).text()).includes("%PDF-")) throw e;
+        const name = (got.name || lastOf(new URL(url))).replace(/(\.pdf)?$/i, ".pdf");
+        return await api.post<Book>(`/library?${new URLSearchParams({ name, url })}`, got.data);
+      });
       desk.patch(source.id, { ref: b.id, title: b.title, by: b.by, url: b.url || url }, source.title);
     } catch (e: any) {
       refused = e.message;
@@ -708,7 +715,7 @@
           look="quiet"
           onclick={() => window.open(source.url, "_blank", "noopener")}
         >
-          Open in a browser tab
+          Open in your browser
         </Button>
       </div>
     </div>
@@ -756,7 +763,7 @@
             look="quiet"
             onclick={() => window.open(source.url, "_blank", "noopener")}
           >
-            Open in a browser tab
+            Open in your browser
           </Button>{/if}
       </div>
     </div>

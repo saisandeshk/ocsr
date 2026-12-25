@@ -83,6 +83,10 @@ export default function (app: App) {
   app.on("packages", (e) => {
     for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
   });
+  // clangd learns from its environment where headers are, and only when it starts.
+  app.on("libs", (e) => {
+    if (e.phase === "ready") for (const s of sessions.values()) if (s.name === "clangd") void s.restart();
+  });
   app.on("path", (e) => {
     for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);
   });

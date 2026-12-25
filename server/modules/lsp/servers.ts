@@ -6,7 +6,7 @@ import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
-import { clang, rust, semicolons, shell } from "./wording.ts";
+import { clang, rust, shell, unended } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -36,8 +36,8 @@ export type Spec = {
   seen?: (text: string, path: string) => string;
   /** Which of the problems it reports are any. */
   fitting?: (list: any[], text: string, path: string) => any[];
-  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`, a place in `was`: servers look for fixes by them. */
-  diagnose?: (d: any, all: any[]) => any;
+  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
+  diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Added below a document's text, for the server only. */
@@ -265,10 +265,9 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
-    fitting: semicolons,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
-    diagnose(d, all) {
+    diagnose(d, all, text) {
       const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
       const notes = d.relatedInformation as any[] | undefined;
       if (/^In included file: /.test(d.message) && inside(notes?.[0]))
@@ -276,6 +275,7 @@ export const specs: Record<string, Spec> = {
       return {
         ...d,
         said: d.message,
+        at: unended(d, text),
         message: clang(d.message),
         relatedInformation: notes?.filter(
           (n) =>

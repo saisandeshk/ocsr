@@ -8,10 +8,13 @@ A learning desk for one person. On the left is whatever you are learning from: a
 </picture>
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
+- **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. Point at code on any page and it goes to the editor, or to a terminal when it is something to type. (Ctrl+click on a file still saves it to the laptop.)
 - **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made.
 - **Notebooks are at home here.** An `.ipynb` opens in the editor with its results and runs cell by cell, and so does a Python file with `# %%` lines. Paste a link to one on GitHub, Colab or Kaggle and it reads like a lesson. Press Run on a cell, and your own copy opens beside it and runs up to there; the packages it asks for are installed on the way.
+- **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
 - **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
 - **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
+- **What does every line cost?** `Ctrl+Alt+Enter` counts the instructions, the cache misses and the wrong guesses of a compiled program and writes them beside the code, and for Python how often each line ran and how long. A sentence says why: "While `k` moves, `b[k][j]` goes from row to row: each step jumps over a whole row". Change the code, count again, and see what it has saved.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 
@@ -24,15 +27,15 @@ git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
 ~/ocsr-code/ocsr
 ```
 
-**2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It may ask once for your password on the machine. Then there is an ocsr icon in your menu, and the desk opens.
+**2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It installs the ocsr app and opens it. The app asks once for your password on the machine, and the desk is there.
 
 That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the helpers for C and Python right after its first start, and the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
 
-[docs/SETUP.md](docs/SETUP.md) has the details: browsers, settings, what goes where, and what to do when something does not work.
+[docs/SETUP.md](docs/SETUP.md) has the details: settings, what goes where, what to do when something does not work, and the way for a laptop that refuses the app.
 
 ## Every day
 
-Click the icon. It opens the way to your machine, and closes it again after the last window.
+Click the icon. The app opens the way to your machine, and closes it again when you close the window. It keeps itself up to date.
 
 | Keys | |
 | --- | --- |
@@ -40,10 +43,12 @@ Click the icon. It opens the way to your machine, and closes it again after the 
 | `Ctrl+Enter` | run the file, or the cell you are in |
 | `Shift+Enter` | run the cell and go to the next |
 | `Ctrl+Shift+Enter` | record it for the time machine |
+| `Ctrl+Alt+Enter` | count what each line costs |
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
+| `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |
@@ -77,6 +82,6 @@ Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](doc
 
 ## Credits
 
-ocsr stands on the work of others. The exercises come from [OSER](https://oser.cc/) by Gabriel Sampson and contributors (CC BY 4.0) and the problems from [TrenTorch](https://github.com/TrenTorch/TrenTorch) by its contributors (Apache-2.0). The editor is [Monaco](https://microsoft.github.io/monaco-editor/), the terminal [xterm.js](https://xtermjs.org/), books open with [PDF.js](https://mozilla.github.io/pdf.js/), and websites turn dark with [Dark Reader](https://darkreader.org/). [NOTICE.md](NOTICE.md) names everyone, with their licences.
+ocsr stands on the work of others. The exercises come from [OSER](https://oser.cc/) by Gabriel Sampson and contributors (CC BY 4.0) and the problems from [TrenTorch](https://github.com/TrenTorch/TrenTorch) by its contributors (Apache-2.0). The editor is [Monaco](https://microsoft.github.io/monaco-editor/), the terminal [xterm.js](https://xtermjs.org/), books open with [PDF.js](https://mozilla.github.io/pdf.js/), websites turn dark with [Dark Reader](https://darkreader.org/), and the app on the laptop is made with [Electron](https://www.electronjs.org/). [NOTICE.md](NOTICE.md) names everyone, with their licences.
 
 ocsr itself is under the [MIT licence](LICENSE).
