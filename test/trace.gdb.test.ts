@@ -34,7 +34,7 @@ for (const [files, there, gdbs] of [
     // Where an async function keeps its variables is up to the allocator, and that to which thread came first.
     // And in shared.c the child writes at some moment between its start and the end of the wait for it.
     const chance = (d: { kind: string; where: string }) =>
-      (/OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where)) || /line (25|30), main shared\.c/.test(d.where);
+      (/OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where)) || /line (25|30), (main|heap) shared\.c/.test(d.where);
     const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what) && !chance(d));
     assert.deepEqual(
       found.map((d) => `${d.kind}: ${d.where}: ${d.what} is ${d.here}, gdb says ${d.there}`),
