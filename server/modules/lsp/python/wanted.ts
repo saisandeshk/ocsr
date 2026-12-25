@@ -6,6 +6,7 @@ import { imports } from "../../../../shared/python.ts";
 import type { Place } from "../servers.ts";
 
 export type Wanted = {
+  /** Of the file that was opened or written in last. */ front: string[];
   /** Of the files that are open. */ open: string[];
   /** Of all files. */ all: string[];
   /** Folders without an __init__.py. Python takes one of these for a module only if nothing else has that name. */ folders: Set<string>;
@@ -37,5 +38,5 @@ export function wanted(p: Place): Wanted {
       const { size } = statSync(f);
       if (size < 2 << 20 && (room -= size) > 0) for (const m of of(code(f))) all.add(m);
     } catch {} // it is gone, or no notebook yet
-  return { open: [...open], all: [...all], folders };
+  return { front: of(p.front()), open: [...open], all: [...all], folders };
 }

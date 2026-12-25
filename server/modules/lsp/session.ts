@@ -151,7 +151,11 @@ export class Session {
   /** Whether it knows its surroundings: which Python, and what that has. Until then it would say that there is nothing. */
   private settled: Promise<unknown> = Promise.resolve();
   private wanted = new Set<string>();
+  /** The file that was opened or written in last. */
+  private last = "";
   private unsure = false;
+  /** Files of libraries, as the server has them. */
+  private lent = new Map<string, string>();
   /** What the server has found, before anything was made of it. */
   private raw = new Map<string, any[]>();
   /** The last lists of suggestions, as the server gave them. The window gets a number for each, and asks for the rest by it. */
@@ -175,6 +179,7 @@ export class Session {
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
       texts: () => [...this.docs.values()].map((d) => d.text),
+      front: () => this.docs.get(this.last)?.text ?? "",
       follow: () => this.follow(),
       again: () => this.again(),
       tell: (what) => {
@@ -192,7 +197,11 @@ export class Session {
     const mine = (this.settled = (more ? this.settled : Promise.resolve())
       .then(() => later(this.place, more))
       .then(
-        () => turn === this.turn && this.follow(),
+        () => {
+          if (turn !== this.turn) return;
+          this.follow();
+          this.lend();
+        },
         (e) => this.note(e.message),
       )
       .then(() => {
@@ -200,6 +209,22 @@ export class Session {
         this.unsure = false;
         this.again();
       }));
+  }
+  /** Gives the server some files of the libraries in another form, as if somebody had them open. */
+  private lend() {
+    if (!this.live) return;
+    const now = this.spec.lent?.(this.place, [...this.wanted]) ?? new Map<string, string>();
+    for (const path of this.lent.keys())
+      if (!now.has(path)) {
+        this.lent.delete(path);
+        if (!this.docs.has(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+      }
+    for (const [path, text] of now) {
+      if (this.lent.get(path) === text) continue;
+      this.lent.set(path, text);
+      const textDocument = { uri: link(path), languageId: "python", version: this.next++, text };
+      this.say("textDocument/didOpen", { textDocument });
+    }
   }
   private again() {
     for (const [path, list] of this.raw) if (this.docs.has(path)) this.found(path, list);
@@ -317,6 +342,7 @@ export class Session {
   private down() {
     this.live = false;
     this.asideText = "";
+    this.lent.clear();
     this.child = undefined;
     this.showing.clear();
     this.work.clear();
@@ -389,6 +415,7 @@ export class Session {
       return void this.answer(m).then((result) => this.write(this.child, { id: m.id, result: result ?? null }));
     if (m.method === "textDocument/publishDiagnostics") {
       const path = place(p.uri);
+      if (path && this.lent.has(path) && !this.docs.has(path)) return; // nobody looks at it
       if (path && this.showing.has(path)) this.hide(path);
       else if (path && (!this.spec.shown || this.docs.has(path))) this.found(path, p.diagnostics);
     } else if (m.method === "$/progress") {
@@ -465,7 +492,7 @@ export class Session {
   private open(path: string, d: Doc) {
     this.hide(path);
     d.version = 1;
-    d.given = this.spec.seen?.(d.text, path) ?? d.text;
+    d.given = this.lent.get(path) ?? this.spec.seen?.(d.text, path) ?? d.text;
     d.tail = this.tail(d.text);
     this.say("textDocument/didOpen", {
       textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.given + d.tail },
@@ -510,6 +537,7 @@ export class Session {
     this.changed(path, d, mine, [{ text: mine }]);
   }
   private changed(path: string, d: Doc, text: string, contentChanges: any[]) {
+    this.last = path;
     const same = d.given === d.text;
     d.text = text;
     d.version++;
@@ -519,7 +547,7 @@ export class Session {
         list.flatMap((x) => moved(x, contentChanges) ?? []),
       );
     if (!this.live) return;
-    d.given = this.spec.seen?.(text, path) ?? text;
+    d.given = this.lent.get(path) ?? this.spec.seen?.(text, path) ?? text;
     if (!same || d.given !== text) contentChanges = [{ text: d.given }];
     const tail = this.tail(text);
     if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }];
@@ -535,7 +563,7 @@ export class Session {
     this.problems.delete(path);
     this.raw.delete(path);
     if (this.live) {
-      this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+      if (!this.lent.has(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
       this.follow();
     }
   }
@@ -734,6 +762,7 @@ export class Session {
         if (!d) {
           const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "", checked: new Map() };
           this.docs.set(path, n);
+          this.last = path;
           if (this.live) {
             this.wants(text);
             this.follow();

@@ -296,7 +296,7 @@ def main():
             jobs.append((name, path, to))
     # The large ones first, so that none is waited for at the end.
     jobs.sort(key=lambda j: -(os.path.isdir(j[1]) and sum(len(f) for _, _, f in os.walk(j[1])) or 0))
-    print(json.dumps({"all": now, "new": [j[0] for j in jobs]}), flush=True)
+    print(json.dumps({"all": now, "new": [j[0] for j in jobs], "site": [p for p in sys.path[1:] if os.path.isdir(p)]}), flush=True)
     if jobs:
         with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1, len(jobs))) as pool:
             for (name, _, _), _ in zip(jobs, pool.map(one, jobs)):

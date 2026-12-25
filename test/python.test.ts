@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { imports } from "../shared/python.ts";
@@ -8,6 +8,7 @@ import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
 import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
 import { called, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
+import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
 import { popular } from "../server/modules/lsp/python/popular.ts";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
@@ -339,6 +340,63 @@ test("a module that is not here is said in plain words, with the way to get it",
     ["triton is not installed here.", 2, "Install triton"],
     "the program has a way without it",
   );
+  s.close();
+});
+
+test("what a network returns is known, though torch does not say it; and a wrong call is one", async (t) => {
+  if (!d) return t.skip("no python3");
+  // As torch has it, made small: the lines that the desk says better, among others that keep their numbers.
+  const dir = scratch("ocsr-lent");
+  put(dir, {
+    "torch/nn/modules/module.py":
+      'from collections.abc import Callable, Iterator\nfrom typing import Any, Union, TypeVar, overload\nfrom torch import Tensor\nclass Module:\n    forward: Callable[..., Any]\n    def _wrapped_call_impl(self, *args, **kwargs): ...\n    __call__: Callable[..., Any] = _wrapped_call_impl\n    def __getattr__(self, name: str) -> Union[Tensor, "Module"]: ...\n',
+    "torch/nn/modules/container.py":
+      "from collections.abc import Iterator\nfrom .module import Module\nclass Sequential(Module):\n    def __iter__(self) -> Iterator[Module]: ...\n    def forward(self, input):\n        return input\n",
+  });
+  const files = lent(["torch", "numpy"], ["/nowhere", dir]);
+  assert.deepEqual(
+    [...files.keys()].map((f) => f.slice(dir.length)),
+    ["/torch/nn/modules/module.py", "/torch/nn/modules/container.py"],
+    "a file that this version does not have is left out",
+  );
+  for (const [f, text] of files) {
+    const before = readFileSync(f, "utf8").split("\n");
+    const now = text.split("\n");
+    assert.ok(now.length > before.length);
+    before
+      .slice(0, -1)
+      .forEach((l, i) => assert.equal(now[i].slice(0, 12), l.slice(0, 12), "every line keeps its number"));
+  }
+  assert.equal(lent(["numpy"], [dir]).size, 0);
+  assert.equal(clear("out: torch._tensor.Tensor | torch.nn.modules.module._lent.Tensor"), "out: Tensor");
+  assert.equal(clear("a torch._tensor.Tensor"), "a torch._tensor.Tensor", "nothing else is touched");
+
+  // And with the real one, where it is installed.
+  const s = await python(
+    "far/net.py", // the others here want what only the small one has: each file has the Python that it needs
+    "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader, TensorDataset\n\nclass Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.a = nn.Linear(4, 2)\n        self.more = nn.ModuleList([nn.Linear(2, 2)])\n    def forward(self, x):\n        x = self.a(x)\n        for l in self.more:\n            x = l(x)\n        return x\n\nx = torch.randn(3, 4)\nnet = Net()\nout = net(x)\nfor a, b in DataLoader(TensorDataset(x, x)):\n    a.shape\nnet(x, 3)\n",
+  );
+  if (!s) return t.skip("basedpyright is not here yet");
+  const hover = async (line: number, character: number) =>
+    (await s.ask("hover", line, character))?.contents?.value ?? "";
+  if (!/randn/.test(await hover(15, 12))) return t.skip("no torch here");
+  let said = "";
+  for (let i = 0; i < 40 && !/Tensor/.test(said); i++) {
+    said = await hover(17, 1);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(said, /out: Tensor/, "without a word about types in the program");
+  assert.match(await hover(18, 4), /a: Tensor/);
+  const wrong = await s.problem((x) => x.range.start.line === 20);
+  assert.match(wrong.message, /Expected 1 positional argument/);
+  assert.equal(
+    (await s.problems())!.filter((x: any) => x.severity < 3).length,
+    1,
+    "and nothing else is said to be wrong",
+  );
+  // Whoever goes there reads the library's own file.
+  const [there] = await s.ask("definition", 4, 14);
+  assert.match(there.uri, /torch\/nn\/modules\/module\.py$/);
   s.close();
 });
 

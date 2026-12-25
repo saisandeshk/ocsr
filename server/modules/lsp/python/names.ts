@@ -68,6 +68,8 @@ export class Names {
   private own = new Map<string, { at: number; names: [string, Kind][] }>();
   /** Settled when everything that was new has been read. */
   ready: Promise<void> = Promise.resolve();
+  /** The folders that hold the packages. */
+  where: Promise<string[]> = Promise.resolve([]);
   private going = false;
   constructor(python: string) {
     this.python = python;
@@ -78,6 +80,8 @@ export class Names {
     if (this.going) return this.ready;
     this.going = true;
     const dir = join(cache, "names", createHash("sha1").update(this.python).digest("hex").slice(0, 12));
+    let found: (site: string[]) => void;
+    this.where = new Promise((done) => (found = done));
     return (this.ready = new Promise<void>((done) => {
       const p = spawn(this.python, [join(import.meta.dirname, "names.py"), dir], { cwd: "/", stdio: ["ignore", "pipe", "pipe"] }); // prettier-ignore
       let all: Record<string, string> = {};
@@ -86,6 +90,7 @@ export class Names {
           const m = JSON.parse(l);
           if (m.all) {
             all = m.all;
+            found(m.site);
             // What was read before is there at once.
             this.take(dir, all);
             const known = m.new.filter((n: string) => rank.has(n));
@@ -97,6 +102,7 @@ export class Names {
       const over = () => {
         this.take(dir, all);
         this.going = false;
+        found([]); // it says so before, unless it could not run
         tell("");
         done();
       };

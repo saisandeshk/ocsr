@@ -1,11 +1,13 @@
 // What an IDE knows of imported modules beyond the language server: names that are not imported yet with the line that brings them, the
 // documentation as the library itself has it, and answers that are there when the first dot is typed. The server does the types.
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cut, hasCells, isNotebook } from "../../../../shared/cells.ts";
 import type { Around, Place } from "../servers.ts";
 import type { Message, Session } from "../session.ts";
 import { Library } from "./about.ts";
 import { markdown, marked, parts } from "./docstring.ts";
+import { clear } from "./lent.ts";
 import { bound, bring, line, Names, type Offer } from "./names.ts";
 import { popular } from "./popular.ts";
 
@@ -201,11 +203,18 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
     return said(join(head, marked(rest)));
   },
 
-  async "textDocument/hover"({ place, session, params, ask }) {
+  async "textDocument/hover"({ place, session, text, params, ask }) {
     const [r, where] = await Promise.all([ask(), session.ask("textDocument/definition", params)]);
-    const value = r.result?.contents?.value;
+    let value: string = r.result?.contents?.value;
     if (!value) return r;
+    // Of a member that it does not know it tells what it knows of the call around it.
+    if (stray(session, text, params.position, where.result)) [value, where.result] = [apart(value)[0], null];
     return { result: { ...r.result, contents: { kind: "markdown", value: await page(place, value, where.result) } } };
+  },
+
+  async "textDocument/definition"({ session, text, params, ask }) {
+    const r = await ask();
+    return stray(session, text, params.position, r.result) ? { result: null } : r;
   },
 
   /** While a call is written: what the parameter is that comes next, in the words of the library. */
@@ -235,6 +244,8 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
         if (own) x.documentation = { kind: "markdown", value: own };
         else if (x.documentation?.value) x.documentation.value = marked(x.documentation.value);
       }
+      // What it gives comes after the last of them.
+      s.label = s.label.slice(0, from) + plain(s.label.slice(from));
       if (doc) s.documentation = first ? { kind: "markdown", value: first } : undefined;
       else if (s.documentation?.value) s.documentation.value = marked(s.documentation.value);
     }
@@ -275,6 +286,25 @@ function made(where: any): { file: string; line: number } {
         line: (target.targetSelectionRange ?? target.range).start.line,
       }
     : { file: "", line: 0 };
+}
+/** Whether the server leads somewhere else than to the member that was asked for: in `print(net(x).softmax(1))` to `print`, when it
+ *  does not know what a net gives. */
+function stray(session: Session, text: string, at: Spot, where: any) {
+  const line = text.split("\n")[at.line] ?? "";
+  const from = /\w*$/.exec(line.slice(0, at.character))!.index;
+  const word = /^\w*/.exec(line.slice(from))![0];
+  const target = [where ?? []].flat()[0];
+  const range = target?.targetSelectionRange ?? target?.range;
+  if (!range || !word || !/\.\s*$/.test(line.slice(0, from)) || range.start.line !== range.end.line) return false;
+  const file = fromUri(target.targetUri ?? target.uri);
+  let there: string;
+  try {
+    there = (session.text(file) ?? readFileSync(file, "utf8")).split("\n")[range.start.line] ?? "";
+  } catch {
+    return false;
+  }
+  const name = there.slice(range.start.character, range.end.character);
+  return !!name && /^\w+$/.test(name) && name !== word;
 }
 /** What is said of a name: how the server sees it, and the documentation from where it is made. */
 async function page(place: Place, value: string, where: any) {
@@ -342,7 +372,7 @@ function apart(value: string): [head: string, said: string] {
 const join = (head: string, said: string) => [plain(head), said].filter(Boolean).join("\n\n---\n");
 /** Without the places where nothing is known: `device: Unknown | None = None` is `device = None`, `Dataset[Unknown]` a Dataset. */
 export const plain = (head: string) =>
-  head
+  clear(head)
     .replace(/: Unknown(?: \| None)?(?= ?=|,|\n|\)|$)/gm, "")
     .replace(/ -> Unknown$/gm, "")
     .replace(/\[Unknown(?:, Unknown)*\]/g, "");

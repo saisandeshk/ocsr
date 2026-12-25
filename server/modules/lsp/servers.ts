@@ -12,6 +12,7 @@ import { cHover, complaint } from "./clang.ts";
 import * as node from "./node.ts";
 import { absent } from "./python/absent.ts";
 import python_, { modules, warm } from "./python/index.ts";
+import { clear, lent } from "./python/lent.ts";
 import { types } from "./python/types.ts";
 import { wanted, type Wanted } from "./python/wanted.ts";
 import { fromRustc } from "./rustc.ts";
@@ -30,8 +31,9 @@ export type Place = {
   byHand: (module: string, path: string) => string;
   files: () => string[];
   open: () => string[];
-  /** What is written in the files that are open. */
+  /** What is written in the files that are open, and in the one that was opened or written in last. */
   texts: () => string[];
+  front: () => string;
   memo: Record<string, any>;
   /** The settings have changed: the server gets them again. */
   follow: () => void;
@@ -80,6 +82,8 @@ export type Spec = {
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Takes a question on its way, to add to what the server says or to answer it from elsewhere. */
   around?: Record<string, (x: Around) => Promise<Message>>;
+  /** Files of libraries that it is given in another form than they have on disk, for what the texts want. */
+  lent?: (p: Place, wanted: string[]) => Map<string, string>;
   /** Asks ahead of the reader what a text will make them ask. */
   warm?: (p: Place, session: Session, text: string) => Promise<unknown>;
   /** Files came, went or changed. */
@@ -316,9 +320,16 @@ export const specs: Record<string, Spec> = {
     seen,
     fitting: (list, text, path, p) =>
       slips.python(absent(certain(fitting(list, text, path), text), text, path, p), text),
-    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: python(d.message) }),
+    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: clear(python(d.message)) }),
     mend: {
-      "textDocument/inlayHint": (r: any[]) => r.filter(telling),
+      "textDocument/inlayHint": (r: any[]) =>
+        r
+          .map((h) => ({
+            ...h,
+            label:
+              typeof h.label === "string" ? clear(h.label) : h.label.map((p: any) => ({ ...p, value: clear(p.value) })),
+          }))
+          .filter(telling),
       // To be quiet about a complaint is offered last, and only for those that one sees.
       "textDocument/codeAction": (r: any[], _, asked) => {
         const quiet = (a: any) => /^Add `# pyright: ignore\[(\w+)\]`/.exec(a.title)?.[1];
@@ -341,6 +352,7 @@ export const specs: Record<string, Spec> = {
       p.memo.lists?.clear();
       const { names } = modules(p.memo.python);
       void names.learn(p.tell).then(p.again);
+      p.memo.site = await names.where;
       names.files(p.files());
       types(p.tools).then(
         (dirs) => {
@@ -352,6 +364,7 @@ export const specs: Record<string, Spec> = {
     },
     wants: imports,
     doubtful: (d) => d.code === "reportMissingImports" || d.code === "reportAttributeAccessIssue",
+    lent: (p, wanted) => lent(wanted, p.memo.site ?? []),
     around: python_,
     files: (p) => p.memo.python && modules(p.memo.python).names.files(p.files()),
     warm,

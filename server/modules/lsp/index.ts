@@ -29,14 +29,18 @@ export default function (app: App) {
       name,
       dir,
       tools,
-      async python({ open, all, folders }, now) {
+      async python({ front, open, all, folders }, now) {
         const pythons = app.use<Pythons>("pythons");
         const lacks = async (modules: string[], one?: string) => {
           const p = await pythons.pick(dir, modules, dir, false, one);
           return { python: p.python, n: p.missing.filter((m) => !folders.has(m)).length };
         };
-        const best = await lacks(all).then((p) => (p.n ? lacks(open) : p));
-        return now && (await lacks(open, now)).n <= best.n ? now : best.python;
+        // One for the whole workspace, if there is one that has it all. Else the file in front decides, as it does for Run.
+        for (const modules of [all, open, front]) {
+          const best = await lacks(modules);
+          if (!best.n || modules === front) return now && (await lacks(modules, now)).n <= best.n ? now : best.python;
+        }
+        throw new Error("There is always a file in front.");
       },
       offers: (module) => app.use<Pythons>("pythons").offers(module),
       byHand: (module, path) => app.use<Pythons>("pythons").command([module], dirname(path), dir),
