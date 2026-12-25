@@ -1,6 +1,6 @@
 // The repository on the desk: what changed, what the next commit takes, and the way to the other side.
 import type { Before, Change, Repo } from "../../../../shared/git";
-import { api, type ApiError } from "../../core/api";
+import { api, enc, type ApiError } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -263,12 +263,31 @@ class Changes {
       const { text } = await api.get<{ text: string }>(
         this.url(`/commit/${hash}?root=${encodeURIComponent(this.root)}`),
       );
-      const title = this.repo?.commits.find((c) => c.hash === hash)?.title ?? hash.slice(0, 7);
-      await ide.openVirtual("commit:" + hash, {
-        title: title.length > 32 ? title.slice(0, 30).trimEnd() + "…" : title,
-        text,
-        lang: "diff",
-      });
+      await this.read(hash, this.repo?.commits.find((c) => c.hash === hash)?.title ?? hash.slice(0, 7), text);
+    } catch (e) {
+      fail(e);
+    }
+  }
+  private read(hash: string, title: string, text: string, line?: number) {
+    return ide.openVirtual("commit:" + hash, {
+      title: title.length > 32 ? title.slice(0, 30).trimEnd() + "…" : title,
+      text,
+      lang: "diff",
+      line,
+      focus: !!line,
+    });
+  }
+  /** Why the line with the cursor is as it is: the commit that wrote it, at that place. */
+  async origin() {
+    const path = ide.active!;
+    try {
+      await ide.saveAll();
+      const line = ide.editor?.getPosition()?.lineNumber ?? 1;
+      const c = await api.get<{ hash: string | null; title: string; text: string; line?: number }>(
+        this.url(`/origin/${enc(path)}?line=${line}`),
+      );
+      if (c.hash) await this.read(c.hash, c.title, c.text, c.line ?? 1);
+      else toast("This line is not in a commit yet");
     } catch (e) {
       fail(e);
     }

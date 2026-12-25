@@ -151,6 +151,24 @@ function read(text: string) {
     files,
   };
 }
+/** All that a commit did, to read. */
+async function commit(cwd: string, hash: string) {
+  const format = "--format=commit %H%nAuthor: %an%nDate:   %ad%n%n%B";
+  const b = await git(cwd, "show", "--stat", "--patch", "--src-prefix=a/", "--dst-prefix=b/", format, hash);
+  if (!b) throw new Fail(404, "That commit is not here.");
+  return b.subarray(0, SHOWN).toString("utf8") + (b.length > SHOWN ? "\n\n(cut here: it is longer)\n" : "");
+}
+/** Where in that text line `n` of a file stands. */
+function written(text: string, path: string, n: number) {
+  const all = text.split("\n");
+  const from = all.findIndex((l) => l.trimEnd() === "+++ b/" + path); // a tab follows a name with a space in it
+  if (from < 0) return;
+  for (let i = from + 1, now = 0; i < all.length && !all[i].startsWith("diff "); i++) {
+    const h = /^@@ -\S+ \+(\d+)/.exec(all[i]);
+    if (h) now = Number(h[1]);
+    else if (/^[ +]/.test(all[i]) && now++ === n) return i + 1;
+  }
+}
 const status = (cwd: string, ...more: string[]) =>
   ask(cwd, "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", ...more);
 /** Lines that came and went, by path. */
@@ -213,21 +231,36 @@ export default function (app: App) {
     out.repos.sort((a, b) => a.root.localeCompare(b.root));
     return out;
   });
+  /** The repository that a file belongs to, and its name in there. */
+  const holder = (id: string, path: string) => {
+    const dir = spaces.dir(id);
+    const root = repos(dir).find((r) => !r || path.startsWith(r + "/"));
+    inside(dir, path);
+    return root === undefined ? null : { at: join(dir, root), name: path.slice(root ? root.length + 1 : 0) };
+  };
   // A file as it was in the last commit, or as the next one takes it.
-  for (const [name, at] of [
+  for (const [name, ref] of [
     ["head", "HEAD:./"],
     ["staged", ":./"],
   ])
     app.route("GET", `/api/workspaces/:id/git/${name}/*path`, async (c) => {
-      const dir = spaces.dir(c.params.id);
       const path = c.params.path;
-      const root = repos(dir).find((r) => !r || path.startsWith(r + "/"));
-      inside(dir, path);
-      const b =
-        root === undefined ? null : await git(join(dir, root), "show", at + path.slice(root ? root.length + 1 : 0));
+      const of = holder(c.params.id, path);
+      const b = of && (await git(of.at, "show", ref + of.name));
       const { most } = app.use<Files>("files").guise(path) ?? { most: 8 << 20 };
       return { text: b && b.length < most ? (app.use<Files>("files").read(path, b)?.text ?? null) : null };
     });
+  // The commit that a line comes from, opened where it wrote it. New spaces before a line do not count as writing it.
+  app.route("GET", "/api/workspaces/:id/git/origin/*path", async (c) => {
+    const of = holder(c.params.id, c.params.path);
+    const line = Number(c.query("line")) || 1;
+    const said = of && (await ask(of.at, "blame", "-w", "--porcelain", `-L${line},${line}`, "--", of.name));
+    const [, hash, was] = /^(\w+) (\d+)/.exec(said || "") ?? [];
+    if (!hash || /^0+$/.test(hash)) return { hash: null };
+    const part = (key: string) => new RegExp(`^${key} (.*)`, "m").exec(said!)?.[1] ?? "";
+    const text = await commit(of!.at, hash);
+    return { hash, title: part("summary"), text, line: written(text, part("filename"), Number(was)) };
+  });
 
   async function look(id: string, root: string): Promise<Repo> {
     const { at, under } = find(id, root);
@@ -309,16 +342,7 @@ export default function (app: App) {
   app.route("GET", "/api/workspaces/:id/git/commit/:hash", async (c) => {
     const { at } = find(c.params.id, c.query("root"));
     if (!/^[0-9a-f]{7,64}$/.test(c.params.hash)) throw new Fail(400, "That is no commit.");
-    const b = await git(
-      at,
-      "show",
-      "--stat",
-      "--patch",
-      "--format=commit %H%nAuthor: %an%nDate:   %ad%n%n%B",
-      c.params.hash,
-    );
-    if (!b) throw new Fail(404, "That commit is not here.");
-    return { text: b.subarray(0, SHOWN).toString("utf8") + (b.length > SHOWN ? "\n\n(cut here: it is longer)\n" : "") };
+    return { text: await commit(at, c.params.hash) };
   });
   app.route("GET", "/api/workspaces/:id/git/branches", async (c) => {
     const { at } = find(c.params.id, c.query("root"));

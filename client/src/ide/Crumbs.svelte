@@ -95,6 +95,7 @@
   }
   .sym {
     flex: 0 1 auto;
+    padding-bottom: 2px; /* this font sits lower in its line */
     font: 400 12px/24px var(--mono);
     color: var(--ink-3);
   }
