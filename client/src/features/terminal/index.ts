@@ -24,6 +24,7 @@ registerSlot({
 });
 const here = () => !!desk.ws;
 const some = () => here() && !!terminals.shown;
+const several = () => some() && terminals.list.length > 1;
 command(
   // Shows it, goes to it, and from inside it goes back to the code.
   {
@@ -65,7 +66,7 @@ command(
     id: "terminal.rename",
     title: "Rename this terminal",
     group: "Terminal",
-    when: some,
+    when: several,
     run: () => {
       ide.show("terminal");
       terminals.renaming = terminals.shown!.id;
@@ -76,7 +77,7 @@ command(
     title: "Next terminal",
     group: "Terminal",
     keys: "Mod+Shift+PageDown",
-    when: () => some() && terminals.list.length > 1,
+    when: several,
     run: () => terminals.step(1),
   },
   {
@@ -84,7 +85,7 @@ command(
     title: "Previous terminal",
     group: "Terminal",
     keys: "Mod+Shift+PageUp",
-    when: () => some() && terminals.list.length > 1,
+    when: several,
     run: () => terminals.step(-1),
   },
   {

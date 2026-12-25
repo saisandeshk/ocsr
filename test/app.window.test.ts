@@ -224,6 +224,34 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => Math.abs((await bar()) - 43) < 1.5, "the system's buttons grow with the bar");
     await choose("Everything at its own size");
     await h.until(async () => (await wide()) === was, "its own size");
+    // The plus as it stands on its key, with Shift, and the one among the numbers: in the code for the code, in a page for the page.
+    const code = a().locator(".view-lines").first();
+    const size = () => code.evaluate((x) => parseFloat(getComputedStyle(x).fontSize));
+    const own = await size();
+    await code.click();
+    for (const plus of ["Control+Shift+Equal", "Control+NumpadAdd"]) {
+      await h.page.keyboard.press(plus);
+      await h.until(async () => (await size()) > own, "larger code");
+      await h.page.keyboard.press("Control+0");
+      await h.until(async () => (await size()) === own, "code in its own size");
+    }
+    await f.locator("body").click();
+    await f.keyboard.press("Control+NumpadAdd");
+    await h.until(async () => (await f.evaluate(() => devicePixelRatio)) > inside, "a larger page");
+    await f.keyboard.press("Control+0");
+    await h.until(async () => (await f.evaluate(() => devicePixelRatio)) === inside, "the page in its own size");
+    assert.equal(await wide(), was, "and the desk as it was");
+  });
+
+  test("a page that names no colors has white paper under it, as in a browser, and none when it is made dark", async () => {
+    const under = () => h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background);
+    await go(t.url + "/bare");
+    await at("/bare");
+    await h.until(async () => (await under()) === "", "the desk's own under a page that the desk recolors");
+    await d.api("PATCH", "/prefs", { sites: { [new URL(t.url).hostname]: { dark: false } } });
+    await h.until(async () => (await under()) === "rgb(255, 255, 255)", "white paper");
+    await d.api("PATCH", "/prefs", { sites: {} });
+    await h.until(async () => (await under()) === "", "dark again");
   });
 
   test("a link from another program opens beside the code, in the window that is there", async () => {

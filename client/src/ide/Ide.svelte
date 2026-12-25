@@ -294,7 +294,14 @@
         when: some,
         run: () => setPref("wrap", !prefs.wrap),
       },
-      { id: "ide.larger", title: "Larger code", group: "View", keys: "Mod+=", where: "code", run: () => zoom(0.5) },
+      {
+        id: "ide.larger",
+        title: "Larger code",
+        group: "View",
+        keys: "Mod+= Mod+Shift+=",
+        where: "code",
+        run: () => zoom(0.5),
+      },
       { id: "ide.smaller", title: "Smaller code", group: "View", keys: "Mod+-", where: "code", run: () => zoom(-0.5) },
       {
         id: "ide.normal",

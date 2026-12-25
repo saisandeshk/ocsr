@@ -53,16 +53,19 @@ const named: Record<string, string> = {
 };
 /** Whoever returns true here keeps a key for itself before any command sees it: Vim, for the Ctrl keys it lives by. */
 export const claims = new Set<(chord: string, e: KeyboardEvent) => boolean>();
-/** The letter printed on the key, whatever the layout. Where it is no Latin letter, the key's place tells; a touch keyboard sends no place. */
+/** The letter printed on the key, whatever the layout. Where it is no Latin letter, the key's place tells; a touch keyboard sends
+ *  no place. Plus is "=", the key it shares on most keyboards, wherever it is: on others it has one of its own, and on the numbers. */
 export function chord(e: KeyboardEvent) {
   if (e.key.length === 1 && e.getModifierState("AltGraph")) return e.key; // AltGr types a sign, though it also says Ctrl and Alt
   const k = /^[a-z]$/i.test(e.key)
     ? e.key.toUpperCase()
-    : e.code.startsWith("Key")
-      ? e.code.slice(3)
-      : e.code.startsWith("Digit")
-        ? e.code.slice(5)
-        : (named[e.code] ?? { " ": "Space", "`": "Backquote" }[e.key] ?? e.key);
+    : e.key === "+"
+      ? "="
+      : e.code.startsWith("Key")
+        ? e.code.slice(3)
+        : e.code.startsWith("Digit")
+          ? e.code.slice(5)
+          : (named[e.code] ?? { " ": "Space", "`": "Backquote" }[e.key] ?? e.key);
   return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
 }
 /** Shortcuts that work while typing: with Ctrl or Alt, or a function key. */

@@ -79,6 +79,10 @@ async function down(doc: pdfjs.PDFDocumentProxy, page: number, y: number) {
   return +Math.max(0, Math.min(1, top / v.height)).toFixed(4);
 }
 
+/** A line that says only which term it was, or until when. */
+const when =
+  /^\s*(assigned|due|handed (in|out)|posted|(last )?(updated|revised))\b.*\d|\b(fall|autumn|winter|spring|summer)( (term|semester))?,? '?(19|20)?(\d\d|xx)\s*$/i;
+
 /** The largest words on the first pages, and the names under them, for a file that does not say what it is called. */
 async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string; by?: string }> {
   for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
@@ -93,9 +97,12 @@ async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string;
     for (const l of lines.slice(at + 1, at + 4))
       if (l.size > big * 0.65 && head.at(-1)!.y - l.y < head.at(-1)!.size * 1.6) head.push(l);
       else break;
-    const title = head
+    // "15-213, Fall 2024 / Data Lab: Manipulating Bits / Assigned: Aug. 30, Due: Sept. 12": a handout is called what it is about.
+    const about = head.filter((l) => !when.test(l.text));
+    const named = about.length ? about : head;
+    const title = named
       .map((l) => l.text.replace(/\s+/g, " ").trim())
-      .reduce((a, b, i) => a + (head[i].size < head[i - 1].size * 0.9 && !/[:,–—-]$/.test(a) ? ": " : " ") + b);
+      .reduce((a, b, i) => a + (named[i].size < named[i - 1].size * 0.9 && !/[:,–—-]$/.test(a) ? ": " : " ") + b);
     const under = lines.slice(at + head.length, at + head.length + 9);
     const names = under.filter(
       (l) =>

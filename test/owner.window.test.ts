@@ -34,6 +34,24 @@ test("arguments that stand under a bracket are not the indentation of the file",
   await shown(a.page, a.page.getByRole("button", { name: "4 spaces" }));
 });
 
+test("a quick hand drags the edge between the two sides, not the file that lies under it after the first step", async () => {
+  const id = await space("Edge", Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`file${i + 10}.txt`, ""])));
+  await d.api("PATCH", "/workspaces/" + id, {
+    view: "both",
+    sources: [{ id: "s", kind: "site", title: "Page", url: "https://example.invalid/" }],
+  });
+  await a.go("/w/" + id);
+  const edge = a.page.getByRole("separator", { name: "Resize the two sides" });
+  if (!(await a.page.getByRole("treeitem").count())) await a.page.keyboard.press("Control+b");
+  await a.page.getByRole("treeitem").nth(12).waitFor();
+  const x = (await edge.boundingBox())!.x + 5;
+  await a.page.mouse.move(x, 420);
+  await a.page.mouse.down();
+  for (let i = 1; i <= 8; i++) await a.page.mouse.move(x - 30 * i, 420);
+  await a.page.mouse.up();
+  assert.ok(Math.abs((await edge.boundingBox())!.x + 5 - (x - 240)) < 3, "it is where the hand has let go");
+});
+
 test("the page of one's own server follows when the server is started again", async () => {
   const free = (p: number): Promise<number> =>
     new Promise((done) => {

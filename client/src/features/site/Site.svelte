@@ -444,7 +444,7 @@
         id: "site.larger",
         title: "Larger page",
         group: "Page",
-        keys: "Mod+= Mod+Shift++",
+        keys: "Mod+= Mod+Shift+=",
         icon: ZoomIn,
         when: page,
         run: () => scale(1),

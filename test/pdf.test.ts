@@ -237,6 +237,19 @@ test("a PDF that says nothing about itself is called what its first page says, n
   assert.equal(a.title, "The Abstraction: The Process");
   assert.ok(existsSync(join(d.home, "library", "The Abstraction The Process.pdf")));
   await d.api("DELETE", `/library/${a.id}`);
+  const handout = makePdf([
+    {
+      lines: [
+        [220, 640, 17, "15-213, Fall 20xx"],
+        [180, 618, 17, "Data Lab: Manipulating Bits"],
+        [120, 596, 17, "Assigned: Aug. 30, Due: Wed., Sept. 12, 11:59PM"],
+        [60, 500, 10, "The purpose of this assignment is to become more familiar with bits."],
+      ],
+    },
+  ]);
+  const b = (await send("datalab.pdf", handout)).data;
+  assert.equal(b.title, "Data Lab: Manipulating Bits", "without its term and its date");
+  await d.api("DELETE", `/library/${b.id}`);
 });
 test("a citation finds its section, its printed page and its words", async () => {
   const { id } = (await d.api("GET", "/library/match?title=" + encodeURIComponent("The Little Allocator"))).data;

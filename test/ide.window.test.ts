@@ -250,12 +250,12 @@ test("a shell: its last row is whole, it copies for a program, is called after w
     "the clipboard has it",
     async () => (await page.evaluate(() => navigator.clipboard.readText())) === "copied",
   );
-  await until("it is called sleep", async () => (await names()) === "sleep");
+  assert.equal(await names(), "", "a single one needs no name");
   await keyboard.press("Control+Shift+Backquote");
   const front2 = page.locator(".names [role=tab][aria-selected=true]");
   // It is in the list before it is in front.
   await until(
-    "a second one",
+    "a second one, and the first is called sleep",
     async () => (await names()).startsWith("sleep,") && (await front2.innerText()).trim() !== "sleep",
   );
   await until("with the keyboard", inShell);
@@ -264,7 +264,7 @@ test("a shell: its last row is whole, it copies for a program, is called after w
   await keyboard.press("Escape");
   await until("the shell again", inShell);
   await keyboard.type("exit\n");
-  await until("the first is in front with the keyboard", async () => (await names()) === "sleep" && (await inShell()));
+  await until("the first is in front with the keyboard", async () => (await names()) === "" && (await inShell()));
   await keyboard.press("Control+C");
   await keyboard.type("echo here > a.txt\n");
   await until("typed into the first", async () => (await text(id, "a.txt")) === "here\n");

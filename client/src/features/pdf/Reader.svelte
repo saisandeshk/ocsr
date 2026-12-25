@@ -572,7 +572,7 @@
           id: "pdf.in",
           title: "Zoom in",
           group: "Book",
-          keys: "Mod+= Mod+Shift++",
+          keys: "Mod+= Mod+Shift+=",
           here: true,
           when: mine,
           run: () => r!.zoomStep(1),

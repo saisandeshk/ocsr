@@ -41,6 +41,8 @@ export const town = () =>
         );
       case "/two":
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
+      case "/bare": // as a first web server answers
+        return html("<title>Bare</title><h1>Bare</h1><p>Nothing here says what color it is.</p>");
       case "/three":
         return html(page("Page three", `<h1>Three</h1>${long}`));
       case "/own": // code inside an element of its own, as on MDN, after a folded menu
