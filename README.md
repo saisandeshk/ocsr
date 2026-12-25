@@ -24,7 +24,7 @@ git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
 
 **2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It may ask once for your password on the machine. Then there is an ocsr icon in your menu, and the desk opens.
 
-That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
+That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the helpers for C and Python right after its first start, and the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
 
 [docs/SETUP.md](docs/SETUP.md) has the details: browsers, settings, what goes where, and what to do when something does not work.
 

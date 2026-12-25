@@ -41,6 +41,7 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
     env: {
       ...process.env,
       OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"),
+      OCSR_FETCH: "later",
       ...o.env,
       OCSR_HOME: home,
       OCSR_PORT: String(port),

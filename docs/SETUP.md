@@ -100,6 +100,7 @@ The look, the editor and the keys are in the app's settings. What belongs to the
 | `books` | folders whose PDFs appear in the library, such as `["~/Books"]`. Also in the library itself | none |
 | `sources` | where the courses come from, one by one | see [other courses](MOVING.md#other-courses) |
 | `ask` | a program of your own that [answers questions](MOVING.md#someone-else-who-answers) | none |
+| `fetch` | `"later"` waits with the helpers for C and Python, about 70 MB to download, until you open such a file | right after the first start |
 
 A complete one:
 
