@@ -1,7 +1,7 @@
 // Websites and videos beside the code: what an address is, what the server refuses to look at, and a walk through a small
 // town of awkward websites with the real helper in a real browser.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { isPrivate, mayFrame } from "../server/modules/web.ts";
@@ -327,8 +327,8 @@ test("a passage goes to the notes with a link that leads back, and code goes to 
   await take(f, "def push(xs, x):");
 });
 /** Scrolls with the pointer resting on the code, moves it a little, and presses the button in the corner of the code. */
-async function take(f: Awaited<ReturnType<typeof at>>, text: string) {
-  const pre = f.locator("pre");
+async function take(f: Awaited<ReturnType<typeof at>>, text: string, which = "pre") {
+  const pre = f.locator(which);
   await pre.scrollIntoViewIfNeeded();
   await pre.hover();
   await h.page.mouse.wheel(0, 20);
@@ -336,9 +336,31 @@ async function take(f: Awaited<ReturnType<typeof at>>, text: string) {
   const b = (await pre.boundingBox())!;
   await h.page.mouse.move(b.x + 60, b.y + b.height / 2);
   await h.page.mouse.move(b.x + 64, b.y + b.height / 2);
-  await h.page.mouse.click(b.x + b.width - 21, b.y + 20);
-  await a().locator(".ide .view-line", { hasText: text }).first().waitFor();
+  await h.page.mouse.click(b.x + b.width - 21, b.y + Math.min(20, b.height / 2));
+  if (text) await a().locator(".ide .view-line", { hasText: text }).first().waitFor();
 }
+test("commands on a page go to a prompt and wait there, a script goes to the editor", async () => {
+  await go(t.url + "/setup");
+  const f = await at("/setup");
+  const made = (name: string) => existsSync(join(d.home, "workspaces", ws, "made-here", name));
+  /** The reader presses Enter once it is there; before that, an empty line does nothing. */
+  const enter = (name: string) =>
+    h.until(async () => {
+      await h.page.waitForTimeout(250);
+      if (!made(name)) await h.page.keyboard.press("Enter");
+      return made(name);
+    }, name);
+  await take(f, "", ".console");
+  await a().locator(".shell:not([hidden]) .xterm-screen").waitFor();
+  await h.page.waitForTimeout(700);
+  assert.ok(!made("one"), "nothing ran by itself");
+  await enter("one");
+  // The shell has nothing to do now, so the next command comes to the same one.
+  await take(f, "", "#then");
+  await enter("two");
+  assert.equal((await d.api("GET", "/terminals/" + ws)).data.length, 1);
+  await take(f, "echo a script", "#script");
+});
 test("code and words inside a page's own elements are code and words too", async () => {
   await go(t.url + "/own");
   const f = await at("/own");

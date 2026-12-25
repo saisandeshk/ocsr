@@ -114,12 +114,8 @@
   /** The commands without what stands before them in a terminal, in the folder this file is in. The owner starts them. */
   async function type() {
     const lines = code().split("\n");
-    const told = lines.some((l) => /^\s*\$ /.test(l));
-    const own = (told ? lines.filter((l) => /^\s*\$ /.test(l)) : lines).map((l) => l.replace(/^\s*\$ /, ""));
-    const cd = folder ? `cd '${folder.replaceAll("'", "'\\''")}'` : "";
-    await terminals.load();
-    await terminals.open({ type: [cd, ...own].filter(Boolean).join(own.length > 1 ? "\n" : " && ") });
-    ide.show("terminal");
+    const told = lines.filter((l) => /^\s*\$ /.test(l)).map((l) => l.replace(/^\s*\$ /, ""));
+    await terminals.put((told.length ? told : lines).join("\n"), folder);
   }
 </script>
 

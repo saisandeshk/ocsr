@@ -129,18 +129,10 @@ async function show(r: Taken, id: string, workspace: string) {
           ms: 15_000,
           action: {
             label: "Get its submodules",
-            run: () => void submodules(r.path).catch(fail),
+            // They can be many and large, so the owner sees the command and starts it.
+            run: () => void terminals.put("git submodule update --init --recursive", r.path).catch(fail),
           },
         }
       : {},
   );
-}
-/** They can be many and large, so the owner sees the command and starts it. */
-async function submodules(path: string) {
-  await terminals.load();
-  await terminals.open({
-    type: `git -C '${path.replaceAll("'", "'\\''")}' submodule update --init --recursive`,
-    name: "git",
-  });
-  ide.show("terminal");
 }

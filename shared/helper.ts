@@ -19,7 +19,13 @@ export type Place = { y: number; h: number; box?: string };
 /** What the reader chose for one site. Unset means the usual. */
 export type Host = { dark?: boolean; zoom?: number };
 /** Everything around a block of code that hints at its language and name. */
-export type CodeHints = { names: string; near: string; title: string; url: string };
+export type CodeHints = {
+  names: string;
+  near: string;
+  title: string;
+  url: string;
+  /** These are commands for a shell, not a program. */ shell?: boolean;
+};
 export type Line = { at: number; for: number; text: string };
 
 export type ToHelper =

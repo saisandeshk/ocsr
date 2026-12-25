@@ -63,6 +63,7 @@
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
   import { take } from "../take/take.svelte";
+  import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
   let { source, active }: { source: Source; active: boolean } = $props();
@@ -233,6 +234,7 @@
   }
   async function keep(text: string, hints: Parameters<typeof toFile>[1]) {
     const f = toFile(text, hints, new Set(ide.files().map((x) => x.path)));
+    if (hints.shell) return void (await terminals.put(f.text));
     await ide.write({ [f.name]: f.text });
     toEditor();
   }

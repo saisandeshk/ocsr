@@ -32,6 +32,13 @@ export const town = () =>
         return html(page("The guide", '<h1>1 Begin</h1><a id="next" href="/book/2">Next</a>'));
       case "/book/2":
         return html(page("The guide", "<h1>2  Pointers\n and arrays</h1><p>They are not the same.</p>"));
+      case "/setup": // what one types, with what the shell answers; and a line that nobody has named
+        return html(
+          page(
+            "Set up",
+            `<h1>Set up</h1><pre class="console">$ mkdir made-here\nmkdir: created directory 'made-here'\n$ touch made-here/one</pre><p>Then:</p><pre id="then">cd made-here && touch two</pre><pre id="script">#!/bin/sh\necho a script</pre>`,
+          ),
+        );
       case "/two":
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/three":

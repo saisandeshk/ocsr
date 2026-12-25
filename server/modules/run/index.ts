@@ -123,7 +123,9 @@ export default function (app: App) {
         stdin: request.stdin,
         name: b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
         watch: native && !sanitize,
-        fixed: request.options?.fixed || !!lesson,
+        // ThreadSanitizer keeps its notes at fixed addresses. Where the kernel scatters memory widely, it loses its way now and
+        // then, and never ends.
+        fixed: request.options?.fixed || !!lesson || sanitize === "thread",
         clean: !!lesson,
         exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined,
         env: {

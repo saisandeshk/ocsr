@@ -45,7 +45,7 @@ class Terminals {
     this.opening = true;
     try {
       const t = await api.post<TerminalInfo>(`/terminals/${id}`, {});
-      if (o.type) this.first.set(t.id, o.type.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trimEnd());
+      if (o.type) this.first.set(t.id, o.type);
       if (!this.list.some((x) => x.id === t.id)) this.list = [...this.list, t];
       this.focusNext = !o.still;
       this.pick(t.id, !o.still);
@@ -56,6 +56,34 @@ class Terminals {
     } finally {
       this.opening = false;
     }
+  }
+  /** Puts commands at a prompt and leaves Enter to the owner: in the shell in front when that has nothing to do, else in a new
+   *  one. `folder`: where in the workspace they belong. */
+  async put(text: string, folder = "") {
+    // A key that is written into a text could press Enter by itself.
+    const lines = text
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
+      .trim()
+      .split("\n");
+    await this.load();
+    const w = desk.ws!;
+    const front = this.shown;
+    const now = front && (await api.get<{ busy: string; cwd: string }>(`/terminals/${w.id}/${front.id}`));
+    const idle = !!now && !now.busy;
+    const [at, to] = [idle ? now.cwd : w.dir!, folder ? `${w.dir}/${folder}` : w.dir!];
+    const cd =
+      at === to || (!folder && idle)
+        ? ""
+        : `cd '${(to.startsWith(at + "/") ? to.slice(at.length + 1) : to).replaceAll("'", "'\\''")}'`;
+    const all =
+      lines.length > 1 ? [cd, ...lines].filter(Boolean).join("\n") : [cd, lines[0]].filter(Boolean).join(" && ");
+    // Several lines come as one paste: the shell shows them, and waits.
+    const type = lines.length > 1 ? `\x1b[200~${all}\x1b[201~` : all;
+    ide.show("terminal");
+    if (!idle) return void (await this.open({ type }));
+    await api.patch(`/terminals/${w.id}/${front!.id}`, { type });
+    this.pick(front!.id);
   }
   /** Taken once, by the shell that has just been drawn. */
   typed(id: string) {
