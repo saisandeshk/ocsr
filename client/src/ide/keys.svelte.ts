@@ -55,7 +55,7 @@ const table: Record<string, [id: string, title: string, keys?: string, also?: st
     ["cursorUndo", "Undo the last cursor move", "Mod+U"],
     ["editor.action.smartSelect.expand", "Select more", "Alt+Shift+ArrowRight", "expand selection"],
     ["editor.action.smartSelect.shrink", "Select less", "Alt+Shift+ArrowLeft", "shrink selection"],
-    ["expandLineSelection", "Select the line"],
+    ["expandLineSelection", "Select the line", "Mod+L"],
     ["editor.action.selectToBracket", "Select to the bracket"],
   ],
   Go: [

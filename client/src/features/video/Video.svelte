@@ -353,7 +353,7 @@
     },
     "line",
     ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
   $effect(() => {
     if (active && desk.takes(id)) root.focus({ preventScroll: true });
@@ -401,7 +401,7 @@
         icon={ExternalLink}
         onclick={() => (clip ? tab() : window.open(source.url, "_blank", "noopener"))}
       >
-        Open in a browser tab
+        Open in your browser
       </Button>
     </Notice>{/if}{/snippet}
 

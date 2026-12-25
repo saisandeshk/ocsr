@@ -7,6 +7,8 @@ import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import type { Screen } from "./screen";
+import { get, mayGet } from "../run/libraries";
+import { packagesIn } from "../run/packages";
 
 class Terminals {
   list = $state.raw<TerminalInfo[]>([]);
@@ -38,7 +40,8 @@ class Terminals {
       fail(e);
     }
   }
-  async open(o: { type?: string; name?: string } = {}) {
+  /** `still` leaves the keyboard where it is. */
+  async open(o: { type?: string; name?: string; still?: boolean } = {}) {
     const id = desk.ws?.id;
     if (!id || this.opening) return;
     this.opening = true;
@@ -46,8 +49,8 @@ class Terminals {
       const t = await api.post<TerminalInfo>(`/terminals/${id}`, {});
       if (o.type) this.first.set(t.id, o.type);
       if (!this.list.some((x) => x.id === t.id)) this.list = [...this.list, t];
-      this.focusNext = true;
-      this.pick(t.id);
+      this.focusNext = !o.still;
+      this.pick(t.id, !o.still);
       if (o.name) void this.rename(t.id, o.name);
       return t.id;
     } catch (e) {
@@ -55,6 +58,37 @@ class Terminals {
     } finally {
       this.opening = false;
     }
+  }
+  /** Puts commands at a prompt and leaves Enter to the owner: in the shell in front when that has nothing to do, else in a new
+   *  one. `folder`: where in the workspace they belong. */
+  async put(text: string, folder = "") {
+    // A key that is written into a text could press Enter by itself.
+    const lines = text
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
+      .trim()
+      .split("\n");
+    // On a machine where one is no administrator, such a line would only fail. The desk gets the same for this account alone.
+    const packages = packagesIn(lines);
+    if (packages && (await mayGet())) return void (await get("=" + packages.join(",")));
+    await this.load();
+    const w = desk.ws!;
+    const front = this.shown;
+    const now = front && (await api.get<{ busy: string; cwd: string }>(`/terminals/${w.id}/${front.id}`));
+    const idle = !!now && !now.busy;
+    const [at, to] = [idle ? now.cwd : w.dir!, folder ? `${w.dir}/${folder}` : w.dir!];
+    const cd =
+      at === to || (!folder && idle)
+        ? ""
+        : `cd '${(to.startsWith(at + "/") ? to.slice(at.length + 1) : to).replaceAll("'", "'\\''")}'`;
+    const all =
+      lines.length > 1 ? [cd, ...lines].filter(Boolean).join("\n") : [cd, lines[0]].filter(Boolean).join(" && ");
+    // Several lines come as one paste: the shell shows them, and waits.
+    const type = lines.length > 1 ? `\x1b[200~${all}\x1b[201~` : all;
+    ide.show("terminal");
+    if (!idle) return void (await this.open({ type }));
+    await api.patch(`/terminals/${w.id}/${front!.id}`, { type });
+    this.pick(front!.id);
   }
   /** Taken once, by the shell that has just been drawn. */
   typed(id: string) {
@@ -67,11 +101,12 @@ class Terminals {
     this.focusNext = false;
     return f;
   }
-  pick(id: string) {
+  pick(id: string, focus = true) {
     this.front = id;
+    if (!focus) this.touched = 0;
     this.finding = false;
     if (desk.ws && desk.ws.ide.terminal !== id) desk.set({ ide: { ...desk.ws.ide, terminal: id } });
-    requestAnimationFrame(() => this.screens.get(id)?.focus());
+    if (focus) requestAnimationFrame(() => this.screens.get(id)?.focus());
   }
   step(d: number) {
     const i = this.list.findIndex((t) => t.id === this.shown?.id);

@@ -67,6 +67,7 @@
     left: 50%;
     bottom: 34px;
     translate: -50% 0;
+    width: max-content; /* from the middle there would be half a window for it */
     display: grid;
     justify-items: center;
     gap: 6px;
@@ -116,6 +117,7 @@
   .act {
     padding: 0 8px;
     opacity: 1;
+    white-space: nowrap;
     font-weight: 650;
     text-decoration: underline;
     text-underline-offset: 3px;

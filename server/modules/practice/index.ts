@@ -10,7 +10,7 @@ import type { Checkable, Checked, OwnCase, Result } from "../../../shared/practi
 import type { App } from "../../app.ts";
 import { root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
-import { imports, importsOf, type Pythons } from "../../python.ts";
+import { imports, importsOf, looking, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
@@ -87,7 +87,15 @@ class Warm {
     this.start();
   }
   run(
-    o: { dir: string; files: string[]; own: string[]; limit?: number; env?: Record<string, string> },
+    o: {
+      dir: string;
+      files: string[];
+      own: string[];
+      limit?: number;
+      env?: Record<string, string>;
+      /** More folders with modules of the project, and the outermost that belongs to it. */ above: string[];
+      top: string;
+    },
     on: (m: any) => void,
     signal?: AbortSignal,
   ): Promise<any> {
@@ -113,10 +121,12 @@ class Warm {
   }
 }
 
+const absent = (missing: string[]) =>
+  `${new Intl.ListFormat("en-GB").format(missing)} ${missing.length > 1 ? "are" : "is"} not installed here.`;
 /** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
 export type Trial = { end: () => void } & (
   | { kind: "program"; args?: string; stdin: string; cwd?: string }
-  | { kind: "pytest"; python: string; folder: string; id: string }
+  | { kind: "pytest"; python: string; env: Record<string, string>; folder: string; id: string }
   | { kind: "built"; exe: string; cwd: string; env: Record<string, string> }
 );
 
@@ -206,16 +216,18 @@ export default function (app: App) {
   ): Promise<Checked> {
     const folder = dirname(inside(dir, path));
     const here = readdirSync(folder);
-    const mods = [
-      ...new Set([...files, ...here.filter((f) => python(f) && !isTest(f))].flatMap((f) => importsOf(join(folder, f)))),
-    ];
-    const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...mods])]);
+    // The checks of an exercise load the solution by its place, without naming it.
+    const loaded = here.includes("_load.py") ? here.filter((f) => python(f) && !isTest(f)) : [basename(path)];
+    const mods = [...files, "conftest.py", ...loaded].flatMap((f) => importsOf(join(folder, f)));
+    const { python: py, missing, above } = await pythons.pick(folder, [...new Set(["pytest", ...mods])], dir);
     const out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
+    const unknown = missing.filter((m) => !pythons.offers(m));
     if (missing.length)
       return {
         ...out,
         missing,
-        broken: `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`,
+        broken: absent(missing),
+        ...(unknown.length ? { unknown: { names: unknown, command: pythons.command(missing, folder, dir) } } : {}),
       };
     const place = (p?: { path: string; line: number }) =>
       p && { path: posix.join(posix.dirname(path), p.path), line: p.line };
@@ -228,6 +240,8 @@ export default function (app: App) {
         ),
         limit: 60,
         env,
+        above,
+        top: dir,
       },
       (m) => {
         if (m.count !== undefined) out.total = m.count;
@@ -485,19 +499,10 @@ export default function (app: App) {
     }
     if (w?.langs) throw new Fail(400, "Only the whole program can be recorded, not one of its tests.");
     if (w?.kind === "tests" && !w.unit) {
-      const { python: py, missing } = await pythons.pick(
-        folder,
-        [
-          ...new Set([
-            "pytest",
-            ...w.files!.flatMap((f) => importsOf(join(folder, f))),
-            ...importsOf(join(folder, basename(path))),
-          ]),
-        ].filter((m) => !existsSync(join(folder, m + ".py"))),
-      );
-      if (missing.length)
-        throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`);
-      return { kind: "pytest", python: py, folder, id, end: () => {} };
+      const mods = [...w.files!, basename(path)].flatMap((f) => importsOf(join(folder, f)));
+      const { python: py, missing, above } = await pythons.pick(folder, [...new Set(["pytest", ...mods])], dir);
+      if (missing.length) throw new Fail(400, absent(missing));
+      return { kind: "pytest", python: py, env: looking(above), folder, id, end: () => {} };
     }
     const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined;
     if (!c) throw new Fail(404, "This case no longer exists.");

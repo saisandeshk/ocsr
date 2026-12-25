@@ -4,6 +4,7 @@ type Module = (app: App) => unknown | Promise<unknown>;
 import prefs from "./modules/prefs.ts";
 import workspaces from "./modules/workspaces.ts";
 import tools from "./tools.ts";
+import libs from "./libs.ts";
 import history from "./modules/history.ts";
 import files from "./modules/files.ts";
 import git from "./modules/git.ts";
@@ -13,6 +14,7 @@ import progress from "./modules/progress.ts";
 import marks from "./modules/marks.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
+import cost from "./modules/cost/index.ts";
 import run from "./modules/run/index.ts";
 import pythons from "./python.ts";
 import practice from "./modules/practice/index.ts";
@@ -34,6 +36,7 @@ export const modules: Record<string, Module> = {
   prefs,
   workspaces,
   tools,
+  libs,
   history,
   files,
   git,
@@ -43,6 +46,7 @@ export const modules: Record<string, Module> = {
   marks,
   notes,
   library,
+  cost,
   run,
   pythons,
   practice,

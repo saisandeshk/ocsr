@@ -38,7 +38,8 @@ function colored(code: string, lang: string) {
     await ensureLang(lang);
     const html = await monaco.editor.colorize(code, lang, { tabSize: 4 });
     if (colors.size > 500) colors.clear();
-    colors.set(key, html.replace(/<br\/>$/, ""));
+    // It writes spaces that never break, and no shell or compiler takes those when they are copied.
+    colors.set(key, html.replace(/<br\/>$/, "").replace(/&nbsp;|&#160;|\u00a0/g, " "));
     coming.delete(key);
     waiting.forEach((f) => f());
   });
@@ -61,8 +62,10 @@ const marked = new Marked({
     heading({ tokens, depth, text }: Tokens.Heading) {
       return `<h${depth} data-slug="${esc(slug(text))}">${this.parser.parseInline(tokens)}</h${depth}>`;
     },
-    code: ({ text, lang }: Tokens.Code) =>
-      `<pre><code>${code(text, langNamed((lang || "").split(/[\s,{]/)[0].toLowerCase()))}</code></pre>`,
+    code: ({ text, lang }: Tokens.Code) => {
+      const named = langNamed((lang || "").split(/[\s,{]/)[0].toLowerCase());
+      return `<pre data-lang="${esc(named)}"><code>${code(text, named)}</code></pre>`;
+    },
     checkbox: ({ checked }: Tokens.Checkbox) => `<i class="check"${checked ? " data-on" : ""}></i>`,
   },
   extensions: [
@@ -116,6 +119,19 @@ export function html(text: string, picture: (href: string) => string) {
     box.className = "table";
     t.replaceWith(box);
     box.append(t);
+  }
+  // GitHub's boxes: a quotation that begins with [!NOTE].
+  for (const q of root.querySelectorAll("blockquote")) {
+    const first = q.firstElementChild?.firstChild;
+    const kind = first instanceof Text && /^\s*\[!(note|tip|important|warning|caution)\][ \t]*\n?/i.exec(first.data);
+    if (!kind) continue;
+    first.data = first.data.slice(kind[0].length);
+    q.dataset.box = kind[1].toLowerCase();
+    q.prepend(
+      Object.assign(document.createElement("p"), {
+        textContent: kind[1][0].toUpperCase() + kind[1].slice(1).toLowerCase(),
+      }),
+    );
   }
   const out = document.createElement("div");
   out.append(root);

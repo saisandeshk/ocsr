@@ -80,7 +80,7 @@
   }
 </script>
 
-<header>
+<header class="bar">
   <div class="left">
     {#if slots.some((s) => s.place === "rail" && (s.when?.() ?? true)) && desk.ws}<Button
         look="quiet"
@@ -118,7 +118,7 @@
   <div class="right">
     {#if !link.up && link.tries > 1}<span
         class="off"
-        {@attach tip("Trying to reach your machine. Your last changes are kept here.")}
+        {@attach tip(`${link.why || "Trying to reach your machine."} Your last changes are kept here.`)}
       >
         Reconnecting
       </span>{/if}
@@ -189,9 +189,21 @@
     align-items: center;
     gap: 12px;
     height: var(--h-bar);
-    padding: 0 8px;
+    /* In the app the window's own buttons lie over an end of it. */
+    padding: 0 calc(8px + var(--bar-right, 0px)) 0 calc(8px + var(--bar-left, 0px));
     border-bottom: 1px solid var(--line);
     background: var(--bg);
+  }
+  /* The browser can make a window of the desk ("Install"), and there too the bar can be the window's own. */
+  @media (display-mode: window-controls-overlay) {
+    header {
+      padding: 0 calc(8px + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) 0
+        calc(8px + env(titlebar-area-x, 0px));
+      -webkit-app-region: drag;
+    }
+    header button {
+      -webkit-app-region: no-drag;
+    }
   }
   .left,
   .right {

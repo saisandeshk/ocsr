@@ -238,16 +238,34 @@
             onchange={(e) => runner.option({ fixed: e.currentTarget.checked })}
           />
         </label>{/if}
-      {#if can("run.asm")}<div class="acts">
-          <Button
+      <div class="acts">
+        {#if can("run.asm")}<Button
             onclick={() => {
               sheet.hidePopover();
               void run("run.asm");
             }}
           >
             Show the assembly
-          </Button>
-        </div>{/if}
+          </Button>{/if}{#if can("cost.count")}<Button
+            onclick={() => {
+              sheet.hidePopover();
+              void run("cost.count");
+            }}
+            about="Counts instructions and cache misses, or time, and shows them beside the code"
+            keys="Mod+Alt+Enter"
+          >
+            What each line costs
+          </Button>{/if}<Button
+          onclick={() => {
+            sheet.hidePopover();
+            void run("run.task");
+          }}
+          about="What its Makefile, package.json or Cargo.toml offers"
+          keys="Mod+Shift+B"
+        >
+          The project's commands
+        </Button>
+      </div>
     {/if}
   {/if}
 </div>

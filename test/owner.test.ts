@@ -43,12 +43,12 @@ test("the first Python program runs while numpy and its friends are still on the
     },
   } as any);
   const dir = scratch("ocsr-first");
-  assert.deepEqual(await pythons.pick(dir, ["json"], true), { python, missing: [] });
+  assert.deepEqual(await pythons.pick(dir, ["json"], dir, true), { python, missing: [], above: [] });
   assert.equal(asked, 1, "and the packages are asked for all the same");
-  const needs = pythons.pick(dir, ["no_such_module_here"], true);
+  const needs = pythons.pick(dir, ["no_such_module_here"], dir, true);
   assert.equal(await Promise.race([needs, new Promise((r) => setTimeout(r, 300, "waits"))]), "waits");
   tools.settled = true;
-  assert.equal((await pythons.pick(dir, [], true)).python, "/full/python");
+  assert.equal((await pythons.pick(dir, [], dir, true)).python, "/full/python");
 });
 
 test("three letters in the middle of a word do not find a station", () => {

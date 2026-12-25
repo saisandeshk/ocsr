@@ -17,8 +17,9 @@
 # A value is a number (an int), a list with one number (an object), or text whose first letter says what it is:
 # "s" a string, "f" a float, "i" a large int, "b" True or False, "z" None, "q" anything else, in words.
 #
-# It must not be noticed: it never calls the program's own __repr__, __eq__ or properties, and it keeps nothing of the
-# program's alive, so that __del__ and weak references work as they do without it.
+# It must not be noticed: it never calls the program's own __repr__, __eq__, __len__ or properties, not even through
+# isinstance, hash or ==, and it keeps nothing of the program's alive, so that __del__ and weak references work as they
+# do without it.
 import sys
 
 ROOT, LIMIT = sys.argv[1], int(sys.argv[2])
@@ -30,11 +31,14 @@ import dis
 import json
 import os
 import types
+from collections import deque
+from itertools import islice
 from operator import is_
 
 MOST_ITEMS, MOST_OBJECTS, MOST_TEXT, MOST_CELLS = 200, 500, 400, 1024
 write_json = json.JSONEncoder(ensure_ascii=False, separators=(",", ":"), check_circular=False).encode
 get = object.__getattribute__
+name_of, module_of = type.__dict__["__name__"].__get__, type.__dict__["__module__"].__get__  # a class of the program may answer for itself
 
 data = open(3, "w", encoding="utf-8", errors="surrogatepass", newline="\n", buffering=1 << 16)
 last_flush = 0.0
@@ -47,10 +51,11 @@ def put(record):
 
 # ── Values ──────────────────────────────────────────────────────────────────
 
-NoneType, function_types = type(None), (types.FunctionType, types.BuiltinFunctionType, types.MethodType, types.MethodWrapperType, types.WrapperDescriptorType, types.MethodDescriptorType)
-simple = {int, float, str, bool, NoneType}
+# Types are told apart by their id: a class may have an __eq__ and a __hash__ of its own.
+function_types = set(map(id, (types.FunctionType, types.BuiltinFunctionType, types.MethodType, types.MethodWrapperType, types.WrapperDescriptorType, types.MethodDescriptorType)))
+simple = set(map(id, (int, float, str, bool, type(None))))
 # Types of the library whose repr is short, exact and safe to ask for.
-by_name = {complex, range, slice, type(...), type(NotImplemented)}
+by_type = set(map(id, (complex, range, slice, type(...), type(NotImplemented))))
 by_module = {"datetime", "decimal", "fractions", "uuid", "pathlib", "zoneinfo", "ipaddress", "_pydatetime", "_pydecimal", "pathlib._local"}
 
 
@@ -59,15 +64,19 @@ def shorten(text, n=MOST_TEXT):
 
 
 def quoted(s):
-    # Lone surrogates cannot be written as UTF-8.
-    return shorten(s).encode("utf-8", "backslashreplace").decode("utf-8")
+    s = shorten(s)
+    try:
+        s.encode()
+        return "s" + s
+    except UnicodeEncodeError:  # half a character cannot be sent
+        return "q" + repr(s)
 
 
 numbers = {}  # id → the number of an object we have shown, for as long as it can be reached
 shown = {}  # number → what was written about it last
 atoms = {}  # number → the items of a list that holds only simple values: comparing them by identity is fast
-containers = {list, tuple, dict, set, frozenset}
-things = set(containers)  # types whose values are always objects of their own
+containers = {id(t): t for t in (list, tuple, dict, set, frozenset)}
+things = dict(containers)  # types whose values are always objects of their own
 next_number = 1
 reached, queue = set(), []
 Enum = None
@@ -75,60 +84,63 @@ Enum = None
 
 def atom(x, t):
     """A value that is written in place, or None when it is an object of its own."""
-    if t is int:
-        return x if -9007199254740991 <= x <= 9007199254740991 else "i" + (str(x) if x.bit_length() < 2000 else f"{'-' if x < 0 else ''}an integer of {x.bit_length()} bits")
+    if t is int:  # a copy, for a program can count who holds an object
+        return x ^ 0 if -9007199254740991 <= x <= 9007199254740991 else "i" + (str(x) if x.bit_length() < 2000 else f"{'-' if x < 0 else ''}an integer of {x.bit_length()} bits")
     if t is str:
-        return "s" + quoted(x)
+        return quoted(x)
     if t is float:
         return "f" + repr(x)
     if t is bool:
         return "bTrue" if x else "bFalse"
     if x is None:
         return "z"
-    if t in things:
+    if id(t) in things:
         return None
     if t is bytes or t is bytearray:
-        return "q" + repr(bytes(x[:100])) + ("…" if len(x) > 100 else "")
-    if t in function_types:
+        text = repr(bytes(x[:100])) + ("…" if len(x) > 100 else "")
+        return "q" + (text if t is bytes else f"bytearray({text})")
+    if id(t) in function_types:
         if t is types.FunctionType and x.__closure__:
             return None
         name = getattr(x, "__name__", "?")
         return "q" + ("lambda" if name == "<lambda>" else name)
-    if t in by_name or t.__module__ in by_module:
+    module = module_of(t)
+    if id(t) in by_type or type(module) is str and module in by_module:
         try:
             return "q" + shorten(repr(x), 120)
         except Exception:
-            return "q" + t.__name__
+            return "q" + name_of(t)
     if t is types.ModuleType:
         return "q" + x.__name__
     if issubclass(t, type):
-        return "q" + type.__getattribute__(x, "__name__")
+        return "q" + name_of(x)
     if issubclass(t, Enum):
-        return f"q{t.__name__}.{get(x, '_name_')}"
-    if t.__module__ == "numpy" and hasattr(t, "item") and t.__name__ != "ndarray":
+        name = get(x, "_name_")
+        return f"q{name_of(t)}.{name}" if name else f"q{name_of(t)}({get(x, '_value_')!r})"  # flags, none of which is set
+    if module == "numpy" and hasattr(t, "item") and name_of(t) != "ndarray":
         v = x.item()
-        return atom(v, type(v)) if type(v) in simple else "q" + shorten(str(v), 60)
+        return atom(v, type(v)) if id(type(v)) in simple else "q" + shorten(str(v), 60)
     if issubclass(t, str):
-        return "s" + quoted(str.__str__(x))
+        return quoted(str.__str__(x))
     if issubclass(t, float):
         return "f" + float.__repr__(x)
     if issubclass(t, int):
         return "i" + int.__repr__(x)
-    things.add(t)
+    things[id(t)] = t
     return None
 
 
 def ref(x):
     global next_number
     t = type(x)
-    if t not in containers:
+    if id(t) not in containers:
         a = atom(x, t)
         if a is not None:
             return a
     n = numbers.get(id(x))
     if n is None:
         if len(reached) >= MOST_OBJECTS:
-            return "q" + t.__name__
+            return "q" + name_of(t)
         n = numbers[id(x)] = next_number
         next_number += 1
     if n not in reached:
@@ -137,34 +149,24 @@ def ref(x):
     return [n]
 
 
-def items_of(n, x, t, name, kind, iterate):
+def items_of(n, x, name, kind, base):
     """A list, a tuple, a set: its first items and how many there are."""
-    size = len(x)
-    if size <= MOST_ITEMS and t in containers:
+    size = base.__len__(x)
+    if size <= MOST_ITEMS and type(x) is base:
         old = atoms.get(n)
-        if old is not None and len(old) == size and all(map(is_, old, iterate(x))):
+        if old is not None and len(old) == size and all(map(is_, old, base.__iter__(x))):
             return None  # the very same simple values as before
-        now = tuple(iterate(x))
-        if all(type(v) in simple for v in now):
+        now = tuple(base.__iter__(x))
+        if simple.issuperset(map(id, map(type, now))):
             atoms[n] = now
             return [name, kind, [atom(v, type(v)) for v in now], size]
         atoms.pop(n, None)
         return [name, kind, [ref(v) for v in now], size]
-    out = []
-    for v in iterate(x):
-        if len(out) >= MOST_ITEMS:
-            break
-        out.append(ref(v))
-    return [name, kind, out, size]
+    return [name, kind, [ref(v) for v in islice(base.__iter__(x), MOST_ITEMS)], size]
 
 
-def pairs_of(name, items, size):
-    out = []
-    for k, v in items:
-        if len(out) >= MOST_ITEMS:
-            break
-        out.append([ref(k), ref(v)])
-    return [name, "d", out, size]
+def pairs_of(x, name):
+    return [name, "d", [[ref(k), ref(v)] for k, v in islice(dict.items(x), MOST_ITEMS)], dict.__len__(x)]
 
 
 def cells_of(x, name, shape, dtype):
@@ -196,33 +198,33 @@ def fields_of(x, t, name):
         own = get(x, "__dict__")
     except AttributeError:
         own = {}
-    found = [(k, v) for k, v in list(own.items()) if type(k) is str and not k.startswith("__")]
+    found = [(k, v) for k, v in list(own.items()) if type(k) is str and k != "__orig_class__"]
     if "_parameters" in own and "_modules" in own:  # a torch module keeps its parts in there
         found = [(k, v) for k, v in found if not k.startswith("_") and k != "training"] + list(own["_parameters"].items()) + list(own["_modules"].items())
     found += slots_of(x, t)
     return [name, "s", [[k, ref(v)] for k, v in found[:MOST_ITEMS]], len(found)]
 
 
-mine = {}  # class → whether the program defines it
+mine = {}  # id of a class → whether the program defines it. Such a class is kept in `things`
 
 
 def is_mine(t):
-    m = mine.get(t)
+    m = mine.get(id(t))
     if m is None:
-        module = sys.modules.get(t.__module__)
-        m = mine[t] = t.__module__ == "__main__" or belongs(getattr(module, "__file__", None) or "")
+        module = module_of(t)
+        m = mine[id(t)] = module == "__main__" or belongs(getattr(sys.modules.get(module), "__file__", None) or "")
     return m
 
 
 def describe(n, x, t):
-    name = t.__name__
+    name = name_of(t)
     if t is list or t is tuple:
-        return items_of(n, x, t, name, "l", t.__iter__)
+        return items_of(n, x, name, "l", t)
     if t is dict:
-        return pairs_of(name, dict.items(x), len(x))
+        return pairs_of(x, name)
     if t is set or t is frozenset:
-        return items_of(n, x, t, name, "u", t.__iter__)
-    module = t.__module__
+        return items_of(n, x, name, "u", t)
+    module = module_of(t)
     if module == "numpy" and name == "ndarray":
         return cells_of(x, "ndarray", x.shape, str(x.dtype))
     if module == "torch" and name in ("Tensor", "Parameter") or module == "torch.nn.parameter":
@@ -256,17 +258,16 @@ def describe(n, x, t):
             names = getattr(t, "_fields", None)
             if names and issubclass(t, tuple):
                 return [name, "s", [[k, ref(v)] for k, v in zip(names, tuple.__iter__(x))], len(names)]
-            return items_of(n, x, t, name, "l", list.__iter__ if issubclass(t, list) else tuple.__iter__)
+            return items_of(n, x, name, "l", list if issubclass(t, list) else tuple)
         if issubclass(t, dict):
-            return pairs_of(name, dict.items(x), dict.__len__(x))
+            return pairs_of(x, name)
         if issubclass(t, (set, frozenset)):
-            return items_of(n, x, t, name, "u", set.__iter__ if issubclass(t, set) else frozenset.__iter__)
-        if name == "deque" and module == "collections":
-            return items_of(n, x, t, name, "l", t.__iter__)
+            return items_of(n, x, name, "u", set if issubclass(t, set) else frozenset)
+        if issubclass(t, deque):
+            return items_of(n, x, name, "l", deque)
         if issubclass(t, BaseException):
-            f = fields_of(x, t, name)
-            f[2].insert(0, ["args", ref(BaseException.args.__get__(x))])
-            return f
+            name, kind, fields, size = fields_of(x, t, name)
+            return [name, kind, [["args", ref(BaseException.args.__get__(x))], *fields], size + 1]
         if name == "array" and module == "array":
             return [name, "l", [atom(v, type(v)) for v in x[:MOST_ITEMS].tolist()] if x.typecode not in "uw" else ["s" + x.tounicode()[:MOST_ITEMS]], len(x)]
         if is_mine(t):
@@ -280,20 +281,20 @@ def describe(n, x, t):
 
 
 class Call:
-    __slots__ = ("number", "frame", "names", "values", "open")
+    __slots__ = ("number", "frame", "names", "seen")
 
     def __init__(self, number, frame):
         self.number, self.frame = number, frame
         self.names = {}  # name → what was written about it last
-        self.values = None  # name → the value itself, while the call waits for another: its frame holds them too
-        self.open = bool(frame.f_code.co_cellvars) or frame.f_code.co_name == "<module>"  # others can change its variables
+        self.seen = False  # whether it has had a step
 
-    def look(self):
+    def values(self):
+        """Its variables, name → value. Nobody may keep them: a program can count who holds an object."""
         f = self.frame
         now = dict(f.f_locals)
         if f.f_code.co_name == "<module>" and len(now) < len(f.f_globals):  # inside a comprehension, whose variable is all that f_locals knows
             now = {**f.f_globals, **now}
-        self.values = {k: v for k, v in now.items() if visible(k, v)}
+        return {k: v for k, v in now.items() if visible(k, v)}
 
 
 stack, calls, steps, since = [], 0, 0, 0
@@ -319,17 +320,15 @@ def visible(name, x):
     if t is types.ModuleType:
         return False
     # What `def` and `class` leave behind under its own name is no news, unless it remembers something.
-    return not ((t is types.FunctionType and not x.__closure__ or t is type or isinstance(x, type)) and getattr(x, "__name__", None) == name)
+    return not (t is types.FunctionType and not x.__closure__ and x.__name__ == name or issubclass(t, type) and name_of(x) == name)
 
 
-def snapshot(current):
+def snapshot():
     global numbers, reached
     reached, variables, objects = set(), {}, {}
     for call in stack:
-        if call is current or call.open or call.values is None:
-            call.look()
         old, now, changed = call.names, {}, {}
-        for name, x in call.values.items():
+        for name, x in call.values().items():
             now[name] = v = ref(x)
             if name not in old or old[name] != v:
                 changed[name] = v
@@ -344,11 +343,10 @@ def snapshot(current):
         try:
             d = describe(n, x, t)
         except Exception:
-            d = [t.__name__, "q", t.__name__, 0]
+            d = [name_of(t), "q", name_of(t), 0]
         if d is not None and shown.get(n) != d:
             objects[n] = shown[n] = d
     queue.clear()
-    current.values = None  # it goes on now, and may let go of them
     if len(numbers) > len(reached):
         # What can no longer be reached is forgotten: its place in memory may soon belong to something else.
         numbers = {i: n for i, n in numbers.items() if n in reached}
@@ -361,10 +359,11 @@ def snapshot(current):
 def step(call, line, stop=1, only_changes=False):
     global steps, since, last_flush
     output()
-    variables, objects = snapshot(call)
+    variables, objects = snapshot()
     if only_changes and not variables and not objects:
         return
     put(["s", files[call.frame.f_code.co_filename], line, stop, variables, objects])
+    call.seen = True
     steps += 1
     now = clock()
     if now - last_flush > 0.03:
@@ -432,6 +431,8 @@ def on_call(frame, event, arg):
         return None
     name = getattr(code, "co_qualname", code.co_name)
     resumed = bool(code.co_flags & 0x2A0) and frame.f_lineno != code.co_firstlineno
+    if stack and not stack[-1].seen:  # a generator that goes on in the middle of a line, and there waits for another
+        step(stack[-1], stack[-1].frame.f_lineno, 0)
     put(["c", "top level" if name == "<module>" else name.replace("<locals>.", "").replace("<lambda>", "lambda"), int(resumed)])
     stack.append(Call(calls, frame))
     calls += 1
@@ -450,15 +451,13 @@ def on_line(frame, event, arg):
         step(call, line, int(line not in declared or frame.f_code.co_name != "<module>"))
     elif event == "return":
         how, whole = left(frame), frame.f_code.co_name == "<module>"
-        if how != 2:
-            step(call, frame.f_lineno, 1, not whole or TEST is not None)  # what its last line did, if it did anything
+        step(call, frame.f_lineno, int(call.seen), call.seen and (how == 2 or not whole or TEST is not None))  # what its last line did, if it did anything
         put(["r", None if how == 2 else brief(arg), how])
         stack.pop()
         if not stack:
             escaped = raised if how == 2 else None
         if stack and how != 2:
             above = stack[-1]
-            above.values = None
             step(above, above.frame.f_lineno, int(frame.f_back is above.frame))  # not worth a stop when a library called it
     elif event == "exception":
         kind, x, _ = arg
@@ -488,7 +487,7 @@ def message(x):
     try:
         if type(x).__str__ in (BaseException.__str__, KeyError.__str__, OSError.__str__, SyntaxError.__str__, UnicodeDecodeError.__str__, UnicodeEncodeError.__str__):
             return shorten(str(x), 300)
-        return shorten(", ".join(str(a) for a in BaseException.args.__get__(x) if type(a) in simple), 300)
+        return shorten(", ".join(str(a) for a in BaseException.args.__get__(x) if id(type(a)) in simple), 300)
     except Exception:
         return ""
 
@@ -500,17 +499,17 @@ def brief(x, depth=0):
     if a is not None:
         return a
     try:
-        if t in (list, tuple, set, frozenset) and depth < 2:
-            open_, close = {list: "[]", tuple: "()", set: "{}", frozenset: "{}"}[t]
-            parts = [words(brief(v, depth + 1)) for v in list(t.__iter__(x))[:8]]
+        if id(t) in containers and depth < 2:
+            if t is dict:
+                return "q{" + ", ".join(f"{words(brief(k, depth + 1))}: {words(brief(v, depth + 1))}" for k, v in islice(x.items(), 6)) + (", …" if len(x) > 6 else "") + "}"
+            open_, close = "[]" if t is list else "()" if t is tuple else "{}"
+            parts = [words(brief(v, depth + 1)) for v in islice(x, 8)]
             return "q" + open_ + ", ".join(parts) + (", …" if len(x) > 8 else "," if t is tuple and len(x) == 1 else "") + close
-        if t is dict and depth < 2:
-            return "q{" + ", ".join(f"{words(brief(k, depth + 1))}: {words(brief(v, depth + 1))}" for k, v in list(x.items())[:6]) + (", …" if len(x) > 6 else "") + "}"
-        if hasattr(t, "shape") and t.__module__.split(".")[0] in ("numpy", "torch", "pandas"):
-            return f"q{t.__name__} {'×'.join(map(str, x.shape))}"
+        if module_of(t).split(".")[0] in ("numpy", "torch", "pandas") and hasattr(t, "shape"):
+            return f"q{name_of(t)} {'×'.join(map(str, x.shape))}"
     except Exception:
         pass
-    return "q" + (x.__name__ if t is types.FunctionType else t.__name__)
+    return "q" + (x.__name__ if t is types.FunctionType else name_of(t))
 
 
 def words(v):
@@ -555,7 +554,7 @@ def one_test():
         except SyntaxError:
             pass
     sys.settrace(on_call)
-    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
+    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", ROOT, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
     finish(int(code), escaped)
     os._exit(0)
 
@@ -573,6 +572,7 @@ def main():
         os.register_at_fork(after_in_child=in_child)
     module = types.ModuleType("__main__")
     module.__file__, module.__builtins__ = PROGRAM, builtins
+    module.__package__ = os.environ.pop("OCSR_PACKAGE", None)  # what `from . import x` is relative to
     code, why, recorder = 0, None, sys.modules["__main__"]  # held, or everything above would be taken apart
     sys.modules["__main__"] = module
     try:

@@ -160,6 +160,7 @@ export class Books {
   drop(test: (b: Book) => boolean, why?: string) {
     for (const [key, b] of [...this.all])
       if (test(b)) {
+        b.rest();
         if (this.soon.has(b)) this.keep(b);
         this.all.delete(key);
         b.close(why);

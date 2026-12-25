@@ -2,6 +2,7 @@
 them, also when it went well this time. It can miss a single access: a test should repeat what may race, and use what it
 reads. It lies beside every tests.py while that runs."""
 
+import ctypes
 import os
 import pathlib
 import re
@@ -27,9 +28,15 @@ def _build(folder, code, sources, compiler):
     )
 
 
+def _in_place():
+    """Its memory where it always is. ThreadSanitizer needs certain addresses; where the kernel scatters memory widely, it finds
+    them taken now and then, and turns in a circle."""
+    ctypes.CDLL(None).personality(0x0040000)
+
+
 def _run(folder, *args, **more):
     env = {**os.environ, "TSAN_OPTIONS": "halt_on_error=1 exitcode=66"}
-    return subprocess.run([pathlib.Path(folder) / "test", *args], cwd=folder, env=env, capture_output=True, text=True, timeout=10, **more)
+    return subprocess.run([pathlib.Path(folder) / "test", *args], cwd=folder, env=env, capture_output=True, text=True, timeout=10, preexec_fn=_in_place, **more)
 
 
 def _works():

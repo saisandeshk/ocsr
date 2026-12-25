@@ -95,7 +95,7 @@ function parts(v: Value, out: { v: Value; path: string }[], cut: [number, number
   const [, at, size] = v.place.split("/");
   const lo = parseInt(at, 36);
   if (cased.has(v.type)) kinds.push(v);
-  if (cased.has(v.type) || (v.items ? v.items.length < (v.total ?? 0) : v.kind === "text" || v.kind === "array" || v.kind === "struct" || v.kind === "table")) cut.push([lo, lo + Number(size)]);
+  if (cased.has(v.type) || (v.items ? v.items.length < (v.total ?? 0) : v.kind === "none" || v.kind === "text" || v.kind === "array" || v.kind === "struct" || v.kind === "table")) cut.push([lo, lo + Number(size)]);
   if (v.items) for (const x of v.items) parts(x, out, cut, cased, kinds, `${path}.${x.name}`);
   else if (v.kind !== "text" && v.kind !== "array" && v.kind !== "struct" && !(cased.has(v.type) && v.num === undefined)) out.push({ v, path });
 }
@@ -297,6 +297,17 @@ export async function against(name: string, files: Record<string, string>, o: { 
       const whole = t.state(n).frames[0];
       for (const x of frames[0].vars) {
         const v = x[6] && !x[5] && whole?.vars.find((y: Value) => y.name === x[0] && bitsOf(y)[0] / 8 === x[1]);
+        const [leads, text] = x[6] ?? [];
+        if (v && v.set && leads?.[0] === "p") {
+          views++;
+          const state = v.to?.state ?? "ok";
+          const said = state === "null" ? "p0" : state === "gone" || state === "wild" ? "p-" : "p+";
+          if (said !== leads && state !== "freed") differ("LEADS ELSEWHERE", n, whole.name, `${v.name} (${v.type})`, state, leads);
+          const held = Buffer.from(text ?? "", "hex");
+          const known = v.text.endsWith("…") ? held.toString().startsWith(JSON.parse(v.text.slice(0, -1))) : v.text === JSON.stringify(held.toString());
+          if (text !== undefined && v.text.startsWith('"') && !held.includes(0xa5) && !known) differ("SHOWN DIFFERENTLY", n, whole.name, `${v.name} (${v.type})`, v.text, held.toString());
+          continue;
+        }
         const mine = v && shownParts(t, v);
         if (!mine) continue;
         views++;
@@ -350,7 +361,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
         if (lo < 0 || hi > bytes.length || v.kind === "opaque") continue;
         values++;
         const b = bytes.subarray(lo, hi);
-        const never = b.every((x) => x === 0xa5);
+        const never = b.every((x) => x === 0xa5 || (t.zig && x === 0xaa));
         const mine = Buffer.from(t.memory.read(at + lo, hi - lo));
         if (v.type === "long double" && b.length === 16) b.fill(0, 10), mine.fill(0, 10);
         const what = `${o.value.type}${path} (${v.type})`;

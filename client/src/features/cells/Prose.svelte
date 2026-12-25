@@ -4,6 +4,7 @@
   import { fail } from "../../core/toast.svelte";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
+  import "./cells.css";
   import { html, onColors } from "./prose";
   let {
     text,
@@ -29,7 +30,7 @@
   const paper = (node: HTMLElement) => {
     const came = ({ target: i }: Event) => {
       if (i instanceof HTMLImageElement && i.naturalWidth > 90 && i.naturalHeight > 50 && !/\.jpe?g\b/i.test(i.src))
-        i.classList.add("sheet");
+        i.classList.add("drawn");
     };
     node.addEventListener("load", came, true);
     return () => node.removeEventListener("load", came, true);

@@ -11,6 +11,7 @@
     Minus,
     Plus,
     Repeat2,
+    SquareTerminal,
     Trash2,
     X,
   } from "@lucide/svelte";
@@ -25,7 +26,7 @@
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
   import { fetchDoc } from "../lesson/docs";
-  import { runs } from "../run/run.svelte";
+  import { runner, runs } from "../run/run.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
   let { active }: { active: boolean } = $props();
@@ -143,10 +144,17 @@
           </Button>{/snippet}
       </Blank>{/if}
     {#if r?.missing?.length}<div class="say">
-        <p>{r.missing.join(" and ")} {r.missing.length > 1 ? "are" : "is"} not installed here.</p>
-        <Button look="path" size="s" busy={checker.busy} onclick={() => checker.install(r!.missing!)}>
-          Install {r.missing.length > 1 ? "them" : "it"}
-        </Button>
+        {#if r.unknown}<p>
+            The desk knows no package named {#each r.unknown.names as n, i (n)}{i ? " or " : ""}<code>{n}</code>{/each}.
+            If it is spelled right, install it from a terminal.
+          </p>
+          <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(r!.unknown!.command)}>
+            Write the command
+          </Button>
+        {:else}<p>The tests need {r.missing.length > 1 ? "them" : "it"} to start.</p>
+          <Button look="path" size="s" busy={checker.busy} onclick={() => checker.install(r!.missing!)}>
+            Install {r.missing.length > 1 ? "them" : "it"}
+          </Button>{/if}
       </div>
     {:else if r?.broken}<div class="say">
         <p class="pre">

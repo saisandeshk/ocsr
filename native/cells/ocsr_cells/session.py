@@ -16,7 +16,7 @@ import sys
 import time
 import types
 
-from . import look, shim, wrong
+from . import look, shim, widgets, wrong
 from . import shows as display
 from .magics import Magics, adopt
 from .wire import IN, Asked, Stream, Wire
@@ -41,6 +41,7 @@ class Session:
         sys.modules["__main__"] = self.main
         self.shows = display.shows = display.Shows(self.wire)
         self.magics = Magics(self)
+        self.controls = widgets.Controls(self)
         adopt(self.magics)
         shim.install(self)
         self.n = 0
@@ -49,10 +50,11 @@ class Session:
         self.sources = [""]
         self.names.update(In=self.sources, Out=self.out)
         self.last = [None] * 3  # what _, __ and ___ stand for
-        self.task = None  # the cell that runs
+        self.task = None  # the cell that runs, or what a control has set going
         self.inside = False  # its own code is at work, it does not wait for something
         self.stopped = 0.0  # when this cell was interrupted
         self.stops = 0  # interrupts that came
+        self.idle = None  # what is done when nobody has moved a control for a moment
         builtins.display = self.shows.display
         builtins.get_ipython = shim.get_ipython
         builtins.input = self.input
@@ -82,10 +84,10 @@ class Session:
         waiting = []
         while self.wire.inbox:
             m = self.wire.inbox.pop(0)
-            if m["do"] == "run" and self.task:
+            if m["do"] in ("run", "turn") and self.task:
                 waiting.append(m)
-            elif m["do"] == "run":
-                self.task = self.loop.create_task(self.cell(m))
+            elif m["do"] in ("run", "turn"):
+                self.task = self.loop.create_task(self.cell(m) if m["do"] == "run" else self.turn(m))
             elif m["do"] == "names":
                 self.wire.say(t="names", list=look.names(self.names))
             elif m["do"] == "page":
@@ -106,15 +108,41 @@ class Session:
 
     async def cell(self, m):
         self.n = m["n"]
+        said = await self.attempt(m, self.work(m))
+        self.wire.say(t="done", n=self.n, **said)
+        self.over()
+
+    async def turn(self, m):
+        """Somebody moved a control. What it sets going runs like a cell, and draws only for the page as it looks now."""
+        self.shows.night = m["night"]
+        said = await self.attempt(m, self.controls.turn(m))
+        near(said.get("error", []))
+        self.shows.night = None
+        self.wire.say(t="turned", **said)
+        figures = sys.modules.get("ocsr_cells.figures")
+        if figures and figures.waiting:
+            self.idle = self.loop.call_later(0.4, figures.twins, self.wire)
+        self.over()
+
+    def over(self):
+        self.task = None
+        self.loop.call_soon(self.next)
+
+    async def attempt(self, m, work):
+        """Runs it, and tells how it ended."""
+        if self.idle:
+            self.idle.cancel()
         self.stopped = 0.0
         early, self.stops = self.stops > m["stops"], m["stops"]
+        self.controls.begin()
         began = time.perf_counter()
         error = None
         try:
             try:
                 if early:  # it was stopped before it began
+                    work.close()
                     raise KeyboardInterrupt
-                await Steps(self, self.work(m))
+                await Steps(self, work)
             finally:
                 self.inside = False
         except BaseException as e:
@@ -135,9 +163,15 @@ class Session:
             said["error"] = wrong.tell(error, self.home)
             sys.last_type, sys.last_value, sys.last_traceback = type(error), error, error.__traceback__
         self.flush()
-        self.wire.say(t="done", n=self.n, ms=round(ms, 1), **said)
-        self.task = None
-        self.loop.call_soon(self.next)
+        self.controls.end()
+        return {"ms": round(ms, 1), **said}
+
+    def fail(self, e):
+        """An error that ends nothing. It is shown where things are shown now."""
+        told = wrong.tell(e, self.home)
+        near(told)
+        self.flush()
+        self.wire.say(t="error", error=told)
 
     async def work(self, m):
         name = f"<cell {self.n}>"
@@ -204,7 +238,7 @@ class Session:
         if getattr(value, "nbytes", 0) < 1 << 24:
             self.out[self.n] = self.names[f"_{self.n}"] = value
         figures = sys.modules.get("ocsr_cells.figures")
-        if not (figures and figures.beside(value)):
+        if not (figures and figures.beside(value)) and not self.controls.beside(value):
             self.shows.show(value, final=True)
 
     def site(self, folder):
@@ -253,7 +287,16 @@ class Session:
     def child(self):
         """After a fork: Stop reaches this process as well, and it goes without a word."""
         self.wire.fork()
+        self.controls.fork()
         signal.signal(signal.SIGINT, lambda *_: sys.exit(130))
+
+
+def near(told):
+    """Without the calls of a library that led to the owner's code: a control was moved, nobody wrote a call."""
+    for w in told:
+        own = [c.get("own") for c in w["calls"]]
+        if True in own:
+            w["calls"] = w["calls"][own.index(True) :]
 
 
 def quiet(code):

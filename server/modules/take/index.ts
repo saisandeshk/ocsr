@@ -51,6 +51,9 @@ const room = (dir: string) => {
   const s = statfsSync(dir);
   return Math.max(0, s.bavail * s.bsize - SPARE);
 };
+/** A folder's name that says what is in it. Many courses call theirs the same every week. */
+const says =
+  /^(?!(students?|src|sources?|code|files?|handouts?|starter([-_ ]?code)?|templates?|release|dist|projects?|assignments?|homework|hw|labs?|public|downloads?|archive|out|new folder)$)/i;
 const readme = /^read[ _-]?me(\.(md|markdown|rst|txt))?$/i;
 
 /** Whether everything in `a` is in `b` as well, byte for byte. */
@@ -197,9 +200,11 @@ export default function (app: App) {
     const all = readdirSync(out);
     if (!all.length) throw new Fail(422, "There is nothing in this archive.");
     const left = what.left ? { left: what.left } : {};
-    return all.length === 1
-      ? place(id, join(out, all[0]), folder, all[0], left)
-      : place(id, out, folder, unpacked(name) || "archive", left);
+    const own = unpacked(name) || "archive";
+    if (all.length > 1) return place(id, out, folder, own, left);
+    // "student" or "code" could be any of them. "a1.zip" says which.
+    const called = says.test(all[0]) || !statSync(join(out, all[0])).isDirectory() ? all[0] : own;
+    return place(id, join(out, all[0]), folder, called, left);
   }
   /** A file that has come: an archive is taken apart, anything else stays as it is. */
   async function arrived(id: string, file: string, name: string, tmp: string, how: Work) {

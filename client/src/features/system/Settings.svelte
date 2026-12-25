@@ -211,6 +211,9 @@
         )}{/if}{#if s.lines.linux}{@render line(
           "Or in a terminal on Linux",
           s.lines.linux,
+        )}{/if}{#if s.lines.tab}{@render line(
+          "Or install nothing: this opens the way for a browser, each time",
+          s.lines.tab,
         )}{/if}{#if s.laptops.length}{@render line(
           `To lock a laptop out, run this on ${s.name}`,
           `ocsr laptop remove ${s.laptops.length === 1 ? s.laptops[0] : "NAME"}`,

@@ -33,6 +33,7 @@ import type { App } from "./app.ts";
 import { cache, home } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { pins as pinned, python as wanted, type Arch, type Pack, type Tool } from "./pins.ts";
+import { bins } from "./libs.ts";
 
 /** `path` is the program to run. For servers written in JavaScript it is the script to give to Node; for debugpy, the folder for PYTHONPATH. */
 export type Found = { path: string; version: string };
@@ -54,6 +55,7 @@ export const searchPath = [
     join(homedir(), "go/bin"),
     "/usr/local/go/bin",
     "/usr/local/bin",
+    ...bins,
   ]),
 ].filter(Boolean);
 export function which(cmd: string) {
@@ -111,6 +113,11 @@ export class Tools {
   has(name: string) {
     const f = this.ready.get(name);
     return !!(f && existsSync(f.path)) || existsSync(this.at(name));
+  }
+  /** The folders of the programs it has fetched, for a shell. They come after the machine's own, which win. */
+  get bins() {
+    const all = Object.keys(this.pins).map((n) => this.at(n));
+    return [...new Set(all.filter((p) => existsSync(p) && statSync(p).isFile()).map((p) => dirname(p)))];
   }
   private at(name: string) {
     const t = this.pins[name];

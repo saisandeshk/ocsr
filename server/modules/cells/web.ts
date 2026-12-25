@@ -11,6 +11,7 @@ import { Fail } from "../../http.ts";
 import { keepNewest } from "../../newest.ts";
 import { langId, paint, ready } from "../content/paint.ts";
 import { get as read, nameIn } from "../web.ts";
+import { controlsIn, kept, refsOf } from "./controls.ts";
 import { Notebook, type Saved } from "./notebook.ts";
 import { Paper } from "./paper.ts";
 import { opened } from "./saved.ts";
@@ -137,6 +138,9 @@ export class WebNotebooks {
           : {}),
       };
     });
+    const shows = controlsIn(cells.flatMap((c) => c.outputs ?? []));
+    const saved = kept(nb.metadata, shows, this.store, (n) => number.get(n));
+    for (const r of [...refsOf(saved), ...held(Object.values(saved.sheets).flat())]) hold(r);
     const { title, no } = called(name);
     const i = near.indexOf(at.name);
     const beside = (k: number): LessonRef | undefined => {
@@ -168,6 +172,7 @@ export class WebNotebooks {
         lang,
         cells,
         colors: Object.fromEntries(texts.map((f) => [`${f.lang}\0${f.code}`, paint(f.code, f.lang)])),
+        ...(shows.length ? { controls: saved.all, sheets: saved.sheets } : {}),
       },
     };
   }

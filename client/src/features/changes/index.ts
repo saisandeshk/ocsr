@@ -111,6 +111,15 @@ command(
     run: () => run("palette.open", "", "branch"),
   },
   {
+    id: "git.origin",
+    title: "Show the commit behind this line",
+    also: "git blame annotate who wrote why history",
+    group: "Git",
+    icon: GitCommitHorizontal,
+    when: () => some() && !!ide.active && !ide.tab?.virtual && !ide.tab?.shows,
+    run: () => changes.origin(),
+  },
+  {
     id: "git.start",
     title: "Keep this workspace in git",
     also: "initialize repository init",

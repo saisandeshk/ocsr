@@ -15,6 +15,15 @@ typedef struct user_regs_struct regs_t;
 static const uint8_t TRAP[] = {0xCC};
 enum { TRAP_SIZE = 1, SLOT = 32, REGS = 17 };
 
+// What a call to the system that has just returned did to memory: it took `lost`, or gave `got`. Before it returns its result reads as an error.
+static bool memory_call(const regs_t *r, uint64_t lost[2], uint64_t got[2], int *flags) {
+    if (r->rax > -4096UL) return false;
+    if (r->orig_rax == SYS_munmap || r->orig_rax == SYS_mremap) lost[0] = r->rdi, lost[1] = r->rsi;
+    if (r->orig_rax == SYS_mremap || (r->orig_rax == SYS_mmap && r->rdx & PROT_READ)) got[0] = r->rax, got[1] = r->orig_rax == SYS_mmap ? r->rsi : r->rdx;
+    *flags = r->orig_rax == SYS_mmap ? r->r10 : MAP_PRIVATE | MAP_ANONYMOUS;
+    return lost[1] || got[1];
+}
+
 // Registers by their DWARF numbers.
 static uint64_t reg_value(const regs_t *r, int n) {
     const uint64_t v[REGS] = {r->rax, r->rdx, r->rcx, r->rbx, r->rsi, r->rdi, r->rbp, r->rsp, r->r8, r->r9, r->r10, r->r11, r->r12, r->r13, r->r14, r->r15, r->rip};

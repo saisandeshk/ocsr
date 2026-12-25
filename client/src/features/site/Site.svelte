@@ -63,6 +63,7 @@
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
   import { take } from "../take/take.svelte";
+  import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
   let { source, active }: { source: Source; active: boolean } = $props();
@@ -152,7 +153,7 @@
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {
-    const back = walled(m.url);
+    const back = helper.app ? "" : walled(m.url);
     if (back) {
       url = back;
       return void (failed = { url: back, error: "SIGN_IN" });
@@ -167,7 +168,8 @@
     failed = null;
     silent = false;
     gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
-    draft = null;
+    // A page may move by itself while the reader writes where to go next.
+    if (document.activeElement !== field) draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
     if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });
@@ -233,6 +235,7 @@
   }
   async function keep(text: string, hints: Parameters<typeof toFile>[1]) {
     const f = toFile(text, hints, new Set(ide.files().map((x) => x.path)));
+    if (hints.shell) return void (await terminals.put(f.text));
     await ide.write({ [f.name]: f.text });
     toEditor();
   }
@@ -472,7 +475,7 @@
         when: () => live,
         run: () => site.ask(id, { ask: "take", what: "code" }),
       },
-      { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab },
+      { id: "site.tab", title: "Open this page in your browser", group: "Page", icon: ExternalLink, run: tab },
       {
         id: "source.focus",
         title: "Go between the page and the code",
@@ -506,12 +509,25 @@
                 },
               ]
             : []),
+          ...(helper.state?.quiet && !mine
+            ? [
+                {
+                  label: "Advertising",
+                  checked: !!hostPrefs(host).ads,
+                  note: "this site",
+                  run: () => {
+                    setHost(host, { ads: hostPrefs(host).ads ? undefined : true });
+                    setTimeout(reload, 100);
+                  },
+                },
+              ]
+            : []),
           "line",
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
 </script>
 
@@ -644,14 +660,14 @@
             Archived copy
           </Button>{/if}
         <Button look={bad.retry || bad.plain ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>
-          {bad.old ? "Browser tab" : "Open in a browser tab"}
+          {bad.old ? "Your browser" : "Open in your browser"}
         </Button>
       </Notice>
     {:else if helper.old}<Notice
         title="The helper is older than the desk"
-        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in a browser tab."
+        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in your browser."
       >
-        <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
+        <Button icon={ExternalLink} onclick={tab}>Open in your browser</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
           src={enter(url, location.origin)}
@@ -663,7 +679,7 @@
         name={siteName(url)}
         title={seen.title || titleOf(url)}
         text="This site does not open inside other pages. It can stand beside this window instead."
-        note="Opened from the ocsr icon on your laptop, every site opens right here, with your own sign-ins."
+        note="In the ocsr app every site opens right here, with your own sign-ins. Settings, This desk says how to get it."
       >
         <Button look="solid" icon={PanelRight} onclick={aside}>Open beside this window</Button><Button onclick={tab}>
           Open in a tab

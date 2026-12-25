@@ -18,9 +18,10 @@ import type { Problem, RunOptions, RunRequest } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
-import { importsOf, type Pythons } from "../../python.ts";
+import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
+import type { Libs } from "../../libs.ts";
 import { tool, which, words, type Out } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
@@ -41,6 +42,7 @@ export type Build = {
   exe?: string;
   files: string[];
   message?: string;
+  /** The package of a tool that is not on this machine. */ wants?: string;
   /** The tests of a package in Rust: a program for each part that has some. */
   exes?: string[];
 };
@@ -91,6 +93,22 @@ const libraries: [RegExp, string[]][] = [
   [/^sqlite3\.h/, ["-lsqlite3"]],
   [/^openssl\//, ["-lssl", "-lcrypto"]],
   [/^curl\//, ["-lcurl"]],
+  [/^gtest\//, ["-lgtest_main", "-lgtest"]],
+  [/^gmock\//, ["-lgmock_main", "-lgmock", "-lgtest"]],
+  [/^catch2\//, ["-lCatch2Main", "-lCatch2"]],
+  [/^cmocka\.h/, ["-lcmocka"]],
+  [/^SDL2\//, ["-lSDL2"]],
+  [/^liburing/, ["-luring"]],
+  [/^uv\.h/, ["-luv"]],
+  [/^pcap/, ["-lpcap"]],
+  [/^png\.h/, ["-lpng"]],
+  [/^GL\/gl/, ["-lGL"]],
+  [/^GLFW\//, ["-lglfw"]],
+  [/^X11\//, ["-lX11"]],
+];
+/** The flags for a program that includes these headers of the system, from the list above or from what the desk has fetched. */
+export const linked = (app: App, systems: Iterable<string>) => [
+  ...new Set([...systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] ?? app.use<Libs>("libs").links(s))),
 ];
 /** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
@@ -140,18 +158,18 @@ export class Builder {
     throw new Missing(langName[lang] || name, need[name]);
   }
   /** The Python of the course a lesson belongs to, or the first that has what the file imports. */
-  async python(lesson?: string, file?: string): Promise<string> {
+  async python(lesson?: string, file?: string, dir = ""): Promise<Start> {
     const own = lesson && this.course(lesson)?.python;
-    if (own) return own;
+    if (own) return { python: own, env: {} };
     if (file)
       try {
-        return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file), true)).python;
+        return await this.app.use<Pythons>("pythons").start(file, dir);
       } catch {}
     try {
       const p = await this.app.use("tools").python?.();
-      if (p) return p;
+      if (p) return { python: p, env: {} };
     } catch {}
-    return this.find("python3", "python");
+    return { python: await this.find("python3", "python"), env: {} };
   }
   course(
     id: string,
@@ -210,6 +228,7 @@ export class Builder {
       return {
         ...this.empty(j),
         message: e.message,
+        wants: /^sudo apt install ([\w.+-]+)$/.exec(e.how ?? "")?.[1],
         text: `${e.message}\r\n${e.how ? `\r\nTo get it, run this in a terminal:\r\n\r\n  \x1b[1m${e.how}\x1b[0m\r\n` : ""}`,
       };
     }
@@ -393,7 +412,7 @@ export class Builder {
       ...flags.filter((f) => /^-(?:Wl,|L|pie|no-pie|static|shared|f(?:no-)?pi[ce])/.test(f)),
       "--",
       ...flags.filter((f) => f.startsWith("-l")),
-      ...[...p.systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] || []),
+      ...linked(this.app, p.systems),
       ...(bare ? [] : ["-lm"]),
     ];
     const cut = link.indexOf("--");
@@ -741,8 +760,11 @@ export class Builder {
       args,
       env,
     });
-    if (j.lang === "python")
-      return go(await this.python(j.o.lesson, j.entry), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    if (j.lang === "python") {
+      const p = await this.python(j.o.lesson, j.entry, j.dir);
+      const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
+      return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    }
     if (j.lang === "javascript")
       return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript")

@@ -1,42 +1,32 @@
-// The scripts people paste. Shell scripts pass ShellCheck; the Windows one passes PSScriptAnalyzer's rules for Windows
-// PowerShell 5.1, and really runs here, under PowerShell for Linux, against a real sshd. Only what exists on Windows
-// alone is played by stand-ins: the registry finds nothing, and a shortcut is an object that writes down what it was told.
-// Tools come from the PATH, or from OCSR_TOOLS, a folder with shellcheck/, pwsh/ and pssa/. What is missing is skipped.
+// The scripts people paste. Shell scripts pass ShellCheck, those for Windows PSScriptAnalyzer's rules for Windows PowerShell 5.1.
+// The one that opens the desk in a browser (browser.ps1) really runs here, under PowerShell for Linux, against a real sshd. Only
+// what exists on Windows alone is played by stand-ins: the registry finds nothing, and a shortcut is an object that writes down
+// what it was told. What brings the app is in setup.app.test.ts.
+// Tools come from the PATH, or from OCSR_TOOLS (lib/setup.ts). What is missing is skipped.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { root } from "./lib/desk.ts";
-import { patience, run, script, until, world } from "./lib/setup.ts";
+import { box, patience, pwsh, run, script, shellcheck, until, world } from "./lib/setup.ts";
 
-const box = process.env.OCSR_TOOLS || join(homedir(), ".cache/ocsr-work/setup");
 const read = (f: string) => readFileSync(f, "utf8");
-const tool = (name: string, own: string) => {
-  if (existsSync(join(box, own))) return join(box, own);
-  try {
-    return execFileSync("sh", ["-c", `command -v ${name}`], { encoding: "utf8" }).trim();
-  } catch {
-    return "";
-  }
-};
-const shellcheck = tool("shellcheck", "shellcheck/shellcheck");
-const pwsh = tool("pwsh", "pwsh/pwsh");
 const analyzer = join(box, "pssa");
 const env = process.env as Record<string, string>;
 
 test("shell scripts pass ShellCheck", { skip: !shellcheck && "shellcheck is not here" }, async () => {
-  const r = await run(env, shellcheck, ["-x", "ocsr", "laptop/ocsr.sh"], root);
+  const r = await run(env, shellcheck, ["-x", "ocsr", "laptop/ocsr.sh", "laptop/browser.sh"], root);
   assert.equal(r.code, 0, r.all);
 });
-test("the Windows script is plain ASCII", () => {
-  read(join(root, "laptop/ocsr.ps1"))
-    .split("\n")
-    .forEach((l, i) => assert.doesNotMatch(l, /[^\x20-\x7e]/, `line ${i + 1}`));
+test("the Windows scripts are plain ASCII", () => {
+  for (const f of ["laptop/ocsr.ps1", "laptop/browser.ps1"])
+    read(join(root, f))
+      .split("\n")
+      .forEach((l, i) => assert.doesNotMatch(l, /[^\x20-\x7e]/, `${f}, line ${i + 1}`));
 });
 test(
-  "the Windows script passes the analyzer's rules for 5.1 and 7",
+  "the Windows scripts pass the analyzer's rules for 5.1 and 7",
   { skip: !(pwsh && existsSync(analyzer)) && "PSScriptAnalyzer is not here" },
   async () => {
     const targets =
@@ -48,7 +38,7 @@ test(
       [
         "-NoProfile",
         "-Command",
-        `$env:PSModulePath = '${analyzer}'; Import-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer -Path '${root}/laptop/ocsr.ps1' -Settings @{ IncludeDefaultRules = $true; ExcludeRules = 'PSAvoidUsingWriteHost', 'PSAvoidUsingPositionalParameters', 'PSUseShouldProcessForStateChangingFunctions'; Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = '5.1', '7.0' }; PSUseCompatibleCommands = @{ Enable = $true; TargetProfiles = ${targets} }; PSUseCompatibleTypes = @{ Enable = $true; TargetProfiles = ${targets} } } } | ForEach-Object { "$($_.Line): $($_.RuleName): $($_.Message)" }`,
+        `$env:PSModulePath = '${analyzer}'; Import-Module PSScriptAnalyzer; Invoke-ScriptAnalyzer -Path '${root}/laptop' -Settings @{ IncludeDefaultRules = $true; ExcludeRules = 'PSAvoidUsingWriteHost', 'PSAvoidUsingPositionalParameters', 'PSUseShouldProcessForStateChangingFunctions'; Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = '5.1', '7.0' }; PSUseCompatibleCommands = @{ Enable = $true; TargetProfiles = ${targets} }; PSUseCompatibleTypes = @{ Enable = $true; TargetProfiles = ${targets} } } } | ForEach-Object { "$($_.ScriptName):$($_.Line): $($_.RuleName): $($_.Message)" }`,
       ],
       root,
     );
@@ -103,7 +93,7 @@ describe(
     test("the pasted line sets everything up, twice over", async () => {
       for (let i = 0; i < 2; i++) {
         const r = await start(
-          `$ocsr='${w.laptop.address}'; Get-Content -Raw '${w.code.here}/laptop/ocsr.ps1' | iex; 'still here'`,
+          `$ocsr='${w.laptop.address}'; Get-Content -Raw '${w.code.here}/laptop/browser.ps1' | iex; 'still here'`,
         );
         assert.match(r.out, /ocsr is ready/, r.all);
         assert.match(r.out, /still here/, "the window it was pasted in stays open");

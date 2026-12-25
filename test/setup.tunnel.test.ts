@@ -1,5 +1,6 @@
 // What the laptop does when the desk behind the tunnel moves, stops, or finds its port taken. No browser: an open window is a lock.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { hostname } from "node:os";
@@ -71,3 +72,47 @@ describe("the tunnel", { concurrency: false, timeout: 60_000 * patience }, () =>
     assert.ok(!(await answers(Number(known().match(/local=(\d+)/)![1]))), "the tunnel is gone too");
   });
 });
+
+test(
+  "a browser on a laptop with nothing of ocsr on it: one line of ssh, and the address",
+  { timeout: 60_000 * patience },
+  async (t) => {
+    const w = await world();
+    t.after(() => w.close());
+    await w.machine.ocsr();
+    await w.net.up();
+    // As the machine prints it to somebody who has come to it with ssh.
+    const at = w.laptop.address.split(":").pop()!;
+    w.machine.env.SSH_CONNECTION = `127.0.0.1 5 192.0.2.7 ${at}`;
+    const said = await w.machine.ocsr("laptop");
+    const line = /^ *(ssh -t -L .*)$/m.exec(said.out)?.[1];
+    const me = w.laptop.address.split("@")[0];
+    const p = w.machine.port;
+    assert.equal(line, `ssh -t -L ${p}:127.0.0.1:${p} -p ${at} ${me}@192.0.2.7 "~/.local/bin/ocsr tab"`);
+    // Here both computers are one, so the laptop's end of the way needs another port, and nobody sits at a terminal.
+    const here = await free();
+    const words = ["-tt", "-L", `${here}:127.0.0.1:${p}`, "-p", at, `${me}@127.0.0.1`, "~/.local/bin/ocsr tab"];
+    const ssh = spawn(join(w.laptop.bin, "ssh"), words, { env: w.laptop.env, stdio: ["pipe", "pipe", "pipe"] });
+    t.after(() => ssh.kill());
+    let out = "";
+    ssh.stdout.on("data", (d) => (out += d));
+    ssh.stderr.on("data", (d) => (out += d));
+    const url = await until(
+      "the address: " + out,
+      () => new RegExp(`http://127\\.0\\.0\\.1:${p}/\\?key=\\S+`).exec(out)?.[0],
+    );
+    const r = await fetch(url.replace(`:${p}`, `:${here}`), { redirect: "manual" });
+    assert.equal(r.status, 303);
+    const cookie = r.headers.get("set-cookie")!;
+    assert.match(cookie, /Max-Age=31536000/, "the browser remembers it");
+    const get = (path: string) =>
+      fetch(`http://127.0.0.1:${here}${path}`, { headers: { cookie: cookie.split(";")[0] } });
+    assert.match(await (await get("/")).text(), /<div id="app">/);
+    // The browser can make a window of it.
+    const m = await (await get("/manifest.webmanifest")).json();
+    for (const i of m.icons) assert.equal((await get(i.src)).headers.get("content-type"), i.type);
+    ssh.kill();
+    await until("the end of the way", async () => !(await answers(here)));
+    assert.ok(await answers(p), "the desk goes on");
+  },
+);

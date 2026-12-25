@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import io
+import itertools
 import sys
 
 from matplotlib._pylab_helpers import Gcf
@@ -10,9 +11,11 @@ from matplotlib.backend_bases import FigureManagerBase
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 from . import shows as display
+from . import widgets
 from .shows import size_of
 
 FINE = 2
+MARGIN = 0.1  # inches around what is drawn, as savefig has it
 CLEAR = (0.0, 0.0, 0.0, 0.0)
 
 
@@ -47,28 +50,78 @@ def close():
 
 
 drawn = {}  # the figures this cell has shown
-waiting = {}  # those of them whose dark picture is still to be made
+waiting = {}  # those whose other picture is still to be made, by place: its name, the figure, whether it is the dark one, its paper
+names = itertools.count(1)
+papers = {}  # what figures took up that followed each other in one place
 
 
 def draw(figure):
     """({kind: data}, facts) for a figure that is shown, in the look of the page it is shown on."""
-    # A figure drawn again and again is an animation: the other picture can wait until it rests.
-    again = id(figure) in drawn
-    light = picture(figure)
-    other = None if again else picture(figure, night=True)
+    if empty(figure):
+        return {"text/plain": repr(figure)}, {}
+    # A figure drawn again and again is an animation, and one under a control is about to be replaced: only the picture that
+    # is looked at is made now, the other one when the hand rests.
+    night = display.shows.night
+    again = id(figure) in drawn or night is not None
+    spot = widgets.controls.spot()
+    box = paper(figure, spot)
+    first = picture(figure, night, box)
+    if first is None and night:  # it is dark by itself
+        night = again = False
+        first = picture(figure, False, box)
+    other = None if again else picture(figure, True, box)
     drawn[id(figure)] = figure
     figure.stale = False  # from here on, what changes it
-    if light is None:
-        return {"text/plain": repr(figure)}, {}
-    w, h = size_of(light)
-    data = {"image/png": light, "text/plain": repr(figure)}
-    facts = {"image/png": {"width": round(w / FINE), "height": round(h / FINE)}}
+    w, h = size_of(first)
+    data = {"text/plain": repr(figure)}
+    facts = {"size": [round(w / FINE), round(h / FINE)]}
+    if night:
+        facts["dark"] = base64.b64encode(first).decode()
+    else:
+        data["image/png"] = first
     if other:
         facts["dark"] = base64.b64encode(other).decode()
     elif again:
-        facts["later"] = str(id(figure))
-        waiting[str(id(figure))] = figure
+        key = facts["later"] = str(next(names))
+        waiting[id(figure) if night is None else spot] = (key, figure, not night, box)
     return data, facts
+
+
+def paper(figure, spot):
+    """The part of a figure that is drawn on: None for all of it, "tight" for what it needs. Under a control the next one gets
+    as much as the one before it, or it would jump with every label that is a little wider."""
+    if getattr(figure, "get_layout_engine", None) and figure.get_layout_engine():
+        return None
+    if spot[0] is None:
+        return "tight"
+    from matplotlib.transforms import Bbox
+
+    old = figure.dpi
+    figure.dpi = dots(figure)
+    try:
+        renderer = canvas_of(figure).get_renderer()
+        with renderer._draw_disabled():  # only a drawing puts everything in its place
+            figure.draw(renderer)
+        need = figure.get_tightbbox(renderer).padded(MARGIN)
+    finally:
+        figure.dpi = old
+    key = (*spot, *figure.get_size_inches())
+    had = papers.get(key)
+    if had is not None:
+        both = Bbox.union([had, need])
+        # Something else altogether begins anew.
+        if need.width > 0.8 * both.width and need.height > 0.8 * both.height:
+            need = both
+    papers[key] = need
+    return need
+
+
+def dots(figure):
+    return (getattr(figure, "_original_dpi", None) or figure.dpi) * FINE
+
+
+def canvas_of(figure):
+    return figure.canvas if isinstance(figure.canvas, FigureCanvasAgg) else FigureCanvasAgg(figure)
 
 
 def beside(value):
@@ -88,39 +141,42 @@ def beside(value):
 
 
 def rest(wire):
-    """At the end of a cell: figures that are open show, unless they have been and look the same. What was drawn often gets
-    its dark picture now."""
+    """At the end of a cell: figures that are open show, unless they have been and look the same."""
     for manager in Gcf.get_all_fig_managers():
         figure = manager.canvas.figure
         if id(figure) not in drawn or figure.stale:
             display.shows.show(figure)
     close()
-    for key, figure in waiting.items():
-        other = picture(figure, night=True)
-        if other:
-            wire.say(t="dark", key=key, data=base64.b64encode(other).decode())
-    waiting.clear()
     drawn.clear()
+    if display.shows.night is None:
+        twins(wire)
 
 
-def picture(figure, night=False):
-    if not figure.axes and not figure.lines and not figure.texts and not figure.images and not figure.patches:
-        if not getattr(figure, "subfigs", None):
-            return None
+def twins(wire):
+    """What was drawn for one look of the page is drawn for the other."""
+    while waiting:
+        _, (key, figure, night, box) = waiting.popitem()
+        other = picture(figure, night, box)
+        if other:
+            wire.say(t="twin", key=key, night=night, data=base64.b64encode(other).decode())
+
+
+def empty(figure):
+    return not (figure.axes or figure.lines or figure.texts or figure.images or figure.patches or getattr(figure, "subfigs", None))
+
+
+def picture(figure, night, box):
     if night and lightness(figure.get_facecolor()) < 0.6:
         return None  # it is dark by itself
     out = io.BytesIO()
-    canvas = figure.canvas if isinstance(figure.canvas, FigureCanvasAgg) else FigureCanvasAgg(figure)
-    old = figure.dpi
     with turned(figure) if night else contextlib.nullcontext():
-        how = {} if getattr(figure, "get_layout_engine", None) and figure.get_layout_engine() else {"bbox_inches": "tight"}
-        canvas.print_figure(
+        canvas_of(figure).print_figure(
             out,
             format="png",
-            dpi=(getattr(figure, "_original_dpi", None) or old) * FINE,
+            dpi=dots(figure),
             facecolor=CLEAR if night else figure.get_facecolor(),
             edgecolor=figure.get_edgecolor(),
-            **how,
+            bbox_inches=box,
         )
     return out.getvalue()
 
@@ -212,6 +268,12 @@ def turned(figure):
                 set_(part, "_color", turn_any(own["_color"]))
             elif isinstance(part, (Line2D, Patch, Collection)):
                 mapped = isinstance(part, Collection) and part.get_array() is not None
+                if mapped and getattr(part, "colors", None) is not None and "_A" in own:
+                    # contour(colors="k") takes the colors it was given from a map, at every drawing anew.
+                    part.update_scalarmappable()
+                    for name in ("_A", "_edge_is_mapped", "_face_is_mapped"):
+                        set_(part, name, None if name == "_A" else False)
+                    mapped = False
                 for name in NAMES:
                     if name in own and not (mapped and "face" in name):
                         set_(part, name, turn_any(own[name]))

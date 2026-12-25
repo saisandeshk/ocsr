@@ -235,6 +235,30 @@
             {runner.installing ? "Installing" : "Install it and run again"}
           </Button>{/if}
       </div>{/if}
+    {#if s.library && done}<div class="offer">
+        <p>
+          {#if s.library.startsWith("-m32")}This program is built for 32-bit machines (<code>-m32</code>), and this one
+            has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
+              {s.library}
+            </code> belongs to a library that is not on this machine.{/if}
+          {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
+            administrator.{/if}
+        </p>
+        {#if s.libraryBy === undefined}<Button
+            size="s"
+            look="path"
+            busy={!!runner.library}
+            onclick={() => runner.fetch(s!.library!)}
+          >
+            {runner.library || "Get it and run again"}
+          </Button>{:else if s.libraryBy}<Button
+            size="s"
+            icon={SquareTerminal}
+            onclick={() => runner.byHand(s!.libraryBy!)}
+          >
+            Write the command
+          </Button>{/if}
+      </div>{/if}
     {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}
     {#if hint && !instead}<button
         class="hint"

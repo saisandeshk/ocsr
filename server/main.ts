@@ -59,7 +59,7 @@ if (process.argv.includes("--dev")) {
       "object-src 'none'",
       "base-uri 'none'",
       "form-action 'self'",
-      "frame-ancestors 'self' chrome-extension://*",
+      "frame-ancestors 'self' chrome-extension://* ocsr://window", // the helper's page, in a browser or in the app
     ].join("; ");
   http.fallback = (c) => {
     let path = inside(dist, decodeURIComponent(c.url.pathname));

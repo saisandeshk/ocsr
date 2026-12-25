@@ -5,17 +5,29 @@
   import { desk } from "../../core/desk.svelte";
   import { Post } from "../../core/post";
   import { look, prefs } from "../../core/prefs.svelte";
+  import { toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Find from "./Find.svelte";
   import { fileAt } from "./paths";
   import { Screen } from "./screen";
   import { terminals } from "./terminals.svelte";
+  import { get, mayGet } from "../run/libraries";
   let { id, name, active }: { id: string; name: string; active: boolean } = $props();
   let host: HTMLElement;
   let screen = $state.raw<Screen>();
   let away = $state(false);
   let cwd = "";
   let over = $state(false);
+  /** When a command was last started here. What a shell says after a reload is old. */
+  let entered = 0;
+  /** `valgrind` is not here, and only an administrator could install it for everybody. */
+  async function offer(name: string) {
+    if (await mayGet())
+      toast(`${name} is not on this machine`, {
+        ms: 15_000,
+        action: { label: "Get it for me alone", run: () => void get(":" + name) },
+      });
+  }
   onMount(() => {
     const workspace = desk.ws!.id;
     let ws: WebSocket | null = null;
@@ -40,7 +52,10 @@
     };
     const t = new Screen(host, {
       label: `Terminal ${name}`,
-      onInput: (text) => post.send({ in: text }),
+      onInput: (text) => {
+        if (text.includes("\r")) entered = Date.now();
+        post.send({ in: text });
+      },
       onSize: (cols, rows) => send({ size: [cols, rows] }),
       onDrawn: (n) => send({ drawn: n }),
       find: (p) => fileAt(p, cwd),
@@ -67,6 +82,13 @@
         }
         t.receive(e.data);
         where();
+        // The shell says that a program is not here, and that an administrator could install it.
+        if (typeof e.data !== "string" && e.data.byteLength < 2000 && Date.now() - entered < 8000) {
+          const name = /Command '([\w.+-]+)' not found, but can be installed/.exec(
+            new TextDecoder().decode(e.data),
+          )?.[1];
+          if (name) void offer(name);
+        }
         // What is to be typed waits for the prompt: a shell that is still starting would show it twice.
         if (typeof e.data === "string") return;
         clearTimeout(quiet);

@@ -1,5 +1,5 @@
 // The words the server and the client share. Change these with care: every module speaks them.
-import type { Output } from "./cells.ts";
+import type { Control, Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
 export type SourceKind =
@@ -275,6 +275,9 @@ export type Doc = {
     lang: string;
     cells: NotebookCell[];
     /** Programs inside its text, already in color: "python\0print(1)" → HTML. */ colors: Record<string, string>;
+    /** What it keeps of its controls, by name, and what the Outputs among them hold. */
+    controls?: Record<string, Control>;
+    sheets?: Record<string, Output[]>;
   };
 };
 export type NotebookCell = {
@@ -309,6 +312,7 @@ export type RunOptions = {
   /** SQL files of the same folder that go first, without a word. */ setup?: string[];
   /** A course: run it exactly as its lessons were recorded. The course's Python and environment, the same addresses, no terminal. */ lesson?: string;
   /** What the compiler said goes before what the program prints. */ warnings?: boolean;
+  /** Count what each line costs, with this machine's cache or a small one from a textbook. */ count?: "real" | "book";
 };
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
 export type Frame = {
@@ -351,6 +355,12 @@ export type RunState = {
   missing?: string;
   /** For one the desk does not know, and so does not install by itself: the command that does. */
   install?: string;
+  /** What a C or C++ program wants and this machine lacks: a header, "-lname", or "-m32" for C for 32-bit machines. `libraryBy`:
+   *  what an administrator would type, where the desk cannot get it alone. */
+  library?: string;
+  libraryBy?: string;
+  /** What each line cost, when that was asked for: under this name at /api/cost/. */
+  cost?: string;
   /** What it drew with matplotlib so far. */
   plots?: Plot[];
 };

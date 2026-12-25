@@ -2,7 +2,8 @@
 import { socket } from "./api";
 type Listener = (data: any) => void;
 const listeners = new Map<string, Set<Listener>>();
-export const link = $state({ up: false, tries: 0 });
+/** The connection to the machine. `why` it is gone: only the app on the laptop knows (features/app). */
+export const link = $state({ up: false, tries: 0, why: "" });
 export function on(name: string, f: Listener) {
   if (!listeners.has(name)) listeners.set(name, new Set());
   listeners.get(name)!.add(f);

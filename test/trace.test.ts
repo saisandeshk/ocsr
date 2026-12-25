@@ -451,6 +451,14 @@ test("over the wire: a compiled program, a Python program, one that does not bui
   assert.equal(c[1].sources["a.c"].split("\n").length, 5);
   const p = await ask("a.py");
   assert.deepEqual([...new Set(p.map((m) => m.say))], ["building", "python", "lines", "end"]);
+  // A part of a package, which speaks to it with dots.
+  await d.api("POST", `/workspaces/${ws}/files`, {
+    do: "write",
+    path: "",
+    files: { "pay/__init__.py": "", "pay/money.py": "two = 2\n", "pay/till.py": "from .money import two\nx = two\n" },
+  });
+  const part = (await ask("pay/till.py")).at(-1);
+  assert.deepEqual([part.say, part.code], ["end", 0], JSON.stringify(part));
   const b = await ask("bad.c");
   assert.equal(b.at(-1).say, "failed");
   assert.match(b.at(-1).log, /y.*undeclared/);
@@ -514,4 +522,14 @@ test("a test in Python runs alone: only the solution is followed, and what went 
   assert.ok(!t.events.some((e) => e.kind === "crash"));
   const bad = timeline(await ask(`${folder}/solution.py`, {}, { id: "tests.py::test_02_nothing" }));
   assert.match(bad.events.find((e) => e.kind === "crash")!.text, /ZeroDivisionError/);
+
+  // In a project: what it needs lies in the folders above.
+  const files = {
+    "shop/conftest.py": "import pytest\n\n@pytest.fixture\ndef three(): return 3\n",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n",
+    "shop/tests/test_money.py": "from pay.money import add\n\ndef test_add(three):\n    assert add(1, 2) == three\n",
+  };
+  await d.api("POST", `/workspaces/${ws}/files`, { do: "write", path: "", files });
+  const part = timeline(await ask("shop/tests/test_money.py", {}, { id: "test_money.py::test_add" }));
+  assert.deepEqual(part.calls.map((c) => c.name).slice(-2), ["test_add", "add"]);
 });

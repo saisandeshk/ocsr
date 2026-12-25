@@ -382,6 +382,27 @@ test("Rust: strings, collections, enums, and a panic", { skip: !has("rustc") && 
   w.close();
 });
 
+test("Python: a part of a package, and a test beside it, find the project they belong to", async () => {
+  const files = {
+    "shop/pay/__init__.py": "",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n",
+    "shop/pay/till.py": "from .money import add\ntotal = add(2, 2)\nprint(total)\n",
+    "shop/tests/test_money.py": "from pay.money import add\n\ndef test_add():\n    assert add(1, 2) == 3\n",
+  };
+  await d.api("POST", `/workspaces/${ws}/files`, { do: "write", path: "", files });
+  const w = await open();
+  for (const [path, line] of [
+    ["shop/pay/till.py", 3],
+    ["shop/tests/test_money.py", 4],
+  ] as const) {
+    void w.launch(path, [{ id: path, kind: "line", path, line }]);
+    const s = await w.shot();
+    assert.deepEqual([s.title, s.frames[0].path, s.frames[0].line], ["Stopped at a breakpoint", path, line]);
+    w.go("continue");
+    assert.equal((await w.ended()).title, "Ended normally");
+  }
+  w.close();
+});
 test("Python: objects, generators, a library call, and an exception nobody catches", async () => {
   const w = await open();
   await w.ask({

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { brings } from "../client/src/features/run/brings.ts";
 import type { RunState } from "../shared/types.ts";
 import { same } from "../shared/compare.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
@@ -344,6 +345,48 @@ test("a terminal outlives the window that opened it", async () => {
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);
   b.close();
 });
+test("a command typed into a terminal from outside runs there, and the desk's own tools are found", async () => {
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
+  const a = await open(`/ws/terminal/${w}/${id}`);
+  await d.api("PATCH", `/terminals/${w}/${id}`, { type: "echo sum-$((40 + 2)); echo $PATH\r" });
+  await a.until(() => a.text().includes("sum-42"));
+  if (existsSync(join(homedir(), ".cache/ocsr-work/cache/tools"))) await a.until(() => /cache\/tools/.test(a.text()));
+  await d.api("DELETE", `/terminals/${w}/${id}`);
+  a.close();
+});
+test("a project's commands: what a Makefile and a package.json have to call, and no files", () => {
+  const lines = (name: string, text: string, beside: string[] = []) =>
+    brings[name](text, (n) => beside.includes(n)).map((t) => t.line + (t.about ? "  " + t.about : ""));
+  const makefile = `CC := gcc
+OBJ = build/a.o \\
+  build/b.o
+.PHONY: all test clean
+all: lisp
+# Links it.
+lisp: $(OBJ)
+\t$(CC) -o $@ $^
+build/%.o: src/%.c | build
+\t$(CC) -c $< -o $@
+build:
+\tmkdir -p $@
+test: lisp ## Runs every test
+\t./run
+clean:
+\trm -rf build
+`;
+  assert.deepEqual(lines("Makefile", makefile), [
+    "make",
+    "make all",
+    "make test  Runs every test",
+    "make clean",
+    "make lisp  Links it.",
+  ]);
+  const json = '{ "scripts": { "dev": "vite", "build": "vite build" } }';
+  assert.deepEqual(lines("package.json", json), ["npm run dev  vite", "npm run build  vite build"]);
+  assert.deepEqual(lines("package.json", json, ["yarn.lock"])[0], "yarn run dev  vite");
+  assert.deepEqual(lines("package.json", '{ "scri'), []);
+  assert.deepEqual([lines("pyproject.toml", ""), lines("pyproject.toml", "", ["tests"])], [[], ["python3 -m pytest"]]);
+});
 test("what is said again after the line was cut is taken once", async () => {
   await write("cat.py", "for l in iter(input, 'end'):\n    print('got', l, flush=True)\n");
   const one = await open("/ws/run/" + w);
@@ -389,8 +432,45 @@ test("Python: an unknown module can be installed by hand, and the environment ab
   assert.equal((await run("src/odd.py")).text, "found\n");
   assert.ok(!JSON.stringify((await d.api("GET", `/workspaces/${w}/tree`)).data).includes("venv"));
   assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.data.paths).includes("venv")));
+  // A shell has the same one, first on its path.
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
+  const shell = await open(`/ws/terminal/${w}/${id}`);
+  shell.send({ in: "python3 -c 'import sys; print(sys.prefix[-5:] + \"!\")'\r" });
+  await shell.until(() => shell.text().includes(".venv!"));
+  await d.api("DELETE", `/terminals/${w}/${id}`);
+  shell.close();
   rmSync(join(dir, ".venv"), { recursive: true });
   news.close();
+});
+test("Python: a part of a project finds the rest of it, run alone, tested, stopped in or recorded", async (t) => {
+  const files = {
+    "shop/pay/__init__.py": "",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n\ndef lose():\n    raise ValueError('lost')\n",
+    "shop/pay/cart.py":
+      "import random\nfrom pay.money import add\nprint('cart', add(1, 2), random.__file__ is not None)\n",
+    "shop/pay/till.py": "from . import money\nfrom .money import add\nprint('till', add(2, 2), __name__)\n",
+    "shop/conftest.py": "import pytest\n\n@pytest.fixture\ndef three(): return 3\n",
+    "shop/tests/helpers.py": "from pay.money import add, lose\n",
+    "shop/tests/test_money.py":
+      "from helpers import add, lose\n\ndef test_add(three):\n    assert add(1, 2) == three\n\ndef test_lose():\n    lose()\n",
+    "shop/tests/test_other.py": "import paye\n\ndef test_it():\n    pass\n",
+  };
+  await d.api("POST", `/workspaces/${w}/files`, { do: "write", path: "", files });
+  const cart = await run("shop/pay/cart.py");
+  assert.match(cart.text, /cart 3 True/, cart.text);
+  // One that speaks to its package with dots runs as a part of it.
+  const till = await run("shop/pay/till.py");
+  assert.match(till.text, /till 4 __main__/, till.text);
+  const check = async (path: string) => (await d.api("POST", "/check/" + w, { path })).data;
+  const c = await check("shop/tests/test_money.py");
+  if (c.missing?.includes("pytest")) return t.skip("pytest is not here");
+  assert.deepEqual([c.passed, c.total, c.missing, c.broken], [1, 2, undefined, undefined]);
+  const lost = c.results.find((x: any) => !x.ok);
+  assert.deepEqual([lost.at.line, lost.own], [7, { path: "shop/pay/money.py", line: 5 }]);
+  // A name nobody knows is not offered as a package: it may be a slip, or somebody's trap.
+  const other = await check("shop/tests/test_other.py");
+  assert.deepEqual(other.missing, ["paye"]);
+  assert.deepEqual([other.unknown.names, /pip install paye$/.test(other.unknown.command)], [["paye"], true]);
 });
 test("Python: figures are shown, one after the other and drawn again", async (t) => {
   const s = await run(

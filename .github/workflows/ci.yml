@@ -9,7 +9,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every exercise with its solution and its typical mistakes is a hundred and more programs to build and run. That needs a machine
+  # for itself, and so do the others: many of them drive a browser, a compiler and a language server at once.
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [desk, exercises]
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -18,12 +25,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: "**/package-lock.json"
       - run: npm ci
+      - run: npm ci --prefix app && node app/node_modules/electron/install.js
       # Google Chrome, which is on this machine already, cannot load the helper. Chromium can.
       - name: Install what the tests drive
         run: |
           sudo apt-get update
-          sudo apt-get install -y gdb manpages-dev openssh-server
+          sudo apt-get install -y gdb manpages-dev openbox openssh-server valgrind xdotool xvfb
           npx playwright-core install --with-deps --no-shell chromium
           pwsh -NoProfile -Command "Save-Module PSScriptAnalyzer -Path '$RUNNER_TEMP/tools/pssa' -Force"
       # Compilers and language servers are fetched when a test first needs them. They change only with this file.
@@ -34,36 +43,40 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('server/pins.ts') }}
       - run: npm run build
       - run: npm run check
+        if: matrix.part == 'desk'
       # The first Python session waits for downloads, and the tests do not wait that long. This round only fetches.
       - name: Fetch Python and its debugger
         if: steps.tools.outputs.cache-hit != 'true'
         run: node --test test/debug.test.ts || true
-      # Every exercise with its solution and its typical mistakes: a hundred programs to build and run. That needs the machine
-      # for itself, and so do the others: many of them drive a browser, a compiler and a language server at once.
       - run: node --test test/exercises.test.ts
-      - run: node --test --test-concurrency=2 $(ls test/*.test.ts | grep -v exercises)
-        if: ${{ !cancelled() }}
+        if: matrix.part == 'exercises'
+      - run: node --test --test-concurrency=2 --test-timeout=600000 $(ls test/*.test.ts | grep -v exercises)
+        if: matrix.part == 'desk'
         env:
           OCSR_TOOLS: ${{ runner.temp }}/tools
           OCSR_PICTURES: pictures
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: pictures
+          name: pictures-${{ matrix.part }}
           path: pictures
           if-no-files-found: ignore
 
-  # The tests run the laptop's script in PowerShell for Linux. This is the real one, as far as it goes without a machine to reach.
+  # The tests run the laptop's scripts in PowerShell for Linux. This is the real one, as far as it goes with nobody to reach.
   windows:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Windows PowerShell 5.1 reads the script, and pasting it ends in a sentence
+      - name: Windows PowerShell 5.1 reads the scripts, and pasting them ends in a sentence
         shell: powershell
         run: |
-          & .\laptop\ocsr.ps1 help
-          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\ocsr.ps1 -Raw | iex' | Out-String
+          & .\laptop\browser.ps1 help
+          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\browser.ps1 -Raw | iex' | Out-String
           $said
           if ($said -notmatch '127\.0\.0\.1 is there, but takes no SSH connections') { throw 'It should have said that nothing answers there.' }
+          $env:OCSR_RELEASES = 'http://127.0.0.1:1'
+          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\ocsr.ps1 -Raw | iex' | Out-String
+          $said
+          if ($said -notmatch 'could not be installed\. \w[\s\S]+Brave or Edge[\s\S]+browser\.ps1') { throw 'It should have offered the other way.' }
           exit 0

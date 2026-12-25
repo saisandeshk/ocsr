@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, w
 import { freemem, homedir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { cache } from "../../config.ts";
+import { bins } from "../../libs.ts";
 
 /** What guard.c wrote. `why`: "" it ended by itself, "stopped" we asked, "memory" it took too much, "start" it could not be started. */
 export type Report = {
@@ -42,7 +43,7 @@ export type Where = {
 // A service starts with a bare PATH. These are where people's own tools live.
 const extra = [".cargo/bin", ".local/bin", "go/bin", ".zig", ".local/share/mise/shims"]
   .map((d) => join(homedir(), d))
-  .concat("/usr/local/bin", "/usr/local/go/bin", "/usr/bin", "/bin", "/snap/bin");
+  .concat("/usr/local/bin", "/usr/local/go/bin", "/usr/bin", "/bin", "/snap/bin", bins);
 export const PATH = [...new Set([...(process.env.PATH || "").split(delimiter), ...extra])]
   .filter(Boolean)
   .join(delimiter);
