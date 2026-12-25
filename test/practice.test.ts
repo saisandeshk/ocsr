@@ -147,8 +147,14 @@ const holding = (mark: string, but: number) =>
       return false;
     }
   });
-/** Seconds of the processor it has used, in hundredths. */
-const used = (p: string) => Number(readFileSync(`/proc/${p}/stat`, "utf8").split(") ")[1].split(" ")[11]);
+/** Seconds of the processor it has used, in hundredths. Nothing when it is gone by now. */
+const used = (p: string) => {
+  try {
+    return Number(readFileSync(`/proc/${p}/stat`, "utf8").split(") ")[1].split(" ")[11]);
+  } catch {
+    return 0;
+  }
+};
 async function until(what: string, f: () => boolean, ms = 15_000) {
   for (const end = Date.now() + ms * patience; !f(); await new Promise((r) => setTimeout(r, 100)))
     assert.ok(Date.now() < end, "waited in vain: " + what);
