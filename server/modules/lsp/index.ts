@@ -83,6 +83,9 @@ export default function (app: App) {
   app.on("packages", (e) => {
     for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
   });
+  app.on("path", (e) => {
+    for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);
+  });
   const drop = (gone: (s: Session) => boolean) =>
     Promise.all(
       [...sessions]

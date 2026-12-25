@@ -133,6 +133,7 @@ export class WebNotebooks {
         ...(meta.cellView === "form" ||
         meta.jupyter?.source_hidden ||
         meta._kg_hide_input ||
+        [meta.tags].flat().some((t) => /^(?:hide|remove)[-_](?:input|cell)$|-setup$/.test(String(t))) ||
         /^#\s*(hide|hide_input|hidden)\b/i.test(c.source)
           ? { hidden: true }
           : {}),
@@ -235,12 +236,27 @@ export class WebNotebooks {
     const list = `https://api.github.com/repos/${f.repo}/contents/${f.dir}?ref=${f.rev}`;
     const r = await this.get(list, { limit: 8 << 20, ms: 4000 });
     if (r.status !== 200) return at ? JSON.parse(readFileSync(file, "utf8")) : [];
+    const order = await this.order(f);
+    const rank = (name: string) => (name === "index.ipynb" ? -1 : (order.get(name.toLowerCase()) ?? order.size));
     const names: string[] = JSON.parse(r.body.toString())
       .filter((x: any) => x.type === "file" && /\.ipynb$/i.test(x.name))
       .map((x: any) => x.name)
-      .sort((a: string, b: string) => a.localeCompare(b, "en", { numeric: true }));
+      .sort((a: string, b: string) => rank(a) - rank(b) || a.localeCompare(b, "en", { numeric: true }));
     this.keep(file, JSON.stringify(names));
     return names;
+  }
+  /** Dive into Deep Learning does not number its files. Its text says in which order a chapter is read. */
+  private async order({ repo, dir }: NonNullable<WebNotebook["folder"]>): Promise<Map<string, number>> {
+    const text =
+      repo === "smolix/d2l-neu"
+        ? "smolix/d2l-neu/main"
+        : /^d2l-ai\/d2l-\w+-colab$/.test(repo)
+          ? "d2l-ai/d2l-en/master"
+          : "";
+    const url = `https://raw.githubusercontent.com/${text}/${dir.split("/").at(-1)}/index.md`;
+    const r = text ? await this.get(url, { limit: 1 << 20, ms: 4000 }).catch(() => null) : null;
+    const list = r?.status === 200 ? /^```toc\s([^]*?)^```/m.exec(r.body.toString())?.[1] : undefined;
+    return new Map((list?.match(/^[\w-]+$/gm) ?? []).map((name, i) => [name + ".ipynb", i]));
   }
 }
 

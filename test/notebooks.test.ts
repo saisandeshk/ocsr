@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { d2l } from "../client/src/features/lesson/dialects.ts";
+import { d2l, quarto } from "../client/src/features/lesson/dialects.ts";
 import { former } from "../client/src/features/run/former.ts";
 import { Store } from "../server/modules/cells/store.ts";
 import { titleIn, WebNotebooks } from "../server/modules/cells/web.ts";
@@ -107,6 +107,25 @@ test("the marks of a book become words, and links to its other chapters", () => 
   for (const [from, to] of says) assert.equal(read(from), to);
 });
 
+test("its second edition cites in another way", () => {
+  const says: [string, string][] = [
+    [
+      "used **post-norm** [@Vaswani.Shazeer.Parmar.ea.2017; @Rudin.1976].",
+      "used **post-norm** (Vaswani et al., 2017; Rudin, 1976).",
+    ],
+    ["The DDPM [@ho2020denoising] and [@BellmanDPBook]", "The DDPM (Ho, 2020) and (Bellman DPBook)"],
+    ["As @Kingma.Ba.2014 showed", "As Kingma and Ba (2014) showed"],
+    ["Each query--key pair: `a--b`, $x--y$", "Each query–key pair: `a--b`, $x--y$"],
+    ["Text--dash\n\n```sh\nrun a--b [@x]\n```\n", "Text–dash\n\n```sh\nrun a--b [@x]\n```\n"],
+    ['Here[\\ and there]{.content-visible when-profile="staging"}.', "Here."],
+    [
+      "Write to a@b.org, use `@property` or [a link](x@y) and [0, 1]",
+      "Write to a@b.org, use `@property` or [a link](x@y) and [0, 1]",
+    ],
+  ];
+  for (const [from, to] of says) assert.equal(quarto(from), to);
+});
+
 test("what a library no longer has: its name today", () => {
   const says: [string, string | null][] = [
     [
@@ -121,9 +140,15 @@ test("what a library no longer has: its name today", () => {
     ["AttributeError: module 'matplotlib.cm' has no attribute 'get_cmap'", "plt.get_cmap"],
     ["TypeError: FigureBase.gca() got an unexpected keyword argument 'projection'", "add_subplot(projection='3d')"],
     ["AttributeError: module 'collections' has no attribute 'Mapping'", "collections.abc.Mapping"],
+    ["FileNotFoundError: [Errno 2] No such file or directory: '/kaggle/input/titanic/train.csv'", "`titanic`"],
+    ["FileNotFoundError: [Errno 2] No such file or directory: '/content/drive/MyDrive/a/b.csv'", "`b.csv`"],
+    ["AssertionError: Torch not compiled with CUDA enabled", "no graphics card"],
     ["AttributeError: 'list' object has no attribute 'push'", null],
     ["AttributeError: module 'numpy' has no attribute 'linsapce'", null],
   ];
+  const colab = "from google.colab import drive";
+  assert.match(former("ModuleNotFoundError: No module named 'google'", colab)!, /belongs to Colab/);
+  assert.equal(former("ModuleNotFoundError: No module named 'google'", "import google.generativeai as genai"), null);
   for (const [error, now] of says)
     if (now) assert.ok(former(error)?.includes(now), `${error}: ${former(error)}`);
     else assert.equal(former(error), null, error);
@@ -144,6 +169,7 @@ test("read from the web: results, colors, neighbours; kept for a day, and when t
   const get = async (href: string) => {
     asked.push(href);
     if (!up) throw new Error("no line");
+    if (href.includes("/chapter_x/index.md")) return answer("# X\n\n```toc\n:maxdepth: 2\n\n10-c\n01-a\n02-b\n```\n");
     if (href.startsWith("https://api.github.com/"))
       return answer(
         JSON.stringify(
@@ -179,6 +205,8 @@ test("read from the web: results, colors, neighbours; kept for a day, and when t
   assert.match(n.cells[1].html!, /<span style="color:var\(--s-number\)">1<\/span>/);
   assert.match(n.colors["python\0xs = []"], /xs/);
   assert.equal([...w.refs()].length, 1, "its picture is held");
+  const chapter = await w.doc("web/github.com/smolix/d2l-neu/blob/notebooks/pytorch/chapter_x/01-a.ipynb");
+  assert.deepEqual([chapter.prev?.title, chapter.next?.title], ["C", "B"], "in the order its book gives");
   const before = asked.length;
   await w.doc("web/github.com/o/r/blob/main/nb/02-b.ipynb");
   up = false;
@@ -280,12 +308,12 @@ describe("in the window", () => {
           ),
         );
         assert.equal(await out.count(), 1, "the one after it was left alone");
-        const copy = (await d.api("GET", `/workspaces/${w}/file/first.ipynb`)).data;
+        const copy = (await d.api("GET", `/workspaces/${w}/file/notebooks/first.ipynb`)).data;
         assert.match(copy.text, /total = sum/);
         assert.deepEqual(
           (await d.api("GET", `/cells/taken/${w}?ref=${encodeURIComponent(notebookAt(at + "/first.ipynb")!.ref)}`))
             .data,
-          { path: "first.ipynb" },
+          { path: "notebooks/first.ipynb" },
         );
         // The very cell stands at the top, whatever is above it.
         // (Its first words change when the checker writes a type behind them.)
@@ -326,9 +354,13 @@ describe("in the window", () => {
     const { ref } = notebookAt(at + "/first.ipynb")!;
     const taken = async () => (await d.api("GET", `/cells/taken/${w}?ref=${encodeURIComponent(ref)}`)).data.path;
     assert.equal(await taken(), null);
-    assert.equal((await d.api("POST", "/cells/take/" + w, { ref })).data.path, "first.ipynb");
-    assert.equal((await d.api("POST", "/cells/take/" + w, { ref })).data.path, "first.ipynb", "not a second one");
-    await d.api("POST", `/workspaces/${w}/files`, { do: "move", path: "first.ipynb", to: "mine.ipynb" });
+    assert.equal((await d.api("POST", "/cells/take/" + w, { ref })).data.path, "notebooks/first.ipynb");
+    assert.equal(
+      (await d.api("POST", "/cells/take/" + w, { ref })).data.path,
+      "notebooks/first.ipynb",
+      "not a second one",
+    );
+    await d.api("POST", `/workspaces/${w}/files`, { do: "move", path: "notebooks/first.ipynb", to: "mine.ipynb" });
     assert.equal(await taken(), "mine.ipynb");
     assert.equal(
       readFileSync(join(d.home, "workspaces", w, "mine.ipynb"), "utf8"),

@@ -20,6 +20,7 @@ Rules that always hold:
 | `computer-systems/about` | what the course is |
 | `oser/lru-cache/linked-list`, `oser/lru-cache` | an exercise, and the project it belongs to |
 | `trentorch/linear-regression-mse-loss` | a problem |
+| `web/github.com/karpathy/micrograd/blob/master/demo.ipynb` | a notebook on the web. Its `html` is empty: the window makes the page from `Doc.notebook` |
 
 ## Lesson
 
