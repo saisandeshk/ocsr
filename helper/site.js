@@ -35,8 +35,8 @@ function start() {
   document.adoptedStyleSheets.push(small);
   const unveil = () => {
     if (!document.adoptedStyleSheets.includes(veil)) return;
-    paper();
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== veil);
+    paper();
   };
   setTimeout(unveil, 1500);
   on("settle", (m) => {
@@ -52,7 +52,6 @@ function start() {
       listen();
       written();
     }
-    if (first && !m.dark) unveil();
     darken();
     hush(m.mute);
     changed.forEach((f) => f(m));
@@ -378,9 +377,13 @@ function start() {
     return /dark/.test(scheme) && (!/light/.test(scheme) || matchMedia("(prefers-color-scheme: dark)").matches);
   };
   /** In the app a page that names no background is as clear as glass, and its black words would stand on the desk's black. So it
-      says what it expects to lie under it. */
+      says what it expects to lie under it, once there is something to see: no white sheet while its styles are on the way. */
   function paper() {
-    if (now.role === "site") say({ say: "paper", color: worn ? "" : dim() ? "#121212" : "#fff" });
+    if (now.role === "site")
+      requestAnimationFrame(() => {
+        const veiled = document.adoptedStyleSheets.includes(veil);
+        say({ say: "paper", color: worn || veiled ? "" : dim() ? "#121212" : "#fff" });
+      });
   }
   /** Whether the page is dark by itself: whether most of its text lies on something dark. Asked when it is about to be drawn
       for the first time, once its styles are in. A dark color on the body alone may be no more than a frame around white. */
@@ -413,6 +416,9 @@ function start() {
     return all ? dark > all / 2 : behind(document.body || document.documentElement) < 0.3;
   }
   let worn = "",
+    /** A page that colors its body alone means the whole sheet. Dark Reader gives the sheet a color of its own, and the body would
+     *  be a box on it. */
+    whole = false,
     turn = 0,
     /** What this site needs to look right. @type {any} */
     cure = null;
@@ -427,7 +433,7 @@ function start() {
         document.querySelectorAll("img[data-ocsr]").forEach((i) => i.removeAttribute("data-ocsr"));
         paper();
       }
-      return;
+      return unveil();
     }
     if (worn) return wear();
     // An older desk page does not know what this site needs. Then it gets what all sites get.
@@ -478,6 +484,9 @@ function start() {
       next = [surface, text, path].join();
     if (next === worn) return;
     if (!worn) {
+      const [sheet, body] = [document.documentElement, document.body].map((e) => e && getComputedStyle(e)),
+        clear = "rgba(0, 0, 0, 0)";
+      whole = sheet.backgroundColor === clear && sheet.backgroundImage === "none" && body?.backgroundColor !== clear;
       fresh.observe(document, { childList: true, subtree: true });
       soon();
     }
@@ -492,6 +501,7 @@ function start() {
         return new TextDecoder().decode(Uint8Array.from(atob(r.data.split(",")[1]), (c) => c.charCodeAt(0)));
       },
     };
+    const fixes = cure ?? { invert: [], css: "", ignoreInlineStyle: [], ignoreImageAnalysis: [], ignoreCSSUrl: [] };
     DarkReader.enable(
       {
         brightness: 100,
@@ -502,7 +512,9 @@ function start() {
         selectionColor: path,
       },
       {
-        ...(cure ?? { invert: [], css: "", ignoreInlineStyle: [], ignoreImageAnalysis: [], ignoreCSSUrl: [] }),
+        ...fixes,
+        css:
+          fixes.css + (whole ? "\n@layer darkreader { :root:root { background-color: transparent !important } }" : ""),
         disableStyleSheetsProxy: true,
         disableCustomElementRegistryProxy: true,
       },

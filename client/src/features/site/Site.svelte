@@ -351,7 +351,7 @@
   $effect(() => on("port", (e) => void (portOf(url)?.port === e.port && reload())));
   // The browser says it is online a little before anything gets through, so once is not enough.
   $effect(() => {
-    if (failed?.error !== "INTERNET_DISCONNECTED") return;
+    if (!bad?.waits) return;
     const t = setInterval(() => navigator.onLine && reload(), 1500);
     return () => clearInterval(t);
   });

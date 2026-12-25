@@ -89,7 +89,7 @@ const signs: [string, RegExp][] = [
   ["bash", /^#!.*\b(ba|z)?sh\b|^\s*\$ \S/m],
   [
     "python",
-    /^#!.*python|^>>> |^\s*(def \w+\(.*\).*:|class \w+.*:|from [\w.]+ import |import \w+( as \w+)?$|if __name__ ==|elif .*:|print\(.*\)$)/m,
+    /^#!.*python|^(>>>|In \[\d+\]:) |^\s*(def \w+\(.*\).*:|class \w+.*:|from [\w.]+ import |import \w+( as \w+)?$|if __name__ ==|elif .*:|print\(.*\)$)/m,
   ],
   [
     "cpp",
@@ -146,9 +146,15 @@ function fileIn(text: string, h: CodeHints) {
 /** Takes off prompts. A session at a prompt keeps only what was typed, not what was answered. */
 function plain(text: string, lang: string) {
   const lines = text.split("\n");
-  if (/^>>> /m.test(text)) {
-    const typed = lines.filter((l) => /^(>>>|\.\.\.)( |$)/.test(l)).map((l) => l.slice(4));
-    if (typed.length) return typed.join("\n") + "\n";
+  // Python's own prompt, and the one of IPython that pandas and matplotlib show.
+  if (/^(>>>|In \[\d+\]:) /m.test(text)) {
+    const prompt = /^(>>>|\.\.\.|In \[\d+\]:|\s+\.\.\.:)( |$)/;
+    return (
+      lines
+        .filter((l) => prompt.test(l))
+        .map((l) => l.replace(prompt, ""))
+        .join("\n") + "\n"
+    );
   }
   if (lang === "bash" && lines.some((l) => /^\s*[$%] \S/.test(l))) {
     const out: string[] = [];

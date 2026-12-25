@@ -1,7 +1,10 @@
 // The desk in the application on the laptop: every site is a view of its own beside the code, and stays outside of the desk.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { noApp, openInApp } from "./lib/app.ts";
@@ -252,6 +255,50 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => (await under()) === "rgb(255, 255, 255)", "white paper");
     await d.api("PATCH", "/prefs", { sites: {} });
     await h.until(async () => (await under()) === "", "dark again");
+  });
+
+  test("a page whose styles are late shows no white meanwhile, and the color of its body is that of the whole page", async () => {
+    await go(t.url + "/pending");
+    const f = await at("/pending");
+    const seen = new Set<string>();
+    const sheet = () => f.evaluate(() => getComputedStyle(document.body ?? document.documentElement).backgroundColor);
+    await h.until(async () => {
+      seen.add(await h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background));
+      return !["rgba(0, 0, 0, 0)", "rgb(253, 246, 227)"].includes(await sheet());
+    }, "its dark look");
+    assert.deepEqual([...seen], [""]);
+    assert.equal(
+      await f.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+      "rgba(0, 0, 0, 0)",
+      "nothing of its own behind the body",
+    );
+  });
+
+  test("a page that does not answer keeps its address, and comes when it is there again", async () => {
+    const later = createServer((_, r) => void r.end("<title>There again</title>")).listen(0);
+    await once(later, "listening");
+    const { port } = later.address() as AddressInfo;
+    later.close();
+    const url = `http://later.test:${port}/page`;
+    await go(url);
+    const again = a().locator(".on").getByRole("button", { name: "Try again" });
+    await again.waitFor();
+    // What the browser shows in the place of the page would have spoken by now.
+    await h.page.waitForTimeout(400);
+    assert.match(await address(), /later\.test/);
+    assert.equal(
+      await h.page.evaluate(() => (document.activeElement as HTMLIFrameElement).name),
+      "ocsr-app",
+      "its keys are the desk's",
+    );
+    later.listen(port);
+    await again.click();
+    await h.until(async () => (await tabs()).includes("There again"), "the page");
+    later.close();
+    await h.until(async () => {
+      const { sources, active } = (await d.api("GET", "/workspaces/" + ws)).data;
+      return sources.find((s: { id: string }) => s.id === active).url === url;
+    }, "its address, kept");
   });
 
   test("a link from another program opens beside the code, in the window that is there", async () => {

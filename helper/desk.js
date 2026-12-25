@@ -5,7 +5,7 @@ import { allowed, fixFor, parse } from "./fixes.js";
 import * as host from "./host.js";
 /** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @import { Status } from "../shared/link.ts" */
-/** @typedef {{ view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect }} Site */
+/** @typedef {{ view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, lost?: boolean }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
 /** @type {Awaited<ReturnType<typeof host.known>>} */
@@ -306,7 +306,9 @@ const wishes = {
   },
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
-    const f = id ? sites.get(id)?.view : app,
+    // Where a page did not come there is nobody to hear a key. The app says there what else can be done.
+    const s = sites.get(id),
+      f = s && !s.lost ? s.view : app,
       had = /** @type {HTMLElement | null} */ (document.activeElement);
     // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was.
     if ((id && f === had) || (host.app && had !== f)) had?.blur();
@@ -400,8 +402,10 @@ host.listen({
   move(view, { at, url, error, name, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
-    if (at === "loading") report(id, { say: "loading", url });
-    else if (at === "arrived") {
+    if (at === "loading") {
+      s.lost = false;
+      report(id, { say: "loading", url });
+    } else if (at === "arrived") {
       s.url = url;
       size(s);
     } else if (at === "ready") report(id, { say: "loaded" });
@@ -419,6 +423,8 @@ host.listen({
     else if (at === "menu") tell({ on: "menu", ...menu, site: id });
     else {
       s.url = url;
+      s.lost = true;
+      if (document.activeElement === view) wishes.focus({});
       report(id, { say: "failed", url, error });
     }
   },
