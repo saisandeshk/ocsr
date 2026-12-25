@@ -43,11 +43,10 @@
         .join("");
     const fresh = shown.startsWith(was) ? was.length : old;
     const cuts = [0, Math.min(fresh, until), Math.max(fresh, until), shown.length];
-    return cuts.slice(1).map((to, k) => ({
-      text: shown.slice(cuts[k], to),
-      now: cuts[k] >= fresh,
-      held: cuts[k] >= until,
-    }));
+    return cuts
+      .slice(1)
+      .map((to, k) => ({ text: shown.slice(cuts[k], to), now: cuts[k] >= fresh, held: cuts[k] >= until }))
+      .filter((p) => p.text);
   });
   const lost = $derived(machine.last && machine.timeline?.ending ? heldText.length : 0);
   $effect(() => {
