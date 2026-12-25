@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The machine for the test on a real Windows (laptop.ts beside this file): Ubuntu in WSL with a user, an SSH server that
+# The machine for the test on a real Windows (app.ts and browser.ts beside this file): Ubuntu in WSL with a user, an SSH server that
 # takes passwords, and ocsr set up the way the README says. Runs as root inside WSL: machine.sh OWNER/REPO COMMIT
 set -euo pipefail
 repo=$1 commit=$2

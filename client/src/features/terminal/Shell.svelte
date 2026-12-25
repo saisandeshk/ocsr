@@ -3,18 +3,31 @@
   import { onMount } from "svelte";
   import { api, socket } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
+  import { Post } from "../../core/post";
   import { look, prefs } from "../../core/prefs.svelte";
+  import { toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Find from "./Find.svelte";
   import { fileAt } from "./paths";
   import { Screen } from "./screen";
   import { terminals } from "./terminals.svelte";
+  import { get, mayGet } from "../run/libraries";
   let { id, name, active }: { id: string; name: string; active: boolean } = $props();
   let host: HTMLElement;
   let screen = $state.raw<Screen>();
   let away = $state(false);
   let cwd = "";
   let over = $state(false);
+  /** When a command was last started here. What a shell says after a reload is old. */
+  let entered = 0;
+  /** `valgrind` is not here, and only an administrator could install it for everybody. */
+  async function offer(name: string) {
+    if (await mayGet())
+      toast(`${name} is not on this machine`, {
+        ms: 15_000,
+        action: { label: "Get it for me alone", run: () => void get(":" + name) },
+      });
+  }
   onMount(() => {
     const workspace = desk.ws!.id;
     let ws: WebSocket | null = null;
@@ -23,12 +36,8 @@
     let look_ = 0;
     let quiet = 0;
     let gone = false;
-    const waiting: string[] = [];
-    const send = (m: object) => {
-      const s = JSON.stringify(m);
-      if (ws?.readyState === 1) ws.send(s);
-      else if ("in" in m && waiting.length < 400) waiting.push(s);
-    };
+    const post = new Post();
+    const send = (m: object) => ws?.readyState === 1 && ws.send(JSON.stringify(m));
     // Paths in the output are relative to where the shell stands, so that is asked again whenever it has said something.
     const where = () => {
       clearTimeout(look_);
@@ -43,7 +52,10 @@
     };
     const t = new Screen(host, {
       label: `Terminal ${name}`,
-      onInput: (text) => send({ in: text }),
+      onInput: (text) => {
+        if (text.includes("\r")) entered = Date.now();
+        post.send({ in: text });
+      },
       onSize: (cols, rows) => send({ size: [cols, rows] }),
       onDrawn: (n) => send({ drawn: n }),
       find: (p) => fileAt(p, cwd),
@@ -59,21 +71,30 @@
         tries = 0;
         away = false;
         t.announce();
-        for (const s of waiting.splice(0)) w.send(s);
+        post.open(w);
       };
       w.onmessage = (e) => {
-        if (typeof e.data === "string" && e.data.startsWith('{"ended"')) {
-          gone = true;
+        if (typeof e.data === "string" && !e.data.startsWith('{"replay"')) {
+          const m = JSON.parse(e.data);
+          if (m.got) post.got(m.got);
+          else gone = !!m.ended;
           return;
         }
         t.receive(e.data);
         where();
+        // The shell says that a program is not here, and that an administrator could install it.
+        if (typeof e.data !== "string" && e.data.byteLength < 2000 && Date.now() - entered < 8000) {
+          const name = /Command '([\w.+-]+)' not found, but can be installed/.exec(
+            new TextDecoder().decode(e.data),
+          )?.[1];
+          if (name) void offer(name);
+        }
         // What is to be typed waits for the prompt: a shell that is still starting would show it twice.
         if (typeof e.data === "string") return;
         clearTimeout(quiet);
         quiet = window.setTimeout(() => {
           const first = terminals.typed(id);
-          if (first) send({ in: first });
+          if (first) post.send({ in: first });
         }, 120);
       };
       w.onclose = () => {

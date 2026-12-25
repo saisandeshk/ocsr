@@ -1,7 +1,20 @@
 // The words the server and the client share. Change these with care: every module speaks them.
+import type { Control, Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
-export type SourceKind = "lesson" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
+export type SourceKind =
+  | "lesson"
+  | "notebook"
+  | "video"
+  | "site"
+  | "pdf"
+  | "exercise"
+  | "problem"
+  | "topic"
+  | "code"
+  | "notes"
+  /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
+  | "files";
 export type Source = {
   id: string;
   kind: SourceKind;
@@ -37,6 +50,8 @@ export type Workspace = {
   /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
   left?: Record<string, Record<string, any>>;
   view: View;
+  /** The half that had the keys last. They are there again when you come back. */
+  side?: "read" | "code";
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** What the reader folded or unfolded in the rail. */
@@ -59,6 +74,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
 export type Version = {
@@ -251,6 +267,28 @@ export type Doc = {
   files?: { path: string; text: string; role: "starter" | "tests" }[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
+  /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */
+  notebook?: {
+    page: string;
+    /** Where the file is, and what is beside it. */ raw: string;
+    /** What the file is called. */ name: string;
+    lang: string;
+    cells: NotebookCell[];
+    /** Programs inside its text, already in color: "python\0print(1)" → HTML. */ colors: Record<string, string>;
+    /** What it keeps of its controls, by name, and what the Outputs among them hold. */
+    controls?: Record<string, Control>;
+    sheets?: Record<string, Output[]>;
+  };
+};
+export type NotebookCell = {
+  id: string;
+  kind: "code" | "text" | "raw";
+  source: string;
+  /** Its code in color. */ html?: string;
+  n?: number | null;
+  outputs?: Output[];
+  /** Pictures that came with it: name → what they are called in the store. */ files?: Record<string, string>;
+  /** Its author folded the code away. */ hidden?: boolean;
 };
 
 /* ── Running, recording ──────────────────────────────────────────────────── */
@@ -274,6 +312,7 @@ export type RunOptions = {
   /** SQL files of the same folder that go first, without a word. */ setup?: string[];
   /** A course: run it exactly as its lessons were recorded. The course's Python and environment, the same addresses, no terminal. */ lesson?: string;
   /** What the compiler said goes before what the program prints. */ warnings?: boolean;
+  /** Count what each line costs, with this machine's cache or a small one from a textbook. */ count?: "real" | "book";
 };
 /** One call that was open when a program stopped. `path` is set for the reader's own files. */
 export type Frame = {
@@ -316,6 +355,12 @@ export type RunState = {
   missing?: string;
   /** For one the desk does not know, and so does not install by itself: the command that does. */
   install?: string;
+  /** What a C or C++ program wants and this machine lacks: a header, "-lname", or "-m32" for C for 32-bit machines. `libraryBy`:
+   *  what an administrator would type, where the desk cannot get it alone. */
+  library?: string;
+  libraryBy?: string;
+  /** What each line cost, when that was asked for: under this name at /api/cost/. */
+  cost?: string;
   /** What it drew with matplotlib so far. */
   plots?: Plot[];
 };

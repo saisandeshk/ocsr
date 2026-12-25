@@ -171,9 +171,12 @@
   /** The video's own name takes the place of the one it was opened under, and names a workspace that was started from it. */
   function call(title: string, by?: string) {
     if (!mineStill() || (title === source.title && (by ?? source.by) === source.by)) return;
-    if (desk.sources.length === 1 && Object.values(names).includes(desk.ws!.name)) desk.set({ name: title });
     reel.title = title;
-    desk.patch(id, { title, ...(by ? { by } : {}) });
+    desk.patch(
+      id,
+      { title, ...(by ? { by } : {}) },
+      Object.values(names).find((n) => n === desk.ws!.name),
+    );
   }
 
   /* ── And is spoken to ── */
@@ -350,7 +353,7 @@
     },
     "line",
     ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
   $effect(() => {
     if (active && desk.takes(id)) root.focus({ preventScroll: true });
@@ -398,7 +401,7 @@
         icon={ExternalLink}
         onclick={() => (clip ? tab() : window.open(source.url, "_blank", "noopener"))}
       >
-        Open in a browser tab
+        Open in your browser
       </Button>
     </Notice>{/if}{/snippet}
 

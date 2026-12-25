@@ -4,6 +4,7 @@ type Module = (app: App) => unknown | Promise<unknown>;
 import prefs from "./modules/prefs.ts";
 import workspaces from "./modules/workspaces.ts";
 import tools from "./tools.ts";
+import libs from "./libs.ts";
 import history from "./modules/history.ts";
 import files from "./modules/files.ts";
 import git from "./modules/git.ts";
@@ -13,6 +14,7 @@ import progress from "./modules/progress.ts";
 import marks from "./modules/marks.ts";
 import notes from "./modules/notes.ts";
 import library from "./modules/library.ts";
+import cost from "./modules/cost/index.ts";
 import run from "./modules/run/index.ts";
 import pythons from "./python.ts";
 import practice from "./modules/practice/index.ts";
@@ -23,15 +25,19 @@ import trace from "./modules/trace/index.ts";
 import learn from "./modules/learn/index.ts";
 import search from "./modules/search/index.ts";
 import system from "./modules/system.ts";
+import days from "./modules/days.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 import ports from "./modules/ports.ts";
+import cells from "./modules/cells/index.ts";
 import ask from "./modules/ask.ts";
+import take from "./modules/take/index.ts";
 
 export const modules: Record<string, Module> = {
   prefs,
   workspaces,
   tools,
+  libs,
   history,
   files,
   git,
@@ -41,6 +47,7 @@ export const modules: Record<string, Module> = {
   marks,
   notes,
   library,
+  cost,
   run,
   pythons,
   practice,
@@ -49,10 +56,13 @@ export const modules: Record<string, Module> = {
   debug,
   trace,
   learn,
+  days,
   search,
   system,
   snippets,
   web,
   ports,
+  cells,
   ask,
+  take,
 };

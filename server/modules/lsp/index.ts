@@ -7,13 +7,12 @@ import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
-import { tree } from "../files.ts";
+import { apart, format } from "../cells/checks.ts";
+import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
-
-const flat = (list: Entry[]): string[] => list.flatMap((e) => (e.dir ? flat(e.children || []) : [e.path]));
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
@@ -30,7 +29,7 @@ export default function (app: App) {
       dir,
       tools,
       python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
-      files: () => flat(tree(dir)).map((p) => join(dir, p)),
+      files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
     sessions.set(key, s);
@@ -44,6 +43,13 @@ export default function (app: App) {
         tools,
         ask: (method, params) => s.ask(method, params),
       });
+    if (name === "ruff")
+      for (const method of ["textDocument/formatting", "textDocument/rangeFormatting"])
+        s.own[method] = async (path, p) => {
+          const text = s.text(path) ?? "";
+          if (!apart(text, path)) return (await s.ask(method, p)).result;
+          return format((await tools.ensure("ruff")).path, { text, path, dir, range: p.range });
+        };
     return s;
   }
   const sockets = new Set<{ alive: boolean; ws: import("ws").WebSocket }>();
@@ -71,11 +77,18 @@ export default function (app: App) {
 
   app.on("files", (e) => {
     for (const [key, s] of sessions)
-      if (key.startsWith(e.workspace + "/")) s.files((e.paths as string[]).map((p) => join(s.dir, p)));
+      if (key.startsWith(e.workspace + "/")) s.files(e.many ? null : (e.paths as string[]).map((p) => join(s.dir, p)));
   });
   // Without a workspace, it is the desk's own Python, which is anybody's.
   app.on("packages", (e) => {
     for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
+  });
+  // clangd learns from its environment where headers are, and only when it starts.
+  app.on("libs", (e) => {
+    if (e.phase === "ready") for (const s of sessions.values()) if (s.name === "clangd") void s.restart();
+  });
+  app.on("path", (e) => {
+    for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);
   });
   const drop = (gone: (s: Session) => boolean) =>
     Promise.all(

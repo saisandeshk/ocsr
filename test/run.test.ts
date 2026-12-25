@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { brings } from "../client/src/features/run/brings.ts";
 import type { RunState } from "../shared/types.ts";
 import { same } from "../shared/compare.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 let d: Desk;
 let w = "";
 const has = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(`${p}/${tool}`));
 /** A window on a workspace's runs, or on one terminal. */
-async function open(path: string) {
-  const ws = new WebSocket(`${d.base.replace("http", "ws")}${path}`, {
-    headers: { Authorization: "Bearer " + d.key },
+async function open(path: string, on: Desk = d) {
+  const ws = new WebSocket(`${on.base.replace("http", "ws")}${path}`, {
+    headers: { Authorization: "Bearer " + on.key },
   } as any);
   ws.binaryType = "arraybuffer";
   let text = "";
@@ -187,6 +190,69 @@ test("a program of several files uses all of the C library, as with make; the pl
   assert.deepEqual(s.files, ["shop/main.c", "shop/lib/item.c"]);
   assert.equal((await run("shop/main.c", undefined, { options: { std: "c17" } })).ok, false);
 });
+test(
+  "a large program keeps its parts, so that only what was changed is compiled again",
+  { timeout: 90_000 },
+  async () => {
+    const N = 140;
+    const files: Record<string, string> = {
+      "big/all.h": Array.from({ length: N }, (_, i) => `int f${i}(void);\n`).join(""),
+    };
+    for (let i = 0; i < N; i++) files[`big/f${i}.c`] = `#include "all.h"\nint f${i}(void) { return ${i}; }\n`;
+    await d.api("POST", `/workspaces/${w}/files`, { do: "write", path: "", files });
+    const sum = Array.from({ length: N }, (_, i) => `f${i}()`).join(" + ");
+    const s = await run(
+      "big/main.c",
+      `#include <stdio.h>\n#include "all.h"\nint main(void) { printf("%d\\n", ${sum}); }\n`,
+    );
+    assert.equal(s.ok, true, s.text.slice(0, 900));
+    const all = (N * (N - 1)) / 2;
+    assert.match(s.text, new RegExp(`^${all}\\b`));
+    assert.equal(s.files!.length, N + 1);
+    const cache = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
+    const parts = () => readdirSync(join(cache, "build", w)).filter((f) => /^[0-9a-f]+\.o$/.test(f));
+    const had = new Set(parts());
+    assert.ok(had.size > N, `only ${had.size} are there`);
+    await write("big/f7.c", '#include "all.h"\nint f7(void) { return 1007; }\n');
+    assert.match((await run("big/main.c")).text, new RegExp(`^${all + 1000}\\b`));
+    assert.equal(parts().filter((f) => !had.has(f)).length, 1, "one was compiled");
+  },
+);
+test("a compiler that falls over is started once more; one that falls again is named as the one to blame", async () => {
+  const bin = scratch("ocsr-cc");
+  const falls = join(bin, "falls");
+  writeFileSync(
+    join(bin, "gcc"),
+    `#!/bin/sh\nfor a; do case "$a" in --version|*guard*) exec /usr/bin/gcc "$@";; esac; done\nn=$(cat ${falls} 2>/dev/null || echo 0)\n[ "$n" = 0 ] && exec /usr/bin/gcc "$@"\necho $((n - 1)) > ${falls}\necho "x.c: internal compiler error: Segmentation fault signal terminated program cc1" >&2\nexit 4\n`,
+    { mode: 0o755 },
+  );
+  const own = await startDesk({ env: { PATH: `${bin}:${process.env.PATH}` } });
+  try {
+    const { id } = (await own.api("POST", "/workspaces", { name: "Falls" })).data;
+    const go = async (n: number, say: string) => {
+      writeFileSync(falls, String(n));
+      const text = `#include <stdio.h>\nint main(void) { puts("${say} ${Date.now()}"); }\n`;
+      await own.api("PUT", `/workspaces/${id}/file/a.c`, { text });
+      const s = await open("/ws/run/" + id, own);
+      await new Promise((f) => setTimeout(f, 50)); // what the last one said is told first
+      s.clear();
+      s.send({ do: "run", request: { path: "a.c" }, cols: 100, rows: 30 });
+      const end = await s.until(() => s.states().find((x) => x.phase === "done"), 40_000);
+      await new Promise((f) => setTimeout(f, 30));
+      s.close();
+      return { ok: end.ok, text: s.text() };
+    };
+    const once = await go(1, "still here");
+    assert.ok(once.ok, once.text);
+    assert.match(once.text, /still here/);
+    const twice = await go(9, "never");
+    assert.equal(twice.ok, false);
+    assert.match(twice.text, /internal compiler error/);
+    assert.equal(own.log().match(/gcc crashed and is started once more/g)?.length, 2);
+  } finally {
+    await own.stop();
+  }
+});
 test("input: typed when asked, or from a box; arguments and exit codes", async () => {
   await write(
     "ask.c",
@@ -262,12 +328,92 @@ test("a terminal outlives the window that opened it", async () => {
   await b.until(() => b.text().includes("it-is-42"));
   b.send({ in: "echo still-$WHERE\r" });
   await b.until(() => b.text().includes("still-desk"));
-  assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 1);
+  // While something runs in it, that is its name.
+  const names = async () => (await d.api("GET", `/terminals/${w}`)).data.map((t: any) => t.name);
+  const named = async (name: RegExp) => {
+    for (let i = 0; i < 60 && !name.test(await names()); i++) await new Promise((f) => setTimeout(f, 50));
+    assert.match(String(await names()), name);
+  };
+  const [name] = await names();
+  b.send({ in: "node -e 'setInterval(() => {}, 1000)'\r" });
+  await named(/^node$/);
+  assert.equal((await d.api("GET", `/terminals/${w}/${id}`)).data.busy, "node");
+  b.send({ in: "\x03" });
+  await named(new RegExp(`^${name}$`));
   await d.api("DELETE", `/terminals/${w}/${id}`);
   await new Promise((f) => setTimeout(f, 400));
   assert.equal((await d.api("GET", `/terminals/${w}`)).data.length, 0);
   b.close();
 });
+test("a command typed into a terminal from outside runs there, and the desk's own tools are found", async () => {
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
+  const a = await open(`/ws/terminal/${w}/${id}`);
+  await d.api("PATCH", `/terminals/${w}/${id}`, { type: "echo sum-$((40 + 2)); echo $PATH\r" });
+  await a.until(() => a.text().includes("sum-42"));
+  if (existsSync(join(homedir(), ".cache/ocsr-work/cache/tools"))) await a.until(() => /cache\/tools/.test(a.text()));
+  await d.api("DELETE", `/terminals/${w}/${id}`);
+  a.close();
+});
+test("a project's commands: what a Makefile and a package.json have to call, and no files", () => {
+  const lines = (name: string, text: string, beside: string[] = []) =>
+    brings[name](text, (n) => beside.includes(n)).map((t) => t.line + (t.about ? "  " + t.about : ""));
+  const makefile = `CC := gcc
+OBJ = build/a.o \\
+  build/b.o
+.PHONY: all test clean
+all: lisp
+# Links it.
+lisp: $(OBJ)
+\t$(CC) -o $@ $^
+build/%.o: src/%.c | build
+\t$(CC) -c $< -o $@
+build:
+\tmkdir -p $@
+test: lisp ## Runs every test
+\t./run
+clean:
+\trm -rf build
+`;
+  assert.deepEqual(lines("Makefile", makefile), [
+    "make",
+    "make all",
+    "make test  Runs every test",
+    "make clean",
+    "make lisp  Links it.",
+  ]);
+  const json = '{ "scripts": { "dev": "vite", "build": "vite build" } }';
+  assert.deepEqual(lines("package.json", json), ["npm run dev  vite", "npm run build  vite build"]);
+  assert.deepEqual(lines("package.json", json, ["yarn.lock"])[0], "yarn run dev  vite");
+  assert.deepEqual(lines("package.json", '{ "scri'), []);
+  assert.deepEqual([lines("pyproject.toml", ""), lines("pyproject.toml", "", ["tests"])], [[], ["python3 -m pytest"]]);
+});
+test("what is said again after the line was cut is taken once", async () => {
+  await write("cat.py", "for l in iter(input, 'end'):\n    print('got', l, flush=True)\n");
+  const one = await open("/ws/run/" + w);
+  one.send({ do: "run", request: { path: "cat.py" }, n: 1, by: "me" });
+  await one.until(() => one.states().some((s) => s.phase === "running"));
+  one.send({ in: "a\n", n: 2, by: "me" });
+  await one.until(() => one.text().includes("got a") && one.said.some((m) => m.got === 2));
+  one.ws.close();
+  const two = await open("/ws/run/" + w);
+  for (const [n, t] of [
+    [2, "a"],
+    [3, "b"],
+    [3, "b"],
+    [4, "end"],
+  ] as const)
+    two.send({ in: t + "\n", n, by: "me" });
+  await two.until(() => two.states().some((s) => s.phase === "done"));
+  assert.equal(
+    two
+      .text()
+      .match(/got \w/g)
+      ?.join(),
+    "got a,got b",
+  );
+  two.ws.close();
+});
+
 test("Python: an unknown module can be installed by hand, and the environment above a program is its own", async () => {
   const dir = (await d.api("GET", "/workspaces/" + w)).data.dir as string;
   await d.api("GET", `/workspaces/${w}/tree`); // from now on the folder is watched
@@ -281,13 +427,50 @@ test("Python: an unknown module can be installed by hand, and the environment ab
   mkdirSync(join(lib, "madeup"));
   writeFileSync(join(lib, "madeup/__init__.py"), 'word = "found"\n');
   await news.until(() =>
-    news.said.some((m) => m.name === "packages" && m.paths.some((p: string) => p.includes("madeup"))),
+    news.said.some((m) => m.name === "packages" && m.data.paths.some((p: string) => p.includes("madeup"))),
   );
   assert.equal((await run("src/odd.py")).text, "found\n");
   assert.ok(!JSON.stringify((await d.api("GET", `/workspaces/${w}/tree`)).data).includes("venv"));
-  assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.paths).includes("venv")));
+  assert.ok(!news.said.some((m) => m.name === "files" && JSON.stringify(m.data.paths).includes("venv")));
+  // A shell has the same one, first on its path.
+  const { id } = (await d.api("POST", "/terminals/" + w, { cols: 90, rows: 20 })).data;
+  const shell = await open(`/ws/terminal/${w}/${id}`);
+  shell.send({ in: "python3 -c 'import sys; print(sys.prefix[-5:] + \"!\")'\r" });
+  await shell.until(() => shell.text().includes(".venv!"));
+  await d.api("DELETE", `/terminals/${w}/${id}`);
+  shell.close();
   rmSync(join(dir, ".venv"), { recursive: true });
   news.close();
+});
+test("Python: a part of a project finds the rest of it, run alone, tested, stopped in or recorded", async (t) => {
+  const files = {
+    "shop/pay/__init__.py": "",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n\ndef lose():\n    raise ValueError('lost')\n",
+    "shop/pay/cart.py":
+      "import random\nfrom pay.money import add\nprint('cart', add(1, 2), random.__file__ is not None)\n",
+    "shop/pay/till.py": "from . import money\nfrom .money import add\nprint('till', add(2, 2), __name__)\n",
+    "shop/conftest.py": "import pytest\n\n@pytest.fixture\ndef three(): return 3\n",
+    "shop/tests/helpers.py": "from pay.money import add, lose\n",
+    "shop/tests/test_money.py":
+      "from helpers import add, lose\n\ndef test_add(three):\n    assert add(1, 2) == three\n\ndef test_lose():\n    lose()\n",
+    "shop/tests/test_other.py": "import paye\n\ndef test_it():\n    pass\n",
+  };
+  await d.api("POST", `/workspaces/${w}/files`, { do: "write", path: "", files });
+  const cart = await run("shop/pay/cart.py");
+  assert.match(cart.text, /cart 3 True/, cart.text);
+  // One that speaks to its package with dots runs as a part of it.
+  const till = await run("shop/pay/till.py");
+  assert.match(till.text, /till 4 __main__/, till.text);
+  const check = async (path: string) => (await d.api("POST", "/check/" + w, { path })).data;
+  const c = await check("shop/tests/test_money.py");
+  if (c.missing?.includes("pytest")) return t.skip("pytest is not here");
+  assert.deepEqual([c.passed, c.total, c.missing, c.broken], [1, 2, undefined, undefined]);
+  const lost = c.results.find((x: any) => !x.ok);
+  assert.deepEqual([lost.at.line, lost.own], [7, { path: "shop/pay/money.py", line: 5 }]);
+  // A name nobody knows is not offered as a package: it may be a slip, or somebody's trap.
+  const other = await check("shop/tests/test_other.py");
+  assert.deepEqual(other.missing, ["paye"]);
+  assert.deepEqual([other.unknown.names, /pip install paye$/.test(other.unknown.command)], [["paye"], true]);
 });
 test("Python: figures are shown, one after the other and drawn again", async (t) => {
   const s = await run(

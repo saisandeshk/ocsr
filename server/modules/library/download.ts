@@ -4,8 +4,9 @@ import { lookup } from "node:dns";
 import { request as http, type IncomingMessage } from "node:http";
 import { request as https } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { decoded, lastOf } from "../../../shared/pdf.ts";
+import { lastOf } from "../../../shared/pdf.ts";
 import { Fail } from "../../http.ts";
+import { nameIn } from "../web.ts";
 
 const MOST = 600 << 20;
 const inner = new BlockList();
@@ -49,7 +50,12 @@ const guarded: LookupFunction = (name, options, done) =>
     (options as any).all ? (done as any)(null, good) : done(null, good[0].address, good[0].family);
   });
 
-async function get(address: string, signal: AbortSignal, accept: string): Promise<{ res: IncomingMessage; url: URL }> {
+/** Opens an address for reading. What it answers comes as it arrives. */
+export async function get(
+  address: string,
+  signal: AbortSignal,
+  accept: string,
+): Promise<{ res: IncomingMessage; url: URL }> {
   let url: URL;
   try {
     url = new URL(address);
@@ -85,11 +91,11 @@ async function get(address: string, signal: AbortSignal, accept: string): Promis
     if (res.statusCode !== 200) {
       res.resume();
       throw new Fail(
-        502,
+        res.statusCode === 401 || res.statusCode === 403 ? 403 : 502,
         res.statusCode === 404
           ? "Nothing is at that address."
           : res.statusCode === 401 || res.statusCode === 403
-            ? `${url.hostname} does not give this file to a program. Download it in your browser and drop it here.`
+            ? `${url.hostname} keeps this for people who have signed in. Download it in your browser and drop it here.`
             : `${url.hostname} answered ${res.statusCode}.`,
       );
     }
@@ -97,12 +103,14 @@ async function get(address: string, signal: AbortSignal, accept: string): Promis
   }
   throw new Fail(502, "That address keeps sending us elsewhere.");
 }
-const said = (e: any, address: string) =>
+export const said = (e: any, address: string) =>
   e instanceof Fail
     ? e
     : e?.code === "ENOTFOUND" || e?.code === "EAI_AGAIN"
       ? new Fail(502, `${new URL(address).hostname} could not be found.`)
-      : new Fail(502, "The download stopped before it was complete. Try again.");
+      : /^(ETIMEDOUT|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH)$/.test(e?.code)
+        ? new Fail(502, `${new URL(address).hostname} does not answer.`)
+        : new Fail(502, "The download stopped before it was complete. Try again.");
 
 /** The text of a page, or nothing: only used for names and for finding the PDF behind a page. */
 export async function page(address: string, limit = 3 << 20): Promise<string> {
@@ -191,10 +199,7 @@ export async function download(
     if (total && got < total) throw new Error("short");
     return {
       url: url.href,
-      name:
-        decoded(
-          /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(String(res.headers["content-disposition"] || ""))?.[1] || "",
-        ) || lastOf(url),
+      name: nameIn(res.headers) || lastOf(url),
     };
   } catch (e) {
     rmSync(file, { force: true });

@@ -1,10 +1,12 @@
 // The functions, types and headings of a text. A language server knows best; until one answers, patterns do well enough.
 import type * as M from "monaco-editor/editor/editor.api.js";
+import { grammarOf } from "../../../shared/syntax";
 import type { Doc } from "./docs.svelte";
 import { ide } from "./ide.svelte";
 export type Sym = { name: string; kind: string; line: number; column: number; endLine: number; depth: number };
 
-const kinds = [
+/** The protocol's kinds of symbols, from its number 1. */
+export const kinds = [
   "file",
   "module",
   "namespace",
@@ -205,7 +207,7 @@ export function symbols(d: Doc): Promise<Sym[]> {
       if (c) c.served = true;
       return out.sort((a, b) => a.line - b.line || a.depth - b.depth);
     }
-    return m.isDisposed() ? [] : guess(m, d.lang);
+    return m.isDisposed() ? [] : guess(m, grammarOf(d.lang));
   })();
   cache.set(m, { version, served: false, list });
   return list;

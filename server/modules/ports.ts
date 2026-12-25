@@ -51,8 +51,6 @@ function holder(socket: string) {
     } catch {}
   return null;
 }
-/** Ports where one expects a page. A name server or a game on another port is nobody's website. */
-const pages = /^(80|3\d{3}|4200|4321|5000|5001|5173|5174|6006|7860|8\d{3}|9000|9090)$/;
 
 export default function (app: App) {
   const pass = createHmac("sha256", app.config.key).update("ports").digest("base64url");
@@ -265,7 +263,7 @@ export default function (app: App) {
     known = now;
     if (!before) return;
     for (const [port, socket] of now)
-      if (before.get(port) !== socket && pages.test(String(port)) && port !== app.config.port) {
+      if (before.get(port) !== socket && port !== app.config.port) {
         const by = holder(socket);
         if (by) app.emit("port", { port, ...by });
       }

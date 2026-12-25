@@ -1,6 +1,6 @@
 # How ocsr fits together
 
-ocsr is one person's learning desk. The left side shows whatever they are learning from (a lesson, a video, any website, a PDF, an exercise). The right side is a real IDE on real files with real compilers. A small server runs on their own Linux machine; they open it in Brave from a Windows or Linux laptop through an SSH tunnel.
+ocsr is one person's learning desk. The left side shows whatever they are learning from (a lesson, a video, any website, a PDF, an exercise). The right side is a real IDE on real files with real compilers. A small server runs on their own Linux machine; they open it from a Windows or Linux laptop in an app of its own, through an SSH tunnel.
 
 ## Pieces
 
@@ -9,10 +9,12 @@ ocsr is one person's learning desk. The left side shows whatever they are learni
 | `server/` | Node 24, TypeScript run directly (type stripping: **erasable syntax only**, no enums, no parameter properties, import paths end in `.ts`). `http.ts` routes and guards, `store.ts` SQLite, `app.ts` what a module gets, `modules/` one file or folder per feature, `modules.ts` the list. |
 | `client/` | Svelte 5 (runes) and Vite. `core/` state and plug-in points, `ui/` shared components, `shell/` the frame, `ide/` the editor, `features/<name>/` everything else. |
 | `shared/` | Types and pure functions used by both. `types.ts` is the contract between modules. |
-| `helper/` | The browser extension that lets any site open inside the desk. |
+| `app/` | The desk as an application on the laptop: one window, and the way to the machine. |
+| `helper/` | The page of that window, with the scripts for the sites in it. A browser extension brings the same page to Brave, Edge or Chromium. |
 | `native/` | C sources compiled on the user's machine at setup. |
 | `content/` | The hand-made links between roadmap topics and course parts, and where course material comes from. |
-| `laptop/` | What runs on the laptop: the tunnel and the window. |
+| `app/` | The app on the laptop, made with Electron: one window with the desk in it, a view of its own for every website, the way to the machine, and its own updates. Plain JavaScript with types in comments, no build step. |
+| `laptop/` | What people paste. `ocsr.ps1` and `ocsr.sh` install the app. `browser.ps1` and `browser.sh` are for a laptop that refuses it: the tunnel, and the desk in a window of a browser. |
 | `test/` | `node --test` suites. `test/lib/desk.ts` starts a real server on a scratch home and drives a real browser. |
 
 Personal data lives in `~/ocsr` (`OCSR_HOME`): `workspaces/<id>/` are plain folders, `desk.db` is progress and preferences, `library/` is PDFs. Everything in `~/.cache/ocsr` (`OCSR_CACHE`) can be deleted and is rebuilt. Moving to another machine means copying `~/ocsr` and running `./ocsr` there. Keep it that way: no absolute paths in saved data, no second place for personal state.
@@ -31,12 +33,16 @@ export default function (app: App) {
 
 `http.ts` already checks the host, the key and the origin for every route and socket. Paths from the client go through `inside(folder, path)`. `app.use<Workspaces>("workspaces").dir(id)` gives a workspace's folder. Child processes are killed as a group (`detached: true`, then `process.kill(-pid)`), and nothing outlives the server.
 
+**Programs and libraries without an administrator** (`server/libs.ts`, `ocsr get`). When a program misses a header, a library, 32-bit C or a tool, `run/lacks.ts` reads that from what the compiler said, and the output offers it. So does a terminal whose shell does not know a command, and a line such as `sudo apt install …` that is taken from a page goes here instead of to a prompt, unless the owner is an administrator. Which package has it comes from a short list or from the distribution's index of all files. apt says what belongs to it, fetches and checks it, which it does for anybody; the packages are unpacked into `<cache>/tools/libs` and mended to work beside a system that has the other half. Compilers, linkers, programs, terminals and clangd find them through the environment that the server sets for itself.
+
+**What each line costs** (`server/modules/cost`, `client/src/features/cost`, `shared/cost.ts`). It is an ordinary run with `options.count`: `Counter.wrap` puts callgrind before a compiled program, or `lines.py` before one in Python, and reads what they leave when it has ended, by whatever way. Callgrind counts by instruction. `spots.ts` asks addr2line which lines stand behind each one, because an optimizing compiler puts functions into each other, and `callgrind.ts` gives the instruction to the innermost line that is the reader's own. So `push_back` counts for the line that calls it, and a function that nothing calls any more still has its row, with the one it was built into. Every sentence about a line is made in `say.ts`, a pure function of the numbers and the source.
+
 ## The client
 
 Features plug in through `core/registry.ts` from their `features/<name>/index.ts`, imported in `features/index.ts`:
 
 - `registerSource({ kind, label, icon, load, claim, rank })`: something that opens on the reading side. `claim(url)` turns a pasted address into it.
-- `registerPanel({ id, title, icon, order, load, when, badge, tools })`: a tab under the editor. Orders: output 10, terminal 20, tests 30, problems 40, time machine 50, debug 60.
+- `registerPanel({ id, title, icon, order, load, when, badge, tools })`: a tab under the editor. Orders: output 10, terminal 20, tests 30, problems 40, time machine 50, cost 55, debug 60.
 - `registerScreen({ view, title, load })`: a whole screen, by the first word of the address.
 - `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`, and `reading`, a drawer under or beside what you read that is open while `when` holds.
 - `registerFinder({ id, heading, order, find })`: results in the palette.
@@ -67,15 +73,77 @@ What is in front of the reader says so with `sight({ id, kind, order, title, get
 
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
+**What was done, and what is next.** `progress` holds four times for each lesson, exercise and topic (opened, read, done, passed); `shared/progress.ts` works out from them where a topic stands, on both sides. The goal is a preference (`prefs.goal`: a line or a topic). `features/map/goal.svelte.ts` knows the way there, from what each topic needs, without what is known already; the front page, the end of a topic and the map ask it. The days (`server/modules/days.ts`, `features/days`) are put together from what is kept anyway: `progress`, the answers in reviews, the versions of files that were written into. Only what was open in front of the reader for a while is noted for them, in the table `seen`. A day begins at four in the morning (`shared/days.ts`).
+
+## Notebooks
+
+A notebook is Python text with `# %%` lines in the one editor there is, never one editor for each cell. So completion, search, Vim, the history and merging work in it without knowing of it. The file stays what its author made: `server/modules/cells/notebook.ts` knows where every cell stands in the JSON and writes only what changed, byte for byte the way the file is written elsewhere. The files module calls this a *guise* (`files.guises`): a file whose text is not its content.
+
+- **The session** (`native/cells/`, standard library only) is run by the workspace's own Python, holds the names, and speaks to `server/modules/cells/book.ts` over pipes. It belongs to workspace and file, and outlives the window. What people type in cells that is not Python (`!ls`, `%pip`, `%%bash`, `np.dot?`) is translated in `shared/cells.ts`, one rule for the session, the colors and the language servers.
+- **In the editor** (`client/src/features/cells/stage.svelte.ts`) results are view zones, drawn only near the view. Whatever gets its height later must not move what is being read or written: every change of layout goes through `still()`.
+- **Controls** are the workspace's own `ipywidgets`, which believes to be in Jupyter: `native/cells/ocsr_cells/widgets.py` carries what it says about each slider over the session's wire. Their state lives in `server/modules/cells/controls.ts`, so every window sees the same and a window that comes later finds them where they stand. There the newest value waits while Python is busy: a function under a slider never runs behind the hand. `client/src/features/cells/widgets/` draws them, one component for each family; nothing of Jupyter's own scripts runs. A notebook file keeps the state of what its results show in `metadata.widgets`, as everywhere.
+- **From the web** (`server/modules/cells/web.ts`, `shared/notebooks.ts`) a notebook is a document like a lesson, with the ref `web/github.com/…`. The server sends its cells, results and colors; `client/src/features/lesson/notebook.ts` makes the page of them and cleans what strangers wrote. So highlights, notes, the outline and Ask work on it. `dialects.ts` is for books with a Markdown of their own. The reader's copy is an ordinary file; `.ocsr/taken.json` in the workspace remembers where it came from.
+
+## The app
+
+`app/` is an Electron program that stays small, because everything else comes from the machine: the desk itself over the tunnel, and with it, when it is newer, the page of the window and the scripts for sites. It is plain JavaScript with types in comments and has its own `package.json`; `npm install` in `app/`, then `npx electron app/`.
+
+| File | What it does |
+| --- | --- |
+| `main.js` | One instance, one window, what the desk can ask of the laptop, and what comes from outside: links, files on the icon. |
+| `window/host.js` | Stands in the place of `helper/host.js`: a site is a `<webview>`, so it is nobody's frame and no site refuses it. |
+| `preload.cjs` | Two things in one file. In the window's page it gives `shell`. In every site, and in a player inside the desk, it is the line to the window: it gives `site.js` and `study.js` the few functions of an extension that they use. |
+| `sites.js` | What sites get: a session of their own that never sees the desk's key, requests, permissions, files, the windows they open. |
+| `quiet.js` | Keeps advertising, trackers and cookie notices out, with the lists of EasyList and uBlock Origin. |
+| `menu.js` | The menu of the right mouse button. The desk draws it (`features/app/Menu.svelte`), the app does what is chosen. |
+| `folder.js` | The one folder on the laptop that belongs to ocsr. |
+
+The desk finds out in `hello` that an app holds its window (`helper.app`), and what the laptop is like in `helper.state`; it asks with `shell({ app: "zoom", by: 1 })`. All of it is in `features/app/`. Its top bar is the window's title bar: `--bar-left` and `--bar-right` keep the room of the system's buttons, and where the bar is empty the desk says so, and strips of the window's page lie there by which the window is moved.
+
+Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
+
+What must hold: the key goes only into requests of the desk's own page (`sites.js`), only the window's page may ask anything of `main.js` (`ours`), nothing that a site says is used as a path, a program or an address without being checked, and a site reaches the desk's address only when the desk has sent it there.
+
+### Building and releasing it
+
+`.github/workflows/app.yml` builds the app when `app/` or `helper/` changes on `main`, and every week with the newest Electron. It goes through the built app on Linux and, with `windows.yml`, on a real Windows, and only then publishes a release: the installers for Windows, an AppImage and a `.deb` for Linux, each for two kinds of processor, and `latest.json` with the version and the SHA-512 of every file (`app/release.js`). `app/update.js` and the scripts in `laptop/` read that. A version is `1.0.` and the number of the run.
+
+The app updates itself without a library: the whole new file is fetched in the background, going on where a lost connection broke it off, and checked, and only then does it take the place of the old one when the app closes. On Linux that is one renamed file, on Windows the silent installer. Nothing is signed, because a certificate costs money every year.
+
+To build it here: `npm install` and `npm run pack` in `app/`. `OCSR_BUILT_APP` lets `test/app.window.test.ts` run with what was built instead of with the folder, which is worth doing after a change to `builder.yml`: what is not packed is missed only there.
+
 ## The helper and the page
 
-The laptop opens `chrome-extension://<id>/desk.html`. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
+In the app the window shows `ocsr://window/desk.html`, in a browser `chrome-extension://<id>/desk.html`: the same page, and only `host.js` differs. What follows is about the browser, where sites are frames. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
 
 What the helper changes in the browser (`helper/rules.js`) is set by that page each time it opens, because the page is always read from the folder. Its background script is not: a browser that loads the helper from a folder keeps the first one it saw for good. So `background.js` holds only what need never change.
 
 YouTube's player must be framed by our own page (it refuses an extension page), so the `video` source embeds it directly.
 
 **The reader's own web servers.** `localhost:8080` is the machine, but in a browser on the laptop it would be the laptop. So the desk passes such a program on under `p8080.localhost:<port of the desk>` (`s8443.` for https): browsers send every `*.localhost` name to themselves, and so into the tunnel, and each program gets an origin of its own. `shared/ports.ts` translates; it happens only where an address leaves the app for a frame (`enter`) and where it comes back (`plain`), so everything else, notes included, knows only `localhost:8080`. The way in is `/api/ports/go`, behind the desk's key; after that a cookie holds the door open, or the helper's rule 6 where the browser leaves cookies out. `server/modules/ports.ts` rewrites what would betray the detour (Host, Origin, redirects, cookie domains, CORS answers), and announces a program that begins to listen.
+
+**A page that is wider than its place** is made smaller until its text is whole. `needs()` in `helper/site.js` measures where the text ends (98% of it; a picture or a table that sticks out changes nothing) and says it as `wide`; `size()` in `helper/desk.js` makes the zoom of it and tells the desk with `fit`. What the reader chooses for a site comes first. The next page of the same host begins at the size of the last one, so that nothing jumps.
+
+**Files a site offers** go into the workspace. `shared/take.ts` knows what an address has: a file that a browser would only save (`fileAt`), or the code behind a page of a repository (`repoAt`). `helper/site.js` tells the app of a click on such a link instead of letting it go; opened anywhere else, the address is claimed by the source kind `files`, which has a `take` in place of a view. The server (`server/modules/take/`) fetches it, or lets git do it, into `<workspace>/.ocsr/take-…`, takes archives apart (`archive.ts`, our own reader for zip and tar, because these come from strangers), and moves the result into place when it is complete; nothing of the reader's is ever written over. When a site refuses the machine, the helper fetches the file with the reader's sign-in (`fetch`), but only one that a click has led to or that is on the site of an open page, and the window hands it on. `client/src/core/signed.ts` is that way, for PDFs too.
+
+## The way to the machine
+
+In the app (`app/`, Electron) the connection is part of the program, and nothing else is needed on the laptop. The window still shows `helper/desk.html`; `app/window/host.js` takes the place of `helper/host.js`.
+
+```
+desk.html ── http ──▶ 127.0.0.1:<local> (door.js) ── one SSH connection (ssh.js) ──▶ the desk's port there
+    ▲ status, questions ── link.js ── addresses and known keys (hosts.js), files of the laptop (folder.js)
+```
+
+- `link.js` is the only one that decides: which machine, when to try again, what to say. It has one state (`shared/link.ts`), says it whenever it changes, and is told what a person answered. The window draws what it hears and keeps nothing.
+- **A machine that is new** goes through five steps, and each is said when it is true: found (its key is compared, or a person says yes to it), signed in, ocsr set up there if it is missing, the laptop's own key left there, the desk started. A password is only passed on: it is never written down or logged, and there are never more than three tries, because machines lock people out. From then on only the laptop's own key is used.
+- **The local port stays the same for years**, since a browser keeps what it remembers by address. The door outlives the connection: while that is made anew, whoever knocks waits a moment, so a short break is not seen.
+- **What went wrong** is a `Trouble`: a code to act on and a sentence to show. After a refused key it waits a minute, otherwise a few seconds. A desk that was stopped is started only when someone has just opened the app or asks for it.
+- What `~/.ssh/config` says about name, user, port and keys is read. Where it asks for more (a jump host, a condition), and for a Linux inside Windows, `ways.js` leaves the connection to the programs that are there.
+- `bring.js` fetches the helper that belongs to the machine's version, and puts it in place at the next start, never under an open window.
+- Everything the laptop keeps is in one folder: `settings`, `machines/<name>`, `key`, `known_hosts`, `link.log`, and `state` for other programs.
+
+`test/lib/machine.ts` is a machine that does as it is told (asks twice, falls silent, shows another key), and `test/lib/window.ts` a window with nothing behind it, so every state of the first screen can be looked at.
 
 ## The time machine
 

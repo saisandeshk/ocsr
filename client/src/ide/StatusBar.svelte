@@ -107,9 +107,9 @@
     </button>{/if}
   {#if ide.docs.late}<span
       class="late"
-      {@attach tip("Your machine is not answering. What you type is kept in this browser until it does.")}
+      {@attach tip("Your machine is not answering. What you type is kept on this laptop until it does.")}
     >
-      Kept in this browser
+      Kept on this laptop
     </span>{/if}
   <i></i>
   {#each slots.filter((s) => s.place === "status" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}
@@ -143,7 +143,7 @@
             CRLF
           </button>{/snippet}
       </Menu>{/if}
-    {#if doc.encoding !== "utf-8"}<Menu
+    {#if doc.encoding !== "utf-8" && doc.encoding !== "notebook"}<Menu
         align="end"
         width={220}
         items={[

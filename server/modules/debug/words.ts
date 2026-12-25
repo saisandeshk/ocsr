@@ -82,7 +82,7 @@ export function why(
       : undefined;
   const with_ = (title: string, detail?: string, bad?: boolean) => ({
     title,
-    detail: [detail, away].filter(Boolean).join(" ") || undefined,
+    detail: [away ? detail?.replace(/[^.!?:]$/, "$&.") : detail, away].filter(Boolean).join(" ") || undefined,
     bad,
   });
   const hit = points.find((p) => w.points?.includes(p.id));

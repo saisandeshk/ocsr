@@ -4,7 +4,7 @@
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { onMount, tick, untrack } from "svelte";
-  import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ListTree, Play } from "@lucide/svelte";
+  import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ListTree, PencilLine, Play } from "@lucide/svelte";
   import { langName } from "../../../../shared/syntax";
   import { finished, made } from "../../../../shared/progress";
   import type { Doc, Source } from "../../../../shared/types";
@@ -21,7 +21,8 @@
   import Menu from "../../ui/Menu.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
-  import { begin, begun, langsOf } from "./begin";
+  import { begin, begun, langsOf, tongue } from "./begin";
+  import { Copy } from "./copy.svelte";
   import { fetchDoc, have, kindOf, said, title, turnBack, turnTo } from "./docs";
   import { Lab } from "./lab.svelte";
   import { Marks } from "./marks.svelte";
@@ -45,6 +46,7 @@
   let share = $state(0);
   let now = $state("");
   let lab = $state.raw<Lab>();
+  let copy = $state.raw<Copy>();
   let past = $state(false);
   let wants = $state<boolean | null>(null);
   const load = () => {
@@ -59,7 +61,7 @@
   const mine = $derived(progress.marks[ref]);
   const done = $derived(d?.kind === "lesson" ? finished(mine) : made(mine));
   const wide = $derived(width >= 1120);
-  const outline = $derived(wants ?? wide);
+  const outline = $derived((wants ?? wide) && !!d?.toc.length);
   const gutter = $derived(width >= 620);
   const section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now)));
   const own = $derived(d ? begun(d) : null);
@@ -88,7 +90,8 @@
     const v = view;
     return untrack(() => {
       const l = (lab = new Lab(doc));
-      const stop = alive(b, doc, l);
+      copy = doc.notebook && new Copy(doc);
+      const stop = alive(b, doc, l, copy);
       const at = source.at;
       const target = at && goTo(v, b, at);
       if (at?.flash) {
@@ -113,6 +116,7 @@
         cancelIdleCallback(idle);
         stop();
         l.close();
+        copy?.close();
         marks.clear();
         words.clear();
       };
@@ -228,6 +232,18 @@
   const back = () => {
     keep();
     void turnBack(source).catch(fail);
+  };
+  /** The same notebook where its author put it, for what only that page has: its issues, its versions. */
+  const pageOf = (d: Doc) => {
+    const url = d.notebook!.page;
+    return { kind: "site" as const, title: d.title, by: new URL(url).hostname.replace(/^www\./, ""), url };
+  };
+  const where = (d: Doc) => {
+    const host = new URL(d.notebook!.page).hostname.replace(/^www\./, "");
+    const name = /(^|\.)github\.com$/.test(host)
+      ? "GitHub"
+      : { "colab.research.google.com": "Colab", "kaggle.com": "Kaggle", "huggingface.co": "Hugging Face" }[host];
+    return `on ${name ?? host}`;
   };
   const on_ = () => {
     if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true });
@@ -479,6 +495,14 @@
     if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey)
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
+  // Whoever begins to write beside it writes in its language.
+  $effect(() => {
+    if (!active || !d) return;
+    ide.suits = tongue(d);
+    return () => {
+      ide.suits = "";
+    };
+  });
   $effect(() => {
     if (active && view && desk.takes(id)) view.focus({ preventScroll: true });
   });
@@ -526,15 +550,15 @@
         disabled={!d.next}
         onclick={() => go(d!.next!.ref)}
       />{/if}
-    <Button
-      look="quiet"
-      size="s"
-      icon={ListTree}
-      label="Outline"
-      keys="Alt+O"
-      pressed={outline || undefined}
-      onclick={() => (wants = !outline)}
-    />
+    {#if d?.toc.length}<Button
+        look="quiet"
+        size="s"
+        icon={ListTree}
+        label="Outline"
+        keys="Alt+O"
+        pressed={outline || undefined}
+        onclick={() => (wants = !outline)}
+      />{/if}
     <i class="line" style:scale="{share} 1"></i>
   </div>
   <div class="stage">
@@ -564,6 +588,19 @@
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
             <h1>{d.title}</h1>
+            {#if copy}<div class="do">
+                <Button
+                  look="path"
+                  size="l"
+                  icon={copy.path ? ArrowRight : PencilLine}
+                  busy={copy.busy === ""}
+                  onclick={() => copy!.open()}
+                >
+                  {copy.path ? "Open your copy" : "Open in the editor"}
+                </Button><Button look="quiet" size="l" onclick={() => desk.add(pageOf(d!))}>
+                  See it {where(d)}
+                </Button>
+              </div>{/if}
             {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
                 {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
                     Open your file

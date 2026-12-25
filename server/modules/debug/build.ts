@@ -1,13 +1,17 @@
 // Turns a file into something to debug: compiled without optimization and with everything the debugger needs to know.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, extname, join, relative } from "node:path";
 import { langOf } from "../../../shared/syntax.ts";
 import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { bins } from "../../libs.ts";
+import { keepNewest } from "../../newest.ts";
+import { bringsMain } from "../run/belong.ts";
+import { steady } from "../run/guard.ts";
 
 /** `program` is a binary for gdb, or a script for Python and Node. `files` are the reader's own sources in it. */
 export type Built = {
@@ -36,6 +40,7 @@ const PATH = [
     join(homedir(), ".local/bin"),
     "/usr/local/bin",
     "/usr/bin",
+    ...bins,
   ]),
 ].filter(Boolean);
 export const which = (name: string) =>
@@ -54,18 +59,23 @@ const need = (name: string, how: string) =>
   })();
 /** Runs a tool to its end. Never throws: a compiler that says no is an answer. */
 export const tool = (file: string, args: string[], cwd: string, env: Record<string, string> = {}, ms = 180_000) =>
-  new Promise<{ code: number; out: string; err: string }>((done) =>
-    execFile(
-      file,
-      args,
-      { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20, timeout: ms, killSignal: "SIGKILL" },
-      (e, out, err) =>
-        done({
-          code: e ? (typeof (e as any).code === "number" ? (e as any).code : 1) : 0,
-          out,
-          err: err || (e && !out ? e.message : ""),
-        }),
-    ),
+  steady(
+    basename(file),
+    () =>
+      new Promise<{ code: number; out: string; err: string }>((done) =>
+        execFile(
+          file,
+          args,
+          { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20, timeout: ms, killSignal: "SIGKILL" },
+          (e, out, err) =>
+            done({
+              code: e ? (typeof (e as any).code === "number" ? (e as any).code : 1) : 0,
+              out,
+              err: err || (e && !out ? e.message : ""),
+            }),
+        ),
+      ),
+    (r) => r.err,
   );
 
 const text = (f: string) => {
@@ -87,7 +97,8 @@ const walk = (dir: string, ext: RegExp, out: string[] = []): string[] => {
 };
 const code = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"/g, (m) => (m[0] === '"' ? '""' : " "));
-const hasMain = (f: string) => /(^|[\s*])main\s*\([^;{)]*(\([^)]*\)[^;{)]*)*\)\s*(\{|$)/m.test(code(text(f)));
+const hasMain = (f: string) =>
+  /(^|[\s*])main\s*\([^;{)]*(\([^)]*\)[^;{)]*)*\)\s*(\{|$)/m.test(code(text(f))) || bringsMain(text(f));
 const SOURCES = /\.(c|cc|cpp|cxx|C)$/;
 const HEADERS = /\.(h|hh|hpp|hxx)$/;
 
@@ -98,12 +109,17 @@ function belonging(entry: string, dir: string) {
   const take = new Set([entry]);
   const seen = new Set<string>();
   const include = new Set<string>();
+  /** Headers that are not the reader's own. */
+  const systems = new Set<string>();
   const visit = (f: string) => {
     if (seen.has(f)) return;
     seen.add(f);
     for (const m of text(f).matchAll(/^\s*#\s*include\s*["<]([^">]+)[">]/gm)) {
       const h = [join(dirname(f), m[1]), ...headers.filter((h) => h.endsWith("/" + m[1]))].find((x) => existsSync(x));
-      if (!h) continue;
+      if (!h) {
+        systems.add(m[1]);
+        continue;
+      }
       include.add(h.slice(0, -m[1].length - 1) || "/");
       visit(h);
       const stem = basename(h).replace(/\.\w+$/, "");
@@ -119,6 +135,7 @@ function belonging(entry: string, dir: string) {
     take,
     include,
     headers: [...seen].filter((f) => HEADERS.test(f)),
+    systems,
     others: sources.filter((s) => !take.has(s)),
   };
 }
@@ -130,13 +147,11 @@ const stamp = (files: string[], ...more: string[]) => {
 /** One folder per program and content, so an unchanged program is not built again. The last few are kept. */
 function place(workspace: string, name: string, key: string) {
   const base = join(cache, "debug", workspace);
-  mkdirSync(join(base, `${name}-${key}`), { recursive: true });
-  for (const old of readdirSync(base)
-    .map((d) => ({ d, at: statSync(join(base, d)).mtimeMs }))
-    .sort((a, b) => b.at - a.at)
-    .slice(12))
-    rmSync(join(base, old.d), { recursive: true, force: true });
-  return join(base, `${name}-${key}`, name);
+  const mine = join(base, `${name}-${key}`);
+  mkdirSync(mine, { recursive: true });
+  utimesSync(mine, new Date(), new Date()); // one that is used again is not among the oldest
+  keepNewest(base, 12);
+  return join(mine, name);
 }
 
 const KIN: [RegExp, RegExp][] = [
@@ -167,7 +182,12 @@ export async function build(
   workspace: string,
   dir: string,
   r: RunRequest,
-  tools: { python(): Promise<string>; zig(): Promise<string> },
+  tools: {
+    zig(): Promise<string>;
+    /** The flags for programs that include these headers of the system. */ linked?(
+      systems: Iterable<string>,
+    ): string[];
+  },
 ): Promise<Built> {
   const file = join(dir, r.path);
   const lang = langOf(r.path);
@@ -222,7 +242,7 @@ export async function build(
       if (!from) throw new Fail(400, `${r.path} has no main function. Open the file that has one, and debug that.`);
       entry = from;
     }
-    const { take, include, headers, others } = belonging(entry, dir);
+    const { take, include, headers, others, systems } = belonging(entry, dir);
     const sanitize =
       o.sanitize === true || o.sanitize === "address"
         ? ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined"]
@@ -250,7 +270,12 @@ export async function build(
         ? { ASAN_OPTIONS: "detect_leaks=0:abort_on_error=1", UBSAN_OPTIONS: "abort_on_error=1:print_stacktrace=0" }
         : {};
       if (existsSync(out)) return made(out, [...files, ...headers], { env });
-      const b = await tool(use, [...all, ...files, "-o", out, ...flags, "-lm", "-pthread"], dir, { LC_ALL: "C.UTF-8" });
+      const b = await tool(
+        use,
+        [...all, ...files, "-o", out, ...flags, ...(tools.linked?.(systems) ?? []), "-lm", "-pthread"],
+        dir,
+        { LC_ALL: "C.UTF-8" },
+      );
       if (!b.code) return made(out, [...files, ...headers], { env });
       // A function that lives in a file nobody includes a header of: find that file and try again.
       const lost = [...b.err.matchAll(/undefined reference to [`']([\w:~]+)/g)].map((m) => m[1].split("::").pop()!);
@@ -377,7 +402,7 @@ export async function build(
       ...(test
         ? {
             module: "pytest",
-            args: `-q -p no:cacheprovider ${JSON.stringify(relative(dir, file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}`,
+            args: `-q -p no:cacheprovider ${JSON.stringify(basename(file) + (typeof o.test === "string" ? "::" + o.test : ""))} ${args}`,
           }
         : {}),
     });

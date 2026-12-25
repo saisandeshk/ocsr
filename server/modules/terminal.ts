@@ -2,16 +2,40 @@
 // they were, with what they printed. GET/POST /api/terminals/:workspace, and /ws/terminal/:workspace/:id for one of them.
 import { existsSync, readFileSync, readlinkSync } from "node:fs";
 import { userInfo } from "node:os";
-import { basename, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { TerminalInfo } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
+import { Once } from "../once.ts";
+import { venv, type Tools } from "../tools.ts";
 import type { Workspaces } from "./workspaces.ts";
 import { PATH } from "./run/guard.ts";
 import { Show, Tape, Tty } from "./run/tty.ts";
 
 const KEEP = { head: 0, headLines: 0, tail: 4 << 20, tailLines: 20_000 };
-type Shell = { id: string; workspace: string; name: string; named: boolean; tty: Tty; began: number };
+type Shell = {
+  id: string;
+  workspace: string;
+  name: string;
+  named: boolean;
+  tty: Tty;
+  began: number;
+  once: Once;
+  /** What runs in it now. */ busy: string;
+  /** What is typed once it is ready to listen. */ held?: string;
+  begins?: NodeJS.Timeout;
+  looking?: NodeJS.Timeout;
+};
+/** The program that has the keyboard, or nothing while that is the shell. */
+function busy({ tty }: Shell) {
+  try {
+    if (tty.front === tty.pid) return "";
+    const name = readFileSync(`/proc/${tty.front}/comm`, "utf8").trim();
+    return name.endsWith("MainThread") ? "node" : name; // what Node calls its first thread
+  } catch {
+    return "";
+  }
+}
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
@@ -23,8 +47,27 @@ export default function (app: App) {
     if (!s || s.workspace !== workspace) throw new Fail(404, "That terminal has ended.");
     return s;
   };
-  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: s.name, began: s.began });
+  const info = (s: Shell): TerminalInfo => ({ id: s.id, name: (!s.named && s.busy) || s.name, began: s.began });
   const tell = (workspace: string) => app.emit("terminals", { workspace, list: of(workspace).map(info) });
+
+  /** What takes a shell into the workspace's own Python, which is the one that Run takes too. Typed where one sees it: the
+   *  owner's own files may have put other folders first on the path by then. */
+  function entering(cwd: string, shell: string) {
+    const python = venv(cwd);
+    const script = python && join(dirname(python), shell === "fish" ? "activate.fish" : "activate");
+    return script && existsSync(script)
+      ? ` ${shell === "fish" ? "source" : "."} ${relative(cwd, script)}\r`
+      : undefined;
+  }
+  const write = (s: Shell, text: string) => {
+    if (s.held === undefined) s.tty.write(text);
+    else s.held += text;
+  };
+  const begin = (s: Shell) => {
+    const text = s.held;
+    s.held = undefined;
+    if (text && s.tty.alive) s.tty.write(text);
+  };
 
   function open(workspace: string, cols?: number, rows?: number): Shell {
     const cwd = spaces.dir(workspace);
@@ -35,7 +78,7 @@ export default function (app: App) {
     for (let n = 2; taken.has(name); n++) name = `${basename(shell)} ${n}`;
     const env: Record<string, string> = {
       ...(process.env as Record<string, string>),
-      PATH,
+      PATH: [PATH, ...app.use<Tools>("tools").bins].join(":"),
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
       TERM_PROGRAM: "ocsr",
@@ -43,7 +86,18 @@ export default function (app: App) {
     };
     for (const k of ["OCSR_HOME", "OCSR_CACHE", "OCSR_PORT", "NODE_OPTIONS", "TMUX", "TMUX_PANE", "STY"]) delete env[k];
     const id = (++last).toString(36) + Math.random().toString(36).slice(2, 8);
-    const s: Shell = { id, workspace, name, named: false, began: Date.now(), tty: undefined! };
+    const s: Shell = {
+      id,
+      workspace,
+      name,
+      named: false,
+      began: Date.now(),
+      tty: undefined!,
+      once: new Once(),
+      busy: "",
+      held: entering(cwd, basename(shell)),
+    };
+    if (s.held) setTimeout(() => begin(s), 2000).unref(); // a shell that says nothing
     s.tty = new Tty({
       file: shell,
       args: ["-l"],
@@ -52,7 +106,20 @@ export default function (app: App) {
       cols,
       rows,
       show: { tape: new Tape(KEEP) },
+      // Its name is what runs in it, as long as it has no other. A command prints its own line before it starts, and the
+      // shell a prompt after it: a moment later is the time to look. What is over by then is not worth a name.
+      onOutput: () => {
+        if (s.held && !s.begins) s.begins = setTimeout(() => begin(s), 80).unref();
+        s.looking ??= setTimeout(() => {
+          s.looking = undefined;
+          const now = busy(s);
+          if (now === s.busy) return;
+          s.busy = now;
+          if (!s.named && shells.has(id)) tell(workspace);
+        }, 400).unref();
+      },
       onExit: () => {
+        clearTimeout(s.looking);
         shells.delete(id);
         tell(workspace);
       },
@@ -86,11 +153,10 @@ export default function (app: App) {
   });
   app.route("PATCH", "/api/terminals/:workspace/:id", async (c) => {
     const s = one(c.params.workspace, c.params.id);
-    const { name } = await c.json();
-    s.name =
-      String(name || "")
-        .trim()
-        .slice(0, 40) || s.name;
+    const { name, type } = await c.json();
+    if (type) write(s, String(type));
+    if (name === undefined) return info(s);
+    s.name = String(name).trim().slice(0, 40) || s.name;
     s.named = true;
     tell(s.workspace);
     return info(s);
@@ -104,18 +170,11 @@ export default function (app: App) {
     const s = one(c.params.workspace, c.params.id);
     const root = spaces.dir(s.workspace);
     let cwd = "";
-    let busy = "";
     try {
       const at = relative(root, readlinkSync(`/proc/${s.tty.pid}/cwd`));
       cwd = at.startsWith("..") ? "" : at;
     } catch {}
-    try {
-      const stat = readFileSync(`/proc/${s.tty.pid}/stat`, "utf8");
-      const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-      const front = +f[5];
-      if (front > 0 && front !== s.tty.pid) busy = readFileSync(`/proc/${front}/comm`, "utf8").trim();
-    } catch {}
-    return { ...info(s), cwd, busy };
+    return { ...info(s), cwd, busy: busy(s) };
   });
   // A path as a terminal prints it, relative to where the shell stands. Answers with the file inside the workspace, if it is one.
   app.route("GET", "/api/terminals/:workspace/:id/path", (c) => {
@@ -147,7 +206,7 @@ export default function (app: App) {
       } catch {
         return;
       }
-      if (m.in !== undefined) s.tty.write(String(m.in));
+      if (m.in !== undefined) s.once.take(ws, m) && write(s, String(m.in));
       else if (m.drawn) seat.drawn(m.drawn);
       else if (m.size) s.tty.resize(m.size[0], m.size[1]);
     });

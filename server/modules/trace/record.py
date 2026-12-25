@@ -585,7 +585,7 @@ def one_test():
         except SyntaxError:
             pass
     sys.settrace(on_call)
-    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
+    code = pytest.main(["-s", "-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", ROOT, "-c", os.devnull, "--override-ini", "python_files=*.py", test])
     finish(int(code), escaped)
     os._exit(0)
 
@@ -602,6 +602,7 @@ def main():
     os.register_at_fork(after_in_child=forked)
     module = types.ModuleType("__main__")
     module.__file__, module.__builtins__ = PROGRAM, builtins
+    module.__package__ = os.environ.pop("OCSR_PACKAGE", None)  # what `from . import x` is relative to
     code, why, recorder = 0, None, sys.modules["__main__"]  # held, or everything above would be taken apart
     sys.modules["__main__"] = module
     try:

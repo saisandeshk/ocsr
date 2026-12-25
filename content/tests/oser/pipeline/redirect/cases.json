@@ -1,0 +1,102 @@
+[
+  {
+    "name": "A jump that is not taken costs nothing",
+    "stdin": "1001 0000 5004 1405 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1\n5 F4 E3 R2\n6 F- E4 R3 r1=0005\n7 F- E- R4\nhalt: 5 instructions, 7 cycles\nr0=0001 r1=0005 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump that is taken costs one cycle",
+    "stdin": "5002 4009 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E- R0 jump 2\n4 F- E2 R-\n5 F- E- R2\nhalt: 2 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A store behind a taken jump does not happen",
+    "stdin": "1405 5003 4409 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r1=0005\n4 F3 E- R1 jump 3\n5 F- E3 R-\n6 F- E- R3\nhalt: 3 instructions, 6 cycles\nr0=0000 r1=0005 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A HALT behind a taken jump does not halt",
+    "stdin": "5002 f000 1405 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E- R0 jump 2\n4 F3 E2 R-\n5 F- E3 R2 r1=0005\n6 F- E- R3\nhalt: 3 instructions, 6 cycles\nr0=0000 r1=0005 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A word that is no instruction does no harm behind a taken jump",
+    "stdin": "5002 ffff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E- R0 jump 2\n4 F- E2 R-\n5 F- E- R2\nhalt: 2 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The same word on the way is a fault",
+    "stdin": "1405 ffff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F- E1 R0 r1=0005\n4 F- E- R1\nfault: 1 instructions, 4 cycles\nr0=0000 r1=0005 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump to the next instruction still discards the fetch",
+    "stdin": "5001 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F1 E- R0 jump 1\n4 F- E1 R-\n5 F- E- R1\nhalt: 2 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The jump sees a zero from the instruction before",
+    "stdin": "1005 1000 5004 4109 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0005\n4 F3 E2 R1 r0=0000\n5 F4 E- R2 jump 4\n6 F- E4 R-\n7 F- E- R4\nhalt: 4 instructions, 7 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The jump sees that the register is no longer zero",
+    "stdin": "1005 5003 f000 ffff\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0005\n4 F- E2 R1\n5 F- E- R2\nhalt: 3 instructions, 5 cycles\nr0=0005 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump waits for a load",
+    "stdin": "3000 5003 ffff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0000\n4 F2 E1 R-\n5 F3 E- R1 jump 3\n6 F- E3 R-\n7 F- E- R3\nhalt: 3 instructions, 7 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump waits for a load of something else than zero",
+    "stdin": "1007 4003 1000 3003 5006 f000 ffff\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r0=0000\n6 F5 E4 R3 r0=0007\n7 F5 E4 R-\n8 F- E5 R4\n9 F- E- R5\nhalt: 6 instructions, 9 cycles\nr0=0007 r1=0000 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "A jump on another register does not wait",
+    "stdin": "1007 4003 3003 5405 ffff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r0=0007\n6 F5 E- R3 jump 5\n7 F- E5 R-\n8 F- E- R5\nhalt: 5 instructions, 8 cycles\nr0=0007 r1=0000 r2=0000 r3=0000\n[3]=0007\n"
+  },
+  {
+    "name": "Two jumps in a row",
+    "stdin": "5002 ffff 5004 ffff f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E- R0 jump 2\n4 F3 E2 R-\n5 F4 E- R2 jump 4\n6 F- E4 R-\n7 F- E- R4\nhalt: 3 instructions, 7 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump back",
+    "stdin": "1401 2500 5404 5001 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r1=0001\n4 F3 E2 R1 r1=0002\n5 F4 E3 R2\n6 F1 E- R3 jump 1\n7 F2 E1 R-\n8 F3 E2 R1 r1=0004\n9 F4 E3 R2\n10 F1 E- R3 jump 1\n11 F2 E1 R-\n12 F3 E2 R1 r1=0008\n13 F4 E3 R2\n14 F1 E- R3 jump 1\n15 F2 E1 R-\n16 F3 E2 R1 r1=0010\n17 F4 E3 R2\n18 F1 E- R3 jump 1\n19 F2 E1 R-\n20 F3 E2 R1 r1=0020\n21 F4 E3 R2\n22 F1 E- R3 jump 1\n23 F2 E1 R-\n24 F3 E2 R1 r1=0040\n25 F4 E3 R2\n26 F1 E- R3 jump 1\n27 F2 E1 R-\n28 F3 E2 R1 r1=0080\n29 F4 E3 R2\n30 F1 E- R3 jump 1\n31 F2 E1 R-\n32 F3 E2 R1 r1=0100\n33 F4 E3 R2\n34 F1 E- R3 jump 1\n35 F2 E1 R-\n36 F3 E2 R1 r1=0200\n37 F4 E3 R2\n38 F1 E- R3 jump 1\n39 F2 E1 R-\n40 F3 E2 R1 r1=0400\n41 F4 E3 R2\n42 F1 E- R3 jump 1\n43 F2 E1 R-\n44 F3 E2 R1 r1=0800\n45 F4 E3 R2\n46 F1 E- R3 jump 1\n47 F2 E1 R-\n48 F3 E2 R1 r1=1000\n49 F4 E3 R2\n50 F1 E- R3 jump 1\n51 F2 E1 R-\n52 F3 E2 R1 r1=2000\n53 F4 E3 R2\n54 F1 E- R3 jump 1\n55 F2 E1 R-\n56 F3 E2 R1 r1=4000\n57 F4 E3 R2\n58 F1 E- R3 jump 1\n59 F2 E1 R-\n60 F3 E2 R1 r1=8000\n61 F4 E3 R2\n62 F1 E- R3 jump 1\n63 F2 E1 R-\n64 F3 E2 R1 r1=0000\n65 F4 E- R2 jump 4\n66 F- E4 R-\n67 F- E- R4\nhalt: 49 instructions, 67 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A jump behind the program is a fault there",
+    "stdin": "5009 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F9 E- R0 jump 9\n4 F- E9 R-\n5 F- E- R9\nfault: 1 instructions, 5 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "A program without HALT ends in a fault",
+    "stdin": "1003 1404\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0003\n4 F- E2 R1 r1=0004\n5 F- E- R2\nfault: 2 instructions, 5 cycles\nr0=0003 r1=0004 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "Unused bits have to be zero",
+    "stdin": "0000 2001 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F- E1 R0\n4 F- E- R1\nfault: 1 instructions, 4 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "Unused bits of a jump and of HALT too",
+    "stdin": "5002 5103 5004 f001 0100\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E- R0 jump 2\n4 F3 E2 R-\n5 F4 E- R2 jump 4\n6 F- E4 R-\n7 F- E- R4\nfault: 2 instructions, 7 cycles\nr0=0000 r1=0000 r2=0000 r3=0000\n"
+  },
+  {
+    "name": "The instructions before a fault are finished",
+    "stdin": "1007 4003 3403 2500 4404 6000 1409 f000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0007\n4 F3 E2 R1 [3]=0007\n5 F4 E3 R2 r1=0007\n6 F4 E3 R-\n7 F5 E4 R3 r1=000e\n8 F- E5 R4 [4]=000e\n9 F- E- R5\nfault: 5 instructions, 9 cycles\nr0=0007 r1=000e r2=0000 r3=0000\n[3]=0007\n[4]=000e\n"
+  },
+  {
+    "name": "A fault that a jump avoids and then one that it reaches",
+    "stdin": "1001 5004 5404 ffff 3c00 5c07 f000 7000\n",
+    "stdout": "1 F0 E- R-\n2 F1 E0 R-\n3 F2 E1 R0 r0=0001\n4 F3 E2 R1\n5 F4 E- R2 jump 4\n6 F5 E4 R-\n7 F6 E5 R4 r3=0000\n8 F6 E5 R-\n9 F7 E- R5 jump 7\n10 F- E7 R-\n11 F- E- R7\nfault: 5 instructions, 11 cycles\nr0=0001 r1=0000 r2=0000 r3=0000\n"
+  }
+]

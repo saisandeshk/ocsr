@@ -1,0 +1,833 @@
+{
+  "chapter_appendix-mathematics-for-deep-learning/distributions": {
+    "sec_distributions": "Distributions",
+    "subsec_exponential_family": "Exponential Family"
+  },
+  "chapter_appendix-mathematics-for-deep-learning/eigendecomposition": {
+    "sec_eigendecompositions": "Eigendecompositions"
+  },
+  "chapter_appendix-mathematics-for-deep-learning/geometry-linear-algebraic-ops": {
+    "sec_geometry-linear-algebraic-ops": "Geometry and Linear Algebraic Operations",
+    "fig_grid": "",
+    "fig_arrow": "",
+    "fig_add-vec": "",
+    "fig_angle": "",
+    "fig_vector-project": "",
+    "fig_space-division": "",
+    "fig_higher-division": "",
+    "fig_grid-transform": "",
+    "fig_grid-filled": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/index": {
+    "chap_appendix_math": "Appendix: Mathematics for Deep Learning"
+  },
+  "chapter_appendix-mathematics-for-deep-learning/information-theory": {
+    "sec_information_theory": "Information Theory",
+    "fig_mutual_information": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/integral-calculus": {
+    "sec_integral_calculus": "Integral Calculus",
+    "fig_area-subtract": "",
+    "subsec_integral_example": "Change of Variables",
+    "fig_rect-transform": "",
+    "fig_sum-order": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/maximum-likelihood": {
+    "sec_maximum_likelihood": "Maximum Likelihood"
+  },
+  "chapter_appendix-mathematics-for-deep-learning/multivariable-calculus": {
+    "sec_multivariable_calculus": "Multivariable Calculus",
+    "fig_chain-1": "",
+    "fig_chain-2": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/naive-bayes": {
+    "sec_naive_bayes": "Naive Bayes"
+  },
+  "chapter_appendix-mathematics-for-deep-learning/random-variables": {
+    "sec_random_variables": "Random Variables",
+    "fig_marginal": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/single-variable-calculus": {
+    "sec_single_variable_calculus": "Single Variable Calculus",
+    "sec_derivative_table": "Rules of Calculus",
+    "fig_positive-second": "",
+    "fig_negative-second": "",
+    "fig_zero-second": ""
+  },
+  "chapter_appendix-mathematics-for-deep-learning/statistics": {
+    "sec_statistics": "Statistics",
+    "fig_statistical_significance": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/aws": {
+    "sec_aws": "Using AWS EC2 Instances",
+    "fig_aws": "",
+    "fig_ec2": "",
+    "fig_limits": "",
+    "fig_ubuntu": "",
+    "tab_ec2": "",
+    "fig_p2x": "",
+    "fig_keypair": "",
+    "fig_disk": "",
+    "fig_launching": "",
+    "fig_connect": "",
+    "fig_chmod": "",
+    "fig_cuda": "",
+    "fig_jupyter": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/colab": {
+    "sec_colab": "Using Google Colab",
+    "fig_colab": "",
+    "fig_colab2": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/contributing": {
+    "sec_how_to_contribute": "Contributing to This Book",
+    "fig_edit_file": "",
+    "fig_contribute": "",
+    "fig_git_fork": "",
+    "fig_git_forked": "",
+    "fig_git_clone": "",
+    "fig_git_newpr": "",
+    "fig_git_createpr": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/d2l": {
+    "sec_d2l": "The d2l API Document"
+  },
+  "chapter_appendix-tools-for-deep-learning/index": {
+    "chap_appendix_tools": "Appendix: Tools for Deep Learning"
+  },
+  "chapter_appendix-tools-for-deep-learning/jupyter": {
+    "sec_jupyter": "Using Jupyter Notebooks",
+    "fig_jupyter00": "",
+    "fig_jupyter01": "",
+    "fig_jupyter02": "",
+    "fig_jupyter03": "",
+    "fig_jupyter04": "",
+    "fig_jupyter05": "",
+    "fig_jupyter06": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/sagemaker": {
+    "sec_sagemaker": "Using Amazon SageMaker",
+    "fig_sagemaker": "",
+    "fig_sagemaker-create": "",
+    "fig_sagemaker-create-2": "",
+    "fig_sagemaker-create-3": "",
+    "fig_sagemaker-open": "",
+    "fig_sagemaker-stop": "",
+    "fig_sagemaker-terminal": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/selecting-servers-gpus": {
+    "sec_buy_gpu": "Selecting Servers and GPUs",
+    "fig_flopsvsprice": "",
+    "fig_wattvsprice": ""
+  },
+  "chapter_appendix-tools-for-deep-learning/utils": {
+    "sec_utils": "Utility Functions and Classes"
+  },
+  "chapter_attention-mechanisms-and-transformers/attention-pooling": {
+    "sec_attention-pooling": "Attention Pooling by Similarity"
+  },
+  "chapter_attention-mechanisms-and-transformers/attention-scoring-functions": {
+    "sec_attention-scoring-functions": "Attention Scoring Functions",
+    "fig_attention_output": "",
+    "subsec_batch_dot": "Batch Matrix Multiplication",
+    "subsec_additive-attention": "Additive Attention"
+  },
+  "chapter_attention-mechanisms-and-transformers/bahdanau-attention": {
+    "sec_seq2seq_attention": "The Bahdanau Attention Mechanism",
+    "fig_s2s_attention_state": "",
+    "fig_s2s_attention_details": ""
+  },
+  "chapter_attention-mechanisms-and-transformers/index": {
+    "chap_attention-and-transformers": "Attention Mechanisms and Transformers"
+  },
+  "chapter_attention-mechanisms-and-transformers/large-pretraining-transformers": {
+    "sec_large-pretraining-transformers": "Large-Scale Pretraining with Transformers",
+    "fig_bert-encoder-only": "",
+    "fig_bert-finetune-classification": "",
+    "fig_t5-encoder-decoder": "",
+    "fig_t5-finetune-summarization": "",
+    "fig_imagen": "",
+    "fig_gpt-decoder-only": "",
+    "fig_gpt-3-xshot": "",
+    "fig_gpt3-xshot-scaling": "",
+    "fig_scaling-power-law3": "",
+    "fig_scaling-sample-conv": "",
+    "fig_scaling-gpt3": "",
+    "fig_parti": ""
+  },
+  "chapter_attention-mechanisms-and-transformers/multihead-attention": {
+    "sec_multihead-attention": "Multi-Head Attention",
+    "fig_multi-head-attention": ""
+  },
+  "chapter_attention-mechanisms-and-transformers/queries-keys-values": {
+    "sec_queries-keys-values": "Queries, Keys, and Values",
+    "fig_qkv": ""
+  },
+  "chapter_attention-mechanisms-and-transformers/self-attention-and-positional-encoding": {
+    "sec_self-attention-and-positional-encoding": "Self-Attention and Positional Encoding",
+    "subsec_cnn-rnn-self-attention": "Comparing CNNs, RNNs, and Self-Attention",
+    "fig_cnn-rnn-self-attention": "",
+    "subsec_positional-encoding": "Positional Encoding"
+  },
+  "chapter_attention-mechanisms-and-transformers/transformer": {
+    "sec_transformer": "The Transformer Architecture",
+    "fig_transformer": "",
+    "subsec_positionwise-ffn": "Positionwise Feed-Forward Networks",
+    "subsec_transformer-encoder": "Encoder"
+  },
+  "chapter_attention-mechanisms-and-transformers/vision-transformer": {
+    "sec_vision-transformer": "Transformers for Vision",
+    "fig_vit": "",
+    "subsec_vit-encoder": "Vision Transformer Encoder"
+  },
+  "chapter_builders-guide/index": {
+    "chap_computation": "Builders' Guide"
+  },
+  "chapter_builders-guide/lazy-init": {
+    "sec_lazy_init": "Lazy Initialization"
+  },
+  "chapter_builders-guide/model-construction": {
+    "sec_model_construction": "Layers and Modules",
+    "fig_blocks": "",
+    "subsec_model-construction-sequential": "The Sequential Module"
+  },
+  "chapter_builders-guide/parameters": {
+    "subsec_param-access": "Parameter Access"
+  },
+  "chapter_builders-guide/use-gpu": {
+    "sec_use_gpu": "GPUs",
+    "fig_copyto": ""
+  },
+  "chapter_computational-performance/async-computation": {
+    "sec_async": "Asynchronous Computation",
+    "fig_frontends": "",
+    "fig_asyncgraph": "",
+    "fig_threading": ""
+  },
+  "chapter_computational-performance/auto-parallelism": {
+    "sec_auto_para": "Automatic Parallelism",
+    "fig_twogpu": ""
+  },
+  "chapter_computational-performance/hardware": {
+    "sec_hardware": "Hardware",
+    "fig_latencynumbers": "",
+    "fig_mobo-symbol": "",
+    "fig_skylake": "",
+    "fig_cortexa77": "",
+    "fig_neon128": "",
+    "fig_falsesharing": "",
+    "fig_turing_processing_block": "",
+    "fig_turing": "",
+    "fig_tensorcore": "",
+    "table_latency_numbers": "",
+    "table_latency_numbers_tesla": ""
+  },
+  "chapter_computational-performance/hybridize": {
+    "sec_hybridize": "Compilers and Interpreters",
+    "fig_compute_graph": ""
+  },
+  "chapter_computational-performance/index": {
+    "chap_performance": "Computational Performance"
+  },
+  "chapter_computational-performance/multiple-gpus-concise": {
+    "sec_multi_gpu_concise": "Concise Implementation for Multiple GPUs"
+  },
+  "chapter_computational-performance/multiple-gpus": {
+    "sec_multi_gpu": "Training on Multiple GPUs",
+    "fig_alexnet_original": "",
+    "fig_splitting": "",
+    "fig_data_parallel": ""
+  },
+  "chapter_computational-performance/parameterserver": {
+    "sec_parameterserver": "Parameter Servers",
+    "fig_parameterserver": "",
+    "fig_bw_hierarchy": "",
+    "fig_ps_distributed": "",
+    "fig_nvlink": "",
+    "fig_nvlink_twoloop": "",
+    "fig_ringsync": "",
+    "fig_ps_multimachine": "",
+    "fig_ps_multips": ""
+  },
+  "chapter_computer-vision/anchor": {
+    "sec_anchor": "Anchor Boxes",
+    "fig_iou": "",
+    "subsec_labeling-anchor-boxes": "Labeling Anchor Boxes in Training Data",
+    "fig_anchor_label": "",
+    "subsec_predicting-bounding-boxes-nms": "Predicting Bounding Boxes with Non-Maximum Suppression"
+  },
+  "chapter_computer-vision/bounding-box": {
+    "sec_bbox": "Object Detection and Bounding Boxes"
+  },
+  "chapter_computer-vision/fcn": {
+    "sec_fcn": "Fully Convolutional Networks",
+    "fig_fcn": ""
+  },
+  "chapter_computer-vision/fine-tuning": {
+    "sec_fine_tuning": "Fine-Tuning",
+    "fig_finetune": ""
+  },
+  "chapter_computer-vision/image-augmentation": {
+    "sec_image_augmentation": "Image Augmentation"
+  },
+  "chapter_computer-vision/index": {
+    "chap_cv": "Computer Vision"
+  },
+  "chapter_computer-vision/kaggle-cifar10": {
+    "sec_kaggle_cifar10": "Image Classification (CIFAR-10) on Kaggle",
+    "fig_kaggle_cifar10": ""
+  },
+  "chapter_computer-vision/kaggle-dog": {
+    "fig_kaggle_dog": ""
+  },
+  "chapter_computer-vision/multiscale-object-detection": {
+    "sec_multiscale-object-detection": "Multiscale Object Detection",
+    "subsec_multiscale-anchor-boxes": "Multiscale Anchor Boxes"
+  },
+  "chapter_computer-vision/neural-style": {
+    "fig_style_transfer": "",
+    "fig_style_transfer_model": ""
+  },
+  "chapter_computer-vision/object-detection-dataset": {
+    "sec_object-detection-dataset": "The Object Detection Dataset"
+  },
+  "chapter_computer-vision/rcnn": {
+    "sec_rcnn": "Region-based CNNs (R-CNNs)",
+    "fig_r-cnn": "",
+    "fig_fast_r-cnn": "",
+    "fig_roi": "",
+    "fig_faster_r-cnn": "",
+    "fig_mask_r-cnn": ""
+  },
+  "chapter_computer-vision/semantic-segmentation-and-dataset": {
+    "sec_semantic_segmentation": "Semantic Segmentation and the Dataset",
+    "fig_segmentation": ""
+  },
+  "chapter_computer-vision/ssd": {
+    "sec_ssd": "Single Shot Multibox Detection",
+    "fig_ssd": ""
+  },
+  "chapter_computer-vision/transposed-conv": {
+    "sec_transposed_conv": "Transposed Convolution",
+    "fig_trans_conv": "",
+    "fig_trans_conv_stride2": "",
+    "subsec-connection-to-mat-transposition": "Connection to Matrix Transposition"
+  },
+  "chapter_convolutional-modern/alexnet": {
+    "sec_alexnet": "Deep Convolutional Neural Networks (AlexNet)",
+    "fig_filters": "",
+    "fig_alexnet": ""
+  },
+  "chapter_convolutional-modern/batch-norm": {
+    "sec_batch_norm": "Batch Normalization",
+    "subsec_layer-normalization-in-bn": "Layer Normalization"
+  },
+  "chapter_convolutional-modern/cnn-design": {
+    "sec_cnn-design": "Designing Convolution Network Architectures",
+    "subsec_the-anynet-design-space": "The AnyNet Design Space",
+    "fig_anynet_full": "",
+    "fig_regnet-fig": ""
+  },
+  "chapter_convolutional-modern/densenet": {
+    "sec_densenet": "Densely Connected Networks (DenseNet)",
+    "fig_densenet_block": "",
+    "fig_densenet": ""
+  },
+  "chapter_convolutional-modern/googlenet": {
+    "sec_googlenet": "Multi-Branch Networks (GoogLeNet)",
+    "fig_inception": "",
+    "fig_inception_full": ""
+  },
+  "chapter_convolutional-modern/index": {
+    "chap_modern_cnn": "Modern Convolutional Neural Networks"
+  },
+  "chapter_convolutional-modern/nin": {
+    "sec_nin": "Network in Network (NiN)",
+    "fig_nin": ""
+  },
+  "chapter_convolutional-modern/resnet": {
+    "sec_resnet": "Residual Networks (ResNet) and ResNeXt",
+    "fig_functionclasses": "",
+    "subsec_residual-blks": "Residual Blocks",
+    "fig_residual_block": "",
+    "fig_resnet_block": "",
+    "fig_resnet18": "",
+    "subsec_resnext": "ResNeXt",
+    "fig_resnext_block": ""
+  },
+  "chapter_convolutional-modern/vgg": {
+    "sec_vgg": "Networks Using Blocks (VGG)",
+    "subsec_vgg-blocks": "VGG Blocks",
+    "subsec_vgg-network": "VGG Network",
+    "fig_vgg": ""
+  },
+  "chapter_convolutional-neural-networks/channels": {
+    "sec_channels": "Multiple Input and Multiple Output Channels",
+    "fig_conv_multi_in": "",
+    "subsec_multi-output-channels": "Multiple Output Channels",
+    "subsec_1x1": "$1\\times 1$ Convolutional Layer",
+    "fig_conv_1x1": ""
+  },
+  "chapter_convolutional-neural-networks/conv-layer": {
+    "sec_conv_layer": "Convolutions for Images",
+    "fig_correlation": "",
+    "field_visual": ""
+  },
+  "chapter_convolutional-neural-networks/index": {
+    "chap_cnn": "Convolutional Neural Networks"
+  },
+  "chapter_convolutional-neural-networks/lenet": {
+    "sec_lenet": "Convolutional Neural Networks (LeNet)",
+    "img_lenet": "",
+    "img_lenet_vert": ""
+  },
+  "chapter_convolutional-neural-networks/padding-and-strides": {
+    "sec_padding": "Padding and Stride",
+    "img_conv_reuse": "",
+    "img_conv_pad": "",
+    "img_conv_stride": ""
+  },
+  "chapter_convolutional-neural-networks/pooling": {
+    "sec_pooling": "Pooling",
+    "fig_pooling": ""
+  },
+  "chapter_convolutional-neural-networks/why-conv": {
+    "sec_why-conv": "From Fully Connected Layers to Convolutions",
+    "img_waldo": "",
+    "subsec_why-conv-channels": "Channels",
+    "fig_waldo_mask": ""
+  },
+  "chapter_gaussian-processes/index": {
+    "chap_gp": "Gaussian Processes"
+  },
+  "chapter_generative-adversarial-networks/dcgan": {
+    "sec_dcgan": "Deep Convolutional Generative Adversarial Networks"
+  },
+  "chapter_generative-adversarial-networks/gan": {
+    "sec_basic_gan": "Generative Adversarial Networks",
+    "fig_gan": ""
+  },
+  "chapter_generative-adversarial-networks/index": {
+    "chap_gans": "Generative Adversarial Networks"
+  },
+  "chapter_hyperparameter-optimization/hyperopt-api": {
+    "sec_api_hpo": "Hyperparameter Optimization API",
+    "example_anytime_performance": ""
+  },
+  "chapter_hyperparameter-optimization/hyperopt-intro": {
+    "sec_what_is_hpo": "What Is Hyperparameter Optimization?",
+    "ml_workflow": "",
+    "sec_definition_hpo": "The Optimization Problem",
+    "sec_intro_config_spaces": "The Configuration Space",
+    "tab_example_configspace": "",
+    "sec_rs": "Random Search"
+  },
+  "chapter_hyperparameter-optimization/index": {
+    "chap_hyperopt": "Hyperparameter Optimization"
+  },
+  "chapter_hyperparameter-optimization/rs-async": {
+    "sec_rs_async": "Asynchronous Random Search",
+    "distributed_scheduling": ""
+  },
+  "chapter_hyperparameter-optimization/sh-async": {
+    "sec_sh_async": "Asynchronous Successive Halving",
+    "synchronous_sh": "",
+    "asha": ""
+  },
+  "chapter_hyperparameter-optimization/sh-intro": {
+    "sec_mf_hpo": "Multi-Fidelity Hyperparameter Optimization",
+    "img_samples_lc": "",
+    "sec_mf_hpo_sh": "Successive Halving"
+  },
+  "chapter_installation/index": {
+    "chap_installation": "Installation"
+  },
+  "chapter_introduction/index": {
+    "chap_introduction": "Introduction",
+    "fig_wake_word": "",
+    "fig_ml_loop": "",
+    "fig_supervised_learning": "",
+    "fig_death_cap": "",
+    "fig_stackedanimals": "",
+    "subsec_recommender_systems": "Recommender Systems",
+    "fig_deeplearning_amazon": "",
+    "fig_speech": "",
+    "fig_data_collection": "",
+    "fig_rl-environment": "",
+    "fig_koebel": "",
+    "tab_intro_decade": ""
+  },
+  "chapter_linear-classification/classification": {
+    "sec_classification": "The Base Classification Model"
+  },
+  "chapter_linear-classification/environment-and-distribution-shift": {
+    "sec_environment-and-distribution-shift": "Environment and Distribution Shift",
+    "fig_cat-dog-train": "",
+    "fig_cat-dog-test": "",
+    "fig_popvssoda": "",
+    "subsec_empirical-risk-and-risk": "Empirical Risk and Risk",
+    "subsec_covariate-shift-correction": "Covariate Shift Correction"
+  },
+  "chapter_linear-classification/generalization-classification": {
+    "chap_classification_generalization": "Generalization in Classification"
+  },
+  "chapter_linear-classification/image-classification-dataset": {
+    "sec_fashion_mnist": "The Image Classification Dataset"
+  },
+  "chapter_linear-classification/index": {
+    "chap_classification": "Linear Neural Networks for Classification"
+  },
+  "chapter_linear-classification/softmax-regression-concise": {
+    "sec_softmax_concise": "Concise Implementation of Softmax Regression",
+    "subsec_softmax-implementation-revisited": "Softmax Revisited"
+  },
+  "chapter_linear-classification/softmax-regression-scratch": {
+    "sec_softmax_scratch": "Softmax Regression Implementation from Scratch"
+  },
+  "chapter_linear-classification/softmax-regression": {
+    "sec_softmax": "Softmax Regression",
+    "subsec_classification-problem": "Classification",
+    "fig_softmaxreg": "",
+    "subsec_softmax_operation": "The Softmax",
+    "subsec_softmax_vectorization": "Vectorization",
+    "subsec_softmax-regression-loss-func": "Loss Function",
+    "subsec_softmax_and_derivatives": "Softmax and Cross-Entropy Loss",
+    "subsec_info_theory_basics": "Information Theory Basics"
+  },
+  "chapter_linear-regression/generalization": {
+    "sec_generalization_basics": "Generalization",
+    "subsec_polynomial-curve-fitting": "Polynomial Curve Fitting",
+    "fig_capacity_vs_error": "",
+    "subsec_generalization-model-selection": "Model Selection"
+  },
+  "chapter_linear-regression/index": {
+    "chap_regression": "Linear Neural Networks for Regression"
+  },
+  "chapter_linear-regression/linear-regression-concise": {
+    "sec_linear_concise": "Concise Implementation of Linear Regression"
+  },
+  "chapter_linear-regression/linear-regression-scratch": {
+    "sec_linear_scratch": "Linear Regression Implementation from Scratch"
+  },
+  "chapter_linear-regression/linear-regression": {
+    "sec_linear_regression": "Linear Regression",
+    "subsec_linear_model": "Model",
+    "subsec_linear-regression-loss-function": "Loss Function",
+    "fig_fit_linreg": "",
+    "subsec_normal_distribution_and_squared_loss": "The Normal Distribution and Squared Loss",
+    "fig_single_neuron": "",
+    "fig_Neuron": ""
+  },
+  "chapter_linear-regression/oo-design": {
+    "sec_oo-design": "Object-Oriented Design for Implementation",
+    "oo-design-utilities": "",
+    "subsec_oo-design-models": "Models",
+    "oo-design-data": "",
+    "oo-design-training": ""
+  },
+  "chapter_linear-regression/synthetic-regression-data": {
+    "sec_synthetic-regression-data": "Synthetic Regression Data"
+  },
+  "chapter_linear-regression/weight-decay": {
+    "sec_weight_decay": "Weight Decay"
+  },
+  "chapter_multilayer-perceptrons/backprop": {
+    "sec_backprop": "Forward Propagation, Backward Propagation, and Computational Graphs",
+    "fig_forward": ""
+  },
+  "chapter_multilayer-perceptrons/dropout": {
+    "sec_dropout": "Dropout",
+    "fig_dropout2": ""
+  },
+  "chapter_multilayer-perceptrons/index": {
+    "chap_perceptrons": "Multilayer Perceptrons"
+  },
+  "chapter_multilayer-perceptrons/kaggle-house-price": {
+    "sec_kaggle_house": "Predicting House Prices on Kaggle",
+    "fig_kaggle": "",
+    "fig_house_pricing": "",
+    "fig_kaggle_submit2": ""
+  },
+  "chapter_multilayer-perceptrons/mlp-implementation": {
+    "sec_mlp-implementation": "Implementation of Multilayer Perceptrons"
+  },
+  "chapter_multilayer-perceptrons/mlp": {
+    "sec_mlp": "Multilayer Perceptrons",
+    "fig_mlp": "",
+    "subsec_activation-functions": "Activation Functions",
+    "subsec_tanh": "Tanh Function"
+  },
+  "chapter_multilayer-perceptrons/numerical-stability-and-init": {
+    "sec_numerical_stability": "Numerical Stability and Initialization",
+    "subsec_xavier": "Xavier Initialization"
+  },
+  "chapter_natural-language-processing-applications/finetuning-bert": {
+    "sec_finetuning-bert": "Fine-Tuning BERT for Sequence-Level and Token-Level Applications",
+    "fig_bert-one-seq": "",
+    "fig_bert-two-seqs": "",
+    "fig_bert-tagging": "",
+    "fig_bert-qa": ""
+  },
+  "chapter_natural-language-processing-applications/index": {
+    "chap_nlp_app": "Natural Language Processing: Applications",
+    "fig_nlp-map-app": ""
+  },
+  "chapter_natural-language-processing-applications/natural-language-inference-and-dataset": {
+    "sec_natural-language-inference-and-dataset": "Natural Language Inference and the Dataset"
+  },
+  "chapter_natural-language-processing-applications/natural-language-inference-attention": {
+    "sec_natural-language-inference-attention": "Natural Language Inference: Using Attention",
+    "fig_nlp-map-nli-attention": "",
+    "fig_nli_attention": ""
+  },
+  "chapter_natural-language-processing-applications/natural-language-inference-bert": {
+    "sec_natural-language-inference-bert": "Natural Language Inference: Fine-Tuning BERT",
+    "fig_nlp-map-nli-bert": ""
+  },
+  "chapter_natural-language-processing-applications/sentiment-analysis-and-dataset": {
+    "sec_sentiment": "Sentiment Analysis and the Dataset"
+  },
+  "chapter_natural-language-processing-applications/sentiment-analysis-cnn": {
+    "sec_sentiment_cnn": "Sentiment Analysis: Using Convolutional Neural Networks",
+    "fig_nlp-map-sa-cnn": "",
+    "fig_conv1d": "",
+    "fig_conv1d_channel": "",
+    "fig_conv1d_2d": "",
+    "fig_conv1d_textcnn": ""
+  },
+  "chapter_natural-language-processing-applications/sentiment-analysis-rnn": {
+    "sec_sentiment_rnn": "Sentiment Analysis: Using Recurrent Neural Networks",
+    "fig_nlp-map-sa-rnn": ""
+  },
+  "chapter_natural-language-processing-pretraining/approx-training": {
+    "sec_approx_train": "Approximate Training",
+    "subsec_negative-sampling": "Negative Sampling",
+    "fig_hi_softmax": ""
+  },
+  "chapter_natural-language-processing-pretraining/bert-dataset": {
+    "sec_bert-dataset": "The Dataset for Pretraining BERT",
+    "subsec_prepare_mlm_data": "Generating the Masked Language Modeling Task"
+  },
+  "chapter_natural-language-processing-pretraining/bert-pretraining": {
+    "sec_bert-pretraining": "Pretraining BERT"
+  },
+  "chapter_natural-language-processing-pretraining/bert": {
+    "sec_bert": "Bidirectional Encoder Representations from Transformers (BERT)",
+    "fig_elmo-gpt-bert": "",
+    "subsec_bert_input_rep": "Input Representation",
+    "fig_bert-input": "",
+    "subsec_bert_pretraining_tasks": "Pretraining Tasks",
+    "subsec_mlm": "Masked Language Modeling",
+    "subsec_nsp": "Next Sentence Prediction"
+  },
+  "chapter_natural-language-processing-pretraining/glove": {
+    "sec_glove": "Word Embedding with Global Vectors (GloVe)",
+    "subsec_skipgram-global": "Skip-Gram with Global Corpus Statistics",
+    "tab_glove": ""
+  },
+  "chapter_natural-language-processing-pretraining/index": {
+    "chap_nlp_pretrain": "Natural Language Processing: Pretraining",
+    "fig_nlp-map-pretrain": ""
+  },
+  "chapter_natural-language-processing-pretraining/similarity-analogy": {
+    "sec_synonyms": "Word Similarity and Analogy"
+  },
+  "chapter_natural-language-processing-pretraining/subword-embedding": {
+    "sec_fasttext": "Subword Embedding",
+    "subsec_Byte_Pair_Encoding": "Byte Pair Encoding"
+  },
+  "chapter_natural-language-processing-pretraining/word-embedding-dataset": {
+    "sec_word2vec_data": "The Dataset for Pretraining Word Embeddings",
+    "subsec_word2vec-minibatch-loading": "Loading Training Examples in Minibatches"
+  },
+  "chapter_natural-language-processing-pretraining/word2vec-pretraining": {
+    "sec_word2vec_pretraining": "Pretraining word2vec",
+    "subsec_apply-word-embed": "Applying Word Embeddings"
+  },
+  "chapter_natural-language-processing-pretraining/word2vec": {
+    "sec_word2vec": "Word Embedding (word2vec)",
+    "subsec_skip-gram": "The Skip-Gram Model",
+    "fig_skip_gram": "",
+    "fig_cbow": ""
+  },
+  "chapter_notation/index": {
+    "chap_notation": "Notation"
+  },
+  "chapter_optimization/adadelta": {
+    "sec_adadelta": "Adadelta"
+  },
+  "chapter_optimization/adagrad": {
+    "sec_adagrad": "Adagrad"
+  },
+  "chapter_optimization/adam": {
+    "sec_adam": "Adam"
+  },
+  "chapter_optimization/convexity": {
+    "sec_convexity": "Convexity",
+    "fig_pacman": "",
+    "fig_convex_intersect": "",
+    "fig_nonconvex": "",
+    "fig_projections": ""
+  },
+  "chapter_optimization/gd": {
+    "sec_gd": "Gradient Descent",
+    "subsec_gd-learningrate": "Learning Rate"
+  },
+  "chapter_optimization/index": {
+    "chap_optimization": "Optimization Algorithms"
+  },
+  "chapter_optimization/lr-scheduler": {
+    "sec_scheduler": "Learning Rate Scheduling"
+  },
+  "chapter_optimization/minibatch-sgd": {
+    "sec_minibatch_sgd": "Minibatch Stochastic Gradient Descent",
+    "sec_minibatches": "Minibatches"
+  },
+  "chapter_optimization/momentum": {
+    "sec_momentum": "Momentum"
+  },
+  "chapter_optimization/optimization-intro": {
+    "sec_optimization-intro": "Optimization and Deep Learning"
+  },
+  "chapter_optimization/rmsprop": {
+    "sec_rmsprop": "RMSProp"
+  },
+  "chapter_optimization/sgd": {
+    "sec_sgd": "Stochastic Gradient Descent"
+  },
+  "chapter_preface/index": {
+    "fig_book_org": "",
+    "sec_code": "Code"
+  },
+  "chapter_preliminaries/autograd": {
+    "sec_autograd": "Automatic Differentiation"
+  },
+  "chapter_preliminaries/calculus": {
+    "sec_calculus": "Calculus",
+    "fig_circle_area": "",
+    "subsec_calculus-grad": "Partial Derivatives and Gradients"
+  },
+  "chapter_preliminaries/index": {
+    "chap_preliminaries": "Preliminaries"
+  },
+  "chapter_preliminaries/linear-algebra": {
+    "sec_linear-algebra": "Linear Algebra",
+    "subsec_lin-alg-reduction": "Reduction",
+    "subsec_lin-alg-non-reduction": "Non-Reduction Sum",
+    "subsec_lin-algebra-norms": "Norms"
+  },
+  "chapter_preliminaries/ndarray": {
+    "sec_ndarray": "Data Manipulation",
+    "subsec_broadcasting": "Broadcasting"
+  },
+  "chapter_preliminaries/pandas": {
+    "sec_pandas": "Data Preprocessing"
+  },
+  "chapter_preliminaries/probability": {
+    "sec_prob": "Probability and Statistics",
+    "subsec_probability_hiv_app": "An Example"
+  },
+  "chapter_recommender-systems/index": {
+    "chap_recsys": "Recommender Systems"
+  },
+  "chapter_recurrent-modern/beam-search": {
+    "sec_beam-search": "Beam Search",
+    "fig_s2s-prob1": "",
+    "fig_s2s-prob2": "",
+    "fig_beam-search": ""
+  },
+  "chapter_recurrent-modern/bi-rnn": {
+    "sec_bi_rnn": "Bidirectional Recurrent Neural Networks",
+    "fig_birnn": ""
+  },
+  "chapter_recurrent-modern/deep-rnn": {
+    "sec_deep_rnn": "Deep Recurrent Neural Networks",
+    "fig_deep_rnn": ""
+  },
+  "chapter_recurrent-modern/encoder-decoder": {
+    "sec_encoder-decoder": "The Encoder--Decoder Architecture",
+    "fig_encoder_decoder": ""
+  },
+  "chapter_recurrent-modern/gru": {
+    "sec_gru": "Gated Recurrent Units (GRU)",
+    "fig_gru_1": "",
+    "fig_gru_2": "",
+    "fig_gru_3": ""
+  },
+  "chapter_recurrent-modern/index": {
+    "chap_modern_rnn": "Modern Recurrent Neural Networks"
+  },
+  "chapter_recurrent-modern/lstm": {
+    "sec_lstm": "Long Short-Term Memory (LSTM)",
+    "fig_lstm_0": "",
+    "fig_lstm_1": "",
+    "fig_lstm_2": "",
+    "fig_lstm_3": ""
+  },
+  "chapter_recurrent-modern/machine-translation-and-dataset": {
+    "sec_machine_translation": "Machine Translation and the Dataset",
+    "subsec_loading-seq-fixed-len": "Loading Sequences of Fixed Length"
+  },
+  "chapter_recurrent-modern/seq2seq": {
+    "sec_seq2seq": "Sequence-to-Sequence Learning for Machine Translation",
+    "fig_seq2seq": "",
+    "sec_seq2seq_decoder": "Decoder",
+    "fig_seq2seq_details": "",
+    "sec_seq2seq_training": "Training",
+    "fig_seq2seq_predict": ""
+  },
+  "chapter_recurrent-neural-networks/bptt": {
+    "sec_bptt": "Backpropagation Through Time",
+    "subsec_bptt_analysis": "Analysis of Gradients in RNNs",
+    "fig_truncated_bptt": "",
+    "fig_rnn_bptt": ""
+  },
+  "chapter_recurrent-neural-networks/index": {
+    "chap_rnn": "Recurrent Neural Networks",
+    "fig_unfolded-rnn": ""
+  },
+  "chapter_recurrent-neural-networks/language-model": {
+    "sec_language-model": "Language Models",
+    "subsec_markov-models-and-n-grams": "Markov Models and $n$-grams",
+    "subsec_perplexity": "Perplexity",
+    "subsec_partitioning-seqs": "Partitioning Sequences",
+    "fig_lang_model_data": ""
+  },
+  "chapter_recurrent-neural-networks/rnn-concise": {
+    "sec_rnn-concise": "Concise Implementation of Recurrent Neural Networks"
+  },
+  "chapter_recurrent-neural-networks/rnn-scratch": {
+    "sec_rnn-scratch": "Recurrent Neural Network Implementation from Scratch"
+  },
+  "chapter_recurrent-neural-networks/rnn": {
+    "sec_rnn": "Recurrent Neural Networks",
+    "subsec_rnn_w_hidden_states": "Recurrent Neural Networks with Hidden States",
+    "fig_rnn": "",
+    "fig_rnn_train": ""
+  },
+  "chapter_recurrent-neural-networks/sequence": {
+    "sec_sequence": "Working with Sequences",
+    "fig_ftse100": "",
+    "fig_sequence-model": "",
+    "subsec_markov-models": "Markov Models"
+  },
+  "chapter_recurrent-neural-networks/text-sequence": {
+    "sec_text-sequence": "Converting Raw Text into Sequence Data",
+    "subsec_natural-lang-stat": "Exploratory Language Statistics"
+  },
+  "chapter_reinforcement-learning/index": {
+    "chap_reinforcement_learning": "Reinforcement Learning",
+    "fig_rl_big": ""
+  },
+  "chapter_reinforcement-learning/mdp": {
+    "sec_mdp": "Markov Decision Process (MDP)",
+    "fig_mdp": ""
+  },
+  "chapter_reinforcement-learning/qlearning": {
+    "sec_qlearning": "Q-Learning"
+  },
+  "chapter_reinforcement-learning/value-iter": {
+    "sec_valueiter": "Value Iteration",
+    "subsec_valueitercode": "Implementation of Value Iteration"
+  }
+}

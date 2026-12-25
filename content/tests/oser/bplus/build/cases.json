@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Empty",
+    "stdin": "0\n",
+    "stdout": "1 1\n"
+  },
+  {
+    "name": "One leaf",
+    "stdin": "4\n",
+    "stdout": "1 1\n"
+  },
+  {
+    "name": "First split",
+    "stdin": "5\n",
+    "stdout": "3 2\n"
+  },
+  {
+    "name": "Three leaves",
+    "stdin": "9\n",
+    "stdout": "4 2\n"
+  },
+  {
+    "name": "Full root",
+    "stdin": "20\n",
+    "stdout": "6 2\n"
+  },
+  {
+    "name": "Add a level",
+    "stdin": "21\n",
+    "stdout": "9 3\n"
+  },
+  {
+    "name": "Four levels",
+    "stdin": "101\n",
+    "stdout": "35 4\n"
+  },
+  {
+    "name": "As many as it may be",
+    "stdin": "1000\n",
+    "stdout": "313 5\n"
+  }
+]

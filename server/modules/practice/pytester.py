@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, types
+import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, traceback, types
 
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:
@@ -37,6 +37,14 @@ def show(v):
     return s if len(s) <= MOST else s[:MOST] + " …"
 
 
+def called(name, args):
+    """f(a, b), with the rows of an array under each other."""
+    s = name + "("
+    for i, a in enumerate(args):
+        s += ", " if i else ""; s += a.replace("\n", "\n" + " " * (len(s) - s.rfind("\n") - 1))
+    return s + ")"
+
+
 def spoken(name):
     """test_01_mean_of_two -> Mean of two."""
     base, _, case = name.partition("["); case = case.rstrip("]"); base = re.sub(r"^test_?(\d+_)?", "", base).replace("_", " ").strip()
@@ -45,7 +53,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own): self.send, self.folder, self.own, self.compared, self.calls, self.began = send, folder, own, None, [], 0
+    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause = send, folder, own, top, None, [], 0, None
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -65,7 +73,7 @@ class Watch:
         @functools.wraps(f)
         def g(*a, **k):
             if len(self.calls) > 400: return f(*a, **k)
-            said = f"{f.__name__}({', '.join([show(x) for x in a] + [f'{n}={show(x)}' for n, x in k.items()])})"; me = [said, None]; self.calls.append(me)
+            me = [called(f.__name__, [show(x) for x in a] + [f"{n}={show(x)}" for n, x in k.items()]), None]; self.calls.append(me)
             r = f(*a, **k); me[1] = show(r); return r
         return g
 
@@ -84,16 +92,24 @@ class Watch:
             if text: t["out"] = text[-4000:]
             self.send({"test": t})
 
+    # A file that cannot be loaded: what Python said about it, without the way pytest got there.
+    def pytest_exception_interact(self, call, report):
+        if not isinstance(report, pytest.CollectReport): return
+        e = call.excinfo.value; e = e.__cause__ if isinstance(e, pytest.Collector.CollectError) and e.__cause__ else e
+        self.cause = "".join(traceback.format_exception(e, chain=False))
+
     def pytest_collectreport(self, report):
-        if report.failed: self.send({"broken": self.tidy(str(report.longreprtext if hasattr(report, "longreprtext") else report.longrepr))})
+        if report.failed: self.send({"broken": self.tidy(str(report.longreprtext if hasattr(report, "longreprtext") else report.longrepr)), "cause": self.cause}); self.cause = None
 
     def tidy(self, s): return s.replace(self.folder + "/", "")[-6000:]
 
     def why(self, info, item):
         e, tb, frames = info.value, info.tb, []
         while tb: frames.append((tb.tb_frame, tb.tb_lineno)); tb = tb.tb_next
-        here = [(f, n) for f, n in frames if f.f_code.co_filename.startswith(self.folder + "/")]; t = {}
-        test = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) not in self.own), None); mine = next(((f, n) for f, n in reversed(here) if os.path.basename(f.f_code.co_filename) in self.own), None)
+        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p]; t = {}
+        # What lies in another folder of the project is what the tests are about.
+        own = lambda f: not f.f_code.co_filename.startswith(self.folder + "/") or os.path.basename(f.f_code.co_filename) in self.own
+        test = next(((f, n) for f, n in reversed(here) if not own(f)), None); mine = next(((f, n) for f, n in reversed(here) if own(f)), None)
         if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
         if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
         if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
@@ -126,17 +142,17 @@ class Watch:
 def work(q, w):
     pipe = os.fdopen(w, "w", buffering=1); send = lambda m: pipe.write(json.dumps({"id": q["id"], **m}, default=str) + "\n"); folder = os.path.realpath(q["dir"])
     # A limit of 1 byte turns crash reports off: a program that crashes in a test leaves nothing behind, and takes no second to write it.
-    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path.insert(0, folder); null = os.open(os.devnull, os.O_RDWR)
+    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
-    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]))
+    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
     if os.path.exists("_load.py"):
         import _load; plain = _load.load_solution
 
         def load(ref):
             m = plain(ref); return watch.watched(m) if m.__name__ == "solution" else m
         _load.load_solution = load
-    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
 
 
 running = {}

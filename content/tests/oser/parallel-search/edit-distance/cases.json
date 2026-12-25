@@ -1,0 +1,8 @@
+[
+  { "name": "The program prints the words that are near", "files": { "words": "cat cart cut dog\n" }, "args": "cat 1 words", "stdout": "cat 0\ncart 1\ncut 1\n" },
+  { "name": "With limit 0 only the word itself", "files": { "words": "cat cart cut dog cat\n" }, "args": "cat 0 words", "stdout": "cat 0\ncat 0\n" },
+  { "name": "Words on several lines, in the order of the file", "files": { "words": "dot\n\n  cat\tdog  cog\n" }, "args": "dog 1 words", "stdout": "dot 1\ndog 0\ncog 1\n" },
+  { "name": "Nothing is near", "files": { "words": "elephant\n" }, "args": "cat 2 words", "stdout": "", "code": 0 },
+  { "name": "The limit can be longer than the word", "files": { "words": "a dog elephant\n" }, "args": "cat 3 words", "stdout": "a 2\ndog 3\n" },
+  { "name": "A file that is not there", "args": "cat 1 none", "stdout": "", "code": 1 }
+]

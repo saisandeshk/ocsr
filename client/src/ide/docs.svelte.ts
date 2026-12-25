@@ -3,7 +3,7 @@
 // A text is saved a moment after typing stops. While that has not been confirmed a draft of it stays in the browser.
 // When the file changed on disk meanwhile the two are merged by lines; where both touched the same lines the owner is asked.
 import type * as M from "monaco-editor/editor/editor.api.js";
-import { langOf } from "../../../shared/syntax";
+import { grammarOf, langOf } from "../../../shared/syntax";
 import { compare, lines, merge } from "../../../shared/merge";
 import { api, ApiError, enc } from "../core/api";
 import { emit } from "../core/events.svelte";
@@ -11,7 +11,7 @@ import { prefs } from "../core/prefs.svelte";
 import { fail, toast } from "../core/toast.svelte";
 import { drafts } from "./drafts";
 
-type OnDisk = { text: string; at: number; encoding?: string };
+type OnDisk = { text: string; at: number; encoding?: string; broken?: string };
 const plain = (s: string) => s.replace(/\r\n?/g, "\n");
 const ends = (s: string) => (s.split("\r\n").length * 2 > s.split("\n").length + 1 ? "CRLF" : "LF");
 const away = (e: unknown) => e instanceof ApiError && e.status === 0;
@@ -23,6 +23,8 @@ export class Doc {
   dirty = $state(false);
   eol = $state<"LF" | "CRLF">("LF");
   encoding = $state("utf-8");
+  /** Why it is shown as it stands in the file, and not as what it should be: a notebook that cannot be read. */
+  broken = $state("");
   /** Deleted on disk. Typing in it brings it back. */
   gone = $state(false);
   /** The last save did not get through; the text is kept in this browser and sent when the link returns. */
@@ -57,6 +59,18 @@ export class Doc {
   }
 }
 
+/** Texts with a line longer than anyone reads: what a bundler or a program wrote. What is drawn into a line costs too much there. */
+export const dense = new WeakSet<M.editor.ITextModel>();
+/** How long the longest line is. */
+const longest = (text: string) => {
+  let most = 0;
+  for (let i = 0; i < text.length;) {
+    const end = (text.indexOf("\n", i) + 1 || text.length + 1) - 1;
+    most = Math.max(most, end - i);
+    i = end + 1;
+  }
+  return most;
+};
 export class Docs {
   ws = "";
   monaco = $state.raw<typeof M | null>(null);
@@ -67,6 +81,8 @@ export class Docs {
   /** Set by the ide: is this text still in a tab? Cursor lines, which tidying leaves alone. */
   shown: (path: string) => boolean = () => true;
   cursors: (doc: Doc) => Set<number> = () => new Set();
+  /** And: its file reads as another kind of text now, so it has to be opened anew. */
+  anew: (doc: Doc) => void = () => {};
   /** True while any text waits for the link to return. */
   late = $state(false);
   uri: (path: string) => M.Uri = (p) => this.monaco!.Uri.file(p);
@@ -83,7 +99,7 @@ export class Docs {
   make(path: string, text: string, o: { lang?: string; uri?: M.Uri; virtual?: boolean } = {}) {
     const m = this.monaco!;
     const lang = o.lang || langOf(path);
-    const model = m.editor.createModel(text, lang, o.uri ?? this.uri(path));
+    const model = m.editor.createModel(text, grammarOf(lang), o.uri ?? this.uri(path));
     const d = new Doc(path, model);
     d.lang = lang;
     d.virtual = !!o.virtual;
@@ -91,10 +107,28 @@ export class Docs {
     d.base = d.text();
     this.all.set(path, d);
     model.updateOptions({ tabSize: prefs.tabSize, insertSpaces: lang !== "make" && lang !== "go" });
-    if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
+    // Its brackets alone are more than can be colored in a second.
+    if (longest(text) > 50_000) {
+      dense.add(model);
+      model.updateOptions({
+        bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+      });
+    }
+    if (text) {
+      model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
+      // Lines moved under a bracket are taken for steps of 5 or 7, which nobody uses. In Python only what stands below a colon tells.
+      const guess = model.getOptions().tabSize;
+      const below = /:[ \t]*(?:#.*)?\r?\n( +|\t)\S/.exec(text)?.[1];
+      const step =
+        grammarOf(lang) === "python"
+          ? below !== "\t" && (below?.length ?? prefs.tabSize)
+          : (guess === 5 || guess === 7) && prefs.tabSize;
+      if (step) model.updateOptions({ tabSize: step, indentSize: step, insertSpaces: true });
+    }
     void this.color(d, lang);
     model.onDidChangeContent(() => {
-      const dirty = model.getAlternativeVersionId() !== d.saved;
+      // A text that was sent and never answered may be on the disk: then the old one has to be sent again.
+      const dirty = model.getAlternativeVersionId() !== d.saved || d.tried.length > 0;
       if (d.dirty !== dirty) d.dirty = dirty;
       if (dirty) this.soon(d);
       this.changed.forEach((f) => f(path));
@@ -103,9 +137,10 @@ export class Docs {
   }
   async color(d: Doc, lang: string) {
     d.lang = lang;
-    await this.ensure(lang);
-    if (!d.model.isDisposed() && d.lang === lang && this.monaco!.languages.getLanguages().some((l) => l.id === lang))
-      this.monaco!.editor.setModelLanguage(d.model, lang);
+    const id = grammarOf(lang);
+    await this.ensure(id);
+    if (!d.model.isDisposed() && d.lang === lang && this.monaco!.languages.getLanguages().some((l) => l.id === id))
+      this.monaco!.editor.setModelLanguage(d.model, id);
   }
   // Saved 0.7s after the last key, and every 3s of typing without a pause. Very long texts wait longer.
   soon(d: Doc) {
@@ -141,7 +176,9 @@ export class Docs {
   /** What our text and the one on the disk both come from: the last of ours that arrived there, even when the answer to its save
    *  was lost and somebody has changed the file since. */
   private common(d: Doc, theirs: string) {
-    return d.tried.toReversed().find((t) => t === theirs || merge(d.base, t, theirs) === theirs) ?? d.base;
+    if (d.tried.includes(theirs)) return theirs;
+    // One that goes back to where it began would fit into anything.
+    return d.tried.findLast((t) => t !== d.base && merge(d.base, t, theirs) === theirs) ?? d.base;
   }
   /** The file has another name now. Its text goes with it, saved or not. */
   rename(d: Doc, path: string, lang?: string) {
@@ -222,6 +259,7 @@ export class Docs {
       if (!d.dirty) await drafts.drop(ws, d.path);
       else this.soon(d);
       emit("saved", { path: d.path });
+      if (d.broken) void this.look(d.path);
     } catch (e: any) {
       if (e.status === 409) {
         const now = await api.get(this.url(d.path)).catch(() => null);
@@ -234,25 +272,39 @@ export class Docs {
       if (away(e)) d.late = true;
       if (ws === this.ws) await drafts.put(this.draft(d));
       if (away(e)) return this.again();
-      // Said once, not after every key. If another workspace is open by now, the draft is all there is to do.
-      const known = d.trouble === e.message;
+      // Said once, not after every key, and where the text is on the screen it stands above it. If another workspace is open by
+      // now, the draft is all there is to do.
+      const known = d.trouble === e.message || this.monaco!.editor.getEditors().some((x) => x.getModel() === d.model);
       d.trouble = e.message;
+      this.again();
       if (!known && ws === this.ws) throw e;
     }
   }
-  // While something waits, ask every few seconds. A tunnel that hangs does not say when it is back.
-  again(ms = 2500) {
+  // While something waits, try every few seconds. A tunnel that hangs does not say when it is back, nor does a full disk say
+  // when there is room.
+  again(ms?: number) {
     clearTimeout(this.retry);
-    this.retry = window.setTimeout(async () => {
-      const late = [...this.all.values()].filter((d) => d.late);
-      await Promise.all(late.map((d) => this.push(d).catch(fail)));
-      if (late.some((d) => d.late)) this.again();
-    }, ms);
+    const waiting = () => [...this.all.values()].filter((d) => d.dirty && !d.clash && (d.late || d.trouble));
+    const all = waiting();
+    if (!all.length) return;
+    this.retry = window.setTimeout(
+      async () => {
+        await Promise.all(waiting().map((d) => this.push(d).catch(fail)));
+        this.again();
+      },
+      ms ?? (all.some((d) => d.late) ? 2500 : 10_000),
+    );
   }
 
   /** What is on disk meets what is here. */
   meet(d: Doc, disk: OnDisk) {
     if (d.model.isDisposed()) return;
+    if (!disk.broken !== !d.broken) {
+      if (!d.dirty) return this.anew(d);
+      d.clash = disk;
+      return void drafts.put(this.draft(d));
+    }
+    d.broken = disk.broken ?? "";
     const theirs = plain(disk.text);
     const mine = d.text();
     const base = this.common(d, theirs);
@@ -299,6 +351,15 @@ export class Docs {
       return [p.lineNumber, p.column] as const;
     };
     const eol = m.getEOL();
+    // Who stands at the end of a text that a program goes on writing stays there, as with `tail -f`.
+    const last = m.getPositionAt(m.getValueLength());
+    const there = this.monaco!.editor.getEditors().filter(
+      (e) =>
+        e.getModel() === m &&
+        last.equals(e.getPosition()!) &&
+        m.getValueLength() &&
+        e.getVisibleRanges().some((r) => r.endLineNumber === last.lineNumber),
+    );
     m.pushStackElement();
     m.pushEditOperations(
       [],
@@ -330,13 +391,15 @@ export class Docs {
       () => null,
     );
     m.pushStackElement();
+    for (const e of there) e.revealLine(m.getLineCount(), 1); // at once: a glide would end at the height the text had before
   }
   /** Looks at the disk again, unless `at` says there is nothing new. */
   async look(path: string, at?: number) {
+    const { ws } = this;
     const d = this.all.get(path);
     if (!d || d.virtual) return;
     while (d.busy) await d.busy;
-    if (at === d.at || d.model.isDisposed()) return;
+    if (at === d.at || d.model.isDisposed() || ws !== this.ws) return;
     if (at === 0) {
       d.gone = true;
       return;
@@ -369,8 +432,9 @@ export class Docs {
 
   /** Removes spaces at line ends and ends the text with a line break. Never on a line where a cursor is. */
   tidy(d: Doc) {
-    if (!prefs.tidy || d.virtual || d.clash || ["markdown", "diff"].includes(d.lang) || d.model.getValueLength() > 2e6)
-      return;
+    // Spaces in a notebook may be somebody else's.
+    const own = d.encoding !== "notebook" && !["markdown", "diff"].includes(d.lang);
+    if (!prefs.tidy || d.virtual || d.clash || !own || d.model.getValueLength() > 2e6) return;
     const m = d.model;
     const busy = this.cursors(d);
     const edits: M.editor.IIdentifiedSingleEditOperation[] = [];

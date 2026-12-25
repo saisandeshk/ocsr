@@ -28,7 +28,7 @@
   const taken = $derived(got ? Object.values(commands).filter((c) => c.id !== asking && all(c.id).includes(got)) : []);
   const clash = $derived(taken.filter((c) => c.where === commands[asking]?.where));
   const shared = $derived(taken.filter((c) => c.where !== commands[asking]?.where));
-  // Keys a browser keeps for its own tabs, unless the app is installed as a window of its own.
+  // Keys a browser keeps for its own tabs, unless the desk has a window of its own, or is the app.
   const browser = new Set([
     "Mod+W",
     "Mod+N",
@@ -41,7 +41,9 @@
     "Mod+PageDown",
     "Mod+PageUp",
   ]);
-  const own = matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches;
+  const own =
+    "app" in document.documentElement.dataset ||
+    matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches;
   function ask(id: string) {
     asking = id;
     got = "";

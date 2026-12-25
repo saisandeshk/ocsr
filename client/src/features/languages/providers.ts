@@ -17,6 +17,8 @@ import {
   symbol,
   type Suggestion,
 } from "./convert";
+import { toast } from "../../core/toast.svelte";
+import { dense } from "../../ide/docs.svelte";
 import { offerSnippets, snippetWords } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
@@ -53,19 +55,16 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       l.registerCompletionItemProvider(files, {
         triggerCharacters: (can("completion").triggerCharacters || []).filter((x: string) => x !== " "),
         async provideCompletionItems(model, p, context, token) {
-          const r = suggestions(
-            await ask(
-              "completion",
-              {
-                ...at(model, p),
-                context: { triggerKind: context.triggerKind + 1, triggerCharacter: context.triggerCharacter },
-              },
-              token,
-            ),
-            model,
-            p,
-            command,
+          const said = await ask(
+            "completion",
+            {
+              ...at(model, p),
+              context: { triggerKind: context.triggerKind + 1, triggerCharacter: context.triggerCharacter },
+            },
+            token,
           );
+          if (model.isDisposed()) return null; // its workspace was left meanwhile
+          const r = suggestions(said, model, p, command);
           const lang = model.getLanguageId();
           const ours = snippetWords(lang);
           return {
@@ -219,11 +218,17 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     all.push(
       l.registerRenameProvider(files, {
         async provideRenameEdits(model, p, newName, token) {
+          const slow = setTimeout(
+            () => toast("Reading all files first, so that the new name reaches every one of them"),
+            1500,
+          );
           try {
             const r = await c.ask("textDocument/rename", { ...at(model, p), newName }, token);
             return r ? fromServer(m, r) : { edits: [], rejectReason: "Nothing here can be renamed." };
           } catch (e: any) {
             return { edits: [], rejectReason: e.message };
+          } finally {
+            clearTimeout(slow);
           }
         },
         async resolveRenameLocation(model, p, token) {
@@ -259,7 +264,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           async provideCodeActions(model, where, context, token) {
             const box = stretch(where);
             const diagnostics = (c.problems.get(model.uri.toString()) || []).filter((d) =>
-              m.Range.areIntersectingOrTouching(range(d.range), where),
+              m.Range.areIntersectingOrTouching(range(d.at || d.range), where),
             );
             const list: any[] =
               (await ask(
@@ -347,6 +352,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
       l.registerInlayHintsProvider(files, {
         onDidChangeInlayHints: changed.event,
         async provideInlayHints(model, r, token) {
+          if (dense.has(model)) return { hints: [], dispose() {} };
           const list =
             (await ask("inlayHint", { textDocument: { uri: model.uri.toString() }, range: stretch(r) }, token)) || [];
           return {
@@ -399,7 +405,8 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     const last = new WeakMap<M.editor.ITextModel, { id: string; data: number[] }>();
     // "busy" is Monaco's word for: keep the colors there are and ask again.
     const busy = (e: any) => {
-      throw e.code === -32801 || e.code === -32800 ? new Error("busy") : e;
+      if (e.code === -32801 || e.code === -32800) throw new Error("busy");
+      return null; // nobody asked for these by hand, and the file may just have been closed
     };
     if (tokens.full)
       all.push(
@@ -408,8 +415,9 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           getLegend: () => legend,
           releaseDocumentSemanticTokens() {},
           async provideDocumentSemanticTokens(model, _, token) {
-            if (!short(model)) return null;
+            if (!short(model) || dense.has(model)) return null;
             const old = last.get(model);
+            const version = model.getVersionId();
             const textDocument = { uri: model.uri.toString() };
             const r = await c
               .ask(
@@ -426,6 +434,8 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
                 data = [...data.slice(0, e.start), ...(e.data || []), ...data.slice(e.start + e.deleteCount)];
             }
             if (r.resultId) last.set(model, { id: r.resultId, data });
+            if (model.isDisposed()) return null;
+            if (model.getVersionId() !== version) throw new Error("busy"); // these are the places of an older text
             return { data: recolor(data, map) };
           },
         }),
@@ -436,6 +446,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           onDidChange: changed.event,
           getLegend: () => legend,
           async provideDocumentRangeSemanticTokens(model, r, token) {
+            if (dense.has(model)) return null;
             if (tokens.full && short(model)) return null;
             const x = await c
               .ask(

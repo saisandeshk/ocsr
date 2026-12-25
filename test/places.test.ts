@@ -1,8 +1,7 @@
 // Home, the map, topics, the rail and what has been done. The roadmap is a trimmed copy of the real one: all of its
 // connections, the contents of three topics. The server is the real one, in this process, so that it can be given that copy.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import WebSocket from "ws";
@@ -14,9 +13,10 @@ import { due } from "../client/src/ui/ago.ts";
 import { standing, type Marks } from "../shared/progress.ts";
 import type { Atlas, WorkspaceCard } from "../shared/types.ts";
 import { type Desk, openApp, patience, root } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const atlas: Atlas = JSON.parse(readFileSync(join(import.meta.dirname, "fixtures/atlas.json"), "utf8"));
-const home = mkdtempSync(join(tmpdir(), "ocsr-places-"));
+const home = scratch("ocsr-places");
 const T = atlas.topics["data-structures"];
 const lessons = T.parts.flatMap((p) => p.lessons.map((l) => l.ref));
 let desk: Desk;
@@ -116,7 +116,7 @@ test("marks are kept, taken back, announced to every window, and nonsense is ref
   });
   ws.on("message", (m) => {
     const e = JSON.parse(String(m));
-    if (e.name === "progress") heard.push(e.marks);
+    if (e.name === "progress") heard.push(e.data.marks);
   });
   await new Promise((ok, no) => ws.once("open", ok).once("error", no));
   const [a, b] = lessons;

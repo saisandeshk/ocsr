@@ -41,6 +41,14 @@ export function langsOf(d: Doc): Lang[] {
     ...new Set<Lang>([...ready, ...own, ...(ENDS[mine] ? [mine] : []), "c", "cpp", "rust", "python", "zig", "go"]),
   ];
 }
+/** The language a page is about: that of its exercise, or of most of its programs. */
+export function tongue(d: Doc): string {
+  if (d.kind === "exercise") return langsOf(d)[0];
+  if (d.notebook) return d.notebook.lang;
+  const count = new Map<string, number>();
+  for (const c of d.cells) if (c.mode !== "show") count.set(c.lang, (count.get(c.lang) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+}
 const stem = (s: string) => s.split("/").pop()!;
 /** Where its files live. Steps of one project share a folder, so that the last can use the ones before it. */
 export const folderOf = (d: Doc) =>

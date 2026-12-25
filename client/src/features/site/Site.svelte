@@ -19,6 +19,7 @@
     Ellipsis,
     ExternalLink,
     FileCode,
+    FolderDown,
     Moon,
     PanelRight,
     RotateCw,
@@ -36,10 +37,11 @@
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
   import { desk, identify } from "../../core/desk.svelte";
-  import { emit } from "../../core/events.svelte";
+  import { emit, on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { sourceViews } from "../../core/registry";
   import { fail, toast } from "../../core/toast.svelte";
+  import { offerOf } from "../../../../shared/take";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
@@ -60,6 +62,8 @@
   import { toFile } from "./code";
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
+  import { take } from "../take/take.svelte";
+  import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
   let { source, active }: { source: Source; active: boolean } = $props();
@@ -75,6 +79,9 @@
   let silent = $state(false);
   /** The site says that this page no longer exists. */
   let gone = $state(false);
+  /** What the browser says it is, when it is more than its address. */
+  let type = $state<string>();
+  const offer = $derived(portOf(url) ? undefined : offerOf(url, type));
   let seen = $state.raw<Look | null>(null);
   let hole = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -88,11 +95,15 @@
   /** A program of the reader's own shows itself as it is, unless they want it dark. */
   const mine = $derived(!!portOf(url));
   const host = $derived(hostOf(through(url, location.origin)));
-  const zoom = $derived(hostPrefs(host).zoom || 1);
+  /** How large the page can be here with its text whole. That is its size, unless the reader has chosen another. */
+  let fit = $state(1);
+  const chosen = $derived(hostPrefs(host).zoom);
+  const zoom = $derived(chosen ?? fit);
   const dark = $derived(hostPrefs(host).dark ?? (!mine && prefs.darkPages));
   const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
   const live = $derived(helper.ready && !bad);
-  const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change);
+  const patch = (change: Partial<Source>, stood?: string) =>
+    desk.sources.some((s) => s.id === id) && desk.patch(id, change, stood);
   const named = titleOf(first);
 
   /* ── The page speaks ── */
@@ -100,22 +111,27 @@
     if (m.say === "loading") {
       loading = true;
       failed = null;
-    } else if (m.say === "loaded") loading = false;
-    else if (m.say === "failed") {
+    } else if (m.say === "loaded") {
+      loading = false;
+      if (m.saved) void wentAway(m.saved);
+    } else if (m.say === "failed") {
       loading = false;
       void fell(m.url, m.error);
     } else if (m.say === "here") here(m);
-    else if (m.say === "title") call(m.title);
+    else if (m.say === "title") call(m.title, m.head);
     else if (m.say === "icon") patch({ icon: m.data || undefined });
     else if (m.say === "scroll") {
+      if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
       trail.steps[trail.i].at = m.at;
       mark(m.at);
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
+    else if (m.say === "take") void keepFile(m.url, m.name).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
     else if (m.say === "looks") looked?.(m.text);
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
+    else if (m.say === "fit") fit = m.scale;
   }
   let looked: ((text: string) => void) | null = null;
   $effect(() => {
@@ -141,7 +157,7 @@
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {
-    const back = walled(m.url);
+    const back = helper.app ? "" : walled(m.url);
     if (back) {
       url = back;
       return void (failed = { url: back, error: "SIGN_IN" });
@@ -152,10 +168,12 @@
     trail = arrive(trail, m, ++seq);
     trails.set(id, trail);
     url = m.url;
+    type = m.type;
     failed = null;
     silent = false;
     gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
-    draft = null;
+    // A page may move by itself while the reader writes where to go next.
+    if (document.activeElement !== field) draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
     if (place?.y) site.ask(id, { ask: "scroll", at: $state.snapshot(place) as Place });
@@ -165,12 +183,19 @@
   }
   const mark = (p: Place) => desk.sources.some((s) => s.id === id) && desk.mark(id, { box: undefined, ...p });
   /** The page's own title takes the place of the one made from its address, and names a workspace that was started from it. */
-  function call(said: string) {
+  function call(said: string, head?: string) {
     if (failed) return;
     const title = nameOf(said, url);
-    if (desk.ws?.name === named && desk.sources.length === 1 && !gate(url)) desk.set({ name: title });
-    patch({ title });
+    const path = (href?: string) => (href ? split(href).url.replace(/#.*/, "") : "");
+    const here = path(url);
+    // The same name for another page, in this tab or beside it, tells nobody which one this is.
+    const taken =
+      (titles.get(title) ?? here) !== here ||
+      desk.sources.some((s) => s.id !== id && s.title === title && path(s.url) !== here);
+    if (!titles.has(title)) titles.set(title, here);
+    patch({ title: taken && head ? head : title }, gate(url) ? undefined : named);
   }
+  const titles = new Map<string, string>();
   const ask = async (at: string) =>
     portOf(at) ? null : api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
   /** The desk reads a PDF better than a frame does. When nothing else was open here, it takes this tab's place. */
@@ -188,6 +213,23 @@
     url = at;
     failed = { url: at, error };
   }
+  /** A click ended with a file: a PDF opens, anything else may be wanted beside the code. */
+  async function wentAway(at: string) {
+    const l = await ask(at);
+    if (!l?.type || /html/.test(l.type)) return;
+    const first = trail.i < 0;
+    if (pdf(at, l, first)) return;
+    toast(`${l.title} went to your laptop`, {
+      ms: 12_000,
+      action: { label: "Put it into the workspace", run: () => void take(at, { type: l.type, name: "" }) },
+    });
+    if (first) desk.set({ sources: desk.sources.filter((s) => s.id !== id) });
+  }
+  async function keepFile(at: string, name = "") {
+    const s = await identify(at);
+    if (s && s.kind !== "site" && s.kind !== "files") desk.add(s, { after: id });
+    else await take(at, { name });
+  }
   let kin = id; // the last tab opened from here, so that several opened in a row keep their order
   async function beside(href: string, quiet = false) {
     const s = await identify(href);
@@ -197,6 +239,7 @@
   }
   async function keep(text: string, hints: Parameters<typeof toFile>[1]) {
     const f = toFile(text, hints, new Set(ide.files().map((x) => x.path)));
+    if (hints.shell) return void (await terminals.put(f.text));
     await ide.write({ [f.name]: f.text });
     toEditor();
   }
@@ -239,10 +282,11 @@
     } else if (helper.ready) site.ask(id, { ask: "reload" });
     else nudge++;
   };
-  const scale = (by: number) => {
-    const z = by ? [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] : [1];
-    const i = z.indexOf(zoom);
-    setHost(host, { zoom: z[Math.max(0, Math.min(z.length - 1, (i < 0 ? 5 : i) + by))] ?? 1 });
+  const sizes = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const scale = (by: 1 | 0 | -1) => {
+    // From a size in between, not to the one right beside it: a key press is to be seen.
+    const next = by > 0 ? sizes.find((z) => z > zoom * 1.05) : sizes.findLast((z) => z < zoom * 0.95);
+    setHost(host, { zoom: !by || next === fit ? undefined : (next ?? zoom) });
   };
   async function submit(e: Event) {
     e.preventDefault();
@@ -308,6 +352,8 @@
       untrack(() => desk.mark(id, { passage: undefined }));
     }
   });
+  // The reader's own program was started again: its page follows.
+  $effect(() => on("port", (e) => void (portOf(url)?.port === e.port && reload())));
   // The browser says it is online a little before anything gets through, so once is not enough.
   $effect(() => {
     if (failed?.error !== "INTERNET_DISCONNECTED") return;
@@ -434,7 +480,7 @@
         when: () => live,
         run: () => site.ask(id, { ask: "take", what: "code" }),
       },
-      { id: "site.tab", title: "Open this page in a browser tab", group: "Page", icon: ExternalLink, run: tab },
+      { id: "site.tab", title: "Open this page in your browser", group: "Page", icon: ExternalLink, run: tab },
       {
         id: "source.focus",
         title: "Go between the page and the code",
@@ -468,12 +514,25 @@
                 },
               ]
             : []),
+          ...(helper.state?.quiet && !mine
+            ? [
+                {
+                  label: "Advertising",
+                  checked: !!hostPrefs(host).ads,
+                  note: "this site",
+                  run: () => {
+                    setHost(host, { ads: hostPrefs(host).ads ? undefined : true });
+                    setTimeout(reload, 100);
+                  },
+                },
+              ]
+            : []),
           "line",
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: "Open in your browser", icon: ExternalLink, run: tab },
   ];
 </script>
 
@@ -567,8 +626,24 @@
           {#if at.plain}<i>{at.plain}</i>{/if}<b>{at.host}</b>{at.rest}
         </span>
       </form>
-      {#if zoom !== 1 && live}<Button look="quiet" size="s" label="Back to 100%" keys="Mod+0" onclick={() => scale(0)}>
-          <span class="num">{Math.round(zoom * 100)}%</span>
+      {#if offer}<Button
+          look="quiet"
+          size="s"
+          icon={FolderDown}
+          label="Put {offer.name || 'this file'} into the workspace"
+          onclick={() => void take(url, { type })}
+        >
+          <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
+        </Button>{/if}
+      {#if chosen && live}<Button
+          look="quiet"
+          size="s"
+          label="Back to its own size"
+          aria-label="{Math.round(chosen * 100)}%, back to its own size"
+          keys="Mod+0"
+          onclick={() => scale(0)}
+        >
+          <span class="num">{Math.round(chosen * 100)}%</span>
         </Button>{/if}
       <Menu {items} align="end" width={228}>
         {#snippet button({ toggle })}<Button
@@ -597,14 +672,14 @@
             Archived copy
           </Button>{/if}
         <Button look={bad.retry || bad.plain ? "quiet" : "line"} icon={ExternalLink} onclick={tab}>
-          {bad.old ? "Browser tab" : "Open in a browser tab"}
+          {bad.old ? "Your browser" : "Open in your browser"}
         </Button>
       </Notice>
     {:else if helper.old}<Notice
         title="The helper is older than the desk"
-        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in a browser tab."
+        text="Close this window and open ocsr again: it brings the new one. Until then, websites open in your browser."
       >
-        <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
+        <Button icon={ExternalLink} onclick={tab}>Open in your browser</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
           src={enter(url, location.origin)}
@@ -616,7 +691,7 @@
         name={siteName(url)}
         title={seen.title || titleOf(url)}
         text="This site does not open inside other pages. It can stand beside this window instead."
-        note="Opened from the ocsr icon on your laptop, every site opens right here, with your own sign-ins."
+        note="In the ocsr app every site opens right here, with your own sign-ins. Settings, This desk says how to get it."
       >
         <Button look="solid" icon={PanelRight} onclick={aside}>Open beside this window</Button><Button onclick={tab}>
           Open in a tab
@@ -654,7 +729,8 @@
     width: 100%;
     height: 100%;
     border: 0;
-    background: #fff;
+    /* Seen until the site answers. From then on the browser puts white under a page that has no color of its own. */
+    background: var(--surface);
   }
   /* The page lies behind the app here while something floats over it, so nothing may be painted in front of it. */
   :global(.pane:has(> .views > .on > .site > .clear)) {

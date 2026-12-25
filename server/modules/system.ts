@@ -8,6 +8,7 @@ import type { Disk, System, Tool, Tools, Update, UpdateEnd } from "../../shared/
 import type { App } from "../app.ts";
 import { cache, home, root, version } from "../config.ts";
 import { Fail } from "../http.ts";
+import { isAdmin } from "../libs.ts";
 
 // A service starts with a short PATH. The folders after it are where people's own compilers usually are.
 const path = [
@@ -88,7 +89,7 @@ const wanted: {
     name: "Java",
     sign: "Ja",
     ask: [["javac", "-version"]],
-    get: ["default-jdk", "java-latest-openjdk-devel", "jdk-openjdk", "openjdk21"],
+    get: ["default-jdk-headless", "java-latest-openjdk-devel", "jdk-openjdk", "openjdk21"],
   },
   {
     name: "C manual",
@@ -140,7 +141,8 @@ export async function tools(): Promise<Tools> {
       get: !w.get
         ? ""
         : manager
-          ? `${install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}`
+          ? // Who is no administrator gets the same for this account alone.
+            `${manager === "apt" && !isAdmin() ? "ocsr get" : install[manager]} ${w.get[Object.keys(install).indexOf(manager)]}`
           : `Install ${w.get[0]} with this system's package manager`,
     };
   };
@@ -193,7 +195,12 @@ export default function (app: App) {
     const [commit = "", date = ""] = last.split(" ");
     const all = lines.split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]);
     const of = (k: string) => all.filter((l) => l[0] === k).map((l) => l[1]);
-    return { commit, date, lines: { windows: of("windows")[0], linux: of("linux")[0] }, laptops: of("laptop") };
+    return {
+      commit,
+      date,
+      lines: { windows: of("windows")[0], linux: of("linux")[0], tab: of("tab")[0] },
+      laptops: of("laptop"),
+    };
   });
   app.route("GET", "/api/system", async (): Promise<System> => {
     const end = outcome();

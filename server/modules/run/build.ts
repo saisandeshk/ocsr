@@ -18,11 +18,12 @@ import type { Problem, RunOptions, RunRequest } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
-import { importsOf, type Pythons } from "../../python.ts";
+import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
+import type { Libs } from "../../libs.ts";
 import { tool, which, words, type Out } from "./guard.ts";
-import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText } from "./problems.ts";
+import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
 export type Build = {
   ok: boolean;
@@ -41,7 +42,17 @@ export type Build = {
   exe?: string;
   files: string[];
   message?: string;
+  /** The package of a tool that is not on this machine. */ wants?: string;
+  /** The tests of a package in Rust: a program for each part that has some. */
+  exes?: string[];
 };
+/** Why a program could not be built, in a sentence. What has no place in a file, such as a linker's complaint, is said here. */
+export function unbuilt(b: Pick<Build, "message" | "problems" | "text">) {
+  if (b.message) return b.message;
+  if (b.problems.length) return "It does not build yet. The Problems panel says why.";
+  const said = bare(b.text).trim().split("\n").slice(-3).join("\n");
+  return "It does not build yet" + (said ? `: ${said}` : ".");
+}
 type Job = {
   dir: string;
   id: string;
@@ -53,6 +64,8 @@ type Job = {
   out: string;
   files: Files;
   signal?: AbortSignal;
+  /** Not the program, but the tests it has in it (Rust, Zig, Go). */
+  test?: boolean;
 };
 
 const hash = (...parts: (string | Buffer)[]) => {
@@ -80,6 +93,22 @@ const libraries: [RegExp, string[]][] = [
   [/^sqlite3\.h/, ["-lsqlite3"]],
   [/^openssl\//, ["-lssl", "-lcrypto"]],
   [/^curl\//, ["-lcurl"]],
+  [/^gtest\//, ["-lgtest_main", "-lgtest"]],
+  [/^gmock\//, ["-lgmock_main", "-lgmock", "-lgtest"]],
+  [/^catch2\//, ["-lCatch2Main", "-lCatch2"]],
+  [/^cmocka\.h/, ["-lcmocka"]],
+  [/^SDL2\//, ["-lSDL2"]],
+  [/^liburing/, ["-luring"]],
+  [/^uv\.h/, ["-luv"]],
+  [/^pcap/, ["-lpcap"]],
+  [/^png\.h/, ["-lpng"]],
+  [/^GL\/gl/, ["-lGL"]],
+  [/^GLFW\//, ["-lglfw"]],
+  [/^X11\//, ["-lX11"]],
+];
+/** The flags for a program that includes these headers of the system, from the list above or from what the desk has fetched. */
+export const linked = (app: App, systems: Iterable<string>) => [
+  ...new Set([...systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] ?? app.use<Libs>("libs").links(s))),
 ];
 /** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
@@ -129,18 +158,18 @@ export class Builder {
     throw new Missing(langName[lang] || name, need[name]);
   }
   /** The Python of the course a lesson belongs to, or the first that has what the file imports. */
-  async python(lesson?: string, file?: string): Promise<string> {
+  async python(lesson?: string, file?: string, dir = ""): Promise<Start> {
     const own = lesson && this.course(lesson)?.python;
-    if (own) return own;
+    if (own) return { python: own, env: {} };
     if (file)
       try {
-        return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
+        return await this.app.use<Pythons>("pythons").start(file, dir);
       } catch {}
     try {
       const p = await this.app.use("tools").python?.();
-      if (p) return p;
+      if (p) return { python: p, env: {} };
     } catch {}
-    return this.find("python3", "python");
+    return { python: await this.find("python3", "python"), env: {} };
   }
   course(
     id: string,
@@ -164,7 +193,7 @@ export class Builder {
   }
 
   /** Builds what `request` asks for. The same build asked for twice at once is done once. */
-  async build(id: string, request: RunRequest, signal?: AbortSignal): Promise<Build> {
+  async build(id: string, request: RunRequest, signal?: AbortSignal, test?: boolean): Promise<Build> {
     const dir = this.spaces.dir(id);
     const path = request.path;
     const entry = inside(dir, path);
@@ -188,6 +217,7 @@ export class Builder {
       out,
       files: new Files(dir, dirname(entry)),
       signal,
+      test,
     };
     const t = performance.now();
     try {
@@ -198,6 +228,7 @@ export class Builder {
       return {
         ...this.empty(j),
         message: e.message,
+        wants: /^sudo apt install ([\w.+-]+)$/.exec(e.how ?? "")?.[1],
         text: `${e.message}\r\n${e.how ? `\r\nTo get it, run this in a terminal:\r\n\r\n  \x1b[1m${e.how}\x1b[0m\r\n` : ""}`,
       };
     }
@@ -260,7 +291,7 @@ export class Builder {
       return { ...base, ...JSON.parse(readFileSync(note, "utf8")), ok: true, cached: true };
     }
     return this.once(exe, async () => {
-      const part = `${exe}.part`;
+      const part = `${exe}.${process.pid}.part`;
       const r = await work(part);
       if (r.ok) {
         renameSync(part, exe);
@@ -270,14 +301,16 @@ export class Builder {
       return { ...base, ...r };
     });
   }
-  // A folder of old programs is of no use to anyone. The newest stay.
+  // A folder of old programs is of no use to anyone. The newest stay, and all that was used just now: a large program has more
+  // parts than that, and they are still to be put together.
   private prune(dir: string) {
     const all = readdirSync(dir).filter((f) => /^[0-9a-f]{20}(\.o)?$/.test(f));
     if (all.length < 120) return;
     for (const f of all
       .map((f) => ({ f, at: statSync(join(dir, f), { throwIfNoEntry: false })?.mtimeMs ?? 0 }))
       .sort((a, b) => b.at - a.at)
-      .slice(60))
+      .slice(60)
+      .filter((f) => Date.now() - f.at > 600_000))
       for (const x of [f.f, f.f + ".json"]) rmSync(join(dir, x), { force: true });
   }
 
@@ -335,7 +368,10 @@ export class Builder {
         await this.version(cc),
         args.join("\n"),
         readFileSync(j.entry),
-        ...around.map((f) => f + statSync(f).mtimeMs + statSync(f).size),
+        ...around.map((f) => {
+          const s = statSync(f, { throwIfNoEntry: false });
+          return `${f}${s?.mtimeMs}${s?.size}`;
+        }),
       ),
       [j.entry],
       async (exe) => {
@@ -376,7 +412,7 @@ export class Builder {
       ...flags.filter((f) => /^-(?:Wl,|L|pie|no-pie|static|shared|f(?:no-)?pi[ce])/.test(f)),
       "--",
       ...flags.filter((f) => f.startsWith("-l")),
-      ...[...p.systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] || []),
+      ...linked(this.app, p.systems),
       ...(bare ? [] : ["-lm"]),
     ];
     const cut = link.indexOf("--");
@@ -531,7 +567,7 @@ export class Builder {
       const r = await tool(
         cargo,
         [
-          "build",
+          ...(j.test ? ["test", "--no-run"] : ["build"]),
           "--message-format=json-diagnostic-rendered-ansi",
           "--color=always",
           ...(this.level(j.o) === "0" ? [] : ["--release"]),
@@ -544,7 +580,9 @@ export class Builder {
       const made = r.out.split("\n").flatMap((l) => {
         try {
           const d = JSON.parse(l);
-          return d.executable ? [{ exe: d.executable as string, src: d.target.src_path as string }] : [];
+          return d.executable && !!d.profile.test === !!j.test
+            ? [{ exe: d.executable as string, src: d.target.src_path as string }]
+            : [];
         } catch {
           return [];
         }
@@ -557,7 +595,7 @@ export class Builder {
           ...this.empty(j),
           problems: said.problems,
           message: "This is a library",
-          text: "This package has no program to start. Add src/main.rs, or run its tests in a terminal: cargo test\r\n",
+          text: "This package has no program to start. Add src/main.rs, or run its tests with Alt+T.\r\n",
         };
       return {
         ...this.empty(j),
@@ -566,6 +604,7 @@ export class Builder {
         problems: said.problems,
         text: said.text,
         exe,
+        exes: made.map((m) => m.exe),
         file: exe,
         cwd: project,
       };
@@ -573,8 +612,15 @@ export class Builder {
     const rustc = await this.find("rustc", "rust");
     const text = readFileSync(j.entry, "utf8");
     let entry = j.entry;
-    let test = false;
-    if (!/\bfn\s+main\s*\(/.test(text)) {
+    let test = !!j.test;
+    if (test) {
+      // A module by itself does not know its neighbors. The file that has it does.
+      const has = new RegExp(`^\\s*(pub\\S*\\s+)?mod\\s+${basename(entry, ".rs")}\\s*;`, "m");
+      entry =
+        ["main.rs", "lib.rs"]
+          .map((f) => join(j.cwd, f))
+          .find((f) => existsSync(f) && has.test(readFileSync(f, "utf8"))) ?? entry;
+    } else if (!/\bfn\s+main\s*\(/.test(text)) {
       if (/#\[test\]/.test(text)) test = true;
       else {
         const m = join(j.cwd, "main.rs");
@@ -619,7 +665,7 @@ export class Builder {
   }
   private async zig(j: Job): Promise<Build> {
     const zig = await this.find("zig");
-    const test = !/\bpub\s+fn\s+main\s*\(/.test(readFileSync(j.entry, "utf8"));
+    const test = j.test || !/\bpub\s+fn\s+main\s*\(/.test(readFileSync(j.entry, "utf8"));
     const mode =
       { 0: "Debug", s: "ReleaseSmall" }[this.level(j.o)] ?? (this.level(j.o) === "3" ? "ReleaseFast" : "ReleaseSafe");
     const args = [
@@ -656,15 +702,25 @@ export class Builder {
     const here = readdirSync(j.cwd)
       .filter((f) => f.endsWith(".go") && !f.endsWith("_test.go"))
       .map((f) => join(j.cwd, f));
-    if (/_test\.go$/.test(j.entry))
+    const main = (f: string) => /^func main\(/m.test(readFileSync(f, "utf8"));
+    const tests = /_test\.go$/.test(j.entry)
+      ? [j.entry]
+      : j.test
+        ? readdirSync(j.cwd).filter((f) => f.endsWith("_test.go"))
+        : [];
+    if (tests.length) {
+      // Loose files may be several programs. The one tested is named like its test, or is the only one.
+      const mains = here.filter(main);
+      const of = new Set(tests.map((f) => basename(f).replace("_test", "")));
+      const with_ = here.filter((f) => mains.length < 2 || !mains.includes(f) || of.has(basename(f)));
       return {
         ...this.empty(j),
         ok: true,
         cached: true,
         file: go,
-        args: ["test", "-v", ...(project ? ["."] : [basename(j.entry), ...here.map((f) => basename(f))])],
+        args: ["test", j.test ? "-json" : "-v", ...(project ? ["."] : [...tests, ...with_].map((f) => basename(f)))],
       };
-    const main = (f: string) => /^func main\(/m.test(readFileSync(f, "utf8"));
+    }
     const set = [
       j.entry,
       ...here.filter((f) => f !== j.entry && !main(f) && /^package main\b/m.test(readFileSync(f, "utf8"))),
@@ -704,8 +760,11 @@ export class Builder {
       args,
       env,
     });
-    if (j.lang === "python")
-      return go(await this.python(j.o.lesson, j.entry), [...flags, f], { PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    if (j.lang === "python") {
+      const p = await this.python(j.o.lesson, j.entry, j.dir);
+      const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
+      return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
+    }
     if (j.lang === "javascript")
       return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
     if (j.lang === "typescript")

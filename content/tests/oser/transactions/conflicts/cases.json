@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Two readers",
+    "stdin": "R1(x) R2(x)\n",
+    "stdout": "acyclic\n"
+  },
+  {
+    "name": "Own updates",
+    "stdin": "W1(x) R1(x) W1(x)\n",
+    "stdout": "acyclic\n"
+  },
+  {
+    "name": "One direction",
+    "stdin": "R1(x) R2(x) W2(x)\n",
+    "stdout": "acyclic\n"
+  },
+  {
+    "name": "Read then write",
+    "stdin": "R1(x) W2(x) R2(y) W1(y)\n",
+    "stdout": "cycle\n"
+  },
+  {
+    "name": "Repeated key",
+    "stdin": "W1(x) W2(x) W1(x)\n",
+    "stdout": "cycle\n"
+  },
+  {
+    "name": "Three parties",
+    "stdin": "W1(x) R2(x) W2(y) R3(y) W3(z) R1(z)\n",
+    "stdout": "cycle\n"
+  },
+  {
+    "name": "Two ways to the same transaction are no cycle",
+    "stdin": "W1(x) R2(x) R3(x) W2(y) W3(z) R4(y) R4(z)\n",
+    "stdout": "acyclic\n"
+  },
+  {
+    "name": "An operation conflicts with all earlier ones, not only with the last",
+    "stdin": "R1(x) R2(x) R3(x) W3(y) W1(y) W3(x)\n",
+    "stdout": "cycle\n"
+  }
+]

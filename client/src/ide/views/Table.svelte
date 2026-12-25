@@ -1,12 +1,26 @@
 <script lang="ts">
   // A CSV or TSV file as a table. Click a column to sort by it. Only the rows in view are drawn.
+  // With `page` it shows a table that lives elsewhere, and fetches the rows it comes to.
   import { ArrowDown, ArrowUp } from "@lucide/svelte";
+  import type { Page } from "../../../../shared/cells";
   import { api, enc } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import Button from "../../ui/Button.svelte";
   import { ide } from "../ide.svelte";
-  let { path, at }: { path: string; at: number } = $props();
+  let {
+    path,
+    at,
+    page,
+    turn,
+  }: {
+    path: string;
+    at: number;
+    page?: (from: number, count: number) => Promise<Page>;
+    /** Changes when the rows may have. */ turn?: () => unknown;
+  } = $props();
   const ROW = 26;
+  const PART = 200;
+  const MOST = 1_000_000; // a page can be no higher
   let all = $state.raw<string[][] | null>(null);
   let error = $state("");
   let top = $state(0);
@@ -68,7 +82,44 @@
     }
     return out;
   }
+  // Elsewhere: what is known of it, and the parts that were fetched.
+  let far = $state.raw<Page | null>(null);
+  let parts = $state.raw(new Map<number, Page | null>());
   $effect(() => {
+    if (!page) return;
+    turn?.();
+    let live = true;
+    page(0, PART).then(
+      (p) => {
+        if (!live) return;
+        far = p;
+        parts = new Map([[0, p]]);
+        error = "";
+      },
+      (e) => live && (error = e.message),
+    );
+    return () => {
+      live = false;
+    };
+  });
+  $effect(() => {
+    if (!page || !far) return;
+    for (let n = Math.floor(from / PART); n * PART < to; n++) {
+      if (parts.has(n)) continue;
+      const mine = far;
+      parts = new Map(parts).set(n, null);
+      page(n * PART, PART).then(
+        (p) => far === mine && (parts = new Map(parts).set(n, p)),
+        (e) => far === mine && (error = e.message),
+      );
+    }
+  });
+  const rowAt = (i: number) => {
+    const p = parts.get(Math.floor(i / PART));
+    return [p?.rows[i % PART] ?? [], i, p?.index[i % PART] ?? ""] as const;
+  };
+  $effect(() => {
+    if (page) return;
     at;
     const p = path;
     let live = true;
@@ -89,12 +140,13 @@
   const value = (s: string) => Number(s.replace(/,(?=\d{3}\b)/g, ""));
   // A first row without any numbers above rows that have some is a heading.
   const named = $derived(!!all && all.length > 1 && !all[0].some(number));
-  const head = $derived(named ? all![0] : null);
+  const head = $derived(far ? far.columns.map((c) => c.name) : named ? all![0] : null);
   const body = $derived(all ? (named ? all.slice(1) : all) : []);
   const columns = $derived(body.reduce((n, r) => Math.max(n, r.length), head?.length ?? 0));
-  const sample = $derived(body.slice(0, 300));
+  const sample = $derived(far ? far.rows : body.slice(0, 300));
   const kinds = $derived(
     Array.from({ length: columns }, (_, c) => {
+      if (far) return far.columns[c].number;
       const has = sample.filter((r) => r[c]?.trim());
       return has.length > 0 && has.every((r) => number(r[c]));
     }),
@@ -107,12 +159,16 @@
       ),
     ),
   );
+  const count = $derived(far ? Math.min(far.total, MOST) : body.length);
+  // What lives elsewhere is only sorted when all of it is here.
+  const sorts = $derived(!far || far.total <= far.rows.length);
   const sorted = $derived.by(() => {
-    if (by < 0) return body.map((r, i) => [r, i] as const);
+    const body_ = far ? (sorts ? far.rows : []) : body;
+    if (by < 0) return body_.map((r, i) => [r, i] as const);
     const n = kinds[by];
     const sign = down ? -1 : 1;
     const order = new Intl.Collator(undefined, { numeric: true });
-    return body
+    return body_
       .map((r, i) => [r, i] as const)
       .sort(([a, i], [b, j]) => {
         const x = a[by] ?? "";
@@ -123,10 +179,14 @@
       });
   });
   const from = $derived(Math.max(0, Math.floor(top / ROW) - 10));
-  const to = $derived(Math.min(sorted.length, from + Math.ceil(high / ROW) + 20));
-  const grid = $derived(
-    `${Math.max(44, 20 + 8 * String(body.length).length)}px ${widths.map((w) => w + "px").join(" ")}`,
+  const to = $derived(Math.min(count, from + Math.ceil(high / ROW) + 20));
+  const seen = $derived(
+    sorts
+      ? sorted.slice(from, to).map(([r, i]) => [r, i, far?.index[i] ?? String(i + 1)] as const)
+      : Array.from({ length: to - from }, (_, k) => rowAt(from + k)),
   );
+  const label = $derived(Math.max(String(count).length, ...(far?.index ?? []).slice(0, 100).map((x) => x.length)));
+  const grid = $derived(`${Math.min(260, Math.max(44, 20 + 8 * label))}px ${widths.map((w) => w + "px").join(" ")}`);
   const sort = (c: number) => {
     if (by !== c) {
       by = c;
@@ -142,14 +202,18 @@
 
 <div class="tool">
   <span class="num">
-    {#if all}{body.length.toLocaleString("en")}
-      {body.length === 1 ? "row" : "rows"} · {columns}
+    {#if all || far}{(far?.total ?? count).toLocaleString("en")}
+      {count === 1 ? "row" : "rows"} · {(far?.wide ?? columns).toLocaleString("en")}
       {columns === 1 ? "column" : "columns"}{/if}
-  </span><i></i><Button look="quiet" size="s" onclick={() => ide.open(path, { as: "text" })}>Open as text</Button>
+  </span>{#if far && (far.wide || far.total > MOST)}<span class="faint">
+      The first {far.wide ? `${columns} columns` : `${MOST.toLocaleString("en")} rows`} are shown
+    </span>{/if}<i></i>{#if !page}<Button look="quiet" size="s" onclick={() => ide.open(path, { as: "text" })}>
+      Open as text
+    </Button>{/if}
 </div>
-{#if error}<p class="faint">{error}</p>{:else if all && !body.length}<p class="faint">
+{#if error}<p class="faint">{error}</p>{:else if (all || far) && !count}<p class="faint">
     This table is empty.
-  </p>{:else if all}
+  </p>{:else if all || far}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
   <div
     class="room"
@@ -163,15 +227,16 @@
     <div
       class="table"
       role="table"
-      aria-rowcount={body.length}
+      aria-rowcount={count}
       style:--grid={grid}
-      style:height={(sorted.length + 1) * ROW + 24 + "px"}
+      style:height={(count + 1) * ROW + 24 + "px"}
     >
       <div class="row head" role="row">
         <span class="no" role="columnheader"></span>{#each widths as _, c}<button
             role="columnheader"
             aria-sort={by === c ? (down ? "descending" : "ascending") : undefined}
             class={[{ right: kinds[c] }]}
+            disabled={!sorts}
             onclick={() => sort(c)}
           >
             <span class="cut">
@@ -179,12 +244,12 @@
             </span>{#if by === c}{#if down}<ArrowDown size={12} />{:else}<ArrowUp size={12} />{/if}{/if}
           </button>{/each}
       </div>
-      {#each sorted.slice(from, to) as [r, i], k (i)}<div
+      {#each seen as [r, i, name], k (i)}<div
           class="row"
           role="row"
           style:transform={`translateY(${(from + k) * ROW}px)`}
         >
-          <span class="no">{i + 1}</span>{#each widths as _, c}<span
+          <span class="no cut">{name}</span>{#each widths as _, c}<span
               role="cell"
               class={["cut", { right: kinds[c] }]}
               title={(r[c] ?? "").length > 40 ? r[c] : undefined}
@@ -264,8 +329,11 @@
     font: 550 12.5px/1.5 var(--sans);
     color: var(--ink);
   }
-  .head button:hover {
+  .head button:hover:not(:disabled) {
     background: var(--hover);
+  }
+  .head button:disabled {
+    opacity: 1;
   }
   .head .no {
     z-index: 1;

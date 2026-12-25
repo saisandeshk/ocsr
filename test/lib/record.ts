@@ -1,11 +1,12 @@
 // Records a program from its source text, without a server or a browser, and gives back its timeline.
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
 import { langOf } from "../../shared/syntax.ts";
 import type { Program } from "../../shared/trace/program.ts";
 import type { State, Timeline, Value } from "../../shared/trace/timeline.ts";
+import { scratch } from "./scratch.ts";
 // The server reads where its cache is when it is loaded, so that has to be settled first.
 process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
@@ -49,7 +50,7 @@ export async function record(
     exe?: string;
   } = {},
 ): Promise<Recording> {
-  const dir = o.dir ?? mkdtempSync(join(tmpdir(), "ocsr-trace-"));
+  const dir = o.dir ?? scratch("ocsr-trace");
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
@@ -100,15 +101,11 @@ export async function record(
 
 /** Builds one of the tests in the file `tests`, for the reader's `files`, the way the app does it to record that test. */
 export async function tested(tests: string, id: string, files: Record<string, string>) {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-tested-"));
+  const dir = scratch("ocsr-tested");
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   const t = await alone(tests, id, { dir, path: Object.keys(files)[0], signal: new AbortController().signal });
-  const end = () => {
-    t.end();
-    rmSync(dir, { recursive: true, force: true });
-  };
-  if ("exe" in t) return { dir, exe: t.exe as string, env: t.env, end };
-  end();
+  if ("exe" in t) return { dir, exe: t.exe as string, env: t.env, end: t.end };
+  t.end();
   throw new Error("It does not build: " + t.broken);
 }
 
@@ -119,7 +116,7 @@ export async function recordPy(
 ) {
   const { recordPython, lines } = await import("../../server/modules/trace/python.ts");
   const { ObjectTimeline } = await import("../../shared/trace/objects.ts");
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-trace-"));
+  const dir = scratch("ocsr-trace");
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);

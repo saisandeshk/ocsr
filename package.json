@@ -12,7 +12,7 @@
     "dev": "node server/main.ts --dev",
     "start": "node server/main.ts",
     "build": "vite build --config client/vite.config.ts && node client/compress.ts",
-    "check": "svelte-check --tsconfig client/tsconfig.json --threshold error && tsc -p server/tsconfig.json && tsc -p helper/tsconfig.json && prettier --check --log-level warn .",
+    "check": "svelte-check --tsconfig client/tsconfig.json --threshold error && tsc -p server/tsconfig.json && tsc -p helper/tsconfig.json && ([ ! -d app/node_modules/electron ] || tsc -p app/tsconfig.json) && prettier --check --log-level warn .",
     "format": "prettier --write --log-level warn .",
     "test": "node --test \"test/**/*.test.ts\""
   },

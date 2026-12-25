@@ -19,6 +19,8 @@ const slug = (s: string) =>
 
 export class Workspaces {
   private made = 0;
+  /** Called when something in it stands in front of the reader, and again while they go on in it. */
+  onShow: (w: Workspace) => void = () => {};
   dir(id: string) {
     if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Fail(400, "That is not a workspace.");
     const d = join(base, id);
@@ -61,11 +63,19 @@ export class Workspaces {
     renameSync(f + ".new", f);
     return w;
   }
-  list(): WorkspaceCard[] {
+  /** Unnamed, with nothing in it: what a slip on “New workspace” leaves. It is not listed, and the next new one is this one. */
+  private blank(w: Workspace) {
+    return w.name === "Untitled" && !w.sources.length && readdirSync(join(base, w.id)).every((f) => f === ".ocsr");
+  }
+  private all() {
     return readdirSync(base, { withFileTypes: true })
       .filter((e) => e.isDirectory() && !e.name.startsWith("."))
-      .map((e) => {
-        const w = this.get(e.name);
+      .map((e) => this.get(e.name));
+  }
+  list(): WorkspaceCard[] {
+    return this.all()
+      .filter((w) => !this.blank(w))
+      .map((w) => {
         const files = readdirSync(join(base, w.id), { withFileTypes: true })
           .filter((f) => f.isFile() && !f.name.startsWith("."))
           .map((f) => f.name)
@@ -90,6 +100,8 @@ export class Workspaces {
       String(o.name || "")
         .trim()
         .slice(0, 120) || "Untitled";
+    const blank = name === "Untitled" && !o.sources?.length && this.all().find((w) => this.blank(w));
+    if (blank) return blank;
     const stem = slug(name);
     let id = stem;
     for (let n = 2; existsSync(join(base, id)); n++) id = `${stem}-${n}`;
@@ -129,6 +141,7 @@ export default function (app: App) {
   app.route("GET", "/api/workspaces/:id", (c) => {
     const w = all.get(c.params.id);
     w.opened = Date.now();
+    all.onShow(w);
     return { ...all.save(w), dir: all.dir(w.id) };
   });
   // Two windows on one workspace: the last change to a field wins, and the other window hears about it.
@@ -136,6 +149,7 @@ export default function (app: App) {
     const { id: _, created: __, dir: ___, ...change } = await c.json();
     const w = all.save({ ...all.get(c.params.id), ...change });
     if (change.name) app.emit("workspaces");
+    if (change.sources || change.active) all.onShow(w);
     return { ok: true, name: w.name };
   });
   // Deleting moves the folder to ~/ocsr/trash, where it stays until you empty it.

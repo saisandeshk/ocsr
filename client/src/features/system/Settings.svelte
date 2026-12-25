@@ -17,6 +17,7 @@
   let sure = $state(false);
   let checking = $state(false);
   let courses = $state.raw<Course[]>([]);
+  /** Parts that are here and could not be read. */ let hurt = $state.raw<string[]>([]);
   let faults = $state.raw<Record<string, string>>({});
   let fetching = $state(false);
   let newest = $state(false);
@@ -52,8 +53,11 @@
     material();
   };
   const material = () =>
-    api.get<{ sources: Course[] }>("/content").then(
-      (c) => (courses = c.sources),
+    api.get<{ sources: Course[]; hurt: string[] }>("/content").then(
+      (c) => {
+        courses = c.sources;
+        hurt = c.hurt;
+      },
       () => {},
     ); // when the desk is away, the others say so
   load();
@@ -70,7 +74,7 @@
     newest = false;
     faults = {};
     try {
-      courses = (await api.post<{ sources: Course[] }>("/content/refresh")).sources;
+      ({ sources: courses, hurt } = await api.post<{ sources: Course[]; hurt: string[] }>("/content/refresh"));
       newest = true;
     } catch (e) {
       fail(e);
@@ -207,6 +211,9 @@
         )}{/if}{#if s.lines.linux}{@render line(
           "Or in a terminal on Linux",
           s.lines.linux,
+        )}{/if}{#if s.lines.tab}{@render line(
+          "Or install nothing: this opens the way for a browser, each time",
+          s.lines.tab,
         )}{/if}{#if s.laptops.length}{@render line(
           `To lock a laptop out, run this on ${s.name}`,
           `ocsr laptop remove ${s.laptops.length === 1 ? s.laptops[0] : "NAME"}`,
@@ -262,6 +269,9 @@
             </span>{/if}
         </li>{/each}
     </ul>
+    {#each hurt as h (h)}<p class="wrong">
+        {h} could not be read and is left out. <code>ocsr logs</code> says what is wrong in it.
+      </p>{/each}
     {#each Object.values(faults) as f (f)}<p class="fault">{f}</p>{/each}{/if}
 
   <div class="head">

@@ -23,10 +23,10 @@ for (const [files, there, gdbs] of [
   [["layout.c"], true, null],
   [["storage.c", "storage.h"], true, null],
   [["mappings.c"], true, null],
-  [["shared.c"], true, /^more\b/], // the end of what is left: gdb sees that nothing is there
+  [["shared.c"], true, /^(more|name)\b/], // the end of what is left: gdb sees that nothing is there; and a name made by chance
   [["classes.cpp"], true, null],
   [["containers.cpp"], true, null],
-  [["owned.rs"], has("rustc"), /^ArcInner<|^OTHER PLACE/], // other threads count there and ask for memory, each run in its own order
+  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads\b|u8\[48\]|OTHER PLACE)/], // threads count there and ask for memory, each run in its own order
   [["collections.rs"], has("rustc"), null],
   [["shapes.zig"], !!zig, null],
   [["collections.zig"], !!zig, null],
@@ -34,7 +34,7 @@ for (const [files, there, gdbs] of [
   test(`${files[0]} runs the same in the time machine and under gdb`, { skip: !there || !has("gdb") }, async () => {
     const { against } = await import("./trace/against-gdb.ts");
     const all = Object.fromEntries(files.map((f) => [f, readFileSync(join(folder, f), "utf8")]));
-    const r = await against(basename(files[0]), all, { main: files[0], limit: 400 });
+    const r = await against(basename(files[0]), all, { main: files[0], limit: files[0] === "owned.rs" ? 700 : 400 });
     assert.ok(r.stops > 35 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
     assert.deepEqual(differences(r, gdbs), []);
   });

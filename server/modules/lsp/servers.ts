@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
+import { fitting, seen } from "../cells/checks.ts";
+import { certain, telling } from "./certain.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -29,8 +31,12 @@ export type Spec = {
   shown?: RegExp;
   /** It says when it begins to read all files and when it is done, even when it knew them already. */
   tells?: boolean;
-  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
-  diagnose?: (d: any, all: any[]) => any;
+  /** What it is given instead of a text, as many lines of the same length. */
+  seen?: (text: string, path: string) => string;
+  /** Which of the problems it reports are any. */
+  fitting?: (list: any[], text: string, path: string) => any[];
+  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
+  diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
   mend?: Record<string, (result: any, text: string) => any>;
   /** Added below a document's text, for the server only. */
@@ -89,6 +95,7 @@ export function makeFlags(text: string) {
     ),
   ];
 }
+const MANY = 4000;
 function compileCommands(p: Place) {
   const files = p.files();
   const sources = files.filter((f) => /\.(c|h)$/i.test(f) || cpp.test(f));
@@ -101,7 +108,10 @@ function compileCommands(p: Place) {
   const gcc = which("gcc") || which("clang") || "gcc";
   const gxx = which("g++") || which("clang++") || "g++";
   const out: Record<string, { workingDirectory: string; compilationCommand: string[] }> = {};
-  for (const f of new Set([...(project ? [] : sources), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
+  // More than a few thousand would keep the machine busy for an hour. Then only what stands beside the open files is read.
+  const near = new Set(p.open().map((f) => dirname(f)));
+  const own = sources.length > MANY ? sources.filter((f) => near.has(dirname(f))) : sources;
+  for (const f of new Set([...(project ? [] : own), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
     const inside = f.startsWith(p.dir + "/");
     const stem = f.replace(/\.[^.]+$/, "");
     const isHeader = header.test(f) || !inside;
@@ -134,6 +144,17 @@ function compileCommands(p: Place) {
   return out;
 }
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
+/** Clang misses a `;` at the word that comes next, often on another line. To the reader it is missing where the line before ends. */
+export function unended(d: any, text: string) {
+  const { line, character } = d.range.start;
+  const all = text.split("\n");
+  if (!/^Expected ';'/.test(d.message) || all[line]?.slice(0, character).trim()) return;
+  const ends = (l: string) => l.replace(/\s*(\/\/[^"]*)?$/, "").length;
+  const i = all.slice(0, line).findLastIndex(ends);
+  if (i < 0) return;
+  const end = { line: i, character: ends(all[i]) };
+  return { start: end, end };
+}
 function cStyle() {
   const f = join(home, ".clang-format");
   if (!existsSync(f) && !existsSync(join(homedir(), ".clang-format")))
@@ -235,6 +256,7 @@ export const specs: Record<string, Spec> = {
         cmd,
         args: [
           "--background-index",
+          "--background-index-priority=normal", // somebody may be waiting for a new name
           "-j=4",
           "--completion-style=detailed",
           "--header-insertion=iwyu",
@@ -255,7 +277,7 @@ export const specs: Record<string, Spec> = {
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
-    diagnose(d, all) {
+    diagnose(d, all, text) {
       const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
       const notes = d.relatedInformation as any[] | undefined;
       if (/^In included file: /.test(d.message) && inside(notes?.[0]))
@@ -263,6 +285,7 @@ export const specs: Record<string, Spec> = {
       return {
         ...d,
         said: d.message,
+        at: unended(d, text),
         message: d.message.replace(/ \(fix(es)? available\)$/, ""),
         relatedInformation: notes?.filter(
           (n) =>
@@ -278,6 +301,9 @@ export const specs: Record<string, Spec> = {
 
   basedpyright: {
     tool: "basedpyright",
+    seen,
+    fitting: (list, text, path) => certain(fitting(list, text, path), text),
+    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);
@@ -292,6 +318,7 @@ export const specs: Record<string, Spec> = {
         disableOrganizeImports: true,
         analysis: {
           typeCheckingMode: "standard",
+          extraPaths: p.memo.path ?? [],
           autoImportCompletions: true,
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,
@@ -320,6 +347,7 @@ export const specs: Record<string, Spec> = {
                 "OptionalCall",
                 "OptionalOperand",
                 "PossiblyUnbound",
+                "PossiblyUnboundVariable",
                 "RedeclaredClass",
                 "TypedDictNotRequiredAccess",
                 "PrivateImportUsage",
@@ -336,6 +364,8 @@ export const specs: Record<string, Spec> = {
   // Formatting, imports, and the few checks that catch real mistakes rather than taste.
   ruff: {
     tool: "ruff",
+    seen,
+    fitting,
     async launch(p) {
       return {
         cmd: (await p.tools.ensure("ruff")).path,
@@ -573,8 +603,20 @@ export const specs: Record<string, Spec> = {
         logLevel: "error",
       },
     }),
-    // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
     mend: {
+      // What mends the code first, in words; then the ways to have ShellCheck be quiet about it.
+      "textDocument/codeAction": (r: any[]) => {
+        const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
+        const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+          const [, rule, where] = quiet(a) ?? [];
+          return {
+            ...a,
+            title: rule ? `Ignore ${rule} ${where === "this" ? "here" : "in this file"}` : says(a) || a.title,
+          };
+        });
+      },
+      // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
       "textDocument/hover": (r) => {
         const v = r?.contents?.value;
         if (!v?.startsWith("``` man")) return r;

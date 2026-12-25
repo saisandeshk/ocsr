@@ -57,6 +57,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    max-width: 100%;
     margin-top: 14px;
   }
   .act:empty {

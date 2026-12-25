@@ -27,6 +27,18 @@ export const town = () =>
             `<h1>First</h1><a id="two" href="/two">Two</a> <a id="blank" target="_blank" href="/three">Three</a> <a id="tube" href="https://youtu.be/aaaaaaaaaaa?t=12">Film</a> <a id="top" target="_top" href="/two">Top</a> <a id="pdf" href="/paper.pdf">Paper</a> <button id="push" onclick="history.pushState(1,'','/app/view');document.title='A view'">Push</button> <input id="name">${code}${long}`,
           ),
         );
+      // A book on the web: every chapter has the title of the book.
+      case "/book/1":
+        return html(page("The guide", '<h1>1 Begin</h1><a id="next" href="/book/2">Next</a>'));
+      case "/book/2":
+        return html(page("The guide", "<h1>2  Pointers\n and arrays</h1><p>They are not the same.</p>"));
+      case "/setup": // what one types, with what the shell answers; and a line that nobody has named
+        return html(
+          page(
+            "Set up",
+            `<h1>Set up</h1><pre class="console">$ mkdir made-here\nmkdir: created directory 'made-here'\n$ touch made-here/one</pre><p>Then:</p><pre id="then">cd made-here && touch two</pre><pre id="script">#!/bin/sh\necho a script</pre>`,
+          ),
+        );
       case "/two":
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/three":
@@ -38,6 +50,59 @@ export const town = () =>
             `<nav style="height:0;overflow:hidden"><a href="/two">Reduce it</a></nav><h1>Own</h1><p>To reduce is to fold.</p><my-code class="brush: js"></my-code>${long}<script>document.querySelector("my-code").attachShadow({mode:"open"}).innerHTML="<pre style='height:300px'><code>const total = list.reduce(add);\\nlog(total);</code></pre>"</script>`,
           ),
         );
+      case "/windows": // a window that signs someone in and tells the page that opened it, and a plain new tab by script
+        return html(
+          page(
+            "Windows",
+            `<h1>Windows</h1><button id="small" onclick="window.open('/small','_blank','width=420,height=300')">Sign in</button> <button id="tab" onclick="window.open('/three')">Tab</button><p id="said"></p><script>onmessage=(e)=>said.textContent=e.data</script>`,
+          ),
+        );
+      case "/small":
+        return html(
+          page("Small", `<h1>Small</h1><script>opener.postMessage("signed in",location.origin);close()</script>`),
+        );
+      case "/files": // a file that nobody could tell from its address
+        return html(page("Files", `<h1>Files</h1><button id="get" onclick="location.href='/give'">Get it</button>`));
+      case "/give":
+        r.writeHead(200, {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": 'attachment; filename="given.c"',
+        });
+        return r.end("int given;\n");
+      case "/members": {
+        // asks for a name by itself, as the pages of a course sometimes do
+        const right = q.headers.authorization === "Basic " + Buffer.from("ada:engine").toString("base64");
+        if (right) return html(page("Members", "<h1>Come in</h1>"));
+        r.writeHead(401, { "Content-Type": "text/html", "WWW-Authenticate": 'Basic realm="Solutions of the course"' });
+        return r.end(page("No", "<h1>Not without a name</h1>"));
+      }
+      case "/pretender": // a picture that would like to have a password
+        return html(page("Pretender", `<h1>Pretender</h1><img src="/members">`));
+      // Three pages that are wider than half a screen: a course made for a whole one, a text with a large figure, and a game that
+      // cuts itself off. Each knows how wide it was when it began.
+      case "/course/1":
+      case "/course/2":
+        return html(
+          page(
+            "The course " + pathname.at(-1),
+            `<script>began=innerWidth</script><table width="940"><tr><td><h1>Course</h1><a id="next" href="/course/2">Next week</a>${long.replaceAll("</p>", " To find one, a program begins at the first and goes from node to node.</p>")}</table>`,
+          ),
+        );
+      case "/figure":
+        return html(page("A figure", `<h1>Figure</h1><div id="figure" style="width:1300px;height:90px"></div>${long}`));
+      case "/game":
+        return html(
+          page("A game", `<style>html{overflow:hidden}</style><h1>Game</h1><div style="width:1500px">${long}</div>`),
+        );
+      case "/noisy":
+        return html(
+          page("Noisy", `<h1>Noisy</h1><div class="ad-banner">Buy this</div><script src="/ads/tag.js"></script>`),
+        );
+      case "/ads/tag.js":
+        r.writeHead(200, { "Content-Type": "text/javascript" });
+        return r.end("document.title = 'An advertisement ran'");
+      case "/spy": // wants the desk: its address is a guess any page can make
+        return html(page("Spy", "<h1>Spy</h1>"));
       case "/icon.svg":
         r.writeHead(200, { "Content-Type": "image/svg+xml" });
         return r.end(

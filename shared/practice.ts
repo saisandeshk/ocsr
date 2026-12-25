@@ -33,13 +33,21 @@ export type Checked = {
   ms: number;
   /** Nothing could be tested, and why. */ broken?: string;
   missing?: string[];
+  /** Those of them that the desk does not know as packages, and what to type to install them all by hand. */
+  unknown?: { names: string[]; command: string };
   problems?: Problem[];
   /** It was built once more, and passes: when it comes back, and when it was built before. */
   again?: { in: string; last: number };
 };
 /** A case someone wrote for a program of their own. What is left out is not checked. */
 export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };
-export type Checkable = { kind: Checked["kind"]; ref?: string; title?: string; solution?: boolean } | null;
+export type Checkable = {
+  kind: Checked["kind"];
+  ref?: string;
+  title?: string;
+  solution?: boolean;
+  /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
+} | null;
 /** Two texts as runs of what is alike and what is not, by word: [text, where it stands: both, only the first, only the second]. */
 export function differ(a: string, b: string): { a: [string, boolean][]; b: [string, boolean][] } {
   const cut = (s: string) => s.match(/\s+|[\w.+-]+|[^\s\w]/g) ?? [];

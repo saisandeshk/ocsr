@@ -297,11 +297,9 @@
           disabled={!machine.can(next)}
           onclick={() => machine.record(next)}
         >
-          Record {!next
-            ? "a program"
-            : /\.(h|hh|hpp|hxx|inc)$/.test(next)
-              ? "its program"
-              : next.split("/").pop()}{#if machine.can(next)}<kbd>
+          <span class="cut">
+            Record {!next ? "a program" : /\.(h|hh|hpp|hxx|inc)$/.test(next) ? "its program" : next.split("/").pop()}
+          </span>{#if machine.can(next)}<kbd>
               {pretty("Mod+Shift+Enter")}
             </kbd>{/if}
         </Button>{/snippet}

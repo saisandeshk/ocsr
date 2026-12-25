@@ -38,6 +38,7 @@ export type Shows = {
   load: () => Promise<{ default: Component<any> }>;
   props?: Record<string, any>;
   /** The file can be read as text too. */ text?: boolean;
+  /** What to call it where one goes from the text to this: "Page", "Table". */ name?: string;
 };
 type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
 
@@ -49,11 +50,13 @@ export class Tab {
   pinned = $state(false);
   doc = $state.raw<Doc | null>(null);
   shows = $state.raw<Shows | null>(null);
+  /** Whether it is read as text although it has a view of its own. Unset: as the last time this file was open. */
+  text?: boolean;
   /** When the file behind a picture or a table last changed. */
   at = $state(0);
   /** Not a file of the workspace: a library header, a comparison, assembly. */
   virtual?: { title: string; readonly: boolean };
-  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc">> = {}) {
+  constructor(path: string, o: Partial<Pick<Tab, "preview" | "pinned" | "virtual" | "shows" | "doc" | "text">> = {}) {
     this.path = path;
     Object.assign(this, o);
   }
@@ -102,6 +105,18 @@ class Ide {
   lang = $derived(this.tab?.doc?.lang ?? (this.active && !this.tab?.virtual ? langOf(this.active) : "text"));
   tree = $state.raw<Entry[]>([]);
   known = new Map<string, Entry>();
+  /** The language of what is being read beside the code, if it has one. */
+  suits = $state("");
+  /** The tree does not hold everything: this is a kernel. Its lower folders are read when somebody opens them. */
+  cut = $state(false);
+  /** Those that were opened. */
+  private deep = new Set<string>();
+  /** Every file by its name, in a tree that does not hold them all. */
+  private names = $state.raw<Entry[] | null>(null);
+  private listed = $derived.by(() => {
+    const flat = (l: Entry[]): Entry[] => l.flatMap((e) => (e.dir ? flat(e.children || []) : e.more ? [] : [e]));
+    return this.names ?? flat(this.tree);
+  });
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
@@ -139,6 +154,7 @@ class Ide {
     });
     this.docs.shown = (path) => this.isOpen(path) || this.held.has(path);
     this.docs.uri = (path) => this.uri(path);
+    this.docs.anew = (d) => this.anew(d);
     this.docs.cursors = (d) =>
       new Set(
         this.groups.flatMap((g) =>
@@ -163,16 +179,26 @@ class Ide {
   async load() {
     const w = desk.ws;
     if (!w) return;
-    if (this.ws === w.id) return void this.refresh();
+    if (this.ws === w.id) {
+      // Back from the map: everything is still here, but whoever left with the workspace has to hear that it is.
+      void this.refresh();
+      return void emit("ide", { id: w.id });
+    }
     const s = w.ide;
     this.ready = false;
     this.panel = s.panel ?? null;
     this.down = !!s.down;
+    this.plain = new Set(s.plain ?? []);
     await this.saveAll();
     this.reset();
     this.ws = this.docs.ws = w.id;
     drafts.begin();
     this.dir = w.dir || "";
+    // Where its tabs and its open folders are, should the tree not reach that far down.
+    const above = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf("/")));
+    const tabs: string[] = [...(s.tabs || []), ...(s.groups ?? []).flatMap((g: any) => g.tabs || [])];
+    const folders = Object.entries(s.folders ?? {}).flatMap(([p, open]) => (open ? [p] : []));
+    this.deep = new Set([...folders, ...tabs.map(above)].filter(Boolean));
     const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
     if (!came) {
@@ -186,7 +212,9 @@ class Ide {
     const groups = saved
       .map((x) => {
         const g = new Group();
-        g.tabs = (x.tabs || []).filter(here).map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p) }));
+        g.tabs = (x.tabs || [])
+          .filter(here)
+          .map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p), text: x.text?.[p] }));
         for (const [p, at] of Object.entries<number[]>(x.places || {})) g.places.set(p, at);
         return { g, active: here(x.active) ? x.active : g.tabs[0]?.path };
       })
@@ -199,7 +227,17 @@ class Ide {
     if (this.ws === w.id) {
       await this.rescue();
       emit("ide", { id: w.id });
+      // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
+      if (w.view === "code" && document.activeElement === document.body) this.offer();
     }
+  }
+  /** Back in a workspace where the code was being written: the cursor is in it again. */
+  private resume() {
+    if (desk.ws?.id === this.ws && desk.ws.side === "code" && desk.free && this.active) this.offer();
+  }
+  /** Nobody asked for the cursor. It comes only if the keyboard is still nobody's when the editor is there. */
+  private offer() {
+    this.enter(this.group, undefined, () => desk.free);
   }
   private reset() {
     for (const d of this.docs.all.values()) this.docs.drop(d);
@@ -212,6 +250,8 @@ class Ide {
     this.at = 0;
     this.tree = [];
     this.known.clear();
+    this.names = null;
+    this.naming = 0;
     this.loading.clear();
     this.docs.late = false;
     this.trail = [];
@@ -238,10 +278,17 @@ class Ide {
     const ws = this.ws;
     const back: string[] = [];
     for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
-      let away = false;
-      const old = await this.doc(d.path).catch((e) => void (away = !e.status));
+      if (this.ws !== ws) return; // another workspace was opened while they were read
+      let status = -1;
+      const old = await this.doc(d.path).catch((e) => void (status = e.status ?? -1));
       if (this.ws !== ws) return;
-      if (away) this.later(ws);
+      if (status === 0) this.later(ws);
+      if (status === 404) {
+        // The file is gone. What was typed in it is not.
+        await this.write({ [d.path]: d.text }, { open: false });
+        void drafts.drop(ws, d.path, d.key);
+        back.push(d.path);
+      }
       if (old === undefined) continue;
       const doc = old ?? this.docs.make(d.path, "");
       // What is being typed here comes first. Once it is saved, the other text meets it like any change on disk.
@@ -270,32 +317,64 @@ class Ide {
       if (doc.clash) await this.open(d.path);
       else await this.docs.push(doc).catch(fail);
     }
-    if (back.length) {
+    // Brought back where it belongs. If the reader is somewhere else by now, there is nothing here to show them.
+    if (back.length && this.ws === ws) {
       await this.refresh();
+      if (this.ws !== ws) return;
       toast(
         `Brought back what you typed in ${back.length > 2 ? back.length + " files" : back.join(" and ")} before the connection was lost`,
         { ms: 12_000, action: { label: "Show", run: () => void this.open(back[0]) } },
       );
     }
   }
-  files(list = this.tree): Entry[] {
-    return list.flatMap((e) => (e.dir ? this.files(e.children || []) : e.more ? [] : [e]));
+  files(): Entry[] {
+    return this.listed;
+  }
+  /** Reads a folder below the edge of the tree. */
+  async expand(path: string) {
+    if (this.deep.has(path)) return;
+    this.deep.add(path);
+    await this.refresh();
+  }
+  /** Files with a view of their own that the owner reads as text. */
+  private plain = new Set<string>();
+  private naming = 0;
+  private async name(ws: string) {
+    const now = Date.now();
+    if (now - this.naming < 5000) return;
+    this.naming = now;
+    const all = await api.get<string[]>(`/workspaces/${ws}/names`).catch(() => null);
+    if (all && this.ws === ws && this.cut)
+      this.names = all.map((path) => ({
+        name: path.slice(path.lastIndexOf("/") + 1),
+        path,
+        dir: false,
+        size: 0,
+        at: 0,
+      }));
   }
   async refresh() {
     const ws = this.ws;
     if (!ws) return false;
-    const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null);
+    const open = [...this.deep].slice(-400);
+    const url = `/workspaces/${ws}/tree`;
+    const tree = await (open.length ? api.post<Entry[]>(url, { open }) : api.get<Entry[]>(url)).catch(() => null);
     if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
+    let cut = false;
     const walk = (l: Entry[]) => {
       for (const e of l) {
         known.set(e.path, e);
+        cut ||= !!(e.rest || e.more);
         if (e.children) walk(e.children);
       }
     };
     walk(tree);
     this.tree = tree;
     this.known = known;
+    this.cut = cut;
+    if (cut) void this.name(ws);
+    else this.names = null;
     // The tree says when each file last changed: that is how a window that was away finds out what it missed.
     for (const d of this.docs.all.values()) {
       const e = known.get(d.path);
@@ -316,6 +395,7 @@ class Ide {
           .filter((t) => t.pinned)
           .map((t) => t.path),
         active: g.tab?.virtual ? null : g.active,
+        text: Object.fromEntries(files(g).flatMap((t) => (t.text === undefined ? [] : [[t.path, t.text]]))),
         places: Object.fromEntries(
           files(g).flatMap((t) => (g.places.has(t.path) ? [[t.path, g.places.get(t.path)!]] : [])),
         ),
@@ -330,6 +410,7 @@ class Ide {
         groups,
         at: this.at,
         down: this.down,
+        plain: [...this.plain].filter((p) => this.known.has(p)),
       },
     });
   }
@@ -356,9 +437,10 @@ class Ide {
       const again = this.docs.all.get(path);
       if (again) return again;
       const d = this.docs.make(path, f.text, {
-        lang: desk.ws?.ide.langs?.[path],
+        lang: desk.ws?.ide.langs?.[path] ?? (f.broken ? "json" : f.lang),
         virtual: !!f.shown || path[0] === "/",
       });
+      d.broken = f.broken ?? "";
       d.at = f.at;
       d.encoding = f.encoding ?? "utf-8";
       this.redraw(path);
@@ -368,6 +450,18 @@ class Ide {
     });
     this.loading.set(path, job);
     return job;
+  }
+  /** The file reads as another kind of text now. */
+  private anew(d: Doc) {
+    for (const g of this.groups) {
+      this.remember(g);
+      for (const t of g.tabs) if (t.doc === d) t.doc = null;
+    }
+    this.docs.drop(d);
+    for (const g of this.groups) {
+      this.put(g, true);
+      if (g.tab?.path === d.path) void this.open(d.path, { group: g, focus: false, still: true });
+    }
   }
   /** The text of a file as it is now, saved or not. */
   async text(path = this.active || "") {
@@ -405,7 +499,8 @@ class Ide {
       preview?: boolean;
       focus?: boolean;
       /** In the other group. */ beside?: boolean;
-      /** As text, even when it has a view of its own or is not really text. */ as?: "text";
+      /** As text, even when it has a view of its own or is not really text; or in that view. It stays so for this file. */
+      as?: "text" | "view";
       group?: Group;
       still?: boolean;
     } = {},
@@ -432,8 +527,15 @@ class Ide {
     this.front(g, path);
     if (desk.ws?.view === "read" && !o.still) desk.setView("both");
     try {
-      if (o.as || o.line) t.shows = null;
-      else if (!t.doc) t.shows ??= viewOf(path);
+      const view = viewOf(path);
+      if (view && o.as) {
+        t.text = o.as === "text";
+        // Beside its text it is a second look, and says nothing about the next time.
+        if (!o.beside) this.plain[t.text ? "add" : "delete"](path);
+      }
+      if (o.as === "text" || o.line) t.shows = null;
+      else if (o.as) t.shows = view;
+      else if (!t.doc) t.shows ??= (t.text ?? this.plain.has(path)) ? null : view;
       if (!t.shows && !t.doc) {
         const d = await this.doc(path, o.as === "text");
         if (!g.tabs.includes(t)) return this.release(d);
@@ -570,7 +672,9 @@ class Ide {
       this.when(g, () => {
         const now = hands();
         const moved = now.at !== from.at || now.given !== from.given;
-        if (still() && !(moved && now.at?.matches("input, textarea:not(.inputarea)"))) g.editor?.focus();
+        // Somebody has begun to write elsewhere meanwhile: in a field, or in the notes.
+        const writes = now.at?.matches("input, textarea, [contenteditable]") && !now.at.closest(".monaco-editor");
+        if (still() && !(moved && writes)) g.editor?.focus();
       }),
     );
   }
@@ -601,7 +705,15 @@ class Ide {
   attach(g: Group, e: Ed | null) {
     if (!e) this.remember(g);
     g.editor = e;
-    if (e) this.put(g);
+    if (!e) return;
+    this.editors.forEach((f) => f(g, e));
+    this.put(g);
+  }
+  private editors = new Set<(g: Group, e: Ed) => unknown>();
+  /** Calls back with the editor of each group when it is made, before it shows its first text. */
+  onEditor(f: (g: Group, e: Ed) => unknown) {
+    this.editors.add(f);
+    return () => void this.editors.delete(f);
   }
   /** The cursor moved in a group's editor. */
   moved(g: Group) {
@@ -840,7 +952,7 @@ class Ide {
     if (o.over) await Promise.all(Object.keys(files).map((p) => this.docs.look(p)));
     if (o.open !== false) await this.open(typeof o.open === "string" ? o.open : Object.keys(files)[0]);
   }
-  async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string }) {
+  async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string; sure?: boolean }) {
     const under = (p: string) => p === o.path || p.startsWith(o.path + "/");
     if (o.do === "move" && o.to)
       for (const f of this.moving)
@@ -885,13 +997,17 @@ class Ide {
             m.set(to(p), l);
             m.delete(p);
           }
+      // One that is another kind of text under its new name is opened anew.
+      const kind = (p: string) => langOf(p) === "notebook";
       const next = new Map(
-        old.map((d) => [d.path, this.docs.rename(d, to(d.path), desk.ws?.ide.langs?.[d.path])] as const),
+        old
+          .filter((d) => kind(d.path) === kind(to(d.path)))
+          .map((d) => [d.path, this.docs.rename(d, to(d.path), desk.ws?.ide.langs?.[d.path])] as const),
       );
       for (const g of this.groups) {
         for (const t of g.tabs)
           if (!t.virtual && under(t.path)) {
-            t.doc &&= next.get(t.path)!;
+            t.doc &&= next.get(t.path) ?? null;
             if (g.active === t.path) g.active = to(t.path);
             t.path = to(t.path);
           }
@@ -1044,15 +1160,13 @@ class Ide {
       this.docs.again(0);
       await this.rescue();
     });
-    on("desk", () => void this.load().catch(fail));
+    on("desk", () => void this.load().then(() => this.resume(), fail));
+    on("leaving", () => this.keep());
     drafts.arrive(
       () => this.ws ?? "",
       () => this.ready && void this.rescue(),
     );
-    addEventListener("pagehide", () => {
-      this.keep();
-      this.docs.leave();
-    });
+    addEventListener("pagehide", () => this.docs.leave());
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) void this.saveAll();
     });

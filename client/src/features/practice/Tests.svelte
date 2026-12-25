@@ -11,6 +11,7 @@
     Minus,
     Plus,
     Repeat2,
+    SquareTerminal,
     Trash2,
     X,
   } from "@lucide/svelte";
@@ -25,6 +26,7 @@
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
   import { fetchDoc } from "../lesson/docs";
+  import { runner, runs } from "../run/run.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
   let { active }: { active: boolean } = $props();
@@ -80,23 +82,27 @@
   );
   /** Whether the time machine can follow this test: it needs a program it can record, and a test that has a run of its own. */
   const watchable = (t: Result) =>
-    !!commands["trace.record"] && t.id !== "end" && traced.has(langOf(checker.path ?? ""));
+    !!commands["trace.record"] && t.id !== "end" && !checker.what?.langs && traced.has(langOf(checker.path ?? ""));
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
+{#snippet text(whole: string, parts: [string, boolean][], kind: string)}<pre>{#if /^\n+$/.test(whole)}<i
+        >an empty line</i
+      >{:else}{#each parts as [s, x]}{#if x}<mark class={kind}>{s}</mark>{:else}{s}{/if}{:else}<i>nothing</i
+        >{/each}{/if}</pre>{/snippet}
 {#snippet two(t: Result)}{const d = $derived(differ(t.got ?? "", t.want ?? ""))}{const big = $derived(
     (t.got ?? "").includes("\n") || (t.want ?? "").includes("\n") || (t.got ?? "").length > 70,
   )}
   <div class={["two", { big }]}>
     <div>
       <span class="label">Yours</span>
-      <pre>{#each d.a as [s, x]}{#if x}<mark class="got">{s}</mark>{:else}{s}{/if}{:else}<i>nothing</i>{/each}</pre>
+      {@render text(t.got ?? "", d.a, "got")}
     </div>
     <div>
       <span class="label">
         {t.op === "is close to" ? "Close to" : t.op === "prints, in any order" ? "In any order" : "Expected"}
       </span>
-      <pre>{#each d.b as [s, x]}{#if x}<mark class="want">{s}</mark>{:else}{s}{/if}{:else}<i>nothing</i>{/each}</pre>
+      {@render text(t.want ?? "", d.b, "want")}
     </div>
   </div>{/snippet}
 <div class="tests">
@@ -138,16 +144,31 @@
           </Button>{/snippet}
       </Blank>{/if}
     {#if r?.missing?.length}<div class="say">
-        <p>{r.missing.join(" and ")} {r.missing.length > 1 ? "are" : "is"} not installed here.</p>
-        <Button look="path" size="s" busy={checker.busy} onclick={() => checker.install(r!.missing!)}>
-          Install {r.missing.length > 1 ? "them" : "it"}
-        </Button>
+        {#if r.unknown}<p>
+            The desk knows no package named {#each r.unknown.names as n, i (n)}{i ? " or " : ""}<code>{n}</code>{/each}.
+            If it is spelled right, install it from a terminal.
+          </p>
+          <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(r!.unknown!.command)}>
+            Write the command
+          </Button>
+        {:else}<p>The tests need {r.missing.length > 1 ? "them" : "it"} to start.</p>
+          <Button look="path" size="s" busy={checker.busy} onclick={() => checker.install(r!.missing!)}>
+            Install {r.missing.length > 1 ? "them" : "it"}
+          </Button>{/if}
       </div>
     {:else if r?.broken}<div class="say">
         <p class="pre">
           {#each r.broken.split("`") as t, i}{#if i % 2}<code>{t}</code>{:else}{t}{/if}{/each}
         </p>
-        {#if r.problems?.length && can("problems.next")}<Button size="s" onclick={() => ide.show("problems")}>
+        {#if r.problems?.length}{const p = $derived(r.problems[0])}<button
+            class="link"
+            onclick={() => void ide.open(p.path, { line: p.line, column: p.column })}
+          >
+            {p.path.split("/").pop()}:{p.line}
+          </button>{/if}{#if (r.problems?.length ?? 0) > 1 && can("problems.next")}<Button
+            size="s"
+            onclick={() => ide.show("problems")}
+          >
             Show the problems
           </Button>{/if}
       </div>{/if}
@@ -224,7 +245,7 @@
               </p>{/if}
           </div>{/if}
       </div>{/each}
-    {#if checker.path && (own.length || !checker.what)}<section>
+    {#if checker.path && (own.length || (!checker.what && runs.has(langOf(checker.path))))}<section>
         <h3>Your own cases</h3>
         {#each own as c, i}<div class="case">
             <button class="head" onclick={() => (editing = editing === i ? -1 : i)}>
@@ -517,6 +538,9 @@
     text-decoration: underline;
     text-decoration-color: var(--line-3);
     text-underline-offset: 3px;
+  }
+  .link:first-child {
+    margin-left: 0;
   }
   .link:hover {
     color: var(--ink);

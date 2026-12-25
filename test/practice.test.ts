@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { differ, type Checked } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
+const which = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(join(p, tool)));
 let d: Desk;
 let w = "";
 let here = false;
@@ -59,6 +60,21 @@ test("a problem: untouched it fails, half right it says what is wrong, solved it
   assert.equal(all.passed, all.total);
   assert.ok((await d.api("GET", "/progress")).data.marks[ref].passed);
 });
+test("the rows of an array stand under each other", async (t) => {
+  if (!here) return t.skip();
+  const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(
+    (f: any) => f.path === "_load.py",
+  );
+  if (!loader) return t.skip();
+  await write({
+    "rows/_load.py": loader.text,
+    "rows/solution.py": "def twice(k, a):\n    return a\n",
+    "rows/tests.py":
+      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_it():\n    assert twice(7, np.eye(2)).sum() == 4\n",
+  });
+  const call = (await check("rows/solution.py")).results[0].call!.split("\n");
+  assert.equal(call[0].indexOf("[1."), call[1].indexOf("[0."));
+});
 test("a mistake in your own code is shown in your own code, and an endless loop ends", async () => {
   await write({
     "mine/stack.py": "def push(s, x):\n    return s.append(y)\n",
@@ -70,7 +86,15 @@ test("a mistake in your own code is shown in your own code, and an endless loop 
   assert.deepEqual(r.results[0].own, { path: "mine/stack.py", line: 2 });
   assert.equal((await check("mine/test_stack.py")).total, 1);
   await write({ "mine/broken.py": "def f(:\n", "mine/test_broken.py": "import broken\n" });
-  assert.match((await check("mine/broken.py")).broken!, /SyntaxError|invalid syntax/);
+  const broken = await check("mine/broken.py");
+  assert.match(broken.broken!, /^`broken\.py` cannot be loaded yet\. SyntaxError: [^\n]+$/);
+  assert.deepEqual([broken.problems![0].path, broken.problems![0].line], ["mine/broken.py", 1]);
+  await write({ "mine/broken.py": "import math\n\nlimit = maths.inf\n" });
+  const stops = await check("mine/broken.py");
+  assert.match(stops.broken!, /NameError: name 'maths' is not defined/);
+  assert.equal(stops.problems![0].line, 3);
+  await write({ "mine/broken.py": "def g(): pass\n", "mine/test_broken.py": "from broken import f\n" });
+  assert.equal((await check("mine/broken.py")).broken, "The tests ask for `f`, and `broken.py` has no such name.");
 });
 test("a program is held against its cases: output, status, files", async (t) => {
   await write({
@@ -103,7 +127,7 @@ test("a program is held against its cases: output, status, files", async (t) => 
   assert.equal(bad.problems![0].line, 1);
 });
 test("check.h: tests for C fail one by one, and a crash is only one of them", () => {
-  const dir = mkdtempSync(join(tmpdir(), "check-"));
+  const dir = scratch("check");
   try {
     writeFileSync(
       join(dir, "t.c"),
@@ -176,7 +200,7 @@ test("whoever runs a test may be killed: the test does not run on by itself", as
   await asked;
   await until("nothing of it is left", () => !holding(own.home, own.pid).length);
 
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-spin-"));
+  const dir = scratch("ocsr-spin");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "t.c"), '#include "check.h"\nTEST_WITHIN(spins, 60) { for (volatile int i = 0;; i++) {} }\n');
   execFileSync("gcc", ["-w", "-I" + join(root, "native/include"), join(dir, "t.c"), "-lm", "-o", join(dir, "t")]);
@@ -186,4 +210,175 @@ test("whoever runs a test may be killed: the test does not run on by itself", as
   const it = child();
   p.kill("SIGKILL");
   await until("nothing of it is left", () => !existsSync("/proc/" + it));
+});
+const told = (c: Checked) =>
+  Object.fromEntries(
+    c.results.map((r) => [r.name, r.ok === null ? "skipped" : r.ok ? "ok" : (r.want ?? r.error ?? "")]),
+  );
+test("tests in Rust: of a package, of a loose file and its modules, and one that ends the program", async (t) => {
+  if (!which("cargo")) return t.skip("no cargo");
+  const bank = `pub fn sum(a: i32, b: i32) -> i32 {
+    a + b
+}
+pub fn nth(v: &[i32], i: usize) -> i32 {
+    v[i]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_numbers() {
+        assert_eq!(sum(1, 2), 3);
+    }
+    #[test]
+    fn wrong_sum() {
+        println!("about to");
+        assert_eq!(sum(1, 2), 4, "adding");
+    }
+    #[test]
+    fn past_the_end() {
+        nth(&[1], 3);
+    }
+    #[test]
+    #[ignore]
+    fn later() {}
+    #[test]
+    fn leaves() {
+        std::process::exit(3);
+    }
+}
+`;
+  const main = 'mod bank;\n\nfn main() {\n    println!("{} {}", bank::sum(1, 2), bank::nth(&[1], 0));\n}\n';
+  await write({
+    "pkg/Cargo.toml": '[package]\nname = "pkg"\nversion = "0.1.0"\nedition = "2024"\n',
+    "pkg/src/main.rs": main,
+    // Here the others have their answers when it ends the program, there they do not.
+    "pkg/src/bank.rs": bank.replace(
+      "std::process::exit(3)",
+      "std::thread::sleep(std::time::Duration::from_millis(400)); std::process::exit(3)",
+    ),
+    "loose/main.rs": main,
+    "loose/bank.rs": bank,
+    "alone.rs": "fn main() {}\n",
+  });
+  assert.equal((await d.api("GET", `/check/${w}?path=alone.rs`)).data, null);
+  assert.equal((await d.api("GET", `/check/${w}?path=pkg/src/main.rs`)).data.langs, true);
+  for (const path of ["pkg/src/main.rs", "loose/bank.rs"]) {
+    const c = await check(path);
+    assert.deepEqual(told(c), {
+      "Small numbers": "ok",
+      "Wrong sum": "4",
+      "Past the end": "Panic",
+      Later: "skipped",
+      Leaves: "",
+    });
+    const by = (name: string) => c.results.find((r) => r.name === name)!;
+    const file = path.replace("main", "bank");
+    assert.deepEqual([by("Wrong sum").got, by("Wrong sum").message, by("Wrong sum").out], ["3", "adding", "about to"]);
+    assert.deepEqual(by("Wrong sum").at, { path: file, line: 19 });
+    assert.deepEqual(by("Past the end").own, { path: file, line: 5 });
+    assert.deepEqual(by("Past the end").at, { path: file, line: 22 });
+    assert.match(by("Leaves").message!, /status 3/);
+  }
+  await write({ "loose/bank.rs": bank.replace("a + b", "a + c") });
+  const broken = await check("loose/bank.rs");
+  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.problems![0].line, 2);
+});
+test("tests in Go: a table, a panic, one that is skipped, and an error in the code", async () => {
+  await write({
+    "go/sum.go": "package main\n\nfunc Sum(a, b int) int { return a + b }\n\nfunc main() { println(Sum(1, 2)) }\n",
+    "go/other.go": "package main\n\nfunc main() {}\n",
+    "go/sum_test.go": `package main
+
+import "testing"
+
+func TestSumOfTwo(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		a, b, want int
+	}{{"small", 1, 2, 3}, {"below zero", -1, -2, -4}} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := Sum(c.a, c.b); got != c.want {
+				t.Errorf("Sum(%d, %d) = %d; want %d", c.a, c.b, got, c.want)
+			}
+		})
+	}
+}
+
+func TestSkip(t *testing.T) { t.Skip("later") }
+
+func TestPanics(t *testing.T) {
+	var a []int
+	_ = a[Sum(1, 2)]
+}
+`,
+  });
+  const c = await check("go/sum.go");
+  assert.deepEqual(told(c), {
+    "Sum of two: small": "ok",
+    "Sum of two: below zero": "-4",
+    Skip: "skipped",
+    Panics: "Panic",
+  });
+  const wrong = c.results[1];
+  assert.deepEqual([wrong.call, wrong.got, wrong.at], ["Sum(-1, -2)", "-3", { path: "go/sum_test.go", line: 12 }]);
+  assert.equal(c.results[3].at!.line, 22);
+  await write({ "go/sum.go": "package main\n\nfunc Sum(a, b int) int { return a + c }\n" });
+  const broken = await check("go/sum_test.go");
+  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.problems![0].path, "go/sum.go");
+});
+test("tests in Zig: values, texts, one that is skipped, and a panic that leaves the rest undone", async () => {
+  const f = (body: string) =>
+    `const std = @import("std");\n\npub fn add(a: i32, b: i32) i32 {\n    return a + b;\n}\n${body}`;
+  await write({
+    "z.zig": f(`
+test "small numbers" {
+    try std.testing.expectEqual(3, add(1, 2));
+}
+
+test "wrong" {
+    std.debug.print("hello\\n", .{});
+    try std.testing.expectEqual(@as(i32, 5), add(1, 2));
+}
+
+test "later" {
+    return error.SkipZigTest;
+}
+
+test add {
+    try std.testing.expect(add(1, 1) == 3);
+}
+
+test "text" {
+    try std.testing.expectEqualStrings("abc", "abd");
+}
+
+test "crash" {
+    var i: usize = 2;
+    _ = &i;
+    const a = [_]i32{ 1, 2 };
+    try std.testing.expectEqual(3, a[i]);
+}
+
+test "after" {}
+`),
+  });
+  const c = await check("z.zig");
+  assert.deepEqual(told(c), {
+    "Small numbers": "ok",
+    Wrong: "5",
+    Later: "skipped",
+    Add: "",
+    Text: "abc",
+    Crash: "Panic",
+    "1 more": "skipped",
+  });
+  assert.deepEqual([c.results[1].got, c.results[1].out, c.results[1].at], ["3", "hello", { path: "z.zig", line: 13 }]);
+  assert.equal(c.results[4].got, "abd");
+  assert.equal(c.results[5].at!.line, 32);
+  assert.deepEqual([c.passed, c.total], [1, 6]);
 });

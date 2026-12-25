@@ -1,0 +1,8 @@
+[
+  { "name": "The program prints the numbers of the lines", "files": { "trees": "oak\nelm\noak tree\n" }, "args": "oak trees", "stdout": "1\n3\n" },
+  { "name": "The text is in no line", "files": { "trees": "oak\nelm\n" }, "args": "fir trees", "stdout": "", "code": 0 },
+  { "name": "A line counts once, however often the text is in it", "files": { "trees": "oak oak oak\n" }, "args": "oak trees", "stdout": "1\n" },
+  { "name": "An empty file", "files": { "none": "" }, "args": "oak none", "stdout": "", "code": 0 },
+  { "name": "A file that is not there", "args": "oak none", "stdout": "", "code": 1 },
+  { "name": "A folder", "args": "oak .", "stdout": "", "code": 1 }
+]

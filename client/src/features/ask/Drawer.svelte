@@ -1,7 +1,18 @@
 <script lang="ts">
   // Questions about what is in front of you, and their answers. Under the question stands what went along with it.
   import { onMount, tick, untrack } from "svelte";
-  import { ArrowUp, Copy, NotebookPen, PanelBottom, PanelRight, RotateCw, Square, Trash2, X } from "@lucide/svelte";
+  import {
+    ArrowUp,
+    ChevronDown,
+    Copy,
+    NotebookPen,
+    PanelBottom,
+    PanelRight,
+    RotateCw,
+    Square,
+    Trash2,
+    X,
+  } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
@@ -10,12 +21,13 @@
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
+  import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
   import { onColor, paint } from "../notes/color";
   import { html } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
-  import { asking, type Turn } from "./ask.svelte";
+  import { asking, HOW, type Turn } from "./ask.svelte";
 
   let log: HTMLElement;
   let version = $state(0);
@@ -31,8 +43,41 @@
   });
   const rank = (kind: string) => ["tests", "state", "output", "page", "moment", "code"].indexOf(kind);
 
+  const others = $derived(asking.people.filter((p) => p.value !== asking.using));
+  /** How thoroughly, and by whom: where there is something to choose. */
+  const ways = (): Item[] => {
+    const pick = (change: Parameters<typeof asking.choose>[0]) => () => {
+      asking.choose(change);
+      asking.field?.focus();
+    };
+    const how: Item[] =
+      asking.using === "own"
+        ? []
+        : [
+            { heading: "How" },
+            ...HOW.map((h) => ({
+              label: h.label,
+              checked: asking.how === h.value,
+              run: pick({ how: h.value }),
+            })),
+          ];
+    const who: Item[] = others.length
+      ? [
+          { heading: "Who answers" },
+          ...asking.people.map((p) => ({
+            label: p.label,
+            note: asking.spent[p.value],
+            checked: asking.using === p.value,
+            run: pick({ using: p.value }),
+          })),
+        ]
+      : [];
+    return [...how, ...who];
+  };
+
   onMount(() => {
     void asking.load();
+    void asking.look();
     asking.enter();
     const again = () => version++;
     const off = [onColor(again), onMath(again)];
@@ -112,7 +157,20 @@
   <header>
     <h2>Ask</h2>
     <span class="push"></span>
-    {#if asking.turns.some((t) => t.thread === asking.thread)}<Button
+    {#if asking.using && (asking.using !== "own" || others.length)}<Menu align="end" width={200} items={ways}>
+        {#snippet button({ toggle, open })}<Button
+            look="quiet"
+            size="s"
+            about="How thoroughly it is answered, and by whom"
+            pressed={open}
+            onclick={toggle}
+          >
+            {asking.using === "own" ? asking.name("own") : HOW.find((h) => h.value === asking.how)!.label}<ChevronDown
+              size={12}
+              strokeWidth={1.75}
+            />
+          </Button>{/snippet}
+      </Menu>{/if}{#if asking.turns.some((t) => t.thread === asking.thread)}<Button
         look="quiet"
         size="s"
         icon={RotateCw}
@@ -138,7 +196,24 @@
         {#if t.answer}<div class="prose" {@attach draw(t)}></div>{/if}
         {#if t.live && !t.answer}<p class="wait" role="status">{t.thinking ? "Thinking" : "Reading"}</p>{/if}
         {#if t.error}<p class="bad">{t.error}</p>
-          <Button size="s" onclick={() => asking.again(t)}>Ask again</Button>{/if}
+          <div class="more">
+            <Button size="s" onclick={() => asking.again(t)}>Ask again</Button>
+            {#if !t.lost && others.length === 1}<Button size="s" onclick={() => asking.again(t, others[0].value)}>
+                Ask {others[0].label}
+              </Button>
+            {:else if !t.lost && others.length}<Menu
+                items={() =>
+                  others.map((p) => ({
+                    label: p.label,
+                    note: asking.spent[p.value],
+                    run: () => asking.again(t, p.value),
+                  }))}
+              >
+                {#snippet button({ toggle, open })}<Button size="s" pressed={open} onclick={toggle}>
+                    Ask another<ChevronDown size={12} strokeWidth={1.75} />
+                  </Button>{/snippet}
+              </Menu>{/if}
+          </div>{/if}
         {#if t.answer && !t.live}<div class="acts">
             <Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={() => note(t)} /><Button
               look="quiet"
@@ -326,6 +401,10 @@
     color: var(--bad);
     font: var(--t-ui);
     line-height: 1.5;
+  }
+  .more {
+    display: flex;
+    gap: 6px;
   }
   .acts {
     display: flex;

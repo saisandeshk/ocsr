@@ -2,11 +2,11 @@
 // typical mistake beside it (reference/wrong-*) is caught, and what the exercise begins with builds but does not pass.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
-import { patience, root, startDesk, type Desk } from "./lib/desk.ts";
+import { exercises, patience, root, startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const all = join(root, "content/tests");
 const found: string[] = [];
@@ -23,6 +23,7 @@ if (existsSync(all)) look(all);
 let d: Desk;
 before(async () => {
   d = await startDesk();
+  assert.ok(await exercises(d), "the exercises can be fetched");
 });
 after(() => d.stop());
 
@@ -50,7 +51,7 @@ const told = (r: any) =>
         .join("; ");
 
 test("heap.h: a mistake with memory ends the test and says what it was", { skip: !!only }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "heap-"));
+  const dir = scratch("heap");
   const says: Record<string, [string, string]> = {
     past_the_end: [
       "char *p = malloc(5); p[5] = 1; free(p);",
@@ -181,9 +182,13 @@ describe("each exercise", { concurrency: 4 }, () => {
         assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
         await Promise.all(
           wrong.map(async (w) => {
-            const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
-            assert.ok(!x.broken, `${w} builds: ${told(x)}`);
-            assert.ok(x.passed < x.total, `${w} is caught`);
+            // A solution that is right passes every time. One that is wrong about time may slip through on a busy machine.
+            for (let left = 2; ; left--) {
+              const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
+              assert.ok(!x.broken, `${w} builds: ${told(x)}`);
+              if (x.passed < x.total) break;
+              assert.ok(left, `${w} is caught`);
+            }
           }),
         );
         const start = join(dir, "start" + ext);

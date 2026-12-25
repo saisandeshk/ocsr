@@ -1,7 +1,7 @@
 // Python, through debugpy. It speaks the standard protocol, so a stop is put together here from its many small answers.
 import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { Go, Point, PointState, Thread, Value, View } from "../../../shared/debug.ts";
 import { Dap } from "./dap.ts";
 import { cannot, type Engine, type Hooks, type Look, type Seen, type Spot, type Start } from "./engine.ts";
@@ -46,7 +46,11 @@ export class Python implements Engine {
   }
 
   async start(o: Start) {
-    const python = await this.tools.python();
+    const {
+      python,
+      env,
+      package: of,
+    } = await this.tools.python(o.built.program, o.dir, o.built.module ? [o.built.module] : []);
     const where = await this.tools.debugpy(python);
     this.dir = o.dir;
     this.entry = o.first;
@@ -96,7 +100,11 @@ export class Python implements Engine {
       type: "python",
       request: "launch",
       console: "integratedTerminal",
-      ...(o.built.module ? { module: o.built.module } : { program: o.built.program }),
+      ...(o.built.module
+        ? { module: o.built.module }
+        : of
+          ? { module: of + "." + basename(o.built.program, ".py") }
+          : { program: o.built.program }),
       args: words(o.built.args),
       cwd: o.built.cwd,
       python: [python, "-X", "frozen_modules=off"],
@@ -109,7 +117,7 @@ export class Python implements Engine {
       env: {
         PYDEVD_DISABLE_FILE_VALIDATION: "1",
         PYTHONDONTWRITEBYTECODE: "1",
-        PYTHONPATH: [join(import.meta.dirname, "python"), o.env.PYTHONPATH].filter(Boolean).join(":"),
+        PYTHONPATH: [join(import.meta.dirname, "python"), env.PYTHONPATH ?? o.env.PYTHONPATH].filter(Boolean).join(":"),
       },
     });
     await Promise.race([ready, launched]);

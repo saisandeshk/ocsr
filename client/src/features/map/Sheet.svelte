@@ -116,7 +116,7 @@
   </div>
   <footer>
     <Button look="path" size="l" class="open" onclick={() => openTopic(topic, { path: home })}>
-      Open{#if next && !known}<small class="cut">{next.verb} · {next.title}</small>{/if}<ArrowRight
+      {#if next && !known}<span>{next.verb}</span><small class="cut">{next.title}</small>{:else}Open{/if}<ArrowRight
         size={16}
         strokeWidth={2}
       />

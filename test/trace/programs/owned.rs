@@ -159,11 +159,6 @@ fn main() {
     let branch = Rc::new(Leaf { value: Cell::new(5), parent: RefCell::new(Weak::new()), kids: RefCell::new(vec![Rc::clone(&leaf)]) });
     *leaf.parent.borrow_mut() = Rc::downgrade(&branch);
     leaf.value.set(4);
-    let shared = Arc::new(Mutex::new(0));
-    let threads: Vec<_> = (0..2).map(|i| { let s = Arc::clone(&shared); std::thread::spawn(move || { *s.lock().unwrap() += i; }) }).collect();
-    for t in threads {
-        t.join().unwrap();
-    }
     let mut future = Box::pin(both(1));
     let mut context = Context::from_waker(Waker::noop());
     let mut polls = 0;
@@ -184,5 +179,11 @@ fn main() {
     println!("{:?} {:?} {} {} {} {}", letter_maybe, slice, bits, length.0, words["a"], unsafe { *pointer });
     println!("{} {} {:?} {} {} {}", order.len(), unique.len(), heap.peek(), queue.len(), answer, polls);
     println!("{} {} {:?} {} {} {} {} {}", shown, evens.len(), range, kids, sum, area, deep, shape.area() + TABLE[1] as f64);
+    // Threads come last: whatever is allocated after them stands where it does by chance.
+    let shared = Arc::new(Mutex::new(0));
+    let threads: Vec<_> = (0..2).map(|i| { let s = Arc::clone(&shared); std::thread::spawn(move || { *s.lock().unwrap() += i; }) }).collect();
+    for t in threads {
+        t.join().unwrap();
+    }
     let _ = (unit, nothing, shared);
 }

@@ -8,12 +8,23 @@ import { emit, on } from "../../core/events.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
+import { kinds } from "../../ide/symbols";
 import { Connection } from "./connection";
 import { at, marker, problem } from "./convert";
 import { apply, fromServer } from "./edits";
 import { teach } from "./places";
 import { provide } from "./providers";
 
+/** A name somewhere on the machine. `path` is what `ide.open` takes; `own` when it is a file of the workspace. */
+export type Name = {
+  name: string;
+  kind: string;
+  of?: string;
+  path: string;
+  own: boolean;
+  line: number;
+  column: number;
+};
 export type Tool = {
   name: string;
   what: string;
@@ -73,8 +84,14 @@ class Languages {
   }
 
   private follow(model: M.editor.ITextModel) {
-    if (model.uri.scheme === "file")
-      for (const name of serversFor[langOf(model.uri.path)] || []) this.link(name)?.add(model);
+    if (model.uri.scheme !== "file") return;
+    const lang = langOf(model.uri.path);
+    const go = () => (serversFor[lang] || []).forEach((name) => this.link(name)?.add(model));
+    if (lang !== "notebook") return go();
+    // One written for R, or one that cannot be read, is not Python. Whose text this is, is known a moment later.
+    queueMicrotask(() => {
+      if (!model.isDisposed() && [...ide.docs.all.values()].some((d) => d.model === model && d.lang === lang)) go();
+    });
   }
   private link(name: string) {
     const id = desk.ws?.id;
@@ -177,6 +194,42 @@ class Languages {
           .catch(() => null);
         if (r) await apply(fromServer(ide.monaco!, r));
       }
+  }
+
+  /** Names in all files, as far as the servers of the languages that are open know them. */
+  async names(query: string): Promise<Name[]> {
+    const lists = await Promise.all(
+      [...this.links.values()]
+        .filter((c) => c.caps?.workspaceSymbolProvider)
+        .map((c) => c.ask("workspace/symbol", { query }).catch(() => null)),
+    );
+    return lists.flatMap((l: any[] | null) =>
+      (l ?? [])
+        .filter((s) => s.location.range)
+        .map((s) => ({
+          name: s.name,
+          kind: kinds[s.kind - 1] ?? "",
+          of: s.containerName || undefined,
+          ...this.place(s.location),
+        })),
+    );
+  }
+  place(l: { uri: string; range: any }) {
+    const uri = ide.monaco!.Uri.parse(l.uri);
+    const path = ide.pathOf(uri);
+    return {
+      path: path ?? uri.path,
+      own: path !== null,
+      line: l.range.start.line + 1,
+      column: l.range.start.character + 1,
+    };
+  }
+  /** From a header to its source, and back. */
+  async twin() {
+    const m = ide.editor?.getModel();
+    const uri = m && (await this.main(m)?.ask("textDocument/switchSourceHeader", { uri: m.uri.toString() }));
+    if (uri) await ide.open(ide.pathOf(ide.monaco!.Uri.parse(uri)) ?? ide.monaco!.Uri.parse(uri).path);
+    else toast(`Nothing found that goes with ${ide.active?.split("/").pop()}`);
   }
 
   /* ── Documentation ───────────────────────────────────────────────────── */

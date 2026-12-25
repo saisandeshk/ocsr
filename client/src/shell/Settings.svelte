@@ -46,6 +46,7 @@
       id: "look.theme",
       title: "Switch between dark and light",
       group: "View",
+      also: "theme",
       run: () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
     },
   );

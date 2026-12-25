@@ -10,14 +10,35 @@ import type { Checkable, Checked, OwnCase, Result } from "../../../shared/practi
 import type { App } from "../../app.ts";
 import { root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
-import { imports, importsOf, type Pythons } from "../../python.ts";
+import { imports, importsOf, looking, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
+import { unbuilt } from "../run/build.ts";
+import { Files, fromPython } from "../run/problems.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
+import { hasTests, langs } from "./langs.ts";
 import { alone, unit } from "./unit.ts";
+
+/** Tests that could not even begin: the mistake that stopped them, in the reader's own file or in what the tests ask of it. */
+function unloaded(broken: string, cause: string | undefined, tests: string[], own: Files): Partial<Checked> {
+  const f = cause ? fromPython(cause, own) : null;
+  if (!f?.crash.path) return { broken };
+  const { what, why, path } = f.crash;
+  const asked = /^module '([\w.]+)' has no attribute '(\w+)'|^cannot import name '(\w+)' from '([\w.]+)'/.exec(
+    why ?? "",
+  );
+  if (asked && tests.includes(basename(path)))
+    return {
+      broken: `The tests ask for \`${asked[2] ?? asked[3]}\`, and \`${asked[1] ?? asked[4]}.py\` has no such name.`,
+    };
+  return {
+    broken: `\`${basename(path)}\` cannot be loaded yet. ${what}${why ? `: ${why}` : ""}`,
+    problems: f.problems,
+  };
+}
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
 class Warm {
@@ -66,7 +87,15 @@ class Warm {
     this.start();
   }
   run(
-    o: { dir: string; files: string[]; own: string[]; limit?: number; env?: Record<string, string> },
+    o: {
+      dir: string;
+      files: string[];
+      own: string[];
+      limit?: number;
+      env?: Record<string, string>;
+      /** More folders with modules of the project, and the outermost that belongs to it. */ above: string[];
+      top: string;
+    },
     on: (m: any) => void,
     signal?: AbortSignal,
   ): Promise<any> {
@@ -92,10 +121,12 @@ class Warm {
   }
 }
 
+const absent = (missing: string[]) =>
+  `${new Intl.ListFormat("en-GB").format(missing)} ${missing.length > 1 ? "are" : "is"} not installed here.`;
 /** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
 export type Trial = { end: () => void } & (
   | { kind: "program"; args?: string; stdin: string; cwd?: string }
-  | { kind: "pytest"; python: string; folder: string; id: string }
+  | { kind: "pytest"; python: string; env: Record<string, string>; folder: string; id: string }
   | { kind: "built"; exe: string; cwd: string; env: Record<string, string> }
 );
 
@@ -171,6 +202,7 @@ export default function (app: App) {
       );
       if (files.length) return { kind: "tests", files };
     }
+    if (hasTests(inside(dir, path), dir)) return { kind: "tests", langs: true };
     return null;
   }
 
@@ -184,16 +216,18 @@ export default function (app: App) {
   ): Promise<Checked> {
     const folder = dirname(inside(dir, path));
     const here = readdirSync(folder);
-    const mods = [
-      ...new Set([...files, ...here.filter((f) => python(f) && !isTest(f))].flatMap((f) => importsOf(join(folder, f)))),
-    ];
-    const { python: py, missing } = await pythons.pick(folder, [...new Set(["pytest", ...mods])]);
+    // The checks of an exercise load the solution by its place, without naming it.
+    const loaded = here.includes("_load.py") ? here.filter((f) => python(f) && !isTest(f)) : [basename(path)];
+    const mods = [...files, "conftest.py", ...loaded].flatMap((f) => importsOf(join(folder, f)));
+    const { python: py, missing, above } = await pythons.pick(folder, [...new Set(["pytest", ...mods])], dir);
     const out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
+    const unknown = missing.filter((m) => !pythons.offers(m));
     if (missing.length)
       return {
         ...out,
         missing,
-        broken: `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`,
+        broken: absent(missing),
+        ...(unknown.length ? { unknown: { names: unknown, command: pythons.command(missing, folder, dir) } } : {}),
       };
     const place = (p?: { path: string; line: number }) =>
       p && { path: posix.join(posix.dirname(path), p.path), line: p.line };
@@ -206,11 +240,13 @@ export default function (app: App) {
         ),
         limit: 60,
         env,
+        above,
+        top: dir,
       },
       (m) => {
         if (m.count !== undefined) out.total = m.count;
         if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
-        if (m.broken) out.broken = m.broken;
+        if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
       },
       signal,
     );
@@ -254,7 +290,7 @@ export default function (app: App) {
       ms: 0,
       problems: b.problems,
     };
-    if (!b.ok) return { ...out, broken: b.message || "It does not build yet. The Problems panel says why." };
+    if (!b.ok) return { ...out, broken: unbuilt(b) };
     const args = b.args.map((a) => (!isAbsolute(a) && existsSync(join(b.cwd, a)) ? join(b.cwd, a) : a));
     const one = async (c: Case & OwnCase, i: number): Promise<Result> => {
       const at = mkdtempSync(join(tmpdir(), "ocsr-case-"));
@@ -436,7 +472,8 @@ export default function (app: App) {
           missing: x.missing,
         };
       }
-    } else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
+    } else if (w?.langs) r = await langs({ workspace, dir, path, runs, signal });
+    else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
     else {
       const list = [...(w?.doc?.cases ?? []), ...own];
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
@@ -460,20 +497,12 @@ export default function (app: App) {
       if ("broken" in t) throw new Fail(400, t.broken!);
       return { kind: "built", ...t };
     }
+    if (w?.langs) throw new Fail(400, "Only the whole program can be recorded, not one of its tests.");
     if (w?.kind === "tests" && !w.unit) {
-      const { python: py, missing } = await pythons.pick(
-        folder,
-        [
-          ...new Set([
-            "pytest",
-            ...w.files!.flatMap((f) => importsOf(join(folder, f))),
-            ...importsOf(join(folder, basename(path))),
-          ]),
-        ].filter((m) => !existsSync(join(folder, m + ".py"))),
-      );
-      if (missing.length)
-        throw new Fail(400, `${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not installed here.`);
-      return { kind: "pytest", python: py, folder, id, end: () => {} };
+      const mods = [...w.files!, basename(path)].flatMap((f) => importsOf(join(folder, f)));
+      const { python: py, missing, above } = await pythons.pick(folder, [...new Set(["pytest", ...mods])], dir);
+      if (missing.length) throw new Fail(400, absent(missing));
+      return { kind: "pytest", python: py, env: looking(above), folder, id, end: () => {} };
     }
     const c = [...(w?.doc?.cases ?? []), ...own][Number(id)] as (Case & OwnCase) | undefined;
     if (!c) throw new Fail(404, "This case no longer exists.");
@@ -499,12 +528,12 @@ export default function (app: App) {
     const p = c.query("path");
     if (!p) return null;
     const w = await what(spaces.dir(c.params.workspace), p).catch(() => null);
-    if (w?.kind === "tests" && !w.unit)
+    if (w?.files)
       void pythons
         .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
-    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution } : null;
+    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution, langs: w.langs } : null;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     const { path, cases: own } = await c.json();

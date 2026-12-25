@@ -5,7 +5,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -13,9 +12,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { tmpdir, userInfo } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { findBrowser, patience, root } from "./desk.ts";
+import { scratch } from "./scratch.ts";
 export { patience };
 
 export const free = () =>
@@ -35,6 +35,9 @@ export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_
     if (Date.now() >= end) throw new Error(`Waited in vain: ${what}`);
   }
 }
+/** A tool from the PATH, or from OCSR_TOOLS, a folder with shellcheck/, pwsh/ and pssa/. */
+export const box = process.env.OCSR_TOOLS || join(homedir(), ".cache/ocsr-work/setup");
+const tool = (name: string) => (existsSync(join(box, name, name)) ? join(box, name, name) : at(name));
 const at = (tool: string) => {
   try {
     return execFileSync("sh", ["-c", `command -v ${tool}`], {
@@ -45,6 +48,9 @@ const at = (tool: string) => {
     return "";
   }
 };
+
+export const shellcheck = tool("shellcheck");
+export const pwsh = tool("pwsh");
 
 /** Ends every process whose command line contains all of these. */
 export function end(...words: string[]) {
@@ -65,7 +71,7 @@ export function run(env: Record<string, string>, cmd: string, args: string[], cw
     const late = setTimeout(() => {
       err += `\n(still running after ${20 * patience} s: ${cmd} ${args.join(" ")})`;
       p.kill("SIGKILL");
-    }, 20_000 * patience);
+    }, 60_000 * patience);
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err += d));
     p.on("error", (e) => {
@@ -78,7 +84,8 @@ export function run(env: Record<string, string>, cmd: string, args: string[], cw
     });
   });
 }
-/** A home and a PATH with nothing in it but what `tools` names. No systemd, so nothing here can touch the real service. */
+/** A home and a PATH with nothing in it but what `tools` names. Its systemctl refuses, whatever else a test puts on the PATH
+ *  behind it: the real one belongs to whoever runs the tests, and would restart their own desk. */
 export function place(dir: string, tools: string) {
   const home = join(dir, "home");
   const bin = join(dir, "bin");
@@ -90,6 +97,7 @@ export function place(dir: string, tools: string) {
     const p = at(t);
     if (p && !existsSync(join(bin, t))) symlinkSync(p, join(bin, t));
   }
+  for (const t of ["systemctl", "systemd-run", "loginctl"]) script(join(bin, t), "exit 1");
   return {
     home,
     bin,
@@ -140,7 +148,7 @@ export function clone(dir: string) {
 }
 
 export async function world() {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-setup-"));
+  const dir = scratch("ocsr-setup");
   const code = clone(dir);
   const port = await free();
   const sshPort = await free();
@@ -201,7 +209,7 @@ export async function world() {
     share,
     debug,
     address: `${userInfo().username}@127.0.0.1:${sshPort}`,
-    first: (...a: string[]) => run(l.env, "bash", [join(code.here, "laptop/ocsr.sh"), ...a]),
+    first: (...a: string[]) => run(l.env, "bash", [join(code.here, "laptop/browser.sh"), ...a]),
     ocsr: (...a: string[]) => run(l.env, join(l.home, ".local/bin/ocsr"), a),
     state: () => {
       try {

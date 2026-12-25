@@ -1,17 +1,17 @@
 // Opens the desk the way the laptop does: Brave, with the helper loaded and its own page in the window.
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type RequestListener } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Frame } from "playwright-core";
 import { HELPER_ORIGIN } from "../../shared/helper.ts";
 import { type Desk, findBrowser, patience, root } from "./desk.ts";
+import { scratch } from "./scratch.ts";
 
 export async function openHelped(
   d: Pick<Desk, "base" | "key">,
   o: { width?: number; height?: number; hash?: string; args?: string[]; change?: (dir: string) => void } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-helper-"));
+  const dir = scratch("ocsr-helper");
   const ext = join(dir, "helper");
   cpSync(join(root, "helper"), ext, { recursive: true });
   const setup = (c: object, file = "config.json") => writeFileSync(join(ext, file), JSON.stringify(c));

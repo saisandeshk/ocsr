@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Maximum literal",
+    "stdin": "LDI r2 255\n",
+    "stdout": "18ff\n"
+  },
+  {
+    "name": "Two registers",
+    "stdin": "ADD r2 r1\n",
+    "stdout": "2900\n"
+  },
+  {
+    "name": "Branch to zero",
+    "stdin": "JZ r3 0\n",
+    "stdout": "5c00\n"
+  },
+  {
+    "name": "No operands",
+    "stdin": "HALT\n",
+    "stdout": "f000\n"
+  },
+  {
+    "name": "Truncation",
+    "stdin": "LDI r1 256\n",
+    "stdout": "error\n"
+  },
+  {
+    "name": "Bad register",
+    "stdin": "ST r4 0\n",
+    "stdout": "error\n"
+  },
+  {
+    "name": "An operand too many",
+    "stdin": "HALT 0\n",
+    "stdout": "error\n"
+  },
+  {
+    "name": "A number with something behind it",
+    "stdin": "LD r0 2x\n",
+    "stdout": "error\n"
+  }
+]

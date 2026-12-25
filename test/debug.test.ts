@@ -290,24 +290,24 @@ test("an endless loop is paused, input is asked for, and children end with the s
   await w.shot();
   await w.says(/child x 2/);
   await w.ask({ do: "stop" });
-  await new Promise((r) => setTimeout(r, 500));
-  assert.ok(
-    !readdirSync("/proc").some(
-      (p) =>
-        /^\d+$/.test(p) &&
-        (() => {
-          try {
-            return (
-              readFileSync(`/proc/${p}/environ`, "utf8").includes("OCSR_DEBUG=") &&
-              readFileSync(`/proc/${p}/cmdline`, "utf8").includes(`/debug/${ws}/`)
-            );
-          } catch {
-            return false;
-          }
-        })(),
-    ),
-    "a process stayed behind",
-  );
+  const left = () =>
+    readdirSync("/proc").filter((p) => {
+      try {
+        return (
+          /^\d+$/.test(p) &&
+          readFileSync(`/proc/${p}/environ`, "utf8").includes("OCSR_DEBUG=") &&
+          readFileSync(`/proc/${p}/cmdline`, "utf8").includes(`/debug/${ws}/`)
+        );
+      } catch {
+        return false;
+      }
+    });
+  for (const end = Date.now() + 4000 * patience; left().length; await new Promise((r) => setTimeout(r, 50)))
+    if (Date.now() > end)
+      assert.fail(
+        "a process stayed behind: " +
+          left().map((p) => readFileSync(`/proc/${p}/cmdline`, "utf8").replaceAll("\0", " ") + /State.*/.exec(readFileSync(`/proc/${p}/status`, "utf8"))), // prettier-ignore
+      );
   w.close();
 });
 
@@ -376,12 +376,33 @@ test("Rust: strings, collections, enums, and a panic", { skip: !has("rustc") && 
   w.go("continue");
   s = await w.shot();
   assert.equal(s.title, "Panicked");
-  assert.match(s.detail!, /the len is 3 but the index is/);
+  assert.match(s.detail!, /the len is 3 but the index is \d+\. In \S+, called from \w+\.$/);
   assert.equal(s.frames[s.frame].line, at("shapes.rs", "v[i]"));
   await w.ask({ do: "stop" });
   w.close();
 });
 
+test("Python: a part of a package, and a test beside it, find the project they belong to", async () => {
+  const files = {
+    "shop/pay/__init__.py": "",
+    "shop/pay/money.py": "def add(a, b):\n    return a + b\n",
+    "shop/pay/till.py": "from .money import add\ntotal = add(2, 2)\nprint(total)\n",
+    "shop/tests/test_money.py": "from pay.money import add\n\ndef test_add():\n    assert add(1, 2) == 3\n",
+  };
+  await d.api("POST", `/workspaces/${ws}/files`, { do: "write", path: "", files });
+  const w = await open();
+  for (const [path, line] of [
+    ["shop/pay/till.py", 3],
+    ["shop/tests/test_money.py", 4],
+  ] as const) {
+    void w.launch(path, [{ id: path, kind: "line", path, line }]);
+    const s = await w.shot();
+    assert.deepEqual([s.title, s.frames[0].path, s.frames[0].line], ["Stopped at a breakpoint", path, line]);
+    w.go("continue");
+    assert.equal((await w.ended()).title, "Ended normally");
+  }
+  w.close();
+});
 test("Python: objects, generators, a library call, and an exception nobody catches", async () => {
   const w = await open();
   await w.ask({

@@ -11,9 +11,11 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
+  import { languages } from "../languages/languages.svelte";
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
+  import { former } from "./former";
   import { hintFor } from "./hints";
   import { runner } from "./run.svelte";
   import { amount, code, took } from "./words";
@@ -29,6 +31,11 @@
   const crash = $derived(done ? s?.crash : undefined);
   const mine = $derived((crash?.frames || []).filter((f) => f.path));
   const hint = $derived(done && s ? hintFor(s) : null);
+  /** What became of something a library no longer has. */
+  const instead = $derived.by(() => {
+    const p = done && s?.lang === "python" && s.problems?.find((p) => p.severity === "error");
+    return p ? former(`${p.code}: ${p.message}`) : null;
+  });
   const native = $derived(s && ["c", "cpp"].includes(s.lang));
   const check = $derived(
     done &&
@@ -50,31 +57,41 @@
               ? "warn"
               : "bad",
   );
+  /** The first program of a language may wait for its compiler or its packages to arrive. */
+  const comes = $derived(s?.phase === "building" ? languages.tools[s.lang] : undefined);
   const says = $derived(
     !s
       ? ""
       : done
         ? s.message || "Finished"
         : s.phase === "building"
-          ? "Building"
+          ? comes && comes.phase !== "failed"
+            ? `${comes.phase === "installing" ? "Installing" : "Fetching"} ${comes.what}`
+            : "Building"
           : s.waiting
             ? "Waiting for input"
             : s.message || "Running",
   );
   const clock = $derived(!done && s ? Math.max(0, now - (s.phase === "running" ? runner.began : started)) : 0);
+  /** Named when it is not the file in front: a header runs its program, and a run stays here while one looks at other files. */
+  const other = $derived(s && s.path !== ide.active && s.path.split("/").pop());
   const facts = $derived(
     !s
       ? []
-      : done
-        ? [
-            s.runMs !== undefined && took(s.runMs),
-            s.peakKb && amount(s.peakKb * 1024),
-            s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
-          ].filter(Boolean)
-        : [
-            clock > 700 && took(clock, true),
-            s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
-          ].filter(Boolean),
+      : [
+          other,
+          ...(done
+            ? [
+                s.runMs !== undefined && took(s.runMs),
+                s.peakKb && amount(s.peakKb * 1024),
+                s.cached || !s.buildMs || s.buildMs < 5 || s.runMs === undefined ? "" : `built in ${took(s.buildMs)}`,
+              ]
+            : [
+                comes?.phase === "downloading" && `${amount(comes.loaded)} of ${amount(comes.total)}`,
+                clock > 700 && took(clock, true),
+                s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
+              ]),
+        ].filter(Boolean),
   );
   let old = "";
   $effect(() => {
@@ -142,7 +159,9 @@
       <i class={["lamp", tone]}></i><b class="cut" role="status">{says}</b><span class="num facts cut">
         {facts.join("  ·  ")}
       </span>
-      {#if runner.away}<span class="away">Connecting again. The program goes on.</span>{/if}
+      {#if runner.away}<span class="away">
+          Connecting again. {runner.stopping ? "The program is stopped then." : "The program goes on."}
+        </span>{/if}
       <span class="end">
         {#if crash && can("debug.start")}<Button
             size="s"
@@ -216,7 +235,35 @@
             {runner.installing ? "Installing" : "Install it and run again"}
           </Button>{/if}
       </div>{/if}
-    {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}>
+    {#if s.library && done}<div class="offer">
+        <p>
+          {#if s.library.startsWith("-m32")}This program is built for 32-bit machines (<code>-m32</code>), and this one
+            has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
+              {s.library}
+            </code> belongs to a library that is not on this machine.{/if}
+          {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
+            administrator.{/if}
+        </p>
+        {#if s.libraryBy === undefined}<Button
+            size="s"
+            look="path"
+            busy={!!runner.library}
+            onclick={() => runner.fetch(s!.library!)}
+          >
+            {runner.library || "Get it and run again"}
+          </Button>{:else if s.libraryBy}<Button
+            size="s"
+            icon={SquareTerminal}
+            onclick={() => runner.byHand(s!.libraryBy!)}
+          >
+            Write the command
+          </Button>{/if}
+      </div>{/if}
+    {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}
+    {#if hint && !instead}<button
+        class="hint"
+        onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}
+      >
         <BookOpen size={14} strokeWidth={1.75} /><span class="cut">
           <b>{hint.title}</b>
           {hint.many ? "are" : "is"} explained in {hint.lesson}
@@ -243,7 +290,7 @@
       What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
           "Mod+Enter",
         )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
-            Run {runner.path.split("/").pop()}
+            <span class="cut">Run {runner.path.split("/").pop()}</span>
           </Button>{/if}{/snippet}
     </Blank>{/if}
 </div>

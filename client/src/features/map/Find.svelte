@@ -47,7 +47,7 @@
     else if (e.key === "Escape") {
       if (q) q = "";
       else box.blur();
-    } else return;
+    } else if (e.key !== "/" || q) return; // the key that led here, pressed again, is no name
     e.preventDefault();
     e.stopPropagation();
   }

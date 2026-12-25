@@ -13,11 +13,11 @@
 // are shown, a vector as a list and a map as pairs, is held against the printers that come with the library.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { Type } from "../../shared/trace/program.ts";
 import type { Value } from "../../shared/trace/timeline.ts";
 import { record, tested } from "../lib/record.ts";
+import { scratch as folder } from "../lib/scratch.ts";
 const { recorderTools } = await import("../../server/modules/trace/native.ts");
 const { launch } = await import("../../server/modules/run/guard.ts");
 
@@ -30,7 +30,7 @@ export type Difference = { kind: string; where: string; what: string; here: stri
 export type Report = { name: string; stops: number; values: number; views: number; varies: number; problem?: string; differences: Difference[]; ms: number };
 
 const here = import.meta.dirname;
-const scratch = mkdtempSync(join(tmpdir(), "ocsr-gdb-"));
+const scratch = folder("ocsr-gdb");
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const poison = join(scratch, "poison.so");
 execFileSync("gcc", ["-O2", "-fPIC", "-shared", "-w", join(here, "poison.c"), "-o", poison]);

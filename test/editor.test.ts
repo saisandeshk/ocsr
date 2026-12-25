@@ -158,7 +158,7 @@ test("what is typed while the line is cut or silent is saved when it is back", a
   line.set("cut");
   await type("// while away\n");
   await until(
-    async () => /Kept in this browser/.test(await page.locator("body").innerText()),
+    async () => /Kept on this laptop/.test(await page.locator("body").innerText()),
     "it says where the text is",
   );
   assert.doesNotMatch(disk("main.c")!, /while away/);
@@ -215,6 +215,20 @@ test("a save whose answer was lost is known again, also when the window closes a
     "all three changes on the disk",
   );
 });
+test("what is taken back while nobody answers is taken back on the disk too", async () => {
+  await code();
+  await key("Control+End");
+  await until(async () => !/Kept on this laptop/.test(await page.locator("body").innerText()), "all is saved");
+  const whole = disk("main.c")!;
+  line.set("deaf");
+  await type("//oops");
+  await until(() => disk("main.c") === whole + "//oops", "written, and nobody was told");
+  line.set("cut");
+  await key("Control+z");
+  await until(async () => !(await text()).includes("//oops"), "taken back");
+  line.set("up");
+  await until(() => disk("main.c") === whole, "the disk has what the window shows", 15_000);
+});
 test("a window closed beside another one leaves its text to that one, which is typing itself", async () => {
   const other = await app.context.newPage();
   other.setDefaultTimeout(6000 * patience);
@@ -248,16 +262,61 @@ test("what another window leaves behind arrives, even when the browser says firs
           JSON.stringify({ ws, path, text: `// left in ${path}\n` + base, base, at: 0, owner }),
         );
       leave("main.c", main, "ghost-1");
+      leave("notes/gone.txt", "", "ghost-1");
       setTimeout(() => leave("src/list.h", list, "ghost-2"), 3);
     },
     [ws.id, main, list],
   );
   await until(() => disk("main.c") === "// left in main.c\n" + main, "the first text");
   await until(() => disk("src/list.h") === "// left in src/list.h\n" + list, "the second text");
+  await until(() => disk("notes/gone.txt") === "// left in notes/gone.txt\n", "the text of a file that is gone");
   await ghost.close();
+  rmSync(join(dir, "notes"), { recursive: true });
   writeFileSync(join(dir, "main.c"), main);
   writeFileSync(join(dir, "src/list.h"), list);
   await until(async () => !(await text()).includes("left in"), "the window follows the disk");
+});
+test("what is brought back into one workspace is not announced in another", async () => {
+  const other = (await d.api("POST", "/workspaces", { name: "Elsewhere" })).data;
+  await d.api("PUT", `/workspaces/${other.id}/file/b.txt`, { text: "nothing\n" });
+  await visit();
+  // Another window left a text for a file of this one, and saving it takes until the reader is somewhere else.
+  let held = false;
+  let on = () => {};
+  const gone = new Promise<void>((done) => (on = done));
+  await page.route("**/file/long.txt", async (r) => {
+    if (r.request().method() === "PUT") {
+      held = true;
+      await gone;
+    }
+    await r.continue();
+  });
+  const before = disk("long.txt")!;
+  const draft = { ws: ws.id, path: "long.txt", text: before + "left behind\n", base: before, at: 0, owner: "gone" };
+  const second = await app.context.newPage();
+  await second.goto(line.base + "/#/");
+  await second.evaluate(
+    (x) => localStorage.setItem(`ocsr:draft:${x.ws}\n${x.path}\n${x.owner}`, JSON.stringify(x)),
+    draft,
+  );
+  try {
+    await until(() => held, "it is being saved");
+    const said = await page.evaluate(() => (window as any).messages.length);
+    await page.evaluate((id) => (location.hash = "#/w/" + id), other.id);
+    await page.waitForFunction(() => document.title === "Elsewhere");
+    on();
+    await until(() => disk("long.txt") === draft.text, "it arrives where it belongs");
+    await page.locator(".ide").getByText("b.txt").first().waitFor();
+    await page.waitForTimeout(300);
+    assert.ok(!existsSync(join(d.home, "workspaces", other.id, "long.txt")), "and nowhere else");
+    assert.deepEqual(await page.evaluate((n) => (window as any).messages.slice(n), said), []);
+  } finally {
+    on();
+    await page.unroute("**/file/long.txt");
+    await second.close();
+    writeFileSync(join(dir, "long.txt"), before);
+    await visit();
+  }
 });
 test("text that could not be saved is there again when its workspace is opened again", async () => {
   await page.locator(".ide .native-edit-context, .ide textarea.inputarea").first().focus();
@@ -390,8 +449,7 @@ test("letters typed while a file gets another name go with it", async () => {
   });
   await file("plot.py").click();
   await key("F2");
-  const box = page.getByLabel("Name", { exact: true });
-  await box.press("Control+a");
+  await key("Control+a");
   await type("draw.py");
   await key("Enter");
   await code();

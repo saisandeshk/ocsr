@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { brief, pieces } from "../client/src/features/topic/prose.ts";
 import type { Atlas, Doc } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Needs the material on this machine (content/sources.json says where from). Without it there is nothing to test.
 let d: Desk;
@@ -38,6 +39,37 @@ test("the map holds every topic, and every link on it exists", async (t) => {
   assert.deepEqual((await d.api("GET", "/content")).data.missing, []);
   for (const p of atlas.paths) for (const id of p.topics) assert.ok(atlas.topics[id], `${p.id} names ${id}`);
   for (const x of topics) for (const n of x.needs) assert.ok(atlas.topics[n], `${x.id} needs ${n}`);
+  const python = atlas.topics["python-in-depth"].resources.find((r) => r.title === "Practical Python Programming")!;
+  assert.match(python.url, /^https:\/\/web\.archive\.org\//, "what is gone leads to where it is kept");
+  assert.match(python.use!, /taken the course off the web/);
+});
+
+test("addresses in a sentence become links under short names", () => {
+  const cut = (text: string) => pieces(text).map((p) => (p.url ? `<${p.text}>` : p.text));
+  const u = "https://x.org/a/b/06-policy-gradients.html";
+  assert.deepEqual(cut(`Ch. 6 (gradients, ${u}), then more`), [
+    "Ch. 6 (gradients, ",
+    "<x.org/…/06-policy-gradients>",
+    "), then more",
+  ]);
+  assert.equal(pieces(`(see ${u}).`)[1].url, u);
+  assert.equal(
+    pieces("https://en.wikipedia.org/wiki/C_(language).")[0].url,
+    "https://en.wikipedia.org/wiki/C_(language)",
+  );
+  assert.deepEqual(cut("[the files](https://x.org/f.zip) too"), ["<the files>", " too"]);
+  assert.deepEqual(pieces("run `uv sync`."), [{ text: "run " }, { text: "uv sync", code: true }, { text: "." }]);
+  assert.deepEqual(
+    [
+      "https://arxiv.org/abs/1409.0473",
+      "https://youtu.be/zduSFxRajkE",
+      "https://www.youtube.com/playlist?list=PL",
+      "https://github.com/o/r/tree/main/x",
+      "https://d2l.ai/chapter_x/index.html",
+      "https://x.org/",
+    ].map(brief),
+    ["arXiv 1409.0473", "YouTube", "YouTube playlist", "o/r", "d2l.ai/chapter_x", "x.org"],
+  );
 });
 
 test("a lesson, a part, an exercise, a project and a problem all open", async (t) => {
@@ -138,7 +170,7 @@ test("blocks prepared from lessons print what the lessons say they print", async
         jobs.push(
           (async () => {
             const f = (await d.api("GET", `/cell/${ref}?cell=${c.id}`)).data;
-            const dir = mkdtempSync(join(tmpdir(), "ocsr-cell-"));
+            const dir = scratch("ocsr-cell");
             const w = (await d.api("POST", "/workspaces", { name: `cell ${lang} ${c.id} ${ref.split("/")[1]}` })).data
               .id;
             try {

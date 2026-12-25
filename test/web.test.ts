@@ -1,7 +1,7 @@
 // Websites and videos beside the code: what an address is, what the server refuses to look at, and a walk through a small
 // town of awkward websites with the real helper in a real browser.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { isPrivate, mayFrame } from "../server/modules/web.ts";
@@ -215,6 +215,56 @@ test("a pasted link opens beside the code; its links, title, icon and history wo
   await (await at("/")).locator("#push").click();
   await h.until(async () => (await address()).endsWith("/app/view"), "a page that changes its own address is followed");
 });
+test("chapters that all have the title of their book are told apart by their heading", async () => {
+  await go(t.url + "/book/1");
+  await h.until(async () => (await tabs())[0] === "The guide", "the title of the book");
+  await (await at("/book/1")).locator("#next").click();
+  await h.until(async () => (await tabs())[0] === "2 Pointers and arrays", "the chapter");
+  await a().locator('.on [aria-label="Back"]').click();
+  await h.until(async () => (await tabs())[0] === "The guide", "and the book again");
+});
+test("a page that is too wide becomes smaller until its text is whole; the reader's own wish comes first", async () => {
+  await go(t.url + "/course/1");
+  let f = await at("/course/1");
+  /** How many of the page's own pixels there is room for, and where its text ends. */
+  const now = async (x = f): Promise<{ room: number; ends: number; began: number }> =>
+    x.evaluate(() => ({
+      room: innerWidth,
+      ends: Math.max(
+        ...[...document.querySelectorAll("p")].map((p) => {
+          const text = document.createRange();
+          text.selectNodeContents(p);
+          return text.getBoundingClientRect().right;
+        }),
+      ),
+      began: (window as any).began,
+    }));
+  await h.until(async () => (await now()).ends <= (await now()).room, "its text to be whole");
+  const { room } = await now();
+  assert.ok(room > 900 && room < 1000, `not smaller than it has to be: ${room}`);
+  await f.locator("#next").click();
+  f = await at("/course/2");
+  assert.ok(Math.abs((await now()).began - room) < 12, "the next page of this site begins that way");
+  assert.equal(await a().getByRole("button", { name: "back to its own size" }).count(), 0);
+  // The desk's window becomes narrower, and the page with it.
+  await h.page.setViewportSize({ width: 1400, height: 864 });
+  await h.until(async () => Math.abs((await now()).room - room) < 12, "as much of it in a narrower place");
+  await h.page.setViewportSize({ width: 1536, height: 864 });
+
+  await f.locator("h1").click();
+  await h.page.keyboard.press("Control+Equal");
+  await h.until(async () => (await now()).room < room - 40, "larger, as the reader wants it");
+  await a().getByRole("button", { name: "back to its own size" }).click();
+  await h.until(async () => Math.abs((await now()).room - room) < 12, "whole again");
+
+  for (const path of ["/figure", "/game"]) {
+    await go(t.url + path);
+    f = await at(path);
+    await h.until(async () => (await now()).room < 780, path + " at its own size");
+    await h.page.waitForTimeout(500);
+    assert.ok((await now()).room < 780, path + ` stays as it is: ${(await now()).room}`);
+  }
+});
 test("pages that forbid framing open, with the sign-ins of the browser, and their other rules stay in force", async () => {
   await go(t.url + "/deny");
   await h.until(
@@ -270,6 +320,10 @@ test("the desk's keys work inside a page, and Esc goes back to the code", async 
   await h.page.keyboard.press("Escape");
   await h.until(async () => (await a().locator("dialog[open]").count()) === 0, "the palette is closed");
   await f.locator("#name").click();
+  await h.until(
+    () => f.locator("#name").evaluate((e) => document.activeElement === e && document.hasFocus()),
+    "the page has the keys",
+  );
   await h.page.keyboard.type("abc");
   assert.equal(await f.locator("#name").inputValue(), "abc", "letters belong to the page");
   await f.locator("h1").click();
@@ -319,8 +373,8 @@ test("a passage goes to the notes with a link that leads back, and code goes to 
   await take(f, "def push(xs, x):");
 });
 /** Scrolls with the pointer resting on the code, moves it a little, and presses the button in the corner of the code. */
-async function take(f: Awaited<ReturnType<typeof at>>, text: string) {
-  const pre = f.locator("pre");
+async function take(f: Awaited<ReturnType<typeof at>>, text: string, which = "pre") {
+  const pre = f.locator(which);
   await pre.scrollIntoViewIfNeeded();
   await pre.hover();
   await h.page.mouse.wheel(0, 20);
@@ -328,9 +382,31 @@ async function take(f: Awaited<ReturnType<typeof at>>, text: string) {
   const b = (await pre.boundingBox())!;
   await h.page.mouse.move(b.x + 60, b.y + b.height / 2);
   await h.page.mouse.move(b.x + 64, b.y + b.height / 2);
-  await h.page.mouse.click(b.x + b.width - 21, b.y + 20);
-  await a().locator(".ide .view-line", { hasText: text }).first().waitFor();
+  await h.page.mouse.click(b.x + b.width - 21, b.y + Math.min(20, b.height / 2));
+  if (text) await a().locator(".ide .view-line", { hasText: text }).first().waitFor();
 }
+test("commands on a page go to a prompt and wait there, a script goes to the editor", async () => {
+  await go(t.url + "/setup");
+  const f = await at("/setup");
+  const made = (name: string) => existsSync(join(d.home, "workspaces", ws, "made-here", name));
+  /** The reader presses Enter once it is there; before that, an empty line does nothing. */
+  const enter = (name: string) =>
+    h.until(async () => {
+      await h.page.waitForTimeout(250);
+      if (!made(name)) await h.page.keyboard.press("Enter");
+      return made(name);
+    }, name);
+  await take(f, "", ".console");
+  await a().locator(".shell:not([hidden]) .xterm-screen").waitFor();
+  await h.page.waitForTimeout(700);
+  assert.ok(!made("one"), "nothing ran by itself");
+  await enter("one");
+  // The shell has nothing to do now, so the next command comes to the same one.
+  await take(f, "", "#then");
+  await enter("two");
+  assert.equal((await d.api("GET", "/terminals/" + ws)).data.length, 1);
+  await take(f, "echo a script", "#script");
+});
 test("code and words inside a page's own elements are code and words too", async () => {
   await go(t.url + "/own");
   const f = await at("/own");
