@@ -12,7 +12,9 @@
   let open = $state<Record<string, boolean>>({});
   let adding = $state("");
   /** What became of something the library no longer has. */
-  const instead = $derived(o.wrong[0] ? former(`${o.wrong[0].name}: ${o.wrong[0].text}`) : null);
+  const instead = $derived(
+    o.wrong[0] ? former(`${o.wrong[0].name}: ${o.wrong[0].text}`, o.wrong[0].calls.at(-1)?.text) : null,
+  );
   const link = {
     cause: "It was raised because of this:",
     during: "It happened while this was being handled:",
@@ -82,7 +84,7 @@
         >
           {adding === w.missing ? `Adding ${w.missing}` : `Add ${w.missing}`}
         </Button>
-      </p>{:else if w.missing && host.write}<p class="act">
+      </p>{:else if w.missing && host.write && !instead}<p class="act">
         <Button
           look="line"
           size="s"

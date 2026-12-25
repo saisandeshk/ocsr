@@ -85,7 +85,8 @@ export class Controls {
       this.put(id, news);
     }
     for (const x of m.cells ?? []) {
-      if (cells.has(x.id)) continue;
+      // One that is no control either was a cell, and was taken out of the text while it ran.
+      if (cells.has(x.id) || !this.all.has(x.id)) continue;
       const s = { id: x.id, facts: {}, outputs: [...this.sheet(x.id)] };
       change(s, x);
       this.sheets.set(x.id, s.outputs);

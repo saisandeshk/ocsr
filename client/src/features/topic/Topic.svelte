@@ -6,7 +6,7 @@
   import { finished, made } from "../../../../shared/progress";
   import { api } from "../../core/api";
   import { mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
-  import { desk } from "../../core/desk.svelte";
+  import { desk, identify } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
@@ -14,6 +14,7 @@
   import { onward } from "../map/graph";
   import { around, layers, links } from "../map/layout";
   import Junction from "./Junction.svelte";
+  import { pieces } from "./prose";
   import Station from "./Station.svelte";
   import {
     exercise,
@@ -150,11 +151,12 @@
   };
   const icon = (r: Resource) =>
     /video/.test(r.type) ? Play : /book/.test(r.type) ? BookOpen : /paper|article/.test(r.type) ? FileText : Globe;
-  async function read(r: Resource, e: MouseEvent) {
+  async function read(e: MouseEvent, what: () => Promise<Thing | null>) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     try {
-      await act(await resource(r));
+      const x = await what();
+      if (x) await act(x);
     } catch (x) {
       fail(x);
     }
@@ -289,17 +291,30 @@
               {#each s.list as r (r.url + r.title)}{const Icon = $derived(icon(r)),
                   key = $derived(r.url + r.title)}
                 <li>
-                  <a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(r, e)}>
+                  <a href={r.url} target="_blank" rel="noopener" onclick={(e) => read(e, () => resource(r))}>
                     <Icon size={15} strokeWidth={1.75} /><b>{r.title}</b>
                   </a>
                   <p class="by">{[r.by, kinds[r.type] ?? "", r.free ? "" : "Paid"].filter(Boolean).join(" · ")}</p>
-                  {#if r.use}<button
-                      class={["use", { full: wordy[key] }]}
-                      aria-expanded={!!wordy[key]}
-                      onclick={() => (wordy[key] = !wordy[key])}
-                    >
-                      {#if !r.role.startsWith("primary")}<em>{roles[r.role] ?? r.role}.</em>{" "}{/if}{r.use}
-                    </button>{/if}
+                  {#if r.use}<div class={["use", { full: wordy[key] }]}>
+                      <button
+                        aria-label={wordy[key] ? "Show less" : "Show all of it"}
+                        aria-expanded={!!wordy[key]}
+                        onclick={() => (wordy[key] = !wordy[key])}
+                      ></button>
+                      <p>
+                        {#if !r.role.startsWith("primary")}<em>
+                            {`${roles[r.role] ?? r.role}. `}
+                          </em>{/if}{#each pieces(r.use) as x, i (i)}{#if x.url}<a
+                              href={x.url}
+                              target="_blank"
+                              rel="noopener"
+                              {@attach tip(x.url)}
+                              onclick={(e) => read(e, () => identify(x.url!))}
+                            >
+                              {x.text}
+                            </a>{:else if x.code}<code>{x.text}</code>{:else}{x.text}{/if}{/each}
+                      </p>
+                    </div>{/if}
                 </li>{/each}
             </ul>
           </section>{/each}
@@ -529,14 +544,14 @@
   .shelf li:last-child {
     border-bottom: 1px solid var(--line);
   }
-  a {
+  li > a {
     display: flex;
     align-items: baseline;
     gap: 9px;
     color: var(--ink-4);
     text-decoration: none;
   }
-  a > :global(svg) {
+  li > a > :global(svg) {
     flex: none;
     translate: 0 2px;
   }
@@ -545,13 +560,13 @@
     font: 550 14px/1.45 var(--sans);
     letter-spacing: -0.005em;
   }
-  a:hover b {
+  li > a:hover b {
     text-decoration: underline;
     text-decoration-color: var(--path);
     text-underline-offset: 3px;
     text-decoration-thickness: 1.5px;
   }
-  a:hover {
+  li > a:hover {
     color: var(--path);
   }
   .by {
@@ -559,30 +574,52 @@
     color: var(--ink-4);
     font-size: 12.5px;
   }
+  /* A click on the text shows all of it, a click on a link in it follows the link: the button lies under the text. */
   .use {
+    position: relative;
+    margin: 5px 0 0 24px;
+    color: var(--ink-3);
+    font: 400 13px/1.55 var(--sans);
+  }
+  .use button {
+    position: absolute;
+    inset: 0;
+  }
+  .use p {
+    position: relative;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
     overflow: hidden;
-    margin: 5px 0 0 24px;
-    color: var(--ink-3);
-    font: 400 13px/1.55 var(--sans);
-    text-align: left;
     text-wrap: pretty;
     overflow-wrap: anywhere;
-    user-select: text;
+    pointer-events: none;
+  }
+  .full p {
+    -webkit-line-clamp: none;
+    line-clamp: none;
   }
   .use em {
     font-style: normal;
     color: var(--ink-2);
   }
+  .use code {
+    font: 12px var(--mono);
+  }
   .use:hover {
     color: var(--ink-2);
   }
-  .full {
-    -webkit-line-clamp: none;
-    line-clamp: none;
+  .use a {
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--ink-4);
+    text-underline-offset: 3px;
+    pointer-events: auto;
+  }
+  .use a:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
   }
   @container (width < 560px) {
     article {

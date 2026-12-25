@@ -3,7 +3,18 @@ import type { Control, Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
 export type SourceKind =
-  "lesson" | "notebook" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
+  | "lesson"
+  | "notebook"
+  | "video"
+  | "site"
+  | "pdf"
+  | "exercise"
+  | "problem"
+  | "topic"
+  | "code"
+  | "notes"
+  /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
+  | "files";
 export type Source = {
   id: string;
   kind: SourceKind;

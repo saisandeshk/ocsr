@@ -72,7 +72,8 @@
         clearTimeout(quiet);
         quiet = window.setTimeout(() => {
           const first = terminals.typed(id);
-          if (first) post.send({ in: first });
+          // Several lines arrive as one paste: the shell shows them, and waits for Enter.
+          if (first) post.send({ in: /\n/.test(first) ? `\x1b[200~${first}\x1b[201~` : first });
         }, 120);
       };
       w.onclose = () => {

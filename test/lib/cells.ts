@@ -55,7 +55,8 @@ export class Win {
   }
   /** `keys`: for cells that are not code. */
   async open(sources: string[] = [], keys: (string | undefined)[] = []) {
-    await new Promise((r, f) => (this.ws.once("open", r), this.ws.once("error", f)));
+    if (this.ws.readyState !== WebSocket.OPEN)
+      await new Promise((r, f) => (this.ws.once("open", r), this.ws.once("error", f)));
     this.ids = sources.map(() => `w${++this.n}-${Math.random().toString(36).slice(2)}`);
     this.say({
       do: "cells",

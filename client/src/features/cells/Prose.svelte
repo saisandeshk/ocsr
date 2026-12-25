@@ -4,6 +4,7 @@
   import { fail } from "../../core/toast.svelte";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
+  import "./cells.css";
   import { html, onColors } from "./prose";
   let {
     text,
@@ -24,6 +25,16 @@
     again;
     return html(text, picture);
   });
+  /** Drawings are made for white paper, and most can be seen through. On a dark page they get some to stand on; small signs and
+   *  photographs need none. */
+  const paper = (node: HTMLElement) => {
+    const came = ({ target: i }: Event) => {
+      if (i instanceof HTMLImageElement && i.naturalWidth > 90 && i.naturalHeight > 50 && !/\.jpe?g\b/i.test(i.src))
+        i.classList.add("drawn");
+    };
+    node.addEventListener("load", came, true);
+    return () => node.removeEventListener("load", came, true);
+  };
   function click(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest("a");
     const href = a?.getAttribute("href");
@@ -35,4 +46,4 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="prose cells-prose" onclick={click}>{@html shown}</div>
+<div class="prose cells-prose" onclick={click} {@attach paper}>{@html shown}</div>

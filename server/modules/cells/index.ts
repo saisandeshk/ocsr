@@ -36,6 +36,7 @@ export class Books {
       python: async (dir, text) => (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")))).python,
       pip: (exe, version) => pythons().pip(exe, version),
       packages: (paths) => app.emit("packages", { paths }),
+      path: (workspace, paths) => app.emit("path", { workspace, paths }),
       offers: (m) => pythons().offers(m),
       site: (version) => pythons().site(version),
     };

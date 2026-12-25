@@ -231,6 +231,21 @@ test("controls that somebody saved stand as they were, and an unknown one says w
   assert.equal(readFileSync(file("saved.ipynb"), "utf8"), text);
 });
 
+real("a cell that is taken out of the text while it prints", async () => {
+  await open(
+    "gone.py",
+    "# %%\nimport time\nfor i in range(30): print(i, flush=True); time.sleep(.04)\n# %%\nprint('after')\n",
+  );
+  await a.page.locator(".view-line", { hasText: "import" }).click();
+  await a.page.keyboard.press("Control+Enter");
+  await shown(a.page, a.page.locator(".results", { hasText: "3" }));
+  await a.page.locator(".view-line").first().click();
+  for (let i = 0; i < 3; i++) await a.page.keyboard.press("Control+Shift+K");
+  await a.page.waitForTimeout(500);
+  assert.equal(await a.page.locator(".results").count(), 0);
+  assert.deepEqual(a.errors, []);
+});
+
 real("two windows, one slider", async () => {
   await open("two.py", "# %%\nfrom ipywidgets import interact\nf = interact(lambda k: print('k is', k), k=(0, 9))\n");
   await all();

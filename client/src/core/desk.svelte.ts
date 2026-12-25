@@ -1,7 +1,7 @@
 // The open workspace: what is on the reading side, how the panes are set, and keeping all of it saved.
 import type { Source, View, Workspace } from "../../../shared/types";
 import { api, ApiError } from "./api";
-import { emit } from "./events.svelte";
+import { emit, on } from "./events.svelte";
 import { address } from "./link";
 import { sourceViews } from "./registry";
 import { ahead, go, moves } from "./router.svelte";
@@ -118,6 +118,8 @@ class Desk {
   /** Open something on the reading side. If it is already open, its tab comes forward. */
   add(s: Omit<Source, "id"> & { id?: string }, o: { after?: string; quiet?: boolean } = {}) {
     if (!this.ws) return;
+    const { take } = sourceViews.get(s.kind) ?? {};
+    if (take) return void take(s);
     const same = this.sources.find((x) => x.kind === s.kind && (s.ref ? x.ref === s.ref : x.url === s.url));
     if (same) {
       if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } });
@@ -228,10 +230,17 @@ export async function openLink(text: string, name?: string) {
     desk.add(s);
     return true;
   }
+  const take = sourceViews.get(s.kind)?.take;
   const w = await api.post<Workspace>("/workspaces", {
     name: name || s.title,
-    sources: [{ ...s, id: crypto.randomUUID().slice(0, 8) }],
+    sources: take ? [] : [{ ...s, id: crypto.randomUUID().slice(0, 8) }],
   });
+  if (take) {
+    const off = on("desk", ({ id }) => {
+      off();
+      if (id === w.id) take(s);
+    });
+  }
   go("/w/" + w.id);
   return true;
 }

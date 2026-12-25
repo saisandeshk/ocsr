@@ -270,6 +270,21 @@ describe("the real ones", () => {
     w2.close();
   });
 
+  real("a window hears of nothing before it has all there is", async () => {
+    const w = await win("early.py");
+    const source = "import time\nfor i in range(12): print(i, flush=True); time.sleep(.03)";
+    const [i] = w.start(source);
+    const w2 = new Win(d, ws, "early.py");
+    let early = 0;
+    w2.ws.on("message", (b) => (early += +("cells" in JSON.parse(String(b)))));
+    await w.done(i);
+    assert.equal(early, 0);
+    await w2.open([source]);
+    assert.equal(w2.cell(0)!.outputs.flatMap((o) => (o.t === "text" ? o.lines : [])).length, 12);
+    w.close();
+    w2.close();
+  });
+
   real("Output takes what is printed and shown in it, in callbacks too, and is not empty in between", async () => {
     const w = await win("out.py");
     const [a] = await w.run(

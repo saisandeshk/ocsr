@@ -44,7 +44,7 @@ class Terminals {
     this.opening = true;
     try {
       const t = await api.post<TerminalInfo>(`/terminals/${id}`, {});
-      if (o.type) this.first.set(t.id, o.type);
+      if (o.type) this.first.set(t.id, o.type.replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trimEnd());
       if (!this.list.some((x) => x.id === t.id)) this.list = [...this.list, t];
       this.focusNext = true;
       this.pick(t.id);

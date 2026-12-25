@@ -203,6 +203,7 @@ class Controls:
             self.tell(name)
             if KEPT not in out.outputs:
                 out.outputs = (KEPT, *out.outputs)
+            self.flush()  # it is known before it holds something
         self.session.flush()
         self.into.append(name)
         self.nth = 0

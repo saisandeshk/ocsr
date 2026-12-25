@@ -105,6 +105,23 @@ describe("a session", { concurrency: true }, () => {
     assert.doesNotMatch(f.text, /part3|hardlink/);
     const [g] = await w.run("%pip uninstall ocsr_part0 ocsr_part1");
     assert.match(bare(g.text), /\n - ocsr-part0==1\.0\n - ocsr-part1==1\.0\n$/, "a few are all named");
+    // Code that starts pip by itself means the same one, in every way it is done.
+    wheel(at, "ocsr_one", "1.0");
+    wheel(at, "ocsr_two", "1.0");
+    wheel(at, "ocsr_three", "1.0", { needs: ["numpy==1.23.5"] });
+    const from = `"--no-index", "--find-links", "./shelf"`;
+    const [h] = await w
+      .run(
+        `import subprocess, sys, os, importlib.util\nsubprocess.check_call([sys.executable, "-m", "pip", "install", "-q", ${from}, "ocsr_one"])\nimport ocsr_one\nocsr_one.version`,
+        `r = subprocess.run(["pip", "install", ${from}, "ocsr_three==1.0"], capture_output=True, text=True)\nimport ocsr_three\nr.returncode, "ocsr-three==1.0" in r.stdout + r.stderr`,
+        `os.system("pip install -q --no-index --find-links ./shelf ocsr_two && echo fine")\nimport ocsr_two\nocsr_two.version`,
+        `subprocess.run([sys.executable, "-c", "print(6 * 7)"], capture_output=True, text=True).stdout`,
+      )
+      .then((all) => [all.map((x) => x.text.trim())]);
+    assert.equal(h[0], "'1.0'");
+    assert.match(h[1], /asks for numpy 1\.23\.5[^]*\(0, True\)$/);
+    assert.match(h[2], /^fine\n'1\.0'$/);
+    assert.equal(h[3], "'42\\n'");
     // Who asks for it themselves hears that there is none.
     const [b] = await w.run(pip("numpy==1.23.5"));
     assert.match(

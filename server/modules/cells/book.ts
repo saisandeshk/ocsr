@@ -41,6 +41,7 @@ export type Host = {
   /** Which Python runs a file, by what it imports. */ python(dir: string, imports: string): Promise<string>;
   /** Where `pip install` goes from a Python. */ pip(exe: string, version: string): Promise<object>;
   /** Packages came or went, here. */ packages(paths: string[]): void;
+  /** Where a session finds modules besides the usual places. */ path(workspace: string, paths: string[]): void;
   /** Whether a missing module can be added with one click. */ offers(module: string): boolean;
   /** Where a running Python finds what was added since it began. */ site(version: string): string | undefined;
 };
@@ -83,6 +84,7 @@ class Window {
   ws: WebSocket;
   /** Its names for cells that have another here. */ names = new Map<string, string>();
   wants = false;
+  /** It has got all there is. Before, it could make nothing of what is new. */ told = false;
   /** Cells and controls it has not heard the last of, because it could not keep up. */ behind = new Set<string>();
   /** Its last move that is known here, and the last it knows to be. */ moved = 0;
   heard = 0;
@@ -245,7 +247,8 @@ export class Book {
     this.cells = now as Cell[];
     const kept = new Set(this.cells);
     this.gone = [...this.gone, ...before].filter((c) => !kept.has(c)).slice(-KEPT);
-    if (first)
+    if (first) {
+      w.told = true;
       w.say({
         same,
         ...(this.from ? { from: this.from } : {}),
@@ -258,7 +261,7 @@ export class Book {
         session: this.state,
         now: Date.now(),
       });
-    else if (fresh.length)
+    } else if (fresh.length)
       w.say({ same, cells: this.cells.filter((c) => Object.values(same).includes(c.id)).map(whole) });
     // A player rests when nobody looks.
     if (first) this.controls.next();
@@ -364,7 +367,7 @@ export class Book {
     const text = Object.keys(news).length ? JSON.stringify({ ...news, now: Date.now() } satisfies Said) : "";
     let slow = false;
     for (const w of this.windows) {
-      if (w.ws.readyState !== 1) continue;
+      if (w.ws.readyState !== 1 || !w.told) continue;
       // What follows knows of its moves up to this one.
       if (text && w.heard !== w.moved) w.say({ heard: (w.heard = w.moved) });
       // A window at the end of a thin line gets the last of what it missed, not everything on the way there.
@@ -714,6 +717,7 @@ export class Book {
         this.onResults();
       }
     } else if (m.t === "turned") this.turned(m);
+    else if (m.t === "path") this.host.path(this.workspace, m.paths);
     else if (!cell) return;
     else if (m.t === "show") this.show(cell, m);
     else if (m.t === "error")
