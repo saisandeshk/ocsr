@@ -67,8 +67,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   const address = () => a().locator('.on input[aria-label="Address"]').inputValue();
   const at = (path: string) => h.site(t.url + path);
   const go = async (url: string) => {
-    await a().locator('.on input[aria-label="Address"]').fill(url);
-    await a().locator('.on input[aria-label="Address"]').press("Enter");
+    const field = a().locator('.on input[aria-label="Address"]');
+    await field.fill(url);
+    // The page takes the focus. Now and then the browser never tells that the key was let go; whoever calls looks at what came of it.
+    await field.press("Enter", { timeout: 3000 }).catch(() => {});
   };
 
   /** By its name, as with F1. */
@@ -246,6 +248,11 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
       await tab(n);
       await h.until(async () => Math.abs((await room("/course/1")) - wide) < 12, "smaller again");
     }
+    await h.again(`ocsr://open?url=${encodeURIComponent(t.url + "/slow")}`);
+    await tab(n);
+    await h.until(async () => (await tabs()).includes("Slow"), "one that arrives behind it");
+    await h.page.waitForTimeout(300);
+    assert.ok(Math.abs((await room("/course/1")) - wide) < 12, "and leaves the one in front as it is");
     await tab(0);
     await go(t.url + "/noisy");
     await h.until(
@@ -291,9 +298,11 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await go(t.url + "/bare");
     await at("/bare");
     await h.until(async () => (await under()) === "", "the desk's own under a page that the desk recolors");
-    await d.api("PATCH", "/prefs", { sites: { [new URL(t.url).hostname]: { dark: false } } });
+    // In the window itself, as the reader does it: what it keeps of other sites is on its way to the machine meanwhile.
+    const dark = "Turn the dark look of this site on or off";
+    await choose(dark);
     await h.until(async () => (await under()) === "rgb(255, 255, 255)", "white paper");
-    await d.api("PATCH", "/prefs", { sites: {} });
+    await choose(dark);
     await h.until(async () => (await under()) === "", "dark again");
   });
 

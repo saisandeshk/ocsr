@@ -48,6 +48,8 @@ export async function record(
     name?: string;
     /** It is built already. */
     exe?: string;
+    /** How long it may take, in ms: a program that is wrong on purpose may wait for ever. */
+    most?: number;
   } = {},
 ): Promise<Recording> {
   const dir = o.dir ?? scratch("ocsr-trace");
@@ -75,6 +77,7 @@ export async function record(
   const state = { rest: Buffer.alloc(0) };
   let bytes = 0;
   let more = o.more ?? 0;
+  const late = o.most && setTimeout(() => r.stop(), o.most);
   await new Promise<void>((done, fail) => {
     r.process.stdout!.on("data", (d: Buffer) => {
       bytes += d.length;
@@ -96,6 +99,7 @@ export async function record(
       done();
     });
   });
+  if (late) clearTimeout(late);
   return { t, program: r.program, dir, exe, env, ms: performance.now() - from, bytes, problem: r.problem() };
 }
 
