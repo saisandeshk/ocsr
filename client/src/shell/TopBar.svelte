@@ -34,6 +34,11 @@
     { value: "both", icon: Columns2, label: "Both", keys: "Alt+2" },
     { value: "code", icon: Code, label: "Code", keys: "Alt+3" },
   ] as const;
+  /** The bar stays while the page turns, so its button lets go of the keyboard: Enter and the arrows are for the page that comes. */
+  const turn = (e: MouseEvent & { currentTarget: HTMLElement }, to: string) => {
+    e.currentTarget.blur();
+    go(to);
+  };
   // Asked for as the pointer comes near, so that the menu is there when it is pressed.
   let asked: Promise<WorkspaceCard[]> | undefined;
   const near = () => (asked = api.get<WorkspaceCard[]>("/workspaces").catch(() => []));
@@ -90,7 +95,7 @@
         pressed={desk.ws.sizes.rail !== 0}
         onclick={() => run("rail.toggle")}
       />{/if}
-    <button class="home" onclick={() => go("/")} aria-label="ocsr, go to the desk">
+    <button class="home" onclick={(e) => turn(e, "/")} aria-label="ocsr, go to the desk">
       <Mark />{#if !desk.ws}<b>ocsr</b>{/if}
     </button>
     {#if desk.ws}<Menu {items} width={270}>
@@ -106,7 +111,7 @@
     {:else}<nav aria-label="Screens">
         {#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button
             aria-current={route.view === v ? "page" : v === "map" && route.view === "topic" ? "true" : undefined}
-            onclick={() => go(to)}
+            onclick={(e) => turn(e, to)}
           >
             {label}{#if screens.get(v)?.badge?.()}<i>{screens.get(v)!.badge!()}</i>{/if}
           </button>{/each}

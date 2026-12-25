@@ -149,7 +149,7 @@ class Sitting {
     if (!this.check && !again) {
       void api
         .post<{ due: number; in: string }>("/review/grade", { id: c.id, grade: g, ms })
-        .then((r) => (this.said = r.in), fail);
+        .then((r) => (this.said = g === 1 ? "comes once more today" : "is back in " + r.in), fail);
     }
     this.at++;
     await this.show();

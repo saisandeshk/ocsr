@@ -88,7 +88,8 @@
     blank
       ? ide
           .files()
-          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md") // the notes have a place of their own
+          // The notes have a place of their own, and what git ignores was made by a program.
+          .filter((f) => !f.name.startsWith(".") && f.path !== "notes.md" && !git.dim(f.path))
           .sort((a, b) => b.at - a.at)
           .slice(0, 4)
       : [],
@@ -294,7 +295,14 @@
         when: some,
         run: () => setPref("wrap", !prefs.wrap),
       },
-      { id: "ide.larger", title: "Larger code", group: "View", keys: "Mod+=", where: "code", run: () => zoom(0.5) },
+      {
+        id: "ide.larger",
+        title: "Larger code",
+        group: "View",
+        keys: "Mod+= Mod+Shift+=",
+        where: "code",
+        run: () => zoom(0.5),
+      },
       { id: "ide.smaller", title: "Smaller code", group: "View", keys: "Mod+-", where: "code", run: () => zoom(-0.5) },
       {
         id: "ide.normal",

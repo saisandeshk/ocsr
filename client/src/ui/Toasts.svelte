@@ -7,6 +7,8 @@
   let back: HTMLElement | null = null;
   // Animated by script, so the rule in base.css for less motion does not reach it.
   const move = (y: number, duration: number) => ({ y, duration: prefersReducedMotion.current ? 0 : duration });
+  // Its buttons do not take the keyboard from where the reader is writing. They are gone after the click, and it with them.
+  const leave = (e: MouseEvent) => e.preventDefault();
   // The field gives the focus back to wherever it came from, with Enter and with Esc.
   function key(e: KeyboardEvent & { currentTarget: HTMLInputElement }, t: Toast) {
     if (e.isComposing || !["Enter", "Escape"].includes(e.key)) return;
@@ -45,6 +47,7 @@
           />{#if t.field.keys}<kbd>{pretty(t.field.keys)}</kbd>{/if}
         </label>{/if}{#if t.action}<button
           class="act"
+          onmousedown={leave}
           onclick={() => {
             t.action!.run();
             dismiss(t.id);
@@ -53,6 +56,7 @@
           {t.action.label}
         </button>{/if}{#if t.stay}{#if t.share !== undefined}<i style:scale="{t.share} 1"></i>{/if}{:else}<button
           aria-label="Dismiss"
+          onmousedown={leave}
           onclick={() => dismiss(t.id)}
         >
           <X size={13} />

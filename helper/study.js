@@ -243,6 +243,9 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     const c = el.closest("code");
     return c && /^(block|grid|flex)$/.test(getComputedStyle(c).display) && c.textContent.includes("\n") ? c : null;
   }
+  /** Many pages keep a prompt out of what one can select. It is read all the same: only it tells what was typed from what
+      was answered (client/src/features/site/code.ts takes it off). */
+  const prompt = /^\s*(>>>|\.\.\.:?|In \[\d+\]:|[$%])\s*$/;
   /** The code as its author wrote it: no line numbers, no buttons, a line for every line. */
   function textOf(/** @type {Element} */ block) {
     if (block instanceof HTMLTextAreaElement) return block.value;
@@ -264,7 +267,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
       if (
         n !== block &&
         (c.display === "none" ||
-          c.userSelect === "none" ||
+          (c.userSelect === "none" && !prompt.test(n.textContent)) ||
           /^(button|style|script|svg)$/.test(n.localName) ||
           /(^|[\s_-])(line-?num(ber)?s?|linenos?|gutter|ln)([\s_-]|$)/i.test(n.getAttribute("class") || ""))
       )

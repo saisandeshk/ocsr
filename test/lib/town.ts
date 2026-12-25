@@ -36,11 +36,20 @@ export const town = () =>
         return html(
           page(
             "Set up",
-            `<h1>Set up</h1><pre class="console">$ mkdir made-here\nmkdir: created directory 'made-here'\n$ touch made-here/one</pre><p>Then:</p><pre id="then">cd made-here && touch two</pre><pre id="script">#!/bin/sh\necho a script</pre>`,
+            `<h1>Set up</h1><pre class="console"><s>$ </s>mkdir made-here\nmkdir: created directory 'made-here'\n<s>$ </s>touch made-here/one</pre><style>s{user-select:none}</style><p>Then:</p><pre id="then">cd made-here && touch two</pre><pre id="script">#!/bin/sh\necho a script</pre>`,
           ),
         );
       case "/two":
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
+      case "/bare": // as a first web server answers
+        return html("<title>Bare</title><h1>Bare</h1><p>Nothing here says what color it is.</p>");
+      case "/pending": // its styles take longer than the veil over a page waits; and only its body has a color
+        return html(`<title>Pending</title><link rel="stylesheet" href="/pending.css"><h1>Pending</h1><p>Words.</p>`);
+      case "/pending.css":
+        return void setTimeout(() => {
+          r.writeHead(200, { "Content-Type": "text/css" });
+          r.end("body { background: #fdf6e3; max-width: 20em }");
+        }, 1900);
       case "/three":
         return html(page("Page three", `<h1>Three</h1>${long}`));
       case "/own": // code inside an element of its own, as on MDN, after a folded menu

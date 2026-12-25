@@ -6,7 +6,7 @@ import * as host from "./host.js";
 /** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @import { Status } from "../shared/link.ts" */
 /** `needs`: how wide its page has to be for its text to be whole, or 0; `fit`: how large it can be here because of that; `scale`:
-    how large it is. @typedef {{ id: string, view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, needs: number, fit: number, scale: number }} Site */
+    how large it is. @typedef {{ id: string, view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, needs: number, fit: number, scale: number, lost?: boolean }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
 /** @type {Awaited<ReturnType<typeof host.known>>} */
@@ -308,7 +308,9 @@ const wishes = {
   },
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
-    const f = id ? sites.get(id)?.view : app,
+    // Where a page did not come there is nobody to hear a key. The app says there what else can be done.
+    const s = sites.get(id),
+      f = s && !s.lost ? s.view : app,
       had = /** @type {HTMLElement | null} */ (document.activeElement);
     // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was.
     if ((id && f === had) || (host.app && had !== f)) had?.blur();
@@ -396,6 +398,7 @@ host.listen({
     p.site = s;
     if (s && p.top) {
       s.page = p;
+      s.view.style.background = "";
       arrive(s, p.url);
       p.left = () => {
         if (s.page === p) s.page = null;
@@ -407,6 +410,7 @@ host.listen({
     }
     p.hear = (m) => {
       if (m.say === "key") tell({ on: "key", chord: m.chord, id });
+      else if (m.say === "paper") p.top && s && (s.view.style.background = m.color);
       else if (m.say === "captions") {
         if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
@@ -429,8 +433,10 @@ host.listen({
   move(view, { at, url, error, name, self, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
-    if (at === "loading") report(id, { say: "loading", url });
-    else if (at === "arrived") arrive(s, url);
+    if (at === "loading") {
+      s.lost = false;
+      report(id, { say: "loading", url });
+    } else if (at === "arrived") arrive(s, url);
     else if (at === "ready") report(id, { say: "loaded" });
     else if (at === "left") {
       led.add(url);
@@ -446,6 +452,8 @@ host.listen({
     else if (at === "menu") tell({ on: "menu", ...menu, site: id });
     else {
       s.url = url;
+      s.lost = true;
+      if (document.activeElement === view) wishes.focus({ do: "focus" });
       report(id, { say: "failed", url, error });
     }
   },

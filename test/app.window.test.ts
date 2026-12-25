@@ -1,13 +1,31 @@
 // The desk in the application on the laptop: every site is a view of its own beside the code, and stays outside of the desk.
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { noApp, openInApp } from "./lib/app.ts";
 import { type Desk, patience, root, startDesk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 import { town } from "./lib/town.ts";
+
+test("a window that was on a screen which is gone now opens on the one that is there", { skip: noApp }, async () => {
+  const dir = join(scratch("ocsr-app"), "ocsr");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "app.json"), JSON.stringify({ x: 2900, y: 1300, width: 2400, height: 1300, full: false }));
+  const h = await openInApp(null, { dir });
+  const past = await h.page.evaluate(() => [
+    -screenX,
+    -screenY,
+    screenX + outerWidth - screen.availWidth,
+    screenY + outerHeight - screen.availHeight,
+  ]);
+  await h.close();
+  assert.ok(Math.max(...past) <= 8, `past the sides of the screen by ${past}`);
+});
 
 describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   let d: Desk;
@@ -230,6 +248,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     }
     await tab(0);
     await go(t.url + "/noisy");
+    await h.until(
+      async () => Math.abs((await room("/noisy")) - usual) < 3,
+      "the next page of the site in its own size",
+    );
   });
 
   test("everything becomes larger, the page beside the code too, and it stays so", async () => {
@@ -244,6 +266,78 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => Math.abs((await bar()) - 43) < 1.5, "the system's buttons grow with the bar");
     await choose("Everything at its own size");
     await h.until(async () => (await wide()) === was, "its own size");
+    // The plus as it stands on its key, with Shift, and the one among the numbers: in the code for the code, in a page for the page.
+    const code = a().locator(".view-lines").first();
+    const size = () => code.evaluate((x) => parseFloat(getComputedStyle(x).fontSize));
+    const own = await size();
+    await code.click();
+    for (const plus of ["Control+Shift+Equal", "Control+NumpadAdd"]) {
+      await h.page.keyboard.press(plus);
+      await h.until(async () => (await size()) > own, "larger code");
+      await h.page.keyboard.press("Control+0");
+      await h.until(async () => (await size()) === own, "code in its own size");
+    }
+    await f.locator("body").click();
+    await f.keyboard.press("Control+NumpadAdd");
+    await h.until(async () => (await f.evaluate(() => devicePixelRatio)) > inside, "a larger page");
+    await f.keyboard.press("Control+0");
+    await h.until(async () => (await f.evaluate(() => devicePixelRatio)) === inside, "the page in its own size");
+    assert.equal(await wide(), was, "and the desk as it was");
+  });
+
+  test("a page that names no colors has white paper under it, as in a browser, and none when it is made dark", async () => {
+    const under = () => h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background);
+    await go(t.url + "/bare");
+    await at("/bare");
+    await h.until(async () => (await under()) === "", "the desk's own under a page that the desk recolors");
+    await d.api("PATCH", "/prefs", { sites: { [new URL(t.url).hostname]: { dark: false } } });
+    await h.until(async () => (await under()) === "rgb(255, 255, 255)", "white paper");
+    await d.api("PATCH", "/prefs", { sites: {} });
+    await h.until(async () => (await under()) === "", "dark again");
+  });
+
+  test("a page whose styles are late shows no white meanwhile, and the color of its body is that of the whole page", async () => {
+    await go(t.url + "/pending");
+    const f = await at("/pending");
+    const seen = new Set<string>();
+    const sheet = () => f.evaluate(() => getComputedStyle(document.body ?? document.documentElement).backgroundColor);
+    await h.until(async () => {
+      seen.add(await h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background));
+      return !["rgba(0, 0, 0, 0)", "rgb(253, 246, 227)"].includes(await sheet());
+    }, "its dark look");
+    assert.deepEqual([...seen], [""]);
+    assert.equal(
+      await f.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+      "rgba(0, 0, 0, 0)",
+      "nothing of its own behind the body",
+    );
+  });
+
+  test("a page that does not answer keeps its address, and comes when it is there again", async () => {
+    const later = createServer((_, r) => void r.end("<title>There again</title>")).listen(0);
+    await once(later, "listening");
+    const { port } = later.address() as AddressInfo;
+    later.close();
+    const url = `http://later.test:${port}/page`;
+    await go(url);
+    const again = a().locator(".on").getByRole("button", { name: "Try again" });
+    await again.waitFor();
+    // What the browser shows in the place of the page would have spoken by now.
+    await h.page.waitForTimeout(400);
+    assert.match(await address(), /later\.test/);
+    assert.equal(
+      await h.page.evaluate(() => (document.activeElement as HTMLIFrameElement).name),
+      "ocsr-app",
+      "its keys are the desk's",
+    );
+    later.listen(port);
+    await again.click();
+    await h.until(async () => (await tabs()).includes("There again"), "the page");
+    later.close();
+    await h.until(async () => {
+      const { sources, active } = (await d.api("GET", "/workspaces/" + ws)).data;
+      return sources.find((s: { id: string }) => s.id === active).url === url;
+    }, "its address, kept");
   });
 
   test("a link from another program opens beside the code, in the window that is there", async () => {
