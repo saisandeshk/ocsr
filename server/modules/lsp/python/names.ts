@@ -51,6 +51,8 @@ const often =
     " ",
   );
 const rank = new Map(often.map((m, i) => [m, i]));
+/** Whether that is a package everybody knows, and in the list of another one only because that needs it: `torch.os`. */
+export const borrowed = (name: string) => rank.has(name);
 /** Kept for old programs: what stands here has moved elsewhere. */
 const former = /^(typing_extensions|numpy\.(core|matlib|compat)|torch\.(ao|legacy|testing|package|onnx|masked)|scipy\.misc|pandas\.(core|compat)|matplotlib\.(pylab|cbook))\b/; // prettier-ignore
 
@@ -62,27 +64,36 @@ const twice = new Set(["tqdm", "datetime", "pprint"]);
 
 export class Names {
   private python: string;
+  /** Where what is known of it is kept. */
+  readonly folder: string;
   private byName = new Map<string, Offer[]>();
   private modules = new Map<string, Map<string, Kind>>();
+  /** How much the documentation of the packages uses a name: of a module, and of their things, which are kept by the package. */
+  private used = { modules: new Map<string, Map<string, number>>(), things: new Map<string, Map<string, number>>() };
   /** All names in small letters, in order, to find those that begin like this. */
   private sorted: [low: string, name: string][] = [];
   private own = new Map<string, { at: number; names: [string, Kind][] }>();
   /** Settled when everything that was new has been read. */
   ready: Promise<void> = Promise.resolve();
+  /** Settled when what was read at another time is here. */
+  first: Promise<void> = Promise.resolve();
   /** The folders that hold the packages. */
   where: Promise<string[]> = Promise.resolve([]);
   private going = false;
   constructor(python: string) {
     this.python = python;
+    this.folder = join(cache, "names", createHash("sha1").update(python).digest("hex").slice(0, 12));
   }
 
   /** Reads what is new since the last time. `tell` hears which packages those are. */
   learn(tell: (what: string) => void = () => {}) {
     if (this.going) return this.ready;
     this.going = true;
-    const dir = join(cache, "names", createHash("sha1").update(this.python).digest("hex").slice(0, 12));
+    const dir = this.folder;
     let found: (site: string[]) => void;
+    let here: () => void;
     this.where = new Promise((done) => (found = done));
+    this.first = new Promise((done) => (here = done));
     return (this.ready = new Promise<void>((done) => {
       const p = spawn(this.python, [join(import.meta.dirname, "names.py"), dir], { cwd: "/", stdio: ["ignore", "pipe", "pipe"] }); // prettier-ignore
       let all: Record<string, string> = {};
@@ -95,8 +106,9 @@ export class Names {
             all = m.all;
             more = m.new.length > 0;
             found(m.site);
-            // What was read before is there at once.
-            taken = this.take(dir, all);
+            // What was read before is there at once. The others are being written, and some of them would look like all.
+            const now = Object.fromEntries(Object.entries(all).filter(([n]) => !m.new.includes(n)));
+            taken = this.take(dir, { ...now, ...m.old }).then(here);
             const known = m.new.filter((n: string) => rank.has(n));
             if (known.length) tell(`Getting to know ${known.slice(0, 3).join(", ")}`);
           }
@@ -108,6 +120,7 @@ export class Names {
         if (more) await this.take(dir, all);
         this.going = false;
         found([]); // it says so before, unless it could not run
+        here();
         tell("");
         done();
       };
@@ -120,19 +133,23 @@ export class Names {
   private async take(dir: string, all: Record<string, string>) {
     const byName: typeof this.byName = new Map();
     const modules: typeof this.modules = new Map();
+    const used: typeof this.used = { modules: new Map(), things: new Map() };
     let since = performance.now();
     const breath = async () => {
       if (performance.now() - since < 6) return;
       await new Promise((done) => setImmediate(done));
       since = performance.now();
     };
-    for (const file of Object.values(all)) {
+    for (const [top, file] of Object.entries(all)) {
       let offers: Record<string, Partial<Record<Kind, string[]>>>;
+      let often: Record<string, Record<string, number>>;
       try {
-        offers = JSON.parse(await readFile(join(dir, file), "utf8"));
+        ({ "": often = {}, ...offers } = JSON.parse(await readFile(join(dir, file), "utf8")));
       } catch {
         continue;
       }
+      for (const [module, count] of Object.entries(often))
+        (module ? used.modules : used.things).set(module || top, new Map(Object.entries(count)));
       for (const [module, kinds] of Object.entries(offers)) {
         const inside = new Map<string, Kind>();
         modules.set(module, inside);
@@ -160,7 +177,7 @@ export class Names {
       await breath();
       for (const one of heaps.get(first)!.sort((a, b) => (a[0] < b[0] ? -1 : 1))) sorted.push(one);
     }
-    [this.byName, this.modules, this.sorted] = [byName, modules, sorted];
+    [this.byName, this.modules, this.sorted, this.used] = [byName, modules, sorted, used];
     this.last = undefined;
   }
   /** Whether a file of the reader's own has the name of a package, and stands in its place. */
@@ -178,6 +195,16 @@ export class Names {
   }
   kind(module: string, name: string) {
     return this.modules.get(module)?.get(name);
+  }
+  /** All that a module offers. */
+  all(module: string) {
+    return this.modules.get(module);
+  }
+  /** How much a name is used, 0 to 1000, by the documentation of its module; of a thing, by that of the packages it may be from. */
+  use(module: string | undefined, packages: Iterable<string> = []): (name: string) => number {
+    const own = module !== undefined && this.used.modules.get(module);
+    const all = own ? [own] : [...packages].flatMap((p) => this.used.things.get(p) ?? []);
+    return (name) => Math.max(0, ...all.map((m) => m.get(name) ?? 0));
   }
   /** What one can import by a single name, and the modules inside one. */
   roots() {

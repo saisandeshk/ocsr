@@ -1,10 +1,10 @@
 // What libraries leave open in their types, said to the language server. By torch's own words, calling a layer gives Any, and so does
 // a batch of a DataLoader: then no editor knows anything of what a network returns. So the server gets a few files of the library with
 // some of their lines said better, in its memory alone. Every line keeps its number, and what is added stands below the last one.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-type Lent = { file: string; says: [was: RegExp, is: string][]; below: string };
+export type Lent = { file: string; says: [was: RegExp, is: string][]; below: string };
 /** A type that takes everything, as Any does, and still has the names that one is likely to want: it helps and never complains. */
 const files: Record<string, Lent[]> = {
   torch: [
@@ -85,22 +85,30 @@ export const clear = (said: string) =>
     ? said
         .replace(/\b(?:\w+\.)+_lent\.(\w+)/g, "$1")
         .replace(
-          /\b(?:torch\._tensor|torch\.nn\.modules\.module|matplotlib\.axes\._axes|numpy)\.(Tensor|Module|Axes|ndarray)\b/g,
+          /\b(?:torch\._tensor|torch\.nn\.modules\.module|matplotlib\.axes\._axes|numpy|transformers\.\w+)\.(Tensor|Module|Axes|ndarray|PreTrained\w+|PretrainedConfig|ProcessorMixin)\b/g,
           "$1",
         )
-        .replace(/\b(Tensor|Module|Axes|ndarray)(?: \| \1\b)+/g, "$1")
+        .replace(/\b(Tensor|Module|Axes|ndarray|PreTrained\w+)(?: \| \1\b)+/g, "$1")
+        .replace(/ -> \((\w+)\)/g, " -> $1")
     : said;
+/** What was made of a file, as long as it stays as it is. */
+const made = new Map<string, { at: number; text?: string }>();
 /** The files for what a program imports, as the server gets them. `site`: the folders that hold the packages of its Python. */
 export function lent(imports: string[], site: string[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const { file, says, below } of Object.keys(files).flatMap((p) => (imports.includes(p) ? files[p] : []))) {
-    const path = site.map((d) => join(d, file)).find((f) => existsSync(f));
+  for (const l of Object.keys(files).flatMap((p) => (imports.includes(p) ? files[p] : []))) {
+    const path = site.map((d) => join(d, l.file)).find((f) => existsSync(f));
     if (!path) continue;
-    let text = readFileSync(path, "utf8");
-    const before = text;
-    for (const [was, is] of says) text = text.replace(was, is);
-    // Another version may say it otherwise, or already as well as this.
-    if (text !== before) out.set(path, `${text.replace(/\n?$/, "\n")}${below}`);
+    const at = statSync(path).mtimeMs;
+    if (made.get(path)?.at !== at) made.set(path, { at, text: said(readFileSync(path, "utf8"), l) });
+    const { text } = made.get(path)!;
+    if (text !== undefined) out.set(path, text);
   }
   return out;
+}
+/** A file as it is lent. Nothing if it says all this already, or something else, as another version may. */
+export function said(was: string, { says, below }: Lent) {
+  let text = was;
+  for (const [from, to] of says) text = text.replace(from, to);
+  return text === was ? undefined : `${text.replace(/\n?$/, "\n")}${below}`;
 }

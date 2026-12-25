@@ -1,6 +1,7 @@
 """What can be imported, and from where. Run by the Python that runs the reader's programs (names.ts):
 
     names.py OUT        a file in OUT for each package that has changed since: {"module": {"c": classes, "f": functions, "v": values, "m": modules}}
+                        and in it, under "", how much its documentation uses each name: {"module": {name: 1 to 1000}}, "" for all that is no module
     names.py - FILE…    the same for files of the reader's own, one line of JSON for each
 
 Everything is read, nothing is run. Only the standard library's modules without source are asked for their names.
@@ -9,12 +10,16 @@ Everything is read, nothing is run. Only the standard library's modules without 
 import ast
 import hashlib
 import json
+import math
 import os
+import re
 import sys
 import sysconfig
 import warnings
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
+FORM = 2  # of the files: with another one all is read again
 DEPTH = 4  # torch.utils.data.distributed
 MOST = 4000  # files of one package
 ASIDE = {
@@ -212,6 +217,72 @@ class Package:
         return out
 
 
+DOCS = re.compile(r'"""(.*?)"""|\'\'\'(.*?)\'\'\'', re.S)
+TYPED = re.compile(r"^[ \t]*(?:>>>|\.\.\.) (.*)$", re.M)
+AFTER = re.compile(r"(?:\b((?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*)|[)\]\"'])\.([A-Za-z]\w{1,40})\b(?!\.\w)")
+USED = re.compile(r"(?<![\w.])(?!self\.|cls\.)[A-Za-z_]\w*\.([A-Za-z]\w{1,40})\b")
+TAKEN = re.compile(r"\bfrom ([\w.]+) import \(?([\w, ]+)")
+CALLED = re.compile(r"\bimport ([\w.]+) as (\w+)")
+
+
+def often(package, readme):
+    """What people do with a package is what its documentation does with it: how many times each name stands there after a point, by what
+    is before it, `nx.path_graph` or `G.add_edge`. What its own code uses decides between those that are never mentioned."""
+    after, taken, alias, code = Counter(), Counter(), {}, Counter()
+
+    def read(text, times):
+        for x in AFTER.findall(text):
+            after[x] += times
+        for module, names in TAKEN.findall(text):
+            for n in names.split(","):
+                if n.split():
+                    taken[module, n.split()[0]] += 12
+        for module, name in CALLED.findall(text):
+            alias.setdefault(name, Counter())[module] += 1
+
+    for paths, _ in package.places.values():
+        for p in paths:
+            try:
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    source = f.read(4 << 20)
+            except OSError:
+                continue
+            for a, b in DOCS.findall(source):
+                read(a or b, 4)
+                read("\n".join(TYPED.findall(a or b)), 12)
+            code.update(set(USED.findall(source)))
+    if os.path.exists(readme):
+        with open(readme, encoding="utf-8", errors="replace") as f:
+            read(f.read(1 << 20), 16)
+    names = {n: c.most_common(1)[0][0] for n, c in alias.items()}
+    of = {"": Counter({n: min(3, k) for n, k in code.items()})}
+    for (module, n), k in taken.items():
+        names.setdefault(n, module + "." + n)
+        of.setdefault(module, Counter())[n] += k
+    for (before, n), k in after.items():
+        first, dot, rest = before.partition(".")
+        module = names.get(first, first) + dot + rest
+        ours = module.split(".")[0] == package.name
+        of.setdefault(module if ours else "", Counter())[n] += k
+    out = {}
+    for module, count in of.items():
+        if module and module not in package.places or not count:
+            continue
+        most = math.log1p(count.most_common(1)[0][1])
+        out[module] = {n: round(1000 * math.log1p(k) / most) for n, k in count.most_common(1500 if not module else 600)}
+    return out
+
+
+def readmes():
+    """The page that a package has in the shop, which mostly shows how it is used."""
+    try:
+        from importlib import metadata
+
+        return {n: str(metadata.distribution(d[0])._path / "METADATA") for n, d in metadata.packages_distributions().items() if d}
+    except Exception:  # before 3.10, or another way to install
+        return {}
+
+
 def without_source(name):
     """A module of the standard library that is not written in Python says itself what it has."""
     try:
@@ -247,7 +318,8 @@ def top():
                 init = [i for i in init if os.path.exists(i)]
                 if not init and not any(x.endswith(".py") or os.path.isdir(os.path.join(path, x)) for x in os.listdir(path)):
                     continue
-                signs = [path, *init]
+                # What is in the folder, and not when it was changed: a package that runs for the first time gets a folder of Python's there.
+                signs = [*init, *(e for e in sorted(os.listdir(path)) if e != "__pycache__")]
             elif rest == "py":
                 signs = [path]
             elif rest.endswith("so") and own.startswith(standard):
@@ -255,7 +327,7 @@ def top():
                 continue
             else:
                 continue
-            sign = "".join(f"{s}{os.stat(s).st_mtime_ns}" for s in signs)
+            sign = "/".join(f"{s}{os.stat(s).st_mtime_ns}" if os.path.isabs(s) else s for s in signs)
             found[stem] = (path, hashlib.sha1(sign.encode()).hexdigest()[:16])
     for name in sys.builtin_module_names:
         if shown(name):
@@ -264,9 +336,12 @@ def top():
 
 
 def one(job):
-    name, path, to = job
+    name, path, to, readme = job
     try:
-        offers = Package(name, path).offers() if path else without_source(name)
+        package = Package(name, path) if path else None
+        offers = package.offers() if package else without_source(name)
+        if package:
+            offers[""] = often(package, readme)
     except Exception as e:  # one strange package does not cost all the others
         print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
         offers = {}
@@ -290,17 +365,26 @@ def main():
     version = "%d.%d" % sys.version_info[:2]
     now, jobs = {}, []
     for name, (path, sign) in top().items():
-        now[name] = f"{name}-{sign or version}.json"
+        now[name] = f"{name}-{sign or version}.{FORM}.json"
         to = os.path.join(out, now[name])
         if not os.path.exists(to):
             jobs.append((name, path, to))
+    pages = readmes() if jobs else {}
+    jobs = [(*j, pages.get(j[0], "")) for j in jobs]
     # The large ones first, so that none is waited for at the end.
     jobs.sort(key=lambda j: -(os.path.isdir(j[1]) and sum(len(f) for _, _, f in os.walk(j[1])) or 0))
-    print(json.dumps({"all": now, "new": [j[0] for j in jobs], "site": [p for p in sys.path[1:] if os.path.isdir(p)]}), flush=True)
+    # What was known of an older one is better than nothing until then.
+    before = {f.rpartition("-")[0]: f for f in os.listdir(out) if f.endswith(f".{FORM}.json")}
+    old = {j[0]: before[j[0]] for j in jobs if j[0] in before}
+    print(json.dumps({"all": now, "new": [j[0] for j in jobs], "old": old, "site": [p for p in sys.path[1:] if os.path.isdir(p)]}), flush=True)
     if jobs:
         with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1, len(jobs))) as pool:
-            for (name, _, _), _ in zip(jobs, pool.map(one, jobs)):
+            for (name, *_), _ in zip(jobs, pool.map(one, jobs)):
                 print(json.dumps({"done": name}), flush=True)
+        # What is left of packages that were there before.
+        for f in set(os.listdir(out)) - set(now.values()):
+            if f.endswith(".json"):
+                os.unlink(os.path.join(out, f))
 
 
 if __name__ == "__main__":

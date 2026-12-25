@@ -1,14 +1,15 @@
 // What an IDE knows of imported modules beyond the language server: names that are not imported yet with the line that brings them, the
 // documentation as the library itself has it, and answers that are there when the first dot is typed. The server does the types.
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Around, Place } from "../servers.ts";
 import type { Message, Session } from "../session.ts";
 import { Library } from "./about.ts";
 import { markdown, marked, parts } from "./docstring.ts";
 import { cellAt, changes, complete, undefineds } from "./imports.ts";
 import { clear } from "./lent.ts";
-import { bound, bring, line, Names, type Offer } from "./names.ts";
+import { borrowed, bound, bring, imported, line, Names, type Offer } from "./names.ts";
 import { popular } from "./popular.ts";
 
 /** One for each Python, whichever workspace asks. */
@@ -104,14 +105,27 @@ async function members(session: Session, place: Place, module: string): Promise<
   const lists: Map<string, any[]> = (place.memo.lists ??= new Map());
   const old = lists.get(module);
   if (old) return old;
-  const r = await session.aside(...asked(module), "completion");
   const { names } = of(place);
-  const items = tidy(r?.result?.items ?? r?.result ?? [], module)
+  const written = many(names, module);
+  const r = written ? null : await session.aside(...asked(module), "completion");
+  const all: any[] = written ?? r?.result?.items ?? r?.result ?? [];
+  const have = new Set(all.map((i) => i.label));
+  const grown = Object.entries((place.memo.grown?.get(module) ?? {}) as Record<string, "c" | "f" | "v">);
+  const more = all.length ? grown.filter(([n]) => !have.has(n)) : [];
+  const items = tidy([...all, ...more.map(([label, k]) => ({ label, kind: kinds[k], data: {} }))], names, module)
     // `torch.os` and `torch.math` are there because torch needs them, not for its readers.
     .filter((i) => i.kind !== 9 || names.kind(module, i.label))
     .map((i) => ({ ...i, data: { ...i.data, of: module } }));
   if (items.length) lists.set(module, items);
   return items;
+}
+/** The names in a module that has thousands, as `transformers` has. To say what each of them is the server would read them all, for ten
+ *  seconds, and they are known here. */
+function many(names: Names, module: string) {
+  const all = names.all(module);
+  return all && all.size > 2000
+    ? [...all].map(([label, k]) => ({ label, kind: kinds[k], data: { of: module } }))
+    : undefined;
 }
 const asked = (module: string): [string, Spot] => [`import ${module} as m\nm.\n`, { line: 1, character: 2 }];
 /** What the classes of a text make themselves, in the order in which it stands there: `self.hidden = …`, `size: int`, `def mix(self`.
@@ -129,23 +143,24 @@ export function ownNames(text: string) {
 }
 /** The likeliest first, and shorter: of "12.9999.abs" the number in the middle says nothing. Without a module they are the members of
  *  some thing. */
-function tidy(items: any[], module?: string, text = "") {
+function tidy(items: any[], names: Names, module?: string, text = "") {
   const own = module === undefined ? ownNames(text) : new Map<string, number>();
   const at = popular(
     module,
     items.map((i) => i.label),
+    names.use(module, module === undefined ? imported(text) : [module.split(".")[0]]),
   );
   return items.map((i) => {
     const [group, n] = own.has(i.label) ? ["000", own.get(i.label)!] : ["001", at.get(i.label)];
-    return {
-      ...i,
-      sortText: n === undefined ? i.sortText?.replace(/^(\d\d)\.9999\./, "$1") : group + String(n).padStart(3, "0"),
-    };
+    // What begins with a line is not for others, also where the server puts it before what was inherited.
+    const rest = (i.label[0] === "_" ? "9" : "") + (i.sortText?.replace(/^(\d\d)\.9999\./, "$1") ?? "12" + i.label);
+    return { ...i, sortText: n === undefined ? rest : group + String(n).padStart(4, "0") };
   });
 }
 const kinds = { c: 7, f: 3, v: 6, m: 9 };
 const around: Record<string, (x: Around) => Promise<Message>> = {
-  async "textDocument/completion"({ place, session, path, text, params, ask }) {
+  async "textDocument/completion"(x) {
+    const { place, session, path, text, params, ask } = x;
     const { names } = of(place);
     const { word, rest, member, dotted } = typing(text, params.position);
     const string = quoted(text, params.position);
@@ -155,14 +170,15 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
       const as = /^\s*import\s+([\w.]+)\s+as\s+$/.exec(rest)?.[1];
       const alias = as && names.usual(as);
       if (as) return { result: { isIncomplete: false, items: alias ? [{ label: alias, kind: 9, detail: as }] : [] } };
-      const r = await ask();
+      const from = written[1] ?? /([\w.]+)\.$/.exec(rest)?.[1];
+      const all = written[1] && many(names, written[1]);
+      const r = all ? { result: all } : await ask();
       // `os` has its path as a value and as a module. Once is enough.
       const items = new Map<string, any>((r.result?.items ?? r.result ?? []).map((i: any) => [i.label, i]));
-      const from = written[1] ?? /([\w.]+)\.$/.exec(rest)?.[1];
       // Those that are built into Python have no file, and the server lists files.
       if (!from)
         for (const m of names.roots()) if (!items.has(m)) items.set(m, { label: m, kind: 9, sortText: `09.${m}` });
-      return { result: { isIncomplete: false, items: tidy([...items.values()], from ?? "") } };
+      return { result: { isIncomplete: false, items: tidy([...items.values()], names, from ?? "") } };
     }
     const here = member && !string ? bound(text) : undefined;
     const module = here && moduleOf(member!, here, names);
@@ -170,8 +186,19 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
       const items = await members(session, place, module);
       if (items.length) return { result: { isIncomplete: false, items } };
     }
+    const { known: knew } = names;
     const r = await ask();
-    const all: any[] = r.result?.items ?? r.result ?? [];
+    // More is known by now: another Python has been found for this text, or the names of this one have been read.
+    if (of(place).names !== names || knew !== names.known) return around["textDocument/completion"](x);
+    let all: any[] = r.result?.items ?? r.result ?? [];
+    // While the names of this Python are read for the first time, what was imported is taken for a module. If it is something else it
+    // only costs a question.
+    const [first, ...inner] = member?.split(".") ?? [];
+    const guess = names.known || !here?.has(first) ? undefined : [here.get(first), ...inner].join(".");
+    if (guess)
+      all = all
+        .filter((i) => i.kind !== 9 || !borrowed(i.label))
+        .map((i) => ({ ...i, data: { ...i.data, of: guess } }));
     // `np.` before numpy is imported: the name says what is meant, and its import comes with whatever is chosen.
     const meant = !all.length && here && !here.has(member!) ? names.meant(member!) : undefined;
     if (meant) {
@@ -179,7 +206,7 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
       const additionalTextEdits = bring(meant, text, cell(path, text, params.position));
       return { result: { isIncomplete: false, items: items.map((i) => ({ ...i, additionalTextEdits })) } };
     }
-    const items = dotted ? tidy(all, undefined, text) : all;
+    const items = dotted ? tidy(all, names, guess, text) : all;
     // All members are here, and each letter after the dot only leaves some of them out: no need to ask again.
     if (dotted) return { result: { isIncomplete: false, items } };
     const short = word.length < 2 && word !== "F" && word !== "T";
@@ -209,36 +236,57 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
     const doc: string | undefined = r.result?.documentation?.value;
     if (doc === undefined) return r;
     const [head, rest] = apart(doc);
-    return said(join(head, marked(rest)));
+    // What it knows only when it is written out, what a decorator hides, and documentation in a form that the server leaves as it is.
+    if (/^```python\nundefined\n```|\((?:\.\.\.|\*args: Any, \*\*kwargs: Any)\)/.test(head) || raw.test(rest)) {
+      const more = await inText(place, session, r.result);
+      if (more) return said(more);
+    }
+    return said(join(head === "```python\nundefined\n```" ? "" : head, marked(rest)));
   },
 
   async "textDocument/hover"({ place, session, text, params, ask }) {
     const [r, where] = await Promise.all([ask(), session.ask("textDocument/definition", params)]);
+    where.result = truly(place, where.result);
     let value: string = r.result?.contents?.value;
+    const it = !where.result?.length && inModule(text, params.position, of(place).names);
+    const runs = it && (await running(place, it.module, it.name));
+    if (runs) return { result: { ...r.result, contents: { kind: "markdown", value: runs } } };
     if (!value) return r;
     // Of a member that it does not know it tells what it knows of the call around it.
     if (stray(session, text, params.position, where.result)) [value, where.result] = [apart(value)[0], null];
     return { result: { ...r.result, contents: { kind: "markdown", value: await page(place, value, where.result) } } };
   },
 
-  async "textDocument/definition"({ session, text, params, ask }) {
+  async "textDocument/definition"({ place, session, text, params, ask }) {
     const r = await ask();
-    return stray(session, text, params.position, r.result) ? { result: null } : r;
+    return { ...r, result: stray(session, text, params.position, r.result) ? null : truly(place, r.result) };
   },
 
   /** While a call is written: what the parameter is that comes next, in the words of the library. */
   async "textDocument/signatureHelp"({ place, session, text, params, ask }) {
     const r = await ask();
+    const name = called(text, params.position);
+    // A network that is called is none to the server, though it knows of its name what it takes.
+    if (!r.result?.signatures?.length && name) {
+      const seen = (await session.ask("textDocument/hover", { ...params, position: name })).result?.contents?.value;
+      const it = inModule(text, name, of(place).names);
+      const own = it && (await of(place).library.about(it, 600)).call;
+      const [, takes = own, gives = ""] =
+        /^```python\n\(\w+\) def \w+(\([\s\S]*\))( -> .*)?\n```/.exec(plain(seen ?? "")) ?? [];
+      if (!takes) return r;
+      const s = { label: `()${gives}` };
+      const activeParameter = asWritten(s, takes.replace(/\s+/g, " "), text, name, params.position);
+      return { result: { signatures: [s], activeSignature: 0, activeParameter } };
+    }
     const all: any[] = r.result?.signatures ?? [];
     if (!all.length) return r;
-    const name = called(text, params.position);
     const where = name && (await session.ask("textDocument/definition", { ...params, position: name })).result;
     const { file, line } = made(where);
-    const doc =
-      file && !file.startsWith(place.dir + "/")
-        ? markdown((await of(place).library.about({ file, line }, 1500)).doc ?? "")
-        : "";
+    const its = file && !file.startsWith(place.dir + "/") ? await of(place).library.about({ file, line }, 600) : {};
+    const doc = markdown(its.doc ?? "", its.name?.split(".").pop());
     const { first, params: said } = parts(doc);
+    if (all.length === 1 && its.call && anything.test(all[0].label) && !anything.test(its.call.replace(/^\w+/, "")))
+      r.result.activeParameter = asWritten(all[0], its.call, text, name!, params.position);
     for (const s of all) {
       let from = 0;
       for (const x of s.parameters ?? []) {
@@ -298,6 +346,19 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
 };
 export default around;
 
+/** What the desk has written about a package (spelled.ts) is not where anybody wants to go: the same line of the package itself is. */
+function truly(place: Place, where: any) {
+  const mend = (t: any) => {
+    const [, name, inside] = /\/spelled\/(\w+)-stubs\/(.+)\.pyi$/.exec(t.targetUri ?? t.uri ?? "") ?? [];
+    const file = name && place.memo.site?.map((d: string) => resolve(d, name, inside + ".py")).find(existsSync);
+    if (!file) return t;
+    const uri = pathToFileURL(file).href;
+    const top = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
+    if (inside !== "__init__") return t.targetUri ? { ...t, targetUri: uri } : { ...t, uri };
+    return t.targetUri ? { ...t, targetUri: uri, targetRange: top, targetSelectionRange: top } : { uri, range: top };
+  };
+  return Array.isArray(where) ? where.map(mend) : where && mend(where);
+}
 /** Where something is made, of what the server gives as an answer to that. */
 function made(where: any): { file: string; line: number } {
   const target = [where ?? []].flat()[0];
@@ -338,17 +399,85 @@ async function page(place: Place, value: string, where: any) {
   const many = forms(head) > 2;
   const a = await of(place).library.about({ file, line, ...(many ? { call: true } : {}) }, 3000);
   if (a.doc) said = markdown(a.doc, a.name?.split(".").pop());
+  const hidden = open.exec(head);
+  if (hidden && a.call && !open.test(`${hidden[1]}${a.call}`))
+    head = code(`${hidden[1]}${spread(a.call.replace(/ -> .*$/, ""), hidden[2])}${hidden[3] ?? ""}`);
   // Twelve ways to call it, each with types that nobody else uses, say less than the one that people write.
-  if (many)
+  else if (many)
     head = a.call
       ? code([/^```python\n(\(\w+\))/.exec(head)?.[1] ?? "", spread(a.call)].join(" ").trim())
       : fewer(head);
   return join(head, said);
 }
+/** What a decorator has made takes anything, as far as the server can see. How it was written says more. */
+const anything = /^\((?:\.\.\.|\*args(?:: Any)?(?:, \*\*kwargs(?:: Any)?)?)\)/;
+/** The parameters as they stand in the source, for the box that shows them while a call is written; and which of them comes now. */
+function asWritten(s: any, call: string, text: string, name: Spot, at: Spot) {
+  const all = divided(call.slice(call.indexOf("(") + 1, call.lastIndexOf(")")));
+  s.label = `(${all.join(", ")})${s.label.slice(s.label.indexOf(")") + 1)}`;
+  const bare = (p: string) => /^\*{0,2}\w*/.exec(p)![0];
+  const own = all.filter((p) => !/^[*/]$/.test(p));
+  let from = 1;
+  s.parameters = own.map((p) => {
+    const start = s.label.indexOf(p, from);
+    from = start + p.length;
+    return { label: [start, from] };
+  });
+  delete s.activeParameter;
+  const lines = text.split("\n").slice(name.line, at.line + 1);
+  lines[lines.length - 1] = lines.at(-1)!.slice(0, at.character);
+  lines[0] = lines[0].slice(name.character);
+  const given = pieces(lines.join("\n").replace(/^[^(]*\(/, ""));
+  const key = /^\s*(\w+)\s*=(?!=)/.exec(given.at(-1)!)?.[1];
+  const rest = own.findIndex((p) => p.startsWith(key ? "**" : "*") && (key || !p.startsWith("**")));
+  if (key)
+    return Math.max(
+      own.findIndex((p) => bare(p) === key),
+      rest,
+    );
+  const only = all.findIndex((p) => p[0] === "*");
+  const byPlace = only < 0 ? own.length : own.indexOf(all.slice(0, only).findLast((p) => p !== "/") ?? "") + 1;
+  return given.length <= byPlace ? given.length - 1 : rest;
+}
+const open =
+  /^```python\n((?:\(\w+\) )?)(def|class) \w+\((?:\.\.\.|\*args(?:: Any)?(?:, \*\*kwargs(?:: Any)?)?)\)( -> .*)?\n```$/;
 /** The same for something in a module, asked in a text of the desk's own. */
 async function member(place: Place, session: Session, module: string, name: string) {
   const text = `import ${module} as m\nm.${name}()\n`;
   const at = { line: 1, character: 3 };
+  const [r, where] = await Promise.all([session.aside(text, at, "hover"), session.aside(text, at, "definition")]);
+  const value = r?.result?.contents?.value;
+  // The server may have a word for it and no place where it is made.
+  const runs = where?.result?.length ? "" : await running(place, module, name);
+  return runs || (value ? page(place, value, where?.result) : "");
+}
+/** The same for what is there only when the module runs. */
+async function running(place: Place, module: string, name: string) {
+  const { names, library } = of(place);
+  if (!names.has(module) || names.shadowed(module)) return "";
+  const a = await library.about({ module, name }, 3000);
+  if (!a.name) return "";
+  return join(code(a.call ? spread(a.call, a.kind === "class" ? "class" : "def") : name), markdown(a.doc ?? "", name));
+}
+/** The module and the name, when a place in a text lies in the last word of something like `np.linalg.norm`. */
+function inModule(text: string, at: Spot, all: Names) {
+  const line = text.split("\n")[at.line] ?? "";
+  const from = /\w*$/.exec(line.slice(0, at.character))!.index;
+  const member = /((?:[A-Za-z_]\w*\.)+)$/.exec(line.slice(0, from))?.[1].slice(0, -1);
+  const name = /^\w*/.exec(line.slice(from))![0];
+  const module = member && name && moduleOf(member, bound(text), all);
+  return module ? { module, name } : undefined;
+}
+const raw =
+  /(^|\n)\s*:(param|returns?|raises|rtype)\b|:(class|meth|func|mod|attr|math):|\.\. \w+::|~\w+\.\w|(^|\n)\.\s+@\w|(^|\n)={5,}\n/;
+/** What is said of an entry of a list when it stands in the text. */
+async function inText(place: Place, session: Session, { label, data }: any) {
+  const { line, character } = data?.position ?? {};
+  const all = (session.text(fromUri(data?.uri ?? "")) ?? "").split("\n");
+  if (all[line] === undefined) return "";
+  all[line] = all[line].slice(0, character).replace(/\w*$/, "") + label;
+  const text = all.join("\n");
+  const at = { line, character: all[line].length - 1 };
   const [r, where] = await Promise.all([session.aside(text, at, "hover"), session.aside(text, at, "definition")]);
   const value = r?.result?.contents?.value;
   return value ? page(place, value, where?.result) : "";
@@ -395,8 +524,14 @@ const join = (head: string, said: string) => [plain(head), said].filter(Boolean)
 export const plain = (head: string) =>
   clear(head)
     .replace(/: Unknown(?: \| None)?(?= ?=|,|\n|\)|$)/gm, "")
-    .replace(/ -> Unknown$/gm, "")
-    .replace(/\[Unknown(?:, Unknown)*\]/g, "");
+    .replace(/\(\(\.\.\.\) -> Unknown\)|\(\.\.\.\) -> Unknown\b/g, "Callable")
+    // What it gives, when the server knows only a part of that.
+    .replace(/^(\)|.*\bdef \w+\((?:[^()\n]|\([^()\n]*\))*\)) -> (?:_|.*\bUnknown\b.*)$/gm, "$1")
+    .replace(/\[(?:Unknown(?:, Unknown)*|Never)\]/g, "")
+    // Which function a type variable belongs to.
+    .replace(/\b(\w+)@\w+\b/g, "$1")
+    // Without a type the sign stands close, as everybody writes it.
+    .replace(/(^|[(,]\s*)(\w+) = /gm, "$1$2=");
 /** In how many ways it can be called. */
 const forms = (head: string) => head.match(/^(async )?def /gm)?.length ?? 0;
 function fewer(head: string) {
@@ -404,14 +539,16 @@ function fewer(head: string) {
   const [first, ...rest] = /^```python\n(\(\w+\)\s*)?$/.test(all[0]) ? [all[0] + "\n" + all[1], ...all.slice(2)] : all;
   return rest.length > 1 ? `${first.trimEnd()}\n\n${rest[0].trimEnd()}\n\n# and ${rest.length - 1} more\n\`\`\`` : head;
 }
-/** A call that is too long for one line, with a line for each of its parameters. */
-export function spread(call: string) {
-  const m = /^([\w.]+)\((.*)\)(\s*->.*)?$/s.exec(call);
-  if (!m) return call;
+/** What stands between commas, those within brackets and quotes left out. */
+const divided = (text: string) =>
+  pieces(text)
+    .map((p) => p.trim())
+    .filter(Boolean);
+function pieces(text: string) {
   const parts = [""];
   let deep = 0;
   let quote = "";
-  for (const c of m[2]) {
+  for (const c of text) {
     if (quote) quote = c === quote ? "" : quote;
     else if (c === "'" || c === '"') quote = c;
     else if ("([{".includes(c)) deep++;
@@ -419,8 +556,16 @@ export function spread(call: string) {
     if (c === "," && !deep && !quote) parts.push("");
     else parts[parts.length - 1] += c;
   }
-  const all = parts.map((p) => p.trim()).filter(Boolean);
-  return call.length < 64 ? `def ${call}` : `def ${m[1]}(\n${all.map((p) => "    " + p).join(",\n")}\n)${m[3] ?? ""}`;
+  return parts;
+}
+/** A call that is too long for one line, with a line for each of its parameters. */
+export function spread(call: string, what = "def") {
+  const m = /^([\w.]+)\((.*)\)(\s*->.*)?$/s.exec(call);
+  if (!m) return call;
+  const all = divided(m[2]);
+  return call.length < 64
+    ? `${what} ${call}`
+    : `${what} ${m[1]}(\n${all.map((p) => "    " + p).join(",\n")}\n)${m[3] ?? ""}`;
 }
 
 /* ── Before anyone asks ──────────────────────────────────────────────────── */
@@ -428,9 +573,19 @@ export function spread(call: string) {
 /** The members of a large module take the server a second the first time. So it is asked for those of each module that a file imports
  *  as soon as the import is there. */
 export async function warm(place: Place, session: Session, text: string) {
-  const { names } = of(place);
+  const { names, library } = of(place);
   await names.ready;
-  for (const module of new Set(bound(text).values()))
-    if (names.has(module) && !names.shadowed(module) && !place.memo.lists?.has(module))
-      await members(session, place, module);
+  const all = [...new Set(bound(text).values())].filter((m) => names.has(m) && !names.shadowed(m));
+  for (const module of all) if (!place.memo.lists?.has(module)) await members(session, place, module);
+  // What is written in C has its documentation only when it is loaded. `torch.` and then `matmul` is no moment to wait for that.
+  library.load(all);
+  const grown: Map<string, object> = (place.memo.grown ??= new Map());
+  for (const module of all)
+    if (!grown.has(module)) {
+      grown.set(module, {});
+      void library.inside(module).then((more) => {
+        grown.set(module, more);
+        if (Object.keys(more).length) place.memo.lists?.delete(module);
+      });
+    }
 }

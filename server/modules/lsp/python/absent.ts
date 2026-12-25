@@ -19,17 +19,26 @@ function tried(lines: string[], n: number) {
   }
   return false;
 }
-/** The types of some packages are kept apart from them, and may be older: what the package itself has is there. */
-function there(d: any, lines: string[], names: Names) {
+/** The types of some packages are kept apart from them, and may be older: what the package itself has is there. And some make their
+ *  names only when they are loaded, as pyarrow.compute does. `runs` is asked for those, and until it answers nothing is said. */
+function there(d: any, lines: string[], names: Names, runs: (module: string, name: string) => boolean) {
+  const has = (module: string, name: string) =>
+    !!names.kind(module, name) || (names.has(module) && !names.shadowed(module) && runs(module, name));
   const [, name, module] = /^"(\w+)" is not a known attribute of module "([\w.]+)"/.exec(d.message) ?? [];
-  if (name) return !!names.kind(module, name);
+  if (name) return has(module, name);
   const [, one] = /^"(\w+)" is unknown import symbol/.exec(d.message) ?? [];
   if (!one) return false;
   const from = lines.slice(0, d.range.start.line + 1).findLast((l) => /^\s*from\s+[\w.]+\s+import\b/.test(l));
-  return !!names.kind(/from\s+([\w.]+)/.exec(from ?? "")?.[1] ?? "", one);
+  return has(/from\s+([\w.]+)/.exec(from ?? "")?.[1] ?? "", one);
 }
+/** Mistakes only to those who write types: a text where one of three words is wanted, what scipy makes of its results, and what pandas
+ *  has in a cell, which may be anything. */
+const strict =
+  /^Argument of type "(?:str|int|bool)" cannot be assigned to parameter "\w+" of type "(?:Literal\[[^\]]*\]|None)(?: \| (?:Literal\[[^\]]*\]|None))*"|^Cannot access attribute "\w+" for class "_Bunch"|\bScalarOrNA\b|^Argument of type "(?:\w+ \| )+Series\[Any\]"/;
 export function absent(all: any[], text: string, path: string, place: Place) {
-  const { names } = modules(place.memo.python || "python3");
+  const { names, library } = modules(place.memo.python || "python3");
+  const runs = (module: string, name: string) => library.holds(module, name, place.again) ?? true;
+  all = all.filter((d) => !strict.test(d.message));
   const lines = text.split("\n");
   const lost = (d: any): string | undefined =>
     d.code === "reportMissingImports" ? /^Import "([\w.]+)" could not be resolved/.exec(d.message)?.[1] : undefined;
@@ -45,7 +54,7 @@ export function absent(all: any[], text: string, path: string, place: Place) {
   if (!names.known) return all.filter((d) => !lost(d));
   return all.flatMap((d) => {
     const name = lost(d);
-    if (!name) return there(d, lines, names) ? [] : [d];
+    if (!name) return there(d, lines, names, runs) ? [] : [d];
     const { start, end } = d.range;
     const say = (message: string, ...fixes: Fix[]) => ({
       ...d,

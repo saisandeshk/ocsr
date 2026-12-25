@@ -41,6 +41,7 @@ export function inline(text: string) {
       .replace(/:math:`((?:[^`\\]|\\.)*)`/g, (_, tex) => code(MATH + tex.replace(/\s+/g, " ").trim()))
       .replace(/:(?:[\w-]+:)*([\w+-]+):`([^`]+)`/g, (_, role: string, what: string) => {
         const titled = /^(.*?)\s*<[^>]+>$/s.exec(what);
+        if (role === "doc" && !titled) return what.replace(/^.*\//, "").replace(/[-_]/g, " ");
         if (/^(ref|doc|term|numref|sup|sub|abbr)$/.test(role))
           return (titled?.[1] ?? what).replace(/^~|^sphx_glr_(auto_examples_)?/, "").replace(/\s*\([^)]*\)$/, "");
         return code(titled?.[1] ?? last(what.replace(/\s+/g, " ")));
@@ -52,6 +53,8 @@ export function inline(text: string) {
         const url = link && targets.get(name.toLowerCase());
         return url ? keep(`[${name}](${url})`) : link ? name : code(last(name));
       })
+      // A word that Sphinx puts something in the place of: |@given|, |st.lists|. |x| is how large x is.
+      .replace(/\|(@\w[\w.]*|\w+\.[\w.]+)\|/g, (_, s) => code(s))
       // What may be left out, as matplotlib writes it: *[fmt]*.
       .replace(/(?<![\w*])\*(\[[\w, ]+\])\*(?![\w*])/g, (_, s) => code(s))
       // Stars that belong to a name: *args, **kwargs.
@@ -150,7 +153,7 @@ function section(title: string, lines: string[]): string[] {
   const body = trimmed(dedent(lines));
   if (!body.length) return [];
   // "Examples::" says that what follows is code, and "Example::" with words in it says so too early.
-  return [`#### ${name}`, ...(lists.test(name) ? [entries(body, name)] : blocks(body))];
+  return [`#### ${inline(name)}`, ...(lists.test(name) ? [entries(body, name)] : blocks(body))];
 }
 
 /* ── The whole ───────────────────────────────────────────────────────────── */
@@ -205,6 +208,13 @@ function blocks(lines: string[]): string[] {
     if (!t) {
       flush();
       i++;
+      continue;
+    }
+    // A title with a line above and one below.
+    if (!at && under.test(l) && lines[i + 1]?.trim() && lines[i + 2]?.trim() === t) {
+      flush();
+      out.push(`#### ${inline(lines[i + 1].trim())}`);
+      i += 3;
       continue;
     }
     // A section with a line under its name reaches to the next one.
@@ -326,8 +336,46 @@ function blocks(lines: string[]): string[] {
   return out;
 }
 
+/** The form of OpenCV, which is made for programs in C++: a point before every line, and words like @param. */
+function fromDoxygen(doc: string) {
+  // One text for each way to call it. Those that only point to another say so.
+  const all = doc.split(/\n(?=\w+\(.*\)(?: -> .*)?\n\.)/);
+  const lines = (all.find((x) => !/@overload|This is an overloaded member function/.test(x)) ?? all[0])
+    .split("\n")
+    .slice(1)
+    .map((l) => l.replace(/^\.(?: {1,3}|$)/, ""));
+  const out: string[] = [];
+  let within = "";
+  for (const l of lines) {
+    const [, tag, rest = ""] = /^\s*@(\w+)(?:\{[^}]*\})?\s?(.*)$/.exec(l) ?? [];
+    if (within === "code") {
+      if (tag === "endcode") within = "";
+      else out.push("    " + l);
+      continue;
+    }
+    if (!l.trim() || tag) within = "";
+    const name = /^(?:\[\w+\]\s*)?(\S+)\s*(.*)$/.exec(rest);
+    if (tag === "code") (out.push("", ".. code-block:: cpp", ""), (within = "code"));
+    else if (tag === "param" && name) (out.push(`:param ${name[1]}: ${name[2]}`), (within = "more"));
+    else if (tag === "return" || tag === "returns") (out.push(`:returns: ${rest}`), (within = "more"));
+    else if (tag === "note" || tag === "warning") (out.push("", `.. ${tag}:: ${rest}`), (within = "more"));
+    else if (tag === "sa" || tag === "see") (out.push("", `.. seealso:: ${rest}`), (within = "more"));
+    else if (tag === "brief") out.push(rest);
+    else if (tag && !/^(ref|cite|f)$/.test(tag))
+      continue; // a place, a picture, a piece of another file
+    else out.push(within === "more" ? "    " + l.trim() : l);
+  }
+  return out
+    .join("\n")
+    .replace(/\\f\$([\s\S]+?)\\f\$/g, (_, tex) => `:math:\`${tex.replace(/\s+/g, " ")}\``)
+    .replace(/\\f\[([\s\S]+?)\\f\]/g, (_, tex) => `:math:\`${tex.replace(/\s+/g, " ")}\``)
+    .replace(/@ref \w+ "([^"]+)"/g, "$1")
+    .replace(/@(?:ref|cite) (\w+)/g, "$1")
+    .replace(/(?<![\w`&])#(\w+)/g, "``$1``");
+}
 /** `name`: what it is about. Many begin with how it is called, which stands above already. */
 export function markdown(doc: string, name = "") {
+  if (/^\.\s+@\w/m.test(doc)) doc = fromDoxygen(doc);
   let lines = doc.replace(/\r/g, "").replace(/\t/g, "    ").split("\n").map((l) => l.trimEnd()); // prettier-ignore
   lines = trimmed(lines);
   if (name && new RegExp(`^(?:[\\w.]+\\.)?${name}\\(`).test(lines[0]?.trim() ?? "")) {

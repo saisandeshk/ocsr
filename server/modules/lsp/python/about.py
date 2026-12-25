@@ -2,9 +2,13 @@
 
     {"id": 1, "file": "…/torch/nn/modules/linear.py", "line": 52}      what is made at this line, counted from 0
     {"id": 2, "module": "numpy", "name": "array"}                      what a module calls this
+    {"id": 3, "load": ["torch"]}                                       what will be asked about soon
+    {"id": 4, "module": "pyarrow.compute", "holds": "and_"}            whether it has this when it runs: {"holds": true}
+    {"id": 5, "module": "pyarrow.compute", "inside": true}             what it makes while it is loaded: {"inside": {"and_": "f"}}
 
 The answer: {"id", "name", "kind", "doc", "call"}. The text is taken from the source where it stands there. Many have theirs only when they
-run: what is written in C, and what a decorator makes. Then the package is loaded, as the reader's program would load it."""
+run: what is written in C, and what a decorator makes. Then the package is loaded, as the reader's program would load it. That takes a
+moment, so there are two of these: `about.py read` loads nothing and says {"later": true} instead, and `about.py run` is asked then."""
 
 import ast
 import importlib
@@ -26,6 +30,7 @@ os.dup2(quiet, 1)
 os.dup2(quiet, 2)
 
 del sys.path[0]  # the folder of this file, whose names are nobody's packages
+READS = sys.argv[1:] == ["read"]
 DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
@@ -92,12 +97,18 @@ def running(module, names):
     raise LookupError(module)
 
 
+def documented(name, doc):
+    """How it is called, when its documentation begins with that."""
+    first = doc.lstrip().split("\n\n")[0].replace("\n", " ").replace("\\*", "*") if doc else ""
+    m = re.match(r"(?:[\w.]+\.)?(\w+)\((.*?)\)(?:\s*->\s*(.+))?$", re.sub(r"\s+", " ", first)[:600])
+    return f"{name}({m[2]})" + (f" -> {m[3]}" if m[3] and len(m[3]) < 60 else "") if m and m[1] == name else ""
+
+
 def call(name, x, doc):
     """How it is called, as one would write it down."""
-    first = doc.lstrip().split("\n\n")[0].replace("\n", " ") if doc else ""
-    m = re.match(r"(?:[\w.]+\.)?(\w+)\((.*?)\)(?:\s*->\s*(.+))?$", re.sub(r"\s+", " ", first)[:600])
-    if m and m[1] == name:
-        return f"{name}({m[2]})" + (f" -> {m[3]}" if m[3] and len(m[3]) < 60 else "")
+    said = documented(name, doc)
+    if said:
+        return said
     try:
         s = inspect.signature(x)
         s = s.replace(parameters=[p.replace(annotation=p.empty) for p in s.parameters.values()], return_annotation=s.empty)
@@ -107,8 +118,58 @@ def call(name, x, doc):
         return ""
 
 
+def written(node):
+    """How it is called, as it stands in the source: a decorator may have hidden that."""
+    f = node
+    if isinstance(node, ast.ClassDef):
+        f = next((x for x in node.body if isinstance(x, DEFS) and x.name == "__init__"), None)
+        if not f:
+            return ""
+    a, all_ = f.args, []
+
+    def one(p, default=None, star=""):
+        said = star + p.arg + (f": {ast.unparse(p.annotation)}" if p.annotation else "")
+        return said + ((" = " if p.annotation else "=") + ast.unparse(default) if default else "")
+
+    first = [*a.posonlyargs, *a.args]
+    for p, d in zip(first, [None] * (len(first) - len(a.defaults)) + a.defaults):
+        all_.append(one(p, d))
+        if a.posonlyargs and p is a.posonlyargs[-1]:
+            all_.append("/")
+    if a.vararg or a.kwonlyargs:
+        all_.append(one(a.vararg, None, "*") if a.vararg else "*")
+    all_ += [one(p, d) for p, d in zip(a.kwonlyargs, a.kw_defaults)]
+    if a.kwarg:
+        all_.append(one(a.kwarg, None, "**"))
+    return f"{node.name}({', '.join(all_[1:] if first and first[0].arg in ('self', 'cls') else all_)})"
+
+
 def kind(x):
     return "class" if isinstance(x, type) else "module" if inspect.ismodule(x) else "function" if callable(x) else "value"
+
+
+def holds(module, name):
+    x = importlib.import_module(module)
+    if hasattr(x, name):
+        return True
+    try:
+        importlib.import_module(module + "." + name)
+        return True
+    except ImportError:
+        return False
+
+
+def grown(module):
+    """The names that a module makes for itself while it is loaded, which nobody finds in its text. One that lists its names says them all."""
+    x = importlib.import_module(module)
+    if hasattr(x, "__all__"):
+        return {}
+    out = {}
+    for n in dir(x):
+        v = getattr(x, n, None)
+        if n[0] != "_" and not inspect.ismodule(v) and (getattr(v, "__module__", None) or "").split(".")[0] == module.split(".")[0]:
+            out[n] = "c" if isinstance(v, type) else "f" if callable(v) and hasattr(v, "__name__") else "v"
+    return out
 
 
 def about(q):
@@ -130,12 +191,17 @@ def about(q):
         name = names[-1] if names else module.rsplit(".", 1)[-1]
         if static and not q.get("call"):
             what = "class" if isinstance(s, ast.ClassDef) else "module" if isinstance(s, ast.Module) else "function"
-            return {"name": ".".join((module, *names)), "kind": what, "doc": static}
+            how = "" if what == "module" else written(s)
+            if re.fullmatch(r"\w+\(\*args[^,]*(, \*\*kwargs.*)?\)", how):
+                how = documented(name, static) or how
+            return {"name": ".".join((module, *names)), "kind": what, "doc": static, "call": how}
         if not module:
             return {"name": name, "kind": "", "doc": static}
     else:
         module, names = q["module"], tuple(q["name"].split(".")) if q.get("name") else ()
         name = names[-1] if names else module.rsplit(".", 1)[-1]
+    if READS:
+        return {"later": True}
     x = running(module, names)
     if isinstance(x, (staticmethod, classmethod)):
         x = x.__func__
@@ -143,7 +209,10 @@ def about(q):
     # A plain value has the text of its type, which says nothing about it.
     if kind(x) == "value" and not isinstance(x, property) and doc == inspect.getdoc(type(x)):
         doc = ""
-    return {"name": ".".join((module, *names)), "kind": kind(x), "doc": static or doc, "call": call(name, x, doc) if callable(x) else ""}
+    how = call(name, x, doc) if callable(x) else ""
+    if len(names) > 1:
+        how = re.sub(r"^(\w+\()(?:self|cls)(?:, |(?=\)))", r"\1", how)
+    return {"name": ".".join((module, *names)), "kind": kind(x), "doc": static or doc, "call": how}
 
 
 for line in sys.stdin:
@@ -152,7 +221,12 @@ for line in sys.stdin:
     except ValueError:
         continue
     try:
-        a = about(q)
+        for m in q.get("load", ()):
+            try:
+                importlib.import_module(m)
+            except BaseException:
+                pass
+        a = {} if "load" in q else {"holds": holds(q["module"], q["holds"])} if "holds" in q else {"inside": grown(q["module"])} if "inside" in q else about(q)
     except BaseException as e:
         a = {"error": f"{type(e).__name__}: {e}"[:300]}
     print(json.dumps({"id": q.get("id"), **a}), file=answers, flush=True)

@@ -55,6 +55,30 @@ const modules: Record<string, string> = {
   "sklearn.pipeline": "Pipeline make_pipeline",
   transformers:
     "AutoTokenizer AutoModelForCausalLM AutoModel pipeline Trainer TrainingArguments AutoConfig AutoModelForSequenceClassification GPT2LMHeadModel",
+  cv2: "imread imshow cvtColor resize imwrite waitKey destroyAllWindows VideoCapture COLOR_BGR2GRAY COLOR_BGR2RGB GaussianBlur Canny threshold rectangle circle line putText findContours drawContours flip rotate addWeighted warpAffine getRotationMatrix2D inRange bitwise_and dilate erode morphologyEx FONT_HERSHEY_SIMPLEX THRESH_BINARY THRESH_OTSU INTER_AREA IMREAD_GRAYSCALE medianBlur Sobel matchTemplate dnn split merge normalize calcHist",
+  PIL: "Image ImageDraw ImageFont ImageFilter ImageOps ImageEnhance",
+  "PIL.Image": "open fromarray new Image merge blend composite Resampling frombytes",
+  requests: "get post Session put delete head patch request codes exceptions Response RequestException",
+  "jax.numpy":
+    "array zeros arange ones mean linspace dot sum exp sqrt eye linalg max argmax concatenate abs where log ndarray sin cos pi std min stack float32 einsum matmul reshape square tanh maximum clip argsort isnan inf",
+  sympy:
+    "symbols Symbol solve diff integrate simplify expand factor limit sin cos exp log pi sqrt oo Matrix Eq Rational lambdify series summation latex pprint Function dsolve I S",
+  einops: "rearrange repeat reduce einsum pack unpack",
+  pytest: "raises fixture mark approx param skip fail main warns importorskip xfail MonkeyPatch CaptureFixture",
+  hypothesis: "given settings strategies assume example note HealthCheck Phase find",
+  "hypothesis.strategies":
+    "integers lists floats text booleans tuples sampled_from composite one_of data dictionaries just builds sets none binary permutations characters",
+  "plotly.express":
+    "scatter line bar histogram box imshow pie density_heatmap scatter_3d violin area choropleth sunburst treemap scatter_matrix data colors",
+  flask:
+    "Flask request jsonify render_template redirect url_for session Blueprint abort Response current_app flash g make_response",
+  fastapi:
+    "FastAPI HTTPException Depends APIRouter Request Response Query Path Body File UploadFile Form Header WebSocket BackgroundTasks status",
+  yaml: "safe_load safe_dump dump load YAMLError safe_load_all",
+  "safetensors.torch": "save_file load_file safe_open load save load_model save_model",
+  "statsmodels.api":
+    "OLS add_constant Logit GLM WLS families stats tsa qqplot datasets GLS Poisson MixedLM Probit RLM graphics",
+  "statsmodels.formula.api": "ols logit glm wls mixedlm probit poisson",
   typing: "Any Callable Literal NamedTuple Protocol TypeVar Optional Union Iterator Iterable TypedDict Generic Self",
   dataclasses: "dataclass field asdict replace",
   pathlib: "Path",
@@ -85,6 +109,30 @@ const modules: Record<string, string> = {
 
 /** Of things: whoever has the first name is of this kind. The last is for all others. */
 const things: [mark: string, names: string][] = [
+  [
+    "resize_token_embeddings", // a model of transformers
+    "generate config device eval to parameters train save_pretrained dtype forward from_pretrained get_input_embeddings num_parameters state_dict generation_config",
+  ],
+  [
+    "convert_ids_to_tokens", // its tokenizer
+    "encode decode apply_chat_template batch_decode tokenize vocab_size eos_token_id eos_token pad_token pad_token_id bos_token_id convert_ids_to_tokens convert_tokens_to_ids get_vocab add_special_tokens save_pretrained padding_side",
+  ],
+  [
+    "raise_for_status", // an answer from the web
+    "json status_code text content headers ok raise_for_status url cookies encoding iter_content iter_lines history elapsed reason request close",
+  ],
+  [
+    "update_layout", // a figure of plotly
+    "update_layout show add_trace update_traces update_xaxes update_yaxes write_html write_image add_hline add_vline add_annotation data layout add_scatter add_bar to_html",
+  ],
+  [
+    "get_json", // what somebody asks a server of Flask
+    "args form json method files headers cookies get_json path url values data endpoint remote_addr is_json user_agent host",
+  ],
+  [
+    "getextrema", // a picture
+    "show size resize save convert crop mode rotate copy thumbnail paste getpixel putpixel transpose split filter point histogram format load width height getbbox tobytes close",
+  ],
   [
     "unsqueeze", // a tensor
     "shape size view reshape mean sum dtype device item to max min unsqueeze squeeze T transpose permute backward grad detach clone numpy tolist float long argmax flatten std expand softmax norm masked_fill contiguous requires_grad requires_grad_ numel dim ndim abs exp log sqrt sigmoid relu clamp cpu cuda matmul pow eq any all repeat topk split chunk var int bool",
@@ -151,12 +199,22 @@ const things: [mark: string, names: string][] = [
 const ranks = (names: string) => new Map(names.split(" ").map((n, i) => [n, i]));
 const ofModules = new Map(Object.entries(modules).map(([m, names]) => [m, ranks(names)]));
 const ofThings = things.map(([mark, names]) => [mark, ranks(names)] as const);
+const anything = ofThings.at(-1)![1];
 
-/** How likely each name of a list is, 0 being the likeliest. Of a module, or of whatever has these members. */
-export function popular(module: string | undefined, names: Iterable<string>): Map<string, number> {
-  if (module !== undefined) return ofModules.get(module) ?? new Map();
+/** How likely each name of a list is, 0 being the likeliest. Of a module, or of whatever has these members. `use`: how much the
+ *  documentation of its package uses a name. That orders what is not in order here, whatever package it is. */
+export function popular(
+  module: string | undefined,
+  names: Iterable<string>,
+  use: (name: string) => number = () => 0,
+): Map<string, number> {
   const has = new Set(names);
-  return ofThings.find(([mark]) => !mark || has.has(mark))![1];
+  const known = module !== undefined ? ofModules.get(module) : ofThings.find(([mark]) => mark && has.has(mark))?.[1];
+  const out = new Map(known);
+  const rest = [...has].filter((n) => !out.has(n) && n[0] !== "_").map((n) => [n, use(n)] as const);
+  for (const [n, k] of rest.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) if (k) out.set(n, out.size);
+  if (module === undefined && !known) for (const n of anything.keys()) if (!out.has(n)) out.set(n, out.size);
+  return out;
 }
 /** The members of some thing in the order in which people want them. */
 export function usualFirst<T>(all: T[], name: (one: T) => string): T[] {

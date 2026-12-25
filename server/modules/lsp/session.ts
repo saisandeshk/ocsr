@@ -82,6 +82,7 @@ export function moved(d: any, changes: { range?: any; text: string }[]) {
 
 /** How long a question waits for the server to know its surroundings. */
 const PATIENCE = 6000;
+const HOLD = 1500; // ms; that long a new server hears nothing of the texts, while it is found out what is around them
 /** What a server calls the work of reading all files. */
 const reads = /index|load|graph|scan|workspace/i;
 /** Takes messages out of a stream. Large ones arrive in many pieces, which are joined once. */
@@ -219,16 +220,17 @@ export class Session {
   private lend() {
     if (!this.live) return;
     const now = this.spec.lent?.(this.place, [...this.wanted]) ?? new Map<string, string>();
+    const say = (method: string, params: any) => this.write(this.child, { method, params }, true);
     for (const path of this.lent.keys())
       if (!now.has(path)) {
         this.lent.delete(path);
-        if (!this.docs.has(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+        if (!this.docs.has(path)) say("textDocument/didClose", { textDocument: { uri: link(path) } });
       }
     for (const [path, text] of now) {
       if (this.lent.get(path) === text) continue;
       this.lent.set(path, text);
       const textDocument = { uri: link(path), languageId: "python", version: this.next++, text };
-      this.say("textDocument/didOpen", { textDocument });
+      say("textDocument/didOpen", { textDocument });
     }
   }
   private again() {
@@ -239,9 +241,10 @@ export class Session {
     const more = this.spec.wants?.(text).filter((m) => !this.wanted.has(m)) ?? [];
     for (const m of more) this.wanted.add(m);
     if (!more.length) return;
+    this.lend(); // before it reads the text that needs them
     // Until it is clear whether another has it, nobody is told that it is not here.
     this.unsure = !!this.spec.later;
-    if (now) this.soon("wants", 150, () => this.live && this.settle(true));
+    if (now) this.soon("wants", this.held ? 0 : 150, () => this.live && this.settle(true));
   }
   /** One timer per purpose; setting it again moves it. */
   private soon(what: string, ms: number, f: () => unknown) {
@@ -293,6 +296,9 @@ export class Session {
           .forEach((x) => this.note(x)),
       );
       frames(p.stdout, (m) => this.child === p && this.heard(m));
+      // What is around the texts is found out while it starts.
+      for (const d of this.docs.values()) this.wants(d.text, false);
+      this.settle();
       const r = await Promise.race([
         this.ask("initialize", {
           processId: process.pid,
@@ -315,8 +321,16 @@ export class Session {
       this.since = this.fed = Date.now();
       this.told = "";
       this.follow();
-      for (const d of this.docs.values()) this.wants(d.text, false);
-      this.settle();
+      if (this.spec.later) {
+        this.held = [];
+        const until = Date.now() + HOLD;
+        void (async () => {
+          for (let s; s !== this.settled && turn === this.turn;)
+            await Promise.race([(s = this.settled), sleep(until - Date.now(), null, { ref: false })]);
+          if (turn === this.turn) this.release();
+        })();
+      }
+      for (const d of this.docs.values()) this.wants(d.text);
       for (const [path, d] of this.docs) this.open(path, d);
       this.tell({
         phase: "ready",
@@ -346,6 +360,7 @@ export class Session {
   }
   private down() {
     this.live = false;
+    this.held = undefined;
     this.asideText = "";
     this.lent.clear();
     this.child = undefined;
@@ -390,8 +405,20 @@ export class Session {
 
   /* ── Talking to it ───────────────────────────────────────────────────── */
 
-  private write(p: ChildProcess | undefined, m: Message) {
+  /** What is said of texts before it is clear what is around them. A server that hears of them earlier reads them twice: with one
+   *  Python and with another, all of a library and then the part that is needed. */
+  private held?: Message[];
+  private release() {
+    const { held } = this;
+    if (!held) return;
+    this.held = undefined;
+    this.follow();
+    this.lend();
+    for (const m of held) this.write(this.child, m);
+  }
+  private write(p: ChildProcess | undefined, m: Message, now = false) {
     if (!p?.stdin?.writable) return;
+    if (this.held && !now && /^(textDocument|completionItem)\//.test(m.method ?? "")) return void this.held.push(m);
     const s = JSON.stringify({ jsonrpc: "2.0", ...m });
     p.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`);
   }

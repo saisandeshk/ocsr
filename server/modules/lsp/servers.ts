@@ -19,6 +19,7 @@ import * as node from "./node.ts";
 import { absent } from "./python/absent.ts";
 import python_, { modules, warm } from "./python/index.ts";
 import { clear, lent } from "./python/lent.ts";
+import { spell } from "./python/spelled.ts";
 import { types } from "./python/types.ts";
 import { wanted, type Wanted } from "./python/wanted.ts";
 import { fromRustc } from "./rustc.ts";
@@ -371,8 +372,16 @@ export const specs: Record<string, Spec> = {
       if (more && p.memo.python === now) return;
       p.memo.lists?.clear();
       const { names } = modules(p.memo.python);
-      void names.learn(p.tell).then(p.again);
+      const spelled = () => (p.memo.spelled = spell(names.folder, p.memo.site, names));
+      void names.learn(p.tell).then(() => {
+        if (modules(p.memo.python).names !== names) return; // it is another one by now
+        p.memo.lists?.clear(); // what is new has been read now
+        if (!p.memo.spelled?.length && spelled().length) p.follow();
+        p.again();
+      });
       p.memo.site = await names.where;
+      await names.first;
+      spelled();
       names.files(p.files());
       types(p.tools).then(
         (dirs) => {
@@ -394,7 +403,7 @@ export const specs: Record<string, Spec> = {
         disableOrganizeImports: true,
         analysis: {
           typeCheckingMode: "standard",
-          extraPaths: [...(p.memo.path ?? []), ...(p.memo.types ?? [])],
+          extraPaths: [...(p.memo.path ?? []), ...(p.memo.types ?? []), ...(p.memo.spelled ?? [])],
           autoImportCompletions: false, // python/names.ts has them from every package, and knows which are likely
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,

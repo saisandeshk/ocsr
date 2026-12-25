@@ -13,7 +13,7 @@ import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/p
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
 import { popular, usualFirst } from "../server/modules/lsp/python/popular.ts";
-import { openApp, startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, root, startDesk, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 import { labels, speak, type Space } from "./lib/server.ts";
 
@@ -31,6 +31,36 @@ const TINY = {
     'class Tensor:\n    """A box of numbers."""\n    shape: tuple\n    def mean(self) -> float:\n        """What they are on average."""\n        return 0.0\n    def map2_(self) -> None: ...\n    def unsqueeze(self) -> "Tensor":\n        return self\ndef zeros(*size: int, device=None) -> Tensor:\n    """Nothing but zeros."""\n    return Tensor()\n',
   "tiny/nn/__init__.py": "from .modules import Linear as Linear\nfrom . import functional as functional\n",
   "tiny/nn/functional.py": "def softmax(x, dim: int): ...\n",
+  // Its names are made when it is loaded: they stand nowhere in the text.
+  "tiny/made.py":
+    'def _make(name):\n    def f(x, y=1): return x\n    f.__name__, f.__doc__ = name, f"Says {name}."\n    globals()[name] = f\nfor n in ("plus", "minus"): _make(n)\n',
+  // What its documentation does with a box is what the reader will want to do with one.
+  "tiny/box.py": `"""Boxes.
+
+    >>> from tiny import box as b
+    >>> x = b.Box()
+    >>> x.turn().turn().tie()
+    >>> b.wrap(x)
+"""
+from typing import Any, Callable
+def loose(f: Callable) -> Callable[..., Any]:
+    return f
+class Box:
+    def _seal(self): ...
+    def empty(self): ...
+    def fill(self): ...
+    def tie(self): ...
+    def turn(self): return self
+    def zip(self): ...
+def pack(x): ...
+@loose
+def shut(x, hard: bool = False, *, why=None):
+    """Shuts it.
+
+    :param hard: whether with force
+    """
+def wrap(x): ...
+`,
   "tiny/nn/modules.py":
     'class Linear:\n    r"""Applies an affine linear transformation to the incoming data: :math:`y = xA^T + b`.\n\n    Args:\n        in_features: size of each input sample\n        bias: If set to ``False``, the layer will not learn a bias. Default: ``True``\n\n    Shape:\n        - Input: :math:`(*, H)`\n    """\n    def __init__(self, in_features: int, out_features: int, bias: bool = True, device=None): ...\n    def forward(self, x): ...\n',
 };
@@ -117,8 +147,14 @@ test("where one is in a text: in a string, or in a call", () => {
   assert.equal(c("x = (1, "), undefined);
 });
 test("a call as one reads it", () => {
-  assert.equal(plain("x: Unknown | None = None, y: int"), "x = None, y: int");
+  assert.equal(plain("x: Unknown | None = None, y: int"), "x=None, y: int");
   assert.equal(plain("def f(a: Unknown) -> Unknown"), "def f(a)");
+  assert.equal(plain("def f(a: T@f, b: Unknown = 1) -> (list[T@f] | Unknown)"), "def f(a: T, b=1)");
+  assert.equal(
+    plain("def f(g: ((...) -> Unknown) | None = None) -> NDArray[Never]"),
+    "def f(g: Callable | None = None) -> NDArray",
+  );
+  assert.equal(plain("def f(\n    a: int = 1,\n    b = 2\n) -> _"), "def f(\n    a: int = 1,\n    b=2\n)");
   assert.equal(spread("f(a, b)"), "def f(a, b)");
   assert.equal(
     spread("linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=(1, 2), sep=',')"),
@@ -175,6 +211,102 @@ test("what people use most comes first, by what a thing is", () => {
     usualFirst(members, (m) => m),
     ["forward", "parameters", "load_state_dict", "append", "zzz"],
   );
+});
+
+test("a package that nobody has put in order here is in the order in which its own documentation uses it", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("boxes.py", "import tiny\nfrom tiny import box\n\nx = box.Box()\nx.\nbox.\nbox.shut(x, \n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  const sorted = async (line: number, character: number) =>
+    (await s.ask("completion", line, character)).items
+      .toSorted((a: any, b: any) => (a.sortText < b.sortText ? -1 : 1))
+      .map((i: any) => i.label);
+  for (let i = 0; i < 40 && !(await sorted(5, 4)).includes("wrap"); i++) await new Promise((r) => setTimeout(r, 200));
+  const own = (await sorted(4, 2)).filter((l: string) => !l.startsWith("__"));
+  assert.deepEqual(own, ["turn", "tie", "empty", "fill", "zip", "_seal"]);
+  assert.deepEqual((await sorted(5, 4)).slice(0, 2), ["Box", "wrap"]);
+  // The decorator lets the server see nothing but (*args, **kwargs).
+  const said = (await s.ask("hover", 6, 5)).contents.value;
+  assert.match(said, /def shut\(x, hard: bool = False, \*, why=None\) -> Any/);
+  assert.match(said, /`hard`: whether with force/);
+  const help = await s.ask("signatureHelp", 6, 12, { context: { triggerKind: 1, isRetrigger: false } });
+  assert.match(help.signatures[0].label, /^\(x, hard: bool = False, \*, why=None\)/);
+  assert.equal(help.signatures[0].label.slice(...help.signatures[0].parameters[help.activeParameter].label), "hard: bool = False"); // prettier-ignore
+  s.close();
+  // To run it for the first time makes a folder in it, and that is no reason to read it again.
+  const again = () => {
+    const out = scratch("ocsr-names");
+    const ask = () => execFileSync(join(envs, "mine/bin/python"), [join(root, "server/modules/lsp/python/names.py"), out]); // prettier-ignore
+    const first = JSON.parse(String(ask()).split("\n")[0]);
+    execFileSync(join(envs, "mine/bin/python"), ["-c", "import tiny.box"]);
+    return [first.new.includes("tiny"), JSON.parse(String(ask()).split("\n")[0]).new];
+  };
+  assert.deepEqual(again(), [true, []]);
+});
+
+test("a package that takes its names from hundreds of files is read where it is asked for", async (t) => {
+  if (!d) return t.skip("no python3");
+  const site = String(execFileSync(join(envs, "mine/bin/python"), ["-c", "import site; print(site.getsitepackages()[0])"])).trim(); // prettier-ignore
+  const lazy = (inside: string) =>
+    `from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n${inside}else:\n    import sys\n`;
+  put(join(site, "transformers"), {
+    "__init__.py":
+      '"""Models for everybody."""\n' + lazy("    from .cache import Cache as Cache\n    from .models import *\n"),
+    "cache.py": "class Cache: ...\n",
+    "models/__init__.py": lazy("    from .bert import *\n    from .auto import *\n"),
+    "models/bert/__init__.py": lazy("    from .modeling_bert import *\n"),
+    "models/bert/modeling_bert.py":
+      '__all__ = ["BertModel"]\nclass BertModel:\n    """Reads both ways."""\n    def pool(self) -> int: ...\n',
+    "models/auto/__init__.py": lazy("    from .tokenization_auto import *\n"),
+    "models/auto/tokenization_auto.py":
+      '__all__ = ["AutoTokenizer"]\nclass AutoTokenizer:\n    @classmethod\n    def from_pretrained(cls, pretrained_model_name_or_path, *inputs, **kwargs):\n        return globals()["x"]()\n',
+    "tokenization_utils_base.py": "class PreTrainedTokenizerBase:\n    def encode(self, text: str) -> list[int]: ...\n",
+  });
+  const at = await space("Models");
+  await d.api("PUT", "/python/" + at.id, { python: join(envs, "mine/bin/python") }); // this machine may have the real one
+  const text =
+    "import transformers\nfrom transformers import AutoTokenizer, BertModel, Cache\n\ntok = AutoTokenizer.from_pretrained('x')\ntok.\nBertModel().\nCache()\n";
+  const s = await python("a.py", text, at);
+  if (!s) return t.skip("basedpyright is not here yet");
+  const list = async (line: number, character: number) => labels(await s.ask("completion", line, character));
+  for (let i = 0; i < 40 && !(await list(4, 4)).includes("encode"); i++) await new Promise((r) => setTimeout(r, 200));
+  assert.ok(
+    (await list(4, 4)).includes("encode"),
+    "what it gives is known only when it runs, and what all of them have is said",
+  );
+  assert.ok((await list(5, 12)).includes("pool"));
+  assert.match((await s.ask("hover", 5, 2)).contents.value, /Reads both ways/);
+  // The names stand in a file of the desk's own. Nobody is led there.
+  const [there] = await s.ask("definition", 0, 9);
+  assert.match(there.uri, /site-packages\/transformers\/__init__\.py$/);
+  assert.match((await s.ask("hover", 0, 9)).contents.value, /Models for everybody/);
+  assert.equal((await s.problem((x) => x.code === "reportMissingImports" || x.code === "reportAttributeAccessIssue")) ?? null, null); // prettier-ignore
+  s.close();
+});
+
+test("what a module makes when it is loaded is there, and what it does not have is a mistake", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python(
+    "made.py",
+    "import tiny\nfrom tiny import made\n\nmade.plus(1)\nmade.pluss(1)\nmade.\nmade.minus(2, \n",
+  );
+  if (!s) return t.skip("basedpyright is not here yet");
+  const wrong = await s.problem((x) => /pluss/.test(x.message));
+  assert.equal(wrong?.range.start.line, 4);
+  assert.equal(
+    ((await Promise.race([s.problems(), 0])) as any[]).some((x) => /"plus"/.test(x.message)),
+    false,
+  );
+  let l: string[] = [];
+  for (let i = 0; i < 40 && !l.includes("minus"); i++) {
+    l = labels(await s.ask("completion", 5, 5));
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(l.includes("plus") && l.includes("minus"), l.join());
+  assert.match((await s.ask("hover", 3, 6)).contents.value, /def plus\(x, y=1\)[\s\S]*Says plus\./);
+  const help = await s.ask("signatureHelp", 6, 14, { context: { triggerKind: 1, isRetrigger: false } });
+  assert.deepEqual([help?.signatures[0].label, help?.activeParameter], ["(x, y=1)", 1]);
+  s.close();
 });
 
 test("beside the lines stand values, not what a name is all along", () => {
@@ -237,6 +369,21 @@ test("what a library says of itself, set as it was meant", () => {
     /\| character \| description \|\n\| --- \| --- \|\n\| `'\.'` \| point marker \|\n\| `'\\\|'` \| vline marker \|/,
   );
   assert.match(plot, /Properties:\n\n- `alpha`: float or None\n- `color or c`: color\n/);
+  // OpenCV's is made for programs in C++, scipy's modules have a title between two lines, and hypothesis has words that stand for links.
+  const cv = markdown(
+    "blur(src, k[, dst]) -> dst\n.   @brief Blurs it.\n.   \n.   See #resize and \\f$x^2\\f$.\n.   @code\n.       blur(a, 3);\n.   @endcode\n.   @param src the picture, of\n.   any size.\n.   @param k how much.\n.   @sa  resize\n",
+    "blur",
+  );
+  assert.equal(parts(cv).first, "Blurs it.");
+  assert.equal(parts(cv).params.get("src"), "the picture, of any size.");
+  assert.match(cv, new RegExp("See `resize` and `" + MATH));
+  assert.match(cv, /```cpp\nblur\(a, 3\);\n```/);
+  assert.match(cv, /\*\*See also\*\* resize/);
+  assert.equal(
+    markdown("=====\nStats (:mod:`a.stats`)\n=====\n\nMuch of it."),
+    "#### Stats (`a.stats`)\n\nMuch of it.",
+  );
+  assert.equal(markdown("|@given| says |x| in :doc:`/tutorial/first-steps`."), "`@given` says |x| in first steps.");
   assert.match(
     markdown("Format::\n\n    'b'    # blue markers\n    'or'   # red circles\n"),
     /#### Format\n\n```python\n'b' {4}# blue markers\n'or' {3}# red circles\n```/,
@@ -294,7 +441,7 @@ test("an import that is written later finds its Python: names, documentation, pa
   assert.match(said, /`in_features`: size of each input sample/);
 
   const hover = (await s.ask("hover", 5, 13)).contents.value;
-  assert.match(hover, /device = None/);
+  assert.match(hover, /device=None/);
   assert.doesNotMatch(hover, /Unknown|:math:|[^`]``[^`]/);
   assert.match(hover, /#### Shape/);
 
@@ -304,7 +451,7 @@ test("an import that is written later finds its Python: names, documentation, pa
   assert.equal(sig.label.slice(...first.label), "in_features: int");
   assert.equal(first.documentation.value, "size of each input sample");
   const last = sig.parameters.at(-1);
-  assert.equal(sig.label.slice(...last.label), "device = None");
+  assert.equal(sig.label.slice(...last.label), "device=None");
   s.close();
 });
 
@@ -327,7 +474,7 @@ test("while an import is written: only what can stand there, the usual first", a
     all.slice(0, 40).join(),
   );
   assert.ok(all.indexOf("random") < all.indexOf("tiny"), "what everyone uses is above");
-  assert.deepEqual(await list("import tiny."), ["nn", "tensor"]);
+  assert.deepEqual(await list("import tiny."), ["box", "made", "nn", "tensor"]);
   assert.deepEqual((await list("from os import pat")).filter((l) => l === "path").length, 1);
   assert.deepEqual(await list("import numpy as "), ["np"]);
   assert.deepEqual(await list("import tiny as "), []);
@@ -496,6 +643,9 @@ test("what a network returns is known, though torch does not say it; and a wrong
     1,
     "and nothing else is said to be wrong",
   );
+  // What a network takes when it is called is what its `forward` takes.
+  const help = await s.ask("signatureHelp", 20, 7, { context: { triggerKind: 1, isRetrigger: false } });
+  assert.match(help?.signatures[0].label ?? "", /^\(x\) -> Tensor/);
   // Whoever goes there reads the library's own file.
   const [there] = await s.ask("definition", 4, 14);
   assert.match(there.uri, /torch\/nn\/modules\/module\.py$/);
