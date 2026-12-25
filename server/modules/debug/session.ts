@@ -250,6 +250,7 @@ export class Session {
         COLORTERM: "truecolor",
         ...built.env,
         OCSR_DEBUG: this.mark,
+        OCSR_WORKSPACE: this.workspace,
       }).filter(
         ([k, v]) => v !== undefined && !/^(OCSR_(HOME|CACHE|PORT)|NODE_OPTIONS|INVOCATION_ID|JOURNAL_STREAM)$/.test(k),
       ),

@@ -24,6 +24,7 @@ export async function openHelped(
     args: [
       "--headless=new",
       "--no-sandbox",
+      "--host-resolver-rules=MAP *.test 127.0.0.1",
       "--disable-features=DisableLoadExtensionCommandLineSwitch",
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,
@@ -89,7 +90,8 @@ export async function website(handle: RequestListener) {
   const port = (s.address() as any).port;
   return {
     port,
-    url: `http://localhost:${port}`,
+    // A name on the web. "localhost" would be the reader's own machine.
+    url: `http://town.test:${port}`,
     close: () => {
       s.closeAllConnections();
       s.close();

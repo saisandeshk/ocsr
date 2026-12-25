@@ -14,9 +14,9 @@ async function settle() {
       (await fetch("config.json", { cache: "no-store" })
         .then((r) => r.json())
         .catch(() => null)) || {},
-    host = origin && new URL(origin).hostname;
+    { hostname: host, port } = origin ? new URL(origin) : {};
   await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [1, 2, 3, 4, 5],
+    removeRuleIds: [1, 2, 3, 4, 5, 6, 7, 8],
     addRules: tabIds.length
       ? [
           // A site's security policy is lifted only when it is the part that forbids framing. All others stay in force.
@@ -51,6 +51,31 @@ async function settle() {
                     urlFilter: `|${origin.replace("http", "ws")}/`,
                   },
                 },
+                // The reader's own programs open as p8080.localhost and the desk's port (shared/ports.ts). What their pages
+                // ask for, from there or from another program on the machine, goes the same way.
+                {
+                  id: 6,
+                  action: {
+                    type: "modifyHeaders",
+                    requestHeaders: [{ header: "x-ocsr-pass", operation: "set", value: key }],
+                  },
+                  condition: { tabIds, initiatorDomains: ["localhost"], urlFilter: `||localhost:${port}/` },
+                },
+                ...[
+                  [7, "http", "p"],
+                  [8, "https", "s"],
+                ].map(([id, scheme, name]) => ({
+                  id,
+                  action: {
+                    type: "redirect",
+                    redirect: { regexSubstitution: `http://${name}\\1.localhost:${port}/\\2` },
+                  },
+                  condition: {
+                    tabIds,
+                    initiatorDomains: ["localhost"],
+                    regexFilter: `^${scheme}://(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0):(\\d+)/(.*)`,
+                  },
+                })),
               ]
             : []),
         ]

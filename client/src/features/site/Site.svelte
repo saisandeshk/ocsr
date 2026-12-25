@@ -30,6 +30,7 @@
   } from "@lucide/svelte";
   import { onMount, untrack } from "svelte";
   import type { Place, SiteSays } from "../../../../shared/helper";
+  import { enter, portOf, through } from "../../../../shared/ports";
   import type { Source } from "../../../../shared/types";
   import type { Look } from "../../../../shared/web";
   import { api } from "../../core/api";
@@ -84,9 +85,11 @@
   let box = $state<HTMLInputElement>();
   let nudge = $state(0);
   const at = $derived(pretty(url));
-  const host = $derived(hostOf(url));
+  /** A program of the reader's own shows itself as it is, unless they want it dark. */
+  const mine = $derived(!!portOf(url));
+  const host = $derived(hostOf(through(url, location.origin)));
   const zoom = $derived(hostPrefs(host).zoom || 1);
-  const dark = $derived(hostPrefs(host).dark ?? prefs.darkPages);
+  const dark = $derived(hostPrefs(host).dark ?? (!mine && prefs.darkPages));
   const bad = $derived(failed ? trouble(failed.url, failed.error) : silent ? trouble(url, "SILENT") : null);
   const live = $derived(helper.ready && !bad);
   const patch = (change: Partial<Source>) => desk.sources.some((s) => s.id === id) && desk.patch(id, change);
@@ -151,7 +154,7 @@
     url = m.url;
     failed = null;
     silent = false;
-    gone = (m.status === 404 || m.status === 410) && !m.url.startsWith("https://web.archive.org/");
+    gone = (m.status === 404 || m.status === 410) && !mine && !m.url.startsWith("https://web.archive.org/");
     draft = null;
     const place = (fresh ? source.at : asked >= 0 && was !== m.key ? trail.steps[trail.i].at : undefined) as
       Place | undefined;
@@ -168,7 +171,8 @@
     if (desk.ws?.name === named && desk.sources.length === 1 && !gate(url)) desk.set({ name: title });
     patch({ title });
   }
-  const ask = (at: string) => api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
+  const ask = async (at: string) =>
+    portOf(at) ? null : api.get<Look>("/web/look?url=" + encodeURIComponent(at)).catch(() => null);
   /** The desk reads a PDF better than a frame does. When nothing else was open here, it takes this tab's place. */
   function pdf(at: string, l: Look | null, instead: boolean) {
     if (l?.type !== "application/pdf" || !sourceViews.has("pdf")) return false;
@@ -266,12 +270,12 @@
     site.ask(id, { ask: "find", text: "" });
     site.focus(id);
   }
-  const tab = () => void window.open(url, "_blank", "noopener");
+  const tab = () => void window.open(enter(url, location.origin), "_blank", "noopener");
   const copy = () => navigator.clipboard.writeText(url).then(() => toast("Copied the address"), fail);
   /** For sites that insist on a window of their own: one that covers the reading side and leaves the code in view. */
   const aside = () =>
     void window.open(
-      url,
+      enter(url, location.origin),
       "ocsr-beside",
       `popup,width=${Math.round(hole!.clientWidth)},height=${Math.round(innerHeight)},left=${screenX + Math.round(hole!.getBoundingClientRect().left)},top=${screenY}`,
     );
@@ -468,7 +472,7 @@
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
-    { label: "Archived copy", icon: Archive, run: () => visit(archived(url)) },
+    ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
     { label: "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
 </script>
@@ -603,7 +607,7 @@
         <Button icon={ExternalLink} onclick={tab}>Open in a browser tab</Button>
       </Notice>
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
-          src={url}
+          src={enter(url, location.origin)}
           title={source.title}
           allow="fullscreen; clipboard-write; autoplay"
         ></iframe>{/key}

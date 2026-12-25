@@ -272,8 +272,10 @@ const byFrame = (/** @type {number} */ frameId) => [...sites].find(([, s]) => s.
 /** Tells a page what it needs to know: at its start, and again whenever that changes. */
 function settle(port) {
   const s = port.site,
-    h = hosts.hosts[hostOf(port.sender.url)]?.dark,
-    dark = !!s && look.dark && (h ?? hosts.dark);
+    host = hostOf(port.sender.url),
+    h = hosts.hosts[host]?.dark,
+    // What the reader's own program serves (p8080.localhost) shows itself as it is, unless they want it dark.
+    dark = !!s && look.dark && (h ?? (hosts.dark && !host.endsWith(".localhost")));
   // The recoloring is large and is loaded only into pages that will use it.
   if (dark && !port.inked) {
     port.inked = true;
