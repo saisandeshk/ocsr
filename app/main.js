@@ -14,7 +14,7 @@ import { Update } from "./update.js";
 
 const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
-const LEVEL = 1;
+const LEVEL = 2;
 const BAR = 43; // the desk's top bar, which is the window's title bar here
 /** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
 const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
