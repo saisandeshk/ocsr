@@ -59,7 +59,7 @@ jobs:
           OCSR_PICTURES: pictures
         run: |
           sudo apt-get update
-          sudo apt-get install -y fuse3 xvfb ./app/dist/ocsr-amd64.deb
+          sudo apt-get install -y fuse3 openbox xdotool xvfb ./app/dist/ocsr-amd64.deb
           node --test --test-concurrency=1 test/app.*.test.ts
       - name: Go through it as one file, and renew it, where every program may do that
         env:

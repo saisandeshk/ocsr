@@ -28,7 +28,18 @@
         ]
       : [];
   };
+  /** These are commands and no actions, so the editor cannot say whether it has them. It does. */
+  const clip = (label: "Cut" | "Copy" | "Paste", keys: string, on = true): Item => ({
+    label,
+    keys,
+    disabled: !on,
+    run: () => {
+      ed!.focus();
+      ed!.trigger("menu", `editor.action.clipboard${label}Action`, null);
+    },
+  });
   const items = (): Item[] => {
+    const fixed = ed!.getRawOptions().readOnly;
     const of = (id: string) => keysOf("edit:" + id).split(" ")[0];
     const can = (id: string, label: string) => act(id, label, of(id));
     const parts = [
@@ -44,11 +55,7 @@
         ...can("editor.action.commentLine", "Comment or uncomment"),
         ...can("editor.action.changeAll", "Change every match"),
       ],
-      [
-        ...act("editor.action.clipboardCutAction", "Cut", "Mod+X"),
-        ...act("editor.action.clipboardCopyAction", "Copy", "Mod+C"),
-        ...act("editor.action.clipboardPasteAction", "Paste", "Mod+V"),
-      ],
+      [clip("Cut", "Mod+X", !fixed), clip("Copy", "Mod+C"), clip("Paste", "Mod+V", !fixed)],
       [{ label: "All commands", keys: keysOf("palette.commands").split(" ")[0], run: () => run("palette.commands") }],
     ] as Item[][];
     return parts.filter((p) => p.length).flatMap((p, i) => (i ? ["line" as const, ...p] : p));

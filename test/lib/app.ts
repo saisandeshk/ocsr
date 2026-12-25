@@ -12,8 +12,6 @@ import { scratch } from "./scratch.ts";
 const libs = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "tools/libs/usr");
 const built = process.env.OCSR_BUILT_APP;
 const electron = built || join(root, "app/node_modules/electron/dist/electron");
-// Ubuntu forbids the sandbox to programs that are not installed. The one that is must run with it.
-const bare = process.platform === "linux" && !electron.startsWith("/opt/");
 const xvfb = [...(process.env.PATH ?? "").split(delimiter), join(libs, "bin")]
   .map((p) => join(p, "Xvfb"))
   .find((p) => existsSync(p));
@@ -38,31 +36,56 @@ const display = () =>
     server.once("exit", () => fail(new Error("Xvfb did not start")));
   }));
 
-/** `program`: another one than the rest of the tests use. */
-export async function openInApp(
+/** Starts the app beside a desk, and nothing more. `place`: where in the desk; `before`: what has to be on its screen first;
+ *  `program`: another one than the rest of the tests use. */
+export async function startApp(
   d: Pick<Desk, "base" | "key">,
-  o: { args?: string[]; dir?: string; program?: string; env?: Record<string, string> } = {},
+  o: {
+    args?: string[];
+    dir?: string;
+    place?: string;
+    before?: (display: string) => unknown;
+    program?: string;
+    env?: Record<string, string>;
+  } = {},
 ) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
   mkdirSync(join(dir, "machines"), { recursive: true });
   const port = new URL(d.base).port;
   writeFileSync(join(dir, "settings"), "use=here\n");
   writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
-  const log: string[] = [];
-  const p = spawn(
-    o.program ?? electron,
-    [
-      ...(bare ? ["--no-sandbox"] : []),
-      "--remote-debugging-port=0",
-      "--host-resolver-rules=MAP *.test 127.0.0.1",
-      ...(o.args ?? []),
-      ...(built || o.program ? [] : [join(root, "app")]),
-    ],
-    {
-      env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never", ...o.env },
-      stdio: ["ignore", "pipe", "pipe"],
+  if (o.place) writeFileSync(join(dir, "app.json"), JSON.stringify({ place: o.place }));
+  const on = await display();
+  await o.before?.(on);
+  const env = { ...process.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never", ...o.env };
+  const program = o.program ?? electron;
+  // Ubuntu forbids the sandbox to programs that are not installed. The one that is must run with it.
+  const first = process.platform === "linux" && !program.startsWith("/opt/") ? ["--no-sandbox"] : [],
+    folder = built || o.program ? [] : [join(root, "app")];
+  const args = [...first, "--host-resolver-rules=MAP *.test 127.0.0.1", ...(o.args ?? []), ...folder];
+  const p = spawn(program, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  return {
+    p,
+    dir,
+    display: on,
+    /** Starts it once more, as an icon or a link does. */
+    again: async (...words: string[]) => {
+      const second = spawn(program, [...first, ...folder, ...words], { env, stdio: "ignore" });
+      await new Promise((done) => second.once("exit", done));
     },
-  );
+    close: async () => {
+      if (p.exitCode !== null || p.signalCode) return;
+      const gone = new Promise((done) => p.once("exit", done));
+      p.kill();
+      await gone;
+    },
+  };
+}
+/** The same, with what is inside in reach. */
+export async function openInApp(d: Pick<Desk, "base" | "key">, o: Parameters<typeof startApp>[1] = {}) {
+  const started = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
+  const { p, close } = started;
+  const log: string[] = [];
   let at = "";
   for (const s of [p.stdout!, p.stderr!])
     s.on("data", (b) => {
@@ -104,18 +127,7 @@ export async function openInApp(
   const app = () =>
     page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
   return {
-    p,
-    display: await display(),
-    /** Starts it once more, as an icon or a link does. */
-    again: async (...words: string[]) => {
-      const args = [...(bare ? ["--no-sandbox"] : []), ...(built || o.program ? [] : [join(root, "app")]), ...words];
-      const second = spawn(o.program ?? electron, args, {
-        env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
-        stdio: "ignore",
-      });
-      await new Promise((done) => second.once("exit", done));
-    },
-    dir,
+    ...started,
     browser,
     page,
     errors,
@@ -135,10 +147,7 @@ export async function openInApp(
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});
-      if (p.exitCode !== null || p.signalCode) return;
-      const gone = new Promise((done) => p.once("exit", done));
-      p.kill();
-      await gone;
+      await close();
     },
   };
 }
