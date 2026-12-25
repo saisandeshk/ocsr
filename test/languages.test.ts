@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { telling } from "../server/modules/lsp/certain.ts";
-import { Win } from "./lib/cells.ts";
+import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
 // The real language servers. The first time on a machine they are fetched, which these tests do not wait for: then they skip.
@@ -260,17 +260,7 @@ test("a package that a cell installs is there at once, and the checker knows it"
   const here = (await d.api("POST", "/workspaces", { name: "Packages" })).data;
   here.dir = (await d.api("GET", "/workspaces/" + here.id)).data.dir;
   execFileSync("python3", ["-m", "venv", "--without-pip", join(here.dir, ".venv")]);
-  // A package made by hand: a zip file with a module and three files about it.
-  const parts = {
-    "ocsr_tiny/__init__.py": "def four() -> int:\n    return 4\n",
-    "ocsr_tiny-1.0.dist-info/METADATA": "Metadata-Version: 2.1\nName: ocsr-tiny\nVersion: 1.0\n",
-    "ocsr_tiny-1.0.dist-info/WHEEL": "Wheel-Version: 1.0\nGenerator: ocsr\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-  };
-  const record = [...Object.keys(parts), "ocsr_tiny-1.0.dist-info/RECORD"].map((p) => p + ",,\n").join("");
-  const pack =
-    "import sys, json, zipfile\nz = zipfile.ZipFile(sys.argv[1], 'w')\nfor k, v in json.loads(sys.argv[2]).items(): z.writestr(k, v)\nz.close()";
-  const all = JSON.stringify({ ...parts, "ocsr_tiny-1.0.dist-info/RECORD": record });
-  execFileSync("python3", ["-c", pack, join(here.dir, "ocsr_tiny-1.0-py3-none-any.whl"), all]);
+  wheel(here.dir, "ocsr_tiny", "1.0", { files: { "ocsr_tiny/__init__.py": "def four() -> int:\n    return 4\n" } });
 
   const s = await server("basedpyright", "uses.py", "python", "import ocsr_tiny\nprint(ocsr_tiny.four())\n", here);
   if (!s) return t.skip("basedpyright is not here yet");

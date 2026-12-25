@@ -1,7 +1,7 @@
 // Which Python runs a program: the folder's own environment if it has one; else the first of the desk's, and the courses',
 // that has everything the program imports. What is missing can be added to an environment of the desk's own.
 import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { App } from "./app.ts";
 import { cache } from "./config.ts";
@@ -61,8 +61,12 @@ export class Pythons {
   async pip(exe: string, version: string) {
     const uv = (await this.app.use<Tools>("tools").ensure("uv")).path;
     const env = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1", ...(card() ? {} : { UV_TORCH_BACKEND: "cpu" }) };
-    if (existsSync(join(dirname(dirname(exe)), "pyvenv.cfg")) && !exe.startsWith(join(cache, "tools", "python") + "/"))
-      return { uv, env, python: exe };
+    const own = dirname(dirname(exe));
+    if (existsSync(join(own, "pyvenv.cfg")) && !exe.startsWith(join(cache, "tools", "python") + "/")) {
+      // On another disk its files cannot be shared with the cache. uv finds that out by itself, and makes a paragraph of it.
+      const apart = statSync(own).dev !== statSync(cache).dev;
+      return { uv, env: { ...env, ...(apart ? { UV_LINK_MODE: "copy" } : {}) }, python: exe };
+    }
     const python = await this.make(uv, env);
     return { uv, env, python, site: python === exe ? undefined : this.site(version) };
   }

@@ -15,6 +15,7 @@ import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import time
 
@@ -23,6 +24,11 @@ from .wrong import Say
 COLS = 100
 # What pip is told and uv does not know: it asks nothing, and keeps nothing where pip would.
 NOT_UV = ("-y", "--yes", "--user", "-qq", "--no-cache-dir", "--root-user-action=ignore")
+# Nobody builds these for a notebook: it takes a Fortran compiler and half an hour. A version that was never made for this
+# Python is as good as none.
+LARGE = ("numpy", "scipy", "pandas", "matplotlib", "scikit-learn")
+# What a package needs and only says in its manual, because Colab has it already.
+SILENT = {"d2l": ("torch", "torchvision")}
 
 
 def spent(s):
@@ -178,7 +184,8 @@ class Magics:
         site = site or sysconfig.get_path("purelib")
         self.session.wire.say(t="packages", paths=[os.path.join(site, n) for n in names] or [site])
 
-    def run_shell(self, command, feed=None, env=None):
+    def run_shell(self, command, feed=None, env=None, sift=lambda got: got):
+        """`sift` sees what is printed first, and gives what the reader gets."""
         self.session.flush()
         ours, theirs = pty.openpty()
         fcntl.ioctl(theirs, termios.TIOCSWINSZ, struct.pack("HHHH", 40, COLS, 0, 0))
@@ -207,7 +214,7 @@ class Magics:
                         got = os.read(ours, 1 << 16)
                     except OSError:  # nobody holds the other end anymore
                         break
-                    send(1, got)
+                    send(1, sift(got))
                 elif gone is None:
                     gone = time.monotonic() if p.poll() is not None else None
                 elif time.monotonic() - gone > 0.2:
@@ -314,7 +321,16 @@ class Magics:
             raise Say(to["why"])
         rest = [w for w in rest if w not in NOT_UV]
         had = {w: version_of(w) for w in rest}
-        code = self.run_shell([to["uv"], "pip", what, "--python", to["python"], *rest], env={**os.environ, **to.get("env", {})})
+        env = {**os.environ, **to.get("env", {})}
+        command = [to["uv"], "pip", what, "--python", to["python"]]
+        with tempfile.TemporaryDirectory() as folder:
+            if what == "install":
+                for name in [n for w in rest for n in SILENT.get(module_of(w), ()) if version_of(n) is None]:
+                    rest.append(name)
+                command += self.fitting(command, rest, env, folder)
+            list = Listed(module_of(w) for w in rest)
+            code = self.run_shell([*command, *rest], env=env, sift=list)
+            self.session.wire.send(1, list.end())
         if code:
             raise Say(f"pip {what} failed.")
         self.session.site(to.get("site"))
@@ -324,6 +340,47 @@ class Magics:
             again = sorted({module_of(w) for w in rest if module_of(w) in sys.modules and version_of(w) != had[w]})
             if again:
                 print(f"{' and '.join(again)} was imported before: start the session afresh to use the new version.")
+
+    def fitting(self, command, rest, env, folder):
+        """What pip has to be told besides; `rest` may get versions. A package may ask for exact versions of others that are
+        older than this Python and were never made for it: `d2l==1.0.3` wants the numpy of 2022. Then the newest of those is
+        taken, and said to be. Asked for without a version, such a package would quietly come in one from years ago."""
+        ready = [x for p in LARGE for x in ("--only-binary", p)]
+
+        def dry(words, *more):
+            words = [w for w in words if w not in ("-q", "--quiet")]
+            p = subprocess.run([*command, "--dry-run", *more, *words], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            return p.returncode == 0, " ".join(p.stderr.split())
+
+        def missing(said):
+            m = re.search(r"\b([\w.-]+)==([\w.]+) has no (?:usable )?wheels.*? and (?:all versions of )?([\w-]+)\S* depends? on \1\b", said)
+            return m and m.groups()
+
+        ok, said = dry(rest, *ready)
+        gone = missing(said)
+        if ok:
+            for i, name in named(rest):
+                version = lambda said: (re.search(rf"\+ {re.escape(name)}==(\S+)", said) or [0, ""])[1]
+                where = [w for k, w in enumerate(rest) if w[0] == "-" or (k and rest[k - 1] in TAKES[-5:])]  # where packages come from
+                mine, newest = version(said), version(dry([*where, name], "--no-deps")[1])
+                if mine and newest and mine != newest:
+                    exact = [*rest[:i], f"{rest[i]}=={newest}", *rest[i + 1 :]]
+                    if gone := missing(dry(exact, *ready)[1]):
+                        rest[:] = exact
+                        break
+            if not gone:
+                return ready
+        python = "{}.{}".format(*sys.version_info)
+        if not gone:
+            if m := re.search(r"\b([\w.-]+)==([\w.]+) has no (?:usable )?wheels", said):
+                raise Say(f"{m[1]} {m[2]} was never made for Python {python}. Without a version you get the newest.")
+            return []  # pip says itself what is wrong
+        what, version, by = gone
+        print(f"{by} asks for {what} {version}, which was never made for Python {python}. The newest versions are taken instead.")
+        file = os.path.join(folder, "newest.txt")
+        with open(file, "w") as f:
+            f.write("\n".join(LARGE))
+        return [*ready, "--overrides", file]
 
     line_uv = lambda self, rest: self.is_pip("uv " + rest) or self.shell("uv " + rest)  # noqa: E731
     line_conda = line_mamba = line_micromamba = lambda self, rest: self.line_pip(re.sub(r"(^|\s)(-y|--yes|-c \S+)(?=\s|$)", " ", rest))  # noqa: E731
@@ -649,6 +706,52 @@ def options(text, known):
             return out, rest
         out[m[1]] = m[2] or ""
         rest = rest[m.end() :]
+
+
+class Listed:
+    """A line for every package that came or went stands at the end. Those one asked for are worth reading; of a hundred others
+    their number is."""
+
+    COLOR = rb"(?:\x1b\[[\d;]*m|[ \t])*"
+    LINE = re.compile(COLOR + rb"[+~-]" + COLOR + rb"([\w.-]+)" + COLOR + rb"==")
+    PART = re.compile(rb"(?:\x1b(?:\[[\d;]*m?)?|[ \t])*(?:[+~-].*)?$", re.S)
+    MOST = 8
+
+    def __init__(self, asked):
+        self.asked = set(asked)
+        self.rest = b""
+        self.all = []
+
+    def __call__(self, got):
+        *lines, last = (self.rest + got).split(b"\n")
+        out = []
+        for l in lines:
+            if self.LINE.match(l):
+                self.all.append(l)
+            else:
+                out.append(l + b"\n")
+        # What may become such a line waits for its end; a progress bar does not.
+        self.rest = last if self.PART.match(last) else b""
+        return b"".join(out) + (b"" if self.rest else last)
+
+    def end(self):
+        show = self.all
+        if len(show) > self.MOST:
+            mine = [l for l in show if module_of(self.LINE.match(l)[1].decode()) in self.asked]
+            show = mine or show[: self.MOST - 2]
+            show = [*show, b"   and %d others" % (len(self.all) - len(show))]
+        return b"".join(l + b"\n" for l in show) + self.rest
+
+
+# Options of pip that take the next word with them.
+TAKES = ("-r", "-c", "-e", "-t", "--requirement", "--constraint", "--editable", "--target", "-i", "-f", "--index-url", "--extra-index-url", "--find-links")
+
+
+def named(words):
+    """Packages that were asked for by name alone, and where they stand."""
+    for i, w in enumerate(words):
+        if re.fullmatch(r"[A-Za-z][\w.-]*(\[[^\]]*\])?", w) and not os.path.exists(w) and (not i or words[i - 1] not in TAKES):
+            yield i, re.sub(r"\[.*", "", w).lower().replace("_", "-")
 
 
 def module_of(word):

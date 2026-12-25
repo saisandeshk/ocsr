@@ -1,10 +1,11 @@
 // Cells: the session behind them, over the same socket the window uses.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { Paper } from "../server/modules/cells/paper.ts";
-import { Got, Win } from "./lib/cells.ts";
+import { Got, wheel, Win } from "./lib/cells.ts";
 import { patience, startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
@@ -72,6 +73,48 @@ describe("a session", { concurrency: true }, () => {
     w.close();
   });
 
+  test("a package that asks for versions older than this Python gets the newest, and the cell says so", async (t) => {
+    const { id } = (await d.api("POST", "/workspaces", { name: "Pins" })).data;
+    const { dir } = (await d.api("GET", "/workspaces/" + id)).data;
+    execFileSync("python3", ["-m", "venv", "--without-pip", join(dir, ".venv")]);
+    const at = join(dir, "shelf");
+    wheel(at, "ocsr_book", "1.0", { needs: ["numpy==1.23.5"] });
+    wheel(at, "numpy", "1.23.5", { tag: "cp38-cp38-win32" });
+    wheel(at, "numpy", "99.0");
+    const w = await new Win(d, id, "a.py").open();
+    const pip = (what: string) => `%pip install -q --no-index --find-links ./shelf ${what}`;
+    const [a] = await w.run(`${pip("ocsr_book==1.0")}\nimport numpy, ocsr_book\nnumpy.version, ocsr_book.version`);
+    if (/could not be (fetched|downloaded)/.test(a.text)) return t.skip("uv is not here yet");
+    assert.match(
+      a.text,
+      /^ocsr-book asks for numpy 1\.23\.5, which was never made for Python 3\.\d+\. The newest versions are taken instead\.\n/,
+    );
+    assert.match(a.text, /\('99\.0', '1\.0'\)$/);
+    // Without a version it would be the one of years ago, which asked for nothing.
+    wheel(at, "ocsr_old", "0.9");
+    wheel(at, "ocsr_old", "2.0", { needs: ["numpy==1.23.5"] });
+    const [e] = await w.run(`${pip("ocsr_old")}\nimport ocsr_old\nocsr_old.version`);
+    assert.match(e.text, /^ocsr-old asks for numpy 1\.23\.5.*instead\.\n'2\.0'$/);
+    // Of many packages, those that were asked for are named.
+    const many = Array.from({ length: 12 }, (_, i) => `ocsr_part${i}`);
+    for (const name of many) wheel(at, name, "1.0");
+    wheel(at, "ocsr_whole", "3.1", { needs: many });
+    const [f] = await w.run(pip("ocsr_whole").replace(" -q", ""));
+    const bare = (s: string) => s.replace(/\x1b\[[\d;]*m/g, "");
+    assert.match(bare(f.text), /\n \+ ocsr-whole==3\.1\n {3}and 12 others\n$/);
+    assert.doesNotMatch(f.text, /part3|hardlink/);
+    const [g] = await w.run("%pip uninstall ocsr_part0 ocsr_part1");
+    assert.match(bare(g.text), /\n - ocsr-part0==1\.0\n - ocsr-part1==1\.0\n$/, "a few are all named");
+    // Who asks for it themselves hears that there is none.
+    const [b] = await w.run(pip("numpy==1.23.5"));
+    assert.match(
+      b.wrong[0].text,
+      /numpy 1\.23\.5 was never made for Python 3\.\d+\. Without a version you get the newest\./,
+    );
+    const [c] = await w.run(pip("there_is_none"));
+    assert.equal(c.phase, "failed");
+    w.close();
+  });
   test("a missing module says whether the desk can add it", async () => {
     const w = await win("missing.py");
     const [a, b] = [(await w.run("import catboost"))[0], (await w.run("import there_is_no_such_thing"))[0]];

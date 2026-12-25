@@ -1,5 +1,8 @@
 // A window on the cells of one file, over the same socket the real one uses.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { WebSocket } from "ws";
 import { change, type Asks, type CellState, type Named, type Said, type SessionState } from "../../shared/cells.ts";
 import { patience, type Desk } from "./desk.ts";
@@ -118,4 +121,26 @@ export class Got {
     assert(o?.t === "error", this.text);
     return o.wrong;
   }
+}
+
+/** A package made by hand, as pip installs them: a zip file with modules and three files about it. Returns its file. */
+export function wheel(
+  dir: string,
+  name: string,
+  version: string,
+  o: { files?: Record<string, string>; tag?: string; needs?: string[] } = {},
+) {
+  const [tag, about] = [o.tag ?? "py3-none-any", `${name}-${version}.dist-info`];
+  const parts: Record<string, string> = {
+    ...(o.files ?? { [`${name}/__init__.py`]: `version = "${version}"\n` }),
+    [`${about}/METADATA`]: `Metadata-Version: 2.1\nName: ${name}\nVersion: ${version}\n${(o.needs ?? []).map((n) => `Requires-Dist: ${n}\n`).join("")}`,
+    [`${about}/WHEEL`]: `Wheel-Version: 1.0\nGenerator: ocsr\nRoot-Is-Purelib: true\nTag: ${tag}\n`,
+  };
+  parts[`${about}/RECORD`] = [...Object.keys(parts), `${about}/RECORD`].map((p) => p + ",,\n").join("");
+  const pack =
+    "import sys, json, zipfile\nz = zipfile.ZipFile(sys.argv[1], 'w')\nfor k, v in json.loads(sys.argv[2]).items(): z.writestr(k, v)\nz.close()";
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${name}-${version}-${tag}.whl`);
+  execFileSync("python3", ["-c", pack, file, JSON.stringify(parts)]);
+  return file;
 }
