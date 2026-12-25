@@ -424,7 +424,7 @@ host.listen({
     else {
       s.url = url;
       s.lost = true;
-      if (document.activeElement === view) wishes.focus({});
+      if (document.activeElement === view) wishes.focus({ do: "focus" });
       report(id, { say: "failed", url, error });
     }
   },
