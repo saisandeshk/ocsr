@@ -5,10 +5,12 @@ import ctypes
 import json
 import os
 import pathlib
+import select
 import signal
 import socket
 import struct
 import subprocess
+import threading
 import time
 
 import pytest
@@ -97,10 +99,10 @@ class Program:
         until(ready, f"Nothing waits on port {port}.")
         return self
 
-    def status(self):
-        """Waits for the end of the program and returns its status."""
+    def status(self, within=0):
+        """Waits for the end of the program and returns its status. `within`: how many seconds a correct one may need."""
         try:
-            return self.p.wait(patience)
+            return self.p.wait(max(patience, within))
         except subprocess.TimeoutExpired:
             give_up("Your program did not come to an end.")
 
@@ -124,10 +126,10 @@ class Program:
         return (used() - before) / seconds
 
 
-def run(*args, **more):
-    """Runs the reader's program to its end."""
+def run(*args, within=0, **more):
+    """Runs the reader's program to its end. `within`: how many seconds a correct one may need."""
     try:
-        return subprocess.run([*PROGRAM, *map(str, args)], capture_output=True, timeout=patience, **more)
+        return subprocess.run([*PROGRAM, *map(str, args)], capture_output=True, timeout=max(patience, within), **more)
     except subprocess.TimeoutExpired:
         give_up("Your program did not come to an end.")
 
@@ -262,6 +264,83 @@ class Listener:
             return Line(self.s.accept()[0])
         except TimeoutError:
             give_up("Your program did not connect.")
+
+
+class Mailbox:
+    """A place that sends and receives datagrams."""
+
+    def __init__(self, host="127.0.0.1"):
+        self.s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.s.bind((host, 0))
+        self.port = self.s.getsockname()[1]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.s.close()
+
+    def send(self, data, port, host="127.0.0.1"):
+        self.s.sendto(data, (host, port))
+
+    def receive(self, why="No datagram came from your program."):
+        """The next datagram and the port it came from."""
+        end = time.monotonic() + patience
+        while (left := end - time.monotonic()) > 0:
+            self.s.settimeout(left)
+            try:
+                data, (_, port) = self.s.recvfrom(65536)
+                return data, port
+            except TimeoutError:
+                break
+            except ConnectionRefusedError:
+                continue  # something we sent before found nobody
+        give_up(why)
+
+    def is_empty(self, seconds=0.05):
+        """Whether no datagram comes for a while."""
+        self.s.settimeout(seconds)
+        try:
+            self.s.recvfrom(1, socket.MSG_PEEK)
+            return False
+        except TimeoutError:
+            return True
+
+
+class Relay:
+    """Lies between two programs that send datagrams. For each way a function gets every datagram with its number, from 1
+    on, and returns the datagrams that go on in its place."""
+
+    def __init__(self, port, there=lambda data, n: [data], back=lambda data, n: [data]):
+        self.front, self.back = Mailbox(), Mailbox()
+        self.port, self.to, self.ways = self.front.port, port, (there, back)
+        self.over = False
+        self.thread = threading.Thread(target=self.work, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_):
+        self.over = True
+        self.back.send(b"", self.port)  # so that it wakes up
+        self.thread.join()
+        self.front.s.close()
+        self.back.s.close()
+
+    def work(self):
+        count, sender = [0, 0], 0
+        while True:
+            for s in select.select([self.front.s, self.back.s], [], [])[0]:
+                data, (_, port) = s.recvfrom(65536)
+                if self.over:
+                    return
+                way = int(s is self.back.s)
+                count[way] += 1
+                if way == 0:
+                    sender = port
+                for one in self.ways[way](data, count[way]):
+                    [self.back, self.front][way].send(one, [self.to, sender][way])
 
 
 def same(got, want, what="bytes"):
