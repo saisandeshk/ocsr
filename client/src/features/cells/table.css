@@ -21,6 +21,38 @@
 * {
   box-sizing: border-box;
 }
+/* The page's own do not reach in here. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: var(--line-3) content-box;
+}
+/* scikit-learn asks a script which theme there is, and for a bar whether there is something to scroll or not. */
+.sk-top-container.sk-global.sk-global {
+  overflow-x: auto !important;
+}
+.sk-top-container,
+[id^="sk-container-id"] {
+  --sklearn-color-text: var(--ink) !important;
+  --sklearn-color-text-muted: var(--ink-3) !important;
+  --sklearn-color-text-on-default-background: var(--ink) !important;
+  --sklearn-color-line: var(--line-3) !important;
+  --sklearn-color-background: var(--bg) !important;
+  --sklearn-color-border-box: var(--line-3) !important;
+  --sklearn-color-icon: var(--ink-4) !important;
+  --sklearn-color-unfitted-level-0: var(--surface) !important;
+  --sklearn-color-unfitted-level-1: var(--raised) !important;
+  --sklearn-color-unfitted-level-2: var(--press) !important;
+  --sklearn-color-unfitted-level-3: var(--ink-3) !important;
+  --sklearn-color-fitted-level-0: color-mix(in srgb, var(--path) 10%, var(--bg)) !important;
+  --sklearn-color-fitted-level-1: color-mix(in srgb, var(--path) 16%, var(--bg)) !important;
+  --sklearn-color-fitted-level-2: color-mix(in srgb, var(--path) 24%, var(--bg)) !important;
+  --sklearn-color-fitted-level-3: var(--path) !important;
+}
 table {
   border: 0;
   border-collapse: collapse;

@@ -53,14 +53,14 @@ def call(frame, line, at, root):
     if cell:
         out["cell"] = int(cell[1])
         out["own"] = True
-    elif not file.startswith("<"):
+    elif not file.startswith("<") and os.path.exists(file):
         full = os.path.abspath(file)
         inside = os.path.relpath(full, root) if full.startswith(root + os.sep) else None
         out["path"] = inside or full
         if inside and not re.search(r"(^|/)(site-packages|\.?venv|node_modules)/", inside):
             out["own"] = True
     else:
-        out["path"] = file
+        out["path"] = file  # made while running, or compiled: "pandas/_libs/index.pyx" is not on this machine
     return out
 
 
@@ -139,7 +139,10 @@ def tell(e, root):
         w = one(e, root)
         if link:
             w["link"] = link
-        out.append(w)
+        # A library that catches its own error and says it again has said it.
+        again = link and (w["name"], w["text"]) == (out[-1]["name"], out[-1]["text"])
+        if not again or any(c.get("own") for c in w["calls"]):
+            out.append(w)
         for part in getattr(e, "exceptions", ())[:10] if isinstance(e, groups) else ():
             if isinstance(part, BaseException):
                 out.append({**one(part, root), "link": "part"})

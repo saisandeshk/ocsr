@@ -23,9 +23,18 @@
     sizes.observe(box);
     return () => sizes.disconnect();
   };
+  let down = [0, 0];
+  /** A click that neither marked words nor pressed something. */
+  function click(e: MouseEvent) {
+    const at = e.composedPath()[0] as Element;
+    const still = Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]) < 4;
+    if (still && e.detail < 2 && !at.closest("a, button, input, label, summary, video, audio, [role=button]"))
+      stage.choose(cell);
+  }
 </script>
 
-<div class={["results", { old: cell.facts.old }]}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class={["results", { old: cell.facts.old }]} onmousedown={(e) => (down = [e.clientX, e.clientY])} onclick={click}>
   {#each cell.outputs as o, i (i)}<Output {o} {host} />{/each}
   {#if asks}<form
       onsubmit={(e) => {

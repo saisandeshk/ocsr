@@ -77,6 +77,7 @@ export class Stage {
   private frame = 0;
   private line = 0; // the one the cursor was on
   private quiet = false; // the cursor is moved by us
+  private pending: M.editor.ICursorPositionChangedEvent | null = null;
   private typed = 0;
   /** The cell that was run last by hand: what it gives should be seen. */
   private watched: { cell: Cell; top: number } | null = null;
@@ -87,7 +88,14 @@ export class Stage {
     this.marks = ed.createDecorationsCollection();
     this.sizes = new ResizeObserver((all) => this.measured(all));
     const on = (d: M.IDisposable) => this.off.push(() => d.dispose());
-    this.off.push(book.hear(() => this.update()));
+    this.off.push(
+      book.hear(() => {
+        this.update();
+        const e = this.pending;
+        this.pending = null;
+        if (e) this.moved(e);
+      }),
+    );
     on(ed.onDidScrollChange((e) => {
       if (e.scrollLeftChanged) this.place();
       if (e.scrollTopChanged) this.later();
@@ -302,8 +310,9 @@ export class Stage {
   private *tops(): Iterable<[Zone, number]> {
     let base = -1;
     let sum = 0;
+    const last = this.ed.getModel()!.getLineCount();
     for (const z of this.zones) {
-      const b = z.afterLineNumber ? this.ed.getBottomForLineNumber(z.afterLineNumber, false) : 0;
+      const b = z.afterLineNumber ? this.ed.getBottomForLineNumber(Math.min(z.afterLineNumber, last), false) : 0;
       if (b !== base) sum = 0;
       base = b;
       yield [z, b + sum];
@@ -397,6 +406,8 @@ export class Stage {
   /* ── The cursor ──────────────────────────────────────────────────────── */
 
   private moved(e: M.editor.ICursorPositionChangedEvent) {
+    // An edit moves the cursor first and says what it did afterwards: only then it is known which cell that is.
+    if (this.book.late) return void (this.pending = e);
     const line = e.position.lineNumber;
     const from = this.line;
     this.line = line;
@@ -451,6 +462,19 @@ export class Stage {
     if (top < now) this.ed.setScrollTop(Math.max(0, top - 20), 0);
     else if (top + 90 > now + high) this.ed.setScrollTop(top - high + 160, 0);
     if (focus) this.ed.focus();
+  }
+  /** A click on what a cell gave means the cell, and the keys go on working. */
+  choose(c: Cell) {
+    const top = this.ed.getScrollTop();
+    if (this.here !== c) {
+      this.quiet = true;
+      this.ed.setPosition({ lineNumber: Math.max(c.at.mark, c.at.to), column: 1 });
+      this.quiet = false;
+      this.line = this.ed.getPosition()!.lineNumber;
+      this.paint();
+    }
+    this.ed.focus();
+    this.ed.setScrollTop(top, 1);
   }
   /** A text shown as it reads is chosen, not written in: whoever begins to write opens it. */
   private key(e: M.IKeyboardEvent) {

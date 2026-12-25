@@ -21,6 +21,8 @@ import time
 from .wrong import Say
 
 COLS = 100
+# What pip is told and uv does not know: it asks nothing, and keeps nothing where pip would.
+NOT_UV = ("-y", "--yes", "--user", "-qq", "--no-cache-dir", "--root-user-action=ignore")
 
 
 def spent(s):
@@ -144,7 +146,7 @@ class Magics:
         line = self.fill(line)
         if self.is_pip(line):
             return
-        code = self.run_shell(["/bin/bash" if os.path.exists("/bin/bash") else "/bin/sh", "-c", line])
+        code = self.run_shell(["/bin/bash" if os.path.exists("/bin/bash") else "/bin/sh", "-c", self.with_pip(line)])
         self.names["_exit_code"] = code
 
     def is_pip(self, line):
@@ -153,6 +155,19 @@ class Magics:
             self.line_pip(m[1])
             return True
         return False
+
+    def with_pip(self, text):
+        """A pip among other commands is that of this Python as well: `pip list | grep torch`."""
+        text = re.sub(r"(?:\S*/)?python[\d.]*\s+-m\s+(?=pip\b)", "", text)
+        to = re.search(r"(?m)(^|[;&|(])\s*pip[\d.]*\s", text) and self.session.ask("pip")
+        if not to or to.get("why"):
+            return text
+        env = " ".join(f"{k}={shlex.quote(v)}" for k, v in to.get("env", {}).items())
+        drop = "|".join(NOT_UV)
+        return (
+            f'pip() {{ c="$1"; shift; for a; do shift; case "$a" in {drop}) ;; *) set -- "$@" "$a";; esac; done; '
+            f'{env} {shlex.quote(to["uv"])} pip "$c" --python {shlex.quote(to["python"])} "$@"; }}; pip3() {{ pip "$@"; }}\n{text}'
+        )
 
     def run_shell(self, command, feed=None, env=None):
         self.session.flush()
@@ -222,7 +237,7 @@ class Magics:
 
     def lines(self, line):
         """files = !ls"""
-        p = subprocess.run(["/bin/sh", "-c", self.fill(line)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = subprocess.run(["/bin/sh", "-c", self.with_pip(self.fill(line))], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.names["_exit_code"] = p.returncode
         return Lines(p.stdout.decode("utf-8", "replace").splitlines())
 
@@ -233,6 +248,7 @@ class Magics:
 
     def cell_bash(self, args, body, command=("bash",)):
         out = None
+        body = self.with_pip(body) if command[0] in ("bash", "sh") else body
         words = shlex.split(args)
         if "--out" in words:
             i = words.index("--out")
@@ -283,14 +299,14 @@ class Magics:
         to = self.session.ask("pip")
         if to.get("why"):
             raise Say(to["why"])
-        # uv asks nothing and knows no caches of pip's.
-        rest = [w for w in rest if w not in ("-y", "--yes", "--user", "-qq", "--no-cache-dir", "--root-user-action=ignore")]
+        rest = [w for w in rest if w not in NOT_UV]
+        had = {w: version_of(w) for w in rest}
         code = self.run_shell([to["uv"], "pip", what, "--python", to["python"], *rest], env={**os.environ, **to.get("env", {})})
         if code:
             raise Say(f"pip {what} failed.")
         self.session.site(to.get("site"))
         if what == "install":
-            again = sorted({m for m in map(module_of, rest) if m in sys.modules})
+            again = sorted({module_of(w) for w in rest if module_of(w) in sys.modules and version_of(w) != had[w]})
             if again:
                 print(f"{' and '.join(again)} was imported before: start the session afresh to use the new version.")
 
@@ -622,3 +638,12 @@ def options(text, known):
 
 def module_of(word):
     return re.split(r"[\[<>=!~ ]", word)[0].replace("-", "_").lower()
+
+
+def version_of(word):
+    """Which version of a package is within reach."""
+    import importlib.metadata
+
+    importlib.invalidate_caches()
+    with contextlib.suppress(Exception):
+        return importlib.metadata.version(re.split(r"[\[<>=!~ ]", word)[0])

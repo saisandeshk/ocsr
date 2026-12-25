@@ -86,8 +86,14 @@ export class Book {
     this.ws?.close();
   }
 
+  /** The text has changed, and this has not heard of it yet. */
+  get late() {
+    return this.version !== this.doc.model.getVersionId();
+  }
+  private version = 0;
   /** Cuts the text up again. A cell stays itself when it is edited or moved. */
   private read() {
+    this.version = this.doc.model.getVersionId();
     const lines = this.doc.model.getLinesContent();
     const now = cut(lines, this.notebook).map((at) => {
       const source = sourceOf(lines, at, this.notebook);

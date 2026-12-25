@@ -51,7 +51,7 @@ export function itemsFor(stage: Stage, c: Cell): Item[] {
     "line",
     { label: code ? "Turn it into text" : "Turn it into code", icon: code ? Type : Code, run: () => stage.turn(c) },
     {
-      label: "Split it at the cursor",
+      label: "Split it here",
       icon: Split,
       keys: key("cells.split"),
       disabled: stage.here !== c || stage.rests(c),

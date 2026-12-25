@@ -34,7 +34,7 @@
   };
   const libraries = (calls: Call[]) => {
     const all = new Set(
-      calls.map((c) => /site-packages\/([^/]+?)(?:\.py)?(?:\/|$)/.exec(c.path ?? "")?.[1] ?? "Python"),
+      calls.map((c) => /^(?:.*site-packages\/)?([^/<]+?)(?:\.py)?(?:\/|$)/.exec(c.path ?? "")?.[1] ?? "Python"),
     );
     return all.size > 2 ? `${all.size} libraries` : [...all].join(" and ");
   };
