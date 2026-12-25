@@ -20,7 +20,7 @@
 #include "log.h"
 
 // glibc's own names for these, so nothing has to be looked up before the first call.
-extern void *__libc_malloc(size_t), *__libc_calloc(size_t, size_t), *__libc_realloc(void *, size_t), *__libc_memalign(size_t, size_t), *__mempcpy(void *, const void *, size_t); extern void __libc_free(void *);
+extern char *__curbrk __attribute__((weak)); extern void *__libc_malloc(size_t), *__libc_calloc(size_t, size_t), *__libc_realloc(void *, size_t), *__libc_memalign(size_t, size_t), *__mempcpy(void *, const void *, size_t); extern void __libc_free(void *);
 #define __mmap(at, n, prot, flags, fd, off) (void *)syscall(SYS_mmap, at, n, prot, flags, fd, off)
 #define CALLER ((uint64_t)__builtin_return_address(0))
 #define HOOK __attribute__((visibility("default")))
@@ -42,8 +42,9 @@ static void note(uint32_t op, const void *at, uint64_t size, uint64_t more) {
 /* ── The heap ────────────────────────────────────────────────────────────── */
 
 // How much of a new block may hold what others left there, malloc itself among them. Above `touched` the heap is new.
+static uint64_t touched;
 static size_t leftover(const char *p, size_t n) {
-    static uint64_t touched; const uint64_t at = (uint64_t)p, head = ((const uint64_t *)p)[-1], end = at + (head & ~7UL);
+    const uint64_t at = (uint64_t)p, head = ((const uint64_t *)p)[-1], end = at + (head & ~7UL);
     if (head & 2) return 0;                         // a mapping of its own
     size_t old = n < 4096 ? n : 4096;               // another thread's heap: the beginning is where malloc writes
     if (!(head & 4)) { old = touched <= at ? 0 : n < touched - at ? n : touched - at; if (end > touched) touched = end; }
@@ -66,9 +67,15 @@ static void filled(void *p, size_t size, uint64_t caller) { allocated(p, size, c
 
 HOOK void *malloc(size_t n) { void *p = __libc_malloc(n); if (p) allocated(p, n, CALLER, 0); return p; }
 HOOK void *calloc(size_t n, size_t m) { void *p = __libc_calloc(n, m); if (p) filled(p, n * m, CALLER); return p; }
-HOOK void free(void *p) { const int e = errno; if (p) note(LOG_FREE, p, 0, CALLER); __libc_free(p); errno = e; }
+// malloc gives back what is free at the end of the heap. When the heap grows again, that memory is new.
+static void heap_end(void) {
+    static char *end; if (!&__curbrk) return;
+    if (__curbrk < end) { note(LOG_DROP, __curbrk, end - __curbrk, 0); if (touched > (uint64_t)__curbrk) touched = (uint64_t)__curbrk; }
+    end = __curbrk;
+}
+HOOK void free(void *p) { const int e = errno; if (p) note(LOG_FREE, p, 0, CALLER); heap_end(); __libc_free(p); heap_end(); errno = e; }
 static void *resize(void *old, size_t n, uint64_t caller) {
-    const size_t before = old ? malloc_usable_size(old) : 0; void *p = __libc_realloc(old, n);
+    const size_t before = old ? malloc_usable_size(old) : 0; heap_end(); void *p = __libc_realloc(old, n); heap_end();
     if (p) { allocated(p, n, caller, p != old ? 0 : before < n ? before : n); if (old) note(LOG_MOVED, p, n, (uint64_t)old); } else if (old && !n) note(LOG_FREE, old, 0, caller);
     return p;
 }
@@ -87,9 +94,32 @@ NEW(_Znwm, (size_t n), (n), __libc_malloc(n + !n))
 NEW(_Znam, (size_t n), (n), __libc_malloc(n + !n))
 NEW(_ZnwmSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !n))
 NEW(_ZnamSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !n))
-HOOK void *mmap(void *at, size_t n, int prot, int flags, int fd, off_t off) { void *p = __mmap(at, n, prot, flags, fd, off); if (p != MAP_FAILED && prot & PROT_READ) note(LOG_MAP, p, n, CALLER); return p; }
+
+/* ── Memory from the system ──────────────────────────────────────────────── */
+
+static size_t pages(size_t n) { return (n + 4095) & -4096UL; }
+static void mapped(const void *p, size_t n, int what, uint64_t caller) { if (!shared) return; entry_t *e = place(); e->at = (uint64_t)p; e->size = n; e->more = caller; e->from = what; e->held = 0; __atomic_store_n(&e->op, LOG_MAP, __ATOMIC_RELEASE); }
+HOOK void *mmap(void *at, size_t n, int prot, int flags, int fd, off_t off) {
+    void *p = __mmap(at, n, prot, flags, fd, off); if (p == MAP_FAILED) return p;
+    if (prot & PROT_READ) mapped(p, n, (flags & MAP_ANONYMOUS ? 0 : MAP_IS_FILE) | ((flags & MAP_TYPE) == MAP_PRIVATE ? 0 : MAP_IS_SHARED), CALLER); else if (flags & MAP_FIXED) note(LOG_UNMAP, p, pages(n), 0);
+    return p;
+}
 HOOK void *mmap64(void *at, size_t n, int prot, int flags, int fd, off_t off) { return mmap(at, n, prot, flags, fd, off); }
-HOOK int munmap(void *p, size_t n) { note(LOG_UNMAP, p, n, 0); return syscall(SYS_munmap, p, n); }
+HOOK void *mremap(void *p, size_t n, size_t more, int flags, ...) {
+    va_list l; va_start(l, flags); void *to = va_arg(l, void *), *q = (void *)syscall(SYS_mremap, p, n, more, flags, to); va_end(l);
+    if (q != MAP_FAILED) { note(LOG_UNMAP, p, pages(n), 0); mapped(q, more, 0, CALLER); }
+    return q;
+}
+HOOK int munmap(void *p, size_t n) { note(LOG_UNMAP, p, pages(n), 0); return syscall(SYS_munmap, p, n); }
+// Memory may be reserved first and opened later.
+HOOK int mprotect(void *p, size_t n, int prot) { const int r = syscall(SYS_mprotect, p, n, prot); if (!r && prot & PROT_READ) note(LOG_OPEN, p, pages(n), CALLER); return r; }
+HOOK int madvise(void *p, size_t n, int how) { const int r = syscall(SYS_madvise, p, n, how); if (!r && how == MADV_DONTNEED) note(LOG_DROP, p, pages(n), 0); return r; }
+static void break_moved(char *old, uint64_t caller) {
+    if (__curbrk > old) mapped(old, __curbrk - old, MAP_IS_BREAK, caller); else if (__curbrk < old) note(LOG_UNMAP, __curbrk, old - __curbrk, 0);
+}
+extern void *__sbrk(intptr_t);
+HOOK void *sbrk(intptr_t n) { char *old = __sbrk(n); if (old != (char *)-1 && n) break_moved(old, CALLER); return old; }
+HOOK int brk(void *to) { char *old = __sbrk(0); if (__sbrk((char *)to - old) == (void *)-1) return -1; break_moved(old, CALLER); return 0; }
 
 #include "library.h"
 

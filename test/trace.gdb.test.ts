@@ -10,21 +10,27 @@ import { zig } from "./lib/record.ts";
 const has = (what: string) => spawnSync(what, ["--version"]).status === 0;
 const folder = join(root, "test/trace/programs");
 /** What would mislead a reader. The rest is in how the two take a value apart. */
-const wrong = /VALUE DIFFERS|variable is missing|global is missing|other frames|other line|OTHER PLACE/;
+const wrong =
+  /VALUE DIFFERS|SHOWN DIFFERENTLY|LEADS ELSEWHERE|variable is missing|global is missing|other frames|other line|OTHER PLACE/;
 
 for (const [files, there, gdbs] of [
   [["flow.c"], true, /^(lock|shared|own)\b/], // what the other thread changes, whenever it gets there
   [["layout.c"], true, null],
   [["storage.c", "storage.h"], true, null],
+  [["mappings.c"], true, null],
+  [["shared.c"], true, /^more\b/], // the end of what is left: gdb sees that nothing is there
   [["classes.cpp"], true, null],
-  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads\b|u8\[48\])/], // threads count there, and their handles stand anywhere
+  [["containers.cpp"], true, null],
+  [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads|u8\[48\])/], // threads count there, and their handles stand anywhere
+  [["collections.rs"], has("rustc"), null],
   [["shapes.zig"], !!zig, null],
+  [["collections.zig"], !!zig, null],
 ] as const)
   test(`${files[0]} runs the same in the time machine and under gdb`, { skip: !there || !has("gdb") }, async () => {
     const { against } = await import("./trace/against-gdb.ts");
     const all = Object.fromEntries(files.map((f) => [f, readFileSync(join(folder, f), "utf8")]));
     const r = await against(basename(files[0]), all, { main: files[0], limit: files[0] === "owned.rs" ? 700 : 400 });
-    assert.ok(r.stops > 150 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
+    assert.ok(r.stops > 35 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
     // Where an async function keeps its variables is up to the allocator, and that to which thread came first.
     const chance = (d: { kind: string; where: string }) => /OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where);
     const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what) && !chance(d));

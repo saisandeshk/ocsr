@@ -241,7 +241,11 @@ export default function (app: App) {
     // Only a script may want Python too, with its packages, and only it waits for them.
     const python =
       own ||
-      (lang === "bash" && (await builder.python(lesson).then((p) => p.python, () => ""))) ||
+      (lang === "bash" &&
+        (await builder.python(lesson).then(
+          (p) => p.python,
+          () => "",
+        ))) ||
       which("python3") ||
       "/usr/bin/python3";
     const path = c?.path.length ? c.path : [dirname(python)];

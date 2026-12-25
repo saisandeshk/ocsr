@@ -1979,6 +1979,7 @@ export function describe(
     );
   }
   for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)}`);
+  if (!elf.sections.has(".interp")) plan.push("alone");
   // Zig brings its own memcpy, which nothing but a stop in it would tell of.
   for (const s of symbols(elf))
     if (/^mem(cpy|move|set)$/.test(s.name) && s.size && !functions.some((f) => f.low === s.at))
