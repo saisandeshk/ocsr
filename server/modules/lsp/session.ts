@@ -524,8 +524,10 @@ export class Session {
   async packages(paths: string[]) {
     if (!this.live || !this.spec.later) return;
     await this.spec.later(this.place).catch(() => {});
-    this.follow();
     this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
+    // By itself it would wait five seconds for more of them. Settings, also those it has, make it look at once.
+    this.told = "";
+    this.follow();
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */

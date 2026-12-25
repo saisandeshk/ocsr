@@ -5,6 +5,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
+import { certain, telling } from "./certain.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -289,7 +290,8 @@ export const specs: Record<string, Spec> = {
   basedpyright: {
     tool: "basedpyright",
     seen,
-    fitting,
+    fitting: (list, text, path) => certain(fitting(list, text, path), text),
+    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);

@@ -31,6 +31,7 @@ export class Books {
       tidy: () => this.store.sweep([...this.all.values()].flatMap((b) => [...b.refs()])),
       python: async (dir, text) => (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")))).python,
       pip: (exe, version) => pythons().pip(exe, version),
+      packages: (paths) => app.emit("packages", { paths }),
       offers: (m) => pythons().offers(m),
       site: (version) => pythons().site(version),
     };

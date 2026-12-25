@@ -597,6 +597,11 @@ export class Stage {
         await api.post("/python/add", { modules: [module], workspace: desk.ws!.id, path: book.path });
         this.start([cell]);
       },
+      write: (line) => {
+        edit.lead(this.ed, cell.at, line);
+        this.ed.setPosition({ lineNumber: cell.at.from, column: line.length + 1 });
+        this.ed.focus();
+      },
       ask: () => emit("ask", { question: "What went wrong?" }),
       scroll: (dx, dy) => {
         this.ed.setScrollTop(this.ed.getScrollTop() + dy, 1);

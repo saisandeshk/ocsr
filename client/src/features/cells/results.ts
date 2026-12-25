@@ -16,6 +16,7 @@ export type Host = {
   ) => { name: string; line: number } | null;
   /** Opens a table that lives in the session. */ table?: (id: string, about: string) => void;
   /** Adds a module that is missing and runs the cell again. */ add?: (module: string) => Promise<unknown>;
+  /** Writes a line above the others of its cell, for the reader to look at and run. */ write?: (line: string) => void;
   /** Asks about what went wrong. */ ask?: () => void;
   /** The wheel over a frame that has no use for it. */ scroll?: (dx: number, dy: number) => void;
 };

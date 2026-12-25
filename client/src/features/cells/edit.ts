@@ -43,6 +43,10 @@ export function insert(ed: Ed, at: Cut, where: "after" | "before", o: { text?: b
   put(ed, endOf(ed, last(at)), endOf(ed, at.end), `\n\n${mark}\n${begin}${o.more ? "\n" : ""}`);
   return last(at) + 3;
 }
+/** A line above the others of a cell. */
+export function lead(ed: Ed, c: Cut, line: string) {
+  put(ed, { lineNumber: c.from, column: 1 }, { lineNumber: c.from, column: 1 }, line + "\n");
+}
 /** Takes cells out that stand one after another. */
 export function remove(ed: Ed, from: Cut, to: Cut) {
   const count = ed.getModel()!.getLineCount();

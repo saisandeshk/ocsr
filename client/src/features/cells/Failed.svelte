@@ -75,6 +75,16 @@
         >
           {adding === w.missing ? `Adding ${w.missing}` : `Add ${w.missing}`}
         </Button>
+      </p>{:else if w.missing && host.write}<p class="act">
+        <Button
+          look="line"
+          size="s"
+          icon={CirclePlus}
+          about="The desk does not know this one: see whether it is the name of its package, then run the cell"
+          onclick={() => host.write!(`%pip install ${w.missing}`)}
+        >
+          Write %pip install {w.missing}
+        </Button>
       </p>{/if}
     {#if w.calls.length}<ol>
         {#each rows(w, i) as r}{#if !("hidden" in r)}{@render call(

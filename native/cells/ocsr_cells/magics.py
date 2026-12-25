@@ -51,6 +51,7 @@ class Magics:
         self.own = {"line": {}, "cell": {}}  # what the owner's code or an extension taught
         self.reload = None
         self.been = [os.getcwd()]
+        self.pip = None  # where packages go, while a shell runs that may add some
 
     names = property(lambda self: self.session.names)
 
@@ -162,12 +163,20 @@ class Magics:
         to = re.search(r"(?m)(^|[;&|(])\s*pip[\d.]*\s", text) and self.session.ask("pip")
         if not to or to.get("why"):
             return text
+        self.pip = to
         env = " ".join(f"{k}={shlex.quote(v)}" for k, v in to.get("env", {}).items())
         drop = "|".join(NOT_UV)
         return (
             f'pip() {{ c="$1"; shift; for a; do shift; case "$a" in {drop}) ;; *) set -- "$@" "$a";; esac; done; '
             f'{env} {shlex.quote(to["uv"])} pip "$c" --python {shlex.quote(to["python"])} "$@"; }}; pip3() {{ pip "$@"; }}\n{text}'
         )
+
+    def packages(self, names=(), site=None):
+        """The desk hears that packages came or went: what checks the code looks for them again."""
+        import sysconfig
+
+        site = site or sysconfig.get_path("purelib")
+        self.session.wire.say(t="packages", paths=[os.path.join(site, n) for n in names] or [site])
 
     def run_shell(self, command, feed=None, env=None):
         self.session.flush()
@@ -223,6 +232,10 @@ class Magics:
                 self.session.loop.add_reader(ours, self.left, ours)
             else:
                 os.close(ours)
+            if self.pip:
+                to, self.pip = self.pip, None
+                self.session.site(to.get("site"))
+                self.packages(site=to.get("site"))
 
     def left(self, fd):
         try:
@@ -305,6 +318,8 @@ class Magics:
         if code:
             raise Say(f"pip {what} failed.")
         self.session.site(to.get("site"))
+        if what in ("install", "uninstall"):
+            self.packages([module_of(w) for w in rest if re.match(r"[A-Za-z]", w)], to.get("site"))
         if what == "install":
             again = sorted({module_of(w) for w in rest if module_of(w) in sys.modules and version_of(w) != had[w]})
             if again:
