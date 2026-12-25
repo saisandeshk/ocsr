@@ -24,6 +24,8 @@ export const hear = shell.onDesk;
 /** The desk is there and listens. */
 export const opened = shell.opened;
 export const mind = shell.mind;
+/** @type {import("../../shared/link.ts").Link} */
+export const link = shell.link;
 
 /* ── The element that shows a site ───────────────────────────────────────── */
 

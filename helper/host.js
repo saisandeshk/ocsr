@@ -37,6 +37,8 @@ export const opened = () => {};
 export const mind = (/** @type {Record<string, import("../shared/helper.ts").Host>} */ _) => {};
 /** What has to be in force before the app opens. */
 export const ready = settle;
+/** In the app: the way to the machine. In a browser the launcher looks after it. @type {import("../shared/link.ts").Link | undefined} */
+export const link = undefined;
 /** The desk's look, for what is around the page. */
 export const look = (/** @type {{ dark: boolean, colors: Record<string, string> }} */ _) => {};
 

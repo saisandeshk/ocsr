@@ -2,7 +2,7 @@
 // that does as it is told (lib/machine.ts), and at the end a real sshd with a real desk.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { connect, createServer, type Socket } from "node:net";
 import { userInfo } from "node:os";
@@ -13,6 +13,7 @@ import { patience, root } from "./lib/desk.ts";
 import { type Machine, machine, type Rules, smallDesk, ssh2 } from "./lib/machine.ts";
 import { scratch } from "./lib/scratch.ts";
 import { free, until, wait } from "./lib/setup.ts";
+import type { Status } from "../shared/link.ts";
 
 // The laptop of these tests has no keys, and has met nobody. Read before anything of the app is loaded.
 const home = scratch("ocsr-laptop");
@@ -20,7 +21,6 @@ process.env.HOME = home;
 delete process.env.SSH_AUTH_SOCK;
 mkdirSync(join(home, ".ssh"));
 
-type Status = import("../app/link.js").Status;
 const read = (...f: string[]) => {
   try {
     return readFileSync(join(...f), "utf8");
@@ -80,6 +80,7 @@ const laptop = (dir = join(scratch("ocsr-link"), "ocsr")) => {
   };
 };
 
+const own = ["ed25519", "ecdsa", "rsa"].map((t) => `/etc/ssh/ssh_host_${t}_key.pub`).find((f) => existsSync(f));
 const connects = (port: number) =>
   new Promise<boolean>((done) => {
     const s = connect(port, "127.0.0.1", () => (s.destroy(), done(true)));
@@ -276,6 +277,14 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       }
     });
 
+    test("the machine says how it is recognized, where it says what to paste", { skip: !own && "no sshd" }, () => {
+      const env = { ...process.env, HOME: scratch("ocsr-paste"), NO_COLOR: "1" };
+      const said = execFileSync("bash", [join(root, "ocsr"), "laptop"], { env, encoding: "utf8" });
+      const print = execFileSync("ssh-keygen", ["-lf", own!], { encoding: "utf8" }).split(" ")[1];
+      assert.match(print, /^SHA256:/);
+      assert.ok(said.includes(`whether this is your machine, and shows its fingerprint:\n  ${print}\n`), said);
+    });
+
     test("the lines that people have at hand are understood", async () => {
       const { address } = await import("../app/hosts.js");
       for (const [typed, to] of [
@@ -293,7 +302,7 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
     test("what is wrong is said in plain words", async (t) => {
       const l = laptop();
       l.link.add("me@nowhere.invalid");
-      assert.match((await l.failed()).text, /cannot find nowhere\.invalid. Is the VPN connected/);
+      assert.match((await l.failed()).text, /cannot find nowhere\. Is the VPN connected/);
       l.link.add(`me@127.0.0.1:${await free()}`);
       assert.match((await l.failed()).text, /127\.0\.0\.1 is there, but lets nobody log in/);
       // One that takes the call and never says a word.
@@ -387,16 +396,26 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       m.tried.length = 0;
       await m.on();
       const s = await l.is("down");
-      assert.match(s.text!, /is not the machine that this laptop knows.*forget it here/);
+      assert.match(s.text!, /is not the machine that this laptop knows. Was it set up anew/);
       l.link.add(`me@127.0.0.1:${m.port}`);
-      assert.match((await l.failed()).text, /is not the machine that this laptop knows/);
+      assert.equal((await l.failed()).code, "changed");
       assert.deepEqual(m.tried, [], "it has not been offered a key or a password");
+      l.link.anew(`me@127.0.0.1:${m.port}`);
+      assert.equal((await l.asked("host")).code, m.fingerprint());
+      l.link.answer([]);
+      await l.is("up"); // it still has the key of this laptop
+      assert.notEqual(before, m.host);
+      // Without saying so, it takes forgetting the machine.
+      await m.off();
+      m.host = before;
+      await m.on();
+      l.link.add(`me@127.0.0.1:${m.port}`);
+      assert.equal((await l.failed()).code, "changed");
       await l.link.forget("atlas");
       assert.deepEqual(l.link.machines(), []);
       l.link.add(`me@127.0.0.1:${m.port}`);
-      assert.equal((await l.asked("host")).code, m.fingerprint());
+      await l.asked("host");
       l.link.answer(null);
-      assert.notEqual(before, m.host);
     });
 
     /* ── Every day ───────────────────────────────────────────────────────── */
@@ -514,7 +533,7 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       m.tried.length = 0;
       m.live.forEach((s) => s.destroy());
       const s = await l.is("down");
-      assert.deepEqual([s.text, s.offer], ["127.0.0.1 no longer lets this laptop in. Sign in once more.", "again"]);
+      assert.deepEqual([s.text, s.offer], ["127.0.0.1 no longer lets this laptop in.", "again"]);
       for (let i = 0; i < 6; i++) {
         l.link.retry();
         await wait(300);
@@ -645,15 +664,12 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       await until("the server", () => s.listening);
       const origin = `http://127.0.0.1:${(s.address() as any).port}`;
       const dir = join(scratch("ocsr-bring"), "ocsr");
-      mkdirSync(join(dir, "machines"), { recursive: true });
-      writeFileSync(join(dir, "settings"), "use=atlas\n");
-      writeFileSync(join(dir, "machines/atlas"), "to=me@atlas\nport=4747\nlocal=4748\nkey=k\n");
       assert.equal(await bring(dir, origin, "k"), true);
       assert.equal(read(dir, "next/helper/desk.html"), readFileSync(join(root, "helper/desk.html"), "utf8"));
       assert.ok(!existsSync(join(dir, "helper")), "nothing changes under an open window");
       assert.equal(settle(dir), true);
       assert.equal(read(dir, "helper/desk.js"), readFileSync(join(root, "helper/desk.js"), "utf8"));
-      assert.deepEqual(JSON.parse(read(dir, "helper/config.json")), { origin: "http://127.0.0.1:4748", key: "k" });
+      assert.deepEqual(readdirSync(dir).sort(), ["helper", "version"], "and nothing that this laptop does not need");
       const version = read(dir, "version").trim();
       assert.match(version, /^[\da-f]{12}$/);
       assert.ok(!existsSync(join(dir, "next")));

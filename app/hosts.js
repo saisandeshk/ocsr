@@ -52,7 +52,9 @@ export function address(/** @type {string} */ text) {
         : "Type the address of your machine. It looks like you@machine.",
     );
   const name = a[2] || a[3];
-  return { kind: "ssh", to, called: name, name, user: a[1] || "", port: Number(a[4]) || 0 };
+  // People say atlas, not atlas.cs.example.edu. But the numbers of an address belong together.
+  const called = /^[\d.]+$|:/.test(name) ? name : name.split(".")[0];
+  return { kind: "ssh", to, called, name, user: a[1] || "", port: Number(a[4]) || 0 };
 }
 
 /* ── ~/.ssh/config ───────────────────────────────────────────────────────── */

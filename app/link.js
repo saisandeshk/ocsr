@@ -10,7 +10,6 @@ import { connect } from "node:net";
 import { hostname, networkInterfaces } from "node:os";
 import { join } from "node:path";
 import ssh2 from "ssh2";
-import { configure, tell } from "./bring.js";
 import { Door } from "./door.js";
 import { get, put, read, save } from "./folder.js";
 import { address, Known, resolve, Trouble } from "./hosts.js";
@@ -18,18 +17,10 @@ import { clean, enter, Ssh } from "./ssh.js";
 import { near, system } from "./ways.js";
 
 /** @import { Address } from "./hosts.js" */
-/** @import { Ask } from "./ssh.js" */
+/** @import { Adding, Ask, Machine, Status, Step } from "../shared/link.ts" */
 /** @typedef {Ssh | ReturnType<typeof near>} Way */
 /** The way that is open, or about to be. @typedef {{ name: string, way?: Way, since: number, stop: AbortController }} Now */
-/** What becomes true, one after the other, when a machine is new. */
-/** @typedef {"found" | "in" | "set" | "key" | "up"} Step */
-/** A machine that is being added. `called`: what its address calls it. `said`: the last lines of what it says while it works.
- * `failed`: why it did not work, and whether the address was the reason. `waits`: nothing happens until someone says so.
- * @typedef {{ to: string, called: string, near: boolean, done: Step[], sets: boolean, said: string[], waits?: boolean, failed?: { code: string, text: string } }} Adding */
 /** @typedef {Adding & { ask?: Ask, reply?: (words: string[] | null) => void, stop: AbortController }} New */
-/** none: no machine is known yet. asking: a person has to answer. down: `text` says why, and it tries again by itself.
- *  `offer`: what a person can do about it, "start" the desk (retry(true)) or get in "again" (add(to)).
- * @typedef {{ state: "none" | "asking" | "connecting" | "up" | "down" | "off", text?: string, name?: string, to?: string, offer?: "start" | "again", ask?: Ask, add?: Adding }} Status */
 
 const OCSR = "~/.local/bin/ocsr";
 // As the README says it. Whoever has the code there already keeps it.
@@ -180,12 +171,17 @@ export class Link extends EventEmitter {
     this.#say();
     if (!a.waits) void this.#add(a);
   }
+  /** The machine there was set up anew: what we know about the old one is forgotten, and it is a new one. */
+  anew(/** @type {string} */ to) {
+    if (written(to)) new Known(this.dir, resolve(address(to))).forget();
+    this.add(to);
+  }
   answer(/** @type {string[] | null} */ words) {
     if (!words) this.#drop();
     else this.#adding?.reply?.(words);
     this.#say();
   }
-  /** @returns {{ name: string, to: string, used: boolean }[]} */
+  /** @returns {Machine[]} */
   machines() {
     const all = join(this.dir, "machines");
     if (!existsSync(all)) return [];
@@ -248,8 +244,7 @@ export class Link extends EventEmitter {
     if (JSON.stringify(is) === JSON.stringify(this.#is)) return;
     if (is.state !== this.#is.state || is.text) this.#log(`${name ?? ""} ${is.state} ${is.text ?? ""}`);
     this.#is = is;
-    if (is.state !== "none")
-      tell(this.dir, is.state, is.offer === "start" ? is.text + " Open it again from its icon to start it." : is.text);
+    if (is.state !== "none") save(join(this.dir, "state"), `${is.state} ${is.text ?? ""}\n`);
     if (is.state === "down") this.#door.shut(false);
     this.#say();
   }
@@ -257,7 +252,6 @@ export class Link extends EventEmitter {
     const origin = `http://127.0.0.1:${port}`;
     if (this.config?.origin === origin && this.config.key === key) return;
     this.config = port ? { origin, key } : null;
-    if (port) configure(this.dir, port, key);
     this.emit("config", this.config);
   }
   /** For whoever has to find out what went wrong. Never what a person has typed. */
@@ -323,7 +317,7 @@ export class Link extends EventEmitter {
         continue;
       }
       // Asking over and over with a key that is refused could get this laptop locked out.
-      const long = /^(key|host|changed)$/.test(e.code);
+      const long = /^(key|host|changed)/.test(e.code);
       this.#tell({ state: "down", text: e.message, ...(long || e.code === "missing" ? { offer: "again" } : {}) });
       await this.#rest(long ? 60_000 : pause * 1000, long);
       pause = Math.min(4, pause + 1);
@@ -434,8 +428,11 @@ export class Link extends EventEmitter {
   }
   /** Makes sure that there is a port on this laptop. False: the one it always had is ours already, by way of somebody else. */
   async #open(/** @type {string} */ file, /** @type {number} */ port, /** @type {string} */ key) {
-    const own = Number(get(file, "local")) || port;
+    // Not one of another machine: what the desk keeps in the window would be mixed up.
+    const others = this.machines().map((m) => this.#file(m.name) !== file && Number(get(this.#file(m.name), "local"))),
+      own = Number(get(file, "local")) || port;
     for (const p of [own, port, ...Array.from({ length: 100 }, (_, i) => 4748 + i)]) {
+      if (others.includes(p)) continue;
       if (await this.#door.at(p)) {
         if (get(file, "local") !== String(p)) put(file, "local", String(p));
         return true;

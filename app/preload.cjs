@@ -44,6 +44,7 @@ if (location.origin === "ocsr://window") {
       add: tell("link:add"),
       answer: tell("link:answer"),
       retry: tell("link:retry"),
+      anew: tell("link:anew"),
       machines: ask("link:machines"),
       use: tell("link:use"),
       forget: tell("link:forget"),

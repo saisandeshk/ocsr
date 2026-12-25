@@ -4,6 +4,9 @@ import { createServer } from "node:net";
 
 /** @typedef {{ open: (port: number) => Promise<import("node:stream").Duplex>, full?: boolean, sock?: import("node:net").Socket }} Through */
 
+/** So that whoever is on the other end knows at once. A socket that has said goodbye cannot be reset, and would stay for good. */
+const cut = (/** @type {import("node:net").Socket} */ s) => (s.writableEnded ? s.destroy() : s.resetAndDestroy());
+
 export class Door {
   port = 0;
   /** @type {import("node:net").Server | null} */
@@ -41,7 +44,7 @@ export class Door {
   shut(/** @type {boolean} */ patient) {
     this.#to = null;
     this.#patient = patient;
-    for (const s of this.#in) if (!patient || !this.#waiting.has(s)) s.resetAndDestroy();
+    for (const s of this.#in) if (!patient || !this.#waiting.has(s)) cut(s);
   }
   async close() {
     this.shut(false);
@@ -61,13 +64,13 @@ export class Door {
     if (this.#to) void this.#pass(s);
     else if (this.#patient) {
       this.#waiting.add(s);
-      setTimeout(() => this.#waiting.has(s) && s.resetAndDestroy(), 10_000).unref();
-    } else s.resetAndDestroy();
+      setTimeout(() => this.#waiting.has(s) && cut(s), 10_000).unref();
+    } else cut(s);
   }
   async #pass(/** @type {import("node:net").Socket} */ s) {
     const { way, port } = /** @type {{ way: Through, port: number }} */ (this.#to),
       there = await way.open(port).catch(() => null);
-    if (!there) return (s.resetAndDestroy(), this.missed());
+    if (!there) return (cut(s), this.missed());
     if (s.destroyed) return void there.destroy();
     there.on("error", () => {});
     there.pipe(s);

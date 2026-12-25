@@ -35,12 +35,18 @@ const display = () =>
     server.once("exit", () => fail(new Error("Xvfb did not start")));
   }));
 
-export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: string[]; dir?: string } = {}) {
+/** `d`: the desk that this laptop knows already; without one it is a new laptop. `words`: what another program calls it with. */
+export async function openInApp(
+  d: Pick<Desk, "base" | "key"> | null,
+  o: { args?: string[]; words?: string[]; dir?: string; env?: Record<string, string> } = {},
+) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
-  mkdirSync(join(dir, "machines"), { recursive: true });
-  const port = new URL(d.base).port;
-  writeFileSync(join(dir, "settings"), "use=here\n");
-  writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
+  if (d) {
+    mkdirSync(join(dir, "machines"), { recursive: true });
+    const port = new URL(d.base).port;
+    writeFileSync(join(dir, "settings"), "use=here\n");
+    writeFileSync(join(dir, "machines/here"), `to=here\nport=${port}\nlocal=${port}\nkey=${d.key}\n`);
+  }
   const log: string[] = [];
   const p = spawn(
     electron,
@@ -50,9 +56,10 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
       "--host-resolver-rules=MAP *.test 127.0.0.1",
       ...(o.args ?? []),
       ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+      ...(o.words ?? []),
     ],
     {
-      env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
+      env: { ...process.env, ...o.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -90,7 +97,9 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     (m) => m.type() === "error" && !m.text().startsWith("Blocked autofocusing") && errors.push(m.text()),
   );
   const app = () =>
-    page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
+    page
+      .frames()
+      .find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d?.base ?? "http://127.0.0.1")) as Frame;
   return {
     p,
     /** Starts it once more, as an icon or a link does. */
@@ -122,8 +131,9 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});
+      if (p.exitCode !== null || p.signalCode) return;
       const gone = new Promise((done) => p.once("exit", done));
-      if (p.exitCode === null) p.kill();
+      p.kill();
       await gone;
     },
   };

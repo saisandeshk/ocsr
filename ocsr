@@ -161,9 +161,13 @@ lines() { # windows=… and linux=…: the one line to paste on each kind of lap
   to=$(address); echo "windows=\$ocsr='$to'; irm $from/ocsr.ps1 | iex"; echo "linux=curl -fsSL $from/ocsr.sh | bash -s add $to"
 }
 laptops() { [ ! -e "$keys" ] || sed -n 's/^restrict,port-forwarding ssh-ed25519 [^ ]* ocsr@//p' "$keys" 2>/dev/null; }
+fingerprint() { # of this machine, as a laptop that has not met it shows it: the first kind of key that the app asks for
+  local f; for f in /etc/ssh/ssh_host_{ed25519,ecdsa,rsa}_key.pub; do if [ -r "$f" ]; then ssh-keygen -lf "$f" 2>/dev/null | cut -d' ' -f2; return; fi; done
+}
 paste_this() {
   local l; line "${B}On your laptop, paste this once.$X" ""
   while IFS= read -r l; do case $l in windows=*) line "${D}Windows, in PowerShell$X" "${l#*=}" "" ;; linux=*) line "${D}Linux$X" "${l#*=}" "" ;; esac; done < <(lines)
+  l=$(fingerprint); if [ "$l" ] && [ -z "${WSL_DISTRO_NAME:-}" ]; then line "${D}The laptop then asks whether this is your machine, and shows its fingerprint:$X" "$l" ""; fi
   if [ -z "${SSH_CONNECTION:-}${WSL_DISTRO_NAME:-}" ] && [ "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then line "${D}To use it on this computer itself$X" "$(me) icon" ""; fi
 }
 facts() {

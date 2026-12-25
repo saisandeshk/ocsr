@@ -11,8 +11,7 @@ import { fingerprint, Known, Trouble } from "./hosts.js";
 /** @import { AnyAuthMethod, ParsedKey, BaseAgent as Agent, Client as Connection } from "ssh2" */
 /** @import { Socket } from "node:net" */
 /** @import { Place } from "./hosts.js" */
-/** A question for a person. `wrong`: what was not right about the last answer. `code`: a line to compare.
- * @typedef {{ kind: "password" | "code" | "host" | "phrase" | "setup", title: string, text?: string, code?: string, wrong?: string, fields: { label: string, secret: boolean }[] }} Ask */
+/** @import { Ask } from "../shared/link.ts" */
 /** @typedef {{ dir: string, key: string, ask?: (a: Ask) => Promise<string[]>, found?: () => void, log?: (line: string) => void, signal?: AbortSignal }} How */
 
 const { Client, BaseAgent, createAgent } = ssh2;
@@ -27,7 +26,7 @@ export function why(/** @type {string} */ h, /** @type {string} */ said) {
   const reasons = [
     [/IDENTIFICATION HAS CHANGED/, "changed", `${h} is not the machine that this laptop knows.`],
     [/Host key verification failed/, "host", `This laptop has not met ${h} yet.`],
-    [/Permission denied/, "key", `${h} no longer lets this laptop in. Sign in once more.`],
+    [/Permission denied/, "key", `${h} no longer lets this laptop in.`],
     [
       /Could not resolve|ENOTFOUND|EAI_|ENODATA/,
       "name",
@@ -325,8 +324,8 @@ function once(
       if (is === "known") return;
       if (is === "changed")
         throw new Trouble(
-          "changed",
-          `${h} is not the machine that this laptop knows. If it was set up anew, ${known.remedy || "forget it here, then connect again"}. If it was not, do not go on: another machine may be posing as it.`,
+          known.remedy ? "changed there" : "changed", // in the list of ssh, which is not ours to change
+          `${h} is not the machine that this laptop knows. ${known.remedy ? `If it was set up anew, ${known.remedy}, then try again.` : "Was it set up anew?"} If not, stop here: another machine may be posing as it.`,
         );
       if (!o.ask) throw new Trouble("host", `This laptop has not met ${h} yet.`);
       await login.ask({
