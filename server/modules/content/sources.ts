@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { threadId } from "node:worker_threads";
 import { expand, root, type SourceRepo } from "../../config.ts";
+import { keepNewest } from "../../newest.ts";
 
 export type Spec = {
   id: string;
@@ -137,9 +138,7 @@ export class Branch implements Tree {
       } catch {
         rmSync(tmp, { recursive: true, force: true });
       }
-      for (const old of readdirSync(dirname(dir)))
-        if (Date.now() - statSync(join(dirname(dir), old)).mtimeMs > 7 * 864e5)
-          rmSync(join(dirname(dir), old), { recursive: true, force: true });
+      keepNewest(dirname(dir), 1, 7 * 864e5);
     }
     return (this.copy = new Folder(dir, this.keep));
   }
@@ -239,7 +238,11 @@ const address = (s: Spec, ssh = false) =>
 /** Puts a finished copy in the place of the one before. Whoever reads just then finds either of them, and never a half. */
 function publish(from: string, to: string) {
   const old = `${from}.old`;
-  if (existsSync(to)) renameSync(to, old);
+  try {
+    renameSync(to, old);
+  } catch {
+    // There was none, or another desk is exchanging it just now.
+  }
   try {
     renameSync(from, to);
   } catch (e) {

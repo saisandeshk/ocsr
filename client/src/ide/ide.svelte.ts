@@ -215,12 +215,16 @@ class Ide {
       await this.rescue();
       emit("ide", { id: w.id });
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
-      if (w.view === "code" && document.activeElement === document.body) this.enter(this.group);
+      if (w.view === "code" && document.activeElement === document.body) this.offer();
     }
   }
   /** Back in a workspace where the code was being written: the cursor is in it again. */
   private resume() {
-    if (desk.ws?.id === this.ws && desk.ws.side === "code" && desk.free && this.active) this.enter(this.group);
+    if (desk.ws?.id === this.ws && desk.ws.side === "code" && desk.free && this.active) this.offer();
+  }
+  /** Nobody asked for the cursor. It comes only if the keyboard is still nobody's when the editor is there. */
+  private offer() {
+    this.enter(this.group, undefined, () => desk.free);
   }
   private reset() {
     for (const d of this.docs.all.values()) this.docs.drop(d);
@@ -627,7 +631,9 @@ class Ide {
       this.when(g, () => {
         const now = hands();
         const moved = now.at !== from.at || now.given !== from.given;
-        if (still() && !(moved && now.at?.matches("input, textarea:not(.inputarea)"))) g.editor?.focus();
+        // Somebody has begun to write elsewhere meanwhile: in a field, or in the notes.
+        const writes = now.at?.matches("input, textarea, [contenteditable]") && !now.at.closest(".monaco-editor");
+        if (still() && !(moved && writes)) g.editor?.focus();
       }),
     );
   }

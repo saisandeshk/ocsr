@@ -31,6 +31,7 @@
     return n;
   };
   const lookup = $derived(lookups.get(only));
+  const pause = (ms: number) => new Promise<false>((done) => setTimeout(() => done(false), ms));
   // Commands chosen here lately come first.
   let lately: string[] = [];
   try {
@@ -169,33 +170,61 @@
               },
             ],
           });
-        if (mode !== "link") {
-          busy = words.length > 0;
-          const lists: (Group & { first?: boolean })[] = await Promise.all(
-            finders
-              .filter((f) => words.length || f.first)
-              .map(async (f) => ({
-                id: f.id,
-                heading: f.heading,
-                first: f.first,
-                rows: (await Promise.resolve(f.find(text, stop.signal)).catch(() => [] as Found[])) as Row[],
-              })),
-          );
-          if (stop.signal.aborted) return;
-          busy = false;
-          // What you typed the name of comes first, wherever it is from: a workspace, a file, a lesson, a section of a
-          // book, a command.
-          const near = (r: Row | undefined) => {
-            const title = plain(r?.title ?? "").replace(/^[\d.]+ /, "");
-            return title === plain(text) ? 2 : title.startsWith(plain(text)) || r?.also?.includes(plain(text)) ? 1 : 0;
-          };
-          const own = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
-          const best = (l: Group & { first?: boolean }) =>
-            l.first && l.rows.some(own) ? 3 : l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]);
-          lists.push(commandRows);
-          for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
-          found.push(...lists.filter((l) => l.rows.length).sort((a, b) => best(b) - best(a)));
+        if (mode === "link") {
+          groups = found;
+          return done(q);
         }
+        busy = words.length > 0;
+        type List = Group & { first?: boolean };
+        const got: List[] = [];
+        const all = Promise.all(
+          finders
+            .filter((f) => words.length || f.first)
+            .map(async (f) => {
+              const rows = (await Promise.resolve(f.find(text, stop.signal)).catch(() => [] as Found[])) as Row[];
+              got.push({ id: f.id, heading: f.heading, first: f.first, rows });
+            }),
+        );
+        // What you typed the name of comes first, wherever it is from: a workspace, a file, a lesson, a section of a
+        // book, a command.
+        const near = (r: Row | undefined) => {
+          const title = plain(r?.title ?? "").replace(/^[\d.]+ /, "");
+          return title === plain(text) ? 2 : title.startsWith(plain(text)) || r?.also?.includes(plain(text)) ? 1 : 0;
+        };
+        const named = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
+        const best = (l: List) =>
+          l.first && l.rows.some(named) ? 3 : l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]);
+        const place = (id: string) => finders.findIndex((f) => f.id === id) >>> 0;
+        const ranked = (lists: List[]) => {
+          for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
+          return lists.filter((l) => l.rows.length).sort((a, b) => best(b) - best(a) || place(a.id) - place(b.id));
+        };
+        // Some know their answer at once, others ask the server. Over a slow line the first do not wait for the last.
+        const quick = await Promise.race([all.then(() => true), pause(200)]);
+        if (stop.signal.aborted) return;
+        if (!quick) {
+          // Looking through all files, or a command that only sounds like it, is for when there is nothing better.
+          const last = new Set(finders.filter((f) => f.order >= 90).map((f) => f.id)).add("commands");
+          const now = ranked([...got, commandRows]).filter((l) => !last.has(l.id) || best(l));
+          if (now.length || found.length) {
+            groups = [...found, ...now];
+            if (!waiting) ready = q;
+          }
+          // An Enter that was pressed blindly gets the best of all, unless that takes too long.
+          const long = setTimeout(() => done(q), 1300);
+          await all;
+          clearTimeout(long);
+          if (stop.signal.aborted) return;
+          if (!waiting && ready === q) {
+            // What comes late goes below: nothing moves away under a finger.
+            const here = new Set(groups.map((g) => g.id));
+            groups = [...groups, ...ranked([...got, commandRows].filter((l) => !here.has(l.id)))];
+            busy = false;
+            return done(q);
+          }
+        }
+        busy = false;
+        found.push(...ranked([...got, commandRows]));
         groups = found;
         done(q);
       },

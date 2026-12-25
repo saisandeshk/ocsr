@@ -290,24 +290,24 @@ test("an endless loop is paused, input is asked for, and children end with the s
   await w.shot();
   await w.says(/child x 2/);
   await w.ask({ do: "stop" });
-  await new Promise((r) => setTimeout(r, 500));
-  assert.ok(
-    !readdirSync("/proc").some(
-      (p) =>
-        /^\d+$/.test(p) &&
-        (() => {
-          try {
-            return (
-              readFileSync(`/proc/${p}/environ`, "utf8").includes("OCSR_DEBUG=") &&
-              readFileSync(`/proc/${p}/cmdline`, "utf8").includes(`/debug/${ws}/`)
-            );
-          } catch {
-            return false;
-          }
-        })(),
-    ),
-    "a process stayed behind",
-  );
+  const left = () =>
+    readdirSync("/proc").filter((p) => {
+      try {
+        return (
+          /^\d+$/.test(p) &&
+          readFileSync(`/proc/${p}/environ`, "utf8").includes("OCSR_DEBUG=") &&
+          readFileSync(`/proc/${p}/cmdline`, "utf8").includes(`/debug/${ws}/`)
+        );
+      } catch {
+        return false;
+      }
+    });
+  for (const end = Date.now() + 4000 * patience; left().length; await new Promise((r) => setTimeout(r, 50)))
+    if (Date.now() > end)
+      assert.fail(
+        "a process stayed behind: " +
+          left().map((p) => readFileSync(`/proc/${p}/cmdline`, "utf8").replaceAll("\0", " ") + /State.*/.exec(readFileSync(`/proc/${p}/status`, "utf8"))), // prettier-ignore
+      );
   w.close();
 });
 

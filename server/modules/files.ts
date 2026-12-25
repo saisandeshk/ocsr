@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import {
   accessSync,
   closeSync,
-  type Dirent,
   constants,
   cpSync,
   createReadStream,
@@ -47,7 +46,7 @@ export const skip = new Set([
 ]);
 /** So many entries are listed at once, the top levels first. More than that is a kernel, and nobody reads all of it. */
 const LIMIT = 6000;
-const FOLDER = 3000;
+const FOLDER = 50_000;
 const TEXT = 8 << 20;
 
 const order = new Intl.Collator("en", { numeric: true });

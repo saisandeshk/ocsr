@@ -25,7 +25,9 @@ for (const [files, there, gdbs] of [
     const all = Object.fromEntries(files.map((f) => [f, readFileSync(join(folder, f), "utf8")]));
     const r = await against(basename(files[0]), all, { main: files[0], limit: 400 });
     assert.ok(r.stops > 150 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
-    const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what));
+    // Where an async function keeps its variables is up to the allocator, and that to which thread came first.
+    const chance = (d: { kind: string; where: string }) => /OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where);
+    const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what) && !chance(d));
     assert.deepEqual(
       found.map((d) => `${d.kind}: ${d.where}: ${d.what} is ${d.here}, gdb says ${d.there}`),
       [],
