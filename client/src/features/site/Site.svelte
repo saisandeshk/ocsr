@@ -654,7 +654,8 @@
     width: 100%;
     height: 100%;
     border: 0;
-    background: #fff;
+    /* Seen until the site answers. From then on the browser puts white under a page that has no color of its own. */
+    background: var(--surface);
   }
   /* The page lies behind the app here while something floats over it, so nothing may be painted in front of it. */
   :global(.pane:has(> .views > .on > .site > .clear)) {

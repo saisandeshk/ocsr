@@ -62,19 +62,24 @@
             : s.message || "Running",
   );
   const clock = $derived(!done && s ? Math.max(0, now - (s.phase === "running" ? runner.began : started)) : 0);
+  /** Named when it is not the file in front: a header runs its program, and a run stays here while one looks at other files. */
+  const other = $derived(s && s.path !== ide.active && s.path.split("/").pop());
   const facts = $derived(
     !s
       ? []
-      : done
-        ? [
-            s.runMs !== undefined && took(s.runMs),
-            s.peakKb && amount(s.peakKb * 1024),
-            s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
-          ].filter(Boolean)
-        : [
-            clock > 700 && took(clock, true),
-            s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
-          ].filter(Boolean),
+      : [
+          other,
+          ...(done
+            ? [
+                s.runMs !== undefined && took(s.runMs),
+                s.peakKb && amount(s.peakKb * 1024),
+                s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
+              ]
+            : [
+                clock > 700 && took(clock, true),
+                s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
+              ]),
+        ].filter(Boolean),
   );
   let old = "";
   $effect(() => {
@@ -243,7 +248,7 @@
       What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
           "Mod+Enter",
         )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
-            Run {runner.path.split("/").pop()}
+            <span class="cut">Run {runner.path.split("/").pop()}</span>
           </Button>{/if}{/snippet}
     </Blank>{/if}
 </div>
