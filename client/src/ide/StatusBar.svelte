@@ -143,7 +143,7 @@
             CRLF
           </button>{/snippet}
       </Menu>{/if}
-    {#if doc.encoding !== "utf-8"}<Menu
+    {#if doc.encoding !== "utf-8" && doc.encoding !== "notebook"}<Menu
         align="end"
         width={220}
         items={[

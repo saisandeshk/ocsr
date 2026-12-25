@@ -1,0 +1,117 @@
+// The Markdown of notebooks as HTML: GitHub's, with math the way Jupyter reads it, and with the HTML people put in it.
+import DOMPurify from "dompurify";
+import { Marked, type Tokens } from "marked";
+import { langName, langOf } from "../../../../shared/syntax";
+import { esc } from "../notes/icons";
+import { tex } from "../notes/math";
+
+const wide =
+  /^\$\$((?:(?!\n[ \t]*\n|\$\$)[^])+?)\$\$|^\\\\\[([^]+?)\\\\\]|^(\\begin\{(equation|align|gather|multline|eqnarray|alignat|split|[pbvBV]?matrix|cases)(\*?)\}[^]+?\\end\{\4\5\})/;
+const small = /^\$(?!\$)((?:\\[^]|[^$\\\n]|\n(?![ \t]*\n))+?)\$(?!\d)|^\\\\\(([^]+?)\\\\\)/;
+// Prices stay prices: what has room inside its signs must at least look like a formula.
+const formula = (s: string) => /^\S(?:[^]*\S)?$/.test(s) || /[\\^_{}=<>+]/.test(s) || s.trim().length === 1;
+/** KaTeX has no name for these. */
+const fit = (s: string) => s.replace(/\\(begin|end)\{(?:eqnarray|multline)\*?\}/g, "\\$1{gather*}");
+
+/** What `#a-name` in a link means, as Jupyter and GitHub write it. */
+export const slug = (text: string) =>
+  text
+    .replace(/<[^>]*>|[`*]/g, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+
+/** "python", "py" and "python3" are one language. */
+const langNamed = (n: string) => (langName[n] ? n : /^i?python/.test(n) ? "python" : langOf("x." + n));
+
+/* ── Colors for code in it: they come a moment after the words ───────────── */
+
+const colors = new Map<string, string>();
+const coming = new Set<string>();
+const waiting = new Set<() => void>();
+/** Calls back when code that was shown plain has its colors. */
+export const onColors = (f: () => void) => {
+  waiting.add(f);
+  return () => void waiting.delete(f);
+};
+function colored(code: string, lang: string) {
+  const key = lang + "\0" + code;
+  const known = colors.get(key);
+  if (known || coming.has(key)) return known;
+  coming.add(key);
+  void import("../../ide/monaco").then(async ({ ensureLang, monaco }) => {
+    await ensureLang(lang);
+    const html = await monaco.editor.colorize(code, lang, { tabSize: 4 });
+    if (colors.size > 500) colors.clear();
+    colors.set(key, html.replace(/<br\/>$/, ""));
+    coming.delete(key);
+    waiting.forEach((f) => f());
+  });
+  return undefined;
+}
+/** Code as HTML, colored as soon as that can be. */
+export const code = (text: string, lang: string) => (lang && lang !== "text" && colored(text, lang)) || esc(text);
+
+const marked = new Marked({
+  gfm: true,
+  renderer: {
+    heading({ tokens, depth, text }: Tokens.Heading) {
+      return `<h${depth} data-slug="${esc(slug(text))}">${this.parser.parseInline(tokens)}</h${depth}>`;
+    },
+    code: ({ text, lang }: Tokens.Code) =>
+      `<pre><code>${code(text, langNamed((lang || "").split(/[\s,{]/)[0].toLowerCase()))}</code></pre>`,
+    checkbox: ({ checked }: Tokens.Checkbox) => `<i class="check"${checked ? " data-on" : ""}></i>`,
+  },
+  extensions: [
+    {
+      name: "wide",
+      level: "block",
+      start: (s) => s.match(/^(?:\$\$|\\\\\[|\\begin\{)/m)?.index,
+      tokenizer(s) {
+        const m = wide.exec(s);
+        const alone = m && /^[ \t]*(?:\n|$)/.test(s.slice(m[0].length));
+        return alone ? { type: "wide", raw: m[0], text: m[1] ?? m[2] ?? m[3] } : undefined;
+      },
+      renderer: (t) => `<div class="math">${tex(fit(t.text), true)}</div>`,
+    },
+    {
+      name: "small",
+      level: "inline",
+      start: (s) => {
+        const i = s.search(/\$|\\\\[([]|\\begin\{/);
+        return i < 0 ? undefined : i;
+      },
+      tokenizer(s) {
+        const w = wide.exec(s);
+        if (w) return { type: "small", raw: w[0], text: w[1] ?? w[2] ?? w[3], wide: true };
+        const m = small.exec(s);
+        const text = m ? (m[1] ?? m[2]) : "";
+        return m && formula(text) ? { type: "small", raw: m[0], text, wide: false } : undefined;
+      },
+      renderer: (t) => tex(fit(t.text), t.wide),
+    },
+  ],
+});
+
+/** Markdown as HTML that is safe on this page: it comes from strangers. `picture` says where one of its pictures is. */
+export function html(text: string, picture: (href: string) => string) {
+  const root = DOMPurify.sanitize(marked.parse(text, { async: false }), {
+    FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea"],
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|attachment|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
+    RETURN_DOM_FRAGMENT: true,
+  })!;
+  for (const m of root.querySelectorAll("img, video, audio, source")) {
+    const src = m.getAttribute("src");
+    if (src) m.setAttribute("src", picture(src));
+  }
+  for (const t of root.querySelectorAll("table")) {
+    const box = document.createElement("div");
+    box.className = "table";
+    t.replaceWith(box);
+    box.append(t);
+  }
+  const out = document.createElement("div");
+  out.append(root);
+  return out.innerHTML;
+}

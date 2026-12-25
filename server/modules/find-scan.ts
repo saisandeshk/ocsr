@@ -4,13 +4,15 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import type { Query } from "../../shared/types.ts";
-const { dir, q, limit, skip, include, exclude } = workerData as {
+import { Notebook } from "./cells/notebook.ts";
+const { dir, q, limit, skip, include, exclude, files } = workerData as {
   dir: string;
   q: Query;
   limit: number;
   skip: string[];
   include: string[];
   exclude: string[];
+  files?: string[];
 };
 
 function list(): string[] {
@@ -49,7 +51,7 @@ try {
   const to = q.to === undefined ? undefined : q.regex ? q.to.replace(/\\n/g, "\n").replace(/\\t/g, "\t") : q.to;
   const matches: any[] = [];
   let cut = false;
-  for (const path of list()) {
+  for (const path of files ?? list()) {
     if (cut) break;
     if (
       path.split("/").some((p) => skip.includes(p)) ||
@@ -58,11 +60,16 @@ try {
     )
       continue;
     const s = statSync(join(dir, path), { throwIfNoEntry: false });
-    if (!s?.isFile() || s.size > 16 << 20) continue;
+    const book = path.endsWith(".ipynb");
+    if (!s?.isFile() || s.size > (book ? 64 : 16) << 20) continue;
     const b = readFileSync(join(dir, path));
     if (b.subarray(0, 8000).includes(0)) continue;
     // latin1 would keep byte offsets but break the pattern's letters, so offsets are counted as we go.
-    const text = b.toString("utf8");
+    let text = b.toString("utf8");
+    if (book)
+      try {
+        text = new Notebook(b).text;
+      } catch {} // it is broken, and shown as it is
     let line = 1;
     let offset = 0;
     for (const part of multi ? [text] : text.split(/(?<=\n)/)) {

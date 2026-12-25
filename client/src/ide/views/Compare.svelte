@@ -3,7 +3,7 @@
   import { onMount } from "svelte";
   import { ArrowDown, ArrowUp, Columns2, Rows2 } from "@lucide/svelte";
   import type * as M from "monaco-editor/editor/editor.api.js";
-  import { langOf } from "../../../../shared/syntax";
+  import { grammarOf, langOf } from "../../../../shared/syntax";
   import { command } from "../../core/commands.svelte";
   import { look, prefs, setPref } from "../../core/prefs.svelte";
   import { fail } from "../../core/toast.svelte";
@@ -34,7 +34,7 @@
   async function fill() {
     const { monaco, ensureLang, repaint } = await import("../monaco");
     await repaint();
-    const lang = langOf(path);
+    const lang = grammarOf(langOf(path));
     await ensureLang(lang);
     if (!live) return;
     // The file's own text when it is open or can be opened; a copy of it otherwise.

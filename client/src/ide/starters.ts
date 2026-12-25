@@ -14,6 +14,7 @@ export const starters: Record<string, Starter> = {
   sql: { name: "query.sql", text: "" },
   asm: { name: "main.s", text: "    .globl main\nmain:\n    \n    xorl    %eax, %eax\n    ret\n", at: [3, 5] },
   markdown: { name: "notes.md", text: "" },
+  notebook: { name: "notebook.ipynb", text: "# %%\n", at: [2, 1] },
 };
 /** Longer beginnings, each a program that runs as it is. `for` says which languages they help. */
 export const templates: (Starter & { title: string; for: string[] })[] = [

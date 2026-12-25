@@ -164,7 +164,14 @@ export async function openApp(
         location.hash = h;
         await new Promise((r) => setTimeout(r));
       }, hash);
-      await page.waitForFunction(() => !document.querySelector("header .coming"));
+      // While it turns, a picture of the page lies above it and takes the clicks.
+      await page.waitForFunction(
+        () =>
+          !document.querySelector("header .coming") &&
+          !document
+            .getAnimations()
+            .some((m) => (m.effect as KeyframeEffect).pseudoElement?.startsWith("::view-transition")),
+      );
     },
   };
 }

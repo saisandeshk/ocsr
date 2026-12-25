@@ -4,6 +4,8 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
+import { fitting, seen } from "../cells/checks.ts";
+import { certain, telling } from "./certain.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -29,6 +31,10 @@ export type Spec = {
   shown?: RegExp;
   /** It says when it begins to read all files and when it is done, even when it knew them already. */
   tells?: boolean;
+  /** What it is given instead of a text, as many lines of the same length. */
+  seen?: (text: string, path: string) => string;
+  /** Which of the problems it reports are any. */
+  fitting?: (list: any[], text: string, path: string) => any[];
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
   diagnose?: (d: any, all: any[]) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
@@ -283,6 +289,9 @@ export const specs: Record<string, Spec> = {
 
   basedpyright: {
     tool: "basedpyright",
+    seen,
+    fitting: (list, text, path) => certain(fitting(list, text, path), text),
+    mend: { "textDocument/inlayHint": (r: any[]) => r.filter(telling) },
     async launch(p) {
       const { path: script } = await p.tools.ensure("basedpyright");
       p.memo.python = p.tools.quickPython(p.dir);
@@ -341,6 +350,8 @@ export const specs: Record<string, Spec> = {
   // Formatting, imports, and the few checks that catch real mistakes rather than taste.
   ruff: {
     tool: "ruff",
+    seen,
+    fitting,
     async launch(p) {
       return {
         cmd: (await p.tools.ensure("ruff")).path,

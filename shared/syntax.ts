@@ -112,6 +112,8 @@ export function syntaxTheme(name: string, type: "dark" | "light", c: Colors, ui:
     ],
   };
 }
+/** Whose colors, brackets and snippets a language has: a notebook is worked on as Python. */
+export const grammarOf = (lang: string) => (lang === "notebook" ? "python" : lang);
 /** Files by name. Languages without an entry open as plain text. */
 export const langOf = (path: string): string => {
   const n = path.split("/").pop()!.toLowerCase();
@@ -158,7 +160,7 @@ export const langOf = (path: string): string => {
         css: "css",
         mk: "make",
         cu: "cpp",
-        ipynb: "json",
+        ipynb: "notebook",
         xml: "xml",
         svelte: "svelte",
       } as Record<string, string>
@@ -181,6 +183,7 @@ export const langName: Record<string, string> = {
   asm: "Assembly",
   make: "Makefile",
   json: "JSON",
+  notebook: "Notebook",
   text: "Text",
 };
 /** Two letters for the little sign beside a file. */
@@ -199,6 +202,7 @@ export const langSign: Record<string, string> = {
   bash: "SH",
   sql: "SQ",
   markdown: "MD",
+  notebook: "NB",
   asm: "AS",
   make: "MK",
   json: "{}",

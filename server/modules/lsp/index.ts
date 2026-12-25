@@ -7,6 +7,7 @@ import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
 import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
+import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
@@ -42,6 +43,13 @@ export default function (app: App) {
         tools,
         ask: (method, params) => s.ask(method, params),
       });
+    if (name === "ruff")
+      for (const method of ["textDocument/formatting", "textDocument/rangeFormatting"])
+        s.own[method] = async (path, p) => {
+          const text = s.text(path) ?? "";
+          if (!apart(text, path)) return (await s.ask(method, p)).result;
+          return format((await tools.ensure("ruff")).path, { text, path, dir, range: p.range });
+        };
     return s;
   }
   const sockets = new Set<{ alive: boolean; ws: import("ws").WebSocket }>();

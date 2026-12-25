@@ -189,6 +189,9 @@
       <p>{doc.trouble} Your text is kept here.</p>
       <Button size="s" onclick={() => ide.docs.push(doc!, true).catch(fail)}>Try again</Button>
     </div>
+  {:else if doc?.broken}<div class="note" role="alert">
+      <p>{doc.broken} Below is what is in the file. Once that can be read, it opens as a notebook.</p>
+    </div>
   {:else if doc?.gone}<div class="note">
       <p><b>{t!.title}</b> was deleted on disk.</p>
       <Button size="s" onclick={() => void ide.close(t!.path, g)}>Close</Button><Button
