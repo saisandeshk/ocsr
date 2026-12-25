@@ -68,6 +68,25 @@ test("a workspace is found again as it was left: the cursor, and the half that h
   await a.page.locator(".view-line", { hasText: /there\./ }).waitFor();
 });
 
+test("adding to the notes takes the moment at a video, and the line in the code", async () => {
+  const { keyboard } = a.page;
+  const id = await space("Taking notes", { "a.py": "x = 1\n" }, [video]);
+  const notes = async () => String((await d.api("GET", `/workspaces/${id}/file/notes.md`)).data?.text);
+  const noted = async (what: RegExp) => {
+    for (const end = Date.now() + slow; !what.test(await notes()); await a.page.waitForTimeout(50))
+      assert.ok(Date.now() < end, "not noted: " + (await notes()));
+  };
+  await visit(id, "Taking notes");
+  await holds(".video");
+  await a.page.locator(".view-line", { hasText: /x.=.1/ }).waitFor();
+  await keyboard.press("Control+Shift+C");
+  await noted(/youtube.com.watch/);
+  assert.doesNotMatch(await notes(), /x = 1/);
+  await a.page.locator(".view-line", { hasText: /x.=.1/ }).click();
+  await keyboard.press("Control+Shift+C");
+  await noted(/x = 1/);
+});
+
 test("the palette goes back to the last workspace, and puts what is named so first", async () => {
   const { keyboard } = a.page;
   const one = await space("Sorting");
