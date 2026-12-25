@@ -86,6 +86,9 @@ test("the review of a topic has the roadmap's own questions too", async (t) => {
 test("a session with one hand: Space, a number, and what was missed comes once more", async (t) => {
   if (!here) return t.skip();
   for (const id of ids.slice(3, 5)) await d.api("POST", "/review/cards", { id });
+  // Only questions that have a place in the lesson.
+  for (const { id } of (await get("/session")).cards)
+    if (!ids.includes(id)) await d.api("PATCH", "/review/cards", { id, suspended: true });
   const { browser, page, errors, go } = await openApp(d, { width: 1300, height: 850 });
   try {
     await go("/review");
@@ -100,6 +103,17 @@ test("a session with one hand: Space, a number, and what was missed comes once m
     await page.locator(".grades").waitFor();
     await page.keyboard.press("1");
     await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, first);
+    // Looked up in its lesson, at its very place, also where that lesson was left at another; back, the sitting goes on.
+    const at = await page.locator("footer .num").innerText();
+    for (const top of [0, null]) {
+      await page.keyboard.press("e");
+      await page.waitForFunction(() => document.querySelector(".lesson .q")?.closest(".view")!.scrollTop! > 500);
+      if (top !== null) await page.locator('.view[role="document"]').evaluate((v) => (v.scrollTop = 0));
+      await page.waitForTimeout(400);
+      await page.goBack();
+      await page.locator(".review .q").waitFor();
+      assert.equal(await page.locator("footer .num").innerText(), at);
+    }
     for (let i = 0; i < 6 && !(await page.locator("text=Done for now").count()); i++) {
       await page.keyboard.press("Space");
       await page.locator(".grades").waitFor();
@@ -108,6 +122,13 @@ test("a session with one hand: Space, a number, and what was missed comes once m
     }
     await page.locator("text=Done for now").waitFor();
     assert.equal(await page.locator(".hard button").count(), 1);
+    // A page's keys leave with it: Enter is the button in front here, not the front page's "Continue".
+    await go("/");
+    await page.locator(".home .last").waitFor();
+    await go("/review");
+    await page.locator("text=Nothing to review").waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator(".home .last").waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
