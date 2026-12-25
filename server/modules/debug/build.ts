@@ -9,6 +9,7 @@ import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { keepNewest } from "../../newest.ts";
+import { steady } from "../run/guard.ts";
 
 /** `program` is a binary for gdb, or a script for Python and Node. `files` are the reader's own sources in it. */
 export type Built = {
@@ -55,18 +56,23 @@ const need = (name: string, how: string) =>
   })();
 /** Runs a tool to its end. Never throws: a compiler that says no is an answer. */
 export const tool = (file: string, args: string[], cwd: string, env: Record<string, string> = {}, ms = 180_000) =>
-  new Promise<{ code: number; out: string; err: string }>((done) =>
-    execFile(
-      file,
-      args,
-      { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20, timeout: ms, killSignal: "SIGKILL" },
-      (e, out, err) =>
-        done({
-          code: e ? (typeof (e as any).code === "number" ? (e as any).code : 1) : 0,
-          out,
-          err: err || (e && !out ? e.message : ""),
-        }),
-    ),
+  steady(
+    basename(file),
+    () =>
+      new Promise<{ code: number; out: string; err: string }>((done) =>
+        execFile(
+          file,
+          args,
+          { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20, timeout: ms, killSignal: "SIGKILL" },
+          (e, out, err) =>
+            done({
+              code: e ? (typeof (e as any).code === "number" ? (e as any).code : 1) : 0,
+              out,
+              err: err || (e && !out ? e.message : ""),
+            }),
+        ),
+      ),
+    (r) => r.err,
   );
 
 const text = (f: string) => {

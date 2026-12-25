@@ -2,11 +2,11 @@
 // typical mistake beside it (reference/wrong-*) is caught, and what the exercise begins with builds but does not pass.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
 import { exercises, patience, root, startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const all = join(root, "content/tests");
 const found: string[] = [];
@@ -51,7 +51,7 @@ const told = (r: any) =>
         .join("; ");
 
 test("heap.h: a mistake with memory ends the test and says what it was", { skip: !!only }, () => {
-  const dir = mkdtempSync(join(tmpdir(), "heap-"));
+  const dir = scratch("heap");
   const says: Record<string, [string, string]> = {
     past_the_end: [
       "char *p = malloc(5); p[5] = 1; free(p);",

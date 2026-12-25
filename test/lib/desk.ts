@@ -1,10 +1,11 @@
 // Starts a real server on a scratch home and, when asked, a real browser in front of it.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
+import { scratch } from "./scratch.ts";
 
 export const root = resolve(import.meta.dirname, "../..");
 const free = () =>
@@ -32,7 +33,7 @@ export function findBrowser() {
 
 export async function startDesk(o: { env?: Record<string, string>; home?: string } = {}) {
   const port = await free();
-  const home = o.home || mkdtempSync(join(tmpdir(), "ocsr-test-"));
+  const home = o.home || scratch("ocsr-test");
   let log = "";
   // Tests can be killed too, and then nobody would be left to end their desks.
   const tied = existsSync("/usr/bin/setpriv") ? ["/usr/bin/setpriv", "--pdeathsig", "TERM"] : [];
@@ -174,4 +175,17 @@ export async function openApp(
       );
     },
   };
+}
+
+/** Where something is, once it stands still. The editor draws its lines anew now and then, so that one that was there a moment
+ *  ago is another by now; and what is above it may still be getting its height. */
+export async function placed(page: Page, what: Locator) {
+  let b: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  for (let last = -1; !b || b.y !== last;) {
+    last = b?.y ?? -1;
+    if (b) await page.waitForTimeout(60);
+    await shown(page, what);
+    b = await what.boundingBox();
+  }
+  return b;
 }

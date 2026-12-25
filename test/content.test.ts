@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Atlas, Doc } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Needs the material on this machine (content/sources.json says where from). Without it there is nothing to test.
 let d: Desk;
@@ -138,7 +138,7 @@ test("blocks prepared from lessons print what the lessons say they print", async
         jobs.push(
           (async () => {
             const f = (await d.api("GET", `/cell/${ref}?cell=${c.id}`)).data;
-            const dir = mkdtempSync(join(tmpdir(), "ocsr-cell-"));
+            const dir = scratch("ocsr-cell");
             const w = (await d.api("POST", "/workspaces", { name: `cell ${lang} ${c.id} ${ref.split("/")[1]}` })).data
               .id;
             try {

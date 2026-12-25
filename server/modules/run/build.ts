@@ -22,7 +22,7 @@ import { importsOf, type Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { tool, which, words, type Out } from "./guard.ts";
-import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText } from "./problems.ts";
+import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
 export type Build = {
   ok: boolean;
@@ -44,6 +44,13 @@ export type Build = {
   /** The tests of a package in Rust: a program for each part that has some. */
   exes?: string[];
 };
+/** Why a program could not be built, in a sentence. What has no place in a file, such as a linker's complaint, is said here. */
+export function unbuilt(b: Pick<Build, "message" | "problems" | "text">) {
+  if (b.message) return b.message;
+  if (b.problems.length) return "It does not build yet. The Problems panel says why.";
+  const said = bare(b.text).trim().split("\n").slice(-3).join("\n");
+  return "It does not build yet" + (said ? `: ${said}` : ".");
+}
 type Job = {
   dir: string;
   id: string;
@@ -275,14 +282,16 @@ export class Builder {
       return { ...base, ...r };
     });
   }
-  // A folder of old programs is of no use to anyone. The newest stay.
+  // A folder of old programs is of no use to anyone. The newest stay, and all that was used just now: a large program has more
+  // parts than that, and they are still to be put together.
   private prune(dir: string) {
     const all = readdirSync(dir).filter((f) => /^[0-9a-f]{20}(\.o)?$/.test(f));
     if (all.length < 120) return;
     for (const f of all
       .map((f) => ({ f, at: statSync(join(dir, f), { throwIfNoEntry: false })?.mtimeMs ?? 0 }))
       .sort((a, b) => b.at - a.at)
-      .slice(60))
+      .slice(60)
+      .filter((f) => Date.now() - f.at > 600_000))
       for (const x of [f.f, f.f + ".json"]) rmSync(join(dir, x), { force: true });
   }
 

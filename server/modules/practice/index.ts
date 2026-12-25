@@ -14,6 +14,7 @@ import { imports, importsOf, type Pythons } from "../../python.ts";
 import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
+import { unbuilt } from "../run/build.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -256,7 +257,7 @@ export default function (app: App) {
       ms: 0,
       problems: b.problems,
     };
-    if (!b.ok) return { ...out, broken: b.message || "It does not build yet. The Problems panel says why." };
+    if (!b.ok) return { ...out, broken: unbuilt(b) };
     const args = b.args.map((a) => (!isAbsolute(a) && existsSync(join(b.cwd, a)) ? join(b.cwd, a) : a));
     const one = async (c: Case & OwnCase, i: number): Promise<Result> => {
       const at = mkdtempSync(join(tmpdir(), "ocsr-case-"));

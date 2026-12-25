@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { differ, type Checked } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const which = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(join(p, tool)));
 let d: Desk;
@@ -104,7 +104,7 @@ test("a program is held against its cases: output, status, files", async (t) => 
   assert.equal(bad.problems![0].line, 1);
 });
 test("check.h: tests for C fail one by one, and a crash is only one of them", () => {
-  const dir = mkdtempSync(join(tmpdir(), "check-"));
+  const dir = scratch("check");
   try {
     writeFileSync(
       join(dir, "t.c"),
@@ -177,7 +177,7 @@ test("whoever runs a test may be killed: the test does not run on by itself", as
   await asked;
   await until("nothing of it is left", () => !holding(own.home, own.pid).length);
 
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-spin-"));
+  const dir = scratch("ocsr-spin");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(join(dir, "t.c"), '#include "check.h"\nTEST_WITHIN(spins, 60) { for (volatile int i = 0;; i++) {} }\n');
   execFileSync("gcc", ["-w", "-I" + join(root, "native/include"), join(dir, "t.c"), "-lm", "-o", join(dir, "t")]);

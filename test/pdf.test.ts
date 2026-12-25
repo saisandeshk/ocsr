@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { download, isPrivate } from "../server/modules/library/download.ts";
@@ -18,6 +17,7 @@ import {
 } from "../shared/pdf.ts";
 import { textOf, Words } from "../client/src/features/pdf/text.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
+import { scratch as folder } from "./lib/scratch.ts";
 
 /* ── A small, real PDF: lines of text, links between pages, and a password if asked ───────────── */
 
@@ -166,7 +166,7 @@ let d: Desk;
 let site: Server;
 let web = "";
 let asked: string[] = [];
-const scratch = mkdtempSync(join(tmpdir(), "ocsr-pdf-"));
+const scratch = folder("ocsr-pdf");
 const shelf = join(scratch, "Shelf/Systems");
 const send = async (name: string, data: Buffer) => {
   const r = await fetch(`${d.base}/api/library?name=${encodeURIComponent(name)}`, {

@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { RunState } from "../shared/types.ts";
 import { same } from "../shared/compare.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 let d: Desk;
 let w = "";
 const has = (tool: string) => (process.env.PATH ?? "").split(":").some((p) => existsSync(`${p}/${tool}`));
 /** A window on a workspace's runs, or on one terminal. */
-async function open(path: string) {
-  const ws = new WebSocket(`${d.base.replace("http", "ws")}${path}`, {
-    headers: { Authorization: "Bearer " + d.key },
+async function open(path: string, on: Desk = d) {
+  const ws = new WebSocket(`${on.base.replace("http", "ws")}${path}`, {
+    headers: { Authorization: "Bearer " + on.key },
   } as any);
   ws.binaryType = "arraybuffer";
   let text = "";
@@ -186,6 +188,69 @@ test("a program of several files uses all of the C library, as with make; the pl
   assert.match(s.text, /^pear/);
   assert.deepEqual(s.files, ["shop/main.c", "shop/lib/item.c"]);
   assert.equal((await run("shop/main.c", undefined, { options: { std: "c17" } })).ok, false);
+});
+test(
+  "a large program keeps its parts, so that only what was changed is compiled again",
+  { timeout: 90_000 },
+  async () => {
+    const N = 140;
+    const files: Record<string, string> = {
+      "big/all.h": Array.from({ length: N }, (_, i) => `int f${i}(void);\n`).join(""),
+    };
+    for (let i = 0; i < N; i++) files[`big/f${i}.c`] = `#include "all.h"\nint f${i}(void) { return ${i}; }\n`;
+    await d.api("POST", `/workspaces/${w}/files`, { do: "write", path: "", files });
+    const sum = Array.from({ length: N }, (_, i) => `f${i}()`).join(" + ");
+    const s = await run(
+      "big/main.c",
+      `#include <stdio.h>\n#include "all.h"\nint main(void) { printf("%d\\n", ${sum}); }\n`,
+    );
+    assert.equal(s.ok, true, s.text.slice(0, 900));
+    const all = (N * (N - 1)) / 2;
+    assert.match(s.text, new RegExp(`^${all}\\b`));
+    assert.equal(s.files!.length, N + 1);
+    const cache = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
+    const parts = () => readdirSync(join(cache, "build", w)).filter((f) => /^[0-9a-f]+\.o$/.test(f));
+    const had = new Set(parts());
+    assert.ok(had.size > N, `only ${had.size} are there`);
+    await write("big/f7.c", '#include "all.h"\nint f7(void) { return 1007; }\n');
+    assert.match((await run("big/main.c")).text, new RegExp(`^${all + 1000}\\b`));
+    assert.equal(parts().filter((f) => !had.has(f)).length, 1, "one was compiled");
+  },
+);
+test("a compiler that falls over is started once more; one that falls again is named as the one to blame", async () => {
+  const bin = scratch("ocsr-cc");
+  const falls = join(bin, "falls");
+  writeFileSync(
+    join(bin, "gcc"),
+    `#!/bin/sh\nfor a; do case "$a" in --version|*guard*) exec /usr/bin/gcc "$@";; esac; done\nn=$(cat ${falls} 2>/dev/null || echo 0)\n[ "$n" = 0 ] && exec /usr/bin/gcc "$@"\necho $((n - 1)) > ${falls}\necho "x.c: internal compiler error: Segmentation fault signal terminated program cc1" >&2\nexit 4\n`,
+    { mode: 0o755 },
+  );
+  const own = await startDesk({ env: { PATH: `${bin}:${process.env.PATH}` } });
+  try {
+    const { id } = (await own.api("POST", "/workspaces", { name: "Falls" })).data;
+    const go = async (n: number, say: string) => {
+      writeFileSync(falls, String(n));
+      const text = `#include <stdio.h>\nint main(void) { puts("${say} ${Date.now()}"); }\n`;
+      await own.api("PUT", `/workspaces/${id}/file/a.c`, { text });
+      const s = await open("/ws/run/" + id, own);
+      await new Promise((f) => setTimeout(f, 50)); // what the last one said is told first
+      s.clear();
+      s.send({ do: "run", request: { path: "a.c" }, cols: 100, rows: 30 });
+      const end = await s.until(() => s.states().find((x) => x.phase === "done"), 40_000);
+      await new Promise((f) => setTimeout(f, 30));
+      s.close();
+      return { ok: end.ok, text: s.text() };
+    };
+    const once = await go(1, "still here");
+    assert.ok(once.ok, once.text);
+    assert.match(once.text, /still here/);
+    const twice = await go(9, "never");
+    assert.equal(twice.ok, false);
+    assert.match(twice.text, /internal compiler error/);
+    assert.equal(own.log().match(/gcc crashed and is started once more/g)?.length, 2);
+  } finally {
+    await own.stop();
+  }
 });
 test("input: typed when asked, or from a box; arguments and exit codes", async () => {
   await write(

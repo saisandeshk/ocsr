@@ -20,6 +20,7 @@ import {
 import { socket } from "../../core/api";
 import { toast } from "../../core/toast.svelte";
 import type { Doc } from "../../ide/docs.svelte";
+import { dialectOf, type Dialect } from "../lesson/dialects";
 
 export class Cell {
   id = Math.random().toString(36).slice(2, 12);
@@ -56,6 +57,7 @@ export class Book {
   /** How often the session came to rest: what lives in it may be other than before. */ turns = $state(0);
   /** The desk's clock, minus this one. */ ahead = 0;
   /** Where on the web its file was taken from: pictures beside it are still there. */ from = $state("");
+  /** How its texts are to be read, when they are not everybody's Markdown. */ words = $state.raw<Dialect>();
   /** The desk has said what it knows of the cells. */ ready = $state(false);
   private ws?: WebSocket;
   private open = false;
@@ -166,7 +168,10 @@ export class Book {
   private order = "";
   private said(m: Said) {
     if (m.now) this.ahead = m.now - Date.now();
-    if (m.from) this.from = m.from;
+    if (m.from && !this.from) {
+      this.from = m.from;
+      void dialectOf(m.from).then((d) => (this.words = d));
+    }
     if (m.same) {
       for (const c of this.cells) {
         const id = m.same[c.id];

@@ -1,13 +1,13 @@
 // Asking about what is in front of you. The one who answers is played by a script that writes down what it was told.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Asked, AskEvent, Part } from "../shared/ask.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
-const bin = mkdtempSync(join(tmpdir(), "ocsr-ask-"));
+const bin = scratch("ocsr-ask");
 const seen = () => readFileSync(join(bin, "seen.txt"), "utf8");
 const args = () => readFileSync(join(bin, "args.txt"), "utf8").split("\n");
 let d: Desk;

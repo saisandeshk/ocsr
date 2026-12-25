@@ -1,20 +1,10 @@
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  existsSync,
-  linkSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 let d: Desk;
 before(async () => {
   d = await startDesk();
@@ -133,7 +123,7 @@ test("a file keeps its mode, its other names, its encoding and its line ends", a
   }
 });
 test("killing the server in the middle of saving never damages a file or its history", async () => {
-  const home = mkdtempSync(join(tmpdir(), "ocsr-crash-"));
+  const home = scratch("ocsr-crash");
   let w = "";
   let confirmed = 0;
   try {
@@ -169,7 +159,7 @@ test("killing the server in the middle of saving never damages a file or its his
 });
 test("old versions are thinned, named ones and the newest stay", async () => {
   const { History } = await import("../server/modules/history.ts");
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-thin-"));
+  const dir = scratch("ocsr-thin");
   const h = new History({ dir: () => dir, get: () => ({ created: 5 }) } as any, ":memory:");
   const now = Date.now();
   const at = (ago: number) => ({ at: now - ago });

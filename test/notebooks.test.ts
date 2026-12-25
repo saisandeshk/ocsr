@@ -1,17 +1,18 @@
 // Notebooks on the web: from a pasted address to a page one reads, and from there into the reader's own copy.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { d2l } from "../client/src/features/lesson/dialects.ts";
 import { former } from "../client/src/features/run/former.ts";
 import { Store } from "../server/modules/cells/store.ts";
 import { titleIn, WebNotebooks } from "../server/modules/cells/web.ts";
 import { addressOf, called, notebookAt } from "../shared/notebooks.ts";
-import { type Desk, openApp, patience, root, startDesk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, placed, root, startDesk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const text = (source: string) => ({ cell_type: "markdown", metadata: {}, source });
 const code = (source: string, n: number | null = null, outputs: object[] = [], metadata = {}) => ({
@@ -78,6 +79,34 @@ describe("where a notebook is", () => {
   });
 });
 
+test("the marks of a book become words, and links to its other chapters", () => {
+  const labels = {
+    "chapter_a/one": { sec_one: "The First One", subsec_two: "Going On", fig_x: "" },
+    "chapter_b/two": { sec_b: "Something Else", fig_y: "" },
+  };
+  const read = d2l("web/github.com/d2l-ai/d2l-pytorch-colab/blob/master/chapter_a/one.ipynb", labels);
+  const at = "https://github.com/d2l-ai/d2l-pytorch-colab/blob/master/chapter_b/two.ipynb";
+  const says: [string, string][] = [
+    ["# [**The First One**]\n:label:`sec_one`\n\nHere.", "# The First One\n\n\nHere."],
+    [
+      "As in :numref:`sec_b` and :numref:`subsec_two`.",
+      `As in [Something Else](${at}#something-else) and [Going On](#going-on).`,
+    ],
+    ["See :numref:`fig_x`, then :numref:`fig_y`.", `See the figure, then [the figure](${at}).`],
+    [
+      "Layers :cite:`Vaswani.Shazeer.Parmar.ea.2017,Bahdanau.Cho.2014`",
+      "Layers (Vaswani et al., 2017; Bahdanau and Cho, 2014)",
+    ],
+    ["The book by :citet:`Peters.Janzing.Scholkopf.2017`", "The book by Peters et al. (2017)"],
+    [
+      "$$a = b$$ :eqlabel:`eq_a`\n\nBy :eqref:`eq_a`, (**this**) holds.",
+      "$$a = b$$\n\nBy the equation above, this holds.",
+    ],
+    ["![A net](../img/n.svg)\n:width:`400px`\n:label:`fig_x`", "![A net](../img/n.svg)\n\n"],
+  ];
+  for (const [from, to] of says) assert.equal(read(from), to);
+});
+
 test("what a library no longer has: its name today", () => {
   const says: [string, string | null][] = [
     [
@@ -101,7 +130,7 @@ test("what a library no longer has: its name today", () => {
 });
 
 test("read from the web: results, colors, neighbours; kept for a day, and when the web is away", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "ocsr-notebooks-"));
+  const dir = scratch("ocsr-notebooks");
   const asked: string[] = [];
   let up = true;
   const answer = (body: string, headers = {}) => ({ url: "", status: 200, headers, type: "", body: Buffer.from(body) });
@@ -173,15 +202,20 @@ describe("in the window", () => {
   let d: Desk;
   let site: Server;
   let at = "";
+  const much = Array.from({ length: 12 }, (_, i) =>
+    text(`Paragraph ${i}. ${"All of this has a height of its own. ".repeat(9)}`),
+  );
   const pages: Record<string, string> = {
     "/first.ipynb": file([
       text(
         '[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/x)\n\n# Counting up\n\nWith $n = 3$, and <b onclick="alert(1)">care</b>.<script>window.ran = 1</script>\n\n![A dot](pic/dot.png)\n\nThen [the next one](second.ipynb), and [Adding](#Adding).',
       ),
       code("n = 3", 1),
-      text("## Adding\n\nEvery number from 1 to `n`."),
+      ...much,
+      text("## Adding\n\nEvery number from 1 to `n`.\n\n![A dot](pic/dot.png)"),
       code("total = sum(range(n + 1))\nprint(total)", 2, [{ output_type: "stream", name: "stdout", text: "6\n" }]),
       code("raise ValueError(total)", 3),
+      ...much,
     ]),
     "/second.ipynb": file([text("# The next one\n\nNothing here.")]),
   };
@@ -195,8 +229,7 @@ describe("in the window", () => {
     await new Promise<void>((done) => site.listen(0, "127.0.0.1", done));
     at = `http://town.test:${(site.address() as AddressInfo).port}`;
     const load = "--import " + pathToFileURL(join(import.meta.dirname, "lib/names.mjs"));
-    const cache = mkdtempSync(join(tmpdir(), "ocsr-cache-"));
-    d = await startDesk({ env: { NODE_OPTIONS: load, OCSR_ALLOW_PRIVATE: "1", OCSR_CACHE: cache } });
+    d = await startDesk({ env: { NODE_OPTIONS: load, OCSR_ALLOW_PRIVATE: "1" } });
   });
   after(async () => {
     await d.stop();
@@ -219,7 +252,7 @@ describe("in the window", () => {
         const page = p.locator("[role=document]");
         await page.getByRole("heading", { name: "Counting up", level: 1 }).waitFor();
         // Its badge is gone, its formula drawn, its picture found beside it, and nothing of it runs.
-        assert.equal(await page.locator("img").count(), 1);
+        assert.equal(await page.locator("img").count(), 2);
         await page.locator(".math .katex").waitFor();
         assert.equal(
           await page.locator(".katex-mathml annotation").textContent(),
@@ -254,6 +287,11 @@ describe("in the window", () => {
             .data,
           { path: "first.ipynb" },
         );
+        // The very cell stands at the top, whatever is above it.
+        // (Its first words change when the checker writes a type behind them.)
+        const line = p.locator(".view-line", { hasText: "sum(range(n + 1))" }).first();
+        const box = await placed(p, line);
+        assert.ok(box.y > 80 && box.y < 260, `it is in view: ${box.y}`);
         // The picture is not beside the copy, and still it is shown there.
         await p.waitForFunction(
           () => document.querySelector<HTMLImageElement>('.cell-zone.prose img[alt="A dot"]')?.naturalWidth === 1,

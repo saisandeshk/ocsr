@@ -307,8 +307,10 @@ class Ide {
       if (doc.clash) await this.open(d.path);
       else await this.docs.push(doc).catch(fail);
     }
-    if (back.length) {
+    // Brought back where it belongs. If the reader is somewhere else by now, there is nothing here to show them.
+    if (back.length && this.ws === ws) {
       await this.refresh();
+      if (this.ws !== ws) return;
       toast(
         `Brought back what you typed in ${back.length > 2 ? back.length + " files" : back.join(" and ")} before the connection was lost`,
         { ms: 12_000, action: { label: "Show", run: () => void this.open(back[0]) } },

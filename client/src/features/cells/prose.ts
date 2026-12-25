@@ -1,6 +1,7 @@
 // The Markdown of notebooks as HTML: GitHub's, with math the way Jupyter reads it, and with the HTML people put in it.
 import DOMPurify from "dompurify";
 import { Marked, type Tokens } from "marked";
+import { slug } from "../../../../shared/notebooks";
 import { langName, langOf } from "../../../../shared/syntax";
 import { esc } from "../notes/icons";
 import { tex } from "../notes/math";
@@ -13,14 +14,7 @@ const formula = (s: string) => /^\S(?:[^]*\S)?$/.test(s) || /[\\^_{}=<>+]/.test(
 /** KaTeX has no name for these. */
 const fit = (s: string) => s.replace(/\\(begin|end)\{(?:eqnarray|multline)\*?\}/g, "\\$1{gather*}");
 
-/** What `#a-name` in a link means, as Jupyter and GitHub write it. */
-export const slug = (text: string) =>
-  text
-    .replace(/<[^>]*>|[`*]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-    .replace(/\s+/g, "-");
+export { slug };
 
 /** "python", "py" and "python3" are one language. */
 const langNamed = (n: string) => (langName[n] ? n : /^i?python/.test(n) ? "python" : langOf("x." + n));

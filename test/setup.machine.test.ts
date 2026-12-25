@@ -1,12 +1,12 @@
 // A machine by itself: updating, backing up, and saying what is wrong.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, test } from "node:test";
 import { clone, free, patience, place, run } from "./lib/setup.ts";
+import { scratch } from "./lib/scratch.ts";
 
 const read = (f: string) => readFileSync(f, "utf8");
 const answers = (port: number) =>
@@ -22,7 +22,7 @@ describe("a machine by itself", { concurrency: false, timeout: 60_000 * patience
   let port: number;
   const ocsr = (...a: string[]) => run(m.env, join(code.here, "ocsr"), a);
   before(async () => {
-    dir = mkdtempSync(join(tmpdir(), "ocsr-machine-"));
+    dir = scratch("ocsr-machine");
     code = clone(dir);
     m = place(join(dir, "m"), "git node npm");
     port = await free();

@@ -276,6 +276,48 @@ test("what another window leaves behind arrives, even when the browser says firs
   writeFileSync(join(dir, "src/list.h"), list);
   await until(async () => !(await text()).includes("left in"), "the window follows the disk");
 });
+test("what is brought back into one workspace is not announced in another", async () => {
+  const other = (await d.api("POST", "/workspaces", { name: "Elsewhere" })).data;
+  await d.api("PUT", `/workspaces/${other.id}/file/b.txt`, { text: "nothing\n" });
+  await visit();
+  // Another window left a text for a file of this one, and saving it takes until the reader is somewhere else.
+  let held = false;
+  let on = () => {};
+  const gone = new Promise<void>((done) => (on = done));
+  await page.route("**/file/long.txt", async (r) => {
+    if (r.request().method() === "PUT") {
+      held = true;
+      await gone;
+    }
+    await r.continue();
+  });
+  const before = disk("long.txt")!;
+  const draft = { ws: ws.id, path: "long.txt", text: before + "left behind\n", base: before, at: 0, owner: "gone" };
+  const second = await app.context.newPage();
+  await second.goto(line.base + "/#/");
+  await second.evaluate(
+    (x) => localStorage.setItem(`ocsr:draft:${x.ws}\n${x.path}\n${x.owner}`, JSON.stringify(x)),
+    draft,
+  );
+  try {
+    await until(() => held, "it is being saved");
+    const said = await page.evaluate(() => (window as any).messages.length);
+    await page.evaluate((id) => (location.hash = "#/w/" + id), other.id);
+    await page.waitForFunction(() => document.title === "Elsewhere");
+    on();
+    await until(() => disk("long.txt") === draft.text, "it arrives where it belongs");
+    await page.locator(".ide").getByText("b.txt").first().waitFor();
+    await page.waitForTimeout(300);
+    assert.ok(!existsSync(join(d.home, "workspaces", other.id, "long.txt")), "and nowhere else");
+    assert.deepEqual(await page.evaluate((n) => (window as any).messages.slice(n), said), []);
+  } finally {
+    on();
+    await page.unroute("**/file/long.txt");
+    await second.close();
+    writeFileSync(join(dir, "long.txt"), before);
+    await visit();
+  }
+});
 test("text that could not be saved is there again when its workspace is opened again", async () => {
   await page.locator(".ide .native-edit-context, .ide textarea.inputarea").first().focus();
   await key("Control+End");

@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { conflicts, kept } from "../shared/conflicts.ts";
 import type { Repo } from "../shared/git.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Real repositories, with a bare one as the other side. The settings of whoever runs this stay out of it.
 let d: Desk;
-const own = mkdtempSync(join(tmpdir(), "ocsr-git-"));
+const own = scratch("ocsr-git");
 const settings = join(own, "gitconfig");
 const env = { ...process.env, GIT_CONFIG_GLOBAL: settings, GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C.UTF-8" };
 before(async () => {

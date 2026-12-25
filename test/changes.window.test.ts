@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 
 // Git in the window: what changed, committing, and every way back, by keyboard where one would use it.
 let d: Desk;
 let a: Awaited<ReturnType<typeof openApp>>;
-const own = mkdtempSync(join(tmpdir(), "ocsr-git-"));
+const own = scratch("ocsr-git");
 const settings = join(own, "gitconfig");
 const env = { GIT_CONFIG_GLOBAL: settings, GIT_CONFIG_NOSYSTEM: "1" };
 before(async () => {
