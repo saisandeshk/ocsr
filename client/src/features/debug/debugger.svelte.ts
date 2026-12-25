@@ -116,7 +116,7 @@ class Debugger {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      for (const w of this.waits.values()) w.no(new Error("The desk is not answering."));
+      for (const w of this.waits.values()) w.no(new Error("Your machine is not answering."));
       this.waits.clear();
       if (this.live) {
         this.away = true;
@@ -425,7 +425,7 @@ class Debugger {
     return [
       { label: p ? "Remove the breakpoint" : "Stop here (breakpoint)", keys: "F9", run: () => this.toggle(path, line) },
       {
-        label: p?.if || p?.hits ? "Change its condition" : "Stop here only when …",
+        label: p?.if || p?.hits ? "Change its condition" : "Stop here only when…",
         run: () => (this.edit = { ...fresh() }),
       },
       { label: "Print something here instead", run: () => (this.edit = { ...fresh(), log: p?.log ?? "" }) },
