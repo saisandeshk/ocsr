@@ -18,7 +18,13 @@ class Asking {
   who = $state.raw<Answerers | null>(null);
   using = $derived<string>(prefs.ask?.using ?? "");
   how = $derived<How>(prefs.ask?.how ?? "balanced");
-  open = $derived(!!this.using && desk.ws?.sizes.ask === 1 && desk.ws.view !== "code");
+  /** On the screen. The notes lie over it while they are open in the same place. */
+  open = $derived(
+    !!this.using &&
+      desk.ws?.sizes.ask === 1 &&
+      desk.ws.view !== "code" &&
+      !(desk.ws.sizes.notes === 1 && desk.source?.kind !== "notes"),
+  );
   turns = $state<Turn[]>([]);
   /** What was asked before in this workspace is here. */
   ready = $state(false);
