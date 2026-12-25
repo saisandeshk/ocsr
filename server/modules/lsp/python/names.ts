@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { setPriority } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { cache } from "../../../config.ts";
@@ -349,6 +350,20 @@ export class Names {
       })
       .sort((x, y) => y.score - x.score || (x.o.name < y.o.name ? -1 : 1));
     return { offers: best.slice(0, most).map((x) => x.o), more: best.length > most };
+  }
+}
+
+/** Reads the packages of these Pythons as well, one after the other, when nothing else is to be done. That takes a while once for each
+ *  version of them, and whoever opens a file later finds it done. */
+export async function ahead(pythons: string[], signal: AbortSignal) {
+  for (const python of pythons) {
+    if (signal.aborted) return;
+    await new Promise<void>((done) => {
+      const p = spawn(python, [join(import.meta.dirname, "names.py"), new Names(python).folder], { cwd: "/", stdio: "ignore", signal }); // prettier-ignore
+      if (p.pid) setPriority(p.pid, 15);
+      p.on("error", () => done());
+      p.on("close", () => done());
+    });
   }
 }
 

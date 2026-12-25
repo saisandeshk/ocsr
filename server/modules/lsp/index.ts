@@ -16,6 +16,7 @@ import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
 import { ordered, undefineds } from "./python/imports.ts";
 import { forget, modules } from "./python/index.ts";
+import { ahead } from "./python/names.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
 
@@ -135,6 +136,10 @@ export default function (app: App) {
   app.on("path", (e) => {
     for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);
   });
+  // After an update, and when packages have changed. A test has better things to do.
+  const over = new AbortController();
+  const early = () => void ahead(app.use<Pythons>("pythons").every(), over.signal);
+  if (process.env.OCSR_FETCH !== "later") setTimeout(early, 20_000).unref();
   const drop = (gone: (s: Session) => boolean) =>
     Promise.all(
       [...sessions]
@@ -148,6 +153,7 @@ export default function (app: App) {
   app.on("workspaces", () => void drop((s) => !existsSync(s.dir)));
   app.onClose(async () => {
     clearInterval(pulse);
+    over.abort();
     forget();
     await drop(() => true);
   });

@@ -345,9 +345,10 @@ def one(job):
     except Exception as e:  # one strange package does not cost all the others
         print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
         offers = {}
-    with open(to + ".new", "w", encoding="utf-8") as f:
+    part = f"{to}.{os.getpid()}"  # another one may be at it
+    with open(part, "w", encoding="utf-8") as f:
         json.dump(offers, f, separators=(",", ":"))
-    os.replace(to + ".new", to)
+    os.replace(part, to)
 
 
 def main():

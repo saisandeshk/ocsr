@@ -1,3 +1,4 @@
+import "./lib/cache.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.
 import { changes } from "../server/modules/lsp/python/imports.ts";
 import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
-import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
+import { ahead, bound, bring, line, Names } from "../server/modules/lsp/python/names.ts";
 import { popular, usualFirst } from "../server/modules/lsp/python/popular.ts";
 import { openApp, root, startDesk, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
@@ -242,6 +243,18 @@ test("a package that nobody has put in order here is in the order in which its o
     return [first.new.includes("tiny"), JSON.parse(String(ask()).split("\n")[0]).new];
   };
   assert.deepEqual(again(), [true, []]);
+});
+
+test("the desk gets to know the packages before anybody opens a file", async (t) => {
+  if (!d) return t.skip("no python3");
+  const dir = scratch("ocsr-early");
+  execFileSync("python3", ["-m", "venv", "--without-pip", join(dir, "env")]);
+  const python = join(dir, "env/bin/python");
+  await ahead(["/nowhere/bin/python", python], new AbortController().signal);
+  const names = new Names(python);
+  const said: string[] = [];
+  await names.learn((what) => said.push(what));
+  assert.deepEqual([names.has("json"), said], [true, [""]], "nothing is left to be read");
 });
 
 test("a package that takes its names from hundreds of files is read where it is asked for", async (t) => {

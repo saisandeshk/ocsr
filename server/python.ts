@@ -203,6 +203,13 @@ export class Pythons {
     seen.push(...(await Promise.all(others.map((e) => look(e.python)))));
     return seen.reduce((best, it) => (it.missing.length < best.missing.length ? it : best));
   }
+  /** All that a program could run with here: the desk's, those of the courses, and the reader's own. None is started for this. */
+  every() {
+    const first = [this.own, this.app.use<Tools>("tools").quickPython(), ...this.courses.map((c) => c.python)];
+    return [...new Set([...first, ...environments().map((e) => e.python)])].filter(
+      (p) => p && existsSync(p),
+    ) as string[];
+  }
   /** Which one runs a program of a workspace, in words. `all`: and every other, with what it lacks of the modules. */
   async which(dir: string, modules: string[], top: string, all: boolean): Promise<Which> {
     const tools = this.app.use<Tools>("tools");
