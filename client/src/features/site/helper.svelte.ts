@@ -85,9 +85,7 @@ const fetching = new Map<string, (got: { data: Blob; name?: string } | null) => 
 export const hostPrefs = (host: string): Host => prefs.sites?.[host] || {};
 export function setHost(host: string, change: Host) {
   const { [host]: old, ...rest } = prefs.sites || {};
-  const next = Object.fromEntries(
-    Object.entries({ ...old, ...change }).filter(([k, v]) => v !== undefined && !(k === "zoom" && v === 1)),
-  );
+  const next = Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v !== undefined));
   setPref("sites", Object.keys(next).length ? { ...rest, [host]: next } : rest);
 }
 
