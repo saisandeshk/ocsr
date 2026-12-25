@@ -85,9 +85,17 @@ function start() {
     let title = "",
       icon = "";
     const name = () => {
-      if (document.title && document.title !== title)
-        say({ say: "title", title: (title = document.title).slice(0, 300) });
-      if (document.readyState === "loading") return;
+      const loading = document.readyState === "loading",
+        // Every chapter of some books has the title of the book. What this one is about stands at its top. (Its innerText is
+        // empty as long as the page waits for its dark look.)
+        head = loading
+          ? ""
+          : (document.querySelector("h1")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+      if (document.title && document.title + head !== title) {
+        title = document.title + head;
+        say({ say: "title", title: document.title.slice(0, 300), ...(head ? { head } : {}) });
+      }
+      if (loading) return;
       const list = /** @type {HTMLLinkElement[]} */ ([...document.querySelectorAll('link[rel~="icon" i]')]),
         best =
           list.find((l) => /svg/.test(l.type + l.href)) ||

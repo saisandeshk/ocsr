@@ -265,7 +265,7 @@ export class Builder {
       return { ...base, ...JSON.parse(readFileSync(note, "utf8")), ok: true, cached: true };
     }
     return this.once(exe, async () => {
-      const part = `${exe}.part`;
+      const part = `${exe}.${process.pid}.part`;
       const r = await work(part);
       if (r.ok) {
         renameSync(part, exe);
@@ -340,7 +340,10 @@ export class Builder {
         await this.version(cc),
         args.join("\n"),
         readFileSync(j.entry),
-        ...around.map((f) => f + statSync(f).mtimeMs + statSync(f).size),
+        ...around.map((f) => {
+          const s = statSync(f, { throwIfNoEntry: false });
+          return `${f}${s?.mtimeMs}${s?.size}`;
+        }),
       ),
       [j.entry],
       async (exe) => {

@@ -405,7 +405,8 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
     const last = new WeakMap<M.editor.ITextModel, { id: string; data: number[] }>();
     // "busy" is Monaco's word for: keep the colors there are and ask again.
     const busy = (e: any) => {
-      throw e.code === -32801 || e.code === -32800 ? new Error("busy") : e;
+      if (e.code === -32801 || e.code === -32800) throw new Error("busy");
+      return null; // nobody asked for these by hand, and the file may just have been closed
     };
     if (tokens.full)
       all.push(

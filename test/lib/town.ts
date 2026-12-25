@@ -27,6 +27,11 @@ export const town = () =>
             `<h1>First</h1><a id="two" href="/two">Two</a> <a id="blank" target="_blank" href="/three">Three</a> <a id="tube" href="https://youtu.be/aaaaaaaaaaa?t=12">Film</a> <a id="top" target="_top" href="/two">Top</a> <a id="pdf" href="/paper.pdf">Paper</a> <button id="push" onclick="history.pushState(1,'','/app/view');document.title='A view'">Push</button> <input id="name">${code}${long}`,
           ),
         );
+      // A book on the web: every chapter has the title of the book.
+      case "/book/1":
+        return html(page("The guide", '<h1>1 Begin</h1><a id="next" href="/book/2">Next</a>'));
+      case "/book/2":
+        return html(page("The guide", "<h1>2  Pointers\n and arrays</h1><p>They are not the same.</p>"));
       case "/two":
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/three":

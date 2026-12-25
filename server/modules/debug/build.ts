@@ -1,13 +1,14 @@
 // Turns a file into something to debug: compiled without optimization and with everything the debugger needs to know.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, extname, join, relative } from "node:path";
 import { langOf } from "../../../shared/syntax.ts";
 import type { RunRequest } from "../../../shared/types.ts";
 import { cache } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { keepNewest } from "../../newest.ts";
 
 /** `program` is a binary for gdb, or a script for Python and Node. `files` are the reader's own sources in it. */
 export type Built = {
@@ -130,13 +131,11 @@ const stamp = (files: string[], ...more: string[]) => {
 /** One folder per program and content, so an unchanged program is not built again. The last few are kept. */
 function place(workspace: string, name: string, key: string) {
   const base = join(cache, "debug", workspace);
-  mkdirSync(join(base, `${name}-${key}`), { recursive: true });
-  for (const old of readdirSync(base)
-    .map((d) => ({ d, at: statSync(join(base, d)).mtimeMs }))
-    .sort((a, b) => b.at - a.at)
-    .slice(12))
-    rmSync(join(base, old.d), { recursive: true, force: true });
-  return join(base, `${name}-${key}`, name);
+  const mine = join(base, `${name}-${key}`);
+  mkdirSync(mine, { recursive: true });
+  utimesSync(mine, new Date(), new Date()); // one that is used again is not among the oldest
+  keepNewest(base, 12);
+  return join(mine, name);
 }
 
 const KIN: [RegExp, RegExp][] = [

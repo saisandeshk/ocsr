@@ -14,9 +14,11 @@ const film = {
   url: "https://www.youtube.com/watch?v=_8-ht2AKyH4",
   at: 761.4,
 } satisfies Capture;
-const until = async (what: string, f: () => unknown, ms = 6000) => {
+/** `now`: how things stand, for whoever reads that it never came. */
+const until = async (what: string, f: () => unknown, ms = 6000, now?: () => unknown) => {
   for (const t = Date.now(); !(await f());) {
-    if (Date.now() - t > ms) assert.fail("never came: " + what);
+    if (Date.now() - t > ms * patience)
+      assert.fail(`never came: ${what}${now ? "\n" + JSON.stringify(await now(), null, 1) : ""}`);
     await new Promise((r) => setTimeout(r, 25));
   }
 };
@@ -396,6 +398,12 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 * pa
   });
   await t.test("two windows, another program and a dead connection: every word is kept", async () => {
     const two = await a.context.newPage();
+    // Its files come late. By then somebody is writing here, and the code must not take the keyboard away.
+    await d.api("PATCH", "/workspaces/" + w.id, { side: "code" });
+    await two.route("**/tree", async (r) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await r.continue();
+    });
     await two.goto(`${d.base}/#/w/${w.id}`);
     await two.waitForSelector(".notes-editor .cm-line");
     await until("the same notes", async () => (await doc(two)) === (await doc()));
@@ -409,12 +417,20 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 * pa
     await two.keyboard.press("Control+Home");
     await two.keyboard.press("Enter");
     await two.keyboard.press("ArrowUp");
-    await two.keyboard.type("From two.");
+    await two.keyboard.type("From ");
+    await two.waitForSelector(".view-line");
+    await two.waitForTimeout(600);
+    await two.keyboard.type("two.");
     await page.keyboard.type("From one.");
-    await until("both in both", async () => {
-      const x = await doc();
-      return x.includes("From one.") && x.includes("From two.") && x === (await doc(two)) && x === read(w.file);
-    });
+    await until(
+      "both in both",
+      async () => {
+        const x = await doc();
+        return x.includes("From one.") && x.includes("From two.") && x === (await doc(two)) && x === read(w.file);
+      },
+      undefined,
+      async () => ({ one: await doc(), two: await doc(two), file: read(w.file) }),
+    );
     await two.close();
     await page.route("**/file/notes.md*", (r) => r.abort());
     await page.keyboard.type(" Undelivered.");

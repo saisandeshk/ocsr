@@ -21,7 +21,7 @@
   import Menu from "../../ui/Menu.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
-  import { begin, begun, langsOf } from "./begin";
+  import { begin, begun, langsOf, tongue } from "./begin";
   import { fetchDoc, have, kindOf, said, title, turnBack, turnTo } from "./docs";
   import { Lab } from "./lab.svelte";
   import { Marks } from "./marks.svelte";
@@ -479,6 +479,14 @@
     if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey)
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
+  // Whoever begins to write beside it writes in its language.
+  $effect(() => {
+    if (!active || !d) return;
+    ide.suits = tongue(d);
+    return () => {
+      ide.suits = "";
+    };
+  });
   $effect(() => {
     if (active && view && desk.takes(id)) view.focus({ preventScroll: true });
   });

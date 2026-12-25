@@ -32,7 +32,8 @@ export class Plots {
       // The next run may have taken the folder away already.
       const list = (existsSync(dir) ? readdirSync(dir) : [])
         .filter((f) => f.endsWith(".png"))
-        .map((name) => ({ name, at: Math.round(statSync(join(dir, name)).mtimeMs) }))
+        .map((name) => ({ name, at: Math.round(statSync(join(dir, name), { throwIfNoEntry: false })?.mtimeMs ?? 0) }))
+        .filter((f) => f.at)
         .sort((a, b) => parseInt(a.name) - parseInt(b.name));
       if (list.length && told !== (told = JSON.stringify(list))) tell(list);
     };
