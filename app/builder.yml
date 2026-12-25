@@ -57,6 +57,7 @@ appImage:
 deb:
   artifactName: ocsr-${arch}.deb
 
+# NSIS is the one that has always come with electron-builder. Its newer one, 1.2.1, is started through a .cmd on Windows, in which the
+# quotes of the arguments get lost ("unterminated string parsing line").
 toolsets:
   appimage: 1.0.3 # needs no libfuse2, which today's systems no longer have
-  nsis: 1.2.1
