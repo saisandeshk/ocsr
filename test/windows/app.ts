@@ -14,7 +14,10 @@ import { Console, local, look, picture, place, running, titles, until, wait } fr
 
 const { OCSR_BUILT_OLD: old = "", OCSR_BUILT_NEW: fresh = "", VERSION = "" } = process.env;
 const OLD = "0.9.0";
-const TO = "ada@127.0.0.1:2222";
+/** The machine has an address of its own, and its ports are not this laptop's (windows.yml): the desk is there only over SSH. */
+const wsl = (...what: string[]) =>
+  execFileSync("wsl.exe", ["-d", "Ubuntu-24.04", "-u", "root", "-e", ...what], { encoding: "utf8" });
+const TO = `ada@${wsl("hostname", "-I").trim().split(" ")[0]}:2222`;
 const programs = join(process.env.LOCALAPPDATA!, "Programs", "ocsr");
 const app = join(programs, "ocsr.exe");
 const entry = String.raw`HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.saisandeshk.ocsr`;
@@ -119,7 +122,7 @@ test("the password is typed in its own window, and the desk is there", { timeout
 test("a website opens beside the code, as a page of its own", { timeout: 120_000 }, async () => {
   const d = await ready();
   await seen("app-4-site", async () => {
-    await d.getByText("Linked lists").first().click();
+    await d.getByRole("button", { name: "Linked lists" }).first().click();
     const site = await until("the site", () => pages().find((p) => /wikipedia\.org\/wiki\/Linked_list/.test(p.url())));
     await until("its text", () =>
       site.evaluate(() => document.body.innerText.includes("linked list")).catch(() => false),
@@ -155,8 +158,7 @@ test("a lost connection comes back by itself", { timeout: 180_000 }, async () =>
       ?.evaluate(async () => (await fetch("/health", { signal: AbortSignal.timeout(2000) })).ok)
       .catch(() => false)) ?? false;
   await until("the desk to answer", there);
-  const machine = (what: string) =>
-    execFileSync("wsl.exe", ["-d", "Ubuntu-24.04", "-u", "root", "-e", "bash", "-c", what], { stdio: "ignore" });
+  const machine = (what: string) => wsl("bash", "-c", what);
   machine("systemctl stop ssh; pkill -x sshd; pkill -f '^sshd'; true");
   try {
     await seen("app-5-lost", () => until("it to notice", async () => !(await there()), 90));
