@@ -2,6 +2,7 @@
 import { cpSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
+import { isWeb } from "../../../shared/notebooks.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
 import { Fail, inside, sendFile } from "../../http.ts";
@@ -9,6 +10,7 @@ import type { CellFiles } from "./cells.ts";
 import { Library } from "./library.ts";
 import { fetchSource, refreshSource, why } from "./sources.ts";
 import type { Workspaces } from "../workspaces.ts";
+import type { Books } from "../cells/index.ts";
 
 export type Content = Library & {
   prepare(
@@ -135,6 +137,7 @@ export default function (app: App) {
   retry();
 
   const send = async (ref: string) => {
+    if (isWeb(ref)) return app.use<Books>("cells").web.doc(ref);
     const { faults: _, ...doc } = await lib.doc(ref);
     return doc;
   };

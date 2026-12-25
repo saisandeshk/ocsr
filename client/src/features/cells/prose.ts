@@ -50,6 +50,14 @@ function colored(code: string, lang: string) {
   });
   return undefined;
 }
+/** Colors that are known already: "python\0print(1)" → HTML. */
+export function seed(known: Record<string, string>) {
+  if (colors.size > 500) colors.clear();
+  for (const [k, html] of Object.entries(known)) {
+    const [lang, text] = [k.slice(0, k.indexOf("\0")), k.slice(k.indexOf("\0") + 1)];
+    colors.set(langNamed(lang) + "\0" + text, html);
+  }
+}
 /** Code as HTML, colored as soon as that can be. */
 export const code = (text: string, lang: string) => (lang && lang !== "text" && colored(text, lang)) || esc(text);
 
@@ -73,7 +81,7 @@ const marked = new Marked({
         const alone = m && /^[ \t]*(?:\n|$)/.test(s.slice(m[0].length));
         return alone ? { type: "wide", raw: m[0], text: m[1] ?? m[2] ?? m[3] } : undefined;
       },
-      renderer: (t) => `<div class="math">${tex(fit(t.text), true)}</div>`,
+      renderer: (t) => `<div class="math" data-tex="${esc(t.text.trim())}">${tex(fit(t.text), true)}</div>`,
     },
     {
       name: "small",
@@ -89,7 +97,7 @@ const marked = new Marked({
         const text = m ? (m[1] ?? m[2]) : "";
         return m && formula(text) ? { type: "small", raw: m[0], text, wide: false } : undefined;
       },
-      renderer: (t) => tex(fit(t.text), t.wide),
+      renderer: (t) => `<span data-tex="${esc(t.text.trim())}">${tex(fit(t.text), t.wide)}</span>`,
     },
   ],
 });
@@ -98,12 +106,16 @@ const marked = new Marked({
 export function html(text: string, picture: (href: string) => string) {
   const root = DOMPurify.sanitize(marked.parse(text, { async: false }), {
     FORBID_TAGS: ["style", "form", "input", "button", "select", "textarea"],
+    // KaTeX keeps a formula's source in there. Without its tags it would be read out as part of the formula.
+    ADD_TAGS: ["semantics", "annotation"],
+    ADD_ATTR: ["encoding"],
     ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|attachment|data):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
     RETURN_DOM_FRAGMENT: true,
   })!;
   for (const m of root.querySelectorAll("img, video, audio, source")) {
     const src = m.getAttribute("src");
     if (src) m.setAttribute("src", picture(src));
+    if (src && m.tagName === "IMG") m.setAttribute("referrerpolicy", "no-referrer");
   }
   for (const t of root.querySelectorAll("table")) {
     const box = document.createElement("div");

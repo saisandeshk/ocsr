@@ -4,11 +4,15 @@
   import type { Call, Failure, Wrong } from "../../../../shared/cells";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
+  import { former } from "../run/former";
+  import { code } from "../run/words";
   import Printed from "./Printed.svelte";
   import type { Host } from "./results";
   let { o, host }: { o: Failure; host: Host } = $props();
   let open = $state<Record<string, boolean>>({});
   let adding = $state("");
+  /** What became of something the library no longer has. */
+  const instead = $derived(o.wrong[0] ? former(`${o.wrong[0].name}: ${o.wrong[0].text}`) : null);
   const link = {
     cause: "It was raised because of this:",
     during: "It happened while this was being handled:",
@@ -64,6 +68,9 @@
     <p class={["what", { plain: !w.name }]}>
       {#if w.name}<b>{w.name}</b>{" "}{/if}<span>{w.text}</span>
     </p>
+    {#if i === 0 && instead}<p class="now">
+        {#each code(instead) as [t, isCode]}{#if isCode}<code>{t}</code>{:else}{t}{/if}{/each}
+      </p>{/if}
     {#if w.missing && w.offer && host.add}<p class="act">
         <Button
           look="line"
@@ -122,6 +129,18 @@
   }
   .plain {
     color: var(--ink-2);
+  }
+  .now {
+    margin-top: 3px;
+    color: var(--ink);
+  }
+  .now code {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--press);
+    color: var(--ink);
+    font: 500 12px/1 var(--mono);
+    white-space: normal;
   }
   .link {
     margin: 10px 0 4px;

@@ -227,6 +227,18 @@ test("a notebook file: its results are there, a run and an edit go into it, and 
   assert.equal(w.read("a.ipynb"), before);
 });
 
+test("a cell that is run before the desk has answered runs when it does", async () => {
+  await a.page.routeWebSocket(/\/ws\/cells\//, async (ws) => {
+    await new Promise((r) => setTimeout(r, 900));
+    ws.connectToServer();
+  });
+  await space("Early", { "a.py": "# %%\nprint(6 * 7)\n" }, "a.py", "6 * 7");
+  await click("6 * 7");
+  await press("Control+Enter");
+  await shown(a.page, result(/^\s*42\s*$/));
+  await a.page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("names, and a table beside the code", async () => {
   await space("Names", { "a.py": "# %%\nrows = [[i, i * i] for i in range(1000)]\nlabel = 'squares'\n" }, "a.py");
   await click("label");

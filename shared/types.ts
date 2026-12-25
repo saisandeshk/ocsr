@@ -1,7 +1,9 @@
 // The words the server and the client share. Change these with care: every module speaks them.
+import type { Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
-export type SourceKind = "lesson" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
+export type SourceKind =
+  "lesson" | "notebook" | "video" | "site" | "pdf" | "exercise" | "problem" | "topic" | "code" | "notes";
 export type Source = {
   id: string;
   kind: SourceKind;
@@ -254,6 +256,25 @@ export type Doc = {
   files?: { path: string; text: string; role: "starter" | "tests" }[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
+  /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */
+  notebook?: {
+    page: string;
+    /** Where the file is, and what is beside it. */ raw: string;
+    /** What the file is called. */ name: string;
+    lang: string;
+    cells: NotebookCell[];
+    /** Programs inside its text, already in color: "python\0print(1)" → HTML. */ colors: Record<string, string>;
+  };
+};
+export type NotebookCell = {
+  id: string;
+  kind: "code" | "text" | "raw";
+  source: string;
+  /** Its code in color. */ html?: string;
+  n?: number | null;
+  outputs?: Output[];
+  /** Pictures that came with it: name → what they are called in the store. */ files?: Record<string, string>;
+  /** Its author folded the code away. */ hidden?: boolean;
 };
 
 /* ── Running, recording ──────────────────────────────────────────────────── */

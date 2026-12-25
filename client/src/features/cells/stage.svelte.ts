@@ -80,7 +80,13 @@ export class Stage {
   private pending: M.editor.ICursorPositionChangedEvent | null = null;
   private typed = 0;
   /** The cell that was run last by hand: what it gives should be seen. */
-  private watched: { cell: Cell; top: number } | null = null;
+  private watched: {
+    cell: Cell;
+    top: number;
+    /** From its beginning, until its parts have their size. */ until?: number;
+  } | null = null;
+  /** Cells that run one after another: where they stop, the reader should be. */
+  private batch: { cells: Cell[]; top: number } | null = null;
 
   constructor(ed: Ed, book: Book) {
     this.ed = ed;
@@ -91,6 +97,7 @@ export class Stage {
     this.off.push(
       book.hear(() => {
         this.update();
+        this.chase();
         const e = this.pending;
         this.pending = null;
         if (e) this.moved(e);
@@ -201,6 +208,7 @@ export class Stage {
     this.order = order;
     const gone = [...had.values()];
     const draw = () => {
+      this.folded = hidden.map((r) => [r.startLineNumber, r.endLineNumber]);
       ed.setHiddenAreas(hidden, this);
       if (!changed.length && !gone.length) return;
       ed.changeViewZones((a) => {
@@ -308,16 +316,30 @@ export class Stage {
   }
   /** The top of each zone, in order. */
   private *tops(): Iterable<[Zone, number]> {
-    let base = -1;
-    let sum = 0;
+    // All that stand between two lines one sees, one upon the other. A line that is folded away has no place to count from.
     const last = this.ed.getModel()!.getLineCount();
-    for (const z of this.zones) {
-      const b = z.afterLineNumber ? this.ed.getBottomForLineNumber(Math.min(z.afterLineNumber, last), false) : 0;
-      if (b !== base) sum = 0;
-      base = b;
-      yield [z, b + sum];
-      sum += z.heightInPx;
+    for (let i = 0; i < this.zones.length;) {
+      const next = this.shown(this.zones[i].afterLineNumber + 1);
+      let to = i;
+      let sum = 0;
+      while (to < this.zones.length && this.shown(this.zones[to].afterLineNumber + 1) === next)
+        sum += this.zones[to++].heightInPx;
+      let y =
+        next <= last
+          ? this.ed.getTopForLineNumber(next) - sum
+          : this.ed.getBottomForLineNumber(this.folded.at(-1)?.[1] === last ? this.folded.at(-1)![0] - 1 : last, false);
+      for (; i < to; i++) {
+        yield [this.zones[i], y];
+        y += this.zones[i].heightInPx;
+      }
     }
+  }
+  /** Lines of texts that show what they read like, not what they are written in. */
+  private folded: [from: number, to: number][] = [];
+  /** This line, or the next one that can be seen. */
+  private shown(line: number) {
+    for (const [from, to] of this.folded) if (line >= from && line <= to) line = to + 1;
+    return line;
   }
   private near() {
     const top = this.ed.getScrollTop();
@@ -380,7 +402,10 @@ export class Stage {
     const was = at();
     f();
     const by = at() - was;
-    if (Math.abs(by) > 0.5) ed.setScrollTop(top + by, 1);
+    if (Math.abs(by) <= 0.5) return;
+    ed.setScrollTop(top + by, 1);
+    // That was us, not the reader going somewhere else.
+    for (const x of [this.watched, this.batch]) if (x) x.top += by;
   }
   private topOf(c: Cell) {
     for (const [z, y] of this.tops()) if (z.cell === c) return y;
@@ -392,6 +417,12 @@ export class Stage {
     const { ed } = this;
     if (!f) return;
     if (Math.abs(ed.getScrollTop() - f.top) > 2) return void (this.watched = null);
+    if (f.until) {
+      ed.setScrollTop(Math.max(0, this.topOf(f.cell) - 12), 1);
+      f.top = ed.getScrollTop();
+      if (Date.now() > f.until) this.watched = null;
+      return;
+    }
     const high = ed.getLayoutInfo().height;
     const out = [...this.tops()].find(([z]) => z.cell === f.cell && z.what === "out");
     if (!out) return;
@@ -514,6 +545,19 @@ export class Stage {
     this.book.run(list);
     const c = list.findLast((c) => c.busy);
     if (c && list.length === 1) this.watched = { cell: c, top: this.ed.getScrollTop() };
+    if (c) this.batch = list.length > 1 ? { cells: list.filter((x) => x.busy), top: this.ed.getScrollTop() } : null;
+  }
+  /** One of many has failed: it comes into view, unless the reader has gone somewhere else meanwhile. */
+  private chase() {
+    const b = this.batch;
+    if (!b || b.cells.some((c) => c.facts.phase === "running")) return;
+    const bad = b.cells.find((c) => c.facts.phase === "failed");
+    if (!bad && b.cells.some((c) => c.busy)) return;
+    this.batch = null;
+    if (!bad || Math.abs(this.ed.getScrollTop() - b.top) > 40 || this.ed.hasTextFocus()) return;
+    this.go(bad, false);
+    this.watched = { cell: bad, top: this.ed.getScrollTop(), until: Date.now() + 1500 };
+    this.watch();
   }
   run(after: After) {
     const list = this.picked();
@@ -630,9 +674,14 @@ export class Stage {
       const ref = cell?.facts.files?.[decodeURI(href.slice(11))];
       return ref ? "/api/cells/data/" + ref : "";
     }
-    return /^(https?|data|blob):/i.test(href)
-      ? href
-      : `/api/workspaces/${desk.ws!.id}/file/${enc(this.beside(href))}?raw=1`;
+    if (/^(https?|data|blob):/i.test(href)) return href;
+    const here = this.beside(href);
+    if (!ide.known.has(here)) {
+      // Not beside it. Perhaps where the notebook was taken from: the desk is about to say.
+      if (!this.book.ready) return "";
+      if (this.book.from) return new URL(href, this.book.from).href;
+    }
+    return `/api/workspaces/${desk.ws!.id}/file/${enc(here)}?raw=1`;
   }
   follow(href: string) {
     if (href[0] !== "#") return void ide.open(this.beside(href));

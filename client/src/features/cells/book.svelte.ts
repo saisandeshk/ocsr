@@ -38,6 +38,11 @@ export class Cell {
   get busy() {
     return this.facts.phase === "running" || this.facts.phase === "waiting";
   }
+  /** What it made is there: it ran in this session, as it stands here. */
+  done(s: SessionState) {
+    const { phase, began = 0 } = this.facts;
+    return phase === "done" && !this.edited && !!s.since && began >= s.since && s.phase !== "ended";
+  }
 }
 
 export class Book {
@@ -50,6 +55,8 @@ export class Book {
   /** Something runs or waits. */ busy = $state(false);
   /** How often the session came to rest: what lives in it may be other than before. */ turns = $state(0);
   /** The desk's clock, minus this one. */ ahead = 0;
+  /** Where on the web its file was taken from: pictures beside it are still there. */ from = $state("");
+  /** The desk has said what it knows of the cells. */ ready = $state(false);
   private ws?: WebSocket;
   private open = false;
   private told = new Map<string, string>();
@@ -159,6 +166,7 @@ export class Book {
   private order = "";
   private said(m: Said) {
     if (m.now) this.ahead = m.now - Date.now();
+    if (m.from) this.from = m.from;
     if (m.same) {
       for (const c of this.cells) {
         const id = m.same[c.id];
@@ -195,6 +203,12 @@ export class Book {
     if (m.names) this.names = m.names;
     if (m.at && this.doc.at === m.at[0]) this.doc.at = m.at[1];
     if (m.fail) toast(m.fail, { kind: "bad" });
+    if (m.all) {
+      this.ready = true;
+      const early = this.early.filter((c) => this.cells.includes(c));
+      this.early = [];
+      if (early.length) this.run(early);
+    }
     if (m.all || m.cells) {
       this.busy = this.cells.some((c) => c.busy);
       this.ears.forEach((f) => f());
@@ -203,9 +217,17 @@ export class Book {
 
   /* ── What the owner does ─────────────────────────────────────────────── */
 
+  /** Cells that were run before the desk had answered for the first time. */
+  private early: Cell[] = [];
   run(list: Cell[]) {
     const cells = list.filter((c) => c.at.kind === "code" && c.source.trim() && !c.busy);
     if (!cells.length) return;
+    if (!this.ready) {
+      this.early.push(...cells);
+      for (const c of cells) c.facts = { ...c.facts, phase: "waiting" };
+      this.busy = true;
+      return;
+    }
     if (!this.open)
       return void toast("The desk is not answering. The cell runs when the line is back up: press again.", {
         kind: "bad",

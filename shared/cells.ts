@@ -340,6 +340,7 @@ export type SessionState = {
   /** An interrupt is on its way; the next one ends the session. */ stopping?: boolean;
   /** "3.13.2" */ python?: string;
   /** Where it lives, for those who want to know. */ exe?: string;
+  /** When it began, by the server's clock. */ since?: number;
   /** Why it ended, or could not begin. */ why?: string;
 };
 export type Named = {
@@ -392,6 +393,7 @@ export type Said = {
   session?: SessionState;
   names?: Named[];
   /** The server's clock. */ now?: number;
+  /** The web address its file was taken from. */ from?: string;
   /** Results were written into the file: it had the first time, and has the second. */ at?: [from: number, to: number];
   fail?: string;
 };

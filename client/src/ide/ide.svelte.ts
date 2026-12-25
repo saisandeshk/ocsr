@@ -268,6 +268,7 @@ class Ide {
     const ws = this.ws;
     const back: string[] = [];
     for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
+      if (this.ws !== ws) return; // another workspace was opened while they were read
       let status = -1;
       const old = await this.doc(d.path).catch((e) => void (status = e.status ?? -1));
       if (this.ws !== ws) return;

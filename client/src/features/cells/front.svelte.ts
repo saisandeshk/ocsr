@@ -65,6 +65,23 @@ class Front {
     ed.onDidDispose(() => this.leave(g));
     show();
   }
+  /** Opens a file at one of its cells: the one of that number, unless it has moved. With `run`, what it needs is run before it. */
+  async reach(path: string, cell: { i: number; source: string }, run = false) {
+    await ide.open(path, { focus: !run });
+    let s: Stage | null = null;
+    for (const end = Date.now() + 8000; Date.now() < end; await new Promise((r) => setTimeout(r, 30))) {
+      s = this.stage;
+      if (s?.book.path === path && s.book.ready && s.book.cells.length) break;
+      s = null;
+    }
+    if (!s) return;
+    const all = s.book.cells;
+    const c =
+      all[cell.i]?.source === cell.source ? all[cell.i] : (all.find((c) => c.source === cell.source) ?? all[cell.i]);
+    if (!c) return;
+    s.go(c, !run);
+    if (run) s.start(all.slice(0, all.indexOf(c) + 1).filter((x) => x === c || !x.done(s.book.session)));
+  }
   private leave(g: Group) {
     this.stages.get(g)?.close();
     const rest = new Map(this.stages);
