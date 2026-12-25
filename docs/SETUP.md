@@ -138,7 +138,7 @@ How C and C++ are formatted is in `~/ocsr/.clang-format`, once you have opened s
 | `~/ocsr/snippets.yaml` | your snippets for the editor, once you have edited them |
 | `~/ocsr/config.json` | the settings above |
 | `~/ocsr/trash/` | workspaces and books you deleted, until you empty it under **This desk** |
-| `~/.cache/ocsr/` | Node, compilers, language servers, courses, indexes, the log. It can all be deleted. Python packages you added from the app are here too, and have to be added again |
+| `~/.cache/ocsr/` | Node, compilers, language servers, courses, indexes, the log. It can all be deleted. What was built for a workspace goes by itself when the workspace is gone, or after a month without use. Python packages you added from the app are here too, and have to be added again |
 | `~/.config/systemd/user/ocsr.service` | the service, written by `ocsr` |
 | `~/.local/bin/ocsr` | the command, a link into the repository |
 | `~/.ssh/authorized_keys` | one line for each laptop, ending in `ocsr@` and its name |

@@ -8,6 +8,7 @@ import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
 import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
+import { cache, home } from "../../config.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
 import { libraryOf } from "../../headers.ts";
@@ -26,6 +27,7 @@ import { lacks } from "./lacks.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Plots } from "./plots.ts";
 import { Files, fromText } from "./problems.ts";
+import { sweep } from "./sweep.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
 
@@ -73,6 +75,12 @@ export default function (app: App) {
   const plots = new Plots(app);
   const live = new Map<string, Live>();
   void guard();
+  // Once a day, and a while after the start.
+  // What the tests of the exercises were built with belongs to all workspaces.
+  const there = (id: string) => id === "practice" || existsSync(join(home, "workspaces", id));
+  const clean = () => void sweep([join(cache, "build"), join(cache, "debug")], there);
+  const often = [setTimeout(clean, 120_000).unref(), setInterval(clean, 86_400_000).unref()];
+  app.onClose(() => often.forEach((t) => clearInterval(t)));
 
   function start(workspace: string, request: RunRequest, on: (e: RunEvent) => void, o: StartOptions = {}): Live {
     const dir = spaces.dir(workspace);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -8,6 +8,7 @@ import { brings } from "../client/src/features/run/brings.ts";
 import type { RunState } from "../shared/types.ts";
 import { explain } from "../shared/asm.ts";
 import { same } from "../shared/compare.ts";
+import { sweep } from "../server/modules/run/sweep.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -518,4 +519,22 @@ test("Python: figures are shown, one after the other and drawn again", async (t)
   assert.equal((await run("plain.py", "print(1)\n")).plots, undefined);
   const quiet = await run("quiet.py", "import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()\n");
   assert.deepEqual([quiet.message, quiet.plots?.length], ["Finished", 1], "a figure is something to see");
+});
+
+test("what was built goes with its workspace, and when nobody has used it for a month", async () => {
+  const dir = scratch("ocsr-built");
+  const put = (id: string, ...days: number[]) => {
+    const at = join(dir, "build", id);
+    mkdirSync(at, { recursive: true });
+    for (const [n, d] of days.entries()) writeFileSync(join(at, `p${n}`), "");
+    const then = (d: number) => new Date(Date.now() - d * 86_400_000);
+    for (const [n, d] of days.entries()) utimesSync(join(at, `p${n}`), then(d), then(d));
+    utimesSync(at, then(90), then(90));
+  };
+  put("used", 80, 2);
+  put("idle", 80, 40);
+  put("gone", 5);
+  put("elsewhere", 1); // of another desk, maybe
+  const gone = await sweep([join(dir, "build"), join(dir, "debug")], (id) => /used|idle/.test(id));
+  assert.deepEqual([gone.map((f) => f.slice(dir.length)).sort(), readdirSync(join(dir, "build")).sort()], [["/build/gone", "/build/idle"], ["elsewhere", "used"]]); // prettier-ignore
 });
