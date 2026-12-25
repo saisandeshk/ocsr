@@ -1,0 +1,22 @@
+[
+  {"name": "A tree without names stays as it is", "stdin": "ifz(1-1,2*3,4)\n", "stdout": "(ifz (- 1 1) (* 2 3) 4)\n", "code": 0},
+  {"name": "The only binding has distance 0", "stdin": "let x=5 in x-2\n", "stdout": "(let x 5 (- x@0 2))\n", "code": 0},
+  {"name": "The binding around it has distance 1", "stdin": "let x=2 in let y=x in x+y\n", "stdout": "(let x 2 (let y x@0 (+ x@1 y@0)))\n", "code": 0},
+  {"name": "The nearest one with that name counts", "stdin": "let x=1 in let x=2 in x\n", "stdout": "(let x 1 (let x 2 x@0))\n", "code": 0},
+  {"name": "A value still sees the outer one", "stdin": "let x=1 in let x=x+1 in x\n", "stdout": "(let x 1 (let x (+ x@0 1) x@0))\n", "code": 0},
+  {"name": "After the body the outer one is back", "stdin": "let x=1 in (let x=2 in x)*x\n", "stdout": "(let x 1 (* (let x 2 x@0) x@0))\n", "code": 0},
+  {"name": "A binding beside does not count", "stdin": "let x=1 in (let y=2 in y)+x\n", "stdout": "(let x 1 (+ (let y 2 y@0) x@0))\n", "code": 0},
+  {"name": "Neither does one inside the value", "stdin": "let x=1 in let y=(let z=2 in z) in x\n", "stdout": "(let x 1 (let y (let z 2 z@0) x@1))\n", "code": 0},
+  {"name": "Five deep", "stdin": "let a=1 in let b=2 in let c=3 in let d=4 in let e=5 in a+c+e\n", "stdout": "(let a 1 (let b 2 (let c 3 (let d 4 (let e 5 (+ (+ a@4 c@2) e@0))))))\n", "code": 0},
+  {"name": "Names are compared as a whole", "stdin": "let ab=1 in let a=2 in let abc=3 in ab\n", "stdout": "(let ab 1 (let a 2 (let abc 3 ab@2)))\n", "code": 0},
+  {"name": "Capitals make another name", "stdin": "let x=1 in X\n", "stdout": "resolve 11\n", "code": 0},
+  {"name": "A name without a binding", "stdin": "z\n", "stdout": "resolve 0\n", "code": 0},
+  {"name": "It is an error in the arm that is not taken, too", "stdin": "ifz(0,4,z)\n", "stdout": "resolve 8\n", "code": 0},
+  {"name": "And in the other one", "stdin": "ifz(1,z,4)\n", "stdout": "resolve 6\n", "code": 0},
+  {"name": "The name is not known in its own value", "stdin": "let x=x in x\n", "stdout": "resolve 6\n", "code": 0},
+  {"name": "Nor after the body", "stdin": "(let x=1 in x)+x\n", "stdout": "resolve 15\n", "code": 0},
+  {"name": "The first one counts", "stdin": "let y=a in b\n", "stdout": "resolve 6\n", "code": 0},
+  {"name": "It does so in a sum, too", "stdin": "1+(let x=2 in q)*p\n", "stdout": "resolve 14\n", "code": 0},
+  {"name": "The parser comes first", "stdin": "z+\n", "stdout": "parse 2\n", "code": 0},
+  {"name": "The scanner comes before both", "stdin": "z+ 2 3 #\n", "stdout": "scan 7\n", "code": 0}
+]

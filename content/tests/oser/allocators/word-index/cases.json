@@ -1,0 +1,5 @@
+[
+  { "name": "The words of a text", "stdin": "red red\nblue red\n", "lines": ["red 3", "blue 1"], "code": 0 },
+  { "name": "A word on several lines", "stdin": "red\nblue\nred\ngreen\nred\n", "lines": ["red 3", "blue 1", "green 1"], "code": 0 },
+  { "name": "An empty text", "stdin": "", "stdout": "", "code": 0 }
+]
