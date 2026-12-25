@@ -9,7 +9,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Every exercise with its solution and its typical mistakes is a hundred and more programs to build and run. That needs a machine
+  # for itself, and so do the others: many of them drive a browser, a compiler and a language server at once.
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [desk, exercises]
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,22 +41,22 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('server/pins.ts') }}
       - run: npm run build
       - run: npm run check
+        if: matrix.part == 'desk'
       # The first Python session waits for downloads, and the tests do not wait that long. This round only fetches.
       - name: Fetch Python and its debugger
         if: steps.tools.outputs.cache-hit != 'true'
         run: node --test test/debug.test.ts || true
-      # Every exercise with its solution and its typical mistakes: a hundred programs to build and run. That needs the machine
-      # for itself, and so do the others: many of them drive a browser, a compiler and a language server at once.
       - run: node --test test/exercises.test.ts
-      - run: node --test --test-concurrency=2 $(ls test/*.test.ts | grep -v exercises)
-        if: ${{ !cancelled() }}
+        if: matrix.part == 'exercises'
+      - run: node --test --test-concurrency=2 --test-timeout=600000 $(ls test/*.test.ts | grep -v exercises)
+        if: matrix.part == 'desk'
         env:
           OCSR_TOOLS: ${{ runner.temp }}/tools
           OCSR_PICTURES: pictures
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: pictures
+          name: pictures-${{ matrix.part }}
           path: pictures
           if-no-files-found: ignore
 
