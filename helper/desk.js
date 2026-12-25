@@ -41,8 +41,8 @@ paint();
 /** @returns {Promise<"open" | "away" | "other" | "locked">} */
 async function knock() {
   try {
-    if (!(await host.knock("/health", config))) return "other";
-    return (await host.knock("/api/about", config)) === 401 ? "locked" : "open";
+    const is = await host.knock(config);
+    return is === 200 ? "open" : is === 401 ? "locked" : "other";
   } catch {
     return "away";
   }

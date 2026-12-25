@@ -308,16 +308,7 @@ on("login", (n, said) => {
 
 answer("known", () => link.config);
 answer("news", () => link.status);
-answer("knock", async (path) => {
-  if (!link.config || !/^\/(health|api\/about)$/.test(path)) return 0;
-  const r = await net.fetch(link.config.origin + path, {
-    // Only the desk may see the key. Who answers there is not known before it has said so.
-    headers: path === "/health" ? {} : { authorization: "Bearer " + link.config.key },
-    signal: AbortSignal.timeout(5000),
-    cache: "no-store",
-  });
-  return path === "/health" && (await r.json().catch(() => null))?.app !== "ocsr" ? 0 : r.status;
-});
+answer("knock", () => link.knock());
 answer("link:status", () => link.status);
 answer("link:machines", () => link.machines());
 on("link:add", (address) => link.add(String(address)));

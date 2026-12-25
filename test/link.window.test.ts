@@ -1,7 +1,7 @@
 // The first screen of the app, where a machine is added, and what the window says while the desk is not here. First with a stand-in
 // for the app, then the app itself, from the line that one pastes to the desk.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium, type Browser } from "playwright-core";
@@ -10,7 +10,7 @@ import { noApp, openInApp } from "./lib/app.ts";
 import { findBrowser, patience, startDesk } from "./lib/desk.ts";
 import { machine, ssh2 } from "./lib/machine.ts";
 import { scratch } from "./lib/scratch.ts";
-import { until, wait } from "./lib/setup.ts";
+import { free, until, wait } from "./lib/setup.ts";
 import { adding, firstScreen } from "./lib/window.ts";
 
 const password = (wrong = ""): Ask => ({
@@ -248,12 +248,15 @@ test(
     t.after(() => m.close());
     await m.down();
     m.desk = { port: Number(new URL(d.base).port), key: d.key, asked: [], close: async () => {} };
-    m.is.key = d.key;
+    Object.assign(m.is, { key: d.key, port: m.desk.port });
     m.note();
     const home = scratch("ocsr-laptop"),
       dir = join(home, "ocsr"),
       env = { HOME: home, SSH_AUTH_SOCK: "" };
     mkdirSync(join(home, ".ssh"));
+    // The laptop and the machine are one here, so the desk's own port is taken.
+    mkdirSync(join(dir, "machines"), { recursive: true });
+    writeFileSync(join(dir, "machines/atlas"), `key=${d.key}\nlocal=${await free()}\n`);
     const to = `ada@127.0.0.1:${m.port}`;
     const a = await openInApp(null, { dir, env, words: ["ocsr://add?to=" + to] });
     t.after(() => a.close());

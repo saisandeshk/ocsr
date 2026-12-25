@@ -559,7 +559,7 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       await l.link.stop();
       const port = Number(/local=(\d+)/.exec(l.file("atlas"))![1]);
       // Our own desk, through the tunnel of a browser's window.
-      const other = await smallDesk(m.is.key, port);
+      const other = await smallDesk(m.is.key, port, m.is.port);
       m.connections = 0;
       const b = laptop(l.dir);
       b.link.start();
@@ -770,7 +770,9 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       try {
         await until("sshd", () => connects(port));
         // The laptop and the machine are one here, so the desk's own port is taken.
-        m.is.port = m.desk!.port;
+        await m.down();
+        m.is.port = await free();
+        m.desk = await smallDesk(m.is.key, m.is.port);
         m.note();
         const l = laptop();
         mkdirSync(join(l.dir, "machines"), { recursive: true });

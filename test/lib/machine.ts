@@ -1,7 +1,7 @@
 // A machine to connect to that does as it is told: an SSH server that wants a password or a code, is slow, hangs up, or shows
 // another key, with a small desk behind it. The real sshd can do none of that without being root.
 import { spawn } from "node:child_process";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
@@ -47,12 +47,17 @@ cd; case $1 in
 esac
 `;
 
-/** A desk that says who it is, sends as much as it is asked for, and echoes what comes over a socket. */
-export async function smallDesk(key: string, port = 0) {
+/** A desk that says who it is, sends as much as it is asked for, and echoes what comes over a socket. `says`: the port it is on,
+ *  as far as that machine knows. */
+export async function smallDesk(key: string, port = 0, says = port) {
   const asked: string[] = [];
   const s: Server = createServer((q, r) => {
     asked.push(q.url!);
-    if (q.url === "/health") return void r.end('{"ok":true,"app":"ocsr"}');
+    const word = /^\/health(?:\?prove=(\w+))?$/.exec(q.url!);
+    if (word) {
+      const proof = createHmac("sha256", key).update(`desk ${says} ${word[1]}`).digest("hex");
+      return void r.end(JSON.stringify({ ok: true, app: "ocsr", port: says, proof }));
+    }
     if (q.headers.authorization !== "Bearer " + key) return void r.writeHead(401).end();
     if (q.url === "/api/about") return void r.end("{}");
     const big = /^\/big\/(\d+)/.exec(q.url!);
@@ -106,7 +111,7 @@ export async function machine(rules: Rules = {}) {
     starts: true,
     async up(port = m.is.port, key = m.is.key) {
       await m.desk?.close();
-      m.desk = await smallDesk(key);
+      m.desk = await smallDesk(key, 0, port);
       Object.assign(m.is, { port, key });
       m.note();
     },
