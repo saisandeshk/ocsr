@@ -125,7 +125,7 @@
       <div class="start">
         <form class="field big" onsubmit={submit}>
           <Link size={18} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
-            autofocus
+            autofocus={desk.ws?.side !== "code"}
             bind:value={link}
             placeholder="Paste a link"
             aria-label="A link to open beside your code"
