@@ -1,5 +1,6 @@
 // How each language server is started and set up, so that it understands a folder of loose files as well as a real project.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
@@ -7,7 +8,9 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
-import { brief, python, rust, shell, spelled } from "./wording.ts";
+import { fromRustc } from "./rustc.ts";
+import * as slips from "./slips.ts";
+import { brief, python, rust } from "./wording.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -43,8 +46,8 @@ export type Spec = {
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
-  /** A check with the real compiler after a save, for what the server does not notice itself. */
-  check?: (p: Place, path: string) => Promise<any[]>;
+  /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
+  check?: (p: Place, path: string) => Promise<{ program: string; found: any[] } | undefined>;
 };
 
 const path = (...first: string[]) => [...first, dirname(process.execPath), ...searchPath].join(":");
@@ -174,6 +177,34 @@ export function rustRoots(files: string[], text = read) {
   }
   return rs.filter((f) => !parts.has(f));
 }
+/** The compiler's word on a program without Cargo. */
+async function rustCheck(p: Place, file: string) {
+  for (let d = dirname(file); d.startsWith(p.dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return;
+  const roots = rustRoots(p.files());
+  // The file itself when it is a program; otherwise the nearest program that could include it.
+  const near = roots.filter((r) => file.startsWith(dirname(r) + "/")).sort((a, b) => b.length - a.length)[0];
+  const program = roots.includes(file) ? file : (near ?? file);
+  const kind = /\bfn\s+main\b/.test(read(program)) ? "bin" : "lib";
+  const out = join(cache, `check-${randomUUID()}.rmeta`);
+  const args = ["--edition", p.memo.edition, "--crate-type", kind, "--error-format=json", "--emit=metadata"];
+  const said = await p.tools
+    .run(p.memo.rustc, [...args, "-o", out, program], { cwd: p.dir, ms: 30_000, all: true })
+    .catch((e) => String(e.message));
+  rmSync(out, { force: true });
+  const texts = new Map<string, string[] | undefined>();
+  const lines = (f: string) => {
+    if (!texts.has(f)) texts.set(f, f.startsWith(p.dir + "/") ? read(f).split("\n") : undefined);
+    return texts.get(f);
+  };
+  const found = said.split("\n").flatMap((l) => {
+    try {
+      return fromRustc(JSON.parse(l), lines) ?? [];
+    } catch {
+      return [];
+    }
+  });
+  return { program, found: rust(found) };
+}
 const edition = (version: string) =>
   /^1\.(\d+)/.test(version) && Number(version.split(".")[1]) >= 85 ? "2024" : "2021";
 
@@ -223,15 +254,20 @@ export const specs: Record<string, Spec> = {
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
+    fitting: slips.c,
     diagnose: complaint,
-    mend: { "textDocument/hover": cHover },
+    mend: {
+      "textDocument/hover": cHover,
+      "textDocument/codeAction": (r: any[]) =>
+        r.map((a) => ({ ...a, title: a.title.replace(/^'(.+)' declared here$/, "Change to $1") })),
+    },
   },
 
   basedpyright: {
     tool: "basedpyright",
     seen,
-    fitting: (list, text, path) => certain(fitting(list, text, path), text),
-    diagnose: (d) => ({ ...d, said: d.message, message: python(d.message) }),
+    fitting: (list, text, path) => slips.python(certain(fitting(list, text, path), text), text),
+    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: python(d.message) }),
     mend: {
       "textDocument/inlayHint": (r: any[]) => r.filter(telling),
       // To be quiet about a complaint is offered last, and only for those that one sees.
@@ -355,13 +391,13 @@ export const specs: Record<string, Spec> = {
       return {
         "rust-analyzer": {
           cargo: { targetDir: true, ...(p.memo.source ? { sysrootSrc: p.memo.source } : {}) },
-          checkOnSave: true,
+          checkOnSave: cargo,
           completion: { postfix: { enable: true } },
           hover: { actions: { enable: false } },
           inlayHints: { closingBraceHints: { enable: false } },
           notifications: { cargoTomlNotFound: false },
           lens: { enable: false },
-          // Without Cargo each loose file is a program of its own, and the compiler itself checks it after a save: that is where borrow errors come from.
+          // Without Cargo each loose file is a program of its own.
           ...(cargo
             ? {}
             : {
@@ -378,24 +414,27 @@ export const specs: Record<string, Spec> = {
                     })),
                   },
                 ],
-                check: {
-                  overrideCommand: [
-                    process.execPath,
-                    join(import.meta.dirname, "rustcheck.ts"),
-                    p.memo.rustc,
-                    p.memo.edition,
-                    p.dir,
-                    "$saved_file",
-                  ],
-                },
               }),
         },
       };
     },
+    check: rustCheck,
   },
 
   zls: {
     tool: "zls",
+    mend: {
+      // For any place it offers every fix in the file.
+      "textDocument/codeAction": (r: any[], _, asked) =>
+        r.filter((a) => {
+          const edits: any[] = Object.values(a.edit?.changes ?? {}).flat();
+          const { start, end } = asked.range;
+          return (
+            a.kind !== "quickfix" || edits.some((e) => e.range.end.line >= start.line && e.range.start.line <= end.line)
+          );
+        }),
+    },
+    fitting: slips.zig,
     async launch(p) {
       const zig = (await p.tools.ensure("zig")).path;
       p.memo.zig = zig;
@@ -417,7 +456,7 @@ export const specs: Record<string, Spec> = {
     }),
     // zls checks grammar only. The compiler finds the rest, for a program it can start from.
     async check(p, file) {
-      if (existsSync(join(p.dir, "build.zig")) || !/\bpub\s+fn\s+main\b/.test(read(file))) return [];
+      if (existsSync(join(p.dir, "build.zig")) || !/\bpub\s+fn\s+main\b/.test(read(file))) return;
       const said = await p.tools
         .run(
           p.memo.zig,
@@ -434,10 +473,7 @@ export const specs: Record<string, Spec> = {
           ],
           { cwd: p.dir, ms: 30_000, all: true },
         )
-        .then(
-          () => "",
-          (e) => String(e.message),
-        );
+        .catch((e) => String(e.message));
       const out: any[] = [];
       for (const l of said.split("\n")) {
         const m = zigLine.exec(l);
@@ -451,7 +487,7 @@ export const specs: Record<string, Spec> = {
           out.push({ path: at, range, severity: 1, source: "zig", message: m[5], relatedInformation: [] });
         else out.at(-1)?.relatedInformation.push({ location: { uri: "file://" + at, range }, message: m[5] });
       }
-      return out;
+      return { program: file, found: slips.zig(out) };
     },
   },
 
@@ -469,6 +505,7 @@ export const specs: Record<string, Spec> = {
         init: this.settings!(p).gopls,
       };
     },
+    fitting: slips.go,
     // A folder of loose programs, each run on its own, is not one broken package.
     diagnose: (d) =>
       /^(main redeclared in this block|other declaration of main|C source files not allowed)/.test(d.message)
@@ -494,6 +531,7 @@ export const specs: Record<string, Spec> = {
   typescript: {
     tool: "typescript",
     pull: true,
+    fitting: slips.typescript,
     // Files without an import or export share one global scope: two exercises that both declare `sum` would clash and take each
     // other's types. Here each file is a program of its own, unless a project or a web page says how they belong together.
     tail: (p, text) =>
@@ -502,7 +540,6 @@ export const specs: Record<string, Spec> = {
         ? ""
         : "\nexport {};\n",
     mend: {
-      "textDocument/codeAction": spelled,
       ...Object.fromEntries(
         ["formatting", "rangeFormatting", "onTypeFormatting"].map((m) => [
           "textDocument/" + m,
@@ -536,7 +573,7 @@ export const specs: Record<string, Spec> = {
 
   "bash-language-server": {
     tool: "bash-language-server",
-    fitting: shell,
+    fitting: slips.shell,
     async launch(p) {
       const script = (await p.tools.ensure("bash-language-server")).path;
       p.memo.shellcheck = (await p.tools.ensure("shellcheck")).path;
@@ -556,7 +593,9 @@ export const specs: Record<string, Spec> = {
       "textDocument/codeAction": (r: any[]) => {
         const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
         const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
-        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+        // What the shell cannot read is not to be ignored.
+        const broken = (a: any) => /^SC10(?!9)/.test(quiet(a)?.[1] ?? "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter((a) => quiet(a) && !broken(a))].map((a) => {
           const [, rule, where] = quiet(a) ?? [];
           return {
             ...a,

@@ -1,10 +1,11 @@
 // What the servers complain of, said once, where the mistake is, and in the words of whoever writes the program.
+import { change } from "./slips.ts";
 
 /** `said`: the message it came with. A server finds its fixes by it. */
 type Said = {
   code?: any;
   message: string;
-  range: { start: { line: number } };
+  range: { start: { line: number; character: number } };
   relatedInformation?: { message: string }[];
   said?: string;
 };
@@ -46,8 +47,14 @@ const signs: Record<string, string> = {
   R_ANGLE: ">",
   PIPE: "|",
 };
-/** "add `;` here: `;`" */
-export const brief = (s: string) => s.replace(/(`[^`]+`)(.*): \1$/, "$1$2");
+/** A sign that is missing can be put there. */
+function added({ message, range: { start } }: Said) {
+  const sign = / expected (?:`([;,])`|(SEMICOLON|COMMA))$/.exec(message);
+  const text = sign && (sign[1] ?? signs[sign[2]]);
+  return text ? [change(start.line, start.character, start.character, text, `Add ${text}`)] : undefined;
+}
+/** Without what it would write there, when that is said already or comes in pieces: "add `;` here: `;`". */
+export const brief = (s: string) => s.replace(/(`[^`]+`)(.*): \1$/, "$1$2").replace(/: `[^`]*`(, `[^`]*`)+$/, "");
 /**
  * What is wrong with the grammar comes from rust-analyzer at once, and after a save from the compiler again, which says it
  * better. Of a mistake in the brackets of `println!` it also tells the way through the macro: nobody wants to go there.
@@ -55,38 +62,29 @@ export const brief = (s: string) => s.replace(/(`[^`]+`)(.*): \1$/, "$1$2");
 export function rust<T extends Said>(list: T[]): T[] {
   const ours = /^Syntax Error: /;
   const said = new Set(list.filter((d) => /^expected\b/.test(d.message)).map((d) => d.range.start.line));
+  const met = new Set<string>();
   return list
-    .filter((d) => !ours.test(d.message) || !said.has(d.range.start.line))
+    .filter((d) => {
+      if (!ours.test(d.message)) return true;
+      // Where it has lost its place it expects one thing after the other.
+      const { line, character } = d.range.start;
+      const again = met.has(line + ":" + character);
+      met.add(line + ":" + character);
+      return !again && !said.has(line);
+    })
     .map((d) => ({
       ...d,
       relatedInformation: d.relatedInformation
-        ?.filter((n) => !/^(Actual error occurred|Error originated from macro call) here$/.test(n.message))
+        ?.filter(
+          (n) => n.message.trim() && !/^(Actual error occurred|Error originated from macro call) here$/.test(n.message),
+        )
         .map((n) => ({ ...n, message: brief(n.message) })),
+      // "the following other types implement trait `Add<Rhs>`", and nine of them.
+      message: d.message.replace(/\nthe following (other )?types implement [^]*/, ""),
+      said: d.message,
       ...(ours.test(d.message) && {
-        said: d.message,
         message: d.message.replace(ours, "").replace(/\b[A-Z_]{2,}\b/g, (s) => signs[s] ?? s),
+        fixes: added(d),
       }),
     }));
 }
-
-/** ShellCheck tells of one mistake three times when it cannot read on: what it began to read, where it gave up, and in which command. */
-export const shell = <T extends Said>(list: T[]): T[] =>
-  list
-    .filter((d) => !/^(SC)?1009$/.test(String(d.code)))
-    .map((d) => ({
-      ...d,
-      said: d.message,
-      message: d.message.replace(/ Fix (to allow more checks|any mentioned problems and try again)\.$/, ""),
-    }));
-
-/** TypeScript's own server names the right spelling and offers no fix for it yet. */
-export const spelled = (fixes: any[], _: string, asked: any) => [
-  ...asked.context.diagnostics.flatMap((d: any) => {
-    const right = /Did you mean (?:the \w+ member )?'([\w$.]+)'\?$/.exec(d.message)?.[1];
-    const changes = { [asked.textDocument.uri]: [{ range: d.range, newText: right }] };
-    return right
-      ? [{ title: `Change to ${right}`, kind: "quickfix", isPreferred: true, diagnostics: [d], edit: { changes } }]
-      : [];
-  }),
-  ...fixes,
-];

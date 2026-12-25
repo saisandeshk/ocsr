@@ -32,7 +32,10 @@
     kind?: string;
     name?: string;
     /** Another strip has the focus. */ dim?: boolean;
-    onpick: (id: string) => void;
+    /** `enter`: by a click or Enter, and not on the way past with the arrow keys. */ onpick: (
+      id: string,
+      enter?: boolean,
+    ) => void;
     onclose?: (id: string) => void;
     onmove?: (id: string, to: number) => void;
     /** A tab came from the strip called `from`. */ onarrive?: (id: string, from: string, to: number) => void;
@@ -57,6 +60,7 @@
       onpick(items[n].id);
       requestAnimationFrame(() => (strip.querySelectorAll('[role="tab"]')[n] as HTMLElement)?.focus());
     }
+    if (e.key === "Enter") onpick(items[i].id, true);
     if (e.key === "Delete" && !fixed(items[i])) onclose?.(items[i].id);
   }
   const mine = (e: DragEvent) => !!held || (!!type && e.dataTransfer!.types.includes(type));
@@ -112,7 +116,7 @@
         aria-keyshortcuts={onclose && !fixed(t) ? "Delete" : undefined}
         draggable={!!onmove}
         onpointerdown={(e) => {
-          if (e.button === 0) onpick(t.id);
+          if (e.button === 0) onpick(t.id, true);
         }}
         ondblclick={() => onkeep?.(t.id)}
         onmousedown={(e) => {
@@ -145,6 +149,7 @@
             tabindex="-1"
             aria-hidden="true"
             onpointerdown={(e) => e.stopPropagation()}
+            onmousedown={(e) => e.preventDefault()}
             onclick={(e) => {
               e.stopPropagation();
               onclose(t.id);

@@ -13,6 +13,7 @@ const plain = String.raw`(?:int|float|bool|${holds}|Literal\[[^|]*\])`;
 const builtin = "abs|chr|divmod|enumerate|hex|iter|len|next|oct|ord|reversed|round|sorted|sum|zip";
 /** True whatever the rest of the program does. */
 const surely = [
+  /^Expression cannot be (assignment target|deleted)/,
   /^"[^_"][^"]*" (is not a known attribute of module|is unknown import symbol)/,
   /^(Expected \d+ (more )?positional argument|Arguments? missing for parameter|No parameter named|Expected class but received)/,
   // A number may have been a tensor a line before: `loss = 0`, `loss += …`, `loss.backward()`.

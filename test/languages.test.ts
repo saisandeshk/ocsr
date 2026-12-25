@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { telling } from "../server/modules/lsp/certain.ts";
 import { cHover, complaint } from "../server/modules/lsp/clang.ts";
-import { python, rust, shell } from "../server/modules/lsp/wording.ts";
+import { shell } from "../server/modules/lsp/slips.ts";
+import { python, rust } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -143,7 +144,7 @@ test("C: a mistake comes with its fix, and names are known in files that change 
     const r = await s.ask("codeAction", 0, 0, { range: one.range, context: { diagnostics: [one] } });
     return r.map((a: any) => a.title).join();
   };
-  assert.match(await offered(/Expected ';'/), /insert ';'/);
+  assert.match(await offered(/Expected ';'/), /Insert ';'/);
   assert.match(await offered(/strlen/), /Include <string\.h>/);
   const uses = async (right: string) => {
     let now = "";
@@ -332,7 +333,7 @@ test("a mistake is said once, where it was made, in types as one writes them, an
     at(9, "Couldn't parse this double quoted string. Fix to allow more checks.", "SC1073"),
     at(9, "The mentioned syntax error was in this simple command.", "SC1009"),
   ];
-  assert.deepEqual(said(shell(quote)), [["Couldn't parse this double quoted string.", 10]]);
+  assert.deepEqual(said(shell(quote, "")), [["Couldn't parse this double quoted string.", 10]]);
 });
 test("C++: a name says its type where the declaration does not, and a call that fits nothing says why, once", () => {
   const says = (kind: string, fact: string, code = "") => {
@@ -479,17 +480,29 @@ test("Rust: the method you mean is in the list", async (t) => {
   assert.ok(l.includes("sort"), l.slice(0, 10).join());
   s.close();
 });
-test("Rust: a value that was moved away is an error also in the brackets of println!", async (t) => {
-  const code = 'fn main() {\n    let a = String::from("x");\n    let b = a;\n    println!("{a} {b}");\n}\n';
-  const s = await server("rust-analyzer", "moved.rs", "rust", code);
-  if (!s) return t.skip("rust-analyzer is not here yet");
-  s.save();
-  const moved = await s.problem((x) => x.severity === 1);
-  assert.match(moved?.message, /^borrow of moved value: `a`/);
+test("Rust: borrow errors are there without a save, with a way out, and stay when another program is checked", async (t) => {
+  const code = (name: string) =>
+    `fn main() {\n    let ${name} = String::from("x");\n    let b = ${name};\n    println!("{${name}} {b}");\n}\n`;
+  const [one, two] = await Promise.all([
+    server("rust-analyzer", "one.rs", "rust", code("one")),
+    server("rust-analyzer", "two.rs", "rust", code("two")),
+  ]);
+  if (!one || !two) return t.skip("rust-analyzer is not here yet");
+  const wrong = (s: typeof one) => s!.problem((x) => x.severity === 1);
+  const moved = await wrong(one);
+  assert.match(moved?.message, /^borrow of moved value: `one`/);
   assert.equal(moved.range.start.line, 3);
   const notes = moved.relatedInformation.map((n: any) => n.location.range.start.line);
   assert.deepEqual(notes, [2, 1, 2], "and none about the insides of println!");
-  s.close();
+  const fixes = await one.ask("codeAction", 0, 0, { range: moved.range, context: { diagnostics: [moved] } });
+  assert.match(fixes[0].title, /^Consider cloning the value/);
+  assert.equal(fixes[0].edit.changes[one.uri][0].newText, ".clone()");
+  assert.match((await wrong(two))?.message, /`two`/);
+  two.save();
+  await new Promise((r) => setTimeout(r, 700));
+  assert.match((await wrong(one))?.message, /`one`/);
+  one.close();
+  two.close();
 });
 test("a file of a library opens to read, and nothing else does", async () => {
   assert.match((await d.api("GET", "/source?path=/usr/include/stdio.h")).data.text ?? "#", /#/);

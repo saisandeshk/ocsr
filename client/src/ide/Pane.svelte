@@ -141,7 +141,8 @@
       active={g.active}
       soft={(x) => x.t.preview}
       fixed={(x) => x.t.pinned}
-      onpick={(p) => void ide.open(p, { focus: false, group: g, preview: g.tabs.find((t) => t.path === p)?.preview })}
+      onpick={(p, focus = false) =>
+        void ide.open(p, { focus, group: g, preview: g.tabs.find((t) => t.path === p)?.preview })}
       onclose={(p) => void ide.close(p, g)}
       onkeep={(p) => {
         const x = g.tabs.find((t) => t.path === p);

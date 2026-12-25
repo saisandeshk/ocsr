@@ -37,18 +37,22 @@ export function complaint(d: any, all: any[], text: string) {
   if (/^In included file: /.test(d.message) && library(notes[0]) && all.some((o) => /^In template: /.test(o.message)))
     return;
   const reasons = new Set<string>();
+  const near = notes.find((n) => /^Did you mean '/.test(n.message))?.message.replace("D", "; d") ?? "";
   return {
     ...d,
-    said: d.message,
+    said: d.said ?? d.message,
     at: unended(d, text),
-    message: wording(d.message),
+    message: wording(d.message).replace(
+      /( with type .+)?; ISO C99 and later do not support implicit function declarations$/,
+      near,
+    ),
     relatedInformation: notes
       .map((n) => ({ ...n, message: wording(n.message) }))
       .filter((n) => {
         const far = library(n);
         if (/^(In instantiation|Candidate template ignored)/.test(n.message))
           return !far && n.location.range.start.line !== d.range.start.line;
-        if (!far) return true;
+        if (!far) return !near || !/^Did you mean '/.test(n.message);
         if (/^Explicit constructor is not/.test(n.message) || /\/pstl\//.test(n.location.uri)) return false;
         if (/^Candidate/.test(n.message) && /^Invalid operands/.test(d.message)) return false;
         const reason = n.message.replace(/^Candidate [^:]*|\bconst\b|[&\s]/g, "");
