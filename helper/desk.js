@@ -34,6 +34,8 @@ const paint = () => {
 try {
   look = { ...look, ...JSON.parse(localStorage.look) };
 } catch {}
+// The app has painted its buttons by then, by what it remembers.
+if (host.app && host.app.dark !== look.dark) look = { dark: host.app.dark, colors: {} };
 paint();
 
 /** @returns {Promise<"open" | "away" | "other" | "locked">} */

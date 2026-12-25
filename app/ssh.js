@@ -442,7 +442,8 @@ export class Ssh extends EventEmitter {
   get full() {
     return this.sock.writableNeedDrain;
   }
-  /** Runs a command there. @param {string} line @param {{ hear?: (said: string) => void, ms?: number }} [o] */
+  /** Runs a command there. `hear` gets what it says as it comes: `out` for its answer, `err` for what it says to a person.
+   * @param {string} line @param {{ hear?: (said: string, where: "out" | "err") => void, ms?: number }} [o] */
   run(line, { hear, ms = 30_000 } = {}) {
     /** @type {{ code: number, out: string, err: string }} */
     const said = { code: -1, out: "", err: "" };
@@ -462,7 +463,7 @@ export class Ssh extends EventEmitter {
           if (e) return end(why(this.h, ""));
           const take = (/** @type {"out" | "err"} */ k) => (/** @type {string} */ d) => {
             if (said[k].length < 1e6) said[k] += d;
-            hear?.(d);
+            hear?.(d, k);
           };
           channel.setEncoding("utf8").on("data", take("out"));
           channel.stderr.setEncoding("utf8").on("data", take("err"));

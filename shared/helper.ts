@@ -92,7 +92,7 @@ export type AppState = {
 };
 
 /** The app that holds the window, when it is one. */
-export type Shell = { version: string; platform: string; level: number };
+export type Shell = { version: string; platform: string; level: number; /** How it began. */ dark: boolean };
 export type FromHelper =
   | { on: "hello"; protocol: number; version: string; app?: Shell }
   /** In the app: how much of the top bar the window's own buttons take, on each side. */

@@ -115,6 +115,7 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
       // Nothing is said before it is true: each step comes once, in this order.
       const steps = l.seen.flatMap((s) => (s.add ? [s.add.done.join()] : []));
       assert.deepEqual([...new Set(steps)], ["", "found", "found,in", "found,in,key", "found,in,key,up"]);
+      assert.doesNotMatch(JSON.stringify(l.seen), new RegExp(m.is.key), "the key of the desk is on no screen");
       // The files are those of the scripts, so `ocsr status` in a terminal knows this machine too.
       assert.equal(
         l.file("atlas"),

@@ -37,7 +37,7 @@ class Way extends EventEmitter {
       const s = connect({ host: "127.0.0.1", port, noDelay: true }, () => done(s)).on("error", fail);
     });
   }
-  /** @param {string} line @param {{ hear?: (said: string) => void, ms?: number }} [o] @returns {Promise<{ code: number, out: string, err: string }>} */
+  /** @param {string} line @param {{ hear?: (said: string, where: "out" | "err") => void, ms?: number }} [o] @returns {Promise<{ code: number, out: string, err: string }>} */
   run(line, { hear, ms = 30_000 } = {}) {
     return new Promise((done) => {
       const p = this.keep(...this.shell(line)),
@@ -49,7 +49,7 @@ class Way extends EventEmitter {
       ]))
         s.setEncoding("utf8").on("data", (d) => {
           said[k] += d.replaceAll("\0", ""); // wsl.exe itself speaks in 16 bits
-          hear?.(d);
+          hear?.(d, k);
         });
       p.on("error", (e) => (said.err += e.message));
       p.on("close", (code) => {

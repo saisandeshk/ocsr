@@ -126,6 +126,7 @@ function open() {
             version: app.getVersion(),
             platform: process.platform,
             level: LEVEL,
+            dark: look.dark,
           }),
       ],
     },

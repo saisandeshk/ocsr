@@ -451,7 +451,8 @@ export class Link extends EventEmitter {
     // To start a desk may mean to build it first.
     const { code, out, err } = await way.run(`${OCSR} _hello ${words}`.trim(), {
         ms: words.startsWith("--still") ? 30_000 : 15 * 60_000,
-        hear,
+        // Its answer has the key of the desk in it, and is for nobody to see.
+        hear: hear && ((d, where) => where === "err" && hear(d)),
       }),
       said = learn(out);
     if (said) return said;
