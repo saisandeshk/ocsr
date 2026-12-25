@@ -829,13 +829,13 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
 }
 
 /** Whether a function has a variable whose place changes. */
-const listed = (d: Die): boolean =>
+const listed = (d: Die, params: boolean): boolean =>
   d.kids.some(
     (k) =>
-      ((k.tag === T.param || k.tag === T.variable) &&
+      (((params && k.tag === T.param) || k.tag === T.variable) &&
         k.location !== undefined &&
         !(k.location instanceof Uint8Array)) ||
-      ((k.tag === T.block || k.tag === T.inlined) && listed(k)),
+      ((k.tag === T.block || k.tag === T.inlined) && listed(k, params)),
   );
 
 /** What the first instructions of a function say about its frame.
@@ -1327,24 +1327,37 @@ class Types {
         };
       return;
     }
+    const text = (s: { at: number; type: number }, n: { at: number }): View => {
+      const each = this.size(this.pointee(s.type));
+      return { as: "string", data: s.at, length: n.at, ...(each > 1 ? { each } : {}) };
+    };
     switch (head) {
       case "basic_string": {
         const s = p("_M_dataplus", "_M_p");
         const n = p("_M_string_length");
-        return s && n && { as: "string", data: s.at, length: n.at };
+        return s && n && text(s, n);
       }
       case "basic_string_view": {
         const s = p("_M_str");
         const n = p("_M_len");
-        return s && n && { as: "string", data: s.at, length: n.at };
+        return s && n && text(s, n);
       }
       case "vector": {
         const a = p("_M_impl", "_M_start");
         const b = p("_M_impl", "_M_finish");
         const c = p("_M_impl", "_M_end_of_storage");
-        return a && b && c && this.strip(a.type)?.k === "pointer"
-          ? { as: "sequence", of: this.pointee(a.type), from: a.at, to: b.at, room: c.at }
-          : undefined;
+        if (a && b && c && this.strip(a.type)?.k === "pointer")
+          return { as: "sequence", of: this.pointee(a.type), from: a.at, to: b.at, room: c.at };
+        // vector<bool> has eight of them in a byte
+        const from = p("_M_impl", "_M_start", "_M_p");
+        const to = p("_M_impl", "_M_finish", "_M_p");
+        const rest = p("_M_impl", "_M_finish", "_M_offset");
+        return from && to && rest && { as: "bits", of: this.flag(), at: from.at, to: to.at, rest: rest.at };
+      }
+      case "bitset": {
+        const w = p("_M_w");
+        const count = Number(/^bitset<(\d+)/.exec(t.name)?.[1] ?? 0);
+        return w && count ? { as: "bits", of: this.flag(), at: w.at, count } : undefined;
       }
       case "initializer_list": {
         const a = p("_M_array");
@@ -1594,6 +1607,11 @@ class Types {
   }
   private dies = new Map<number, number>();
   /** The nth type argument of a type we have already read. */
+  /** The type of a single bit in a library's row of them. */
+  private flag() {
+    const i = this.list.findIndex((t) => t?.k === "bool");
+    return i < 0 ? this.list.push({ k: "bool", name: "bool", size: 1 }) - 1 : i;
+  }
   private templateArg(i: number, n: number) {
     if (!this.dies.size || !this.dies.has(i)) for (const [at, x] of this.known) this.dies.set(x, at);
     let d = this.e.find(this.dies.get(i) ?? -1);
@@ -1836,9 +1854,10 @@ export function describe(
       list.find((x) => x.reg === 6) ?? list.findLast((x) => x.off === Math.max(...list.map((y) => y.off))) ?? inside;
     const rust = die.unit.root?.language === 0x1c;
     const producer = String(e.get(die.unit.root, "producer") ?? "");
+    const zig = producer.startsWith("zig");
     /** Optimised code: it moves its stack pointer as it goes, and keeps a variable here now and there then. A pragma can ask
-     *  for it too, and then only such variables tell. */
-    const moving = / -O[1-3sgz]| -Ofast/.test(producer) || (!rust && listed(die));
+     *  for it too, and then only such variables tell. Zig always says this way where a large parameter is. */
+    const moving = / -O[1-3sgz]| -Ofast/.test(producer) || (!rust && listed(die, !zig));
     const opening = moving && !list.some((x) => x.reg < 0) ? undefined : openingOf(codeAt(f.low));
     const round = opening?.mask ? opening : undefined;
     if (round) rounds.set(f, round);
@@ -1873,6 +1892,8 @@ export function describe(
           ? held(op - 0x50)
           : undefined;
     let closure: Loc | undefined;
+    // gcc turns a coroutine into a function that gets a pointer to all that outlives a pause, and adds names of its own.
+    const paused = die.kids.some((k) => k.tag === T.param && e.get(k, "name") === "frame_ptr");
     const fixedValue = (d: Die): Loc | undefined => {
       const v = e.get(d, "value");
       return v instanceof Uint8Array
@@ -1899,6 +1920,7 @@ export function describe(
         if (k.tag === T.param || k.tag === T.variable) {
           const name = String(e.get(k, "name") ?? "");
           if (!name || k.declaration || e.get(k, "external")) continue;
+          if (/^_Coro_/.test(name) || (paused && /^(frame_ptr|Is|Fs|Aw\d+|Yd\d+|T\d{3})$/.test(name))) continue;
           if (
             /^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)|^_task_context$/.test(
               name,
@@ -1914,7 +1936,11 @@ export function describe(
             continue;
           }
           // What a lambda or a closure has captured was there before it was called.
-          const captured = l?.then?.[0] === "*" && (rust || (closure && l.in === "frame" && l.at === closure.at));
+          const captured =
+            l?.then?.[0] === "*" &&
+            (rust ||
+              (paused && !Number(e.get(k, "line") ?? 0)) ||
+              (closure && l.in === "frame" && l.at === closure.at));
           f.vars.push({
             name,
             type: types.of(e.get(k, "type")),
@@ -1924,7 +1950,8 @@ export function describe(
             ...(l?.in === "fixed" || l?.in === "thread" ? { fixed: true } : {}),
             ...(l ? {} : { where: listed ? placesOf(k) : [] }),
             ...(scope ? { scope } : {}),
-            ...(rust ? { late: true } : {}),
+            ...(rust || zig ? { late: true } : {}),
+            ...(paused && l?.then ? { lasting: true } : {}),
           });
         } else if (k.tag === T.block || k.tag === T.inlined) {
           const r = e.ranges(k);
@@ -1952,6 +1979,10 @@ export function describe(
     );
   }
   for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)}`);
+  // Zig brings its own memcpy, which nothing but a stop in it would tell of.
+  for (const s of symbols(elf))
+    if (/^mem(cpy|move|set)$/.test(s.name) && s.size && !functions.some((f) => f.low === s.at))
+      plan.push(`fills ${s.at.toString(16)} ${(s.at + s.size).toString(16)}`);
   for (const f of mine)
     if (!rounds.has(f))
       for (const x of rules.get(f.low) ?? [ruleAt(f, f.low)]) plan.push(`row ${x.at.toString(16)} ${x.reg} ${x.off}`);
@@ -1977,7 +2008,9 @@ export function describe(
         `${s.writable && !s.name.startsWith(".data.rel.ro") ? "data" : "const"} ${s.at.toString(16)} ${(s.at + s.size).toString(16)}`,
       );
   if (tls && globals.some((g) => g.loc.in === "thread")) plan.push(`tls ${tls.size} ${tls.align}`);
-  if (registers) plan.push(`registers ${registers.toString(16)}`);
+  // Where the stack ends tells a temporary that is in use from what a call has left.
+  uses({ in: "register", at: 7 });
+  plan.push(`registers ${registers.toString(16)}`);
   plan.push(`base ${elf.first.toString(16)}`, `limit ${limit}`);
   // In Rust everything of one's own begins with the name of the crate. Nobody writes it, so nobody needs to read it.
   const crates = new Set(
@@ -2019,24 +2052,28 @@ export function describe(
   };
 }
 
-// "vtable for Dog" is the symbol _ZTV3Dog. Objects point 16 bytes into it.
-function virtuals(elf: Elf, types: Type[]): [number, number][] {
-  const symbols = elf.sections.get(".symtab");
+/** The functions and objects the file has names for. */
+function* symbols(elf: Elf) {
+  const table = elf.sections.get(".symtab");
   const names = elf.sections.get(".strtab");
-  const out: [number, number][] = [];
-  if (!symbols || !names || !types.some((t) => t.k === "struct" && t.members.some((m) => m.name.startsWith("_vptr"))))
-    return out;
-  const r = new Reader(symbols.body);
+  if (!table || !names) return;
+  const r = new Reader(table.body);
   const s = new Reader(names.body);
-  const byName = new Map(types.flatMap((t, i): [string, number][] => (t.k === "struct" ? [[t.name, i]] : [])));
   while (!r.end) {
-    const name = r.u32();
+    s.i = r.u32();
     r.i += 4;
     const at = r.u64();
-    r.i += 8;
-    s.i = name;
-    if (!at) continue;
-    const n = s.str();
+    const size = r.u64();
+    if (at) yield { name: s.str(), at, size };
+  }
+}
+
+// "vtable for Dog" is the symbol _ZTV3Dog. Objects point 16 bytes into it.
+function virtuals(elf: Elf, types: Type[]): [number, number][] {
+  const out: [number, number][] = [];
+  if (!types.some((t) => t.k === "struct" && t.members.some((m) => m.name.startsWith("_vptr")))) return out;
+  const byName = new Map(types.flatMap((t, i): [string, number][] => (t.k === "struct" ? [[t.name, i]] : [])));
+  for (const { name: n, at } of symbols(elf)) {
     if (!n.startsWith("_ZTV")) continue;
     const parts: string[] = [];
     let rest = n.slice(4).replace(/^N(.*)E$/, "$1");

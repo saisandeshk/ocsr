@@ -22,7 +22,10 @@ export type Member = {
 export type Whole = number | string;
 /** How to read a library type the way its user thinks of it. Offsets were worked out from the debug information. */
 export type View =
-  | { as: "string"; data: number; length: number }
+  /** `each`: how many bytes a character has, when it is more than one. */
+  | { as: "string"; data: number; length: number; each?: number }
+  /** One bit for each: `count` of them in the object itself, or behind the pointer there, up to the bit `rest` of `to`. */
+  | { as: "bits"; of: number; at: number; count?: number; to?: number; rest?: number }
   | { as: "sequence"; of: number; from: number; to?: number; count?: number; room?: number }
   | { as: "tree"; of: number; head: number; count: number; at: number; map: boolean }
   | { as: "chain"; of: number; first: number; count?: number; at: number; map: boolean; ring: boolean }
@@ -81,6 +84,7 @@ export type Var = {
   param?: boolean;
   fixed?: boolean;
   /** Its scope begins only when it already has its value, as in Rust. */ late?: boolean;
+  /** It lies in the frame of a coroutine, and is still there when that goes on in another call. */ lasting?: boolean;
   /** An optimised program moves it about: from which address to which it is where. Anywhere else nobody can tell. */ where?: [
     number,
     number,

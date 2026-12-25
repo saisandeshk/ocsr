@@ -1,13 +1,16 @@
 # Runs inside gdb, started by against-gdb.ts. Stops where the recorder stops and writes down what gdb knows there:
 #
-#   ["t", type, leaves]              how a type falls apart: [path, bytes from the start, size, first bit, bits, kind, names of an enum]
+#   ["t", type, leaves]              how a type falls apart: [path, bytes from the start, size, first bit, bits, kind, names of an enum];
+#                                    kind n: "path=Case" of one of Rust's enums, and where the number that says so stands
 #   ["v", number, type, values]      a content; each value is one letter and text: i integer, f float, L long float, c complex,
 #                                    x bytes, ~ nobody has written this, ~hex only some of its bytes were written, o optimised away, ! gdb cannot say
 #   ["s", address, frames, globals, stack pointer]  a stop. A frame is [function, line, inlined, variables]; a variable is
-#                                    [name, address or null, content, line, parameter, hidden by an inner one]
+#                                    [name, address or null, content, line, parameter, hidden by an inner one, what gdb's
+#                                    printer for a type of the library makes of it: its simple parts in order, or null]
 #   ["m", [content of memory]]       what the recorder shows of the heap at this stop: the bytes at the places asked for
 #   ["i", process]                   the program
 #   ["e", why]                       the end
+import itertools
 import json
 import os
 import re
@@ -63,12 +66,18 @@ def scalar(t):
 def leaves(t, value, path="", at=0, depth=0, bit=0, bits=0, to=None):
     """Everything of simple type inside a type. `value` is there for the parts whose place only the object knows."""
     to = [] if to is None else to
+    if rust and value is not None:
+        t = value.type  # with the cases that the enums in it are in
     t = t.strip_typedefs()
     if len(to) > 4000 or depth > 12:
         return to
     if t.code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+        case = chosen(t)
+        if case:
+            mark = t.fields()[0]
+            to.append([f"{path}={case.name}", at, t.sizeof, 0, 0, "n", [at + mark.bitpos // 8, mark.type.sizeof], t])
         for f in t.fields():
-            if not hasattr(f, "bitpos") and not f.is_base_class or f.type is None or f.name and f.name.startswith("_vptr"):
+            if f.type is not None and case and f.name is None or not hasattr(f, "bitpos") and not f.is_base_class or f.type is None or f.name and f.name.startswith("_vptr"):
                 continue
             where, name = getattr(f, "bitpos", None), "" if f.is_base_class else f.name or ""
             if f.is_base_class and (where is None or t.dynamic or virtual(t)):
@@ -78,7 +87,7 @@ def leaves(t, value, path="", at=0, depth=0, bit=0, bits=0, to=None):
                     continue
             inner = f.type.strip_typedefs()
             sub = None
-            if virtual(inner):
+            if rust or virtual(inner):
                 try:
                     sub = value[f]
                 except gdb.error:
@@ -92,12 +101,18 @@ def leaves(t, value, path="", at=0, depth=0, bit=0, bits=0, to=None):
             return to
         of = t.target()
         for i in range(max(0, min(hi - lo + 1, MOST))):
-            leaves(of, None, f"{path}[{i}]", at + i * of.sizeof, depth + 1, 0, 0, to)
+            leaves(of, value[i] if rust and value is not None else None, f"{path}[{i}]", at + i * of.sizeof, depth + 1, 0, 0, to)
         return to
     if t.sizeof:
         names = {str(f.enumval): f.name for f in t.fields()} if t.code == gdb.TYPE_CODE_ENUM else None
         to.append([path, at, t.sizeof, bit, bits, scalar(t), names, t])
     return to
+
+
+def chosen(t):
+    """The case a value of one of Rust's enums is in: gdb gives its type only that one, behind the number that says which."""
+    all_ = t.fields() if rust and t.code == gdb.TYPE_CODE_STRUCT else []
+    return all_[1] if len(all_) == 2 and all_[0].name is None and all_[0].artificial else None
 
 
 virtuals = {}
@@ -122,6 +137,8 @@ def say(leaf, raw):
     b = raw[at : at + size]
     if len(b) < size:
         return "!"
+    if kind == "n":
+        return "~" if b.count(POISON) == size else "n"
     if bits:
         n = int.from_bytes(b, "little") >> bit & (1 << bits) - 1
         if n == int.from_bytes(bytes([POISON]) * size, "little") >> bit & (1 << bits) - 1 and b.count(POISON) == size:
@@ -131,7 +148,7 @@ def say(leaf, raw):
         b = b[:10]
     if b.count(POISON) == len(b):
         return "~"
-    if POISON in b and kind != "x" and b.count(POISON) > 1:
+    if POISON in b and kind != "x" and (b.count(POISON) > 1 or size == 8):
         return "~" + b.hex()
     if kind in "iE":
         return f"i{int.from_bytes(b, 'little', signed=True)}"
@@ -216,6 +233,60 @@ def plain(word):
     return contents[word]
 
 
+# ── What the library's own printers say ─────────────────────────────────────
+
+
+def flat(v, out, depth=0):
+    """The simple parts of a value in order, as the printers that come with the library find them."""
+    if depth > 8 or len(out) > 400:
+        return
+    t = v.type.strip_typedefs()
+    if t.code in (gdb.TYPE_CODE_REF, gdb.TYPE_CODE_RVALUE_REF):
+        return flat(v.referenced_value(), out, depth + 1)
+    if re.match(r"alloc::(rc::Rc|sync::Arc)<", t.name or ""):
+        return out.append("i%d" % int(v["ptr"]["pointer"]))  # the printer goes on to what it leads to
+    if case := chosen(t):
+        if case.type.fields():
+            return flat(v[case], out, depth + 1)
+        return None if case.name == "None" else out.append("=" + case.name)
+    p = gdb.default_visualizer(v)
+    if re.match(r"std::(any|bitset)\b", t.name or ""):
+        raise ValueError("what the printer says of it is not what it holds")
+    if p is not None and (hasattr(p, "children") or hasattr(p, "display_hint") and p.display_hint() == "string"):
+        if hasattr(p, "children"):
+            for _, c in itertools.islice(p.children(), 200):
+                flat(c if isinstance(c, gdb.Value) else gdb.Value(c), out, depth + 1)
+        else:
+            s = p.to_string()
+            if getattr(s, "length", 0) > 1 << 20:
+                raise ValueError("not built yet")
+            s = s.value() if hasattr(s, "value") else s
+            out.append("s" + (s if isinstance(s, str) else s.string(errors="replace")))
+    elif t.code in (gdb.TYPE_CODE_STRUCT, gdb.TYPE_CODE_UNION):
+        for f in t.fields():
+            if hasattr(f, "bitpos") and not (f.name or "").startswith("_vptr"):
+                flat(v[f], out, depth + 1)
+    elif t.code == gdb.TYPE_CODE_ARRAY:
+        lo, hi = t.range()
+        for i in range(lo, min(hi, lo + 199) + 1):
+            flat(v[i], out, depth + 1)
+    elif t.code == gdb.TYPE_CODE_FLT:
+        out.append("f" + repr(float(v)))
+    else:
+        out.append("i%d" % int(v))
+
+
+def printed(v):
+    out = []
+    try:
+        if v.type.strip_typedefs().code != gdb.TYPE_CODE_STRUCT or gdb.default_visualizer(v) is None:
+            return None
+        flat(v, out)
+    except Exception:  # not built yet: a printer may meet anything
+        return None
+    return out
+
+
 # ── Stops ───────────────────────────────────────────────────────────────────
 
 HIDDEN = re.compile(r"__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)|.*\\.")
@@ -241,13 +312,16 @@ def variables_of(frame):
                 break
             b = b.superblock
         symbols[key] = found
-    out = []
+    out, line = [], frame.find_sal().line
     for s, hidden in symbols[key]:
         try:
-            at, held = content(s.value(frame) if s.needs_frame else s.value())
+            value = s.value(frame) if s.needs_frame else s.value()
+            at, held = content(value)
+            # Before its line a variable holds anything, and there are values at which gdb falls over.
+            shown = printed(value) if not frame.level() and (s.is_argument or s.line < line) else None
         except gdb.error:
-            at, held = None, plain("!")
-        out.append([s.name, at, held, s.line, int(s.is_argument), int(hidden)])
+            at, held, shown = None, plain("!"), None
+        out.append([s.name, at, held, s.line, int(s.is_argument), int(hidden), shown])
     return out
 
 
@@ -299,6 +373,7 @@ def main():
         gdb.execute("set " + line)
     gdb.execute("handle all nostop noprint pass", to_string=True)
     gdb.execute("unset environment OCSR_JOB")
+    gdb.execute("unset environment PYTHONPATH")
     for name in ("LINES", "COLUMNS"):
         if name not in job["env"]:
             gdb.execute("unset environment " + name)
