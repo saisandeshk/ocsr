@@ -12,6 +12,7 @@ import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
 import type { Libs } from "../../libs.ts";
 import type { Counter } from "../cost/index.ts";
+import type { Kernel } from "../kernel/index.ts";
 import type { Pythons } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
@@ -74,9 +75,10 @@ export default function (app: App) {
     const entry = inside(dir, request.path);
     const lang = langOf(request.path);
     const abort = new AbortController();
-    // Counting and checking exclude each other, and a lesson's surroundings have no room for either.
-    const counts = !!request.options?.count && ["c", "cpp", "asm", "rust", "zig", "python"].includes(lang);
-    if (counts)
+    // Counting or watching and checking exclude each other, and a lesson's surroundings have no room for any of them.
+    const watches = !!request.options?.watch && lang !== "sql";
+    const counts = !watches && !!request.options?.count && ["c", "cpp", "asm", "rust", "zig", "python"].includes(lang);
+    if (counts || watches)
       request = {
         ...request,
         options: {
@@ -86,6 +88,10 @@ export default function (app: App) {
           flags: request.options!.flags?.replace(/-fsanitize=\S+/g, ""),
         },
       };
+    // Which line a call came from is read out of the program itself. Go would pack what it says about that, and in what Zig makes
+    // without LLVM strace cannot find its way.
+    const plain = watches && { go: "-ldflags=-compressdwarf=false", zig: "-fllvm" }[lang as string];
+    if (plain) request.options!.flags = `${request.options!.flags ?? ""} ${plain}`;
     let drawing: ReturnType<Plots["begin"]> | undefined;
     const id = randomUUID().slice(0, 8);
     const l: Live = {
@@ -155,11 +161,23 @@ export default function (app: App) {
       if (request.options?.warnings && b.text) out(says(b.text));
       if (lang === "python" && !lesson && !o.plain)
         drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
+      const name = b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, "");
+      const watching =
+        watches &&
+        (await app.use<Kernel>("kernel").wrap(
+          {
+            ...{ file: b.file, args, name, workspace, path: request.path, lang, cwd: b.cwd, dir },
+            terminal: lesson ? [] : [request.stdin === undefined, true, true],
+            env: { ...b.env, ...drawing?.env, OCSR_WORKSPACE: workspace },
+          },
+          (message) => set({ message }),
+        ));
+      const seen = counting || watching;
       // LeakSanitizer and the debugger's way of watching exclude each other; sanitized programs explain their own crashes.
-      const how = await launch(counting ? counting.file : b.file, counting ? counting.args : args, {
+      const how = await launch(seen ? seen.file : b.file, seen ? seen.args : args, {
         stdin: request.stdin,
-        name: counting ? undefined : b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, ""),
-        watch: native && !sanitize && !counting,
+        name: seen ? undefined : name,
+        watch: native && !sanitize && !seen,
         // ThreadSanitizer keeps its notes at fixed addresses. Where the kernel scatters memory widely, it loses its way now and
         // then, and never ends.
         fixed: request.options?.fixed || !!lesson || sanitize === "thread",
@@ -171,11 +189,18 @@ export default function (app: App) {
           ...(lesson
             ? await recorded(lesson, b.cwd, lang === "python" ? b.file : "", lang)
             : { OCSR_WORKSPACE: workspace }),
+          ...(watching ? watching.env : {}),
         },
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");
-      set({ ...built, phase: "running", began: Date.now(), message: counting ? "Counting" : undefined });
+      set({
+        ...built,
+        phase: "running",
+        began: Date.now(),
+        message: counting ? "Counting" : undefined,
+        ...(watching ? { kernel: watching.id } : {}),
+      });
       const types =
         lang === "typescript"
           ? builder.types(workspace, request.path, abort.signal).then(
@@ -237,10 +262,17 @@ export default function (app: App) {
       const cost = counting ? await counting.done() : null;
       const trouble = counting && !cost ? counting.trouble() : "";
       if (trouble) out(says(trouble + "\n"));
+      if (watching) await watching.done();
       const text = l.show.tape.text().toString();
       drawing?.look();
       const drew = !!l.state.plots?.length;
-      const end = verdict(how.report(), exit, text, files, { lang, sanitize, asked: l.stopped, drew });
+      const report = how.report();
+      const end = verdict(watching ? watching.report(report) : report, exit, text, files, {
+        lang,
+        sanitize,
+        asked: l.stopped,
+        drew,
+      });
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       const module =

@@ -711,27 +711,50 @@ export function places(file: Uint8Array) {
   const elf = readElf(file);
   const rows: Row[] = [];
   const lines = elf.sections.get(".debug_line")?.body;
+  // Before the fifth version, a file is named from the folder that its unit was compiled in.
+  const homes = new Map<number, string>();
+  if (elf.sections.has(".debug_info")) {
+    const e = new Entries(elf);
+    for (const u of e.units) {
+      const root = e.read(u, true);
+      if (root?.lines !== undefined) homes.set(root.lines, String(e.get(root, "dir") ?? "/"));
+    }
+  }
   for (let at = 0; lines && at + 4 < lines.length;) {
-    rows.push(...readLines(elf, at, "/").rows);
+    for (const r of readLines(elf, at, homes.get(at) ?? "/").rows) rows.push(r);
     at += new Reader(lines, at).u32() + 4;
   }
   // Where one stretch of code ends, another one may begin.
   rows.sort((a, b) => a.at - b.at || Number(b.end) - Number(a.end));
   const names = new Map<number, string>();
-  for (const s of symbols(elf)) if (s.name && !names.has(s.at)) names.set(s.at, s.name);
+  const spans: { name: string; at: number; size: number }[] = [];
+  for (const s of symbols(elf)) {
+    if (s.name && !names.has(s.at)) names.set(s.at, s.name);
+    if (s.name && s.size) spans.push(s);
+  }
+  spans.sort((a, b) => a.at - b.at);
   return {
     name: (at: number) => names.get(at) ?? "",
+    /** The function that an address lies in. */
+    within(at: number) {
+      const s = before(spans, at);
+      return s && at < s.at + s.size ? s.name : "";
+    },
     line(at: number) {
-      let [low, high] = [0, rows.length];
-      while (low < high) {
-        const mid = (low + high) >> 1;
-        if (rows[mid].at <= at) low = mid + 1;
-        else high = mid;
-      }
-      const r = rows[low - 1];
+      const r = before(rows, at);
       return r && !r.end && r.line ? { file: r.file, line: r.line } : undefined;
     },
   };
+}
+/** The last one that begins at an address or in front of it. */
+function before<T extends { at: number }>(list: T[], at: number): T | undefined {
+  let [low, high] = [0, list.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (list[mid].at <= at) low = mid + 1;
+    else high = mid;
+  }
+  return list[low - 1];
 }
 
 /* ── Where frames begin ──────────────────────────────────────────────────── */

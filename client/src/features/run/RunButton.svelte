@@ -255,6 +255,15 @@
             keys="Mod+Alt+Enter"
           >
             What each line costs
+          </Button>{/if}{#if can("kernel.watch")}<Button
+            onclick={() => {
+              sheet.hidePopover();
+              void run("kernel.watch");
+            }}
+            about="Shows every file, process, pipe and connection it asks the kernel for, while it runs"
+            keys="Alt+Shift+Enter"
+          >
+            Watch what it asks of the kernel
           </Button>{/if}<Button
           onclick={() => {
             sheet.hidePopover();

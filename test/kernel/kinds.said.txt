@@ -1,0 +1,88 @@
+- Began as kinds
+~ The loader opened 1 library, 29 calls
+28 Opened a "b", c.txt for reading and writing, emptied first: descriptor 3
+29 Wrote 32 bytes to a "b", c.txt: tab\there, quote" and \ and \x01é\n\0
+30 Went to the beginning of a "b", c.txt
+31 Read 10 bytes from a "b", c.txt: tab\there, 
+32 Read 5 bytes from a "b", c.txt, from byte 4 on: here,
+33 Wrote 1 byte to a "b", c.txt, from byte 0 on: X
+35 Wrote 8 bytes to a "b", c.txt: one two\n
+36 Made sure that all of a "b", c.txt is on the disk
+37 Cut a "b", c.txt to 20 bytes
+39 Looked at a "b", c.txt: 20 bytes
+40 ! There is no nothing (ENOENT)
+41 Set the rights of a "b", c.txt to 0600
+42 Locked a "b", c.txt
+43 Made another descriptor for what 3 is: 4, a "b", c.txt
+44 Told 4 to close when another program begins
+45 Asked how a "b", c.txt was opened: O_RDWR|O_LARGEFILE
+46 Closed 4, a "b", c.txt
+47 ! Could not close 77: it is not open, or not for this (EBADF)
+48 Made the folder d
+49 Renamed a "b", c.txt to d/new
+50 Made the link link, which leads to d/new
+51 Asked where the link link leads: to d/new
+52 Gave d/new a second name, d/other
+53 Removed d/other
+54 Opened the folder d: descriptor 4
+54 Made the heap 164 KB larger
+55 Read the names in d: 3
+55 Reached the end of the names in d
+57 Made the heap 32 KB smaller
+57 Closed 4, d
+58 Asked whether it may read d/new: yes
+59 Went to the folder d
+60 Asked which folder it is in: d
+61 Went to the folder ..
+62 ! Could not open /etc/shadow for reading: it is not allowed (EACCES)
+63 ! Could not open d for writing: it is a folder (EISDIR)
+65 Got 8 KB of memory
+66 Mapped d/new into memory, to read: 20 bytes
+67 Set what may be done with 4 KB of memory: read
+68 Gave 8 KB of memory back
+69 Gave 20 bytes of memory back
+70 Got 1.0 MB of memory
+70 Gave 1.0 MB of memory back
+73 Made a pipe: reads from 4, writes to 5
+75 Waited 5.1 ms for the pipe: nothing came
+76 Told the pipe never to wait
+77 Nothing to read from the pipe just now (EAGAIN)
+78 Wrote 5 bytes to the pipe: 12345
+79 Saw that the pipe has something to read
+80 Read 5 bytes from the pipe: 12345
+81 Closed 4, the reading end of the pipe
+82 Set what happens at SIGPIPE: nothing
+83 ! Could not write to the pipe: nobody reads from it any more (EPIPE)
+83 SIGPIPE arrived: it wrote where nobody reads
+84 Closed 5, the writing end of the pipe
+87 Set what happens at SIGUSR1: a function of its own
+88 Asked for its own number: 1168695
+88 Sent SIGUSR1 to itself
+88 SIGUSR1 arrived, from itself
+90 Set what happens at SIGALRM: a function of its own
+91 Asked for SIGALRM in 3.0 ms
+92 Waited 2.9 ms until a signal came
+92 SIGALRM arrived: the time it had set is up
+93 Slept 2.1 ms
+96 Made two sockets that are connected with each other: 4 and 5
+97 Wrote 2 bytes to a local socket: hi
+98 Read 2 bytes from a local socket: hi
+99 Said to a local socket that nothing more is coming
+100 Learned that a local socket has no more to say: this is its end
+101 Closed 4, a local socket
+102 Closed 5, a local socket
+103 Made a counter for events: descriptor 4
+104 Told the counter that something happened
+105 Heard from the counter
+106 Made a timer: descriptor 5
+107 Set the timer to 1.0 ms
+108 Heard from the timer
+109 Made a local socket: descriptor 6
+111 ! There is no socket nobody.sock (ENOENT)
+112 Asked for the number of its parent: 1168690
+113 Set which rights new files do not get: 022
+115 Asked whether a local socket is a terminal: it is not (ENOTTY)
+116 Removed link
+117 ! Could not remove the folder d: it is not empty (ENOTEMPTY)
+119 Wrote 5 bytes to a local socket: done\n
+- Ended with 3. Still open: 3 (d/new), 4 (the counter), 5 (the timer) and 1 more

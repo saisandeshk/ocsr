@@ -49,7 +49,7 @@ export function nameAt(text: string, at: At, joint = /[\w.]/) {
 
 const manual = new Map<string, Promise<string>>();
 /** The manual page this machine has for a name, as man7.org addresses it. Only pages that exist here are offered. */
-function man(q: Question, name: string, sections: string) {
+function man(q: Pick<Question, "tools">, name: string, sections: string) {
   const key = sections + name;
   if (!/^[\w.+-]+$/.test(name)) return Promise.resolve("");
   if (!manual.has(key))
@@ -65,7 +65,7 @@ function man(q: Question, name: string, sections: string) {
     );
   return manual.get(key)!;
 }
-async function manPage(q: Question, name: string, sections = "2,3") {
+export async function manPage(q: Pick<Question, "tools">, name: string, sections = "2,3") {
   const p = await man(q, name, sections);
   return p ? page(name, `${name}(${p.split(".").pop()})`, `https://man7.org/linux/man-pages/${p}.html`) : null;
 }

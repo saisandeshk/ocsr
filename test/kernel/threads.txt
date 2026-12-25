@@ -1,0 +1,362 @@
+1168921 1798209648.956782 execve("/home/me/desk/threads", ["/home/me/desk/threads"], 0x7ffd00000000 /* 9 vars */) = 0 <0.000384>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.957612 brk(NULL) = 0x5d90b0d4a000 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.957957 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x755eecbaa000 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.958466 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.958785 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache> <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.959509 fstat(3</etc/ld.so.cache>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.959769 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x755eecb99000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.960553 close(3</etc/ld.so.cache>) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.960712 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.961018 read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.961168 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.961327 fstat(3</usr/lib/x86_64-linux-gnu/libc.so.6>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.961659 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.961844 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x755eec800000 <0.000021>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.962593 mmap(0x755eec828000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x755eec828000 <0.000030>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.963309 mmap(0x755eec9c0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000) = 0x755eec9c0000 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.963794 mmap(0x755eeca0e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000) = 0x755eeca0e000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.964271 mmap(0x755eeca14000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x755eeca14000 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.964759 close(3</usr/lib/x86_64-linux-gnu/libc.so.6>) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.965025 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x755eecb96000 <0.000025>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.965646 arch_prctl(ARCH_SET_FS, 0x755eecb96740) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.965804 set_tid_address(0x755eecb96d68) = 1168921 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.965998 set_robust_list(0x755eecb96a20, 24) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.966136 rseq(0x755eecb96680, 0x21, 0, 0x53053053) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.966351 mprotect(0x755eeca0e000, 16384, PROT_READ) = 0 <0.000020>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.966797 mprotect(0x5d90af4d0000, 4096, PROT_READ) = 0 <0.000032>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.967329 mprotect(0x755eecbef000, 8192, PROT_READ) = 0 <0.000029>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.967815 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.968278 getrandom("\xdd\x87\xf0\xb9\xa5\x83\x9b\x12", 8, GRND_NONBLOCK) = 8 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.968649 munmap(0x755eecb99000, 66255) = 0 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168921 1798209648.969110 rt_sigaction(SIGRT_1, {sa_handler=0x755eec8a1100, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x755eec845d10}, NULL, 8) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.969773 rt_sigprocmask(SIG_UNBLOCK, [RTMIN RT_1], NULL, 8) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.969968 mmap(NULL, 8392704, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0) = 0x755eebfff000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.970601 madvise(0x755eebfff000, 4096, MADV_GUARD_INSTALL) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.970844 brk(NULL) = 0x5d90b0d4a000 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.971861 brk(0x5d90b0d6b000) = 0x5d90b0d6b000 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.972948 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.973131 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x755eec7ffce8, parent_tid=0x755eec7ff990, exit_signal=0, stack=0x755eebfff000, stack_size=0x7fff80, tls=0x755eec7ff6c0} => {parent_tid=[1168922]}, 88) = 1168922 <0.000069>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168922 1798209648.973378 rseq(0x755eec7ff600, 0x21, 0, 0x53053053 <unfinished ...>
+1168921 1798209648.973382 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168922 1798209648.973387 <... rseq resumed>) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.973541 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000154>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168922 1798209648.973803 set_robust_list(0x755eec7ff9a0, 24 <unfinished ...>
+1168921 1798209648.973808 mmap(NULL, 8392704, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0 <unfinished ...>
+1168922 1798209648.973815 <... set_robust_list resumed>) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.973868 <... mmap resumed>) = 0x755eeb7fe000 <0.000053>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168922 1798209648.974222 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168921 1798209648.974233 madvise(0x755eeb7fe000, 4096, MADV_GUARD_INSTALL <unfinished ...>
+1168922 1798209648.974238 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.974370 <... madvise resumed>) = 0 <0.000132>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168922 1798209648.974730 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168921 1798209648.974743 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.974842 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x755eebffece8, parent_tid=0x755eebffe990, exit_signal=0, stack=0x755eeb7fe000, stack_size=0x7fff80, tls=0x755eebffe6c0} => {parent_tid=[1168923]}, 88) = 1168923 <0.000047>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168923 1798209648.975049 rseq(0x755eebffe600, 0x21, 0, 0x53053053 <unfinished ...>
+1168921 1798209648.975056 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168923 1798209648.975061 <... rseq resumed>) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.975216 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000156>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168923 1798209648.975516 set_robust_list(0x755eebffe9a0, 24 <unfinished ...>
+1168921 1798209648.975523 mmap(NULL, 8392704, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0 <unfinished ...>
+1168923 1798209648.975530 <... set_robust_list resumed>) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.975587 <... mmap resumed>) = 0x755eeaffd000 <0.000057>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168923 1798209648.975949 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168921 1798209648.975961 madvise(0x755eeaffd000, 4096, MADV_GUARD_INSTALL <unfinished ...>
+1168923 1798209648.975965 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.976072 <... madvise resumed>) = 0 <0.000107>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168923 1798209648.976438 futex(0x5d90af4d1040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+1168921 1798209648.976456 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.976576 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x755eeb7fdce8, parent_tid=0x755eeb7fd990, exit_signal=0, stack=0x755eeaffd000, stack_size=0x7fff80, tls=0x755eeb7fd6c0} => {parent_tid=[1168924]}, 88) = 1168924 <0.000053>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.976877 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1168924 1798209648.976899 rseq(0x755eeb7fd600, 0x21, 0, 0x53053053 <unfinished ...>
+1168921 1798209648.976908 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x15]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168924 1798209648.977000 <... rseq resumed>) = 0 <0.000094>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.977271 futex(0x755eec7ffce8, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME, 2, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+1168924 1798209648.977299 set_robust_list(0x755eeb7fd9a0, 24) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168924 1798209648.977410 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168924 1798209648.977514 futex(0x5d90af4d1040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+1168922 1798209648.977813 <... clock_nanosleep resumed>, NULL) = 0 <0.003069>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168922 1798209648.978566 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1 <unfinished ...>
+1168923 1798209648.978612 <... futex resumed>) = 0 <0.002149>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xb]
+1168922 1798209648.978897 <... futex resumed>) = 1 <0.000319>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168923 1798209648.979085 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168922 1798209648.979096 futex(0x5d90af4d1040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+1168923 1798209648.982177 <... clock_nanosleep resumed>, NULL) = 0 <0.003076>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168923 1798209648.982272 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1 <unfinished ...>
+1168924 1798209648.982313 <... futex resumed>) = 0 <0.004788>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xb]
+1168923 1798209648.982377 <... futex resumed>) = 1 <0.000093>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168924 1798209648.982404 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168923 1798209648.982424 futex(0x5d90af4d1040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+1168924 1798209648.985529 <... clock_nanosleep resumed>, NULL) = 0 <0.003093>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168924 1798209648.985684 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1) = 1 <0.000029>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168922 1798209648.985771 <... futex resumed>) = 0 <0.006671>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xb]
+1168924 1798209648.985809 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168922 1798209648.985834 futex(0x5d90af4d1040, FUTEX_WAIT_PRIVATE, 2, NULL <unfinished ...>
+1168924 1798209648.988924 <... clock_nanosleep resumed>, NULL) = 0 <0.003081>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168924 1798209648.989012 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1) = 1 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168923 1798209648.989040 <... futex resumed>) = 0 <0.006608>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xb]
+1168924 1798209648.989063 rt_sigprocmask(SIG_BLOCK, ~[RT_1] <unfinished ...>
+1168923 1798209648.989083 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168924 1798209648.989093 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168924 1798209648.989179 madvise(0x755eeaffd000, 8368128, MADV_DONTNEED) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168924 1798209648.989393 exit(0) = ?
+1168924 1798209648.989431 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168923 1798209648.992192 <... clock_nanosleep resumed>, NULL) = 0 <0.003089>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168923 1798209648.992306 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1) = 1 <0.000067>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168922 1798209648.992401 <... futex resumed>) = 0 <0.006561>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xb]
+1168922 1798209648.992444 clock_nanosleep(CLOCK_REALTIME, 0, {tv_sec=0, tv_nsec=3000000} <unfinished ...>
+1168923 1798209648.992483 rt_sigprocmask(SIG_BLOCK, ~[RT_1], NULL, 8) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168923 1798209648.992533 madvise(0x755eeb7fe000, 8368128, MADV_DONTNEED) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168923 1798209648.992607 exit(0) = ?
+1168923 1798209648.992661 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168922 1798209648.995574 <... clock_nanosleep resumed>, NULL) = 0 <0.003087>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xd]
+1168922 1798209648.995662 futex(0x5d90af4d1040, FUTEX_WAKE_PRIVATE, 1) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(work) [0xe]
+1168922 1798209648.995734 rt_sigprocmask(SIG_BLOCK, ~[RT_1], NULL, 8) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168922 1798209648.995803 madvise(0x755eebfff000, 8368128, MADV_DONTNEED) = 0 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168922 1798209648.995864 exit(0) = ?
+1168921 1798209648.995895 <... futex resumed>) = 0 <0.018607>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x16]
+ > /home/me/desk/threads() [0x0]
+1168922 1798209648.996284 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1168921 1798209648.996313 fstat(1<UNIX-STREAM:[42186434->42186433]>, {st_mode=S_IFSOCK|0777, st_size=0, ...}) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads(main) [0x17]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.996860 write(1<UNIX-STREAM:[42186434->42186433]>, "6\n", 2) = 2 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]
+1168921 1798209648.997417 exit_group(0) = ?
+1168921 1798209648.997507 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/threads() [0x0]

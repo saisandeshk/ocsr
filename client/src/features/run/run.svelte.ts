@@ -153,6 +153,15 @@ class Runner {
       if (this.sink === s) this.sink = null;
     };
   }
+  /** Another panel that shows the run takes the keys when the program asks for input. Its field stands in `[data-typist]`. */
+  lend(focus: () => void) {
+    this.typist = focus;
+    if (this.lent && this.state?.waiting) focus();
+    return () => {
+      if (this.typist === focus) this.typist = null;
+    };
+  }
+  private typist: (() => void) | null = null;
   send(m: object) {
     if ("do" in m || "in" in m) this.post.send(m);
     else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
@@ -194,7 +203,8 @@ class Runner {
     this.typed.delete(path);
     this.state = { id: "", path, lang, phase: "building" };
     ide.unmark("run");
-    if (ide.panel !== "output") ide.show("output");
+    const panel = more?.watch ? "kernel" : "output";
+    if (ide.panel !== panel) ide.show(panel);
     await ide.saveAll();
     const [cols, rows] = this.sink?.size() ?? [80, 24];
     this.send({
@@ -280,12 +290,13 @@ class Runner {
       this.touched < this.pressed + 60
     ) {
       this.lent = true;
-      this.sink?.focus();
+      if (this.typist) this.typist();
+      else this.sink?.focus();
     }
     if (s.phase === "done" && (fresh || was?.phase !== "done")) emit("ran", s);
     if (s.phase === "done" && this.lent) {
       this.lent = false;
-      if (document.activeElement?.closest(".xterm")) ide.editor?.focus();
+      if (document.activeElement?.closest(".xterm, [data-typist]")) ide.editor?.focus();
     }
   }
 

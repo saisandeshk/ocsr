@@ -1,0 +1,1715 @@
+1486439 1798210594.682228 execve("/home/me/desk/pipeline", ["/home/me/desk/pipeline"], 0x7ffd00000000 /* 9 vars */) = 0 <0.000278>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.682850 brk(NULL) = 0x56a6585a6000 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.683151 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x72c708bb5000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.683524 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.683769 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache> <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.684360 fstat(3</etc/ld.so.cache>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.684591 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x72c708ba4000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.685297 close(3</etc/ld.so.cache>) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.685504 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.685774 read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.685979 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.686183 fstat(3</usr/lib/x86_64-linux-gnu/libc.so.6>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.686446 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.686601 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x72c708800000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.687221 mmap(0x72c708828000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x72c708828000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.687849 mmap(0x72c7089c0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000) = 0x72c7089c0000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.688440 mmap(0x72c708a0e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000) = 0x72c708a0e000 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.689088 mmap(0x72c708a14000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x72c708a14000 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.689712 close(3</usr/lib/x86_64-linux-gnu/libc.so.6>) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.689922 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x72c708ba1000 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.690418 arch_prctl(ARCH_SET_FS, 0x72c708ba1740) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.690550 set_tid_address(0x72c708ba1d68) = 1486439 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.690728 set_robust_list(0x72c708ba1a20, 24) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.690854 rseq(0x72c708ba1680, 0x21, 0, 0x53053053) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.691028 mprotect(0x72c708a0e000, 16384, PROT_READ) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.691448 mprotect(0x56a64a883000, 4096, PROT_READ) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.691854 mprotect(0x72c708bfa000, 8192, PROT_READ) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.692258 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.692658 getrandom("\x12\x51\x34\xbd\x4e\x79\xb9\xb4", 8, GRND_NONBLOCK) = 8 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.692902 munmap(0x72c708ba4000, 66255) = 0 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486439 1798210594.693305 openat(AT_FDCWD</home/me/desk>, "notes.txt", O_RDWR|O_CREAT, 0644) = 3</home/me/desk/notes.txt> <0.000024>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x7]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.693860 write(3</home/me/desk/notes.txt>, "say \"hi\"\n\1\303\251\n", 13) = 13 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x8]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.694096 pipe2([4<pipe:[43358595]>, 5<pipe:[43358595]>], 0) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xa]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.694334 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xb]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.694672 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x72c708ba1a10) = 1486441 <0.000071>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xb]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.694887 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1486441 1798210594.694899 set_robust_list(0x72c708ba1a20, 24 <unfinished ...>
+1486439 1798210594.694906 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xb]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.695049 <... set_robust_list resumed>) = 0 <0.000144>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xb]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.695597 rt_sigprocmask(SIG_BLOCK, ~[] <unfinished ...>
+1486441 1798210594.695610 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1486439 1798210594.695619 <... rt_sigprocmask resumed>, [], 8) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x11]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.695839 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000221>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xb]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.696038 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD <unfinished ...>
+1486441 1798210594.696055 dup2(5<pipe:[43358595]>, 1<UNIX-STREAM:[43351915->43351914]>) = 1<pipe:[43358595]> <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xc]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.696358 <... clone resumed>, child_tidptr=0x72c708ba1a10) = 1486442 <0.000311>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x11]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.696490 set_robust_list(0x72c708ba1a20, 24 <unfinished ...>
+1486441 1798210594.696499 close(4<pipe:[43358595]> <unfinished ...>
+1486439 1798210594.696515 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1486442 1798210594.696524 <... set_robust_list resumed>) = 0 <0.000027>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x11]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.697062 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000537>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x11]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.697207 <... close resumed>) = 0 <0.000694>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xd]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.697478 close(4<pipe:[43358595]> <unfinished ...>
+1486442 1798210594.697490 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+1486439 1798210594.697501 <... close resumed>) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x17]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.697597 close(5<pipe:[43358595]> <unfinished ...>
+1486439 1798210594.697609 close(5<pipe:[43358595]> <unfinished ...>
+1486442 1798210594.697619 <... rt_sigprocmask resumed>, NULL, 8) = 0 <0.000120>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x11]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.697645 <... close resumed>) = 0 <0.000027>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x18]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.697700 <... close resumed>) = 0 <0.000093>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xe]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.697758 wait4(-1 <unfinished ...>
+1486442 1798210594.697764 dup2(4<pipe:[43358595]>, 0<UNIX-STREAM:[43351913]> <unfinished ...>
+1486441 1798210594.698120 execve("/usr/local/sbin/ls", ["ls"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486442 1798210594.698137 <... dup2 resumed>) = 0<pipe:[43358595]> <0.000323>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x12]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.698344 <... execve resumed>) = -1 ENOENT (No such file or directory) <0.000208>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xf]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.698357 close(4<pipe:[43358595]> <unfinished ...>
+1486441 1798210594.698725 execve("/usr/local/bin/ls", ["ls"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486442 1798210594.698735 <... close resumed>) = 0 <0.000370>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x13]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.699023 <... execve resumed>) = -1 ENOENT (No such file or directory) <0.000289>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xf]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.699030 close(5<pipe:[43358595]> <unfinished ...>
+1486441 1798210594.699357 execve("/usr/local/bin/ls", ["ls"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486442 1798210594.699364 <... close resumed>) = 0 <0.000326>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x14]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.699643 <... execve resumed>) = -1 ENOENT (No such file or directory) <0.000279>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xf]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.700250 execve("/usr/local/sbin/wc", ["wc"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486441 1798210594.700859 execve("/usr/bin/ls", ["ls"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486442 1798210594.700881 <... execve resumed>) = -1 ENOENT (No such file or directory) <0.000612>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x15]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.701540 execve("/usr/local/bin/wc", ["wc"], 0x7ffd00000000 /* 9 vars */) = -1 ENOENT (No such file or directory) <0.000021>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x15]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.701595 <... execve resumed>) = 0 <0.000716>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0xf]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.702228 execve("/usr/local/bin/wc", ["wc"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486441 1798210594.702258 brk(NULL <unfinished ...>
+1486442 1798210594.702268 <... execve resumed>) = -1 ENOENT (No such file or directory) <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x15]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.702281 <... brk resumed>) = 0x63355952c000 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.703180 execve("/usr/bin/wc", ["wc"], 0x7ffd00000000 /* 9 vars */ <unfinished ...>
+1486441 1798210594.703196 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7aee588bf000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.703515 access("/etc/ld.so.preload", R_OK <unfinished ...>
+1486442 1798210594.703525 <... execve resumed>) = 0 <0.000331>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x15]
+ > /home/me/desk/pipeline() [0x0]
+1486441 1798210594.703531 <... access resumed>) = -1 ENOENT (No such file or directory) <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.703718 brk(NULL <unfinished ...>
+1486441 1798210594.703724 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.703738 <... brk resumed>) = 0x61c1201db000 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.703910 <... openat resumed>) = 4</etc/ld.so.cache> <0.000172>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.704319 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486441 1798210594.704325 fstat(4</etc/ld.so.cache> <unfinished ...>
+1486442 1798210594.704331 <... mmap resumed>) = 0x760b94283000 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.704580 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000250>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.704985 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000019>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.705306 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 4</etc/ld.so.cache>, 0 <unfinished ...>
+1486442 1798210594.705336 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.705364 <... mmap resumed>) = 0x7aee588ae000 <0.000029>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.706044 <... openat resumed>) = 4</etc/ld.so.cache> <0.000683>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.706691 close(4</etc/ld.so.cache> <unfinished ...>
+1486442 1798210594.706704 fstat(4</etc/ld.so.cache> <unfinished ...>
+1486441 1798210594.706714 <... close resumed>) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.707346 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000633>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.707467 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libsystemd.so.0", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.707476 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 4</etc/ld.so.cache>, 0 <unfinished ...>
+1486441 1798210594.707484 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.707634 <... mmap resumed>) = 0x760b94272000 <0.000150>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.708051 read(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <unfinished ...>
+1486442 1798210594.708058 close(4</etc/ld.so.cache> <unfinished ...>
+1486441 1798210594.708063 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0\230-\21\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0\"\0!\0\1"..., 832) = 832 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.708428 <... close resumed>) = 0 <0.000366>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.708815 fstat(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <unfinished ...>
+1486442 1798210594.708826 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libsystemd.so.0", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.708831 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=1127960, ...}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.708977 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <0.000145>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.709123 mmap(NULL, 1128840, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0 <unfinished ...>
+1486442 1798210594.709129 read(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0\230-\21\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0\"\0!\0\1"..., 832) = 832 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.709326 <... mmap resumed>) = 0x7aee5879a000 <0.000197>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.709927 fstat(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <unfinished ...>
+1486441 1798210594.709941 mmap(0x7aee587b3000, 749568, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0x19000 <unfinished ...>
+1486442 1798210594.709954 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=1127960, ...}) = 0 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.710529 <... mmap resumed>) = 0x7aee587b3000 <0.000576>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.711118 mmap(NULL, 1128840, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0 <unfinished ...>
+1486441 1798210594.711131 mmap(0x7aee5886a000, 237568, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0xd0000 <unfinished ...>
+1486442 1798210594.711142 <... mmap resumed>) = 0x760b9415e000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.711741 <... mmap resumed>) = 0x7aee5886a000 <0.000599>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.712344 mmap(0x760b94177000, 749568, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0x19000 <unfinished ...>
+1486441 1798210594.712358 mmap(0x7aee588a4000, 36864, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0x10a000 <unfinished ...>
+1486442 1798210594.712377 <... mmap resumed>) = 0x760b94177000 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.712957 <... mmap resumed>) = 0x7aee588a4000 <0.000588>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.713566 mmap(0x760b9422e000, 237568, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0xd0000 <unfinished ...>
+1486441 1798210594.713580 mmap(0x7aee588ad000, 2440, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486442 1798210594.713588 <... mmap resumed>) = 0x760b9422e000 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.714169 <... mmap resumed>) = 0x7aee588ad000 <0.000582>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.714779 mmap(0x760b94268000, 36864, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0>, 0x10a000 <unfinished ...>
+1486441 1798210594.714793 close(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <unfinished ...>
+1486442 1798210594.714810 <... mmap resumed>) = 0x760b94268000 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.715190 <... close resumed>) = 0 <0.000388>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.715568 mmap(0x760b94271000, 2440, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486441 1798210594.715573 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libselinux.so.1", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.715581 <... mmap resumed>) = 0x760b94271000 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.715950 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <0.000370>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.716327 close(4</usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0> <unfinished ...>
+1486441 1798210594.716332 read(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486442 1798210594.716337 <... close resumed>) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.716687 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0\320\1\3\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0 \0\37\0\1"..., 832) = 832 <0.000349>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.716797 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libselinux.so.1", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.716803 fstat(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486442 1798210594.716811 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <0.000009>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.716962 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=199120, ...}) = 0 <0.000155>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.717113 read(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486441 1798210594.717118 mmap(NULL, 206288, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0 <unfinished ...>
+1486442 1798210594.717123 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0\320\1\3\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0 \0\37\0\1"..., 832) = 832 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.717232 <... mmap resumed>) = 0x7aee58767000 <0.000109>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.717611 fstat(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486441 1798210594.717616 mmap(0x7aee5876e000, 135168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x7000 <unfinished ...>
+1486442 1798210594.717622 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=199120, ...}) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.717989 <... mmap resumed>) = 0x7aee5876e000 <0.000368>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.718368 mmap(NULL, 206288, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0 <unfinished ...>
+1486441 1798210594.718374 mmap(0x7aee5878f000, 28672, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x28000 <unfinished ...>
+1486442 1798210594.718389 <... mmap resumed>) = 0x760b9412b000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.718985 <... mmap resumed>) = 0x7aee5878f000 <0.000606>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.719595 mmap(0x760b94132000, 135168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x7000 <unfinished ...>
+1486441 1798210594.719610 mmap(0x7aee58796000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x2f000 <unfinished ...>
+1486442 1798210594.719621 <... mmap resumed>) = 0x760b94132000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.720213 <... mmap resumed>) = 0x7aee58796000 <0.000593>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.720821 mmap(0x760b94153000, 28672, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x28000 <unfinished ...>
+1486441 1798210594.720834 mmap(0x7aee58798000, 5584, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486442 1798210594.720841 <... mmap resumed>) = 0x760b94153000 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.721437 <... mmap resumed>) = 0x7aee58798000 <0.000596>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.722050 mmap(0x760b9415a000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libselinux.so.1>, 0x2f000 <unfinished ...>
+1486441 1798210594.722064 close(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486442 1798210594.722077 <... mmap resumed>) = 0x760b9415a000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.722560 <... close resumed>) = 0 <0.000484>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.722964 mmap(0x760b9415c000, 5584, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486441 1798210594.722970 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.722980 <... mmap resumed>) = 0x760b9415c000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.723359 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <0.000380>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.723733 close(4</usr/lib/x86_64-linux-gnu/libselinux.so.1> <unfinished ...>
+1486441 1798210594.723739 read(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486442 1798210594.723744 <... close resumed>) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.724092 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0000\323\2\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0\37\0\36\0\1"..., 832) = 832 <0.000349>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.724202 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libgcc_s.so.1", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.724207 fstat(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486442 1798210594.724218 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.724371 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=187120, ...}) = 0 <0.000159>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.724521 read(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486441 1798210594.724525 mmap(NULL, 185256, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0 <unfinished ...>
+1486442 1798210594.724531 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0000\323\2\0\0\0\0\0\0\0\0\0@\08\0\r\0@\0\37\0\36\0\1"..., 832) = 832 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.724639 <... mmap resumed>) = 0x7aee58739000 <0.000108>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.725013 fstat(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486441 1798210594.725018 mmap(0x7aee5873d000, 147456, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x4000 <unfinished ...>
+1486442 1798210594.725023 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=187120, ...}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.725393 <... mmap resumed>) = 0x7aee5873d000 <0.000370>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.725771 mmap(NULL, 185256, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0 <unfinished ...>
+1486441 1798210594.725776 mmap(0x7aee58761000, 16384, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x28000 <unfinished ...>
+1486442 1798210594.725792 <... mmap resumed>) = 0x760b940fd000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.726388 <... mmap resumed>) = 0x7aee58761000 <0.000606>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.726793 mmap(0x760b94101000, 147456, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x4000 <unfinished ...>
+1486441 1798210594.726802 mmap(0x7aee58765000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x2c000 <unfinished ...>
+1486442 1798210594.726827 <... mmap resumed>) = 0x760b94101000 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.727398 <... mmap resumed>) = 0x7aee58765000 <0.000590>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.727822 mmap(0x760b94125000, 16384, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x28000) = 0x760b94125000 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.728224 close(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486442 1798210594.728229 mmap(0x760b94129000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1>, 0x2c000 <unfinished ...>
+1486441 1798210594.728234 <... close resumed>) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.728617 <... mmap resumed>) = 0x760b94129000 <0.000383>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.728992 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.729059 close(4</usr/lib/x86_64-linux-gnu/libgcc_s.so.1> <unfinished ...>
+1486441 1798210594.729085 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libm.so.6> <0.000080>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.729743 <... close resumed>) = 0 <0.000659>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.730310 read(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486442 1798210594.730324 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libm.so.6", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.730338 <... read resumed>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0hA\22\0\0\0\0\0\0\0\0\0@\08\0\f\0@\0\37\0\36\0\1"..., 832) = 832 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.730519 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libm.so.6> <0.000182>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.730764 fstat(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486442 1798210594.730775 read(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486441 1798210594.730784 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=1198376, ...}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.731029 <... read resumed>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0hA\22\0\0\0\0\0\0\0\0\0@\08\0\f\0@\0\37\0\36\0\1"..., 832) = 832 <0.000246>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.731205 mmap(NULL, 1200152, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0 <unfinished ...>
+1486442 1798210594.731218 fstat(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486441 1798210594.731228 <... mmap resumed>) = 0x7aee58613000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.731855 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=1198376, ...}) = 0 <0.000628>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.732464 mmap(0x7aee58625000, 655360, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0x12000 <unfinished ...>
+1486442 1798210594.732477 mmap(NULL, 1200152, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0 <unfinished ...>
+1486441 1798210594.732489 <... mmap resumed>) = 0x7aee58625000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.733101 <... mmap resumed>) = 0x760b93fd7000 <0.000615>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.733698 mmap(0x7aee586c5000, 466944, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0xb2000 <unfinished ...>
+1486442 1798210594.733712 mmap(0x760b93fe9000, 655360, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0x12000 <unfinished ...>
+1486441 1798210594.733722 <... mmap resumed>) = 0x7aee586c5000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.734345 <... mmap resumed>) = 0x760b93fe9000 <0.000624>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.734954 mmap(0x7aee58737000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0x123000 <unfinished ...>
+1486442 1798210594.734966 mmap(0x760b94089000, 466944, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0xb2000 <unfinished ...>
+1486441 1798210594.734977 <... mmap resumed>) = 0x7aee58737000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.735591 <... mmap resumed>) = 0x760b94089000 <0.000615>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.736197 close(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486442 1798210594.736208 mmap(0x760b940fb000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libm.so.6>, 0x123000 <unfinished ...>
+1486441 1798210594.736220 <... close resumed>) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.736652 <... mmap resumed>) = 0x760b940fb000 <0.000433>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.737044 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.737096 close(4</usr/lib/x86_64-linux-gnu/libm.so.6> <unfinished ...>
+1486441 1798210594.737115 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000062>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.737761 <... close resumed>) = 0 <0.000646>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.738329 read(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486442 1798210594.738342 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.738356 <... read resumed>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.738539 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000184>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.738789 pread64(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486442 1798210594.738800 read(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486441 1798210594.738810 <... pread64 resumed>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.738997 <... read resumed>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000188>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.739173 fstat(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486442 1798210594.739184 pread64(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486441 1798210594.739194 <... fstat resumed>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.739448 <... pread64 resumed>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000255>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.739634 pread64(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486442 1798210594.739646 fstat(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486441 1798210594.739656 <... pread64 resumed>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.739799 <... fstat resumed>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000144>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.739980 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0 <unfinished ...>
+1486442 1798210594.739993 pread64(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486441 1798210594.740004 <... mmap resumed>) = 0x7aee58200000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.740642 <... pread64 resumed>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000639>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.741256 mmap(0x7aee58228000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000 <unfinished ...>
+1486442 1798210594.741273 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0 <unfinished ...>
+1486441 1798210594.741302 <... mmap resumed>) = 0x7aee58228000 <0.000027>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.741972 <... mmap resumed>) = 0x760b93c00000 <0.000688>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.742618 mmap(0x7aee583c0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000 <unfinished ...>
+1486442 1798210594.742640 mmap(0x760b93c28000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000 <unfinished ...>
+1486441 1798210594.742654 <... mmap resumed>) = 0x7aee583c0000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.743277 <... mmap resumed>) = 0x760b93c28000 <0.000624>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.743894 mmap(0x7aee5840e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000 <unfinished ...>
+1486442 1798210594.743908 mmap(0x760b93dc0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000 <unfinished ...>
+1486441 1798210594.743921 <... mmap resumed>) = 0x7aee5840e000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.744547 <... mmap resumed>) = 0x760b93dc0000 <0.000627>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.745163 mmap(0x7aee58414000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486442 1798210594.745172 mmap(0x760b93e0e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000 <unfinished ...>
+1486441 1798210594.745184 <... mmap resumed>) = 0x7aee58414000 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.745809 <... mmap resumed>) = 0x760b93e0e000 <0.000626>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.746451 close(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486442 1798210594.746466 mmap(0x760b93e14000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486441 1798210594.746472 <... close resumed>) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.746871 <... mmap resumed>) = 0x760b93e14000 <0.000400>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.747257 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libpcre2-8.so.0", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.747314 close(4</usr/lib/x86_64-linux-gnu/libc.so.6> <unfinished ...>
+1486441 1798210594.747336 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <0.000070>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.747969 <... close resumed>) = 0 <0.000634>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.748540 read(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <unfinished ...>
+1486442 1798210594.748554 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libpcre2-8.so.0", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.748568 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0000\243\n\0\0\0\0\0\0\0\0\0@\08\0\f\0@\0\36\0\35\0\1"..., 832) = 832 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.748749 <... openat resumed>) = 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <0.000183>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.748992 fstat(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <unfinished ...>
+1486442 1798210594.749003 read(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <unfinished ...>
+1486441 1798210594.749013 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=699056, ...}) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.749256 <... read resumed>, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0@\0\0\0\0\0\0\0000\243\n\0\0\0\0\0\0\0\0\0@\08\0\f\0@\0\36\0\35\0\1"..., 832) = 832 <0.000245>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.749441 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486442 1798210594.749450 fstat(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <unfinished ...>
+1486441 1798210594.749463 <... mmap resumed>) = 0x7aee58611000 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.750207 <... fstat resumed>, {st_mode=S_IFREG|0644, st_size=699056, ...}) = 0 <0.000745>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.750839 mmap(NULL, 701112, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0 <unfinished ...>
+1486442 1798210594.750856 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x760b93fd5000 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.751519 <... mmap resumed>) = 0x7aee58565000 <0.000665>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.751915 mmap(NULL, 701112, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0 <unfinished ...>
+1486441 1798210594.751922 mmap(0x7aee58568000, 507904, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0x3000 <unfinished ...>
+1486442 1798210594.751968 <... mmap resumed>) = 0x760b93f29000 <0.000043>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.752610 <... mmap resumed>) = 0x7aee58568000 <0.000682>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.753248 mmap(0x760b93f2c000, 507904, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0x3000 <unfinished ...>
+1486441 1798210594.753266 mmap(0x7aee585e4000, 176128, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0x7f000 <unfinished ...>
+1486442 1798210594.753286 <... mmap resumed>) = 0x760b93f2c000 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.753913 <... mmap resumed>) = 0x7aee585e4000 <0.000635>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.754547 mmap(0x760b93fa8000, 176128, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0x7f000 <unfinished ...>
+1486441 1798210594.754562 mmap(0x7aee5860f000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0xa9000 <unfinished ...>
+1486442 1798210594.754573 <... mmap resumed>) = 0x760b93fa8000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.755188 <... mmap resumed>) = 0x7aee5860f000 <0.000616>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.755687 mmap(0x760b93fd3000, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>, 0xa9000 <unfinished ...>
+1486441 1798210594.755705 close(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0> <unfinished ...>
+1486442 1798210594.755762 <... mmap resumed>) = 0x760b93fd3000 <0.000056>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.756400 <... close resumed>) = 0 <0.000689>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.757031 close(4</usr/lib/x86_64-linux-gnu/libpcre2-8.so.0.14.0>) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.757606 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7aee58563000 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.758111 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0 <unfinished ...>
+1486441 1798210594.758127 arch_prctl(ARCH_SET_FS, 0x7aee58564080 <unfinished ...>
+1486442 1798210594.758136 <... mmap resumed>) = 0x760b93f27000 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.758631 <... arch_prctl resumed>) = 0 <0.000497>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.758980 arch_prctl(ARCH_SET_FS, 0x760b93f28080 <unfinished ...>
+1486441 1798210594.758989 set_tid_address(0x7aee585646a8 <unfinished ...>
+1486442 1798210594.758996 <... arch_prctl resumed>) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.759278 <... set_tid_address resumed>) = 1486441 <0.000283>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.759455 set_tid_address(0x760b93f286a8 <unfinished ...>
+1486441 1798210594.759463 set_robust_list(0x7aee58564360, 24 <unfinished ...>
+1486442 1798210594.759470 <... set_tid_address resumed>) = 1486442 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.759634 <... set_robust_list resumed>) = 0 <0.000166>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.759751 set_robust_list(0x760b93f28360, 24 <unfinished ...>
+1486441 1798210594.759758 rseq(0x7aee58563b00, 0x21, 0, 0x53053053 <unfinished ...>
+1486442 1798210594.759766 <... set_robust_list resumed>) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.759879 <... rseq resumed>) = 0 <0.000114>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.760002 rseq(0x760b93f27b00, 0x21, 0, 0x53053053) = 0 <0.000045>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.760182 mprotect(0x7aee5840e000, 16384, PROT_READ) = 0 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.760615 mprotect(0x760b93e0e000, 16384, PROT_READ <unfinished ...>
+1486441 1798210594.760624 mprotect(0x7aee5860f000, 4096, PROT_READ <unfinished ...>
+1486442 1798210594.760669 <... mprotect resumed>) = 0 <0.000044>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.761078 <... mprotect resumed>) = 0 <0.000447>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.761496 mprotect(0x760b93fd3000, 4096, PROT_READ) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.761902 mprotect(0x7aee58737000, 4096, PROT_READ <unfinished ...>
+1486442 1798210594.761925 mprotect(0x760b940fb000, 4096, PROT_READ <unfinished ...>
+1486441 1798210594.761933 <... mprotect resumed>) = 0 <0.000023>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.762345 <... mprotect resumed>) = 0 <0.000413>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.762736 mprotect(0x7aee58765000, 4096, PROT_READ <unfinished ...>
+1486442 1798210594.762744 mprotect(0x760b94129000, 4096, PROT_READ <unfinished ...>
+1486441 1798210594.762761 <... mprotect resumed>) = 0 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.763161 <... mprotect resumed>) = 0 <0.000411>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.763555 mprotect(0x7aee58796000, 4096, PROT_READ) = 0 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.763964 mprotect(0x760b9415a000, 4096, PROT_READ) = 0 <0.000040>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.764426 mprotect(0x7aee588a4000, 32768, PROT_READ) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.764855 mprotect(0x760b94268000, 32768, PROT_READ) = 0 <0.000042>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.765495 mprotect(0x63352b2ff000, 1466368, PROT_READ) = 0 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.765942 mprotect(0x61c1033f2000, 1466368, PROT_READ <unfinished ...>
+1486441 1798210594.765951 mprotect(0x7aee58904000, 8192, PROT_READ <unfinished ...>
+1486442 1798210594.765972 <... mprotect resumed>) = 0 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.766374 <... mprotect resumed>) = 0 <0.000417>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.766763 mprotect(0x760b942c8000, 8192, PROT_READ <unfinished ...>
+1486441 1798210594.766779 prlimit64(0, RLIMIT_STACK, NULL <unfinished ...>
+1486442 1798210594.766788 <... mprotect resumed>) = 0 <0.000018>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.767174 <... prlimit64 resumed>, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000387>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.767773 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.768240 getrandom( <unfinished ...>
+1486442 1798210594.768259 getrandom( <unfinished ...>
+1486441 1798210594.768266 <... getrandom resumed>"\x40\x5c\xa9\x04\x4f\x1f\x89\xd5", 8, GRND_NONBLOCK) = 8 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.768515 <... getrandom resumed>"\xe2\x6b\xd2\xb3\x6f\xa0\x31\x10", 8, GRND_NONBLOCK) = 8 <0.000250>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.768762 munmap(0x7aee588ae000, 66255 <unfinished ...>
+1486442 1798210594.768772 munmap(0x760b94272000, 66255 <unfinished ...>
+1486441 1798210594.768795 <... munmap resumed>) = 0 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.769187 <... munmap resumed>) = 0 <0.000408>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.769576 statfs("/sys/fs/selinux" <unfinished ...>
+1486442 1798210594.769637 statfs("/sys/fs/selinux" <unfinished ...>
+1486441 1798210594.769659 <... statfs resumed>, 0x7ffe8d875a60) = -1 ENOENT (No such file or directory) <0.000071>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.770280 <... statfs resumed>, 0x7ffeaf215490) = -1 ENOENT (No such file or directory) <0.000621>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.770706 statfs("/selinux" <unfinished ...>
+1486442 1798210594.770716 statfs("/selinux" <unfinished ...>
+1486441 1798210594.770720 <... statfs resumed>, 0x7ffe8d875a60) = -1 ENOENT (No such file or directory) <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.770852 <... statfs resumed>, 0x7ffeaf215490) = -1 ENOENT (No such file or directory) <0.000133>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.770976 brk(NULL <unfinished ...>
+1486442 1798210594.770985 brk(NULL <unfinished ...>
+1486441 1798210594.770988 <... brk resumed>) = 0x63355952c000 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.771521 <... brk resumed>) = 0x61c1201db000 <0.000532>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.772035 brk(0x63355954d000 <unfinished ...>
+1486442 1798210594.772040 brk(0x61c1201fc000) = 0x61c1201fc000 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.772935 <... brk resumed>) = 0x63355954d000 <0.000896>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.773821 openat(AT_FDCWD</home/me/desk>, "/proc/filesystems", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.773840 openat(AT_FDCWD</home/me/desk>, "/proc/filesystems", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.773851 <... openat resumed>) = 4</proc/filesystems> <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.774585 <... openat resumed>) = 4</proc/filesystems> <0.000734>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.775053 fstat(4</proc/filesystems> <unfinished ...>
+1486441 1798210594.775060 fstat(4</proc/filesystems> <unfinished ...>
+1486442 1798210594.775064 <... fstat resumed>, {st_mode=S_IFREG|0444, st_size=0, ...}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.775427 <... fstat resumed>, {st_mode=S_IFREG|0444, st_size=0, ...}) = 0 <0.000363>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.775782 read(4</proc/filesystems> <unfinished ...>
+1486441 1798210594.775787 read(4</proc/filesystems> <unfinished ...>
+1486442 1798210594.775819 <... read resumed>, "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\nnodev\tcgroup\nnodev\tcgroup2\nno"..., 1024) = 386 <0.000029>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.776182 <... read resumed>, "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\nnodev\tcgroup\nnodev\tcgroup2\nno"..., 1024) = 386 <0.000389>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.776526 read(4</proc/filesystems> <unfinished ...>
+1486441 1798210594.776544 read(4</proc/filesystems> <unfinished ...>
+1486442 1798210594.776557 <... read resumed>, "", 1024) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.776632 <... read resumed>, "", 1024) = 0 <0.000077>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.776706 close(4</proc/filesystems> <unfinished ...>
+1486441 1798210594.776718 close(4</proc/filesystems> <unfinished ...>
+1486442 1798210594.776728 <... close resumed>) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.777192 <... close resumed>) = 0 <0.000464>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.777680 access("/etc/selinux/config", F_OK <unfinished ...>
+1486441 1798210594.777693 access("/etc/selinux/config", F_OK <unfinished ...>
+1486442 1798210594.777702 <... access resumed>) = -1 ENOENT (No such file or directory) <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486441 1798210594.778022 <... access resumed>) = -1 ENOENT (No such file or directory) <0.000321>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libselinux.so.1() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1486442 1798210594.778350 fcntl(0<pipe:[43358595]>, F_GETFD) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.778898 fcntl(0<UNIX-STREAM:[43351913]>, F_GETFD <unfinished ...>
+1486442 1798210594.778991 fcntl(1<UNIX-STREAM:[43351915->43351914]>, F_GETFD <unfinished ...>
+1486441 1798210594.779006 <... fcntl resumed>) = 0 <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.779541 <... fcntl resumed>) = 0 <0.000536>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.779632 fcntl(1<pipe:[43358595]>, F_GETFD <unfinished ...>
+1486442 1798210594.779645 fcntl(2<UNIX-STREAM:[43351917->43351916]>, F_GETFD <unfinished ...>
+1486441 1798210594.779696 <... fcntl resumed>) = 0 <0.000052>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.779786 <... fcntl resumed>) = 0 <0.000092>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.779879 fcntl(2<UNIX-STREAM:[43351917->43351916]>, F_GETFD <unfinished ...>
+1486442 1798210594.779891 rt_sigaction(SIGPIPE, NULL <unfinished ...>
+1486441 1798210594.779899 <... fcntl resumed>) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.779990 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000093>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.780247 rt_sigaction(SIGPIPE, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.780516 poll([{fd=0<pipe:[43358595]>, events=0}, {fd=1<UNIX-STREAM:[43351915->43351914]>, events=0}, {fd=2<UNIX-STREAM:[43351917->43351916]>, events=0}], 3, 0 <unfinished ...>
+1486441 1798210594.780539 poll([{fd=0<UNIX-STREAM:[43351913]>, events=0}, {fd=1<pipe:[43358595]>, events=0}, {fd=2<UNIX-STREAM:[43351917->43351916]>, events=0}], 3, 0 <unfinished ...>
+1486442 1798210594.780581 <... poll resumed>) = 0 (Timeout) <0.000044>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.781147 <... poll resumed>) = 1 ([{fd=0, revents=POLLHUP}]) <0.000567>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.781710 rt_sigaction(SIGPIPE, {sa_handler=SIG_IGN, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x760b93c45d10} <unfinished ...>
+1486441 1798210594.781723 rt_sigaction(SIGPIPE, {sa_handler=SIG_IGN, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7aee58245d10} <unfinished ...>
+1486442 1798210594.781732 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.781933 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000202>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.782137 openat(AT_FDCWD</home/me/desk>, "/proc/self/maps", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.782153 openat(AT_FDCWD</home/me/desk>, "/proc/self/maps", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.782165 <... openat resumed>) = 4</proc/1486442/maps> <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.782628 <... openat resumed>) = 4</proc/1486441/maps> <0.000464>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.783098 prlimit64(0, RLIMIT_STACK, NULL <unfinished ...>
+1486441 1798210594.783107 prlimit64(0, RLIMIT_STACK, NULL <unfinished ...>
+1486442 1798210594.783114 <... prlimit64 resumed>, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.783322 <... prlimit64 resumed>, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000208>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.783530 fstat(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.783545 fstat(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.783556 <... fstat resumed>, {st_mode=S_IFREG|0444, st_size=0, ...}) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.783665 <... fstat resumed>, {st_mode=S_IFREG|0444, st_size=0, ...}) = 0 <0.000110>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.783775 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.783788 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.783805 <... read resumed>, "61c102a1c000-61c102b10000 r--p 00000000 103:02 50988045         "..., 1024) = 1024 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.783898 <... read resumed>, "63352a929000-63352aa1d000 r--p 00000000 103:02 50988045         "..., 1024) = 1024 <0.000100>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.783993 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.784005 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.784016 <... read resumed>, ":02 50994810                  /usr/lib/x86_64-linux-gnu/libc.so."..., 1024) = 1024 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784126 <... read resumed>, ":02 50994810                  /usr/lib/x86_64-linux-gnu/libc.so."..., 1024) = 1024 <0.000111>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.784240 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.784252 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.784263 <... read resumed>, "m.so.6\n760b93fe9000-760b94089000 r-xp 00012000 103:02 50994813  "..., 1024) = 1024 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784311 <... read resumed>, "m.so.6\n7aee58625000-7aee586c5000 r-xp 00012000 103:02 50994813  "..., 1024) = 1024 <0.000049>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.784349 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.784360 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.784370 <... read resumed>, "b94132000 r--p 00000000 103:02 51018258                  /usr/li"..., 1024) = 1024 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784407 <... read resumed>, "e5876e000 r--p 00000000 103:02 51018258                  /usr/li"..., 1024) = 1024 <0.000038>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.784444 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.784454 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.784464 <... read resumed>, "                 /usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0\n"..., 1024) = 1024 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784501 <... read resumed>, "                 /usr/lib/x86_64-linux-gnu/libsystemd.so.0.42.0\n"..., 1024) = 1024 <0.000038>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.784537 read(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.784548 read(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.784559 <... read resumed>, "0b942cb000 rw-p 0003d000 103:02 50994807                  /usr/l"..., 1024) = 319 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784595 <... read resumed>, "ee58907000 rw-p 0003d000 103:02 50994807                  /usr/l"..., 1024) = 319 <0.000038>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.784632 lseek(4</proc/1486442/maps>, 0, SEEK_CUR <unfinished ...>
+1486441 1798210594.784644 lseek(4</proc/1486441/maps>, 0, SEEK_CUR <unfinished ...>
+1486442 1798210594.784654 <... lseek resumed>) = 5439 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.784933 <... lseek resumed>) = 5439 <0.000280>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.785216 lseek(4</proc/1486442/maps>, 5355, SEEK_SET <unfinished ...>
+1486441 1798210594.785228 lseek(4</proc/1486441/maps>, 5355, SEEK_SET <unfinished ...>
+1486442 1798210594.785252 <... lseek resumed>) = 5355 <0.000025>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.785352 <... lseek resumed>) = 5355 <0.000114>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.785447 close(4</proc/1486442/maps> <unfinished ...>
+1486441 1798210594.785458 close(4</proc/1486441/maps> <unfinished ...>
+1486442 1798210594.785470 <... close resumed>) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.785504 <... close resumed>) = 0 <0.000035>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.785538 sched_getaffinity(1486442, 32 <unfinished ...>
+1486441 1798210594.785546 sched_getaffinity(1486441, 32 <unfinished ...>
+1486442 1798210594.785552 <... sched_getaffinity resumed>, [0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23]) = 8 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.785698 <... sched_getaffinity resumed>, [0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23]) = 8 <0.000147>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.785843 rt_sigaction(SIGSEGV, NULL <unfinished ...>
+1486441 1798210594.785851 rt_sigaction(SIGSEGV, NULL <unfinished ...>
+1486442 1798210594.785857 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.786015 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000159>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.786168 sigaltstack(NULL <unfinished ...>
+1486441 1798210594.786176 sigaltstack(NULL <unfinished ...>
+1486442 1798210594.786183 <... sigaltstack resumed>, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.786511 <... sigaltstack resumed>, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0 <0.000329>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.786837 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0 <unfinished ...>
+1486441 1798210594.786848 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS|MAP_STACK, -1, 0 <unfinished ...>
+1486442 1798210594.786856 <... mmap resumed>) = 0x760b94280000 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.787734 <... mmap resumed>) = 0x7aee588bc000 <0.000879>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.788627 mprotect(0x760b94280000, 4096, PROT_NONE <unfinished ...>
+1486441 1798210594.788638 mprotect(0x7aee588bc000, 4096, PROT_NONE <unfinished ...>
+1486442 1798210594.788646 <... mprotect resumed>) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.789536 <... mprotect resumed>) = 0 <0.000891>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.790406 sigaltstack({ss_sp=0x760b94281000, ss_flags=0, ss_size=8192} <unfinished ...>
+1486441 1798210594.790418 sigaltstack({ss_sp=0x7aee588bd000, ss_flags=0, ss_size=8192} <unfinished ...>
+1486442 1798210594.790428 <... sigaltstack resumed>, NULL) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.791273 <... sigaltstack resumed>, NULL) = 0 <0.000847>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.792080 gettid( <unfinished ...>
+1486441 1798210594.792090 gettid( <unfinished ...>
+1486442 1798210594.792096 <... gettid resumed>) = 1486442 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.792544 <... gettid resumed>) = 1486441 <0.000448>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.792994 rt_sigaction(SIGSEGV, {sa_handler=0x61c102d47400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x760b93c45d10} <unfinished ...>
+1486441 1798210594.793007 rt_sigaction(SIGSEGV, {sa_handler=0x63352ac54400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x7aee58245d10} <unfinished ...>
+1486442 1798210594.793016 <... rt_sigaction resumed>, NULL, 8) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.793260 <... rt_sigaction resumed>, NULL, 8) = 0 <0.000245>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.793522 rt_sigaction(SIGBUS, NULL <unfinished ...>
+1486441 1798210594.793530 rt_sigaction(SIGBUS, NULL <unfinished ...>
+1486442 1798210594.793537 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.793634 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0 <0.000098>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.793732 rt_sigaction(SIGBUS, {sa_handler=0x61c102d47400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x760b93c45d10} <unfinished ...>
+1486441 1798210594.793741 rt_sigaction(SIGBUS, {sa_handler=0x63352ac54400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x7aee58245d10} <unfinished ...>
+1486442 1798210594.793751 <... rt_sigaction resumed>, NULL, 8) = 0 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.793845 <... rt_sigaction resumed>, NULL, 8) = 0 <0.000095>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.793941 readlink("/proc/self/exe", "/usr/lib/cargo/bin/coreutils/wc", 256) = 31 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.794734 readlink("/proc/self/exe", "/usr/lib/cargo/bin/coreutils/ls", 256) = 31 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.795498 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/wc", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.000041>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.796622 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/ls", AT_STATX_SYNC_AS_STAT, STATX_ALL <unfinished ...>
+1486442 1798210594.796642 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/uucore", AT_STATX_SYNC_AS_STAT, STATX_ALL <unfinished ...>
+1486441 1798210594.796655 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.000015>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.797678 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.001024>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.797932 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/uucore", AT_STATX_SYNC_AS_STAT, STATX_ALL <unfinished ...>
+1486442 1798210594.797956 openat(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/uucore/en-US.ftl", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.797969 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.000024>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.798216 <... openat resumed>) = 4</usr/share/coreutils/locales/uucore/en-US.ftl> <0.000248>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.799068 openat(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/uucore/en-US.ftl", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486442 1798210594.799082 statx(4</usr/share/coreutils/locales/uucore/en-US.ftl>, "", AT_STATX_SYNC_AS_STAT|AT_EMPTY_PATH, STATX_ALL <unfinished ...>
+1486441 1798210594.799097 <... openat resumed>) = 4</usr/share/coreutils/locales/uucore/en-US.ftl> <0.000016>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.799948 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFREG|0644, stx_size=4113, ...}) = 0 <0.000852>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.800138 statx(4</usr/share/coreutils/locales/uucore/en-US.ftl>, "", AT_STATX_SYNC_AS_STAT|AT_EMPTY_PATH, STATX_ALL <unfinished ...>
+1486442 1798210594.800153 read(4</usr/share/coreutils/locales/uucore/en-US.ftl> <unfinished ...>
+1486441 1798210594.800165 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFREG|0644, stx_size=4113, ...}) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.800358 <... read resumed>, "# Common strings shared across all uutils commands\n# Mostly clap"..., 4113) = 4113 <0.000194>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.800852 read(4</usr/share/coreutils/locales/uucore/en-US.ftl> <unfinished ...>
+1486442 1798210594.800865 read(4</usr/share/coreutils/locales/uucore/en-US.ftl> <unfinished ...>
+1486441 1798210594.800876 <... read resumed>, "# Common strings shared across all uutils commands\n# Mostly clap"..., 4113) = 4113 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.801381 <... read resumed>, "", 32) = 0 <0.000505>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.801634 read(4</usr/share/coreutils/locales/uucore/en-US.ftl> <unfinished ...>
+1486442 1798210594.801646 close(4</usr/share/coreutils/locales/uucore/en-US.ftl> <unfinished ...>
+1486441 1798210594.801658 <... read resumed>, "", 32) = 0 <0.000013>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.801911 <... close resumed>) = 0 <0.000255>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.802183 close(4</usr/share/coreutils/locales/uucore/en-US.ftl>) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.802482 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/wc", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.802644 statx(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/ls", AT_STATX_SYNC_AS_STAT, STATX_ALL <unfinished ...>
+1486442 1798210594.802657 openat(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/wc/en-US.ftl", O_RDONLY|O_CLOEXEC <unfinished ...>
+1486441 1798210594.802668 <... statx resumed>, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0755, stx_size=4096, ...}) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.802810 <... openat resumed>) = -1 ENOENT (No such file or directory) <0.000143>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.802953 openat(AT_FDCWD</home/me/desk>, "/usr/share/coreutils/locales/ls/en-US.ftl", O_RDONLY|O_CLOEXEC) = -1 ENOENT (No such file or directory) <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.803066 rt_sigaction(SIGPIPE, {sa_handler=SIG_DFL, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x760b93c45d10}, {sa_handler=SIG_IGN, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x760b93c45d10}, 8) = 0 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.803528 brk(0x63355956e000 <unfinished ...>
+1486442 1798210594.803533 rt_sigaction(SIGSEGV, {sa_handler=SIG_DFL, sa_mask=~[RTMIN RT_1], sa_flags=SA_RESTORER, sa_restorer=0x760b93c45d10} <unfinished ...>
+1486441 1798210594.803540 <... brk resumed>) = 0x63355956e000 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.804968 <... rt_sigaction resumed>, {sa_handler=0x61c102d47400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x760b93c45d10}, 8) = 0 <0.001428>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.805654 rt_sigaction(SIGPIPE, {sa_handler=SIG_DFL, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7aee58245d10} <unfinished ...>
+1486442 1798210594.805660 rt_sigaction(SIGBUS, {sa_handler=SIG_DFL, sa_mask=~[RTMIN RT_1], sa_flags=SA_RESTORER, sa_restorer=0x760b93c45d10} <unfinished ...>
+1486441 1798210594.805665 <... rt_sigaction resumed>, {sa_handler=SIG_IGN, sa_mask=[PIPE], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7aee58245d10}, 8) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.806336 <... rt_sigaction resumed>, {sa_handler=0x61c102d47400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x760b93c45d10}, 8) = 0 <0.000671>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.806398 rt_sigaction(SIGSEGV, {sa_handler=SIG_DFL, sa_mask=~[RTMIN RT_1], sa_flags=SA_RESTORER, sa_restorer=0x7aee58245d10}, {sa_handler=0x63352ac54400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x7aee58245d10}, 8) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.806547 ioctl(1<UNIX-STREAM:[43351915->43351914]>, TCGETS2 <unfinished ...>
+1486441 1798210594.806556 rt_sigaction(SIGBUS, {sa_handler=SIG_DFL, sa_mask=~[RTMIN RT_1], sa_flags=SA_RESTORER, sa_restorer=0x7aee58245d10} <unfinished ...>
+1486442 1798210594.806560 <... ioctl resumed>, 0x7ffeaf212f70) = -1 ENOTTY (Inappropriate ioctl for device) <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.806842 <... rt_sigaction resumed>, {sa_handler=0x63352ac54400, sa_mask=[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_SIGINFO, sa_restorer=0x7aee58245d10}, 8) = 0 <0.000282>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.806904 brk(0x61c12021e000) = 0x61c12021e000 <0.000043>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.808668 ioctl(1<pipe:[43358595]>, TCGETS2 <unfinished ...>
+1486442 1798210594.808679 brk(0x61c12021d000 <unfinished ...>
+1486441 1798210594.808682 <... ioctl resumed>, 0x7ffe8d868210) = -1 ENOTTY (Inappropriate ioctl for device) <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.809430 <... brk resumed>) = 0x61c12021d000 <0.000748>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.810565 brk(0x63355958f000) = 0x63355958f000 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.812054 read(0<pipe:[43358595]> <unfinished ...>
+1486441 1798210594.812088 ioctl(1<pipe:[43358595]>, TCGETS2, 0x7ffe8d874f60) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.812368 ioctl(1<pipe:[43358595]>, TCGETS2, 0x7ffe8d874f30) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.812758 ioctl(2<UNIX-STREAM:[43351917->43351916]>, TCGETS2, 0x7ffe8d874f30) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.812866 ioctl(0<UNIX-STREAM:[43351913]>, TCGETS2, 0x7ffe8d874f30) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.813012 ioctl(1<pipe:[43358595]>, TCGETS2, 0x7ffe8d874f60) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.813308 ioctl(1<pipe:[43358595]>, TCGETS2, 0x7ffe8d874f60) = -1 ENOTTY (Inappropriate ioctl for device) <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.813912 statx(AT_FDCWD</home/me/desk>, ".", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0700, stx_size=100, ...}) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.814439 statx(AT_FDCWD</home/me/desk>, ".", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0700, stx_size=100, ...}) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.814652 openat(AT_FDCWD</home/me/desk>, ".", O_RDONLY|O_NONBLOCK|O_CLOEXEC|O_DIRECTORY) = 4</home/me/desk> <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486441 1798210594.815035 fstat(4</home/me/desk>, {st_mode=S_IFDIR|0700, st_size=100, ...}) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486441 1798210594.815162 newfstatat(AT_FDCWD</home/me/desk>, ".", {st_mode=S_IFDIR|0700, st_size=100, ...}, 0) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.815431 statx(AT_FDCWD</home/me/desk>, ".", AT_STATX_SYNC_AS_STAT, STATX_ALL, {stx_mask=STATX_ALL|STATX_MNT_ID, stx_attributes=0, stx_mode=S_IFDIR|0700, stx_size=100, ...}) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.815574 getdents64(4</home/me/desk>, 0x63355956f590 /* 5 entries */, 32768) = 144 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486441 1798210594.815906 getdents64(4</home/me/desk>, 0x63355956f590 /* 0 entries */, 32768) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486441 1798210594.815951 write(1<pipe:[43358595]>, "notes.txt\npipeline\npipeline.c\n", 30 <unfinished ...>
+1486442 1798210594.815964 <... read resumed>, "notes.txt\npipeline\npipeline.c\n", 8192) = 30 <0.003903>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.816968 <... write resumed>) = 30 <0.001010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.818044 read(0<pipe:[43358595]> <unfinished ...>
+1486441 1798210594.818051 close(4</home/me/desk>) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.818473 sigaltstack({ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=8192}, NULL) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.818844 munmap(0x7aee588bc000, 12288) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486441 1798210594.819844 exit_group(0) = ?
+1486442 1798210594.820055 <... read resumed>, "", 8192) = 0 <0.002005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486441 1798210594.821041 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+ > /usr/lib/cargo/bin/coreutils/ls() [0x0]
+1486442 1798210594.821059 write(1<UNIX-STREAM:[43351915->43351914]>, "      3       3      30\n", 24 <unfinished ...>
+1486439 1798210594.821110 <... wait4 resumed>, NULL, 0, NULL) = 1486441 <0.123344>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x19]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.821696 <... write resumed>) = 24 <0.000628>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486439 1798210594.823387 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1486441, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x19]
+ > /home/me/desk/pipeline() [0x0]
+1486442 1798210594.823419 sigaltstack({ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=8192} <unfinished ...>
+1486439 1798210594.823432 wait4(-1 <unfinished ...>
+1486442 1798210594.823439 <... sigaltstack resumed>, NULL) = 0 <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.824049 munmap(0x760b94280000, 12288) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+1486442 1798210594.825052 exit_group(0) = ?
+1486442 1798210594.825240 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+ > /usr/lib/cargo/bin/coreutils/wc() [0x0]
+1486439 1798210594.825269 <... wait4 resumed>, NULL, 0, NULL) = 1486442 <0.001831>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1a]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.825640 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1486442, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1a]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.825674 openat(AT_FDCWD</home/me/desk>, "/no/such", O_RDONLY) = -1 ENOENT (No such file or directory) <0.000008>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1b]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.825914 fstat(1<UNIX-STREAM:[43351915->43351914]>, {st_mode=S_IFSOCK|0777, st_size=0, ...}) = 0 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1c]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.826520 brk(NULL) = 0x56a6585a6000 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1c]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.827562 brk(0x56a6585c8000) = 0x56a6585c8000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline(main) [0x1c]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.828737 write(1<UNIX-STREAM:[43351915->43351914]>, "done", 4) = 4 <0.000010>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline() [0x0]
+1486439 1798210594.829502 exit_group(0) = ?
+1486439 1798210594.829610 +++ exited with 0 +++
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/pipeline() [0x0]

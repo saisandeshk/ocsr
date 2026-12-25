@@ -1,0 +1,113 @@
+1168973 1798209649.047242 execve("/home/me/desk/crash", ["/home/me/desk/crash"], 0x7ffd00000000 /* 9 vars */) = 0 <0.000404>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.048095 brk(NULL) = 0x6324762bd000 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.048470 mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x735155fad000 <0.000022>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.049012 access("/etc/ld.so.preload", R_OK) = -1 ENOENT (No such file or directory) <0.000008>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.049256 openat(AT_FDCWD</home/me/desk>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache> <0.000016>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.049676 fstat(3</etc/ld.so.cache>, {st_mode=S_IFREG|0644, st_size=66255, ...}) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.049819 mmap(NULL, 66255, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x735155f9c000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.050321 close(3</etc/ld.so.cache>) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.050484 openat(AT_FDCWD</home/me/desk>, "/usr/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6> <0.000009>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.050679 read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0 \250\2\0\0\0\0\0@\0\0\0\0\0\0\0\20]!\0\0\0\0\0\0\0\0\0@\08\0\17\0@\0@\0?\0\6"..., 832) = 832 <0.000006>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.050820 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.050963 fstat(3</usr/lib/x86_64-linux-gnu/libc.so.6>, {st_mode=S_IFREG|0755, st_size=2190608, ...}) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.051145 pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0H\3\0\0\0\0\0\0H\3\0\0\0\0\0\0\10\0\0\0\0\0\0\0\3\0\0\0\4\0\0\0"..., 840, 64) = 840 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.051252 mmap(NULL, 2231696, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x735155c00000 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.051719 mmap(0x735155c28000, 1671168, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x735155c28000 <0.000023>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.052200 mmap(0x735155dc0000, 319488, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c0000) = 0x735155dc0000 <0.000011>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.052655 mmap(0x735155e0e000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x20e000) = 0x735155e0e000 <0.000017>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.053098 mmap(0x735155e14000, 52624, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x735155e14000 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.053531 close(3</usr/lib/x86_64-linux-gnu/libc.so.6>) = 0 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.053677 mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x735155f99000 <0.000004>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054020 arch_prctl(ARCH_SET_FS, 0x735155f99740) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054108 set_tid_address(0x735155f99d68) = 1168973 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054231 set_robust_list(0x735155f99a20, 24) = 0 <0.000002>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054319 rseq(0x735155f99680, 0x21, 0, 0x53053053) = 0 <0.000003>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054457 mprotect(0x735155e0e000, 16384, PROT_READ) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.054805 mprotect(0x632456bf7000, 4096, PROT_READ) = 0 <0.000007>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.055175 mprotect(0x735155ff2000, 8192, PROT_READ) = 0 <0.000012>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.055581 prlimit64(0, RLIMIT_STACK, NULL, {rlim_cur=8192*1024, rlim_max=RLIM64_INFINITY}) = 0 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.055900 getrandom("\xcb\x82\xc9\x61\xd3\x99\xcf\xb5", 8, GRND_NONBLOCK) = 8 <0.000005>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.056175 munmap(0x735155f9c000, 66255) = 0 <0.000014>
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+ > /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2() [0x0]
+1168973 1798209649.056646 openat(AT_FDCWD</home/me/desk>, "crash.c", O_RDONLY) = 3</home/me/desk/crash.c> <0.000007>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/crash(main) [0xb]
+ > /home/me/desk/crash() [0x0]
+1168973 1798209649.057176 read(3</home/me/desk/crash.c>, "#include <fcntl.h>\n#include <string.h>\n#include <unistd.h>\n\nstru", 64) = 64 <0.000019>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/crash(main) [0xd]
+ > /home/me/desk/crash() [0x0]
+1168973 1798209649.057499 write(1<UNIX-STREAM:[42202440->42202439]>, "looking\n", 8) = 8 <0.000009>
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/crash(main) [0xe]
+ > /home/me/desk/crash() [0x0]
+1168973 1798209649.057749 --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=0x8} ---
+ > /home/me/desk/crash(main) [0x10]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /usr/lib/x86_64-linux-gnu/libc.so.6() [0x0]
+ > /home/me/desk/crash() [0x0]
+1168973 1798209650.179982 +++ killed by SIGSEGV (core dumped) +++
