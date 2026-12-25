@@ -12,6 +12,7 @@ import struct
 import subprocess
 import threading
 import time
+import zlib
 
 import pytest
 
@@ -355,7 +356,7 @@ def same(got, want, what="bytes"):
 
 def preload(name, code):
     """An environment in which a program finds the functions of this C code before those of the system."""
-    made = HERE / f"{name}.so"
+    made = HERE / f"{name}-{zlib.crc32(code.encode()):08x}.so"
     if not made.exists():
         real = "#define _GNU_SOURCE\n#include <dlfcn.h>\n#define REAL(name) static __typeof__(name) *real; if (!real) real = (__typeof__(name) *)dlsym(RTLD_NEXT, #name)\n"
         subprocess.run(["gcc", "-shared", "-fPIC", "-w", "-x", "c", "-", "-o", made, "-ldl"], input=real + code, text=True, check=True)
