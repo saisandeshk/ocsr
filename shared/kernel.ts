@@ -231,7 +231,7 @@ export const locks = list("futex futex_waitv futex_wait");
 export const polls = list(
   "poll ppoll select pselect6 _newselect epoll_wait epoll_pwait epoll_pwait2 io_uring_enter io_getevents",
 );
-export const pauses = list("pause rt_sigsuspend sigsuspend rt_sigtimedwait rt_sigpending");
+const pauses = list("pause rt_sigsuspend sigsuspend rt_sigtimedwait rt_sigpending");
 export const memory = list(
   "brk mmap munmap mprotect mremap madvise mlock mlock2 munlock mlockall munlockall msync mincore membarrier memfd_create shmget shmat shmdt shmctl pkey_mprotect",
 );

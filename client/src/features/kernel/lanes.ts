@@ -100,7 +100,7 @@ export type Bar = { x: number; from: number; to: number; pending: boolean };
 export type Link = { from: number; to: number; x: number; tx: number; waited: boolean };
 export type Drawing = { lanes: Lane[]; bars: Bar[]; links: Link[]; width: number; x: Int8Array };
 /** More beside each other cannot be told apart. */
-export const MOST = 10;
+const MOST = 10;
 
 export function draw(list: Row[], w: Story): Drawing {
   const spans = new Map<number, Lane>();
