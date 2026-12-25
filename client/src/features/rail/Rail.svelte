@@ -79,8 +79,10 @@
     sections.flatMap((s) => s.parts.map((p) => ({ id: p.id, left: done(s.id, p) < p.rows.length }))).find((p) => p.left)
       ?.id ?? "",
   );
-  // What is unfolded is remembered with the workspace. The part you are in, or are to go on with, unfolds by itself.
-  const isOpen = (id: string) => desk.ws?.folds?.[id] ?? id === (where || next);
+  // What is unfolded is remembered with the workspace. The part you are in unfolds by itself, and beside the topic's own
+  // page the one to go on with. Beside anything else the list stays as it is.
+  const idle = $derived(!desk.source || desk.source.kind === "topic");
+  const isOpen = (id: string) => desk.ws?.folds?.[id] ?? id === (where || (idle ? next : ""));
   const fold = (id: string, open: boolean) => desk.set({ folds: { ...desk.ws?.folds, [id]: open } });
   let last = "";
   $effect(() => {

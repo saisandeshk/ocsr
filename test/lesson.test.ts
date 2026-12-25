@@ -78,7 +78,12 @@ test("the place in a lesson is kept to the line, at another width too", async (t
   await settled(400);
   assert.equal(await top(), was);
   await page.setViewportSize({ width: 1500, height: 900 });
-  await settled(400);
+  await view().evaluate((v) => v.scrollTo(0, 0));
+  await settled(900);
+  await page.reload();
+  await body().waitFor();
+  await settled(700);
+  assert.equal(await view().evaluate((v) => v.scrollTop), 0, "the top stays the top");
 });
 test("a link shows what it leads to, opens in place, and Back returns to the line", async (t) => {
   if (!here) return t.skip();
@@ -156,7 +161,7 @@ test("a problem starts with its files, an exercise in its own language", async (
   if (!here) return t.skip();
   await page.locator("[role=tab]", { hasText: "Mean Squared" }).click();
   await page.locator(".view.on .do button", { hasText: "Start" }).click();
-  await page.locator(".view.on .do button", { hasText: "Go on" }).waitFor();
+  await page.locator(".view.on .do button", { hasText: "Open your file" }).waitFor();
   assert.match(
     (await d.api("GET", `/workspaces/${ws}/file/practice/linear-regression-mse-loss/solution.py`)).data.text,
     /def mse_loss/,
@@ -164,7 +169,7 @@ test("a problem starts with its files, an exercise in its own language", async (
   assert.equal((await d.api("GET", `/workspaces/${ws}/file/practice/linear-regression-mse-loss/tests.py`)).status, 200);
   await page.locator("[role=tab]", { hasText: "playlist" }).click();
   await page.locator(".view.on .do button", { hasText: "Start in C" }).click();
-  await page.locator(".view.on .do button", { hasText: "Go on" }).waitFor();
+  await page.locator(".view.on .do button", { hasText: "Open your file" }).waitFor();
   assert.match((await d.api("GET", `/workspaces/${ws}/file/projects/lru-cache/linked-list.c`)).data.text, /int main/);
 });
 test("finishing a lesson marks it and turns the page", async (t) => {

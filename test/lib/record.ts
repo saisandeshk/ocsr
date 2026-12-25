@@ -1,5 +1,5 @@
 // Records a program from its source text, without a server or a browser, and gives back its timeline.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
@@ -10,7 +10,9 @@ process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
 const { packets, recordNative } = await import("../../server/modules/trace/native.ts");
 const { build, which } = await import("../../server/modules/debug/build.ts");
-const zig = which("zig") ?? join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
+const kept = join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
+/** The Zig that is here, if one is. */
+export const zig = which("zig") ?? (existsSync(kept) ? kept : "");
 
 /** The programs built here belong to nobody's workspace, and go when the tests end. */
 const mine = "tests-" + process.pid;

@@ -28,15 +28,23 @@ export type View =
       map: boolean;
     }
   | { as: "swiss"; of: number; control: number; mask: number; count: number; map: boolean }
-  | { as: "optional"; of: number; has: number; at: number }
+  | { as: "optional"; of: number; has: number; at: number; none?: string }
+  /** Either the name of an error or what was wanted. */
+  | { as: "result"; of: number; at: number; error: number; errors: number }
   | { as: "pointer"; to: number; at: number; count?: number }
   | { as: "same"; of: number; at: number }
   | { as: "parts"; parts: Member[] }
   | { as: "variant"; which: number; size: number; options: number[] };
 export type Type = { name: string; size: number } & (
-  | { k: "int" | "char" | "bool" | "float" | "complex"; signed?: boolean }
-  | { k: "enum"; signed: boolean; names: [string, number][] }
+  | { k: "int" | "char" | "bool"; signed?: boolean }
+  | { k: "complex"; signed?: boolean; /** Made of whole numbers. */ whole?: true }
+  /** `as`: in another format than its size suggests. */
+  | { k: "float"; as?: "brain" | "quad" | "decimal" }
+  /** Whole numbers of 64 bits are written out: a double would lose their last digits. */
+  | { k: "enum"; signed: boolean; names: [string, string][] }
   | { k: "pointer"; to: number; reference?: boolean }
+  /** `&Point::x` and `&Point::length`: which part of any Point, not where one is. */
+  | { k: "member"; of: number; function: boolean }
   | { k: "array"; of: number; counts: (number | Loc)[] }
   | {
       k: "struct";
@@ -44,7 +52,7 @@ export type Type = { name: string; size: number } & (
       union?: boolean;
       view?: View;
       byReference?: boolean;
-      cases?: { at: number; size: number; of: { is: number | null; member: Member }[] };
+      cases?: { at: number; size: number; of: { is: string | null; member: Member }[] };
     }
   | { k: "alias"; to: number }
   | { k: "function" | "opaque" }
@@ -67,6 +75,7 @@ export type Fn = {
   high: number;
   vars: Var[];
   returns: number;
+  /** Its frame is counted from a round address (see Opening in dwarf.ts), not from its usual top. */ round?: true;
   /** Registers this function saves, and where in its frame. `null`: where its own rbp points. */ saved: [
     number,
     number | null,

@@ -17,6 +17,7 @@ import {
   symbol,
   type Suggestion,
 } from "./convert";
+import { offerSnippets } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
 type Lib = typeof M;
@@ -48,6 +49,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
   // A space is no reason to open a list, whatever TypeScript says.
   if (can("completion"))
     all.push(
+      offerSnippets(m, files),
       l.registerCompletionItemProvider(files, {
         triggerCharacters: (can("completion").triggerCharacters || []).filter((x: string) => x !== " "),
         async provideCompletionItems(model, p, context, token) {

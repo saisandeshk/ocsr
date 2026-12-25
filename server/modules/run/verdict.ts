@@ -250,7 +250,7 @@ export function verdict(
   return {
     ...base,
     ok: code === 0,
-    message: code === 0 ? "Finished" : `Ended with exit code ${code}`,
+    message: code ? `Ended with exit code ${code}` : output.trim() ? "Finished" : "Finished, and printed nothing",
     problems: o.lang === "bash" ? fromBash(output, f) : [],
   };
 }

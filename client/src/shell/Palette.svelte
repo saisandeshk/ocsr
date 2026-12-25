@@ -164,11 +164,14 @@
           );
           if (stop.signal.aborted) return;
           busy = false;
-          // Whatever is called exactly what was typed comes first, wherever it is from: a file, a lesson, a section of a book.
-          const is = (r: Row) => plain(r.title) === plain(text);
-          for (const l of lists) l.rows.sort((a, b) => Number(is(b)) - Number(is(a)));
-          lists.sort((a, b) => Number(b.rows.some(is)) - Number(a.rows.some(is)));
-          found.push(...lists.filter((l) => l.rows.length));
+          // What you typed the name of comes first, wherever it is from: a file, a lesson, a section of a book.
+          const near = (r: Row | undefined) => {
+            const title = plain(r?.title ?? "").replace(/^[\d.]+ /, "");
+            return title === plain(text) ? 2 : title.startsWith(plain(text)) ? 1 : 0;
+          };
+          const best = (l: Group) => (l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]));
+          for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
+          found.push(...lists.filter((l) => l.rows.length).sort((a, b) => best(b) - best(a)));
         }
         groups = [...found, ...(mode === "link" ? [] : commandRows.rows.length ? [commandRows] : [])];
         done(q);

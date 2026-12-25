@@ -184,7 +184,9 @@
               >
                 {t.message}
               </p>{/if}
-            {#if t.asserted}<p class="why">This should hold: <code>{t.asserted}</code></p>{/if}
+            {#if t.asserted && t.asserted !== "False"}<p class="why">
+                This should hold: <code>{t.asserted}</code>
+              </p>{/if}
             {#if t.got !== undefined || t.want !== undefined}{@render two(t)}{/if}
             {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
             {#if t.out}<span class="label">It printed</span>

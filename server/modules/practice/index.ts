@@ -428,7 +428,7 @@ export default function (app: App) {
           passed: r.passed + x.passed,
           total: r.total + x.total,
           ms: r.ms + x.ms,
-          broken: x.broken,
+          broken: x.broken && `The functions were tested, but not the whole program. ${x.broken}`,
           problems: x.problems,
           missing: x.missing,
         };

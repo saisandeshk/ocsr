@@ -324,6 +324,8 @@
       fail(x);
     }
   }
+  // Rows come and go while scrolling, so the list has the focus, not a row. Taking it at the press of the button would stop a drag.
+  const hold = () => list?.focus({ preventScroll: true });
   const target = (r: Row) => ("e" in r && !r.e.more ? (r.e.dir ? r.e.path : parent(r.e.path)) : "");
   let typed = "";
   let when = 0;
@@ -496,8 +498,10 @@
               style:padding-left={8 + r.depth * 14 + "px"}
               draggable="true"
               title={e.dir ? undefined : `${e.path} · ${size(e.size)}`}
-              onfocus={() => list?.focus({ preventScroll: true })}
-              onclick={(m) => press(m, e)}
+              onclick={(m) => {
+                hold();
+                press(m, e);
+              }}
               ondblclick={() => {
                 if (!e.dir) {
                   void ide.open(e.path);
@@ -505,11 +509,13 @@
                 }
               }}
               oncontextmenu={() => {
+                hold();
                 if (!chosen.has(e.path)) {
                   at = from = e.path;
                   chosen = new Set();
                 }
               }}
+              ondragend={hold}
               ondragstart={(d) => {
                 const l = chosen.has(e.path) ? outer(picked()).map((x) => x.path) : [e.path];
                 d.dataTransfer!.setData("ocsr/paths", JSON.stringify(l));

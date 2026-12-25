@@ -229,6 +229,13 @@ export class Search {
           ...hit,
         });
     }
+    // Looked for by its name, a page opens at its beginning, wherever in it the words stand closest together.
+    const name = used.map((t) => new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i"));
+    for (const h of by.values())
+      if (h.anchor && /^(lesson|exercise|problem)$/.test(h.kind) && name.every((w) => w.test(h.title))) {
+        h.more.unshift({ anchor: h.anchor, head: h.head, text: h.text, score: h.score });
+        h.anchor = h.head = "";
+      }
     // The same word is explained in several lessons: the best explanation stands for all.
     const words = new Set<string>();
     const urls = new Set<string>();

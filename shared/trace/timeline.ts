@@ -67,7 +67,9 @@ export type Call = {
   depth: number;
   start: number;
   end: number;
-  /** The caller's step that made this call. */ from: number;
+  /** The caller's own step that made this call, not one of an earlier call it made on the same line. */
+  from: number;
+  /** Its own last step so far. */ now: number;
   open: boolean;
 };
 export type Event = {
@@ -164,6 +166,7 @@ export abstract class Timeline {
     this.lines.push(line);
     this.fileOf.push(file);
     this.callOf.push(call);
+    if (this.calls[call]) this.calls[call].now = n;
     for (let c = this.calls[call]; c; c = this.calls[c.parent]) {
       if (c.end === n) break;
       c.end = n;
@@ -189,9 +192,10 @@ export abstract class Timeline {
     if (last && last.step === step && last.error === error) last.to = this.output[e].length;
     else this.outputs.push({ step, error, from, to: this.output[e].length });
   }
-  protected enter(name: string, from: number) {
+  protected enter(name: string) {
     const parent = this.top;
     const id = this.calls.length;
+    const from = parent < 0 ? this.length - 1 : this.calls[parent].now;
     this.calls.push({
       id,
       name,
@@ -200,6 +204,7 @@ export abstract class Timeline {
       start: this.length,
       end: this.length,
       from,
+      now: this.length,
       open: true,
     });
     return (this.top = id);

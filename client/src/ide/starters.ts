@@ -43,7 +43,7 @@ export const templates: (Starter & { title: string; for: string[] })[] = [
     for: ["c", "cpp", "make"],
     name: "Makefile",
     at: [4, 11],
-    text: "CC      := gcc\nCFLAGS  := -std=c17 -Wall -Wextra -g\nLDLIBS  := -lm\nPROGRAM := main\nOBJECTS := $(patsubst %.c,%.o,$(wildcard *.c))\n\n$(PROGRAM): $(OBJECTS)\n\t$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@\n\n%.o: %.c $(wildcard *.h)\n\t$(CC) $(CFLAGS) -c $< -o $@\n\n.PHONY: run clean\nrun: $(PROGRAM)\n\t./$(PROGRAM)\nclean:\n\trm -f $(PROGRAM) $(OBJECTS)\n",
+    text: "CC      := gcc\nCFLAGS  := -std=gnu17 -Wall -Wextra -g\nLDLIBS  := -lm\nPROGRAM := main\nOBJECTS := $(patsubst %.c,%.o,$(wildcard *.c))\n\n$(PROGRAM): $(OBJECTS)\n\t$(CC) $(CFLAGS) $^ $(LDLIBS) -o $@\n\n%.o: %.c $(wildcard *.h)\n\t$(CC) $(CFLAGS) -c $< -o $@\n\n.PHONY: run clean\nrun: $(PROGRAM)\n\t./$(PROGRAM)\nclean:\n\trm -f $(PROGRAM) $(OBJECTS)\n",
   },
   {
     title: "C++ class with tests",

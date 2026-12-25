@@ -2,8 +2,12 @@
 import "./features";
 import * as monaco from "monaco-editor/editor/editor.api.js";
 import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
+import { setHoverDelegateFactory } from "monaco-editor/base/browser/ui/hover/hoverDelegateFactory.js";
 import { TokenizationRegistry } from "monaco-editor/editor/common/languages.js";
 import { RenameWidget } from "monaco-editor/editor/contrib/rename/browser/renameWidget.js";
+import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
+import { WorkbenchHoverDelegate } from "monaco-editor/platform/hover/browser/hover.js";
+import { IInstantiationService } from "monaco-editor/platform/instantiation/common/instantiation.js";
 import { INITIAL, type StateStack } from "@shikijs/vscode-textmate";
 import { createHighlighterCore, type HighlighterCore } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
@@ -131,6 +135,13 @@ function theme() {
     "menu.border": v("--line-2"),
   });
 }
+
+// Every new editor lends Monaco its own services to make tooltips with, and they end with it: after closing a comparison the
+// list of suggestions could not be drawn. The page's own services stay.
+const services = StandaloneServices.get(IInstantiationService);
+const tips = (place: string, instantHover: boolean) =>
+  services.createInstance(WorkbenchHoverDelegate, place, { instantHover }, {});
+monaco.editor.onDidCreateEditor(() => queueMicrotask(() => setHoverDelegateFactory(tips)));
 
 let shiki: HighlighterCore | undefined;
 const ready = new Map<string, Promise<void>>();

@@ -464,6 +464,8 @@ export class Show {
     const kind =
       BOXES.find(([p]) => low.startsWith(p))?.[1] ??
       (SPEAKERS.has(low) ? "voice" : /^["“]/.test(name) ? "myth" : meaning ? "term" : "note");
+    // How to run the code elsewhere. Here every block has a button for that.
+    if (kind === "setup" && /^\W*Copy the code in this lesson|Paste it into any Python/.test(plain(l.rest))) return "";
     const after = (re: RegExp) => {
       const t = l.text.replace(re, "");
       return t === l.text ? "" : this.line(drop(l.bold, l.text.length - t.length));
