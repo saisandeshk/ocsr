@@ -76,14 +76,26 @@ export function tree(dir: string, open: string[] = []): Entry[] {
       .sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || order.compare(a.name, b.name));
     const more = all.length - FOLDER;
     left -= Math.min(all.length, FOLDER);
+    let odd = 0;
     for (const e of all.slice(0, FOLDER)) {
       const at = path ? `${path}/${e.name}` : e.name;
       const s = statSync(join(dir, at), { throwIfNoEntry: false });
+      // Bytes that are no text are lost on the way here, and with them the way back to the file.
+      if (!s && e.name.includes("\ufffd")) odd++;
       if (!s) continue;
       const x: Entry = { name: e.name, path: at, dir: e.isDirectory(), size: s.size, at: s.mtimeMs };
       into.push(x);
       if (x.dir) queue.push({ path: at, into: (x.children = []), folder: x });
     }
+    if (odd)
+      into.push({
+        name: odd > 1 ? `${odd} more, with names that are no text` : "1 more, with a name that is no text",
+        path: `${path}/\0odd`,
+        dir: false,
+        size: 0,
+        at: 0,
+        odd,
+      });
     if (more > 0)
       into.push({ name: `${more.toLocaleString("en")} more`, path: `${path}/\0`, dir: false, size: 0, at: 0, more });
   }

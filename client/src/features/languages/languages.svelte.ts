@@ -10,10 +10,11 @@ import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { kinds } from "../../ide/symbols";
 import { Connection } from "./connection";
-import { at, marker, problem } from "./convert";
+import { at, edit, marker, problem } from "./convert";
 import { apply, fromServer } from "./edits";
 import { teach } from "./places";
 import { provide } from "./providers";
+import { math, shown } from "./shown";
 
 /** A name somewhere on the machine. `path` is what `ide.open` takes; `own` when it is a file of the workspace. */
 export type Name = {
@@ -41,6 +42,8 @@ class Languages {
   private links = new Map<string, Connection>();
   private offers = new Map<string, ReturnType<typeof provide>>();
   private started = false;
+  /** Where something was typed last. */
+  private typed?: { e: M.editor.ICodeEditor; at: number };
 
   /** Called when a workspace is on screen. From then on, opening a file is enough. */
   start() {
@@ -48,7 +51,18 @@ class Languages {
     this.started = true;
     const m = ide.monaco!;
     teach(m);
+    shown();
     this.documentation(m);
+    // Every editor has this event; its public type does not say so.
+    const hear = (e: M.editor.ICodeEditor) => {
+      (e as any).onDidType?.((text: string) => {
+        this.typed = { e, at: Date.now() };
+        if (text === " ") this.importing(e);
+      });
+      e.onKeyDown((k) => k.keyCode === m.KeyCode.Escape && (this.typed = undefined)); // nor does one come later
+    };
+    m.editor.getEditors().forEach(hear);
+    m.editor.onDidCreateEditor(hear);
     this.commands(m);
     m.editor.getModels().forEach((x) => this.follow(x));
     m.editor.onDidCreateModel((x) => this.follow(x));
@@ -83,6 +97,15 @@ class Languages {
     ide.beforeMove((from, to) => this.moved(from, to));
   }
 
+  /** `from torch import `: now comes one of its names, so they are shown before the first letter. */
+  private importing(e: M.editor.ICodeEditor) {
+    const at = e.getPosition();
+    const m = e.getModel();
+    if (!m || !at || m.getLanguageId() !== "python") return;
+    const before = m.getLineContent(at.lineNumber).slice(0, at.column - 1);
+    if (/^\s*(import|from|from\s+[\w.]+\s+import|import\s+[\w.]+\s+as)\s$/.test(before))
+      e.trigger("import", "editor.action.triggerSuggest", { auto: true });
+  }
   private follow(model: M.editor.ITextModel) {
     if (model.uri.scheme !== "file") return;
     const lang = langOf(model.uri.path);
@@ -132,7 +155,7 @@ class Languages {
       this.offers.get(c.name)?.dispose();
       this.offers.delete(c.name);
       c.caps = caps || null;
-      if (caps)
+      if (caps) {
         this.offers.set(
           c.name,
           provide(
@@ -141,6 +164,9 @@ class Languages {
             Object.keys(serversFor).filter((l) => serversFor[l].includes(c.name)),
           ),
         );
+        this.late(c);
+        if (c.name === "basedpyright") void math();
+      }
     } else if (method === "ocsr/work") {
       if (this.servers[c.name]) this.servers[c.name].work = p.message;
     } else if (method === "textDocument/publishDiagnostics") {
@@ -170,6 +196,16 @@ class Languages {
         },
       );
     else if (/^workspace\/\w+\/refresh$/.test(method)) this.offers.get(c.name)?.refresh();
+  }
+  /** Whoever was quicker than the server gets now what the last letters would have shown. */
+  private late(c: Connection) {
+    const { e, at } = this.typed ?? {};
+    const model = e?.getModel();
+    const p = e?.getPosition();
+    if (!e || !model || !p || Date.now() - at! > 30_000 || !e.hasTextFocus() || !c.docs.has(model)) return;
+    const before = model.getLineContent(p.lineNumber).slice(0, p.column - 1);
+    if (/[(,]\s*$/.test(before)) e.trigger("late", "editor.action.triggerParameterHints", {});
+    else if (/[\w.]$/.test(before)) e.trigger("late", "editor.action.triggerSuggest", { auto: true });
   }
   restart(name: string) {
     this.links.get(name)?.say("ocsr/restart");
@@ -258,6 +294,24 @@ class Languages {
         );
       },
     });
+  }
+  /** Adds the imports that are missing, takes out those that nobody uses, and sorts the rest. For Python the desk knows how; in other
+   *  languages their server does. */
+  async imports() {
+    const e = ide.editor;
+    const model = e?.getModel();
+    const c = this.main(model);
+    if (!e || !model || !c) return void toast("The language server is still starting. Try again in a moment.");
+    if (model.getLanguageId() !== "python") return void e.getAction("editor.action.organizeImports")?.run();
+    const v = model.getVersionId();
+    const r: { edits: any[]; said: string } = await c.ask("ocsr/imports", {
+      textDocument: { uri: model.uri.toString() },
+    });
+    if (!r || model.isDisposed() || model.getVersionId() !== v) return;
+    e.pushUndoStop();
+    e.executeEdits("imports", r.edits.map(edit));
+    e.pushUndoStop();
+    toast(r.said);
   }
   /** Opens the page about the name under the cursor beside the code. */
   async lookUp() {

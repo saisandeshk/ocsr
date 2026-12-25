@@ -1,6 +1,6 @@
 // The search used when ripgrep is missing. Runs in a worker thread; see find.ts.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { parentPort, workerData } from "node:worker_threads";
 import type { Query } from "../../shared/types.ts";
@@ -31,7 +31,13 @@ function list(): string[] {
     } catch {}
   const out: string[] = [];
   const walk = (at: string) => {
-    for (const e of readdirSync(join(dir, at), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    let here: Dirent[];
+    try {
+      here = readdirSync(join(dir, at), { withFileTypes: true });
+    } catch {
+      return; // gone meanwhile, or nobody may look into it
+    }
+    for (const e of here.sort((a, b) => (a.name < b.name ? -1 : 1))) {
       if (skip.includes(e.name) || e.isSymbolicLink()) continue;
       const p = at ? at + "/" + e.name : e.name;
       if (e.isDirectory()) walk(p);
@@ -59,11 +65,11 @@ try {
       exclude.some((g) => matchesGlob(path, g))
     )
       continue;
-    const s = statSync(join(dir, path), { throwIfNoEntry: false });
     const book = path.endsWith(".ipynb");
-    if (!s?.isFile() || s.size > (book ? 64 : 16) << 20) continue;
     let b: Buffer;
     try {
+      const s = statSync(join(dir, path));
+      if (!s.isFile() || s.size > (book ? 64 : 16) << 20) continue;
       b = readFileSync(join(dir, path));
     } catch {
       continue; // gone meanwhile, or nobody may read it

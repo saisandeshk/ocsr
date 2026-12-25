@@ -474,7 +474,9 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     const value = plain(r.result?.contents?.value ?? "")
       .replace(/^\(alias\) /gm, "")
       .replace(/\nimport \S+$/m, "");
-    return { result: { ...params, detail: `Import from "${o.from}"`, documentation: { kind: "markdown", value } } };
+    return {
+      result: { ...params, detail: `import ${o.how} from "${o.from}"`, documentation: { kind: "markdown", value } },
+    };
   },
 
   async "textDocument/codeAction"({ session, place, path, text, params, ask }) {

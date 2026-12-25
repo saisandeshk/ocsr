@@ -61,7 +61,11 @@ export function view(/** @type {string} */ url) {
   on(["did-navigate"], (e) => {
     own.url = e.url;
     own.there = true;
-    enlarge(v, own);
+    // One that arrives behind another tab of its host has that one's size until it is shown.
+    const front =
+      !v.classList.contains("shown") && [...views.values()].find((o) => o !== own && o.there && same(o, own));
+    if (front) own.zoom = front.zoom;
+    else enlarge(v, own);
     ears.move(v, { at: "arrived", url: e.url });
   });
   on(["did-attach", "dom-ready"], late);
@@ -109,19 +113,21 @@ export function go(/** @type {any} */ v, /** @type {string} */ url, replace = fa
     v.src = url; // it has not begun
   }
 }
-export function lay(/** @type {any} */ v, [x, y, w, h], zoom = 1) {
+/** Without a `zoom` it keeps the one it has. @param {any} v @param {number[]} rect @param {number} [zoom] */
+export function lay(v, [x, y, w, h], zoom) {
   Object.assign(v.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
   const own = views.get(v);
-  if (!own || own.zoom === zoom) return;
+  if (!own || !zoom || own.zoom === zoom) return;
   own.zoom = zoom;
   if (own.there) enlarge(v, own);
 }
 /** Chromium keeps one size for all pages of a host: the others have it now too. */
 function enlarge(/** @type {any} */ v, /** @type {{ url: string, zoom: number }} */ own) {
   v.setZoomFactor(own.zoom);
-  const name = URL.parse(own.url)?.host;
-  for (const other of views.values()) if (URL.parse(other.url)?.host === name) other.zoom = own.zoom;
+  for (const other of views.values()) if (same(other, own)) other.zoom = own.zoom;
 }
+const same = (/** @type {{ url: string }} */ a, /** @type {{ url: string }} */ b) =>
+  URL.parse(a.url)?.host === URL.parse(b.url)?.host;
 
 export async function get(/** @type {string} */ url, { signed = undefined, ms = 8000 } = {}) {
   if (/^(data|blob):/.test(url)) return fetch(url);

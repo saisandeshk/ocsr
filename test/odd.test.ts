@@ -67,6 +67,23 @@ test("what is no file is not read, and says what it is", async () => {
   assert.deepEqual(names.sort(), ["main.c", "secret.txt"], "only files are offered by their names");
 });
 
+test("a name made of whatever was in memory is counted, since it cannot be shown", async () => {
+  const made = join(dir, "made");
+  mkdirSync(made);
+  writeFileSync(join(made, "plain \u2603.txt"), "");
+  writeFileSync(Buffer.concat([Buffer.from(made + "/"), Buffer.from([0xff, 0x80, 0x41])]), "");
+  const tree = (await ask("GET", `/workspaces/${id}/tree`))[2];
+  const { children } = tree.find((e: any) => e.name === "made");
+  assert.deepEqual(
+    children.map((e: any) => [e.name, e.odd]),
+    [
+      ["plain \u2603.txt", undefined],
+      ["1 more, with a name that is no text", 1],
+    ],
+  );
+  assert.equal((await act({ do: "delete", path: "made" }))[0], 200);
+});
+
 test("what nobody may read says so, and how to change that", { skip: root }, async () => {
   const [status, says] = await ask("GET", file("secret.txt"));
   assert.equal(status, 403);
@@ -77,6 +94,15 @@ test("what nobody may read says so, and how to change that", { skip: root }, asy
   // One such file does not keep the others from being searched.
   const [, , found] = await ask("POST", `/workspaces/${id}/find`, { text: "words" });
   assert.match(JSON.stringify(found), /main\.c/);
+  // Nor does a folder, where there is no ripgrep to look for it.
+  const other = await startDesk({ home: d.home, env: { OCSR_NO_RG: "1" } });
+  try {
+    const r = await other.api("POST", `/workspaces/${id}/find`, { text: "words" });
+    assert.match(JSON.stringify(r.data), /main\.c/);
+    assert.equal((await other.api("POST", `/workspaces/${id}/find`, { text: "a(", regex: true })).status, 400);
+  } finally {
+    await other.stop();
+  }
 });
 
 test("copying stops at them, leaves no half, and the desk goes on", { skip: root }, async () => {

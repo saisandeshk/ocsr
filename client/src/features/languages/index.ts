@@ -1,6 +1,6 @@
 // The editor knows your language: completion, errors, definitions, documentation. The work is done by real language servers on
 // the machine; this side connects them to the editor once a file is open.
-import { BookOpenText, Network } from "@lucide/svelte";
+import { BookOpenText, ListOrdered, Network } from "@lucide/svelte";
 import { serversFor } from "../../../../shared/lsp";
 import { command } from "../../core/commands.svelte";
 import { on } from "../../core/events.svelte";
@@ -38,6 +38,17 @@ command(
     keys: "Shift+F1",
     when: known,
     run: async () => (await languages()).lookUp(),
+  },
+  {
+    id: "code.imports",
+    title: "Put the imports in order",
+    also: "organize sort add missing remove unused optimize",
+    group: "Code",
+    icon: ListOrdered,
+    keys: "Alt+Shift+O",
+    where: "code",
+    when: known,
+    run: async () => (await languages()).imports(),
   },
   {
     id: "code.twin",

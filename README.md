@@ -10,6 +10,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
 - **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. Point at code on any page and it goes to the editor, or to a terminal when it is something to type. (Ctrl+click on a file still saves it to the laptop.)
 - **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made. A slip is said once, as what you meant, with the fix one key away: for `if (n = 3)` it says "To compare, write ==".
+- **torch, numpy and whatever else you import** are known as in a big IDE. Type `torch.` and the names are there with the dot, those that people use most at the top, and beside them what the library says about each, with its formulas set. `DataLoader` brings its own import line, `np.` works before numpy is imported, and a call explains the parameter that comes next. Paste a program that has none of its imports, and `Alt+Shift+O` writes all of them. What a network returns is known as well, though torch itself does not say it: `out = net(x)` is a tensor with all its names, and `net(x, 3)` is marked before you run it. ocsr finds the Python that has what your program needs, also one that you made with conda; what is missing comes with one click.
 - **Notebooks are at home here.** An `.ipynb` opens in the editor with its results and runs cell by cell, and so does a Python file with `# %%` lines. Paste a link to one on GitHub, Colab or Kaggle and it reads like a lesson. Press Run on a cell, and your own copy opens beside it and runs up to there; the packages it asks for are installed on the way.
 - **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
 - **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
@@ -19,6 +20,11 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 - **It knows the way.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/torch-dark.png" />
+  <img alt="A small network in PyTorch. Behind the last word, torch.optim.Ada, stands a list with Adam at the top, and beside it what Adam takes and its whole algorithm, set as in a paper." src="docs/images/torch-light.png" />
+</picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/kernel-dark.png" />
@@ -60,6 +66,7 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
+| `Alt+Shift+O` | put the imports in order: add what is missing, take out what nobody uses |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |

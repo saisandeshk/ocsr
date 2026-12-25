@@ -80,6 +80,8 @@ export function moved(d: any, changes: { range?: any; text: string }[]) {
   return d;
 }
 
+/** How long a question waits for the server to know its surroundings. */
+const PATIENCE = 6000;
 /** What a server calls the work of reading all files. */
 const reads = /index|load|graph|scan|workspace/i;
 /** Takes messages out of a stream. Large ones arrive in many pieces, which are joined once. */
@@ -113,6 +115,9 @@ function frames(stream: Readable, take: (m: Message) => void) {
   });
 }
 
+/** A text of the desk's own, in which it asks what the reader will ask. No file has this name. */
+const ASIDE = "untitled:aside.py";
+
 export class Session {
   readonly name: string;
   readonly dir: string;
@@ -143,9 +148,24 @@ export class Session {
   private went = 0;
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
+  /** Whether it knows its surroundings: which Python, and what that has. Until then it would say that there is nothing. */
+  private settled: Promise<unknown> = Promise.resolve();
+  private wanted = new Set<string>();
+  /** The file that was opened or written in last. */
+  private last = "";
+  private unsure = false;
+  /** Files of libraries, as the server has them. */
+  private lent = new Map<string, string>();
+  /** What the server has found, before anything was made of it. */
+  private raw = new Map<string, any[]>();
+  /** The last lists of suggestions, as the server gave them. The window gets a number for each, and asks for the rest by it. */
+  private lists = new Map<number, any[]>();
 
   constructor(
-    o: Pick<Place, "dir" | "tools" | "packages" | "libs" | "python" | "files"> & { name: string; ended?: () => void },
+    o: Pick<Place, "dir" | "tools" | "packages" | "libs" | "python" | "offers" | "byHand" | "files"> & {
+      name: string;
+      ended?: () => void;
+    },
   ) {
     this.name = o.name;
     this.dir = o.dir;
@@ -158,10 +178,70 @@ export class Session {
       packages: o.packages,
       libs: o.libs,
       python: o.python,
+      offers: o.offers,
+      byHand: o.byHand,
       memo: {},
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
+      texts: () => [...this.docs.values()].map((d) => d.text),
+      front: () => this.docs.get(this.last)?.text ?? "",
+      follow: () => this.follow(),
+      again: () => this.again(),
+      tell: (what) => {
+        if (what) this.work.set("desk", what);
+        else this.work.delete("desk");
+        this.every({ method: "ocsr/work", params: { message: this.busy } });
+      },
     };
+  }
+  /** Finds out what is around the texts, which may be other than it was. */
+  private settle(more = false) {
+    const { later } = this.spec;
+    if (!later) return;
+    const turn = this.turn;
+    const mine = (this.settled = (more ? this.settled : Promise.resolve())
+      .then(() => later(this.place, more))
+      .then(
+        () => {
+          if (turn !== this.turn) return;
+          this.follow();
+          this.lend();
+        },
+        (e) => this.note(e.message),
+      )
+      .then(() => {
+        if (this.settled !== mine) return;
+        this.unsure = false;
+        this.again();
+      }));
+  }
+  /** Gives the server some files of the libraries in another form, as if somebody had them open. */
+  private lend() {
+    if (!this.live) return;
+    const now = this.spec.lent?.(this.place, [...this.wanted]) ?? new Map<string, string>();
+    for (const path of this.lent.keys())
+      if (!now.has(path)) {
+        this.lent.delete(path);
+        if (!this.docs.has(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+      }
+    for (const [path, text] of now) {
+      if (this.lent.get(path) === text) continue;
+      this.lent.set(path, text);
+      const textDocument = { uri: link(path), languageId: "python", version: this.next++, text };
+      this.say("textDocument/didOpen", { textDocument });
+    }
+  }
+  private again() {
+    for (const [path, list] of this.raw) if (this.docs.has(path)) this.found(path, list);
+  }
+  /** `import torch` was written: that may need another Python. While it is being typed there are `t`, `to` and `tor` too. */
+  private wants(text: string, now = true) {
+    const more = this.spec.wants?.(text).filter((m) => !this.wanted.has(m)) ?? [];
+    for (const m of more) this.wanted.add(m);
+    if (!more.length) return;
+    // Until it is clear whether another has it, nobody is told that it is not here.
+    this.unsure = !!this.spec.later;
+    if (now) this.soon("wants", 150, () => this.live && this.settle(true));
   }
   /** One timer per purpose; setting it again moves it. */
   private soon(what: string, ms: number, f: () => unknown) {
@@ -235,17 +315,14 @@ export class Session {
       this.since = this.fed = Date.now();
       this.told = "";
       this.follow();
+      for (const d of this.docs.values()) this.wants(d.text, false);
+      this.settle();
       for (const [path, d] of this.docs) this.open(path, d);
       this.tell({
         phase: "ready",
         version: (await this.tools.ensure(this.spec.tool)).version,
         caps: r.result.capabilities,
       });
-      if (this.spec.later)
-        void this.spec.later(this.place).then(
-          () => turn === this.turn && this.follow(),
-          (e) => this.note(e.message),
-        );
     } catch (e: any) {
       if (turn !== this.turn) return;
       this.launching = false;
@@ -269,6 +346,8 @@ export class Session {
   }
   private down() {
     this.live = false;
+    this.asideText = "";
+    this.lent.clear();
     this.child = undefined;
     this.showing.clear();
     this.work.clear();
@@ -341,6 +420,7 @@ export class Session {
       return void this.answer(m).then((result) => this.write(this.child, { id: m.id, result: result ?? null }));
     if (m.method === "textDocument/publishDiagnostics") {
       const path = place(p.uri);
+      if (path && this.lent.has(path) && !this.docs.has(path)) return; // nobody looks at it
       if (path && this.showing.has(path)) this.hide(path);
       else if (path && (!this.spec.shown || this.docs.has(path))) this.found(path, p.diagnostics);
     } else if (m.method === "$/progress") {
@@ -417,13 +497,42 @@ export class Session {
   private open(path: string, d: Doc) {
     this.hide(path);
     d.version = 1;
-    d.given = this.spec.seen?.(d.text, path) ?? d.text;
+    d.given = this.lent.get(path) ?? this.spec.seen?.(d.text, path) ?? d.text;
     d.tail = this.tail(d.text);
     this.say("textDocument/didOpen", {
       textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.given + d.tail },
     });
     this.pull(path, 20);
     this.check(path);
+    this.ahead(path, 0);
+  }
+  /** Lets the server find out now what it will be asked for soon. */
+  private ahead(path: string, ms: number) {
+    const { warm } = this.spec;
+    if (!warm) return;
+    this.soon("ahead" + path, ms, async () => {
+      await this.settled;
+      const text = this.docs.get(path)?.text;
+      if (this.live && text !== undefined) await warm(this.place, this, text).catch((e) => this.note(e.message));
+    });
+  }
+  private asides: Promise<Message | undefined> = Promise.resolve(undefined);
+  private asideText = "";
+  /** Asks about a text that is nobody's. One after the other: each takes the place of the one before. */
+  aside(text: string, position: { line: number; character: number }, method: string) {
+    return (this.asides = this.asides.then(() => {
+      if (!this.live) return;
+      const uri = ASIDE;
+      const document = { uri, languageId: "python", version: this.next, text };
+      if (!this.asideText) this.say("textDocument/didOpen", { textDocument: document });
+      else if (this.asideText !== text)
+        this.say("textDocument/didChange", {
+          textDocument: { uri, version: this.next },
+          contentChanges: [{ text }],
+        });
+      this.asideText = text;
+      return this.ask("textDocument/" + method, { textDocument: { uri }, position });
+    }));
   }
   /** Gives the server one window's text, unless it has it already. */
   private front(w: Window, path: string) {
@@ -433,6 +542,7 @@ export class Session {
     this.changed(path, d, mine, [{ text: mine }]);
   }
   private changed(path: string, d: Doc, text: string, contentChanges: any[]) {
+    this.last = path;
     const same = d.given === d.text;
     d.text = text;
     d.version++;
@@ -442,20 +552,23 @@ export class Session {
         list.flatMap((x) => moved(x, contentChanges) ?? []),
       );
     if (!this.live) return;
-    d.given = this.spec.seen?.(text, path) ?? text;
+    d.given = this.lent.get(path) ?? this.spec.seen?.(text, path) ?? text;
     if (!same || d.given !== text) contentChanges = [{ text: d.given }];
     const tail = this.tail(text);
     if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }];
     this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges });
     if (this.spec.pull) for (const other of this.docs.keys()) this.pull(other, other === path ? 120 : 500);
+    this.wants(text);
+    this.ahead(path, 600);
   }
   private leave(path: string) {
     if ([...this.windows].some((w) => w.texts.has(path))) return;
     if (this.spec.pull) this.found(path, []);
     this.docs.delete(path);
     this.problems.delete(path);
+    this.raw.delete(path);
     if (this.live) {
-      this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
+      if (!this.lent.has(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
       this.follow();
     }
   }
@@ -487,6 +600,10 @@ export class Session {
       });
   }
   private found(path: string, list: any[]) {
+    if (this.spec.doubtful) {
+      this.raw.set(path, list);
+      if (this.unsure) list = list.filter((d) => !this.spec.doubtful!(d));
+    }
     const text = this.docs.get(path)?.text;
     if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path, this.place);
     this.problems.set(
@@ -554,11 +671,15 @@ export class Session {
     const now = new Set(this.place.files());
     const changes = (paths ?? [...now.symmetricDifference(known)].slice(0, 3000))
       .filter((p) => now.has(p) || known.has(p))
+      // Of a text that is open it has every letter already. Told of a change on disk after each save, basedpyright forgets all
+      // it has found out about the libraries, and the next `torch.` takes a second again.
+      .filter((p) => !(this.docs.has(p) && now.has(p) && known.has(p)))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
     const along = this.spec.along?.(changes.map((c) => place(c.uri)!)) ?? [];
     if (along.length) void this.packages(along);
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
+    this.spec.files?.(this.place);
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
   }
@@ -571,7 +692,8 @@ export class Session {
   /** Packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
     if (!this.live) return;
-    await this.spec.later?.(this.place).catch(() => {});
+    this.settle();
+    await this.settled;
     this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
     // By itself it would wait five seconds for more of them. Settings, also those it has, make it look at once.
     this.told = "";
@@ -652,7 +774,9 @@ export class Session {
         if (!d) {
           const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "", checked: new Map() };
           this.docs.set(path, n);
+          this.last = path;
           if (this.live) {
+            this.wants(text);
             this.follow();
             this.open(path, n);
           }
@@ -679,10 +803,11 @@ export class Session {
     this.actor = w;
     const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method];
     const own = this.own[m.method];
+    if (m.method === "completionItem/resolve") Object.assign(p, this.whole(p));
     const reply = (r: Message) => {
       w.asked.delete(m.id!);
-      const result = (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null;
-      if (m.method === "textDocument/completion") calls(result);
+      let result = (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null;
+      if (m.method === "textDocument/completion") result = this.slim(calls(result));
       const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
       if (r.error && !ours.length) return this.send(w, { id: m.id, error: r.error });
       if (m.method !== "textDocument/codeAction") return this.send(w, { id: m.id, result });
@@ -718,11 +843,32 @@ export class Session {
       const around = this.spec.around?.[m.method!];
       if (!around) return ask().then(reply);
       const text = (path && w.texts.get(path)) || "";
-      return around({ place: this.place, session: this, path: path ?? "", text, params: p, ask }).then(reply, (e) => {
-        this.note(e.stack ?? e.message);
-        reply({ result: null });
-      });
+      return Promise.race([this.settled, sleep(PATIENCE, null, { ref: false })])
+        .then(() => around({ place: this.place, session: this, path: path ?? "", text, params: p, ask }))
+        .then(reply, (e) => {
+          this.note(e.stack ?? e.message);
+          reply({ result: null });
+        });
     });
+  }
+  /** A list as the window needs it to show it: a thousand names say many times where they are from, and that has to come through
+   *  the tunnel with each letter. */
+  private slim(list: any) {
+    const items: any[] = Array.isArray(list) ? list : (list?.items ?? []);
+    if (!items.length) return list;
+    const n = this.next++;
+    this.lists.set(n, items);
+    if (this.lists.size > 8) this.lists.delete(this.lists.keys().next().value!);
+    const out = items.map((x, i) => (x.data === undefined ? x : { ...x, data: [n, i] }));
+    return Array.isArray(list) ? out : { ...list, items: out };
+  }
+  private whole(item: any) {
+    const [n, i] = Array.isArray(item.data) ? item.data : [];
+    return this.lists.get(n)?.[i] ?? {};
+  }
+  /** What the server has found in a document, before anything was made of it. */
+  said(path: string): any[] {
+    return this.raw.get(path) ?? [];
   }
   /** The text the server holds for a document. */
   text(path: string) {

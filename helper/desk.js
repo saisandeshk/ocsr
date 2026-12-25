@@ -352,7 +352,9 @@ function size(/** @type {Site} */ s) {
   if (!s.rect) return;
   const fit = Math.max(0.6, Math.min(1, Math.floor((s.rect[2] / s.needs) * 100) / 100)),
     scale = hosts.hosts[hostOf(s.url)]?.zoom ?? fit;
-  host.lay(s.view, s.rect, scale);
+  // In the app all pages of a host have one size between them. A wide one behind another tab must not make the one in front small:
+  // it gets its own when it is shown.
+  host.lay(s.view, s.rect, s.view.classList.contains("shown") ? scale : undefined);
   if (scale !== s.scale) {
     s.scale = scale;
     s.page?.post({ ask: "size", scale, needs: s.needs });

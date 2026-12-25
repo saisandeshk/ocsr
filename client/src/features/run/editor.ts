@@ -3,7 +3,8 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 import { explain, type AsmLine } from "../../../../shared/asm";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
-import { dismiss, fail, toast } from "../../core/toast.svelte";
+import { on } from "../../core/events.svelte";
+import { change, dismiss, fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { get } from "./libraries";
 import { runner } from "./run.svelte";
@@ -22,16 +23,23 @@ const going = new Set<string>();
 /** Gets packages that a file names and that are not there. The editor hears by itself when they are. */
 async function install(m: typeof M, uri: string, names: string[]) {
   const path = ide.pathOf(m.Uri.parse(uri));
-  const all = new Intl.ListFormat("en-GB").format(names);
+  const list = new Intl.ListFormat("en-GB");
+  const all = list.format(names);
   if (!path || going.has(all)) return;
   going.add(all);
   const id = toast(`Installing ${all}`, { stay: true });
+  // For Python there may be more to it: what else the program needs and has had from another Python until now.
+  const more = on("python", (e) => {
+    if (e.phase === "installing" && names.every((n) => e.modules.includes(n)))
+      change(id, { text: `Installing ${list.format(e.modules)}` });
+  });
   try {
     await api.post("/packages/add", { names, workspace: desk.ws!.id, path });
     toast(`${all} ${names.length > 1 ? "are" : "is"} here`, { kind: "ok" });
   } catch (e) {
     fail(e);
   } finally {
+    more();
     dismiss(id);
     going.delete(all);
   }

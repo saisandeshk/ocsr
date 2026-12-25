@@ -14,6 +14,7 @@ import { cache } from "./config.ts";
 import { Fail, inside } from "./http.ts";
 import { tool } from "./modules/run/guard.ts";
 import type { Workspaces } from "./modules/workspaces.ts";
+import type { Pythons } from "./python.ts";
 import { searchPath, which, type Tools } from "./tools.ts";
 
 export type Kind = "node" | "rust" | "go";
@@ -454,7 +455,9 @@ export default function (app: App) {
     )
       throw new Fail(400, "Say which packages.");
     const dir = app.use<Workspaces>("workspaces").dir(String(workspace));
-    await all.add(names, inside(dir, String(path)), dir);
+    const file = inside(dir, String(path));
+    if (/\.(pyi?|ipynb)$/i.test(file)) await app.use<Pythons>("pythons").add(names, file, dir);
+    else await all.add(names, file, dir);
     return { ok: true };
   });
 }

@@ -1,12 +1,14 @@
 <script lang="ts">
   // Which language server looks after this file and what it is doing. Silent when all is well.
   import { FileText, RotateCw } from "@lucide/svelte";
+  import { hasCells } from "../../../../shared/cells";
   import { serversFor } from "../../../../shared/lsp";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
   import { languages as all } from "./languages.svelte";
+  import { called, python, says } from "./python.svelte";
   const names = $derived((serversFor[ide.lang] || []).filter((n) => all.servers[n]));
   const main = $derived(all.servers[names[0]]);
   const bad = $derived(names.find((n) => all.servers[n].phase === "failed"));
@@ -15,13 +17,47 @@
   const doing = $derived(
     main?.phase === "starting" ? (main.message === "Reconnecting" ? "reconnecting" : "starting") : main?.work || "",
   );
-  const items = (): Item[] =>
-    names.flatMap((n, i) => [
+  // A program says here what runs it. A file with cells has its own place for that, beside its session.
+  const doc = $derived(ide.lang === "python" ? (ide.tab?.doc ?? null) : null);
+  let cells = $state(false);
+  $effect(() => {
+    if (!doc) return;
+    const { model, path } = doc;
+    let soon = 0;
+    const look = () => {
+      cells = hasCells(path, model.getValue());
+      void python.look();
+    };
+    look();
+    const typed = model.onDidChangeContent(() => {
+      clearTimeout(soon);
+      soon = window.setTimeout(look, 700);
+    });
+    return () => {
+      clearTimeout(soon);
+      typed.dispose();
+    };
+  });
+  const runs = $derived(doc && !cells ? python.which : null);
+  const items = (): Item[] => [
+    ...(runs ? [...python.items(), "line" as const] : []),
+    ...names.flatMap((n, i): Item[] => [
       ...(i ? ["line" as const] : []),
       { heading: [n, all.servers[n].version].filter(Boolean).join(" ") },
       { label: all.servers[n].phase === "failed" ? "Try again" : "Restart", icon: RotateCw, run: () => all.restart(n) },
       { label: "Show its log", icon: FileText, run: () => void all.log(n).catch(fail) },
-    ]);
+    ]),
+  ];
+  const hint = $derived(
+    bad ? all.servers[bad].message || "" : runs ? says(runs) : [names[0], main?.version].filter(Boolean).join(" "),
+  );
+  /** Which others there are is asked when the pointer comes near, so that the menu has them when it opens. */
+  const near = () => (runs ? python.list().catch(() => {}) : undefined);
+  const show = async (toggle: (e?: Event) => void, e: Event) => {
+    const at = e.currentTarget;
+    await near();
+    toggle({ currentTarget: at } as any);
+  };
 </script>
 
 {#if tool}
@@ -33,16 +69,14 @@
   </span>
 {/if}
 {#if main && (!tool || main.phase === "ready")}
-  <Menu {items} align="end" width={210}>
+  <Menu {items} align="end" width={runs ? 300 : 210}>
     {#snippet button({ toggle })}
-      <button
-        class={["s", { bad }]}
-        onclick={toggle}
-        {@attach tip(bad ? all.servers[bad].message || "" : [names[0], main.version].filter(Boolean).join(" "))}
-      >
-        {#if doing}<i class="dot"></i>{/if}{bad ? `${bad} is not running` : names[0]}{#if doing && !bad}<span
-            class="doing cut"
-          >
+      <button class={["s", { bad }]} onpointerenter={near} onclick={(e) => show(toggle, e)} {@attach tip(hint)}>
+        {#if doing}<i class="dot"></i>{/if}{bad
+          ? `${bad} is not running`
+          : runs
+            ? called(runs)
+            : names[0]}{#if doing && !bad}<span class="doing cut">
             {doing}
           </span>{/if}
       </button>

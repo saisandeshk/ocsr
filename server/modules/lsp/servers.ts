@@ -6,6 +6,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import type { Libs } from "../../libs.ts";
 import { goWork, type Packages } from "../../packages.ts";
+import { imports } from "../../../shared/python.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
@@ -14,6 +15,11 @@ import * as crates from "./crates.ts";
 import * as golang from "./golang.ts";
 import * as headers from "./headers.ts";
 import * as node from "./node.ts";
+import { absent } from "./python/absent.ts";
+import python_, { modules, warm } from "./python/index.ts";
+import { clear, lent } from "./python/lent.ts";
+import { types } from "./python/types.ts";
+import { wanted, type Wanted } from "./python/wanted.ts";
 import { fromRustc } from "./rustc.ts";
 import type { Message, Session } from "./session.ts";
 import * as shell from "./shell.ts";
@@ -27,11 +33,23 @@ export type Place = {
   tools: Tools;
   packages: Packages;
   libs: Libs;
-  /** The Python that runs this folder's programs. */
-  python: () => Promise<string>;
+  /** The Python that has what the programs want. `now`: the one in use, which stays while no other has more of it. */
+  python: (w: Wanted, now?: string) => Promise<string>;
+  /** Whether the desk gets a module for Python with one click, and what one types to get any other. */
+  offers: (module: string) => boolean;
+  byHand: (module: string, path: string) => string;
   files: () => string[];
   open: () => string[];
+  /** What is written in the files that are open, and in the one that was opened or written in last. */
+  texts: () => string[];
+  front: () => string;
   memo: Record<string, any>;
+  /** The settings have changed: the server gets them again. */
+  follow: () => void;
+  /** The problems that the server found are looked at again: more is known of what is around. */
+  again: () => void;
+  /** What is being prepared, for the line at the bottom of the window. Nothing when it is done. */
+  tell: (what: string) => void;
 };
 export type Launch = { cmd: string; args: string[]; env?: Record<string, string>; init?: any };
 /** A question on its way: `ask` passes it on to the server. */
@@ -48,8 +66,13 @@ export type Spec = {
   launch: (p: Place) => Promise<Launch>;
   /** What the server may ask for. Asked again when files come and go, and sent on when the answer changed. */
   settings?: (p: Place) => any;
-  /** Slow preparation that may finish after the server is up. The settings are asked again afterwards. */
-  later?: (p: Place) => Promise<unknown>;
+  /** Slow preparation that may finish after the server is up. The settings are asked again afterwards. `more`: only because a text
+   *  wants something new. */
+  later?: (p: Place, more?: boolean) => Promise<unknown>;
+  /** What a text wants of its surroundings. When there is something new, they are prepared again. */
+  wants?: (text: string) => string[];
+  /** A problem that may be none once they are. */
+  doubtful?: (d: any) => boolean;
   /** It only reports problems when asked. This asks for those of one file. */
   pull?: (x: Omit<Around, "params" | "ask">) => Promise<any[] | undefined>;
   /** Which other files have changed when these have: packages that came with the file that lists them. */
@@ -68,6 +91,12 @@ export type Spec = {
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
   /** Takes a question on its way, to add to what the server says or to answer it from elsewhere. */
   around?: Record<string, (x: Around) => Promise<Message>>;
+  /** Files of libraries that it is given in another form than they have on disk, for what the texts want. */
+  lent?: (p: Place, wanted: string[]) => Map<string, string>;
+  /** Asks ahead of the reader what a text will make them ask. */
+  warm?: (p: Place, session: Session, text: string) => Promise<unknown>;
+  /** Files came, went or changed. */
+  files?: (p: Place) => void;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
   /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
@@ -282,6 +311,9 @@ export const specs: Record<string, Spec> = {
     diagnose: complaint,
     mend: {
       "textDocument/hover": cHover,
+      // In front of the numbers of a list `[0]=` says nothing.
+      "textDocument/inlayHint": (r: any[]) =>
+        r.filter((h) => !/^\[\d+\]=/.test(typeof h.label === "string" ? h.label : (h.label[0]?.value ?? ""))),
       "textDocument/codeAction": (r: any[], _, asked) => {
         const ours = asked.context.diagnostics.some((d: any) =>
           d.fixes?.some((f: any) => /^Add #include/.test(f.title)),
@@ -304,10 +336,18 @@ export const specs: Record<string, Spec> = {
   basedpyright: {
     tool: "basedpyright",
     seen,
-    fitting: (list, text, path) => slips.python(certain(fitting(list, text, path), text), text),
-    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: python(d.message) }),
+    fitting: (list, text, path, p) =>
+      slips.python(absent(certain(fitting(list, text, path), text), text, path, p), text),
+    diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: clear(python(d.message)) }),
     mend: {
-      "textDocument/inlayHint": (r: any[]) => r.filter(telling),
+      "textDocument/inlayHint": (r: any[]) =>
+        r
+          .map((h) => ({
+            ...h,
+            label:
+              typeof h.label === "string" ? clear(h.label) : h.label.map((p: any) => ({ ...p, value: clear(p.value) })),
+          }))
+          .filter(telling),
       // To be quiet about a complaint is offered last, and only for those that one sees.
       "textDocument/codeAction": (r: any[], _, asked) => {
         const quiet = (a: any) => /^Add `# pyright: ignore\[(\w+)\]`/.exec(a.title)?.[1];
@@ -323,17 +363,37 @@ export const specs: Record<string, Spec> = {
       p.memo.python = p.tools.quickPython(p.dir);
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
-    async later(p) {
-      p.memo.python = await p.python();
+    async later(p, more) {
+      const now = p.memo.python;
+      p.memo.python = await p.python(wanted(p), more ? now : undefined);
+      if (more && p.memo.python === now) return;
+      p.memo.lists?.clear();
+      const { names } = modules(p.memo.python);
+      void names.learn(p.tell).then(p.again);
+      p.memo.site = await names.where;
+      names.files(p.files());
+      types(p.tools).then(
+        (dirs) => {
+          p.memo.types = dirs;
+          p.follow();
+        },
+        () => {}, // without them it knows less of pandas and sklearn, and nothing else is missing
+      );
     },
+    wants: imports,
+    doubtful: (d) => d.code === "reportMissingImports" || d.code === "reportAttributeAccessIssue",
+    lent: (p, wanted) => lent(wanted, p.memo.site ?? []),
+    around: python_,
+    files: (p) => p.memo.python && modules(p.memo.python).names.files(p.files()),
+    warm,
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },
       basedpyright: {
         disableOrganizeImports: true,
         analysis: {
           typeCheckingMode: "standard",
-          extraPaths: p.memo.path ?? [],
-          autoImportCompletions: true,
+          extraPaths: [...(p.memo.path ?? []), ...(p.memo.types ?? [])],
+          autoImportCompletions: false, // python/names.ts has them from every package, and knows which are likely
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,
           diagnosticMode: "openFilesOnly",

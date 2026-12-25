@@ -6,7 +6,8 @@ import { addressOf, notebookAt } from "../../../shared/notebooks.ts";
 import { langOf } from "../../../shared/syntax.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
-import { imports, type Pythons } from "../../python.ts";
+import { imports } from "../../../shared/python.ts";
+import type { Pythons } from "../../python.ts";
 import type { Files } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { Book, type Host } from "./book.ts";
@@ -33,7 +34,8 @@ export class Books {
     this.host = {
       store: this.store,
       tidy: () => this.store.sweep([...this.web.refs(), ...[...this.all.values()].flatMap((b) => [...b.refs()])]),
-      python: async (dir, text) => (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")))).python,
+      python: async (dir, top, text) =>
+        (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")), top)).python,
       pip: (exe, version) => pythons().pip(exe, version),
       packages: (paths) => app.emit("packages", { paths }),
       path: (workspace, paths) => app.emit("path", { workspace, paths }),

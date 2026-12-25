@@ -34,10 +34,33 @@ export function prose(c: any, lang: string): M.IMarkdownString {
 
 /* ── Completion ──────────────────────────────────────────────────────────── */
 
+/** What a suggestion is, as it stands in a program: servers give its name in one place and the rest in another. */
+export function shape(i: any, lang: string): string {
+  const detail: string = i.detail?.trim() ?? "";
+  const label: string = i.label.trim();
+  if (!detail || i.kind === 17 || i.kind === 19) return ""; // a file or a folder is what its name says
+  const name = /[\w$]+(?:::\w+)*!?/.exec(label)?.[0] ?? label;
+  if (/^(func|fn)\s*[(<]/.test(detail)) return detail.replace(/^(func|fn)\s*/, `$1 ${name}`);
+  if (!/^(c|cpp)$/.test(lang)) return detail;
+  const whole = label + (i.labelDetails?.detail ?? "");
+  const ways = /^\[(\d+) overloads\]$/.exec(detail)?.[1];
+  return ways ? `${whole} // in ${ways} ways` : `${detail}${/[*&]$/.test(detail) ? "" : " "}${whole}`;
+}
+/** What stands beside the list: that, in the colors of the language, and what is said about it. */
+export function beside(i: any, lang: string): M.IMarkdownString | undefined {
+  const said = i.documentation ? prose(i.documentation, lang).value : "";
+  const is = shape(i, lang);
+  if (!is || said.startsWith("```")) return said ? { value: said } : undefined;
+  // Where it would come from is said in words: "Add import from "react"".
+  const [, words = "", rest = is] = /^((?:Add|Update|Change) [^\n]*)\n?([^]*)$/.exec(is) ?? [];
+  const code = rest && "```" + lang + "\n" + rest + "\n```";
+  return { value: [words, code, said].filter(Boolean).join("\n\n---\n") };
+}
+
 const kinds = [18, 18, 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 15, 17, 28, 19, 20, 21, 23, 16, 14, 6, 10, 11, 24];
 const spans = (e: any) => (e.insert ? { insert: range(e.insert), replace: range(e.replace) } : range(e.range || e));
 /** Monaco keeps the item it was given, so the original travels along for the moment it is resolved. */
-export type Suggestion = M.languages.CompletionItem & { lsp: any };
+export type Suggestion = M.languages.CompletionItem & { lsp: any; lang: string };
 export function suggestions(
   r: any,
   m: Model,
@@ -60,13 +83,13 @@ export function suggestions(
       const text = i.textEdit?.newText ?? (base.editRange && i.textEditText) ?? i.insertText ?? label;
       return {
         lsp: base.data !== undefined && i.data === undefined ? { ...i, data: base.data } : i,
+        lang: m.getLanguageId(),
         label: i.labelDetails ? { label, ...i.labelDetails } : label,
         kind: kinds[i.kind || 1],
         insertText: text,
         insertTextRules: snippet ? 4 : 0,
         range: i.textEdit ? spans(i.textEdit) : base.editRange ? spans(base.editRange) : word,
-        detail: i.detail,
-        documentation: i.documentation && prose(i.documentation, m.getLanguageId()),
+        documentation: beside(i, m.getLanguageId()),
         sortText: i.sortText,
         filterText: i.filterText,
         preselect: i.preselect,

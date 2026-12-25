@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { beside, shape } from "../client/src/features/languages/convert.ts";
 import { telling } from "../server/modules/lsp/certain.ts";
 import { cHover, complaint } from "../server/modules/lsp/clang.ts";
 import { shell } from "../server/modules/lsp/slips.ts";
 import { python, rust } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
+import { labels, speak } from "./lib/server.ts";
 
 // The real language servers. The first time on a machine they are fetched, which these tests do not wait for: then they skip.
 let d: Desk;
@@ -19,92 +21,8 @@ before(async () => {
   dir = (await d.api("GET", "/workspaces/" + w)).data.dir;
 });
 after(() => d.stop());
-async function server(name: string, path: string, languageId: string, text: string, here = { id: w, dir }) {
-  await d.api("PUT", `/workspaces/${here.id}/file/${path}`, { text });
-  const uri = `file://${here.dir}/${path}`;
-  const ws = new WebSocket(`${d.base.replace("http", "ws")}/ws/lsp/${here.id}/${name}`, {
-    headers: { Authorization: "Bearer " + d.key },
-  } as any);
-  const wait = new Map<number, (r: any) => void>();
-  const said: any[] = [];
-  let next = 1;
-  let phase = "";
-  const hear = new Set<() => void>();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(String(e.data));
-    if (m.method === "ocsr/state") phase = m.params.phase;
-    else if (m.method === undefined) {
-      wait.get(m.id)?.(m);
-      wait.delete(m.id);
-    } else if (m.id !== undefined) ws.send(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: null }));
-    if (m.method) said.push(m);
-    hear.forEach((f) => f());
-  };
-  await new Promise((ok, no) => {
-    ws.onopen = ok;
-    ws.onerror = no;
-  });
-  const send = (m: object) => ws.send(JSON.stringify({ jsonrpc: "2.0", ...m }));
-  const until = <T>(f: () => T | undefined | false, ms = 20000) =>
-    new Promise<T | null>((ok) => {
-      const look = () => {
-        const r = f();
-        if (r) {
-          clearTimeout(t);
-          hear.delete(look);
-          ok(r as T);
-        }
-      };
-      const t = setTimeout(() => {
-        hear.delete(look);
-        ok(null);
-      }, ms);
-      hear.add(look);
-      look();
-    });
-  const ready = await until(() => phase === "ready", 12000);
-  if (!ready) {
-    ws.close();
-    return null;
-  }
-  send({ method: "textDocument/didOpen", params: { textDocument: { uri, languageId, version: 1, text } } });
-  return {
-    uri,
-    ask: (method: string, line: number, character: number, more = {}) =>
-      new Promise<any>((ok) => {
-        wait.set(next, (r) => ok(r.result));
-        send({
-          id: next++,
-          method: method.includes("/") ? method : "textDocument/" + method,
-          params: { textDocument: { uri }, position: { line, character }, ...more },
-        });
-      }),
-    problems: () =>
-      until(
-        () =>
-          said.findLast(
-            (m) =>
-              m.method === "textDocument/publishDiagnostics" && m.params.uri === uri && m.params.diagnostics.length,
-          )?.params.diagnostics,
-      ),
-    /** One that is like this, of the last ones said. */
-    problem: (like: (x: any) => boolean) =>
-      until(() =>
-        said
-          .findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri)
-          ?.params.diagnostics.find(like),
-      ),
-    save: () => send({ method: "textDocument/didSave", params: { textDocument: { uri }, text } }),
-    /** Nothing is wrong any more. */
-    clean: () =>
-      until(() => {
-        const last = said.findLast((m) => m.method === "textDocument/publishDiagnostics" && m.params.uri === uri);
-        return last && !last.params.diagnostics.some((x: any) => x.severity < 4);
-      }),
-    close: () => ws.close(),
-  };
-}
-const labels = (r: any) => (r?.items ?? r ?? []).map((x: any) => x.label.trim().replace(/[(…].*$/, ""));
+const server = (name: string, path: string, languageId: string, text: string, here = { id: w, dir }) =>
+  speak(d, here, name, path, languageId, text);
 
 test("C: members complete, a hover reads like a manual, mistakes are found", async (t) => {
   const s = await server(
@@ -400,7 +318,7 @@ test("a package that a cell installs is there at once, and the checker knows it"
 
   const s = await server("basedpyright", "uses.py", "python", "import ocsr_tiny\nprint(ocsr_tiny.four())\n", here);
   if (!s) return t.skip("basedpyright is not here yet");
-  assert.match((await s.problems())!.map((x: any) => x.message).join(), /could not be resolved/);
+  assert.match((await s.problems())!.map((x: any) => x.message).join(), /ocsr_tiny is not installed here/);
   const w = await new Win(d, here.id, "cells.py").open();
   const [a] = await w.run(
     "!pip install -q ./ocsr_tiny-1.0-py3-none-any.whl && echo done\nimport ocsr_tiny\nocsr_tiny.four()",
@@ -425,13 +343,44 @@ test("what a cell puts on Python's path, the checker finds as well", async (t) =
     here,
   );
   if (!s) return t.skip("basedpyright is not here yet");
-  assert.match((await s.problems())!.map((x: any) => x.message).join(), /could not be resolved/);
+  assert.match(
+    (await s.problems())!.map((x: any) => x.message).join(),
+    /helper_of_mine is in elsewhere\/src, and from this file Python does not look there/,
+  );
   const w = await new Win(d, here.id, "cells.py").open();
   const [a] = await w.run("import sys\nsys.path.append('elsewhere/src')\nimport helper_of_mine\nhelper_of_mine.six()");
   assert.equal(a.text, "6");
   assert.ok(await s.clean(), "it has looked there");
   w.close();
   s.close();
+});
+test("beside a suggestion stands what it is, as its language writes it", () => {
+  const is = (lang: string, label: string, detail: string, more = {}) => shape({ label, detail, ...more }, lang);
+  assert.equal(is("go", "Split", "func(s string, sep string) []string"), "func Split(s string, sep string) []string");
+  assert.equal(
+    is("rust", "entry(…)", "fn(&mut self, K) -> Entry<'_, K, V>"),
+    "fn entry(&mut self, K) -> Entry<'_, K, V>",
+  );
+  assert.equal(is("c", " strlen(const char *)", "size_t"), "size_t strlen(const char *)");
+  assert.equal(
+    is("c", "strdup", "char *", { labelDetails: { detail: "(const char *)" } }),
+    "char *strdup(const char *)",
+  );
+  assert.equal(is("cpp", "push_back(…)", "[2 overloads]"), "push_back(…) // in 2 ways");
+  assert.equal(is("c", "stdio.h", "/usr/include", { kind: 17 }), "");
+  const value = (i: object, lang: string) => beside({ label: "useState", ...i }, lang)?.value;
+  assert.equal(
+    value(
+      { detail: 'Add import from "react"\nfunction useState(): void', documentation: "Keeps a value." },
+      "javascript",
+    ),
+    'Add import from "react"\n\n---\n```javascript\nfunction useState(): void\n```\n\n---\nKeeps a value.',
+  );
+  assert.equal(
+    value({ documentation: { kind: "markdown", value: "```python\nclass A()\n```" }, detail: "A" }, "python"),
+    "```python\nclass A()\n```",
+  );
+  assert.equal(value({}, "go"), undefined);
 });
 test("a type behind a name is one that is known and short", () => {
   const kept = [": int", "-> list[str]", ": DataFrame"].map((label) => ({ kind: 1, label }));

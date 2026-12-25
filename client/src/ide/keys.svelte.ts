@@ -108,6 +108,9 @@ const list = Object.entries(table).flatMap(([group, rows]) =>
       const e = target();
       if (!e) return;
       e.focus();
+      // The key that brings the list opens and closes, once it is there, what is said beside it.
+      if (/triggerSuggest$/.test(id) && e.getDomNode()?.querySelector(".suggest-widget.visible"))
+        return e.trigger("keys", "toggleSuggestionDetails", null);
       const a = e.getAction(id);
       return a ? a.run() : e.trigger("keys", id, null);
     },

@@ -5,7 +5,10 @@ import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 import { setHoverDelegateFactory } from "monaco-editor/base/browser/ui/hover/hoverDelegateFactory.js";
 import { TokenizationRegistry } from "monaco-editor/editor/common/languages.js";
 import { RenameWidget } from "monaco-editor/editor/contrib/rename/browser/renameWidget.js";
+import { SuggestDetailsWidget } from "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js";
 import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
+import { Dimension } from "monaco-editor/base/browser/dom.js";
+import { ContentHoverWidget } from "monaco-editor/editor/contrib/hover/browser/contentHoverWidget.js";
 import { WorkbenchHoverDelegate } from "monaco-editor/platform/hover/browser/hover.js";
 import { IInstantiationService } from "monaco-editor/platform/instantiation/common/instantiation.js";
 import { INITIAL, type StateStack } from "@shikijs/vscode-textmate";
@@ -30,6 +33,16 @@ RenameWidget.prototype._show = function () {
   box.focus();
   box.setSelectionRange(Number(box.getAttribute("selectionStart")), Number(box.getAttribute("selectionEnd")));
 };
+// Beside the list there is room for a sentence that one can read. Where there is less, Monaco makes it narrower.
+const size = Object.getOwnPropertyDescriptor(SuggestDetailsWidget.prototype, "size")!.get!;
+Object.defineProperty(SuggestDetailsWidget.prototype, "size", {
+  get() {
+    const s = size.call(this);
+    return s.width < 460 ? s.with(460) : s;
+  },
+});
+// And below a name for more than its first lines. What says less takes less.
+ContentHoverWidget._lastDimensions = new Dimension(0, 420);
 // The browser sends cut, copy and paste to where the page's selection is, not to what has the focus. A box that closes leaves
 // the selection outside, and Ctrl+X did nothing until the next click: the editor that has the focus takes it back.
 function hold() {

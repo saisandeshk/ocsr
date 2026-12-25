@@ -381,7 +381,8 @@ export class Builder {
     const shared = [...p.headers, ...p.include].map((h) =>
       statSync(h).isFile() ? h + "\n" + readFileSync(h, "utf8") : h,
     );
-    const read = (f: string) => relative(j.cwd, f) || basename(f);
+    // "-o.c" would be an option.
+    const read = (f: string) => (relative(j.cwd, f) || basename(f)).replace(/^-/, "./-");
     const parts = await Promise.all(
       p.files.map(async (f) => {
         const { gcc, args } = await this.compiler(j, f, p);
