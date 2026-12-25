@@ -3,6 +3,7 @@
 //
 // What it knows lies in the one folder of ocsr on this laptop (folder.js), as the scripts wrote it: a laptop that one of them has
 // set up works here at once.
+import { createHmac, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -55,38 +56,45 @@ function learn(/** @type {string} */ said) {
       .replace(/^\.+/, "");
   return port > 0 && port < 65536 && /^[\w.~+/=-]{8,200}$/.test(key) && name ? { port: String(port), key, name } : null;
 }
-/** What the desk behind a way answers: a status, 0 when nobody is there, -1 when somebody is, but says nothing. */
-function knock(/** @type {Pick<Way, "open">} */ way, /** @type {number} */ port, /** @type {string} */ key) {
-  return /** @type {Promise<number>} */ (
-    new Promise((done) => {
-      setTimeout(done, 5000, -1).unref();
-      way.open(port).then(
-        (s) =>
-          http
-            .get(
-              {
-                path: "/api/about",
-                headers: { host: `127.0.0.1:${port}`, authorization: "Bearer " + key, connection: "close" },
-                createConnection: () => s,
-              },
-              (r) => {
-                done(r.statusCode ?? 0);
-                r.resume();
-              },
-            )
-            .on("error", () => done(0)),
-        () => done(0),
-      );
-    })
+/** Is it our desk that answers? While it is away, anyone on a shared machine could listen in its place. So it is not told the key,
+ *  but has to show that it knows it. `port`: the desk's own, on its machine. 200: yes; 401: a desk with another key; 426: one from
+ *  before this question; 0: somebody else; -1: whoever it is says nothing. Fails when nobody is there.
+ *  @param {() => Promise<import("node:stream").Duplex>} open @param {number} port @param {string} key @returns {Promise<number>} */
+async function meet(open, port, key) {
+  const word = randomBytes(16).toString("hex"),
+    s = await open();
+  return new Promise((done, fail) => {
+    setTimeout(() => (done(-1), s.destroy()), 5000).unref();
+    const to = { path: "/health?prove=" + word, headers: { host: `127.0.0.1:${port}`, connection: "close" } };
+    http
+      .get({ ...to, createConnection: () => s }, (r) => {
+        let said = "";
+        r.setEncoding("utf8").on("data", (d) => (said += d).length > 1000 && r.destroy());
+        r.once("close", () => {
+          const proof = createHmac("sha256", key).update(`desk ${port} ${word}`).digest("hex");
+          const is = /"app":"ocsr"/.test(said) && (/"proof":"(\w+)"/.exec(said)?.[1] ?? "none");
+          done(!is ? 0 : is === "none" ? 426 : is === proof ? 200 : 401);
+        });
+      })
+      .on("error", fail);
+  });
+}
+const knock = (/** @type {Pick<Way, "open">} */ way, /** @type {number} */ port, /** @type {string} */ key) =>
+  Promise.race([
+    meet(() => way.open(port), port, key).catch(() => 0),
+    /** @type {Promise<number>} */ (new Promise((done) => setTimeout(done, 5000, -1).unref())),
+  ]);
+/** The same on a port of this laptop. */
+const here = (/** @type {number} */ local, /** @type {number} */ port, /** @type {string} */ key) =>
+  meet(async () => connect(local, "127.0.0.1"), port, key);
+/** Is it our own desk that answers there, through somebody else's tunnel? */
+const ours = (/** @type {number} */ local, /** @type {number} */ port, /** @type {string} */ key) =>
+  here(local, port, key).then(
+    (is) => is === 200,
+    () => false,
   );
-}
-/** Is it our own desk that answers on a port of this laptop, through somebody else's tunnel? Only then does it see the key. */
-async function ours(/** @type {number} */ port, /** @type {string} */ key) {
-  const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(3000) }).catch(() => null);
-  if ((await r?.json().catch(() => null))?.app !== "ocsr") return false;
-  const open = async (/** @type {number} */ p) => connect(p, "127.0.0.1");
-  return (await knock({ open }, port, key)) === 200;
-}
+const older = (/** @type {string} */ h) =>
+  `The desk on ${h} is older than this app. It takes about a minute to bring it up to date, and what runs there is stopped.`;
 /** An address as it is written down. */
 function written(/** @type {string} */ to) {
   try {
@@ -100,6 +108,10 @@ const networks = () => JSON.stringify(Object.values(networkInterfaces()).map((al
 export class Link extends EventEmitter {
   /** @type {{ origin: string, key: string } | null} */
   config = null;
+  /** The desk's port on its machine. */
+  #port = 0;
+  /** A person has said that an old desk may be brought up to date. */
+  #agreed = false;
   /** @type {Status} */
   #is = { state: "none" };
   /** @type {New | null} */
@@ -145,12 +157,20 @@ export class Link extends EventEmitter {
     if (this.#now && this.#now.name === get(this.#settings, "use")) this.retry(true);
     else void this.#keep();
   }
+  /** Who answers at the desk's address, for the page of the window: 200, 401 when the key is another one, else 0. */
+  async knock() {
+    if (!this.config) return 0;
+    const is = await here(Number(new URL(this.config.origin).port), this.#port, this.config.key);
+    if (is < 0) throw new Error("Nobody answers");
+    return is === 426 ? 0 : is;
+  }
   /** `asked`: by a person, and not only because the window came to the front. */
   retry(asked = false) {
     // Unless they are at it already, and typing.
     if (asked && this.#is.offer === "again") return void (this.#adding || this.add(this.#is.to ?? ""));
     if (asked) {
       this.#wanted = true;
+      if (this.#is.offer === "renew") this.#agreed = true;
       if (this.#is.state === "down") this.#tell({ state: "connecting" });
     }
     const n = this.#now;
@@ -250,10 +270,11 @@ export class Link extends EventEmitter {
     if (is.state === "down") this.#door.shut(false);
     this.#say();
   }
-  #set(/** @type {number | string} */ port, /** @type {string} */ key) {
-    const origin = `http://127.0.0.1:${port}`;
+  #set(/** @type {number} */ local, /** @type {number} */ port, /** @type {string} */ key) {
+    const origin = `http://127.0.0.1:${local}`;
+    this.#port = port;
     if (this.config?.origin === origin && this.config.key === key) return;
-    this.config = port ? { origin, key } : null;
+    this.config = local ? { origin, key } : null;
     this.emit("config", this.config);
   }
   /** For whoever has to find out what went wrong. Never what a person has typed. */
@@ -293,7 +314,7 @@ export class Link extends EventEmitter {
     if (!this.machines().some((m) => m.used)) {
       way?.end();
       await this.#door.close();
-      this.#set(0, "");
+      this.#set(0, 0, "");
       return this.#tell({ state: "none" });
     }
     let pause = 1;
@@ -338,10 +359,10 @@ export class Link extends EventEmitter {
         if (turn !== this.#turn) throw gaveUp();
       };
     if (direct) await door.close();
-    else if (!(await this.#open(file, port, key))) return this.#borrow(local(), key, still);
+    else if (!(await this.#open(file, port, key))) return this.#borrow(local(), port, key, still);
     still();
     // The window may knock at once: whoever is early waits behind the door.
-    this.#set(local(), key);
+    this.#set(local(), port, key);
     door.shut(this.#is.state !== "down");
 
     const way = (now.way ??= await this.#reach(a, now.stop.signal));
@@ -360,18 +381,19 @@ export class Link extends EventEmitter {
       put(file, "key", said.key);
       if (direct) put(file, "local", said.port);
       [port, key] = [Number(said.port), said.key];
-      this.#set(local(), key);
+      this.#set(local(), port, key);
       return true;
     };
     let missing = 0,
-      silent = 0;
+      silent = 0,
+      sorry = "";
     door.missed = () => missing || this.#wake(false);
     for (;;) {
       const is = await within(knock(way, port, key));
       still();
-      if (is > 0 && is !== 401) {
+      if (is === 200) {
         door.lead(way, port);
-        this.#set(local(), key);
+        this.#set(local(), port, key);
         if (this.#is.state !== "up") {
           this.#tell({ state: "up" });
           void this.#boots(way).then((id) => (this.#boot = id));
@@ -384,6 +406,26 @@ export class Link extends EventEmitter {
       if (is < 0) {
         // The machine is there and the desk has the line, but no time for it.
         if (++silent === 3) this.#tell({ state: "down", text: `The desk on ${name} is busy and does not answer yet.` });
+        continue;
+      }
+      if (is === 426) {
+        if (this.#agreed) {
+          this.#agreed = false;
+          this.#tell({ state: "connecting", text: `Bringing the desk on ${name} up to date.` });
+          const sad = await within(
+            this.#renew(way, name).then(
+              () => null,
+              (/** @type {Error} */ e) => e.message,
+            ),
+          );
+          if (sad === null) {
+            await ask(true);
+            continue;
+          }
+          sorry = sad;
+        }
+        this.#tell({ state: "down", text: sorry || older(name), offer: "renew" });
+        await within(this.#rest(3000));
         continue;
       }
       missing++;
@@ -417,15 +459,20 @@ export class Link extends EventEmitter {
     return (await way.run("cat /proc/sys/kernel/random/boot_id").catch(() => null))?.out.trim() ?? "";
   }
   /** Our desk is already here, through the tunnel of a browser's window. When that one closes, it is our turn. @returns {Promise<never>} */
-  async #borrow(/** @type {number} */ port, /** @type {string} */ key, /** @type {() => void} */ still) {
+  async #borrow(
+    /** @type {number} */ local,
+    /** @type {number} */ port,
+    /** @type {string} */ key,
+    /** @type {() => void} */ still,
+  ) {
     for (;;) {
       still();
-      this.#set(port, key);
+      this.#set(local, port, key);
       this.#tell({ state: "up" });
       this.#wanted = false;
       await this.#rest(3000);
       still();
-      if (!(await ours(port, key))) throw gaveUp();
+      if (!(await ours(local, port, key))) throw gaveUp();
     }
   }
   /** Makes sure that there is a port on this laptop. False: the one it always had is ours already, by way of somebody else. */
@@ -439,12 +486,18 @@ export class Link extends EventEmitter {
         if (get(file, "local") !== String(p)) put(file, "local", String(p));
         return true;
       }
-      if (p === own && (await ours(own, key))) return false;
+      if (p === own && (await ours(own, port, key))) return false;
     }
     throw new Trouble(
       "port",
       "Other programs hold all the ports that ocsr could use on this laptop. Restart the laptop.",
     );
+  }
+  /** Brings the desk there up to date. What runs in it is stopped for that, so somebody has to have said yes. */
+  async #renew(/** @type {Way} */ way, /** @type {string} */ h, hear = undefined) {
+    const { code, out, err } = await way.run(`${OCSR} update`, { ms: 15 * 60_000, hear });
+    if (code)
+      throw new Trouble("desk", `The desk on ${h} could not be brought up to date. ${last(err) || last(out)}`.trim());
   }
   /** Asks the machine about its desk. */
   async #hello(/** @type {Way} */ way, /** @type {string} */ words, /** @type {string} */ h, hear = undefined) {
@@ -562,8 +615,19 @@ export class Link extends EventEmitter {
         way = own;
         step("key");
       }
-      const said = await hello("");
-      if ((await knock(way, Number(said.port), said.key)) !== 200)
+      let said = await hello(""),
+        is = await knock(way, Number(said.port), said.key);
+      if (is === 426) {
+        // Somebody is setting it up just now, so an old one is brought up to date without another question.
+        a.sets = true;
+        this.#say();
+        await this.#renew(way, to.called, hear);
+        a.said = [];
+        step("set");
+        said = await hello("");
+        is = await knock(way, Number(said.port), said.key);
+      }
+      if (is !== 200)
         throw new Trouble("desk", `The desk on ${to.called} was started, but does not answer. Try once more.`);
       step("up");
       return { name: this.#note(to, said), way };

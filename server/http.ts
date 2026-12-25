@@ -1,5 +1,5 @@
 // A small web server: routes, sockets, static files, and the lock on the door.
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
@@ -229,8 +229,13 @@ export class Http {
           })
           .end();
       }
-      if (url.pathname === "/health")
-        return void res.writeHead(200, { "Content-Type": "application/json" }).end('{"ok":true,"app":"ocsr"}');
+      if (url.pathname === "/health") {
+        // While the desk is away, anyone on a shared machine could listen in its place. So whoever has the key asks for a proof
+        // that it is known here, instead of sending it. The port is in it: what a desk elsewhere has said is worth nothing.
+        const word = url.searchParams.get("prove");
+        const proof = createHmac("sha256", this.key).update(`desk ${this.port} ${word}`).digest("hex");
+        return sendJson(c, { ok: true, app: "ocsr", ...(word && { port: this.port, proof }) });
+      }
       if (!this.allowed(req)) {
         if (url.pathname.startsWith("/api/")) throw new Fail(401, "This desk is locked.");
         return void res.writeHead(401, { "Content-Type": "text/html; charset=utf-8" }).end(locked);

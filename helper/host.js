@@ -18,14 +18,17 @@ export const known = () => own("config.json");
 /** What is known about the way to it. @returns {Promise<{ state: string, text?: string } | null>} */
 export const news = () => own("status.json");
 export const follow = (/** @type {() => void} */ f) => void setInterval(f, 4000);
-/** What the desk's address answers: its status, or 0 when it is somebody else who does. */
-export async function knock(/** @type {string} */ path, { origin, key }) {
-  const r = await fetch(origin + path, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(5000),
-    headers: path === "/health" ? {} : { Authorization: "Bearer " + key },
-  });
-  return path === "/health" && (await r.json().catch(() => null))?.app !== "ocsr" ? 0 : r.status;
+/** Who answers at the desk's address: 200 the desk, 401 one with another key, 0 somebody else. While the desk is away anyone could
+ *  listen there, so it is not told the key, but has to show that it knows it (server/http.ts). */
+export async function knock({ origin, key }) {
+  const bytes = (/** @type {string} */ s) => new TextEncoder().encode(s),
+    word = crypto.randomUUID();
+  const r = await fetch(origin + "/health?prove=" + word, { cache: "no-store", signal: AbortSignal.timeout(5000) }),
+    { app, port, proof } = (await r.json().catch(() => null)) ?? {};
+  if (app !== "ocsr" || !proof) return 0;
+  const by = await crypto.subtle.importKey("raw", bytes(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+    want = new Uint8Array(await crypto.subtle.sign("HMAC", by, bytes(`desk ${port} ${word}`)));
+  return proof === [...want].map((b) => b.toString(16).padStart(2, "0")).join("") ? 200 : 401;
 }
 /** What the desk should know about an app that holds its window, what it asks of it, and what it hears from it. Here is none.
  * @type {any} */

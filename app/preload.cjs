@@ -52,7 +52,7 @@ if (location.origin === "ocsr://window" && window === window.top) {
       forget: tell("link:forget"),
     },
   });
-} else if (window.name !== "ocsr-app") {
+} else if (window.name !== "ocsr-app" && location.protocol !== "chrome-error:") {
   quiet();
   // Not randomUUID, which pages without encryption do not have.
   const id = [...crypto.getRandomValues(new Uint32Array(4))].map((n) => n.toString(36)).join("-"),
@@ -68,6 +68,7 @@ if (location.origin === "ocsr://window" && window === window.top) {
     ears.forEach((f) => f(m));
   });
   addEventListener("pagehide", () => say({ say: "gone" }));
+  addEventListener("pointerdown", (e) => e.isTrusted && e.pointerType !== "mouse" && ipcRenderer.send("touch"), true);
   addEventListener("pageshow", (e) => e.persisted && say({ say: "begun" }));
   const begin = () =>
     scripts({

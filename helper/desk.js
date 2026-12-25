@@ -42,8 +42,8 @@ paint();
 /** @returns {Promise<"open" | "away" | "other" | "locked">} */
 async function knock() {
   try {
-    if (!(await host.knock("/health", config))) return "other";
-    return (await host.knock("/api/about", config)) === 401 ? "locked" : "open";
+    const is = await host.knock(config);
+    return is === 200 ? "open" : is === 401 ? "locked" : "other";
   } catch {
     return "away";
   }
@@ -104,9 +104,10 @@ function stands(/** @type {Status} */ s) {
     [go, other] = away.querySelectorAll("button");
   if (!down) show("Opening your desk", s.text ?? "", s.to);
   else if (s.offer === "start") show("Your desk is not running", `It was stopped on ${s.name}.`, s.to);
+  else if (s.offer === "renew") show("Your desk needs its newest version", s.text, s.to);
   else if (s.offer) show("Connect once more", s.text, s.to);
   else show("Your machine is not answering", `${s.text} Your desk opens by itself as soon as it can.`, s.to);
-  go.textContent = s.offer === "start" ? "Start it" : s.offer ? "Connect" : "Try now";
+  go.textContent = { start: "Start it", renew: "Bring it up to date", again: "Connect" }[s.offer] ?? "Try now";
   go.onclick = () => host.link.retry(true);
   other.hidden = false;
   away.classList.toggle("opening", !down);
@@ -409,8 +410,10 @@ host.listen({
       else if (m.say === "captions") {
         if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
-      else if (m.say === "icon") void picture(m.url).then((data) => report(id, { say: "icon", data }));
-      else if (m.say === "wide") {
+      else if (m.say === "icon") {
+        const own = /^data:/.test(m.url) || allowed(m.url, p.url);
+        void (own ? picture(m.url) : Promise.resolve("")).then((data) => report(id, { say: "icon", data }));
+      } else if (m.say === "wide") {
         // A page that nobody sees may have the size of another tab of its host (app/window/host.js).
         if (!p.top || !s.view.classList.contains("shown")) return;
         widths.set(hostOf(s.url), (s.needs = Math.min(Number(m.needs) || 0, 1e4)));
@@ -423,7 +426,7 @@ host.listen({
     };
     settle(p);
   },
-  move(view, { at, url, error, name, menu }) {
+  move(view, { at, url, error, name, self, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
     if (at === "loading") report(id, { say: "loading", url });
@@ -435,7 +438,7 @@ host.listen({
     } else if (at === "file") {
       led.add(url);
       report(id, { say: "loaded" });
-      report(id, { say: "take", url, name });
+      report(id, { say: "take", url, name, self });
     } else if (at === "opens") {
       led.add(url);
       report(id, { say: "open", url, quiet: false });
@@ -449,7 +452,7 @@ host.listen({
   /** What a page asks for its dark look: what it needs to look right, what a picture is, a style sheet from another address.
       That one comes without the reader's sign-in, since the page could read it. */
   asked(m, url) {
-    if (m.drawing) return kind(m.drawing);
+    if (m.drawing) return /^data:/.test(m.drawing) || allowed(m.drawing, url) ? kind(m.drawing) : null;
     if (m.fixes) return fixes().then((all) => fixFor(all, m.fixes));
     return m.sheet && allowed(m.sheet, url) ? sheet(m.sheet) : null;
   },

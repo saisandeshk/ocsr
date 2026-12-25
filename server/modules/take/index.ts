@@ -212,8 +212,12 @@ export default function (app: App) {
     if (!packed && isPacked(name)) throw new Shut();
     return (packed && (await apart(id, file, name, "", tmp, how))) || place(id, file, "", name);
   }
-  /** What a server or an address calls a file: its last part, and nothing that would hide it. */
-  const nameOf = (s: string) => safe(s.split(/[\\/]/).at(-1)!).replace(/^\.+/, "") || "file";
+  /** What a server or an address calls a file: its last part, and nothing that would hide it, make it an option of a command, or
+   *  let it read backwards, as "evil gpj.sh" can look like a picture. */
+  const nameOf = (s: string) =>
+    safe(s.split(/[\\/]/).at(-1)!)
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+      .replace(/^[-.]+/, "") || "file";
 
   async function file(id: string, o: Offer, tmp: string, how: Work, sure?: boolean): Promise<Taken> {
     const at = join(tmp, "file");

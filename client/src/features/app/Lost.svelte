@@ -6,5 +6,5 @@
 </script>
 
 <Button size="s" about={lost?.text} onclick={() => shell({ app: "retry" })}>
-  {lost?.offer === "start" ? "Start your desk" : "Sign in again"}
+  {{ start: "Start your desk", renew: "Bring your desk up to date", again: "Sign in again" }[lost?.offer ?? "again"]}
 </Button>

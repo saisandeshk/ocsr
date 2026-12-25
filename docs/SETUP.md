@@ -55,7 +55,7 @@ It is the same desk, with the same files, notes and progress. Two things are mis
 
 ### Afterwards
 
-- **It keeps itself up to date.** A new version is fetched while you work and put in place when you close the app. Only the Linux package cannot do that: under **Settings, This app** it says when there is a new version, and you paste the line again.
+- **It keeps itself up to date.** A new version is fetched while you work and put in place when you close the app. Only the Linux package cannot do that: under **Settings, This app** it says when there is a new version, and you paste the line again. If your desk is too old for a new app, the app says so and brings it up to date when you press the button.
 - **Sign in to a site once** and the app remembers you. Its sign-ins are apart from those of your browser.
 - **Your machines** are under **Settings, This app**. There you add another, switch between them, or forget one.
 - **Nothing runs while it is closed.**

@@ -41,9 +41,10 @@ conf() { grep -oE "\"$1\" *: *\"?[^\",}]*" "$home/config.json" 2>/dev/null | hea
 port() { local p=${OCSR_PORT:-$(conf port)}; echo "${p:-4747}"; }
 busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 free_port() { local p=$1; while busy "$p"; do p=$((p + 1)); done; echo "$p"; }
-# Is it our own desk that answers? On a shared machine someone else's could be on that port. (The key goes through stdin:
-# arguments can be seen by everyone here.)
-answers() { local k; k=$(conf key); [ "$k" ] && curl -fsS -m 3 --noproxy '*' -o /dev/null -K - "http://127.0.0.1:$(port)/api/about" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null; }
+# Is it our own desk that answers? On a shared machine someone else's could be on that port, and would hear the key: so first it is
+# asked whose program listens there. (The key goes through stdin: arguments can be seen by everyone here.)
+ours() { awk -v at="0100007F:$(printf %04X "$(port)")" -v me="$UID" '$2 == at && $4 == "0A" && $8 == me { yes = 1 } END { exit !yes }' /proc/net/tcp 2>/dev/null; }
+answers() { local k; k=$(conf key); [ "$k" ] && ours && curl -fsS -m 3 --noproxy '*' -o /dev/null -K - "http://127.0.0.1:$(port)/api/about" <<<"header = \"Authorization: Bearer $k\"" 2>/dev/null; }
 # newer MARK place…: has anything in these places changed since MARK was written?
 newer() { local mark=$1 p found=(); shift; for p; do [ ! -e "$p" ] || found+=("$p"); done; [ ! -e "$mark" ] || [ "$(find "${found[@]}" -newer "$mark" -print -quit)" ]; }
 

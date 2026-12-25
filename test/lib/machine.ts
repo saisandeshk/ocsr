@@ -1,7 +1,7 @@
 // A machine to connect to that does as it is told: an SSH server that wants a password or a code, is slow, hangs up, or shows
 // another key, with a small desk behind it. The real sshd can do none of that without being root.
 import { spawn } from "node:child_process";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
@@ -44,15 +44,22 @@ cd; case $1 in
     [ ! -e broken ] || { printf '\\n  ocsr does not start.\\n  Its disk is full.\\n\\n' >&2; exit 1; }
     printf 'ocsr-laptop 1\\nname %s\\nport %s\\nkey %s\\nversion 1\\n' $(cat desk) ;;
   _forget) grep -vF "$2" .ssh/authorized_keys >keys; cat keys >.ssh/authorized_keys ;;
+  update) [ ! -e broken ] || { printf '\\n  The new version cannot be fetched.\\n\\n' >&2; exit 1; }
+    echo '  Fetch      looked for a new version'; echo '  Desk       running the new version' ;;
 esac
 `;
 
-/** A desk that says who it is, sends as much as it is asked for, and echoes what comes over a socket. */
-export async function smallDesk(key: string, port = 0) {
+/** A desk that says who it is, sends as much as it is asked for, and echoes what comes over a socket. `says`: the port it is on,
+ *  as far as that machine knows. `old`: from before it could show that it knows the key. */
+export async function smallDesk(key: string, port = 0, says = port, old = false) {
   const asked: string[] = [];
   const s: Server = createServer((q, r) => {
     asked.push(q.url!);
-    if (q.url === "/health") return void r.end('{"ok":true,"app":"ocsr"}');
+    const word = /^\/health(?:\?prove=(\w+))?$/.exec(q.url!);
+    if (word) {
+      const proof = createHmac("sha256", key).update(`desk ${says} ${word[1]}`).digest("hex");
+      return void r.end(JSON.stringify({ ok: true, app: "ocsr", ...(old ? {} : { port: says, proof }) }));
+    }
     if (q.headers.authorization !== "Bearer " + key) return void r.writeHead(401).end();
     if (q.url === "/api/about") return void r.end("{}");
     const big = /^\/big\/(\d+)/.exec(q.url!);
@@ -104,9 +111,11 @@ export async function machine(rules: Rules = {}) {
     is: { name: "atlas", port: await free(), key: "key-of-" + home.slice(-6) },
     /** Does it do what it is told: start the desk? */
     starts: true,
+    /** Is its desk from before the app? */
+    old: false,
     async up(port = m.is.port, key = m.is.key) {
       await m.desk?.close();
-      m.desk = await smallDesk(key);
+      m.desk = await smallDesk(key, 0, port, m.old);
       Object.assign(m.is, { port, key });
       m.note();
     },
@@ -219,7 +228,14 @@ export async function machine(rules: Rules = {}) {
             });
             p.stdout.on("data", (d) => ch.write(d));
             p.stderr.on("data", (d) => ch.stderr.write(d));
-            p.on("close", (code) => (ch.exit(code ?? 1), ch.end()));
+            p.on("close", async (code) => {
+              if (/ocsr update$/.test(info.command) && !code) {
+                m.old = false;
+                await m.up();
+              }
+              ch.exit(code ?? 1);
+              ch.end();
+            });
             ch.on("error", () => {});
           });
         });

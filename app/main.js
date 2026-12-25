@@ -9,7 +9,7 @@ import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
-import { guard, isPage, sites } from "./sites.js";
+import { earned, guard, isPage, sites, touch } from "./sites.js";
 import { Update } from "./update.js";
 
 const here = import.meta.dirname;
@@ -19,6 +19,7 @@ const BAR = 43; // the desk's top bar, which is the window's title bar here
 /** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
 const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
 
+mkdirSync(laptop, { recursive: true, mode: 0o700 });
 app.setPath("userData", join(laptop, "app"));
 app.setName("ocsr");
 app.setAppUserModelId("io.github.saisandeshk.ocsr");
@@ -280,41 +281,35 @@ on("opened", () => {
 
 /* ── Names and passwords that a site asks for by itself ──────────────────── */
 
-/** @type {Map<number, (name?: string, word?: string) => void>} */
+/** @type {Map<number, { done: (name?: string, word?: string) => void, by?: Electron.WebContents }>} */
 const asked = new Map();
 let count = 0;
 /** Who has asked once already gets to hear that it was wrong. */
 const before = new Set();
 app.on("login", (e, by, d, who, done) => {
   e.preventDefault();
-  if (!who.isProxy && !isPage(d.url)) return done();
+  // Not again and again by itself: whoever says no would never get out of it.
+  if (!who.isProxy && !(isPage(d.url) && by && earned(by, "login", 30_000))) return done();
   const key = `${by?.id} ${who.host} ${who.realm}`,
     again = before.has(key);
   before.add(key);
   setTimeout(() => before.delete(key), 60_000);
-  asked.set(++count, done);
+  asked.set(++count, { done, by });
   tell("login", count, { host: who.isProxy ? `The proxy ${who.host}` : who.host, realm: who.realm, again });
 });
 on("login", (n, said) => {
-  if (Array.isArray(said)) asked.get(n)?.(String(said[0]), String(said[1]));
-  else asked.get(n)?.();
+  const { done, by } = asked.get(n) ?? {};
   asked.delete(n);
+  if (!Array.isArray(said)) return done?.();
+  if (by && !by.isDestroyed()) touch(by, ["window", "mail", "file"]); // when it was wrong, the site may ask once more
+  done?.(String(said[0]), String(said[1]));
 });
 
 /* ── The way to the machine ──────────────────────────────────────────────── */
 
 answer("known", () => link.config);
 answer("news", () => link.status);
-answer("knock", async (path) => {
-  if (!link.config || !/^\/(health|api\/about)$/.test(path)) return 0;
-  const r = await net.fetch(link.config.origin + path, {
-    // Only the desk may see the key. Who answers there is not known before it has said so.
-    headers: path === "/health" ? {} : { authorization: "Bearer " + link.config.key },
-    signal: AbortSignal.timeout(5000),
-    cache: "no-store",
-  });
-  return path === "/health" && (await r.json().catch(() => null))?.app !== "ocsr" ? 0 : r.status;
-});
+answer("knock", () => link.knock());
 answer("link:status", () => link.status);
 answer("link:machines", () => link.machines());
 on("link:add", (address) => link.add(String(address)));
