@@ -3,6 +3,7 @@ import { Variable } from "@lucide/svelte";
 import { command } from "../../core/commands.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
+import { ways } from "../run/run.svelte";
 import { front } from "./front.svelte";
 import type { After } from "./stage.svelte";
 
@@ -95,6 +96,12 @@ command(
   },
   { id: "cells.clear", title: "Clear the results of all cells", group, when: on, run: () => front.book!.clear(all()) },
 );
+ways.set("notebook", {
+  title: "Run all cells",
+  run: () => on() && front.stage!.start(all()),
+  stop: () => front.book?.stop(),
+  busy: () => !!front.book?.busy,
+});
 registerPanel({
   id: "names",
   title: "Names",

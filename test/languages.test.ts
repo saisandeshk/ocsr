@@ -170,6 +170,26 @@ test("Python: numpy completes, and a wrong name is found", async (t) => {
   assert.ok((await s.problems())?.some((x: any) => /undefined_name/.test(x.message)));
   s.close();
 });
+test("a notebook: nothing in its cells is underlined that runs, and each is formatted for itself", async (t) => {
+  const text = "# %%\n!ls\nimport os\nawait os.x()\n\n# %%\ndef f( a ):\n  return a\n# %%\nif (\n# %%\nf( 2 )\n";
+  const s = await server("ruff", "a.ipynb", "python", text);
+  if (!s) return t.skip("ruff is not here yet");
+  const edits = await s.ask("formatting", 0, 0, { options: { tabSize: 4, insertSpaces: true } });
+  assert.deepEqual(
+    edits.map((e: any) => [e.range.start.line, e.newText]),
+    [
+      [1, "!ls\nimport os\n\nawait os.x()"],
+      [6, "def f(a):\n    return a"],
+      [11, "f(2)"],
+    ],
+  );
+  s.close();
+  const p = await server("basedpyright", "b.ipynb", "python", text.replace("if (\n", "") + "nowhere\n");
+  if (!p) return t.skip("basedpyright is not here yet");
+  const wrong = (await p.problems())!.filter((x: any) => x.severity === 1);
+  assert.deepEqual(wrong.map((x: any) => x.message), ['"nowhere" is not defined']); // prettier-ignore
+  p.close();
+});
 test("Rust: the method you mean is in the list", async (t) => {
   const s = await server("rust-analyzer", "a.rs", "rust", "fn main() {\n    let mut v = vec![3, 1, 2];\n    v.so\n}\n");
   if (!s) return t.skip("rust-analyzer is not here yet");

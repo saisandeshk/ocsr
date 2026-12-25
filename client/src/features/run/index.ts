@@ -8,7 +8,7 @@ import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
 import { problems } from "./problems.svelte";
-import { runner } from "./run.svelte";
+import { runner, ways } from "./run.svelte";
 
 const asm = () => import("./Asm.svelte");
 const shows = new Set(["c", "cpp", "rust", "zig"]);
@@ -58,7 +58,7 @@ command(
     title: "Run this file",
     group: "Run",
     keys: "Mod+Enter",
-    when: here,
+    when: () => here() && !ways.has(ide.lang),
     run: () => (tests() ? run("check") : runner.run()),
   },
   {

@@ -596,7 +596,11 @@ export class Stage {
     for (const p of decodeURI(href.split(/[?#]/)[0]).split("/")) p === ".." ? out.pop() : p !== "." && p && out.push(p);
     return out.join("/");
   }
-  picture(href: string) {
+  picture(href: string, cell?: Cell) {
+    if (/^attachment:/i.test(href)) {
+      const ref = cell?.facts.files?.[decodeURI(href.slice(11))];
+      return ref ? "/api/cells/data/" + ref : "";
+    }
     return /^(https?|data|blob):/i.test(href)
       ? href
       : `/api/workspaces/${desk.ws!.id}/file/${enc(this.beside(href))}?raw=1`;

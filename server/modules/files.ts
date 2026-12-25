@@ -150,8 +150,9 @@ export type Guise = {
   /** What its encoding is called. */ name: string;
   is(path: string): boolean;
   /** Larger ones are not read. */ most: number;
-  /** Throws a Fail that says why it cannot be read; then it is shown as it is. */
-  read(data: Buffer): string;
+  /** `lang`: its language, when that is not what the name says. Throws a Fail that says why it cannot be read; then it is
+   *  shown as it is. */
+  read(data: Buffer): { text: string; lang?: string };
   /** The file with this text in it. `done` hears when that is on the disk. */
   write(
     text: string,
@@ -229,11 +230,11 @@ export class Files {
     return this.guises.find((g) => g.is(path));
   }
   /** What a file reads as, or null when it holds no text. `broken`: why it is not shown as what it should be. */
-  read(path: string, data: Buffer): { text: string; encoding: string; broken?: string } | null {
+  read(path: string, data: Buffer): { text: string; encoding: string; lang?: string; broken?: string } | null {
     const g = this.guise(path);
     let broken: string | undefined;
     try {
-      if (g) return { text: g.read(data), encoding: g.name };
+      if (g) return { ...g.read(data), encoding: g.name };
     } catch (e: any) {
       if (!(e instanceof Fail)) throw e;
       broken = e.message;
@@ -519,9 +520,13 @@ export default function (app: App) {
         throw new Fail(409, `${basename(t)} is already there.`);
       mkdirSync(dirname(t), { recursive: true });
       if (o.do === "move") {
+        // A program that becomes a notebook, or the other way round, is written as that.
+        const turns = /\.py$/i.test(files.guise(f) ? t : f) && !files.guise(f) !== !files.guise(t);
+        const was = turns ? files.read(f, readFileSync(f)) : null;
         renameSync(f, t);
         history.moved(id, relative(dir, f), relative(dir, t));
         app.emit("moved", { workspace: id, from: relative(dir, f), to: relative(dir, t) });
+        if (was && !was.broken) files.write(id, relative(dir, t), was.text);
       } else cpSync(f, t, { recursive: true });
     }
     return { ok: true };

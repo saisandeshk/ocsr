@@ -111,6 +111,39 @@ function elements(s: string, at: Span): Span[] {
   return out;
 }
 
+/** Where a text stops being JSON; its end when it only ends too soon. */
+function wrongAt(s: string) {
+  let open = "";
+  let before = "";
+  let key = false;
+  for (let i = space(s, 0); i < s.length; i = space(s, i)) {
+    const c = s[i];
+    const k = c === '"' ? "s" : /[\w.+-]/.test(c) ? "v" : c;
+    const value = "sv{[".includes(k);
+    const named = open.at(-1) === "{";
+    const fits = key
+      ? k === ":"
+      : /[sv}\]]/.test(before)
+        ? !!open && (k === "," || k === (named ? "}" : "]"))
+        : before === "{" || (before === "," && named)
+          ? k === "s" || (k === "}" && before === "{")
+          : value || (k === "]" && before === "[");
+    if (!fits) return i;
+    key = k === "s" && named && before !== ":";
+    if (k === "{" || k === "[") open += k;
+    if (k === "}" || k === "]") open = open.slice(0, -1);
+    before = k;
+    try {
+      const end = "sv".includes(k) ? past(s, i) : i + 1;
+      if (k === "v") JSON.parse(s.slice(i, end));
+      i = end;
+    } catch {
+      return k === "v" ? i : s.length; // a text that has no end
+    }
+  }
+  return s.length;
+}
+
 /** How a file is written. */
 type Style = {
   /** One step to the right; empty when all is on one line. */ step: string;
@@ -243,9 +276,10 @@ export class Notebook {
       let why = e.message.replace(/\.$/, "");
       try {
         JSON.parse(raw);
-      } catch (e: any) {
-        const at = Number(/position (\d+)/.exec(e.message)?.[1] ?? raw.length);
-        why = `Its JSON breaks off or goes wrong in line ${raw.slice(0, at).split("\n").length}`;
+      } catch {
+        const at = wrongAt(raw);
+        why =
+          at < raw.length ? `Its JSON goes wrong in line ${raw.slice(0, at).split("\n").length}` : "It ends too soon";
       }
       throw new Fail(422, `This notebook cannot be read. ${why}.`);
     }
@@ -267,13 +301,14 @@ export class Notebook {
     this.minor = value("nbformat_minor") ?? 0;
     this.cells = elements(raw, cells.at).map((at) => new Cell(raw, at));
   }
-  /** What its code is written in: "python", "R". */
-  get lang(): string {
+  /** Empty for Python, else the ending of a program in its language, such as ".r". */
+  get foreign(): string {
     const { kernelspec: k, language_info: l } = this.metadata ?? {};
-    return String(l?.name ?? k?.language ?? "python").toLowerCase();
+    const name = String(l?.name ?? k?.language ?? "python").toLowerCase();
+    return /^i?python/.test(name) ? "" : String(l?.file_extension ?? "." + name).toLowerCase();
   }
   get text(): string {
-    return this.cells.length ? this.cells.map(printed).join("\n\n") + "\n" : "";
+    return (this.cells.length ? this.cells.map(printed).join("\n\n") : "# %%") + "\n";
   }
 
   /** The file with this text in it. `results`: what was run since, by the cell's place in the text. */

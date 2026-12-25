@@ -149,6 +149,7 @@ class Ide {
     });
     this.docs.shown = (path) => this.isOpen(path) || this.held.has(path);
     this.docs.uri = (path) => this.uri(path);
+    this.docs.anew = (d) => this.anew(d);
     this.docs.cursors = (d) =>
       new Set(
         this.groups.flatMap((g) =>
@@ -413,9 +414,10 @@ class Ide {
       const again = this.docs.all.get(path);
       if (again) return again;
       const d = this.docs.make(path, f.text, {
-        lang: desk.ws?.ide.langs?.[path],
+        lang: desk.ws?.ide.langs?.[path] ?? (f.broken ? "json" : f.lang),
         virtual: !!f.shown || path[0] === "/",
       });
+      d.broken = f.broken ?? "";
       d.at = f.at;
       d.encoding = f.encoding ?? "utf-8";
       this.redraw(path);
@@ -425,6 +427,18 @@ class Ide {
     });
     this.loading.set(path, job);
     return job;
+  }
+  /** The file reads as another kind of text now. */
+  private anew(d: Doc) {
+    for (const g of this.groups) {
+      this.remember(g);
+      for (const t of g.tabs) if (t.doc === d) t.doc = null;
+    }
+    this.docs.drop(d);
+    for (const g of this.groups) {
+      this.put(g, true);
+      if (g.tab?.path === d.path) void this.open(d.path, { group: g, focus: false, still: true });
+    }
   }
   /** The text of a file as it is now, saved or not. */
   async text(path = this.active || "") {
@@ -950,13 +964,17 @@ class Ide {
             m.set(to(p), l);
             m.delete(p);
           }
+      // One that is another kind of text under its new name is opened anew.
+      const kind = (p: string) => langOf(p) === "notebook";
       const next = new Map(
-        old.map((d) => [d.path, this.docs.rename(d, to(d.path), desk.ws?.ide.langs?.[d.path])] as const),
+        old
+          .filter((d) => kind(d.path) === kind(to(d.path)))
+          .map((d) => [d.path, this.docs.rename(d, to(d.path), desk.ws?.ide.langs?.[d.path])] as const),
       );
       for (const g of this.groups) {
         for (const t of g.tabs)
           if (!t.virtual && under(t.path)) {
-            t.doc &&= next.get(t.path)!;
+            t.doc &&= next.get(t.path) ?? null;
             if (g.active === t.path) g.active = to(t.path);
             t.path = to(t.path);
           }

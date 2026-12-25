@@ -64,11 +64,8 @@ export class Store {
     return { t: "show", data, live: body };
   }
   /** Forgets what nothing shows any more. */
-  sweep(shown: Iterable<Output>) {
-    const used = new Set([...this.files.values()].map((r) => r.ref));
-    for (const o of shown)
-      if (o.t === "show")
-        for (const d of [...Object.values(o.data), o.dark, o.script]) if (d && typeof d === "object") used.add(d.ref);
+  sweep(shown: string[]) {
+    const used = new Set([...shown, ...[...this.files.values()].map((r) => r.ref)]);
     const old = Date.now() - GRACE;
     for (const [ref, k] of this.all) if (k.at < old && !used.has(ref)) this.all.delete(ref);
   }

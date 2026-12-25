@@ -23,6 +23,7 @@ export type Message = {
 };
 type Doc = {
   text: string;
+  /** What the server was given for it. */ given: string;
   version: number;
   lang: string;
   tail: string;
@@ -390,9 +391,10 @@ export class Session {
   private open(path: string, d: Doc) {
     this.hide(path);
     d.version = 1;
+    d.given = this.spec.seen?.(d.text, path) ?? d.text;
     d.tail = this.tail(d.text);
     this.say("textDocument/didOpen", {
-      textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.text + d.tail },
+      textDocument: { uri: link(path), languageId: d.lang, version: 1, text: d.given + d.tail },
     });
     this.pull(path, 20);
     if (this.name === "rust-analyzer")
@@ -412,10 +414,13 @@ export class Session {
     this.changed(path, d, mine, [{ text: mine }]);
   }
   private changed(path: string, d: Doc, text: string, contentChanges: any[]) {
+    const same = d.given === d.text;
     d.text = text;
     d.version++;
     d.checked = undefined;
     if (!this.live) return;
+    d.given = this.spec.seen?.(text, path) ?? text;
+    if (!same || d.given !== text) contentChanges = [{ text: d.given }];
     const tail = this.tail(text);
     if (tail !== d.tail || (tail && !contentChanges[0].range)) contentChanges = [{ text: text + (d.tail = tail) }];
     this.say("textDocument/didChange", { textDocument: { uri: link(path), version: d.version }, contentChanges });
@@ -458,6 +463,8 @@ export class Session {
       });
   }
   private found(path: string, list: any[]) {
+    const text = this.docs.get(path)?.text;
+    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path);
     this.problems.set(path, this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list)).filter(Boolean) : list);
     this.publish(path);
   }
@@ -589,7 +596,7 @@ export class Session {
         const alone = ![...this.windows].some((o) => o !== w && o.texts.has(path));
         w.texts.set(path, text);
         if (!d) {
-          const n: Doc = { text, lang: languageId, version: 1, tail: "" };
+          const n: Doc = { text, given: text, lang: languageId, version: 1, tail: "" };
           this.docs.set(path, n);
           if (this.live) {
             this.follow();

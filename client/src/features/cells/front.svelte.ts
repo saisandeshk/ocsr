@@ -46,7 +46,7 @@ class Front {
         this.stages = rest;
       }
       const doc = model && [...ide.docs.all.values()].find((d) => d.model === model);
-      if (!doc || doc.virtual || !desk.ws) return;
+      if (!doc || doc.virtual || doc.broken || !desk.ws) return;
       const begin = () => {
         if (!parts) return void load().then(() => ed.getModel() === model && show(), fail);
         this.stages = new Map(this.stages).set(g, new parts.Stage(ed as Stage["ed"], this.bookOf(doc)));

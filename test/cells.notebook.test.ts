@@ -1,9 +1,10 @@
 // Notebook files: the text one edits, and that text back into the file with nothing else changed.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { fitting, seen } from "../server/modules/cells/checks.ts";
 import { Notebook } from "../server/modules/cells/notebook.ts";
 import { opened, saved } from "../server/modules/cells/saved.ts";
 import { Store } from "../server/modules/cells/store.ts";
@@ -170,7 +171,11 @@ describe("a notebook as text", () => {
       }
     };
     assert.match(why(jupyter.replace('"id": "one"', '"id" "one"')), /goes wrong in line 2\d\./);
-    assert.match(why(jupyter.slice(0, 900)), /line \d+\./);
+    const lines = jupyter.split("\n");
+    const at = lines.indexOf(' "cells": [');
+    assert.match(why(jupyter.replace('"cells": [', '"cells": [,')), new RegExp(`goes wrong in line ${at + 1}\\.`));
+    assert.match(why(jupyter.replace("true", "yes")), /goes wrong in line/);
+    assert.match(why(jupyter.slice(0, 900)), /It ends too soon\./);
     assert.match(why("[1, 2]"), /It is not a notebook/);
     assert.match(why('{"a": 1}'), /It has no cells/);
     assert.match(why(jupyter.replace(' "metadata"', "\n<<<<<<< HEAD\n=======\n>>>>>>> other\n")), /met in git/);
@@ -203,6 +208,44 @@ describe("a notebook as text", () => {
     const back = saved(all, store, 3, () => 2);
     assert.deepEqual(back.slice(0, 3), cells[1].outputs);
     assert.deepEqual(opened([back[3]], store, (n) => "id" + n)[0], all[3]);
+  });
+});
+
+describe("cells and the language servers", () => {
+  const cell = (...lines: string[]) => ["# %%", ...lines, ""];
+  const all = [
+    ...cell("!pip install 'x", "%time a = f(1)", "files = !ls", "np.dot?", "if a:", "    %cd ..", "    b = 1"),
+    ...cell("%%bash", "echo it's $HOME"),
+    ...cell("%%time", "await go()", "", "def g():", "    await go()"),
+  ];
+  const text = all.join("\n");
+  test("they are given Python, line for line as long as before", () => {
+    const given = seen(text, "a.py").split("\n");
+    assert.deepEqual(given.map((l) => l.length), all.map((l) => l.length)); // prettier-ignore
+    assert.deepEqual(given.map((l) => l.trimEnd()), [
+      ...cell("0", "0;    a = f(1)", "files = []", "np.dot", "if a:", "    0", "    b = 1"),
+      ...cell("", ""),
+      ...cell("", "await go()", "", "def g():", "    await go()"),
+    ]); // prettier-ignore
+    const plain = "x = 1\n!ls\n";
+    assert.equal(seen(plain, "a.py"), plain, "a program without cells is left alone");
+  });
+  test("what is right in a session is no mistake", () => {
+    const at = (words: string, message: string, code?: string) => ({
+      range: { start: { line: all.lastIndexOf(words), character: 0 } },
+      message,
+      code,
+    });
+    const said = [
+      at("files = !ls", "Expected expression"),
+      { ...at("await go()", '"await" allowed only within async function') },
+      at("    await go()", '"await" allowed only within async function'),
+      at("    b = 1", '"display" is not defined', "reportUndefinedVariable"),
+      at("    b = 1", '"nothing" is not defined', "reportUndefinedVariable"),
+      at("def g():", 'Function declaration "g" is obscured', "reportRedeclaration"),
+    ];
+    assert.deepEqual(fitting(said, text, "a.ipynb").map((d) => said.indexOf(d)), [2, 4]); // prettier-ignore
+    assert.equal(fitting(said, "x = 1", "a.py").length, 6);
   });
 });
 
@@ -295,6 +338,10 @@ describe("a notebook in a workspace", { concurrency: true }, () => {
   });
 
   test("a search reads its cells, with and without ripgrep, and replaces in them", async () => {
+    // In a workspace of its own: a search finds what other tests write.
+    const ws = (await d.api("POST", "/workspaces", { name: "Search" })).data.id;
+    const file = (p: string) => join(d.home, "workspaces", ws, p);
+    const read = (p: string) => readFileSync(file(p), "utf8");
     writeFileSync(file("find.ipynb"), jupyter.replace("a + 3", "needle(3)"));
     writeFileSync(file("find.py"), "x = 1\nneedle(3)\n");
     const hit = async (text: string) => (await d.api("POST", `/workspaces/${ws}/find`, { text })).data;
@@ -312,7 +359,6 @@ describe("a notebook in a workspace", { concurrency: true }, () => {
     assert.equal(read("find.ipynb"), jupyter.replace("a + 3", "a <(3)"));
     await d.api("POST", `/workspaces/${ws}/replace/undo`, { undo: r.data.undo });
     assert.equal(read("find.ipynb"), jupyter.replace("a + 3", "needle(3)"));
-    for (const f of ["find.ipynb", "find.py"]) rmSync(file(f));
   });
 
   test("git's text of it is its cells, and a broken one is shown as it is, with the reason", async () => {
@@ -332,6 +378,36 @@ describe("a notebook in a workspace", { concurrency: true }, () => {
     // Mended by hand, in the text it is shown as.
     await d.api("PUT", `/workspaces/${g}/file/a.ipynb`, { text: jupyter, at: f.at, encoding: "utf-8" });
     assert.equal((await d.api("GET", `/workspaces/${g}/file/a.ipynb`)).data.encoding, "notebook");
+  });
+
+  test("a picture kept in a text cell is shown, and one it has no more is not kept", async () => {
+    writeFileSync(file("pic.ipynb"), jupyter);
+    const w = await open("pic.ipynb");
+    const ref = w.cell(0)!.facts.files!["a.png"];
+    const r = await fetch(`${d.base}/api/cells/data/${ref}`, { headers: { Authorization: "Bearer " + d.key } });
+    assert.deepEqual([r.headers.get("content-type"), Buffer.from(await r.arrayBuffer()).toString("base64")], ["image/png", PNG]); // prettier-ignore
+    w.close();
+  });
+
+  test("a program that is called .ipynb becomes a notebook, and the other way round", async () => {
+    const move = (path: string, to: string) => d.api("POST", `/workspaces/${ws}/files`, { do: "move", path, to });
+    writeFileSync(file("tool.py"), "import os\n\n# %% [markdown]\n# Words\n");
+    await move("tool.py", "tool.ipynb");
+    const made = JSON.parse(read("tool.ipynb"));
+    assert.deepEqual(made.cells.map((c: any) => [c.cell_type, c.source.join("")]), [["code", "import os"], ["markdown", "Words"]]); // prettier-ignore
+    await move("tool.ipynb", "again.py");
+    assert.equal(read("again.py"), "# %%\nimport os\n\n# %% [markdown]\n# Words\n");
+    // Under any other name it stays what it is.
+    writeFileSync(file("kept.ipynb"), jupyter);
+    await move("kept.ipynb", "kept.json");
+    assert.equal(read("kept.json"), jupyter);
+  });
+
+  test("the owner's text goes over a file that cannot be read", async () => {
+    writeFileSync(file("over.ipynb"), jupyter.slice(0, 500));
+    const r = await d.api("PUT", url("over.ipynb"), { text: TEXT, force: true, encoding: "notebook" });
+    assert.equal(r.status, 200);
+    assert.equal((await d.api("GET", url("over.ipynb"))).data.text, TEXT.replace("a + 3\n\n\n", "a + 3\n\n"));
   });
 
   test("one that is made here is a notebook everywhere, and one for R says so", async () => {

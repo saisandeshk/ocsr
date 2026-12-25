@@ -15,7 +15,7 @@
 <div class={["rest", { at }]} onclick={click} ondblclick={() => stage.show(cell, cell.at.from)}>
   {#if cell.source.trim()}<Prose
       text={cell.source}
-      picture={(h) => stage.picture(h)}
+      picture={(h) => stage.picture(h, cell)}
       follow={(h) => stage.follow(h)}
     />{:else}<p>Nothing is written here. Press Enter to begin.</p>{/if}
   <span class="acts">

@@ -1,6 +1,6 @@
 // Cells in the window, by keyboard: what is run, what it gives, and that nothing moves under the hands.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Locator } from "playwright-core";
@@ -17,16 +17,17 @@ after(async () => {
   await a.browser.close();
   await d.stop();
 });
-async function space(name: string, files: Record<string, string>, active: string) {
+async function space(name: string, files: Record<string, string>, active: string, first?: string) {
   const { id } = (await d.api("POST", "/workspaces", { name })).data;
   await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
   await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: [active], active } });
   await a.go("/w/" + id);
   await a.page.waitForFunction((n) => document.title === n, name);
   // The workspace before may still be there: only its own words tell that this one has come.
-  await shown(a.page, line(files[active].split("\n")[1]));
+  await shown(a.page, line(first ?? files[active].split("\n")[1]));
   await a.page.waitForSelector(".cell-zone.head .cell-room", { state: "attached" });
-  return { id, read: (p: string) => readFileSync(join(d.home, "workspaces", id, p), "utf8") };
+  const file = (p: string) => join(d.home, "workspaces", id, p);
+  return { id, file, read: (p: string) => readFileSync(file(p), "utf8") };
 }
 const press = async (...keys: string[]) => {
   for (const k of keys) await a.page.keyboard.press(k);
@@ -183,6 +184,47 @@ test("a window that comes back finds what was printed without it, and two see th
   await other.keyboard.press("Control+Enter");
   await shown(a.page, result("from the other"));
   await other.close();
+});
+
+test("a notebook file: its results are there, a run and an edit go into it, and others may change it too", async () => {
+  const code = (source: string, n: number | null, out: string) => ({
+    cell_type: "code",
+    execution_count: n,
+    metadata: { theirs: [1, 2] },
+    outputs: n
+      ? [{ data: { "text/plain": [out] }, execution_count: n, metadata: {}, output_type: "execute_result" }]
+      : [],
+    source: source.split(/(?<=\n)/),
+  });
+  const words = { cell_type: "markdown", metadata: {}, source: ["## Some words"] };
+  const book = (...cells: object[]) =>
+    JSON.stringify({ cells, metadata: { kernelspec: { name: "python3" } }, nbformat: 4, nbformat_minor: 4 }, null, 1) +
+    "\n";
+  const before = book(words, code("6 * 7", 5, "'from before'"), code("last = 1", null, ""));
+  const w = await space("Book", { "a.ipynb": before }, "a.ipynb", "6 * 7");
+  await shown(a.page, result("'from before'"));
+  await shown(a.page, a.page.locator(".cells-prose h2", { hasText: "Some words" }));
+  await click("6 * 7");
+  await press("Control+Enter");
+  await shown(a.page, result(/^\s*42\s*$/));
+  await until(async () => w.read("a.ipynb") === book(words, code("6 * 7", 1, "42"), code("last = 1", null, "")));
+  await click("last = 1");
+  await press("End");
+  await type("23");
+  await until(async () => w.read("a.ipynb") === book(words, code("6 * 7", 1, "42"), code("last = 123", null, "")));
+  // Another program writes it: what it gave is shown, and the cursor stays.
+  const at = await cursor();
+  writeFileSync(w.file("a.ipynb"), book(words, code("6 * 7", 9, "'theirs'"), code("last = 123", null, "")));
+  await shown(a.page, result("'theirs'"));
+  assert.equal(await cursor(), at);
+  // Broken in between, and whole again.
+  writeFileSync(w.file("a.ipynb"), before.slice(0, 200));
+  await shown(a.page, a.page.locator(".note", { hasText: "cannot be read" }));
+  await shown(a.page, line('"cells"'));
+  writeFileSync(w.file("a.ipynb"), before);
+  await shown(a.page, result("'from before'"));
+  assert.equal(await a.page.locator(".note").count(), 0);
+  assert.equal(w.read("a.ipynb"), before);
 });
 
 test("names, and a table beside the code", async () => {

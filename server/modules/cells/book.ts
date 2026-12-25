@@ -124,8 +124,15 @@ export class Book {
   get watched() {
     return this.windows.size > 0;
   }
-  *outputs(): Iterable<Output> {
-    for (const c of [...this.cells, ...this.gone]) for (const o of c.outputs) if (!(o instanceof Paper)) yield o;
+  /** Everything shown here that is in the store. */
+  *refs(): Iterable<string> {
+    for (const c of [...this.cells, ...this.gone]) {
+      yield* Object.values(c.facts.files ?? {});
+      for (const o of c.outputs)
+        if (!(o instanceof Paper) && o.t === "show")
+          for (const d of [...Object.values(o.data), o.dark, o.live, o.script])
+            if (d && typeof d === "object") yield d.ref;
+    }
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
@@ -203,7 +210,7 @@ export class Book {
     if (first)
       w.say({
         same,
-        all: this.cells.filter((c) => c.facts.phase || c.outputs.length).map((c) => c.state()),
+        all: this.cells.filter((c) => c.facts.phase || c.facts.files || c.outputs.length).map((c) => c.state()),
         session: this.state,
         now: Date.now(),
       });
@@ -218,7 +225,7 @@ export class Book {
   }
   /** Takes the results from the file, but for cells that gave others since. */
   fill(nb: Notebook) {
-    this.foreign = /^i?python/.test(nb.lang) ? "" : (nb.metadata.kernelspec?.display_name ?? nb.lang);
+    this.foreign = nb.foreign && String(nb.metadata.kernelspec?.display_name ?? nb.foreign.slice(1));
     const all = [...this.cells, ...this.gone];
     const to = align(
       all.map((c) => c.key),
@@ -234,6 +241,11 @@ export class Book {
     const by = new Map(results.map((r, i) => [r.n, cells[i].id]));
     cells.forEach((c, i) => {
       const saw = short(results[i]);
+      const files = nb.cells[i].kind !== "code" && !c.facts.files && nb.cells[i].value("attachments");
+      if (files) {
+        c.facts = { files: Object.fromEntries(Object.entries(files).flatMap(([name, d]) => this.picture(name, d))) };
+        this.touch(c);
+      }
       if (nb.cells[i].kind !== "code" || c.ran || c.saw === saw || c.facts.phase === "waiting" || c === this.running)
         return;
       const { outputs, n } = results[i];
@@ -245,6 +257,11 @@ export class Book {
       c.outputs.forEach((o) => this.touch(c, o));
       this.touch(c);
     });
+  }
+  /** A picture that a notebook keeps beside a text cell. */
+  private picture(name: string, data: unknown): [string, string][] {
+    const [type, text] = Object.entries(data ?? {}).find(([k, v]) => /^image\/[\w.+-]+$/.test(k) && v) ?? [];
+    return type ? [[name, this.host.store.put(type, Buffer.from([text].flat().join(""), "base64")).ref]] : [];
   }
   /** What was run since the file was last written, for the cells of a text. `done`: it is in the file now. */
   results(keys: string[]) {

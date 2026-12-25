@@ -261,7 +261,15 @@ export function masked(lines: string[], notebook = false): string[] {
     for (const s of specials(own)) {
       const at = c.from + s.line - 2;
       blank(at + 1, c.from + s.to - 1);
-      out[at] = (s.indent + s.set + (s.set ? "[]" : "0")).padEnd(lines[at].length);
+      // `%time x = f()` makes an x.
+      const timed =
+        s.sign === "%" && !s.set && s.line === s.to && /^%time(it)? +(?=[^\s-])/.exec(lines[at].trimStart());
+      const asked = s.sign === "?" && s.line === s.to && /^([^?]+)\?+\s*$/.exec(lines[at]);
+      out[at] = asked
+        ? asked[1].padEnd(lines[at].length)
+        : timed
+          ? s.indent + "0;".padEnd(timed[0].length) + lines[at].slice(s.indent.length + timed[0].length)
+          : (s.indent + s.set + (s.set ? "[]" : "0")).padEnd(lines[at].length);
     }
   }
   return out;
@@ -323,6 +331,7 @@ export type Facts = {
   /** Which code it ran, as `printOf` says it: when another stands there now, the results are of before. */ ran?: string;
   /** The results are of the run before this one: nothing has come yet. */ old?: boolean;
   /** It waits for an answer. */ asks?: { prompt: string; secret: boolean };
+  /** The pictures a notebook keeps beside a text cell, by name: their refs. */ files?: Record<string, string>;
 };
 /** `id` is a name between desk and window, nobody sees it. */
 export type CellState = { id: string; facts: Facts; outputs: Output[] };

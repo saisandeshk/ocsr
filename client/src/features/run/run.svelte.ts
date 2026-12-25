@@ -18,6 +18,8 @@ export type Kept = {
   options?: RunOptions;
   /** The course a lesson's program came from, also when it is not run the lesson's way. */ lesson?: string;
 };
+/** What runs, and stops, in another way than as a program: by language. */
+export const ways = new Map<string, { title: string; run: () => unknown; stop: () => unknown; busy: () => boolean }>();
 export const runs = new Set([
   "c",
   "cpp",

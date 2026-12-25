@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";
 import { cut, isNotebook, keyOf, sourceOf } from "../../../shared/cells.ts";
+import { langOf } from "../../../shared/syntax.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import { imports, type Pythons } from "../../python.ts";
@@ -27,7 +28,7 @@ export class Books {
     const pythons = () => app.use<Pythons>("pythons");
     this.host = {
       store: this.store,
-      tidy: () => this.store.sweep([...this.all.values()].flatMap((b) => [...b.outputs()])),
+      tidy: () => this.store.sweep([...this.all.values()].flatMap((b) => [...b.refs()])),
       python: async (dir, text) => (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")))).python,
       pip: (exe, version) => pythons().pip(exe, version),
       offers: (m) => pythons().offers(m),
@@ -97,7 +98,12 @@ export class Books {
   }
   /** A text goes into the file, with everything that was run since. */
   write(text: string, now: Buffer | null, { workspace, path }: { workspace: string; path: string }) {
-    const nb = new Notebook(now ?? "");
+    let nb: Notebook;
+    try {
+      nb = new Notebook(now ?? "");
+    } catch {
+      nb = new Notebook(""); // the owner chose this text over what is there
+    }
     const b = this.get(workspace, path);
     if (!b) return { data: Buffer.from(nb.with(text)) };
     const lines = text.split(/\r\n?|\n/);
@@ -147,7 +153,10 @@ export default function (app: App) {
     name: "notebook",
     is: isNotebook,
     most: 300 << 20,
-    read: (data) => new Notebook(data).text,
+    read(data) {
+      const nb = new Notebook(data);
+      return { text: nb.text, ...(nb.foreign ? { lang: langOf("x" + nb.foreign) } : {}) };
+    },
     write: (text, now, at) => books.write(text, now, at),
     same: (at, from, to) => books.same(at, from, to),
   });

@@ -6,7 +6,8 @@
   import Button from "../../ui/Button.svelte";
   import Choice from "../../ui/Choice.svelte";
   import { tip } from "../../ui/tip";
-  import { runner } from "./run.svelte";
+  import { ide } from "../../ide/ide.svelte";
+  import { runner, ways } from "./run.svelte";
   let sheet: HTMLElement;
   let chev: HTMLElement;
   let open = $state(false);
@@ -15,7 +16,8 @@
   const k = $derived(runner.kept());
   const o = $derived(k.options || {});
   const native = $derived(lang === "c" || lang === "cpp");
-  const stops = $derived(runner.busy);
+  const own = $derived(ways.get(ide.lang));
+  const stops = $derived(own ? own.busy() : runner.busy);
   const levels = $derived(
     lang === "rust" || lang === "zig" ? ["-O0", "-O2", "-O3", "-Os"] : ["-O0", "-Og", "-O1", "-O2", "-O3", "-Os"],
   );
@@ -76,16 +78,24 @@
 </script>
 
 <div class="run">
-  {#if long}<Button look="solid" size="s" icon={Square} onclick={() => runner.stop()} label="Stop" keys="Shift+F5">
+  {#if long}<Button
+      look="solid"
+      size="s"
+      icon={Square}
+      onclick={() => (own ?? runner).stop()}
+      label="Stop"
+      keys="Shift+F5"
+    >
       Stop
     </Button>{:else}<Button
       look="path"
       size="s"
       icon={Play}
-      disabled={!path}
-      onclick={() => run("run.go")}
+      disabled={!path && !own}
+      onclick={() => (own ? own.run() : run("run.go"))}
       label={path ? `Run ${path.split("/").pop()}` : "Run"}
-      keys="Mod+Enter"
+      about={own?.title}
+      keys={own ? undefined : "Mod+Enter"}
     >
       Run
     </Button>{/if}
@@ -94,7 +104,7 @@
     bind:this={chev}
     aria-label="How this file is run"
     aria-expanded={open}
-    disabled={!path}
+    disabled={!path || !!own}
     {@attach tip("How this file is run")}
     onclick={() => (open ? sheet.hidePopover() : place())}
   >
