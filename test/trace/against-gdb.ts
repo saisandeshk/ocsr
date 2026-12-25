@@ -60,20 +60,30 @@ async function underGdb(job: object, cwd: string, stdin: string, env: Record<str
   clearTimeout(late);
   end();
   const types: Leaf[][] = [];
-  const contents: { type: number; values: string[] }[] = [];
+  // A large array is written down anew with every change: as many of those as there are would not fit in memory at once.
+  const contents: string[] = [];
+  let last: [number, { type: number; values: string[] }] | undefined;
+  const content = (i: number) => {
+    if (last?.[0] !== i) {
+      const [, , type, values] = JSON.parse(contents[i]);
+      last = [i, { type, values }];
+    }
+    return last![1];
+  };
   const stops: Stop[] = [];
   let why = "gdb was stopped";
   for (const line of existsSync(out) ? readFileSync(out, "utf8").split("\n") : []) {
+    const v = /^\["v",\s*(\d+)/.exec(line);
+    if (v) { contents[+v[1]] = line; continue; }
     let r;
     try { r = JSON.parse(line); } catch { continue; }
     if (r[0] === "t") types[r[1]] = r[2];
-    else if (r[0] === "v") contents[r[1]] = { type: r[2], values: r[3] };
     else if (r[0] === "s") stops.push({ pc: r[1], frames: r[2], globals: r[3], sp: r[4], memory: [] });
     else if (r[0] === "m") stops.at(-1)!.memory = r[1];
     else if (r[0] === "e") why = r[1];
   }
   rmSync(dir, { recursive: true, force: true });
-  return { types, contents, stops, why: stops.length ? why : why + " " + said };
+  return { types, content, stops, why: stops.length ? why : why + " " + said };
 }
 
 /** The numbers of a long double in two notations, to 18 digits. */
@@ -157,15 +167,14 @@ export async function against(name: string, files: Record<string, string>, o: { 
   if (!steps) return report(0, 0, "nothing was recorded " + r.problem);
   const points = r.program.points.at;
   const later: number[] = t.program.points.at.slice(points.length).filter((x: number | undefined) => x !== undefined);
-  const states = [];
-  const ask: [number, number][][] = [];
-  t.types = bare;
-  for (let n = 0; n < Math.min(steps, limit); n++) {
+  const bareState = (n: number) => {
+    t.types = bare;
     const s = t.state(n);
-    states.push(s);
-    ask.push(s.objects.filter((x: any) => x.where === "heap" && !x.freed && x.size).map((x: any) => [Number(x.address), Math.min(x.size, 4096)]));
-  }
-  t.types = types;
+    t.types = types;
+    return s;
+  };
+  const ask = Array.from({ length: Math.min(steps, limit) }, (_, n): [number, number][] =>
+    bareState(n).objects.filter((x: any) => x.where === "heap" && !x.freed && x.size).map((x: any) => [Number(x.address), Math.min(x.size, 4096)]));
   const elf = readFileSync(r.exe);
   const { shim } = await recorderTools();
   const g = await underGdb({
@@ -276,7 +285,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
 
   let n = 0;
   for (const stop of g.stops) {
-    if (n >= states.length) break;
+    if (n >= ask.length) break;
     const point = t.pointOf.data[n];
     if (t.program.points.at[point] + bias !== stop.pc) {
       differ("other order", n, "", "", `0x${(t.program.points.at[point] ?? 0).toString(16)}`, `0x${(stop.pc - bias).toString(16)}`);
@@ -284,7 +293,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     t.seek(n);
     again.seek(Math.min(n, again.length - 1));
-    const s = states[n];
+    const s = bareState(n);
     now = n;
     sp = stop.sp;
     const quiet = !!t.program.points.quiet[point];
@@ -338,11 +347,11 @@ export async function against(name: string, files: Record<string, string>, o: { 
           continue;
         }
         met.add(hit);
-        compare(n, f.name, v, hit[1], g.contents[hit[2]]);
+        compare(n, f.name, v, hit[1], g.content(hit[2]));
       }
       if (quiet && !i) continue;
       for (const x of frames[i].vars) {
-        const held = g.contents[x[2]];
+        const held = g.content(x[2]);
         if (met.has(x) || x[5] || t.hidden.has(x[0]) || /^(__closure|__vtt_parm|_task_context|_Coro_.*|frame_ptr|T\d{3}|\w+\.\w.*)$/.test(x[0]) || (!x[4] && x[3] >= f.line)) continue;
         const known = held.values.find((w) => w[0] !== "~" && w !== "!");
         if (known === "o") differ("optimised away, and this is not said", n, f.name, x[0], "", "o");
@@ -351,8 +360,8 @@ export async function against(name: string, files: Record<string, string>, o: { 
     }
     for (const [name, at, held] of stop.globals) {
       const v = (s.globals as Value[]).find((v) => v.name.split(/::|\./).pop() === name.split(/::|\./).pop() && bitsOf(v)[0] / 8 === at);
-      if (v) compare(n, "globals", v, at, g.contents[held]);
-      else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.contents[held].values[0]);
+      if (v) compare(n, "globals", v, at, g.content(held));
+      else if (!r.program.functions.some((f) => f.vars.some((x) => x.fixed && x.loc.at + bias === at))) differ("a global is missing here", n, "", name, "", g.content(held).values[0]);
     }
     // The heap: gdb's bytes at the places the recorder shows.
     ask[n].forEach(([at], i) => {
