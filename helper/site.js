@@ -103,20 +103,31 @@ function start() {
     !!el?.closest?.(
       "textarea, select, [contenteditable]:not([contenteditable=false]), [role=textbox], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])",
     );
+  // As in the app: the letter on the key, or its place where that is no Latin letter.
   const chord = (/** @type {KeyboardEvent} */ e) => {
-    const k = e.code.startsWith("Key")
-      ? e.code.slice(3)
-      : e.code.startsWith("Digit")
-        ? e.code.slice(5)
-        : {
-            BracketLeft: "[",
-            BracketRight: "]",
-            Slash: "/",
-            Period: ".",
-            Comma: ",",
-            Backslash: "\\",
-            Backquote: "Backquote",
-          }[e.code] || e.key;
+    if (e.key.length === 1 && e.getModifierState("AltGraph")) return e.key;
+    const k = /^[a-z]$/i.test(e.key)
+      ? e.key.toUpperCase()
+      : e.code.startsWith("Key")
+        ? e.code.slice(3)
+        : e.code.startsWith("Digit")
+          ? e.code.slice(5)
+          : {
+              BracketLeft: "[",
+              BracketRight: "]",
+              Slash: "/",
+              Period: ".",
+              Comma: ",",
+              Backslash: "\\",
+              Backquote: "Backquote",
+              Space: "Space",
+              Minus: "-",
+              Equal: "=",
+              Semicolon: ";",
+              Quote: "'",
+            }[e.code] ||
+            { " ": "Space", "`": "Backquote" }[e.key] ||
+            e.key;
     return [(e.ctrlKey || e.metaKey) && "Mod", e.altKey && "Alt", e.shiftKey && "Shift", k].filter(Boolean).join("+");
   };
   function keys() {

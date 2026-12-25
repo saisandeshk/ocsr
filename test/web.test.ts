@@ -237,6 +237,26 @@ test("the desk's keys work inside a page, and Esc goes back to the code", async 
     "the editor has the keys",
   );
 });
+test("a touch keyboard never says where a key is, and its shortcuts work all the same", async () => {
+  const cdp = await h.page.context().newCDPSession(h.page);
+  const press = async (key: string, vk: number) => {
+    for (const type of ["rawKeyDown", "keyUp"] as const)
+      await cdp.send("Input.dispatchKeyEvent", { type, key, code: "", modifiers: 2, windowsVirtualKeyCode: vk });
+  };
+  const open = () => a().locator("dialog[open] input").waitFor();
+  const closed = async () => {
+    await h.page.keyboard.press("Escape");
+    await h.until(async () => (await a().locator("dialog[open]").count()) === 0, "the palette is closed");
+  };
+  await a().locator(".monaco-editor .view-lines").first().click();
+  await press("p", 80);
+  await open();
+  await closed();
+  await (await at("/")).locator("h1").click();
+  await press("p", 80);
+  await open();
+  await closed();
+});
 test("a passage goes to the notes with a link that leads back, and code goes to the editor", async () => {
   const f = await at("/");
   await f.locator("#p3").scrollIntoViewIfNeeded();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
 
 // The IDE as someone uses it, by keyboard: what only shows when the parts work together.
 let d: Desk;
@@ -107,7 +107,7 @@ test("a new name reaches files whose tabs were not looked at yet, letters typed 
   await a.page.locator(".monaco-editor.rename-box").waitFor();
   await keyboard.type("add");
   await keyboard.press("Enter");
-  await a.page.locator(".toast", { hasText: "Changed 3 files" }).waitFor();
+  await shown(a.page, a.page.locator(".toast", { hasText: "Changed 3 files" }));
   for (const [path, was] of Object.entries(files))
     await until(path, async () => (await text(id, path)) === was.replace(/\bsum\(/, "add("));
   await a.page.locator(".toast button", { hasText: "Undo" }).click();

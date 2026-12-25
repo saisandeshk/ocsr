@@ -86,7 +86,7 @@ static struct check_ran check_program(const void *in, size_t size)
 {
     if (!your_main) check_fail(__LINE__, "your file has a main function", 0, 0, 0);
     int from = memfd_create("in", 0), to = memfd_create("out", 0), st = 0; for (size_t i = 0; i < size;) { ssize_t n = write(from, (const char *)in + i, size - i); if (n <= 0) abort(); i += n; } lseek(from, 0, SEEK_SET); fflush(0); pid_t p = fork();
-    if (!p) { char name[] = "program", *args[] = { name, 0 }; dup2(from, 0); dup2(to, 1); setvbuf(stdout, 0, _IOFBF, BUFSIZ); int (*run)(int, char **); *(void **)&run = (void *)your_main; exit(run(1, args)); }
+    if (!p) { prctl(PR_SET_PDEATHSIG, SIGKILL); char name[] = "program", *args[] = { name, 0 }; dup2(from, 0); dup2(to, 1); setvbuf(stdout, 0, _IOFBF, BUFSIZ); int (*run)(int, char **); *(void **)&run = (void *)your_main; exit(run(1, args)); }
     waitpid(p, &st, 0); if (WIFSIGNALED(st)) { signal(WTERMSIG(st), SIG_DFL); raise(WTERMSIG(st)); }
     struct check_ran r = { 0, (size_t)lseek(to, 0, SEEK_END), WEXITSTATUS(st) }; r.out = (char *)calloc(r.size + 1, 1); for (size_t i = 0; i < r.size;) { ssize_t n = pread(to, r.out + i, r.size - i, i); if (n <= 0) abort(); i += n; } close(from); close(to); return r;
 }
@@ -100,7 +100,7 @@ int main(void)
     if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); } double patience = 5; /* after one test that hangs, the others get a second each: it is often the same mistake */
     for (int i = 0; i < check_count; i++) {
         struct check_test *t = &check_all[i]; int said[2], told[2]; if (pipe(said) || pipe(told)) return 2; fflush(0); double began = check_clock(); pid_t p = fork();
-        if (!p) { setpgid(0, 0); prctl(PR_SET_DUMPABLE, 0); /* a crash leaves no report behind, and takes no second to write one */ close(said[0]); close(told[0]); dup2(said[1], 1); dup2(said[1], 2); if (said[1] > 2) close(said[1]); fcntl(told[1], F_SETFD, FD_CLOEXEC); check_to = fdopen(told[1], "w"); t->run(); fflush(0); _exit(0); }
+        if (!p) { setpgid(0, 0); prctl(PR_SET_PDEATHSIG, SIGKILL); prctl(PR_SET_DUMPABLE, 0); /* a crash leaves no report behind, and takes no second to write one */ close(said[0]); close(told[0]); dup2(said[1], 1); dup2(said[1], 2); if (said[1] > 2) close(said[1]); fcntl(told[1], F_SETFD, FD_CLOEXEC); check_to = fdopen(told[1], "w"); t->run(); fflush(0); _exit(0); }
         setpgid(p, p); close(said[1]); close(told[1]); fcntl(said[0], F_SETFL, O_NONBLOCK); static char text[65536]; size_t n = 0; int st = 0, late = 0; ssize_t r;
         while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; if (check_clock() - began > (t->limit == 5 ? patience : t->limit) * 1000) { late = 1; patience = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
         kill(-p, SIGKILL); while (n < sizeof text - 1 && (r = read(said[0], text + n, sizeof text - 1 - n)) > 0) n += r; text[n] = 0; char why[8192]; ssize_t w = read(told[0], why, sizeof why - 1); why[w > 0 ? w : 0] = 0; close(said[0]); close(told[0]);

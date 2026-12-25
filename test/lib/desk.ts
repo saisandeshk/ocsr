@@ -1,10 +1,10 @@
 // Starts a real server on a scratch home and, when asked, a real browser in front of it.
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Locator, type Page } from "playwright-core";
 
 export const root = resolve(import.meta.dirname, "../..");
 const free = () =>
@@ -34,7 +34,10 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
   const port = await free();
   const home = o.home || mkdtempSync(join(tmpdir(), "ocsr-test-"));
   let log = "";
-  const p = spawn(process.execPath, [join(root, "server/main.ts")], {
+  // Tests can be killed too, and then nobody would be left to end their desks.
+  const tied = existsSync("/usr/bin/setpriv") ? ["/usr/bin/setpriv", "--pdeathsig", "TERM"] : [];
+  const [run, ...args] = [...tied, process.execPath, join(root, "server/main.ts")];
+  const p = spawn(run, args, {
     env: {
       ...process.env,
       OCSR_CACHE: process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"),
@@ -91,6 +94,23 @@ export type Desk = Awaited<ReturnType<typeof startDesk>>;
 /** A machine that is shared and slow gets more time before a test gives up on it. */
 export const patience = process.env.CI ? 5 : 1;
 
+/** Waits for something in the window. When it does not come, says what stands there instead, and leaves a picture. */
+export async function shown(page: Page, what: Locator) {
+  try {
+    await what.waitFor();
+  } catch (e) {
+    const said = await page
+      .evaluate(() => `${document.body.innerText}\nMessages: ${JSON.stringify((window as any).messages)}`)
+      .catch(() => "");
+    const pictures = process.env.OCSR_PICTURES;
+    if (pictures) {
+      mkdirSync(pictures, { recursive: true });
+      await page.screenshot({ path: join(pictures, `${Date.now()}.png`) }).catch(() => {});
+    }
+    throw new Error(`${(e as Error).message}\nThe window says:\n${said.replace(/\n+/g, "\n").slice(-1500)}`);
+  }
+}
+
 /** Opens the built app (run `npm run build` first). `errors` collects page errors and console errors. */
 export async function openApp(
   d: Desk,
@@ -110,6 +130,18 @@ export async function openApp(
     if (m.type() === "error") errors.push(m.text());
   });
   if (o.theme) await d.api("PATCH", "/prefs", { theme: o.theme });
+  // Messages leave by themselves. A test that fails wants to know what they said.
+  await page.addInitScript(() => {
+    const all: string[] = ((window as any).messages = []);
+    const look = (l: MutationRecord[]) => {
+      for (const m of l)
+        for (const n of m.addedNodes) {
+          const it = n instanceof Element && (n.matches(".toast") ? n : n.querySelector(".toast"));
+          if (it) all.push(it.textContent!.trim());
+        }
+    };
+    new MutationObserver(look).observe(document, { childList: true, subtree: true });
+  });
   await page.goto(`${d.base}/?key=${d.key}`);
   await page.waitForSelector("header");
   return {
