@@ -167,7 +167,7 @@
         </div>{/if}
       <div class="aside">
         <span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="back">
-            The last one is back in {s.said}
+            The last one {s.said}
           </span>{/if}<span class="push"></span>{#if s.done.length}<Button
             look="quiet"
             size="s"
