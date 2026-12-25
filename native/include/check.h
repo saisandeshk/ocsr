@@ -95,7 +95,7 @@ static struct check_ran check_program(const void *in, size_t size)
 static double check_clock(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 int main(void)
 {
-    const char *to = getenv("CHECK_OUT"); int failed = 0; FILE *all = to ? fopen(to, "w") : 0; signal(SIGPIPE, SIG_IGN); setvbuf(stdout, 0, _IONBF, 0);
+    const char *to = getenv("CHECK_OUT"); int failed = 0; FILE *all = to ? fopen(to, "we") : 0; signal(SIGPIPE, SIG_IGN); setvbuf(stdout, 0, _IONBF, 0);
     const char *only = getenv("CHECK_ONLY"); if (only) { check_to = fopen("/dev/null", "w"); for (int i = 0; i < check_count; i++) if (!strcmp(check_all[i].name, only)) check_all[i].run(); return 0; }
     if (all) { fprintf(all, "{\"count\":%d}\n", check_count); fflush(all); } double patience = 5; /* after one test that hangs, the others get a second each: it is often the same mistake */
     for (int i = 0; i < check_count; i++) {

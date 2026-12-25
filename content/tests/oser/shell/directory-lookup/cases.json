@@ -1,0 +1,8 @@
+[
+  { "name": "The example of the exercise", "files": { "notes": "milk\n", "src/main.c": "" }, "lines": ["file notes", "directory src"], "code": 0 },
+  { "name": "An empty directory", "stdout": "", "code": 0 },
+  { "name": "Names that begin with a dot", "files": { ".profile": "", ".cache/x": "", "..notes": "" }, "lines": ["file .profile", "directory .cache", "file ..notes"], "code": 0 },
+  { "name": "Names with blanks", "files": { "two words": "", " one": "" }, "lines": ["file two words", "file  one"], "code": 0 },
+  { "name": "A directory that is not there", "args": "missing", "files": { "notes": "" }, "stdout": "", "code": 1 },
+  { "name": "A file is not a directory", "args": "notes", "files": { "notes": "" }, "stdout": "", "code": 1 }
+]
