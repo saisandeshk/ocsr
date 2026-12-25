@@ -12,6 +12,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import Lazy from "../../ui/Lazy.svelte";
+  import { onward } from "../map/graph";
   import Lines from "../map/Lines.svelte";
   import Station from "../topic/Station.svelte";
   import { nextStep, openTopic } from "../topic/topic";
@@ -75,13 +76,14 @@
   // The line you are on: where you are, and the next few stations you have not been to.
   const line = $derived(roadmap.path(list?.find((w) => roadmap.path(w.path))?.path) ?? roadmap.atlas?.paths[0]);
   const next = $derived.by(() => {
-    const ids = (line?.topics ?? []).filter((t) => roadmap.topic(t));
-    const at = Math.max(
-      ids.indexOf(last?.topic ?? ""),
-      last?.topic ? -1 : ids.findLastIndex((t) => standingOf(t).state !== "new"),
+    if (!roadmap.atlas || !line) return [];
+    const state = (t: string) => standingOf(t).state;
+    const here = [last?.topic, line.topics.findLast((t) => state(t) !== "new")].find(
+      (t) => t && line.topics.includes(t),
     );
-    const open = [...ids.slice(at + 1), ...ids.slice(0, Math.max(0, at))].filter((t) => standingOf(t).state === "new");
-    return [...(at >= 0 ? [ids[at]] : []), ...open].slice(0, 4).map((t) => roadmap.topic(t)!);
+    return [...(here ? [here] : []), ...onward(roadmap.atlas, line.id, state, here)]
+      .slice(0, 4)
+      .map((t) => roadmap.topic(t)!);
   });
   // For the first time here: real things, each of another kind.
   const tries = [
@@ -134,7 +136,10 @@
                       "Nothing open in it yet"}{/if}
                 </li>{/if}
             </ul>
-            <Button look="path" size="l" onclick={resume}>Continue<kbd>↵</kbd></Button>
+            <!-- Off every line there is no color to take, and grey would say that it is switched off. -->
+            <Button look={roadmap.path(last.path) ? "path" : "solid"} size="l" onclick={resume}>
+              Continue<kbd>↵</kbd>
+            </Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
         <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />
         {#if waiting.length}<section aria-label="Today">

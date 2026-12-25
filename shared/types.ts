@@ -37,6 +37,8 @@ export type Workspace = {
   /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
   left?: Record<string, Record<string, any>>;
   view: View;
+  /** The half that had the keys last. They are there again when you come back. */
+  side?: "read" | "code";
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** What the reader folded or unfolded in the rail. */
@@ -59,6 +61,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
 export type Version = {
@@ -312,7 +315,13 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
-  /** A Python module it could not find, and that can be installed. */
+  /** A Python module it could not find. */
   missing?: string;
+  /** For one the desk does not know, and so does not install by itself: the command that does. */
+  install?: string;
+  /** What it drew with matplotlib so far. */
+  plots?: Plot[];
 };
+/** A figure: its name under /api/run/:workspace/plots/, and when it was drawn. */
+export type Plot = { name: string; at: number };
 export type TerminalInfo = { id: string; name: string; began: number };

@@ -3,6 +3,7 @@
   import { ChevronRight } from "@lucide/svelte";
   import type { Value } from "../../../../shared/debug";
   import { fail } from "../../core/toast.svelte";
+  import { grab } from "../../ui/grab";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
   import { dbg } from "./debugger.svelte";
@@ -34,7 +35,7 @@
     const can = dbg.state.can;
     return [
       ...(!fixed ? [{ label: "Change it", run: () => edit(v) }] : []),
-      ...(v.expr && !v.id.startsWith("watch") ? [{ label: "Keep an eye on it", run: () => dbg.watch(v.expr!) }] : []),
+      ...(v.expr && !v.id.startsWith("watch") ? [{ label: "Watch it", run: () => dbg.watch(v.expr!) }] : []),
       ...(v.expr && can?.data
         ? [
             {
@@ -110,8 +111,8 @@
         <ChevronRight size={12} />
       </button>{:else}<span class="fold"></span>{/if}
     <span class="name" {@attach tip(v.type ?? "")}>{v.name}</span>
-    {#if editing === v.id}<!-- svelte-ignore a11y_autofocus --><input
-        autofocus
+    {#if editing === v.id}<input
+        {@attach grab}
         bind:value={text}
         spellcheck="false"
         aria-label="New value of {v.name}"
@@ -221,7 +222,7 @@
     min-width: 40px;
     height: 20px;
     padding: 0 5px;
-    border: 1px solid var(--path-mid);
+    border: 1px solid var(--path-line);
     border-radius: 4px;
     background: var(--bg);
     color: var(--ink);

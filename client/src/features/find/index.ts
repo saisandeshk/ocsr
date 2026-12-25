@@ -4,7 +4,7 @@ import { fuzzy, fuzzyPath } from "../../../../shared/fuzzy";
 import { langOf, langSign } from "../../../../shared/syntax";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { prepare, registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
+import { registerFinder, registerLookup, registerPanel, type Found } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import { create } from "../../ide/new";
 import { symbols, type Sym } from "../../ide/symbols";
@@ -189,10 +189,14 @@ registerFinder({
       ? [{ title: `Find “${q}” in all files`, icon: TextSearch, run: () => void run("find.open", q) }]
       : [],
 });
-// Fetched ahead: whoever presses the keys goes on typing at once.
-const load = () => import("./Find.svelte");
-setTimeout(() => void prepare(load).catch(() => {}), 1500);
-registerPanel({ id: "find", title: "Search", icon: Search, order: 40, load, badge: () => find.out?.count || null });
+registerPanel({
+  id: "find",
+  title: "Search",
+  icon: Search,
+  order: 40,
+  load: () => import("./Find.svelte"),
+  badge: () => find.out?.count || null,
+});
 
 const open = (id: string) => () => run("palette.open", "", id);
 const text = () => !!ide.editor?.getModel() && !ide.tab?.shows;

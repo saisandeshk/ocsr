@@ -570,7 +570,7 @@ export class Stage {
       open: (call) => this.visit(call),
       table: (id, about) => openTable(book.path, id, about),
       add: async (module) => {
-        await api.post("/python/add", { modules: [module] });
+        await api.post("/python/add", { modules: [module], workspace: desk.ws!.id, path: book.path });
         this.start([cell]);
       },
       ask: () => emit("ask", { question: "What went wrong?" }),

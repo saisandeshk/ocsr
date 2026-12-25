@@ -12,7 +12,7 @@
   import { mark, progress } from "../../core/atlas.svelte";
   import { can, command, run } from "../../core/commands.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
-  import { emit } from "../../core/events.svelte";
+  import { emit, on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
@@ -174,6 +174,7 @@
     if (view && body && view.clientHeight && desk.sources.some((s) => s.id === source.id))
       desk.mark(source.id, { ...placeOf(view, body), done: undefined });
   };
+  $effect(() => on("leaving", keep));
   onMount(() => {
     const seen = new ResizeObserver(() => measure());
     if (page) seen.observe(page);

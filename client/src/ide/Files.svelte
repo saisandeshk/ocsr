@@ -22,6 +22,7 @@
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Dialog from "../ui/Dialog.svelte";
+  import { grab } from "../ui/grab";
   import Menu, { type Item } from "../ui/Menu.svelte";
   import { git } from "./git.svelte";
   import { ide } from "./ide.svelte";
@@ -41,6 +42,7 @@
   });
   const isOpen = (p: string) => set[p] ?? !(large ?? (ide.tree.length > 0 && ide.known.size > 400));
   const turn = (p: string, open: boolean) => {
+    if (open && ide.known.get(p)?.rest) void ide.expand(p);
     set[p] = open;
     if (desk.ws) desk.set({ ide: { ...desk.ws.ide, folders: $state.snapshot(set) } });
   };
@@ -56,6 +58,7 @@
   let menu: Menu;
   let doomed = $state.raw<Entry[]>([]);
   let asking = $state(false);
+  /** What the server said about the first of them. */ let why = $state("");
   let focused = $state(false);
   const rows = $derived.by(() => {
     const out: Row[] = [];
@@ -116,7 +119,10 @@
     const p = ide.active;
     if (p && ide.tab && !ide.tab.virtual) {
       ide.tree;
-      untrack(() => ide.known.has(p) && p !== at && reveal(p));
+      untrack(() => {
+        if (!ide.known.has(p)) ide.cut && p[0] !== "/" && void ide.expand(parent(p));
+        else if (p !== at) reveal(p);
+      });
     }
   });
 
@@ -190,6 +196,7 @@
   async function remove(l: Entry[], sure = false) {
     l = outer(l);
     if (!l.length) return;
+    why = "";
     if (!sure && l.some((e) => heavy(e).length)) {
       doomed = l;
       asking = true;
@@ -199,7 +206,17 @@
     const id = desk.ws!.id;
     const what = l.length === 1 ? l[0].name : `${l.length} items`;
     const inside = (p: string) => l.some((e) => p === e.path || p.startsWith(e.path + "/"));
-    for (const e of l) await ide.act({ do: "delete", path: e.path });
+    for (const e of l)
+      try {
+        await ide.act({ do: "delete", path: e.path, sure });
+      } catch (x: any) {
+        if (x.status !== 413 || sure) throw x;
+        doomed = l.slice(l.indexOf(e)); // those before it are gone already, and can come back
+        why = x.message;
+        asking = true;
+        return;
+      }
+    if (sure) return void toast(`Deleted ${what} for good`);
     chosen = new Set();
     const next = rows[Math.min(i, rows.length - 1)];
     if (next && "e" in next) at = from = next.e.path;
@@ -437,8 +454,8 @@
         {#each rows.slice(first, last) as r, k ("e" in r ? r.e.path : "\n")}{const i = $derived(first + k)}
           {#if "naming" in r || (naming?.kind === "rename" && naming.path === r.e.path)}
             <div class="row" style:top={i * ROW + "px"} style:padding-left={8 + r.depth * 14 + 23 + "px"}>
-              <!-- svelte-ignore a11y_autofocus --><input
-                autofocus
+              <input
+                {@attach grab}
                 spellcheck="false"
                 class={[{ wrong }]}
                 value={naming!.value}
@@ -549,14 +566,14 @@
 <Menu bind:this={menu} {items} width={216} />
 <Dialog bind:open={asking} title="Delete for good?" width={420}>
   <p>
-    {doomed
-      .flatMap(heavy)
-      .slice(0, 3)
-      .map((e) => `${e.name} (${size(e.size)})`)
-      .join(", ")}{doomed.flatMap(heavy).length > 3 ? " and more" : ""}
-    {doomed.flatMap(heavy).length === 1 ? "is" : "are"} too large to keep a copy of. This cannot be undone.
+    {#if why}{why} This cannot be undone.{:else}{doomed
+        .flatMap(heavy)
+        .slice(0, 3)
+        .map((e) => `${e.name} (${size(e.size)})`)
+        .join(", ")}{doomed.flatMap(heavy).length > 3 ? " and more" : ""}
+      {doomed.flatMap(heavy).length === 1 ? "is" : "are"} too large to keep a copy of. This cannot be undone.{/if}
   </p>
-  {#snippet footer()}<Button onclick={() => (asking = false)}>Keep</Button><Button
+  {#snippet footer()}<Button autofocus onclick={() => (asking = false)}>Keep</Button><Button
       look="solid"
       onclick={() => {
         asking = false;

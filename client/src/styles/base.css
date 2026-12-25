@@ -387,6 +387,12 @@ dialog::backdrop {
       opacity: 0;
       transform: translateY(-4px) scale(0.985);
     }
+    dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  dialog::backdrop {
+    transition: opacity var(--fast) var(--ease);
   }
   [popover].sheet,
   dialog.sheet {
@@ -396,6 +402,11 @@ dialog::backdrop {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {

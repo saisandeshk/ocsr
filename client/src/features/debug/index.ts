@@ -35,7 +35,8 @@ command(
     group: "Debug",
     keys: "F5",
     icon: Bug,
-    when: () => mine() || (here() && (dbg.live || !!dbg.state.path)),
+    // Also for what cannot be debugged: it says so, where a key that does nothing leaves one guessing.
+    when: () => here() && (dbg.live || !!dbg.state.path || !!runner.path),
     run: (o?: { path?: string; first?: boolean }) =>
       dbg.stopped && !o ? dbg.go("continue") : dbg.live && !o ? undefined : dbg.launch(o?.first, o?.path),
   },
@@ -98,6 +99,23 @@ command(
     keys: "F9",
     when: mine,
     run: () => dbg.toggle(ide.active!, ide.cursor.line),
+  },
+  {
+    id: "debug.when",
+    title: "Stop at this line only when …",
+    also: "conditional breakpoint condition hit count",
+    group: "Debug",
+    keys: "Shift+F9",
+    when: mine,
+    run: () => dbg.shape(ide.active!, ide.cursor.line),
+  },
+  {
+    id: "debug.print",
+    title: "Print something at this line instead of stopping",
+    also: "logpoint breakpoint",
+    group: "Debug",
+    when: mine,
+    run: () => dbg.shape(ide.active!, ide.cursor.line, true),
   },
   {
     id: "debug.to",

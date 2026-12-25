@@ -5,14 +5,13 @@ import { isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
+import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
-import { tree } from "../files.ts";
+import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
-
-const flat = (list: Entry[]): string[] => list.flatMap((e) => (e.dir ? flat(e.children || []) : [e.path]));
 
 export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
@@ -28,7 +27,8 @@ export default function (app: App) {
       name,
       dir,
       tools,
-      files: () => flat(tree(dir)).map((p) => join(dir, p)),
+      python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
+      files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
     sessions.set(key, s);
@@ -69,7 +69,11 @@ export default function (app: App) {
 
   app.on("files", (e) => {
     for (const [key, s] of sessions)
-      if (key.startsWith(e.workspace + "/")) s.files((e.paths as string[]).map((p) => join(s.dir, p)));
+      if (key.startsWith(e.workspace + "/")) s.files(e.many ? null : (e.paths as string[]).map((p) => join(s.dir, p)));
+  });
+  // Without a workspace, it is the desk's own Python, which is anybody's.
+  app.on("packages", (e) => {
+    for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
   });
   const drop = (gone: (s: Session) => boolean) =>
     Promise.all(

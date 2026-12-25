@@ -1,6 +1,7 @@
 <script lang="ts">
   // Everything you wrote down, in every workspace. Type to search, arrow keys to move, Enter to open a note in its place.
   import { Copy, Download, Ellipsis, Printer, Search } from "@lucide/svelte";
+  import { untrack } from "svelte";
   import type { NoteGroup } from "../../../../shared/notes";
   import { api } from "../../core/api";
   import { roadmap } from "../../core/atlas.svelte";
@@ -66,16 +67,15 @@
     if (x) groups = groups!.map((y) => (y.id === g.id ? x : y));
   }
   $effect(() => {
-    q;
-    kind;
-    full = {};
-    show = 20;
-    go(
-      `/notes${q.trim() || kind ? "?" + new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(kind ? { kind } : {}) }) : ""}`,
-      { replace: true, still: true },
-    );
-    const t = setTimeout(load, groups ? 60 : 0);
-    return () => clearTimeout(t);
+    const search = new URLSearchParams({ ...(q.trim() ? { q: q.trim() } : {}), ...(kind ? { kind } : {}) }).toString();
+    // Only another search starts this again, not its own answer.
+    return untrack(() => {
+      full = {};
+      show = 20;
+      go("/notes" + (search && "?" + search), { replace: true, still: true });
+      const t = setTimeout(load, groups ? 60 : 0);
+      return () => clearTimeout(t);
+    });
   });
   $effect(() => {
     const again = () => drawn++;

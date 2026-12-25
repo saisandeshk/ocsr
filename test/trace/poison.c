@@ -22,7 +22,12 @@ void *malloc(size_t n) { NEXT(malloc); void *p = next(n); fill(p, 0); return p; 
 void *realloc(void *old, size_t n) { NEXT(realloc); const size_t had = old ? malloc_usable_size(old) : 0; void *p = next(old, n); fill(p, had); return p; }
 void *aligned_alloc(size_t a, size_t n) { NEXT(aligned_alloc); void *p = next(a, n); fill(p, 0); return p; }
 void *memalign(size_t a, size_t n) { NEXT(memalign); void *p = next(a, n); fill(p, 0); return p; }
+void *_Znwm(size_t n) { NEXT(_Znwm); void *p = next(n); fill(p, 0); return p; }   // new and new[]
+void *_Znam(size_t n) { NEXT(_Znam); void *p = next(n); fill(p, 0); return p; }
 int posix_memalign(void **out, size_t a, size_t n) { NEXT(posix_memalign); const int e = next(out, a, n); if (!e) fill(*out, 0); return e; }
+
+// Rust shuffles its tables by it. The same in every run, or nothing in them could be compared.
+ssize_t getrandom(void *b, size_t n, unsigned flags) { (void)flags; memset(b, 7, n); return n; }
 
 static __attribute__((noinline)) void fill_stack(void) { volatile char *p = alloca(4 << 20); for (int i = 0; i < 4 << 20; i++) p[i] = (char)POISON; }
 __attribute__((constructor)) static void begin(void) {

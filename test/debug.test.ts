@@ -366,10 +366,7 @@ test("C++: containers, smart pointers, the real class, and the exception", async
 
 test("Rust: strings, collections, enums, and a panic", { skip: !has("rustc") && "no rustc" }, async () => {
   const w = await open();
-  void w.launch("shapes.rs", [
-    point("shapes.rs", "let i = v.len()"),
-    { id: "panic", kind: "exception", name: "panic" },
-  ]);
+  void w.launch("shapes.rs", [point("shapes.rs", "let i = v.len()")]);
   let s = await w.shot();
   const t = texts(s.locals);
   assert.deepEqual(
@@ -379,7 +376,7 @@ test("Rust: strings, collections, enums, and a panic", { skip: !has("rustc") && 
   w.go("continue");
   s = await w.shot();
   assert.equal(s.title, "Panicked");
-  assert.match(s.detail!, /the len is 3 but the index is/);
+  assert.match(s.detail!, /the len is 3 but the index is \d+\. In \S+, called from \w+\.$/);
   assert.equal(s.frames[s.frame].line, at("shapes.rs", "v[i]"));
   await w.ask({ do: "stop" });
   w.close();
@@ -392,10 +389,11 @@ test("Python: objects, generators, a library call, and an exception nobody catch
     views: { "*": { "locals/orders": { open: true }, "locals/orders/0": { open: true } } },
     watches: ["len(orders)"],
   });
-  void w.launch("shop.py", [point("shop.py", "bad = parse"), { id: "uncaught", kind: "exception", name: "uncaught" }]);
+  void w.launch("shop.py", [point("shop.py", "bad = parse")]);
   let s = await w.shot();
   assert.equal(s.title, "Stopped at a breakpoint");
   assert.equal(row(s.locals, "seen").text, "[3, 2, 1]");
+  assert.equal(row(s.locals, "till").text, "Till(coins=[1, 2], open=False)");
   assert.equal(row(s.watches, "len(orders)").text, "2");
   assert.equal(row(row(row(s.locals, "orders").inside!, "0").inside!, "name").text, "'ada'");
   await w.ask({ do: "set", id: "locals/seen", value: "[1]" });

@@ -80,13 +80,11 @@ export function way(a: Atlas, goal: string, known: (id: string) => boolean): str
   return out;
 }
 
-/** The next station on a line: the one underway, or the first new one after the furthest you have been, or the first new one. */
-export function nextOn(a: Atlas, line: string, state: (id: string) => State): string | undefined {
+/** The new stations of a line in the order to take them: from one on, or from the furthest you have been, and around; those whose needs you have at least begun come first. */
+export function onward(a: Atlas, line: string, state: (id: string) => State, from?: string): string[] {
   const ids = (a.paths.find((p) => p.id === line)?.topics ?? []).filter((t) => a.topics[t]);
-  const at = ids.findLastIndex((t) => state(t) !== "new");
-  return (
-    ids.findLast((t) => state(t) === "underway") ??
-    ids.slice(at + 1).find((t) => state(t) === "new") ??
-    ids.find((t) => state(t) === "new")
-  );
+  const at = from && ids.includes(from) ? ids.indexOf(from) : ids.findLastIndex((t) => state(t) !== "new");
+  const left = [...ids.slice(at + 1), ...ids.slice(0, at + 1)].filter((t) => t !== from && state(t) === "new");
+  const ready = (t: string) => a.topics[t].needs.every((n) => state(n) !== "new");
+  return [...left.filter(ready), ...left.filter((t) => !ready(t))];
 }

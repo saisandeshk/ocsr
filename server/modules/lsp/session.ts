@@ -121,7 +121,7 @@ export class Session {
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
 
-  constructor(o: { name: string; dir: string; tools: Tools; files: () => string[]; ended?: () => void }) {
+  constructor(o: Pick<Place, "dir" | "tools" | "python" | "files"> & { name: string; ended?: () => void }) {
     this.name = o.name;
     this.dir = o.dir;
     this.tools = o.tools;
@@ -130,6 +130,7 @@ export class Session {
     this.place = {
       dir: o.dir,
       tools: o.tools,
+      python: o.python,
       memo: {},
       files: () => (this.list ??= o.files()),
       open: () => [...this.docs.keys()],
@@ -330,16 +331,18 @@ export class Session {
       if (p.type <= 2) this.note(p.message);
     }
   }
-  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others. */
-  private async read() {
-    for (const end = Date.now() + 20_000; this.live && Date.now() < end;) {
+  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others.
+   *  Says whether they have been read. */
+  private async read(most: number) {
+    for (const end = Date.now() + most; this.live && Date.now() < end;) {
       const long = Date.now() - this.fed;
       // Quiet can also mean that a slow machine has not begun. One that always says when it is done is waited for, unless
       // it was only told of something that leaves it nothing to read.
       const done = this.spec.tells ? this.went >= this.fed || (this.went > 0 && long > 2000) : long > 300;
-      if (done && ![...this.work.values()].some((w) => reads.test(w))) return;
+      if (done && ![...this.work.values()].some((w) => reads.test(w))) return true;
       await sleep(40);
     }
+    return false;
   }
   get busy() {
     return [...this.work.values()].at(-1)?.replace("\t", " ").trim() || "";
@@ -495,19 +498,27 @@ export class Session {
   private hide(path: string) {
     if (this.showing.delete(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
   }
-  /** Files changed on disk, by us or by anything else. */
-  files(paths: string[]) {
+  /** Files changed on disk, by us or by anything else. Null: so many at once that one has to look what came and went. */
+  files(paths: string[] | null) {
     const known = new Set(this.list || []);
     this.list = undefined;
     if (!this.live) return;
     const now = new Set(this.place.files());
-    const changes = paths
+    const changes = (paths ?? [...now.symmetricDifference(known)].slice(0, 3000))
       .filter((p) => now.has(p) || known.has(p))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
+  }
+
+  /** Python packages came or went, or a whole environment, which may change which Python this is. */
+  async packages(paths: string[]) {
+    if (!this.live || !this.spec.later) return;
+    await this.spec.later(this.place).catch(() => {});
+    this.follow();
+    this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
@@ -624,10 +635,19 @@ export class Session {
           reply({ result: null });
         },
       );
-    const everywhere = /^textDocument\/(rename|references|implementation)$/.test(m.method);
-    void (everywhere ? this.read() : Promise.resolve())
-      .then(() => this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)))
-      .then(reply);
+    // A list that is not complete is still a list. A name that was changed in some files only is a broken program.
+    const rename = m.method === "textDocument/rename";
+    const everywhere = rename || /^textDocument\/(references|implementation)$/.test(m.method);
+    void (everywhere ? this.read(rename ? 120_000 : 20_000) : Promise.resolve(true)).then((read) => {
+      if (rename && !read && this.live)
+        return reply({
+          error: {
+            code: 1,
+            message: `${this.name} is still reading the other files. Nothing was changed. Try again when it is done.`,
+          },
+        });
+      return this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)).then(reply);
+    });
   }
   /** The text the server holds for a document. */
   text(path: string) {

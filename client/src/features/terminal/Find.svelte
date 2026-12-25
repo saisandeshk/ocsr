@@ -2,6 +2,7 @@
   // Search in what a terminal shows.
   import { ArrowDown, ArrowUp, X } from "@lucide/svelte";
   import Button from "../../ui/Button.svelte";
+  import { grab } from "../../ui/grab";
   import type { Screen } from "./screen";
   let { screen, onclose }: { screen: Screen; onclose: () => void } = $props();
   let text = $state("");
@@ -17,8 +18,8 @@
 </script>
 
 <div class="find sheet" role="search">
-  <!-- svelte-ignore a11y_autofocus --><input
-    autofocus
+  <input
+    {@attach grab}
     aria-label="Find in the output"
     placeholder="Find"
     spellcheck="false"

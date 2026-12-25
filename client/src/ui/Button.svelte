@@ -53,6 +53,7 @@
     justify-content: center;
     gap: 7px;
     flex: none;
+    max-width: 100%;
     height: 30px;
     padding: 0 11px;
     border-radius: var(--r-2);
@@ -78,6 +79,10 @@
     padding: 0 16px;
     font-size: 13px;
     border-radius: var(--r-3);
+  }
+  /* A name in it that may be long. */
+  .b > :global(.cut) {
+    line-height: 1.5;
   }
   /* The key that does the same, where it is worth learning. */
   .b > :global(kbd) {

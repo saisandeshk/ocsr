@@ -55,6 +55,7 @@ function theme() {
     "editorGutter.background": v("--bg"),
     "editorLineNumber.foreground": v("--ink-4"),
     "editorLineNumber.activeForeground": v("--ink-2"),
+    "editorUnnecessaryCode.opacity": "#000000b8", // what is not used is quieter, and can still be read
     "editor.lineHighlightBackground": v("--surface"),
     "editor.lineHighlightBorder": "#00000000",
     "editor.selectionBackground": v("--press"),

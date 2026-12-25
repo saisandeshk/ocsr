@@ -92,6 +92,8 @@ static struct check_ran check_program(const void *in, size_t size)
 }
 #endif
 
+/* How long a process has stood in line for a processor. On a busy machine that is no fault of its own. */
+static double check_queued(pid_t p) { char name[48]; unsigned long long ran, stood = 0; snprintf(name, sizeof name, "/proc/%d/schedstat", (int)p); FILE *f = fopen(name, "re"); if (f) { if (fscanf(f, "%llu %llu", &ran, &stood) != 2) stood = 0; fclose(f); } return stood / 1e6; }
 static double check_clock(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 int main(void)
 {
@@ -102,7 +104,7 @@ int main(void)
         struct check_test *t = &check_all[i]; int said[2], told[2]; if (pipe(said) || pipe(told)) return 2; fflush(0); double began = check_clock(); pid_t p = fork();
         if (!p) { setpgid(0, 0); prctl(PR_SET_PDEATHSIG, SIGKILL); prctl(PR_SET_DUMPABLE, 0); /* a crash leaves no report behind, and takes no second to write one */ close(said[0]); close(told[0]); dup2(said[1], 1); dup2(said[1], 2); if (said[1] > 2) close(said[1]); fcntl(told[1], F_SETFD, FD_CLOEXEC); check_to = fdopen(told[1], "w"); t->run(); fflush(0); _exit(0); }
         setpgid(p, p); close(said[1]); close(told[1]); fcntl(said[0], F_SETFL, O_NONBLOCK); static char text[65536]; size_t n = 0; int st = 0, late = 0; ssize_t r;
-        while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; if (check_clock() - began > (t->limit == 5 ? patience : t->limit) * 1000) { late = 1; patience = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
+        while (waitpid(p, &st, WNOHANG) == 0) { char waste[4096]; r = n < sizeof text - 1 ? read(said[0], text + n, sizeof text - 1 - n) : read(said[0], waste, sizeof waste); if (r > 0 && n < sizeof text - 1) n += r; double spent = check_clock() - began, most = (t->limit == 5 ? patience : t->limit) * 1000; if (spent > most && spent - check_queued(p) > most) { late = 1; patience = 1; kill(-p, SIGKILL); waitpid(p, &st, 0); break; } if (r <= 0) usleep(check_clock() - began < 20 ? 100 : 1000); }
         kill(-p, SIGKILL); while (n < sizeof text - 1 && (r = read(said[0], text + n, sizeof text - 1 - n)) > 0) n += r; text[n] = 0; char why[8192]; ssize_t w = read(told[0], why, sizeof why - 1); why[w > 0 ? w : 0] = 0; close(said[0]); close(told[0]);
         int ok = !late && WIFEXITED(st) && WEXITSTATUS(st) == 0; failed += !ok; double ms = check_clock() - began;
         if (all) { fprintf(all, "{\"test\":\"%s\",\"ok\":%s,\"ms\":%.2f,\"late\":%s,\"signal\":%d,\"exit\":%d,\"line\":%d,\"why\":%s,\"out\":", t->name, ok ? "true" : "false", ms, late ? "true" : "false", WIFSIGNALED(st) ? WTERMSIG(st) : 0, WIFEXITED(st) ? WEXITSTATUS(st) : -1, t->line, w > 0 ? strtok(why, "\n") : "null"); check_text(all, text); fputs("}\n", all); fflush(all); }

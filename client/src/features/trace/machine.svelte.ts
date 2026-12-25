@@ -138,7 +138,7 @@ class Machine {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
-      if (this.phase === "building") this.broken(new Error("The desk is not answering."));
+      if (this.phase === "building") this.broken(new Error("Your machine is not answering."));
       else if (this.phase === "recording") this.phase = "ready";
     };
   }

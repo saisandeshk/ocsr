@@ -66,7 +66,7 @@ export const registerSlot = (s: Slot) => {
   slots.sort((a, b) => a.order - b.order);
 };
 
-/** Results for the palette. `q` is trimmed and never empty. Return the best few, quickly. */
+/** Results for the palette. `q` is trimmed and, but for `first`, never empty. Return the best few, quickly. */
 export type Found = {
   title: string;
   note?: string;
@@ -86,6 +86,7 @@ export type Finder = {
   id: string;
   heading: string;
   order: number;
+  /** Has something to offer before anything is typed too. `q` is empty then. */ first?: boolean;
   find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]>;
 };
 export const finders: Finder[] = [];

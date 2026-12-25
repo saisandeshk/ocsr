@@ -12,6 +12,7 @@
   import { ago, clock, day } from "../../ui/ago";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
+  import { grab } from "../../ui/grab";
   import { back, url } from ".";
   let { path, active }: { path: string; active: boolean } = $props();
   type Text = { id: number; text?: string; binary?: boolean };
@@ -176,8 +177,8 @@
               ondblclick={() => (naming = v.id)}
             >
               <i></i><span class="when">{clock(v.at)}</span>
-              {#if naming === v.id}<!-- svelte-ignore a11y_autofocus --><input
-                  autofocus
+              {#if naming === v.id}<input
+                  {@attach grab}
                   value={v.name ?? ""}
                   placeholder="Name this version"
                   aria-label="Name"

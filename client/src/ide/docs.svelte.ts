@@ -57,6 +57,18 @@ export class Doc {
   }
 }
 
+/** Texts with a line longer than anyone reads: what a bundler or a program wrote. What is drawn into a line costs too much there. */
+export const dense = new WeakSet<M.editor.ITextModel>();
+/** How long the longest line is. */
+const longest = (text: string) => {
+  let most = 0;
+  for (let i = 0; i < text.length;) {
+    const end = (text.indexOf("\n", i) + 1 || text.length + 1) - 1;
+    most = Math.max(most, end - i);
+    i = end + 1;
+  }
+  return most;
+};
 export class Docs {
   ws = "";
   monaco = $state.raw<typeof M | null>(null);
@@ -91,6 +103,13 @@ export class Docs {
     d.base = d.text();
     this.all.set(path, d);
     model.updateOptions({ tabSize: prefs.tabSize, insertSpaces: lang !== "make" && lang !== "go" });
+    // Its brackets alone are more than can be colored in a second.
+    if (longest(text) > 50_000) {
+      dense.add(model);
+      model.updateOptions({
+        bracketColorizationOptions: { enabled: false, independentColorPoolPerBracketType: false },
+      });
+    }
     if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
     void this.color(d, lang);
     model.onDidChangeContent(() => {
@@ -133,7 +152,15 @@ export class Docs {
     return drafts.put(this.draft(d));
   }
   private draft(d: Doc) {
-    return { ws: this.ws, path: d.path, text: d.text(), base: d.base, at: d.at };
+    const text = d.text();
+    // What was sent without an answer may be on the disk. It is worth its room, but not that of a huge file.
+    const tried = text.length < 100_000 ? d.tried : d.tried.slice(-1);
+    return { ws: this.ws, path: d.path, text, base: d.base, tried, at: d.at };
+  }
+  /** What our text and the one on the disk both come from: the last of ours that arrived there, even when the answer to its save
+   *  was lost and somebody has changed the file since. */
+  private common(d: Doc, theirs: string) {
+    return d.tried.toReversed().find((t) => t === theirs || merge(d.base, t, theirs) === theirs) ?? d.base;
   }
   /** The file has another name now. Its text goes with it, saved or not. */
   rename(d: Doc, path: string, lang?: string) {
@@ -247,7 +274,7 @@ export class Docs {
     if (d.model.isDisposed()) return;
     const theirs = plain(disk.text);
     const mine = d.text();
-    const base = d.tried.includes(theirs) ? theirs : d.base;
+    const base = this.common(d, theirs);
     const whole = d.dirty ? merge(base, mine, theirs) : theirs;
     d.gone = false;
     if (whole === null) {
@@ -291,6 +318,15 @@ export class Docs {
       return [p.lineNumber, p.column] as const;
     };
     const eol = m.getEOL();
+    // Who stands at the end of a text that a program goes on writing stays there, as with `tail -f`.
+    const last = m.getPositionAt(m.getValueLength());
+    const there = this.monaco!.editor.getEditors().filter(
+      (e) =>
+        e.getModel() === m &&
+        last.equals(e.getPosition()!) &&
+        m.getValueLength() &&
+        e.getVisibleRanges().some((r) => r.endLineNumber === last.lineNumber),
+    );
     m.pushStackElement();
     m.pushEditOperations(
       [],
@@ -322,6 +358,7 @@ export class Docs {
       () => null,
     );
     m.pushStackElement();
+    for (const e of there) e.revealLine(m.getLineCount(), 1); // at once: a glide would end at the height the text had before
   }
   /** Looks at the disk again, unless `at` says there is nothing new. */
   async look(path: string, at?: number) {

@@ -9,6 +9,8 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 export type Place = {
   dir: string;
   tools: Tools;
+  /** The Python that runs this folder's programs. */
+  python: () => Promise<string>;
   files: () => string[];
   open: () => string[];
   memo: Record<string, any>;
@@ -87,6 +89,7 @@ export function makeFlags(text: string) {
     ),
   ];
 }
+const MANY = 4000;
 function compileCommands(p: Place) {
   const files = p.files();
   const sources = files.filter((f) => /\.(c|h)$/i.test(f) || cpp.test(f));
@@ -99,7 +102,10 @@ function compileCommands(p: Place) {
   const gcc = which("gcc") || which("clang") || "gcc";
   const gxx = which("g++") || which("clang++") || "g++";
   const out: Record<string, { workingDirectory: string; compilationCommand: string[] }> = {};
-  for (const f of new Set([...(project ? [] : sources), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
+  // More than a few thousand would keep the machine busy for an hour. Then only what stands beside the open files is read.
+  const near = new Set(p.open().map((f) => dirname(f)));
+  const own = sources.length > MANY ? sources.filter((f) => near.has(dirname(f))) : sources;
+  for (const f of new Set([...(project ? [] : own), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
     const inside = f.startsWith(p.dir + "/");
     const stem = f.replace(/\.[^.]+$/, "");
     const isHeader = header.test(f) || !inside;
@@ -233,6 +239,7 @@ export const specs: Record<string, Spec> = {
         cmd,
         args: [
           "--background-index",
+          "--background-index-priority=normal", // somebody may be waiting for a new name
           "-j=4",
           "--completion-style=detailed",
           "--header-insertion=iwyu",
@@ -282,7 +289,7 @@ export const specs: Record<string, Spec> = {
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
     async later(p) {
-      p.memo.python = await p.tools.python(p.dir);
+      p.memo.python = await p.python();
     },
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },
@@ -571,8 +578,20 @@ export const specs: Record<string, Spec> = {
         logLevel: "error",
       },
     }),
-    // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
     mend: {
+      // What mends the code first, in words; then the ways to have ShellCheck be quiet about it.
+      "textDocument/codeAction": (r: any[]) => {
+        const quiet = (a: any) => /^Disable ShellCheck rule (\w+) for (\w+)/.exec(a.title);
+        const says = (a: any) => /^Apply fix/.test(a.title) && a.diagnostics?.[0]?.message.replace(/\.$/, "");
+        return [...r.filter((a) => !quiet(a)), ...r.filter(quiet)].map((a) => {
+          const [, rule, where] = quiet(a) ?? [];
+          return {
+            ...a,
+            title: rule ? `Ignore ${rule} ${where === "this" ? "here" : "in this file"}` : says(a) || a.title,
+          };
+        });
+      },
+      // It answers with the whole manual. What it is and how it is called fits in a hover; the rest is one click away.
       "textDocument/hover": (r) => {
         const v = r?.contents?.value;
         if (!v?.startsWith("``` man")) return r;

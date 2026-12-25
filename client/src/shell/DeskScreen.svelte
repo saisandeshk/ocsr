@@ -87,7 +87,7 @@
       {#if wide}<nav class="rail" aria-label="Outline">
           {#each rail as s (s.id)}<Lazy load={s.load} />{/each}
         </nav>{/if}
-      <div class="work">
+      <div class="work" onfocusin={(e) => desk.at((e.target as HTMLElement).closest(".ide") ? "code" : "read")}>
         <Split
           show={desk.ws.view === "both" ? "both" : desk.ws.view === "read" ? "a" : "b"}
           at={desk.size("read", 0.46)}
