@@ -1,4 +1,4 @@
-/** Runs in the page: text that is too faint for its ground (WCAG AA), and controls that a screen reader cannot name. */
+/** Runs in the page: text that is too faint for its ground (WCAG AA) or cut below, and controls that a screen reader cannot name. */
 export function look() {
   const ink = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const rgba = (color: string) => {
@@ -41,6 +41,18 @@ export function look() {
     // A separator is no text, and what cannot be used now may be faint. The editor's colors are measured from the tokens.
     if (!/\w/.test(text) || !seen(e) || e.closest(".sr, svg, style, .monaco-editor, :disabled")) continue;
     const s = getComputedStyle(e);
+    // What hides the end of a long name must not hide the tails of its letters.
+    if (/hidden|clip/.test(s.overflowY) && /[gjpqy]/.test(text)) {
+      ink.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      const m = ink.measureText("gjpqy");
+      const line = document.createRange();
+      line.selectNodeContents(words.currentNode);
+      const { top, height } = line.getClientRects()[0] ?? { top: 0, height: 0 };
+      const base = top + height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2;
+      const room = parseFloat(s.overflowClipMargin) || 0;
+      if (base + m.actualBoundingBoxDescent > e.getBoundingClientRect().bottom + room + 0.4)
+        found.add(`cut below: “${text.slice(0, 40)}” in ${place(e)}`);
+    }
     let shown = s.visibility === "visible" ? 1 : 0;
     for (const x of up(e)) shown *= +getComputedStyle(x).opacity;
     if (shown < 0.05) continue;

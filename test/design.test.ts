@@ -88,7 +88,7 @@ const all = (n: number) =>
 
 before(async () => {
   d = await startDesk();
-  id = (await d.api("POST", "/workspaces", { name: "Looks" })).data.id;
+  id = (await d.api("POST", "/workspaces", { name: "Typography" })).data.id;
   const files = Object.fromEntries(tabs.map((t) => [t, t.endsWith(".py") ? "x = 1\n" : "int x;\n"]));
   await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
   await keep();
@@ -192,7 +192,7 @@ test("the page before stays until the next one is there", async () => {
     await r.continue();
   });
   await a.page.reload();
-  const front = a.page.locator("main.screen", { hasText: "Looks" });
+  const front = a.page.locator("main.screen", { hasText: "Typography" });
   await front.waitFor();
   await a.page.evaluate((h) => void (location.hash = h), "/w/" + id);
   await a.page.locator("header .coming").waitFor(); // a line says that it is on its way

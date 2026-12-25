@@ -96,6 +96,8 @@ test("a topic's state follows from what was done in it", () => {
   assert.equal(at({}).state, "new");
   assert.equal(at({ [T.id]: { opened: 1 } }).state, "underway");
   assert.equal(at({ [lessons[0]]: { read: 1 } }).why, `1 of ${lessons.length} lessons read`);
+  assert.equal(at({ [task]: { passed: 1 } }).why, "1 exercise done");
+  assert.equal(at({ ...all, [task]: { passed: 1 } }).why, `All ${lessons.length} lessons, 1 exercise`);
   assert.equal(at(all).state, "underway", "reading alone is not knowing when there is something to solve");
   assert.equal(at({ ...all, [task]: { opened: 1, read: 1 } }).state, "underway");
   assert.equal(at({ ...all, [task]: { passed: 1 } }).state, "known");

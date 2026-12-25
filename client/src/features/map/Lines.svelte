@@ -48,6 +48,7 @@
   let over = $state(false);
   let held = $state(false);
   let cursor = $state("");
+  let keys = $state(false);
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const id = $props.id();
 
@@ -66,6 +67,8 @@
         ? (atlas.paths.find((p) => p.id === view.path)?.topics ?? [])
         : atlas.paths.flatMap((p) => p.topics.filter((t) => atlas.topics[t]?.paths[0] === p.id)),
   );
+  /** Reached with the keyboard, and on no station yet: the arrows begin where the reader is, or at the first one. */
+  const start = $derived(cursor || selected || !keys ? "" : names.includes(here) ? here : (names[0] ?? ""));
   onMount(() => {
     chart = new Chart(canvas, atlas);
     chart.still = calm.matches;
@@ -143,6 +146,7 @@
     if (!ready) return;
     chart.selected = selected;
     chart.cursor = cursor;
+    chart.start = start;
     chart.cover = cover;
     if (selected) chart.reveal(selected);
     chart.draw();
@@ -242,14 +246,14 @@
     if (e.ctrlKey || e.metaKey || e.altKey || !ready) return;
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (d) {
-      const from = cursor || selected || (chart.at(here) ? here : "");
+      const from = cursor || selected || start || (chart.at(here) ? here : "");
       const to = from ? chart.toward(from, d[0], d[1]) : names[0];
       if (to) {
         cursor = to;
         chart.reveal(to);
       }
-    } else if (e.key === "Enter" && cursor) {
-      const t = cursor;
+    } else if (e.key === "Enter" && (cursor || start)) {
+      const t = cursor || start;
       if (onpick?.({ topic: t }) !== true) cursor = "";
     } else if (e.key === "Escape") {
       if (cursor) cursor = "";
@@ -274,15 +278,19 @@
   class={["lines", { over, held, quiet }]}
   role="listbox"
   aria-label="Map"
-  aria-activedescendant={cursor || selected ? `${id}-${cursor || selected}` : undefined}
+  aria-activedescendant={cursor || selected || start ? `${id}-${cursor || selected || start}` : undefined}
   tabindex="0"
   onkeydown={key}
-  onblur={() => (cursor = "")}
+  onfocus={() => (keys = box.matches(":focus-visible"))}
+  onblur={() => {
+    cursor = "";
+    keys = false;
+  }}
   onpointermove={move}
   onpointerleave={() => ready && !drag && point(null)}
   onclick={click}
   onpointerdown={(e) => {
-    dragged = false;
+    dragged = keys = false;
     if (!quiet && e.button === 0) {
       const [x, y] = where(e);
       drag = { x, y, at: e.timeStamp, vx: 0, vy: 0, moved: false };
@@ -314,11 +322,6 @@
     outline: none;
     touch-action: none;
     user-select: none;
-  }
-  /* Reached with the keyboard and not on a station yet: the arrows start from here. */
-  .lines:focus-visible:not([aria-activedescendant]) {
-    outline: 2px solid var(--path);
-    outline-offset: -2px;
   }
   .over {
     cursor: pointer;

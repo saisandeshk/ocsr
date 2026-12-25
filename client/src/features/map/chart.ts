@@ -42,6 +42,8 @@ export class Chart {
   here = "";
   selected = "";
   cursor = "";
+  /** Where the arrow keys begin. It has the ring, and nothing is lit for it. */
+  start = "";
   hover: Hit = {};
   cover = 0;
   signs: Record<string, { code: string; short: string }> = {};
@@ -543,7 +545,7 @@ export class Chart {
       const st = this.state(id);
       const color = this.hue.get(spot?.path ?? this.atlas.topics[id]?.paths[0]) ?? this.c["ink-3"];
       const r = p.r * grow;
-      const chosen = id === this.selected || id === this.cursor;
+      const chosen = id === this.selected || id === this.cursor || id === this.start;
       g.globalAlpha = p.a;
       g.fillStyle = this.c.bg;
       g.beginPath();
