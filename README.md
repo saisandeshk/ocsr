@@ -27,15 +27,15 @@ git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
 ~/ocsr-code/ocsr
 ```
 
-**2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It may ask once for your password on the machine. Then there is an ocsr icon in your menu, and the desk opens.
+**2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It installs the ocsr app and opens it. The app asks once for your password on the machine, and the desk is there.
 
 That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the helpers for C and Python right after its first start, and the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
 
-[docs/SETUP.md](docs/SETUP.md) has the details: browsers, settings, what goes where, and what to do when something does not work.
+[docs/SETUP.md](docs/SETUP.md) has the details: settings, what goes where, what to do when something does not work, and the way for a laptop that refuses the app.
 
 ## Every day
 
-Click the icon. It opens the way to your machine, and closes it again after the last window.
+Click the icon. The app opens the way to your machine, and closes it again when you close the window. It keeps itself up to date.
 
 | Keys | |
 | --- | --- |
@@ -82,6 +82,6 @@ Start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/DESIGN.md](doc
 
 ## Credits
 
-ocsr stands on the work of others. The exercises come from [OSER](https://oser.cc/) by Gabriel Sampson and contributors (CC BY 4.0) and the problems from [TrenTorch](https://github.com/TrenTorch/TrenTorch) by its contributors (Apache-2.0). The editor is [Monaco](https://microsoft.github.io/monaco-editor/), the terminal [xterm.js](https://xtermjs.org/), books open with [PDF.js](https://mozilla.github.io/pdf.js/), and websites turn dark with [Dark Reader](https://darkreader.org/). [NOTICE.md](NOTICE.md) names everyone, with their licences.
+ocsr stands on the work of others. The exercises come from [OSER](https://oser.cc/) by Gabriel Sampson and contributors (CC BY 4.0) and the problems from [TrenTorch](https://github.com/TrenTorch/TrenTorch) by its contributors (Apache-2.0). The editor is [Monaco](https://microsoft.github.io/monaco-editor/), the terminal [xterm.js](https://xtermjs.org/), books open with [PDF.js](https://mozilla.github.io/pdf.js/), websites turn dark with [Dark Reader](https://darkreader.org/), and the app on the laptop is made with [Electron](https://www.electronjs.org/). [NOTICE.md](NOTICE.md) names everyone, with their licences.
 
 ocsr itself is under the [MIT licence](LICENSE).

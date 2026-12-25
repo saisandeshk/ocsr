@@ -26,7 +26,9 @@
           ? `Version ${u.version} is here. It is used from the next start on.`
           : u?.state === "fetching"
             ? "A newer version is on its way"
-            : "It keeps itself up to date"}
+            : u?.state === "found"
+              ? `Version ${u.version} is out. Paste the line that set ocsr up here once more to get it.`
+              : "It keeps itself up to date"}
       </small>
     </span>
     {#if u?.state === "ready"}<Button look="solid" onclick={() => shell({ app: "renew" })}>Restart</Button>{/if}

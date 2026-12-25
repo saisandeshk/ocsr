@@ -1,7 +1,7 @@
 // ocsr as an application on the laptop: one window with the desk in it, and the way to the machine it runs on. The window's page is
 // the helper's (helper/desk.html), the same as in a browser; what differs is in window/host.js. The desk itself, with all that it
 // knows and can do, comes from the machine, so this program stays small and seldom changes.
-import { app, BrowserWindow, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerMonitor, protocol } from "electron";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { bring, settle } from "./bring.js";
@@ -10,6 +10,7 @@ import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
 import { guard, isPage, sites } from "./sites.js";
+import { Update } from "./update.js";
 
 const here = import.meta.dirname;
 /** What the desk's page may count on in this app. Raise it when window/host.js or `shell` can do more. */
@@ -23,6 +24,13 @@ app.setName("ocsr");
 app.setAppUserModelId("io.github.saisandeshk.ocsr");
 // To a site this is the browser that it is, not a program it has never heard of.
 app.userAgentFallback = app.userAgentFallback.replace(/ (?:ocsr|Electron)\/\S+/g, "");
+// The built app encrypts its cookies. On Linux the key would come from the desktop's portal or its keyring, and while one of them is
+// locked, or does not answer, no request goes out at all. So the key there is Chromium's own, which anyone can know: what protects
+// the cookies on Linux is that the folder is the user's alone.
+if (process.platform === "linux") {
+  app.commandLine.appendSwitch("disable-features", "DbusSecretPortal");
+  app.commandLine.appendSwitch("password-store", "basic");
+}
 protocol.registerSchemesAsPrivileged([
   { scheme: "ocsr", privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
 ]);
@@ -30,6 +38,7 @@ const alone = app.requestSingleInstanceLock();
 if (!alone) app.exit();
 
 const link = new Link(laptop);
+const update = new Update(laptop);
 const quiet = new Quiet(join(laptop, "app", "quiet.bin"), (url) => net.fetch(url));
 /** @type {BrowserWindow | null} */
 let win = null;
@@ -202,7 +211,7 @@ function state() {
       zoom: kept.zoom ?? 1,
       full: !!win?.isFullScreen(),
       quiet: quiet.on,
-      update: { state: "none" },
+      update: update.status,
       machines: link.machines(),
       lost: state === "down" ? { text, offer } : undefined,
     },
@@ -225,8 +234,10 @@ on("app", (/** @type {import("../shared/helper.ts").AppAsk} */ m) => {
   } else if (m.app === "use") link.use(String(m.name));
   else if (m.app === "forget") link.forget(String(m.name));
   else if (m.app === "retry") link.retry(true);
+  else if (m.app === "renew") update.restart();
   state();
 });
+update.on("status", state);
 on("mind", (hosts) => {
   quiet.loud = new Set(Object.entries(hosts ?? {}).flatMap(([h, v]) => (v?.ads ? [h] : [])));
   state();
@@ -341,7 +352,8 @@ app.on("before-quit", (e) => {
   e.preventDefault();
   void Promise.race([link.stop(), new Promise((done) => setTimeout(done, 1500))]).then(() => app.quit());
 });
-void app.whenReady().then(() => {
+const begin = async () => {
+  if (await update.begin()) return app.exit();
   Menu.setApplicationMenu(null); // its keys would come before the desk's
   protocol.handle("ocsr", page);
   quiet.on = kept.quiet ?? true;
@@ -352,4 +364,12 @@ void app.whenReady().then(() => {
   received(process.argv, process.cwd());
   powerMonitor.on("resume", () => link.retry());
   powerMonitor.on("unlock-screen", () => link.retry());
-});
+};
+// Without a window it would run on where nobody sees it.
+void app
+  .whenReady()
+  .then(begin)
+  .catch((e) => {
+    dialog.showErrorBox("ocsr cannot open its window", `Install it once more: something of it is missing.\n\n${e}`);
+    app.exit(1);
+  });

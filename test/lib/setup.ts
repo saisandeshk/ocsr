@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { userInfo } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { findBrowser, patience, root } from "./desk.ts";
 import { scratch } from "./scratch.ts";
@@ -35,6 +35,9 @@ export async function until<T>(what: string, ask: () => T | Promise<T>, ms = 12_
     if (Date.now() >= end) throw new Error(`Waited in vain: ${what}`);
   }
 }
+/** A tool from the PATH, or from OCSR_TOOLS, a folder with shellcheck/, pwsh/ and pssa/. */
+export const box = process.env.OCSR_TOOLS || join(homedir(), ".cache/ocsr-work/setup");
+const tool = (name: string) => (existsSync(join(box, name, name)) ? join(box, name, name) : at(name));
 const at = (tool: string) => {
   try {
     return execFileSync("sh", ["-c", `command -v ${tool}`], {
@@ -45,6 +48,9 @@ const at = (tool: string) => {
     return "";
   }
 };
+
+export const shellcheck = tool("shellcheck");
+export const pwsh = tool("pwsh");
 
 /** Ends every process whose command line contains all of these. */
 export function end(...words: string[]) {
@@ -203,7 +209,7 @@ export async function world() {
     share,
     debug,
     address: `${userInfo().username}@127.0.0.1:${sshPort}`,
-    first: (...a: string[]) => run(l.env, "bash", [join(code.here, "laptop/ocsr.sh"), ...a]),
+    first: (...a: string[]) => run(l.env, "bash", [join(code.here, "laptop/browser.sh"), ...a]),
     ocsr: (...a: string[]) => run(l.env, join(l.home, ".local/bin/ocsr"), a),
     state: () => {
       try {

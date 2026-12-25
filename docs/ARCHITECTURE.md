@@ -1,6 +1,6 @@
 # How ocsr fits together
 
-ocsr is one person's learning desk. The left side shows whatever they are learning from (a lesson, a video, any website, a PDF, an exercise). The right side is a real IDE on real files with real compilers. A small server runs on their own Linux machine; they open it in Brave from a Windows or Linux laptop through an SSH tunnel.
+ocsr is one person's learning desk. The left side shows whatever they are learning from (a lesson, a video, any website, a PDF, an exercise). The right side is a real IDE on real files with real compilers. A small server runs on their own Linux machine; they open it from a Windows or Linux laptop in an app of its own, through an SSH tunnel.
 
 ## Pieces
 
@@ -13,7 +13,8 @@ ocsr is one person's learning desk. The left side shows whatever they are learni
 | `helper/` | The page of that window, with the scripts for the sites in it. A browser extension brings the same page to Brave, Edge or Chromium. |
 | `native/` | C sources compiled on the user's machine at setup. |
 | `content/` | The hand-made links between roadmap topics and course parts, and where course material comes from. |
-| `laptop/` | What runs on the laptop: the tunnel and the window. |
+| `app/` | The app on the laptop, made with Electron: one window with the desk in it, a view of its own for every website, the way to the machine, and its own updates. Plain JavaScript with types in comments, no build step. |
+| `laptop/` | What people paste. `ocsr.ps1` and `ocsr.sh` install the app. `browser.ps1` and `browser.sh` are for a laptop that refuses it: the tunnel, and the desk in a window of a browser. |
 | `test/` | `node --test` suites. `test/lib/desk.ts` starts a real server on a scratch home and drives a real browser. |
 
 Personal data lives in `~/ocsr` (`OCSR_HOME`): `workspaces/<id>/` are plain folders, `desk.db` is progress and preferences, `library/` is PDFs. Everything in `~/.cache/ocsr` (`OCSR_CACHE`) can be deleted and is rebuilt. Moving to another machine means copying `~/ocsr` and running `./ocsr` there. Keep it that way: no absolute paths in saved data, no second place for personal state.
@@ -100,6 +101,14 @@ The desk finds out in `hello` that an app holds its window (`helper.app`), and w
 Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
 
 What must hold: the key goes only into requests of the desk's own page (`sites.js`), only the window's page may ask anything of `main.js` (`ours`), nothing that a site says is used as a path, a program or an address without being checked, and a site reaches the desk's address only when the desk has sent it there.
+
+### Building and releasing it
+
+`.github/workflows/app.yml` builds the app when `app/` or `helper/` changes on `main`, and every week with the newest Electron. It goes through the built app on Linux and, with `windows.yml`, on a real Windows, and only then publishes a release: the installers for Windows, an AppImage and a `.deb` for Linux, each for two kinds of processor, and `latest.json` with the version and the SHA-512 of every file (`app/release.js`). `app/update.js` and the scripts in `laptop/` read that. A version is `1.0.` and the number of the run.
+
+The app updates itself without a library: the whole new file is fetched in the background, going on where a lost connection broke it off, and checked, and only then does it take the place of the old one when the app closes. On Linux that is one renamed file, on Windows the silent installer. Nothing is signed, because a certificate costs money every year.
+
+To build it here: `npm install` and `npm run pack` in `app/`. `OCSR_BUILT_APP` lets `test/app.window.test.ts` run with what was built instead of with the folder, which is worth doing after a change to `builder.yml`: what is not packed is missed only there.
 
 ## The helper and the page
 

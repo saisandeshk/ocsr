@@ -1,0 +1,62 @@
+# How the app is packed: npm run pack, in this folder. .github/workflows/app.yml does it for every release and gives the version.
+# The names of the files have none, so that the newest is always at the same address.
+appId: io.github.saisandeshk.ocsr
+copyright: MIT licence, © 2026 saisandeshk and ocsr contributors
+directories: { output: dist, buildResources: ../laptop }
+publish: null # release.js says what a release holds, and update.js reads it
+electronLanguages: en-US
+npmRebuild: false # nothing in here is compiled
+
+files:
+  - "*.js"
+  - "*.cjs"
+  - window/**
+  - "!release.js"
+  - "!node_modules/**/{*.map,*.d.ts,*.md,test,tests}"
+# The window's page. The machine sends a newer one, but the window is there before the machine has been reached.
+extraResources:
+  - from: ../helper
+    to: helper
+    filter: ["**/*", "!{config,status,tsconfig}.json", "!*.d.ts", "!{background,cookies,rules,host}.js"]
+
+# What lets other programs use this one as their Node, or put code into it. `electronFuses` turns it off in the program itself.
+asar: true
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  enableCookieEncryption: true
+
+protocols: { name: ocsr, schemes: [ocsr] }
+
+win:
+  icon: ../laptop/ocsr.ico
+  target: [{ target: nsis, arch: [x64, arm64] }]
+nsis:
+  artifactName: ocsr-setup-${arch}.exe
+  guid: io.github.saisandeshk.ocsr # its place in the registry, where laptop/ocsr.ps1 looks for it
+  buildUniversalInstaller: false
+  differentialPackage: false # an update is always the whole installer
+  packElevateHelper: false # it is for one person, and never needs an administrator
+  uninstallDisplayName: ocsr
+  include: installer.nsh
+
+linux:
+  icon: ../laptop/ocsr.png
+  executableName: ocsr-app # `ocsr` is the command on the machine
+  syncDesktopName: true
+  category: Education;Development
+  extraFiles: [{ from: linux/unshare, to: usr/sbin/unshare }] # never without the sandbox: the file says how
+  maintainer: saisandeshk <saisandeshk@users.noreply.github.com>
+  target: [{ target: AppImage, arch: [x64, arm64] }, { target: deb, arch: [x64, arm64] }]
+appImage:
+  artifactName: ocsr-${arch}.AppImage
+deb:
+  artifactName: ocsr-${arch}.deb
+
+toolsets:
+  appimage: 1.0.3 # needs no libfuse2, which today's systems no longer have
+  nsis: 1.2.1

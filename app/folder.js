@@ -1,4 +1,4 @@
-// The one folder on the laptop that belongs to ocsr. laptop/ocsr.ps1 and laptop/ocsr.sh use the same, and say what is in it.
+// The one folder on the laptop that belongs to ocsr. laptop/browser.ps1 and laptop/browser.sh use the same, and say what is in it.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";

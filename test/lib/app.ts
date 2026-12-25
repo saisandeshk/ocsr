@@ -1,5 +1,5 @@
 // Opens the desk in the application (app/), on a screen that nobody sees. What is inside is reached as in a browser, through its
-// debugging port. OCSR_APP names a program that has been built; else it is Electron with the folder as it stands.
+// debugging port. OCSR_BUILT_APP names a program that has been built; else it is Electron with the folder as it stands.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,12 +10,13 @@ import { type Desk, patience, root } from "./desk.ts";
 import { scratch } from "./scratch.ts";
 
 const libs = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "tools/libs/usr");
-const electron = process.env.OCSR_APP || join(root, "app/node_modules/electron/dist/electron");
+const built = process.env.OCSR_BUILT_APP;
+const electron = built || join(root, "app/node_modules/electron/dist/electron");
 const xvfb = [...(process.env.PATH ?? "").split(delimiter), join(libs, "bin")]
   .map((p) => join(p, "Xvfb"))
   .find((p) => existsSync(p));
 export const noApp =
-  (!existsSync(electron) && "Electron is not here: npm install in app/") ||
+  (!built && !existsSync(electron) && "Electron is not here: npm install in app/") ||
   (!process.env.DISPLAY && !xvfb && process.platform === "linux" && "there is no screen, and no Xvfb");
 
 let screen: Promise<string> | undefined;
@@ -36,7 +37,8 @@ const display = () =>
   }));
 
 /** Starts the app beside a desk, and nothing more. `d`: the desk that this laptop knows already; without one it is a new laptop.
- *  `place`: where in the desk; `before`: what has to be on its screen first; `words`: what another program calls it with. */
+ *  `place`: where in the desk; `before`: what has to be on its screen first; `words`: what another program calls it with;
+ *  `program`: another one than the rest of the tests use. */
 export async function startApp(
   d: Pick<Desk, "base" | "key"> | null,
   o: {
@@ -46,6 +48,7 @@ export async function startApp(
     env?: Record<string, string>;
     place?: string;
     before?: (display: string) => unknown;
+    program?: string;
   } = {},
 ) {
   const dir = o.dir ?? join(scratch("ocsr-app"), "ocsr");
@@ -58,20 +61,28 @@ export async function startApp(
   if (o.place) writeFileSync(join(dir, "app.json"), JSON.stringify({ place: o.place }));
   const on = await display();
   await o.before?.(on);
-  const env = { ...process.env, ...o.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never" };
+  const env = { ...process.env, DISPLAY: on, OCSR_LAPTOP: dir, OCSR_FETCH: "never", ...o.env };
+  const program = o.program ?? electron;
+  // Ubuntu forbids the sandbox to programs that are not installed. The one that is must run with it.
+  const first = process.platform === "linux" && !program.startsWith("/opt/") ? ["--no-sandbox"] : [],
+    folder = built || o.program ? [] : [join(root, "app")];
   const args = [
-    "--no-sandbox", // this machine may forbid it to programs that are not installed
+    ...first,
     "--host-resolver-rules=MAP *.test 127.0.0.1",
     ...(o.args ?? []),
-    ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
+    ...folder,
     ...(o.words ?? []),
   ];
-  const p = spawn(electron, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(program, args, { env, stdio: ["ignore", "pipe", "pipe"] });
   return {
     p,
     dir,
     display: on,
-    env,
+    /** Starts it once more, as an icon or a link does. */
+    again: async (...words: string[]) => {
+      const second = spawn(program, [...first, ...folder, ...words], { env, stdio: "ignore" });
+      await new Promise((done) => second.once("exit", done));
+    },
     close: async () => {
       if (p.exitCode !== null || p.signalCode) return;
       const gone = new Promise((done) => p.once("exit", done));
@@ -82,7 +93,8 @@ export async function startApp(
 }
 /** The same, with what is inside in reach. */
 export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Parameters<typeof startApp>[1] = {}) {
-  const { p, dir, env, close } = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
+  const started = await startApp(d, { ...o, args: ["--remote-debugging-port=0", ...(o.args ?? [])] });
+  const { p, close } = started;
   const log: string[] = [];
   let at = "";
   for (const s of [p.stdout!, p.stderr!])
@@ -100,8 +112,13 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
       await new Promise((r) => setTimeout(r, 40));
     }
   };
-  await until(() => at, "the app to start");
-  const browser: Browser = await chromium.connectOverCDP(at);
+  /** One that does not get as far as its window must not keep the tests waiting. */
+  const orEnd = (e: unknown) => {
+    p.kill("SIGKILL");
+    throw e;
+  };
+  await until(() => at, "the app to start").catch(orEnd);
+  const browser: Browser = await chromium.connectOverCDP(at).catch(orEnd);
   const errors: string[] = [];
   const page: Page = await until(
     () =>
@@ -110,7 +127,7 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
         .flatMap((c) => c.pages())
         .find((x) => x.url().startsWith(APP_ORIGIN)),
     "the window",
-  );
+  ).catch(orEnd);
   page.setDefaultTimeout(10_000 * patience);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on(
@@ -122,14 +139,7 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
       .frames()
       .find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d?.base ?? "http://127.0.0.1")) as Frame;
   return {
-    p,
-    /** Starts it once more, as an icon or a link does. */
-    again: async (...words: string[]) => {
-      const args = ["--no-sandbox", ...(process.env.OCSR_APP ? [] : [join(root, "app")]), ...words];
-      const second = spawn(electron, args, { env, stdio: "ignore" });
-      await new Promise((done) => second.once("exit", done));
-    },
-    dir,
+    ...started,
     browser,
     page,
     errors,

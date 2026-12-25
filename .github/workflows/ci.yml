@@ -25,12 +25,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: "**/package-lock.json"
       - run: npm ci
+      - run: npm ci --prefix app && node app/node_modules/electron/install.js
       # Google Chrome, which is on this machine already, cannot load the helper. Chromium can.
       - name: Install what the tests drive
         run: |
           sudo apt-get update
-          sudo apt-get install -y gdb manpages-dev openssh-server valgrind
+          sudo apt-get install -y gdb manpages-dev openbox openssh-server valgrind xdotool xvfb
           npx playwright-core install --with-deps --no-shell chromium
           pwsh -NoProfile -Command "Save-Module PSScriptAnalyzer -Path '$RUNNER_TEMP/tools/pssa' -Force"
       # Compilers and language servers are fetched when a test first needs them. They change only with this file.
@@ -60,17 +62,21 @@ jobs:
           path: pictures
           if-no-files-found: ignore
 
-  # The tests run the laptop's script in PowerShell for Linux. This is the real one, as far as it goes without a machine to reach.
+  # The tests run the laptop's scripts in PowerShell for Linux. This is the real one, as far as it goes with nobody to reach.
   windows:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Windows PowerShell 5.1 reads the script, and pasting it ends in a sentence
+      - name: Windows PowerShell 5.1 reads the scripts, and pasting them ends in a sentence
         shell: powershell
         run: |
-          & .\laptop\ocsr.ps1 help
-          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\ocsr.ps1 -Raw | iex' | Out-String
+          & .\laptop\browser.ps1 help
+          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\browser.ps1 -Raw | iex' | Out-String
           $said
           if ($said -notmatch '127\.0\.0\.1 is there, but takes no SSH connections') { throw 'It should have said that nothing answers there.' }
+          $env:OCSR_RELEASES = 'http://127.0.0.1:1'
+          $said = powershell -NoProfile -Command '$ocsr=''nobody@127.0.0.1:1''; Get-Content .\laptop\ocsr.ps1 -Raw | iex' | Out-String
+          $said
+          if ($said -notmatch 'could not be installed\. \w[\s\S]+Brave or Edge[\s\S]+browser\.ps1') { throw 'It should have offered the other way.' }
           exit 0

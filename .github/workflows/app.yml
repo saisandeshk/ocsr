@@ -1,0 +1,123 @@
+# The app for the laptop: built, gone through on Linux and on Windows, and only then published as a release. Every app out there fetches
+# the newest release by itself (app/update.js), so nothing may get there that has not been tried out.
+name: The app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [app/**, helper/**, .github/workflows/app.yml]
+  # What keeps the reader safe from websites is Electron, and it has news nearly every week.
+  schedule:
+    - cron: "40 5 * * 1"
+permissions:
+  contents: read
+# One after the other: a release is never left half done, and the newer one comes last.
+concurrency:
+  group: app-${{ github.ref }}
+
+env:
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  # Always the newest. With the one in app/package.json, the next release would go back to an older Electron than the last weekly one.
+  newest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      electron: ${{ steps.ask.outputs.electron }}
+    steps:
+      - id: ask
+        run: |
+          electron=$(npm view electron@latest version)
+          echo "electron=$electron" | tee -a "$GITHUB_OUTPUT"
+
+  linux:
+    needs: newest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON: ${{ needs.newest.outputs.electron }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "**/package-lock.json"
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix app --no-audit --no-fund
+      - run: npm run build
+      - name: Pack it, and an older one that has to become this one
+        working-directory: app
+        run: |
+          npm run pack -- --linux -c.electronVersion="$ELECTRON" -c.extraMetadata.version="$VERSION"
+          npm run pack -- --linux AppImage:x64 -c.electronVersion="$ELECTRON" -c.extraMetadata.version=0.9.0 -c.directories.output=older
+      # This system lets a program shut websites in only when it is installed for everyone, as Ubuntu does on a laptop.
+      - name: Go through it as a package, with its sandbox
+        env:
+          OCSR_BUILT_APP: /opt/ocsr/ocsr-app
+          OCSR_PICTURES: pictures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fuse3 openbox xdotool xvfb ./app/dist/ocsr-amd64.deb
+          node --test --test-concurrency=1 test/app.*.test.ts
+      - name: Go through it as one file, and renew it, where every program may do that
+        env:
+          OCSR_BUILT_OLD: app/older
+          OCSR_BUILT_NEW: app/dist
+          OCSR_PICTURES: pictures
+        run: |
+          sudo apt-get remove -y ocsr
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          node --test test/app.update.test.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-linux
+          path: |
+            app/dist/ocsr-*.AppImage
+            app/dist/ocsr-*.deb
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures-linux
+          path: pictures
+          if-no-files-found: ignore
+
+  windows:
+    needs: newest
+    uses: ./.github/workflows/windows.yml
+    with:
+      electron: ${{ needs.newest.outputs.electron }}
+      laptops: '["app"]'
+
+  publish:
+    needs: [newest, linux, windows]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      ELECTRON: ${{ needs.newest.outputs.electron }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: app-*
+          path: built
+          merge-multiple: true
+      # The same Electron and the same code are the same app. Nobody has to fetch 100 MB for that every week.
+      - name: Publish it, if anything is new
+        run: |
+          holds="Electron $ELECTRON, app $(git rev-parse --short=12 HEAD:app), helper $(git rev-parse --short=12 HEAD:helper)"
+          if [ "$(gh release view --json body --jq .body | tail -n 1)" = "$holds" ]; then
+            echo "The newest release has the same in it: $holds"
+            exit
+          fi
+          node app/release.js built release "$VERSION"
+          printf 'The app for the laptop. The README says how to get it; whoever has it gets this by itself.\n\n%s\n' "$holds" >notes
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "ocsr $VERSION" --notes-file notes

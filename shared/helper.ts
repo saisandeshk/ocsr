@@ -83,7 +83,8 @@ export type AppState = {
   zoom: number;
   full: boolean;
   quiet: boolean;
-  update: { state: "none" | "fetching" | "ready" | "failed"; version?: string };
+  /** `found`: there is a newer version, but this app cannot bring it itself (Linux, installed from the package). */
+  update: { state: "none" | "found" | "fetching" | "ready" | "failed"; version?: string };
   /** `to`: how each is reached; `used`: the one whose desk this is. */
   machines: { name: string; to: string; used: boolean }[];
   /** Why the desk is out of reach, and what only a person can do about it: start it, or be let in again. */
