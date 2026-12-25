@@ -1,0 +1,305 @@
+"""What the tests about networks share: the reader's program as a server, and connections that say in a sentence what
+went wrong. It lies beside every tests.py while that runs."""
+
+import ctypes
+import json
+import os
+import pathlib
+import signal
+import socket
+import struct
+import subprocess
+import time
+
+import pytest
+
+PROGRAM = json.loads(os.environ["PROGRAM"])
+HERE = pathlib.Path(__file__).parent
+patience = 3.0  # seconds. After one wait in vain the others are shorter: it is often the same mistake.
+
+
+def fail(why):
+    pytest.fail(why, pytrace=False)
+
+
+def give_up(why):
+    global patience
+    patience = 0.7
+    fail(why)
+
+
+def until(what, why):
+    """Waits until what() is true, and returns what it said. If that does not happen, the test fails with this sentence."""
+    end = time.monotonic() + patience
+    while not (said := what()):
+        if time.monotonic() > end:
+            give_up(why)
+        time.sleep(0.003)
+    return said
+
+
+def free_port(kind=socket.SOCK_STREAM):
+    with socket.socket(socket.AF_INET, kind) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def is_open(port, kind="tcp"):
+    """Whether a program waits on this port. Seen in the tables of the kernel, so that no connection is used up."""
+    for table in (kind, kind + "6"):
+        try:
+            rows = pathlib.Path(f"/proc/net/{table}").read_text().splitlines()[1:]
+        except FileNotFoundError:
+            continue
+        for row in rows:
+            _, local, _, state, *_ = row.split()
+            if int(local.rpartition(":")[2], 16) == port and state == ("0A" if kind == "tcp" else "07"):
+                return True
+    return False
+
+
+def end_with_us():
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+
+
+class Program:
+    """The reader's program, running. It ends with the `with` statement it is used in."""
+
+    def __init__(self, *args, env=None, **more):
+        self.args = [str(a) for a in args]
+        self.p = subprocess.Popen([*PROGRAM, *self.args], env={**os.environ, **(env or {})}, preexec_fn=end_with_us, process_group=0, **more)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        try:
+            os.killpg(self.p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        self.p.wait()
+        for f in (self.p.stdin, self.p.stdout, self.p.stderr):
+            if f:
+                f.close()
+
+    @property
+    def pid(self):
+        return self.p.pid
+
+    def opens(self, port, kind="tcp"):
+        """Waits until the program can be reached on this port."""
+
+        def ready():
+            if self.p.poll() is not None:
+                fail(f"Your program ended with status {self.p.returncode} instead of waiting on port {port}.")
+            return is_open(port, kind)
+
+        until(ready, f"Nothing waits on port {port}.")
+        return self
+
+    def status(self):
+        """Waits for the end of the program and returns its status."""
+        try:
+            return self.p.wait(patience)
+        except subprocess.TimeoutExpired:
+            give_up("Your program did not come to an end.")
+
+    def is_running(self):
+        return self.p.poll() is None
+
+    def memory(self):
+        """The megabytes that the program uses."""
+        with open(f"/proc/{self.pid}/statm") as f:
+            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
+
+    def busy(self, seconds):
+        """The share of this time in which the program kept a processor busy."""
+
+        def used():
+            with open(f"/proc/{self.pid}/stat") as f:
+                return sum(map(int, f.read().rpartition(")")[2].split()[11:13])) / os.sysconf("SC_CLK_TCK")
+
+        before = used()
+        time.sleep(seconds)
+        return (used() - before) / seconds
+
+
+def run(*args, **more):
+    """Runs the reader's program to its end."""
+    try:
+        return subprocess.run([*PROGRAM, *map(str, args)], capture_output=True, timeout=patience, **more)
+    except subprocess.TimeoutExpired:
+        give_up("Your program did not come to an end.")
+
+
+class Line:
+    """One end of a connection."""
+
+    def __init__(self, s):
+        self.s = s
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.s.close()
+
+    def send(self, data):
+        self.s.settimeout(patience)
+        try:
+            self.s.sendall(data)
+        except TimeoutError:
+            give_up("Your program does not take the bytes that are sent to it.")
+        except OSError as e:
+            fail(f"Your program closed the connection while bytes were sent to it ({e.strerror}).")
+
+    def send_slowly(self, data, pause=0.002):
+        """One byte at a time, each in a segment of its own."""
+        self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        for i in range(len(data)):
+            self.send(data[i : i + 1])
+            time.sleep(pause)
+
+    def some(self, most=65536):
+        """What comes next, or nothing at the end."""
+        self.s.settimeout(patience)
+        try:
+            return self.s.recv(most)
+        except TimeoutError:
+            give_up("Nothing came from your program.")
+        except OSError as e:
+            fail(f"Your program broke the connection ({e.strerror}).")
+
+    def receive(self, n):
+        """Exactly this many bytes."""
+        got = bytearray()
+        while len(got) < n:
+            self.s.settimeout(patience)
+            try:
+                piece = self.s.recv(min(n - len(got), 1 << 20))
+            except TimeoutError:
+                give_up(f"Only {len(got)} of {n} bytes came from your program: {bytes(got[:24])!r}")
+            except OSError as e:
+                fail(f"Your program broke the connection after {len(got)} of {n} bytes ({e.strerror}).")
+            if not piece:
+                fail(f"Your program closed the connection after {len(got)} of {n} bytes: {bytes(got[:24])!r}")
+            got += piece
+        return bytes(got)
+
+    def rest(self):
+        """Everything until your program closes its side."""
+        got, end = bytearray(), time.monotonic() + 5 * patience
+        while True:
+            if time.monotonic() > end:
+                give_up(f"Your program goes on sending. Until now came {len(got)} bytes: {bytes(got[:24])!r}")
+            self.s.settimeout(patience)
+            try:
+                piece = self.s.recv(1 << 20)
+            except TimeoutError:
+                give_up(f"Your program did not close the connection. Until then came {len(got)} bytes: {bytes(got[:24])!r}")
+            except OSError as e:
+                fail(f"Your program broke the connection after {len(got)} bytes ({e.strerror}).")
+            if not piece:
+                return bytes(got)
+            got += piece
+
+    def is_silent(self, seconds=0.05):
+        """Whether nothing comes for a while, not even the end."""
+        self.s.settimeout(seconds)
+        try:
+            self.s.recv(1, socket.MSG_PEEK)
+            return False
+        except TimeoutError:
+            return True
+
+    def finish(self):
+        """Nothing more will be sent, but answers are still read."""
+        try:
+            self.s.shutdown(socket.SHUT_WR)
+        except OSError:
+            fail("Your program broke the connection.")
+
+    def reset(self):
+        """Breaks the connection off, as a program that crashed would."""
+        self.s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.s.close()
+
+
+def connect(port, host="127.0.0.1", room=None):
+    """A connection to the reader's program. `room` is the size of our receive buffer: a small one makes a slow reader."""
+    s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
+    if room:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, room)
+    s.settimeout(patience)
+    try:
+        s.connect((host, port))
+    except OSError as e:
+        s.close()
+        fail(f"No connection to your program on port {port} ({e.strerror or e}).")
+    return Line(s)
+
+
+class Listener:
+    """A server of ours, for programs that connect to one."""
+
+    def __init__(self, host="127.0.0.1", room=None):
+        self.s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
+        if room:
+            self.s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, room)
+        self.s.bind((host, 0))
+        self.s.listen()
+        self.port = self.s.getsockname()[1]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.s.close()
+
+    def accept(self):
+        self.s.settimeout(patience)
+        try:
+            return Line(self.s.accept()[0])
+        except TimeoutError:
+            give_up("Your program did not connect.")
+
+
+def same(got, want, what="bytes"):
+    """Compares long data without printing all of it."""
+    if got == want:
+        return
+    if len(got) != len(want):
+        fail(f"{len(got)} {what} came instead of {len(want)}.")
+    i = next(i for i in range(len(want)) if got[i] != want[i])
+    fail(f"The {what} differ from number {i} on: {bytes(got[i : i + 8])!r} came instead of {bytes(want[i : i + 8])!r}.")
+
+
+def preload(name, code):
+    """An environment in which a program finds the functions of this C code before those of the system."""
+    made = HERE / f"{name}.so"
+    if not made.exists():
+        real = "#define _GNU_SOURCE\n#include <dlfcn.h>\n#define REAL(name) static __typeof__(name) *real; if (!real) real = (__typeof__(name) *)dlsym(RTLD_NEXT, #name)\n"
+        subprocess.run(["gcc", "-shared", "-fPIC", "-w", "-x", "c", "-", "-o", made, "-ldl"], input=real + code, text=True, check=True)
+    return {"LD_PRELOAD": str(made)}
+
+
+STINGY = r"""
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+static size_t few(int fd, size_t n, size_t most) { struct stat st; return n > most && fstat(fd, &st) == 0 && S_ISSOCK(st.st_mode) ? most : n; }
+static int not_now(int fd) { static unsigned calls; return NOT_NOW && fcntl(fd, F_GETFL) & O_NONBLOCK && calls++ % 2 ? (errno = EAGAIN, 1) : 0; }
+ssize_t write(int fd, const void *b, size_t n) { REAL(write); return not_now(fd) ? -1 : real(fd, b, few(fd, n, 2)); }
+ssize_t read(int fd, void *b, size_t n) { REAL(read); return real(fd, b, few(fd, n, 3)); }
+ssize_t send(int fd, const void *b, size_t n, int f) { REAL(send); return not_now(fd) ? -1 : real(fd, b, few(fd, n, 2), f); }
+ssize_t recv(int fd, void *b, size_t n, int f) { REAL(recv); return real(fd, b, few(fd, n, 3), f); }
+"""
+
+
+def stingy(not_now=False):
+    """An environment in which a socket takes at most two bytes in one call, and gives at most three. With `not_now`, a
+    socket that does not block refuses every other write with EAGAIN. That is fair to poll, which will tell again, but
+    not to a program that waits for an edge."""
+    return preload(f"stingy{not_now:d}", f"#define NOT_NOW {not_now:d}\n" + STINGY)
