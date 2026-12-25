@@ -1,4 +1,5 @@
 // Documents by their ref, kept while the window is open. What you are likely to open next is fetched before you ask for it.
+import { isWeb } from "../../../../shared/notebooks";
 import type { Doc, LessonRef, Source, SourceKind } from "../../../../shared/types";
 import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
@@ -15,7 +16,8 @@ export function fetchDoc(ref: string): Promise<Doc> {
     coming.set(ref, old);
     return old;
   }
-  const p = api.get<Doc>("/doc/" + enc(ref)).then((d) => {
+  const p = api.get<Doc>("/doc/" + enc(ref)).then(async (d) => {
+    if (d.notebook) d = await (await import("./notebook")).dress(d);
     if (coming.get(ref) === p) here.set(ref, d);
     return d;
   });
@@ -36,20 +38,23 @@ on("content", (e) => {
 });
 
 export const kindOf = (ref: string): SourceKind =>
-  ref.startsWith("oser/") ? "exercise" : ref.startsWith("trentorch/") ? "problem" : "lesson";
-export const said = (d: Pick<Doc, "kind" | "no">) =>
-  d.kind === "lesson"
-    ? d.no
-      ? `Lesson ${d.no}`
-      : ""
-    : d.no
-      ? `${d.kind === "problem" ? "Problem" : "Step"} ${d.no}`
-      : "";
+  ref.startsWith("oser/") ? "exercise" : ref.startsWith("trentorch/") ? "problem" : isWeb(ref) ? "notebook" : "lesson";
+export const said = (d: Pick<Doc, "kind" | "no" | "notebook">) =>
+  d.notebook
+    ? (d.no ?? "")
+    : d.kind === "lesson"
+      ? d.no
+        ? `Lesson ${d.no}`
+        : ""
+      : d.no
+        ? `${d.kind === "problem" ? "Problem" : "Step"} ${d.no}`
+        : "";
 export const thing = (d: Doc, at?: Source["at"]): Omit<Source, "id"> => ({
-  kind: d.kind,
+  kind: d.notebook ? "notebook" : d.kind,
   ref: d.ref,
   title: d.title,
-  by: said(d) || undefined,
+  by: d.notebook ? d.courseTitle : said(d) || undefined,
+  ...(d.notebook ? { url: d.notebook.page } : {}),
   ...(at ? { at } : {}),
 });
 

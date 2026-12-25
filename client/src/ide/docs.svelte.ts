@@ -388,10 +388,11 @@ export class Docs {
   }
   /** Looks at the disk again, unless `at` says there is nothing new. */
   async look(path: string, at?: number) {
+    const { ws } = this;
     const d = this.all.get(path);
     if (!d || d.virtual) return;
     while (d.busy) await d.busy;
-    if (at === d.at || d.model.isDisposed()) return;
+    if (at === d.at || d.model.isDisposed() || ws !== this.ws) return;
     if (at === 0) {
       d.gone = true;
       return;

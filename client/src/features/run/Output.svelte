@@ -14,6 +14,7 @@
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
+  import { former } from "./former";
   import { hintFor } from "./hints";
   import { runner } from "./run.svelte";
   import { amount, code, took } from "./words";
@@ -29,6 +30,11 @@
   const crash = $derived(done ? s?.crash : undefined);
   const mine = $derived((crash?.frames || []).filter((f) => f.path));
   const hint = $derived(done && s ? hintFor(s) : null);
+  /** What became of something a library no longer has. */
+  const instead = $derived.by(() => {
+    const p = done && s?.lang === "python" && s.problems?.find((p) => p.severity === "error");
+    return p ? former(`${p.code}: ${p.message}`) : null;
+  });
   const native = $derived(s && ["c", "cpp"].includes(s.lang));
   const check = $derived(
     done &&
@@ -223,7 +229,11 @@
             {runner.installing ? "Installing" : "Install it and run again"}
           </Button>{/if}
       </div>{/if}
-    {#if hint}<button class="hint" onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}>
+    {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}
+    {#if hint && !instead}<button
+        class="hint"
+        onclick={() => desk.add({ kind: "lesson", ref: hint.ref, title: hint.lesson })}
+      >
         <BookOpen size={14} strokeWidth={1.75} /><span class="cut">
           <b>{hint.title}</b>
           {hint.many ? "are" : "is"} explained in {hint.lesson}

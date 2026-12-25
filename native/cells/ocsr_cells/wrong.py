@@ -124,8 +124,9 @@ def one(e, root):
         out["text"] = cut(text if colon else "")
     except Exception:
         out["text"] = f"(the message itself could not be made: str() of {kind.__name__} failed)"
-    if isinstance(e, ModuleNotFoundError) and e.name:
-        out["missing"] = e.name.split(".")[0]
+    # "sklearn.cross_validation" is not missing: sklearn is there, and has no such part any more.
+    if isinstance(e, ModuleNotFoundError) and e.name and "." not in e.name:
+        out["missing"] = e.name
     return out
 
 

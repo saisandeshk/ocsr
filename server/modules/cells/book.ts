@@ -138,6 +138,7 @@ export class Book {
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
 
+  /** Where its file was taken from: pictures beside it are still there. */ from?: string;
   watch(ws: WebSocket) {
     const w = new Window(ws);
     this.windows.add(w);
@@ -211,6 +212,7 @@ export class Book {
     if (first)
       w.say({
         same,
+        ...(this.from ? { from: this.from } : {}),
         all: this.cells.filter((c) => c.facts.phase || c.facts.files || c.outputs.length).map((c) => c.state()),
         session: this.state,
         now: Date.now(),
@@ -511,7 +513,7 @@ export class Book {
     if (m.t === "hello") {
       this.kernel!.pid = m.pid;
       this.kernel!.exe = m.exe;
-      this.session({ phase: "idle", python: m.version, exe: m.exe });
+      this.session({ phase: "idle", python: m.version, exe: m.exe, since: Date.now() });
       this.next();
     } else if (m.t === "names") {
       this.names = m.list;

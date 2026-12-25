@@ -199,7 +199,8 @@ export default function (app: App) {
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       const lacks =
         lang === "python" && end.code
-          ? /ModuleNotFoundError: No module named '(\w+)/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
+          ? // Not `sklearn.cross_validation`: sklearn is there, and has no such part any more.
+            /ModuleNotFoundError: No module named '(\w+)'/.exec(text.replace(/\x1b\[[\d;]*m/g, ""))?.[1]
           : undefined;
       const pythons = app.use<Pythons>("pythons");
       const missing = lacks && {

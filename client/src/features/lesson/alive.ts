@@ -8,11 +8,14 @@ import Cell from "./Cell.svelte";
 import Grade from "./Grade.svelte";
 import Guess from "./Guess.svelte";
 import type { Lab } from "./lab.svelte";
+import type { Copy } from "./copy.svelte";
+import Given from "./Given.svelte";
 import Result from "./Result.svelte";
+import Step from "./Step.svelte";
 import Stepper from "./Stepper.svelte";
 
 const LONG = 40;
-export function alive(body: HTMLElement, d: Doc, lab: Lab): () => void {
+export function alive(body: HTMLElement, d: Doc, lab: Lab, copy?: Copy): () => void {
   const made: Record<string, any>[] = [];
   const cells = new Map(d.cells.map((c) => [c.id, c]));
   const put = <P extends Record<string, any>>(C: Component<P>, target: Element, props: P, anchor?: Node) => {
@@ -71,6 +74,13 @@ export function alive(body: HTMLElement, d: Doc, lab: Lab): () => void {
       el.querySelector(".code-text")!.after(b);
     }
   }
+  if (copy)
+    for (const el of body.querySelectorAll<HTMLElement>(".code.cell")) {
+      const cell = d.notebook!.cells.find((c) => c.id === el.dataset.cell)!;
+      put(Step, el, { cell, copy, runs: d.notebook!.lang === "python" }, el.firstChild!);
+      const given = el.querySelector(".given");
+      if (given) put(Given, given, { cell, doc: d });
+    }
   for (const list of body.querySelectorAll<HTMLElement>("ol.trace"))
     if (list.children.length > 2) put(Stepper, spot(list), { list });
   // An answer that has been opened can be graded. The row is made then: a lesson may have forty.

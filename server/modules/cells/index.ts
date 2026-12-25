@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { relative } from "node:path";
 import { cut, isNotebook, keyOf, sourceOf } from "../../../shared/cells.ts";
+import { addressOf, notebookAt } from "../../../shared/notebooks.ts";
 import { langOf } from "../../../shared/syntax.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
@@ -12,11 +13,14 @@ import { Book, type Host } from "./book.ts";
 import { framed } from "./frame.ts";
 import { Notebook } from "./notebook.ts";
 import { Store } from "./store.ts";
+import { copyOf, free, note, renamed, taken } from "./taken.ts";
+import { WebNotebooks } from "./web.ts";
 
 const IDLE = 10 * 60_000; // a file without a session is forgotten when nobody has looked at it for so long
 
 export class Books {
   store = new Store();
+  web = new WebNotebooks(this.store);
   private all = new Map<string, Book>();
   private spaces: Workspaces;
   private files: Files;
@@ -28,7 +32,7 @@ export class Books {
     const pythons = () => app.use<Pythons>("pythons");
     this.host = {
       store: this.store,
-      tidy: () => this.store.sweep([...this.all.values()].flatMap((b) => [...b.refs()])),
+      tidy: () => this.store.sweep([...this.web.refs(), ...[...this.all.values()].flatMap((b) => [...b.refs()])]),
       python: async (dir, text) => (await pythons().pick(dir, imports(text.replace(/^[^\0]*\0[^\0]*\0/gm, "")))).python,
       pip: (exe, version) => pythons().pip(exe, version),
       packages: (paths) => app.emit("packages", { paths }),
@@ -48,6 +52,8 @@ export class Books {
       const book = (b = new Book(workspace, dir, path, this.host));
       this.all.set(this.key(workspace, path), book);
       if (isNotebook(path)) {
+        const from = taken(dir)[path];
+        book.from = from && notebookAt(addressOf(from))?.raw;
         this.look(book);
         book.onResults = () => this.later(book);
       }
@@ -123,8 +129,22 @@ export class Books {
     while (at !== undefined && at !== to) at = b?.wrote.get(at);
     return at === to;
   }
+  /** A notebook of the web becomes a file of the reader's. If it is one already, that one is meant. */
+  async take(workspace: string, ref: string) {
+    const dir = this.spaces.dir(workspace);
+    const had = copyOf(dir, ref);
+    if (had) return had;
+    const at = notebookAt(addressOf(ref));
+    if (!at) throw new Fail(404, "That is not the address of a notebook.");
+    const doc = await this.web.doc(ref);
+    const path = free(dir, doc.notebook!.name);
+    this.files.put(workspace, path, (await this.web.file(at)).data);
+    note(dir, path, ref);
+    return path;
+  }
   /** A file or a folder got another name: what is in it goes along. */
   moved(workspace: string, from: string, to: string) {
+    renamed(this.spaces.dir(workspace), from, to);
     for (const [key, b] of [...this.all]) {
       if (b.workspace !== workspace || !(b.path === from || b.path.startsWith(from + "/"))) continue;
       this.all.delete(key);
@@ -230,6 +250,19 @@ export default function (app: App) {
       })
       .end(framed(k.type, k.body.toString()));
   });
+  // A notebook on the web: whether an address leads to one that can be read, and the reader's own copy of it.
+  app.route("GET", "/api/cells/web", async (c) => {
+    const at = notebookAt(c.query("url"));
+    if (!at) throw new Fail(404, "That is not the address of a notebook.");
+    const { ref, title, courseTitle } = await books.web.doc(at.ref);
+    return { ref, title, by: courseTitle, url: at.page };
+  });
+  app.route("GET", "/api/cells/taken/:workspace", (c) => ({
+    path: copyOf(spaces.dir(c.params.workspace), c.query("ref")),
+  }));
+  app.route("POST", "/api/cells/take/:workspace", async (c) => ({
+    path: await books.take(c.params.workspace, String((await c.json()).ref ?? "")),
+  }));
   app.route("GET", "/api/cells/page/:workspace", async (c) => {
     const b = books.get(c.params.workspace, c.query("path"));
     if (!b) throw new Fail(410, "The session it lived in has ended.");
