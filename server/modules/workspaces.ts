@@ -61,11 +61,19 @@ export class Workspaces {
     renameSync(f + ".new", f);
     return w;
   }
-  list(): WorkspaceCard[] {
+  /** Unnamed, with nothing in it: what a slip on “New workspace” leaves. It is not listed, and the next new one is this one. */
+  private blank(w: Workspace) {
+    return w.name === "Untitled" && !w.sources.length && readdirSync(join(base, w.id)).every((f) => f === ".ocsr");
+  }
+  private all() {
     return readdirSync(base, { withFileTypes: true })
       .filter((e) => e.isDirectory() && !e.name.startsWith("."))
-      .map((e) => {
-        const w = this.get(e.name);
+      .map((e) => this.get(e.name));
+  }
+  list(): WorkspaceCard[] {
+    return this.all()
+      .filter((w) => !this.blank(w))
+      .map((w) => {
         const files = readdirSync(join(base, w.id), { withFileTypes: true })
           .filter((f) => f.isFile() && !f.name.startsWith("."))
           .map((f) => f.name)
@@ -90,6 +98,8 @@ export class Workspaces {
       String(o.name || "")
         .trim()
         .slice(0, 120) || "Untitled";
+    const blank = name === "Untitled" && !o.sources?.length && this.all().find((w) => this.blank(w));
+    if (blank) return blank;
     const stem = slug(name);
     let id = stem;
     for (let n = 2; existsSync(join(base, id)); n++) id = `${stem}-${n}`;

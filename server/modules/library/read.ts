@@ -123,11 +123,12 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
     return createHash("sha256").update(b).digest("hex").slice(0, 32);
   },
 
-  /** What the library shows, and what the reader needs before the first page: names, sizes, page numbers, outline, cover. */
-  async card({ path, password, cover }) {
+  /** What the library shows, and what the reader needs before the first page: names, sizes, page numbers, outline, cover.
+   *  `name` is what the file was called where it came from, while it has no name here yet. */
+  async card({ path, name, password, cover }) {
     const doc = await open(path, password);
     const info: any = (await doc.getMetadata().catch(() => null))?.info || {};
-    const file = nameFrom(path);
+    const file = nameFrom(name ?? path);
     const said = goodTitle(info.Title);
     const sizes: [number, number, number][] = [];
     for (let n = 1; n <= doc.numPages; n++) {
