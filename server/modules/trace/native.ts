@@ -63,6 +63,21 @@ export const recorderTools = () =>
     throw e;
   }));
 
+/** The flags a program is built with to be recorded. Optimised code has no place for many a variable, and none for some of
+ *  its lines. The sanitizers that watch its memory have a heap of their own and room between the variables, so neither would
+ *  look the way it is. Zig's own backend describes programs in a dialect of its own. */
+export const flagsFor = (lang: string, flags = "") =>
+  flags
+    .split(/\s+/)
+    .map((f) => {
+      const all = /^-fsanitize=(.*)$/.exec(f)?.[1].split(",");
+      const kept = all?.filter((x) => !/address|thread|leak|memory|pointer/.test(x));
+      return all ? (kept!.length ? "-fsanitize=" + kept : "") : /^-(O.*|s|static)$/.test(f) ? "" : f;
+    })
+    .concat(lang === "zig" ? "-fllvm" : [])
+    .filter(Boolean)
+    .join(" ");
+
 const described = new Map<string, { program: Program; plan: string }>();
 /** Reads the debug information and starts the recorder. Its output comes through `data`, in whole records. */
 export async function recordNative(o: {

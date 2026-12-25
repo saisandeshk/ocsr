@@ -163,6 +163,10 @@ TAKES(_ZNSirsERe, long double)
 TAKES(_ZNSi3getERc, char)
 TAKES(_ZStrsIcSt11char_traitsIcEERSt13basic_istreamIT_T0_ES6_RS3_, char)
 
+// A new node of a map, a set or a list: its colour, its neighbours, and zeros for the children it does not have.
+AFTER(void *, _ZSt29_Rb_tree_insert_and_rebalancebPSt18_Rb_tree_node_baseS0_RS_, (bool left, void *node, void *parent, void *head), (left, node, parent, head), WROTE(node, 32))
+AFTER(void *, _ZNSt8__detail15_List_node_base7_M_hookEPS0_, (void *node, void *next), (node, next), WROTE(node, 16))
+
 // Programs compiled with optimisation call these instead, which look for overflows.
 AFTER(void *, __memset_chk, (void *d, int c, size_t n, size_t most), (d, c, n, most), WROTE(d, n))
 AFTER(void *, __memcpy_chk, (void *d, const void *s, size_t n, size_t most), (d, s, n, most), WROTE(d, n))

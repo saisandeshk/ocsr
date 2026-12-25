@@ -3,12 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { NativeTimeline } from "../../shared/trace/native.ts";
+import { langOf } from "../../shared/syntax.ts";
 import type { Program } from "../../shared/trace/program.ts";
 import type { State, Timeline, Value } from "../../shared/trace/timeline.ts";
 // The server reads where its cache is when it is loaded, so that has to be settled first.
 process.env.OCSR_CACHE = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache");
 process.env.OCSR_HOME = join(tmpdir(), "ocsr-trace-home");
-const { packets, recordNative } = await import("../../server/modules/trace/native.ts");
+const { flagsFor, packets, recordNative } = await import("../../server/modules/trace/native.ts");
 const { build, which } = await import("../../server/modules/debug/build.ts");
 const kept = join(process.env.OCSR_CACHE, "tools/zig/0.17.1/zig");
 /** The Zig that is here, if one is. */
@@ -39,6 +40,8 @@ export async function record(
     more?: number;
     dir?: string;
     env?: Record<string, string>;
+    /** Build with the flags as they are, also those the time machine leaves out. */
+    exact?: boolean;
   } = {},
 ): Promise<Recording> {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), "ocsr-trace-"));
@@ -46,10 +49,14 @@ export async function record(
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
   }
+  const main = o.main ?? Object.keys(files)[0];
   const built = await build(
     join(mine, basename(dir)),
     dir,
-    { path: o.main ?? Object.keys(files)[0], options: o.options },
+    {
+      path: main,
+      options: { ...o.options, flags: o.exact ? o.options?.flags : flagsFor(langOf(main) ?? "", o.options?.flags) },
+    },
     { python: async () => "python3", zig: async () => zig },
   );
   const exe = built.program;

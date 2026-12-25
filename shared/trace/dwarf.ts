@@ -790,7 +790,7 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
             else if (op === 0x09) {
               r.leb();
               r.leb();
-            } else if (op === 0x0a) kept.push(now);
+            } else if (op === 0x0a) kept.push({ ...now });
             else if (op === 0x0b) {
               const k = kept.pop() ?? first;
               now = { ...k, at: now.at };
@@ -827,6 +827,16 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
   }
   return rules;
 }
+
+/** Whether a function has a variable whose place changes. */
+const listed = (d: Die): boolean =>
+  d.kids.some(
+    (k) =>
+      ((k.tag === T.param || k.tag === T.variable) &&
+        k.location !== undefined &&
+        !(k.location instanceof Uint8Array)) ||
+      ((k.tag === T.block || k.tag === T.inlined) && listed(k)),
+  );
 
 /** What the first instructions of a function say about its frame.
  *  A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
@@ -1649,7 +1659,10 @@ export function describe(
       (op >= 0x08 && op <= 0x11 && op !== 0x0e && op !== 0x0c && op !== 0x10) ||
       op === 0x9e
     ) {
-      if (op === 0x9e) return { in: "constant", at: 0, bytes: [...r.take(r.leb())] };
+      if (op === 0x9e) {
+        const bytes = [...r.take(r.leb())];
+        return r.end ? { in: "constant", at: 0, bytes } : undefined; // only a piece of it
+      }
       const n =
         op >= 0x30
           ? op - 0x30
@@ -1821,7 +1834,12 @@ export function describe(
     const list = rules.get(f.low) ?? [inside];
     const settled =
       list.find((x) => x.reg === 6) ?? list.findLast((x) => x.off === Math.max(...list.map((y) => y.off))) ?? inside;
-    const opening = openingOf(codeAt(f.low));
+    const rust = die.unit.root?.language === 0x1c;
+    const producer = String(e.get(die.unit.root, "producer") ?? "");
+    /** Optimised code: it moves its stack pointer as it goes, and keeps a variable here now and there then. A pragma can ask
+     *  for it too, and then only such variables tell. */
+    const moving = / -O[1-3sgz]| -Ofast/.test(producer) || (!rust && listed(die));
+    const opening = moving && !list.some((x) => x.reg < 0) ? undefined : openingOf(codeAt(f.low));
     const round = opening?.mask ? opening : undefined;
     if (round) rounds.set(f, round);
     f.saved = round
@@ -1829,16 +1847,20 @@ export function describe(
       : list.filter((x) => x.at > f.low).map((x) => [x.at, x.saved.filter((y) => y[0] !== 16)]);
     if (round) f.back = round.fp === undefined ? null : round.fp + 8;
     // Once the function has begun, rbp or the stack pointer is the frame's top less a constant.
-    const held = (reg: number): Loc | undefined => {
-      const fixed = round
-        ? { 6: round.fp, 7: round.sp }[reg]
-        : reg === settled.reg
-          ? -settled.off
-          : reg === 7 && settled.reg === 6
-            ? opening?.sp
-            : undefined;
-      return fixed !== undefined ? { in: "frame", at: fixed } : reg === 7 ? undefined : { in: "register", at: reg };
-    };
+    const heldBy =
+      (rule: Rule) =>
+      (reg: number): Loc | undefined => {
+        const fixed = round
+          ? { 6: round.fp, 7: round.sp }[reg]
+          : reg === rule.reg
+            ? -rule.off
+            : reg === 7 && rule.reg === 6
+              ? opening?.sp
+              : undefined;
+        if (fixed !== undefined) return { in: "frame", at: fixed };
+        return reg === 7 && !moving ? undefined : { in: "register", at: reg };
+      };
+    const held = heldBy(settled);
     const op = base?.[0];
     const frameBase: Loc | undefined =
       op === 0x9c
@@ -1850,7 +1872,6 @@ export function describe(
         : op !== undefined && op >= 0x50 && op <= 0x6f
           ? held(op - 0x50)
           : undefined;
-    const rust = die.unit.root?.language === 0x1c;
     let closure: Loc | undefined;
     const fixedValue = (d: Die): Loc | undefined => {
       const v = e.get(d, "value");
@@ -1861,16 +1882,28 @@ export function describe(
           : constant(v);
     };
     const placesOf = (d: Die) =>
-      e.places(d).flatMap(([a, b, x]): [number, number, Loc][] => {
-        const l = locate(x, frameBase, held);
-        return l && b > a ? [[a, b, uses(l)]] : [];
+      e.places(d).flatMap(([a, b, x]) => {
+        // The stack pointer may move while a place is counted from it.
+        const cuts = [a, ...(round ? [] : list.filter((y) => y.at > a && y.at < b).map((y) => y.at)), b];
+        const out: [number, number, Loc][] = [];
+        for (let i = 0; i + 1 < cuts.length; i++) {
+          const l = locate(x, frameBase, heldBy(ruleAt(f, cuts[i])));
+          const last = out.at(-1);
+          if (last && l && last[1] === cuts[i] && JSON.stringify(l) === JSON.stringify(last[2])) last[1] = cuts[i + 1];
+          else if (l && cuts[i + 1] > cuts[i]) out.push([cuts[i], cuts[i + 1], uses(l)]);
+        }
+        return out;
       });
     const walk = (d: Die, scope?: [number, number][]) => {
       for (const k of d.kids) {
         if (k.tag === T.param || k.tag === T.variable) {
           const name = String(e.get(k, "name") ?? "");
           if (!name || k.declaration || e.get(k, "external")) continue;
-          if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)/.test(name))
+          if (
+            /^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|vtt_parm)|^_task_context$/.test(
+              name,
+            )
+          )
             continue;
           const listed = k.location !== undefined && !(k.location instanceof Uint8Array);
           const known =
@@ -1895,6 +1928,8 @@ export function describe(
           });
         } else if (k.tag === T.block || k.tag === T.inlined) {
           const r = e.ranges(k);
+          // What a library's function has, copied into one of yours, is nothing you wrote.
+          if (k.tag === T.inlined && !lines.some((x) => r.some(([a, b]) => x.at >= a && x.at < b))) continue;
           walk(k, r.length ? r : scope);
         }
       }
@@ -1903,11 +1938,7 @@ export function describe(
     walk(die);
     current = {};
     // Rust's lists are the only sign there: it does not say how it was built.
-    if (
-      / -O[1-3sgz]| -Ofast/.test(String(e.get(die.unit.root, "producer") ?? "")) ||
-      (!rust && f.vars.some((v) => v.where?.length))
-    )
-      f.optimised = true;
+    if (moving) f.optimised = true;
     const back =
       f.returns < 0
         ? 0
@@ -1915,12 +1946,15 @@ export function describe(
           (flat(types, f.returns).some((x) => x.float) ? 2 : 0) |
           (flat(types, f.returns).some((x) => x.wide) ? 4 : 0);
     const fp = round ? (round.fp === undefined ? 0 : -round.fp) : (list.find((x) => x.reg === 6)?.off ?? 0);
-    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : -(opening?.sp ?? 0);
+    const sp = round ? -(round.sp ?? 0) : -(opening?.sp ?? 0);
     plan.push(
       `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
     );
   }
   for (const f of others) plan.push(`library ${f.low.toString(16)} ${f.high.toString(16)}`);
+  for (const f of mine)
+    if (!rounds.has(f))
+      for (const x of rules.get(f.low) ?? [ruleAt(f, f.low)]) plan.push(`row ${x.at.toString(16)} ${x.reg} ${x.off}`);
   types.finish();
   // Statics inside functions belong to them, not to the globals.
   const inner = new Set(mine.flatMap((f) => f.vars.filter((v) => v.fixed).map((v) => v.loc.in + v.loc.at)));

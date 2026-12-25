@@ -1333,21 +1333,6 @@ export class NativeTimeline extends Timeline {
     }
     return from;
   }
-  private firsts = new Map<string, number>();
-  /** The first step at which a call stood in a scope, for someone who stands in it at step `n`. */
-  private firstIn(call: number, i: number, scope: [number, number][], n: number) {
-    const key = `${call}.${i}`;
-    let k = this.firsts.get(key) ?? this.calls[call].start;
-    for (; k < n; k++) {
-      const c = this.callOf.data[k];
-      if (c !== call) {
-        const o = this.calls[c].depth > this.calls[call].depth ? this.outer(c, call) : undefined;
-        if (o && o.end > k) k = o.end;
-      } else if (within(scope, this.program.points.at[this.pointOf.data[k]])) break;
-    }
-    this.firsts.set(key, k);
-    return k;
-  }
   private begun = new Map<string, number>();
   private hidden = new Set<string>();
   /** A variable begins where its line is first reached. Until then the compiler may have lent its place to something else. */
@@ -1475,12 +1460,14 @@ export class NativeTimeline extends Timeline {
     if (!v || v.param || fn.optimised) return start;
     const entered = v.scope ? this.enteredScope(call, v.scope, at) : start;
     if (!v.late || !v.scope) return this.begins(call, i, v, entered, at);
-    // A constant is stored when the function begins, well before its line. What the last turn of a loop has left is no value.
-    const first = this.firstIn(call, i, v.scope, at);
+    // A constant is stored when the function begins, well before its line. What code inside of the scope has stored may be
+    // from the last turn of a loop.
     const { frame } = this.slots[call];
-    return this.written(this.resolve(v.loc, frame), this.sizeOf(v.type, frame), first, at) < 0
-      ? start
-      : this.given(call, v.line, entered);
+    const pcs = this.program.points.at;
+    const from = v.scope.find(([a, b]) => within([[a, b]], pcs[this.pointOf.data[at]]))?.[0] ?? 0;
+    let k = this.written(this.resolve(v.loc, frame), this.sizeOf(v.type, frame), start, at) - 1;
+    while (k > start && this.callOf.data[k] !== call) k--;
+    return k >= 0 && pcs[this.pointOf.data[k]] < from ? start : this.given(call, v.line, entered);
   }
   private variable({ v, o, loc }: { v: Var; o: Owner; loc?: Loc }, n: number): Value {
     if (loc) return this.value(v.name, v.type, o.at, o, n);

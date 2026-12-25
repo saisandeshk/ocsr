@@ -13,7 +13,7 @@ const folder = join(root, "test/trace/programs");
 const wrong = /VALUE DIFFERS|variable is missing|global is missing|other frames|other line|OTHER PLACE/;
 
 for (const [files, there, gdbs] of [
-  [["flow.c"], true, /^lock\.|^shared /], // what the other thread changes, whenever it gets there
+  [["flow.c"], true, /^(lock|shared|own)\b/], // what the other thread changes, whenever it gets there
   [["layout.c"], true, null],
   [["storage.c", "storage.h"], true, null],
   [["classes.cpp"], true, null],

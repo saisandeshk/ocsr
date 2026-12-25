@@ -130,7 +130,6 @@ export abstract class Timeline {
   protected output = ["", ""];
   protected outputs: { step: number; error: boolean; from: number; to: number }[] = [];
   protected top = -1;
-  /** The last step of every call that was its own, not one of a call it made. */
 
   get length() {
     return this.lines.n;

@@ -65,13 +65,14 @@ static void flush(void) { if (!out.n) return; const uint32_t n = out.n; write_al
 
 typedef struct { uint64_t lo, hi; int64_t from_fp, from_sp, round, round_from; uint64_t frame, asked; int result, busy; bool library, muted, unsure; } function_t;   // `round`: see Opening in dwarf.ts; `frame`: how far its frame reaches down; `busy`: how often it was stopped in for little since step `asked`; `unsure`: some of its code was not understood
 typedef struct { uint64_t at; int64_t off, round; int reg; } point_t;
+typedef struct { uint64_t at; int64_t off; int reg; } row_t;                             // from this address on, the frame's top is this register and that much
 typedef struct { int64_t at; uint32_t size; bool fixed; } store_t;                       // relative to the frame, or a fixed address
-typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
+typedef struct { uint64_t at; insn_t insn; uint8_t code[16]; row_t rule; int point, after, function; bool store, result, copied; uint32_t stores, stores_end; } stop_t;
 typedef struct { uint64_t lo, hi, known; uint8_t *copy; uint64_t copy_lo, copy_hi; bool heap, present; } range_t;   // [lo, known) has been compared before; `present`: every page of it exists
 
 static pid_t pid; static int memory, pagemap = -1, clear_refs = -1, output[2]; static uint64_t output_seen[2];
 static uint64_t bias, text_lo, text_hi, own_lo, own_hi, file_lo, file_hi, slots; static int32_t *stop_at;   // `own`: without the library functions that were compiled into it
-static point_t *points; static int point_count, after_count; static function_t *functions; static int function_count;
+static point_t *points; static int point_count, after_count; static row_t *rows; static int row_count; static function_t *functions; static int function_count;
 static stop_t *stops; static int stop_count; static store_t *stores; static int store_count;
 static range_t *ranges; static int range_count; static range_t stack; static uint64_t stack_seen; static log_t *shared; static bool by_page;
 static struct { uint64_t at, size, when; } *wrote; static int wrote_count;   // `when`: how far the log had come
@@ -261,6 +262,10 @@ static stop_t *stop_for(uint64_t at) {
     int32_t *i = &stop_at[at - text_lo]; if (*i >= 0) return &stops[*i];
     *i = stop_count; const stop_t s = {.at = at, .point = -1, .after = -1, .function = -1}; PUSH(stops, stop_count, s); return &stops[stop_count - 1];
 }
+static row_t rule_at(const function_t *f, uint64_t at) {
+    int lo = 0, hi = row_count; while (lo < hi) { const int m = (lo + hi) / 2; if (rows[m].at <= at) lo = m + 1; else hi = m; }
+    return lo && rows[lo - 1].at >= f->lo ? rows[lo - 1] : (row_t){.reg = -1};
+}
 // Reads the code of a function from start to end, looking for calls, stores and returns. A store that always follows
 // a stop is noted there; one that a jump may skip or lead to gets a stop of its own.
 static void scan(const uint8_t *text, uint8_t *reached, int number_) {
@@ -276,7 +281,7 @@ static void scan(const uint8_t *text, uint8_t *reached, int number_) {
         const insn_t i = decode(text + (at - text_lo));
         if (!i.len) { now = -1; for (at++; at < f->hi && stop_at[at - text_lo] < 0; at++) ; continue; }   // not understood: go on at the next line
         if (i.store) {
-            const int64_t base = i.base == 6 ? f->from_fp : i.base == 7 ? f->from_sp : 0; const bool plain = i.index < 0 && !i.thread_local_ && !i.repeat;
+            const row_t rule = rule_at(f, at); const int64_t base = i.base >= 0 && i.base == rule.reg ? rule.off : i.base == 6 && rule.reg < 0 ? f->from_fp : i.base == 7 ? f->from_sp : 0; const bool plain = i.index < 0 && !i.thread_local_ && !i.repeat;
             if (now >= 0 && plain && (i.pc_relative || base)) { const store_t s = {i.pc_relative ? (int64_t)(at + i.len + i.offset) : i.offset - base, i.store, i.pc_relative}; PUSH(stores, store_count, s); stops[now].stores_end = store_count; }
             else if (!f->library || !plain || (i.base != 6 && i.base != 7)) { stop_t *s = stop_for(at); s->store = true; s->function = number_; }
         }
@@ -297,7 +302,7 @@ static void place_breakpoints(void) {
     for (int i = 1; i < 64 && !slots; i++) slots = remote_map(pid, ((text_lo & -PAGE) - size - (uint64_t)i * (16UL << 20)) & -PAGE, size);
     copies = calloc(1, size); memcpy(patched, text, n);
     for (int i = 0; i < stop_count; i++) {
-        stop_t *s = &stops[i]; memcpy(s->code, text + (s->at - text_lo), 16); s->insn = decode(s->code);
+        stop_t *s = &stops[i]; memcpy(s->code, text + (s->at - text_lo), 16); s->insn = decode(s->code); s->rule = rule_at(&functions[s->function], s->at);
         s->copied = slots && relocate(s->code, &s->insn, s->at, slots + (uint64_t)i * SLOT, copies + (size_t)i * SLOT); memcpy(patched + (s->at - text_lo), TRAP, TRAP_SIZE);
     }
     if (slots) poke(memory, slots, copies, size);
@@ -324,8 +329,7 @@ static void busy(int function) {
 }
 static uint64_t frame_of(const stop_t *s, const regs_t *r) {
     if (s->point >= 0) return (reg_value(r, points[s->point].reg) + points[s->point].off) & points[s->point].round;
-    const function_t *f = &functions[s->function]; if (f->round != -1) return (reg_value(r, 6) + f->round_from) & f->round;
-    return f->from_fp ? reg_value(r, 6) + f->from_fp : SP(r) + f->from_sp;
+    const function_t *f = &functions[s->function]; return f->round != -1 ? (reg_value(r, 6) + f->round_from) & f->round : reg_value(r, s->rule.reg) + s->rule.off;
 }
 static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
     PC(r) = s->at; if (tid != pid || functions[s->function].library) busy(s->function); else for (int i = 0; muted_count && i < function_count; i++) if (functions[i].muted) mute(i, false);
@@ -403,6 +407,7 @@ static void read_plan(const char *path) {
     while (fgets(line, sizeof line, f)) {
         if (sscanf(line, "at %lx %d %ld %ld", &a, &e, &c, &g) == 4) { const point_t p = {a, c, g, e}; PUSH(points, point_count, p); }
         else if (sscanf(line, "fn %lx %lx %ld %ld %d %ld %ld", &a, &b, &c, &d, &e, &g, &h) == 7) { const function_t p = {.lo = a, .hi = b, .from_fp = c, .from_sp = d, .result = e, .round = g, .round_from = h}; PUSH(functions, function_count, p); }
+        else if (sscanf(line, "row %lx %d %ld", &a, &e, &c) == 3) { const row_t p = {a, c, e}; PUSH(rows, row_count, p); }
         else if (sscanf(line, "library %lx %lx", &a, &b) == 2) { const function_t p = {.lo = a, .hi = b, .round = -1, .library = true}; PUSH(functions, function_count, p); }
         else if (sscanf(line, "data %lx %lx", &a, &b) == 2) { const __typeof__(*data) p = {a, b}; PUSH(data, data_count, p); }
         else if (sscanf(line, "const %lx %lx", &a, &b) == 2) { const __typeof__(*constants) p = {a, b}; PUSH(constants, constant_count, p); }
@@ -435,6 +440,7 @@ static void start(const char *shim, char **argv) {
     uint64_t first = 0, last = 0; if (args_count && peek(args_at, &first, 8) && peek(args_at + 8 * (args_count - 1), &last, 8)) { char c = 1; for (; last < hi && peek(last, &c, 1) && c; last++) ; }
     stack = (range_t){.copy_lo = hi - (1UL << 30), .copy_hi = hi, .copy = reserve(1UL << 30)}; stack_seen = hi;
     for (int i = 0; i < point_count; i++) points[i].at += bias;
+    for (int i = 0; i < row_count; i++) rows[i].at += bias;
     text_lo = own_lo = UINT64_MAX;
     for (int i = 0; i < function_count; i++) {
         function_t *f = &functions[i]; f->lo += bias; f->hi += bias; text_lo = MIN(text_lo, f->lo); text_hi = MAX(text_hi, f->hi); if (!f->library) own_lo = MIN(own_lo, f->lo), own_hi = MAX(own_hi, f->hi);

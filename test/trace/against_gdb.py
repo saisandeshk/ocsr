@@ -314,7 +314,8 @@ def main():
         gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
         gdb.execute("continue", to_string=True)
     for at in sorted(points | after):
-        gdb.Breakpoint("*%#x" % at, internal=True).silent = True
+        b = gdb.Breakpoint("*%#x" % at, internal=True)
+        b.silent, b.thread = True, 1  # two threads at once, and gdb loses a stop
     lows, last, stops = {f[0]: f[2] for f in functions}, None, 0
     while stops < job["limit"]:
         gdb.execute("continue", to_string=True)
