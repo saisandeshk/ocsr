@@ -255,6 +255,32 @@ test("an import that is written later finds its Python: names, documentation, pa
   s.close();
 });
 
+test("while an import is written: only what can stand there, the usual first", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("writes.py", "import tiny\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  const list = async (line: string) => {
+    s.change("import tiny\n" + line);
+    const items: any[] = (await s.ask("completion", 1, line.length)).items;
+    return items.toSorted((a, b) => (a.sortText < b.sortText ? -1 : 1)).map((i) => i.label);
+  };
+  let all: string[] = [];
+  for (let i = 0; i < 60 && !(all.includes("tiny") && all.includes("math")); i++) {
+    all = await list("import ");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(
+    ["tiny", "math", "sys", "json"].every((m) => all.includes(m)),
+    all.slice(0, 40).join(),
+  );
+  assert.ok(all.indexOf("random") < all.indexOf("tiny"), "what everyone uses is above");
+  assert.deepEqual(await list("import tiny."), ["nn", "tensor"]);
+  assert.deepEqual((await list("from os import pat")).filter((l) => l === "path").length, 1);
+  assert.deepEqual(await list("import numpy as "), ["np"]);
+  assert.deepEqual(await list("import tiny as "), []);
+  s.close();
+});
+
 test("a name that is not imported yet comes with its import, in the list and as a fix, also into the right cell", async (t) => {
   if (!d) return t.skip("no python3");
   const text = "import tiny\n\nlayer = Linea\nother = Linear(1, 2)\n";

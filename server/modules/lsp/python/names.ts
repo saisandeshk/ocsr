@@ -224,6 +224,14 @@ export class Names {
       (o.name === o.module && twice.has(o.name) ? 90 : 0)
     );
   }
+  /** What people write for a module after `as`. */
+  usual(module: string) {
+    return Object.keys(usual).find((n) => usual[n].join(".") === module);
+  }
+  /** The module that everyone means by a name such as `np`, if it is here. */
+  meant(name: string): Offer | undefined {
+    return this.alias(name)[0];
+  }
   private alias(name: string): Offer[] {
     const [module, inside] = (Object.hasOwn(usual, name) && usual[name]) || [];
     if (!module || !this.modules.has(module)) return [];

@@ -141,9 +141,11 @@
     color: var(--ink);
     font: 400 12px/1.5 var(--mono);
   }
+  /* The editor's own size stands in the element itself. */
   & .monaco-tokenized-source {
-    font-size: 12.5px;
-    line-height: 1.55;
+    font-size: 12.5px !important;
+    line-height: 1.6 !important;
+    white-space: pre-wrap !important;
   }
   & hr {
     height: 0;

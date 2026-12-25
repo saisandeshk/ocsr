@@ -84,7 +84,7 @@ function typing(text: string, at: Spot) {
   return { word, rest, member, dotted: rest.trimEnd().endsWith(".") };
 }
 /** A new name is made here, or an import is being written: nothing to offer. */
-const making = /\b(def|class|import|from|as|global|nonlocal|for|lambda|del|async)\s+[\w\s,.]*$/;
+const making = /\b(def|class|as|global|nonlocal|for|lambda|del|async)\s+[\w\s,.]*$/;
 /** The module that an expression like `np.linalg` stands for. */
 function moduleOf(member: string, names: Map<string, string>, all: Names) {
   const [first, ...more] = member.split(".");
@@ -137,18 +137,42 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
   async "textDocument/completion"({ place, session, path, text, params, ask }) {
     const { names } = of(place);
     const { word, rest, member, dotted } = typing(text, params.position);
-    const module = member && !quoted(text, params.position) && moduleOf(member, bound(text), names);
+    const string = quoted(text, params.position);
+    const written = string ? null : /^\s*(?:from\s+([\w.]+)\s+)?import\b/.exec(rest) || /^\s*from\b/.exec(rest);
+    if (written) {
+      // `import numpy as `: nearly everyone goes on with np.
+      const as = /^\s*import\s+([\w.]+)\s+as\s+$/.exec(rest)?.[1];
+      const alias = as && names.usual(as);
+      if (as) return { result: { isIncomplete: false, items: alias ? [{ label: alias, kind: 9, detail: as }] : [] } };
+      const r = await ask();
+      // `os` has its path as a value and as a module. Once is enough.
+      const items = new Map<string, any>((r.result?.items ?? r.result ?? []).map((i: any) => [i.label, i]));
+      const from = written[1] ?? /([\w.]+)\.$/.exec(rest)?.[1];
+      // Those that are built into Python have no file, and the server lists files.
+      if (!from)
+        for (const m of names.roots()) if (!items.has(m)) items.set(m, { label: m, kind: 9, sortText: `09.${m}` });
+      return { result: { isIncomplete: false, items: tidy([...items.values()], from ?? "") } };
+    }
+    const here = member && !string ? bound(text) : undefined;
+    const module = here && moduleOf(member!, here, names);
     if (module && !names.shadowed(module)) {
       const items = await members(session, place, module);
       if (items.length) return { result: { isIncomplete: false, items } };
     }
     const r = await ask();
     const all: any[] = r.result?.items ?? r.result ?? [];
+    // `np.` before numpy is imported: the name says what is meant, and its import comes with whatever is chosen.
+    const meant = !all.length && here && !here.has(member!) ? names.meant(member!) : undefined;
+    if (meant) {
+      const items = await members(session, place, meant.module ? `${meant.module}.${meant.name}` : meant.as!);
+      const additionalTextEdits = bring(meant, text, cell(path, text, params.position));
+      return { result: { isIncomplete: false, items: items.map((i) => ({ ...i, additionalTextEdits })) } };
+    }
     const items = dotted ? tidy(all) : all;
     // All members are here, and each letter after the dot only leaves some of them out: no need to ask again.
     if (dotted) return { result: { isIncomplete: false, items } };
     const short = word.length < 2 && word !== "F" && word !== "T";
-    if (short || making.test(rest) || /\d$/.test(rest) || quoted(text, params.position))
+    if (short || making.test(rest) || /\d$/.test(rest) || string)
       return { result: { isIncomplete: !!word && short, items } };
     const have = new Set(items.map((i) => i.label));
     const { offers, more } = names.find(word, text, path, place.dir);
@@ -264,7 +288,10 @@ async function page(place: Place, value: string, where: any) {
   const a = await of(place).library.about({ file, line, ...(many ? { call: true } : {}) }, 3000);
   if (a.doc) said = markdown(a.doc, a.name?.split(".").pop());
   // Twelve ways to call it, each with types that nobody else uses, say less than the one that people write.
-  if (many) head = a.call ? code((/^```python\n(\(\w+\) ?)/.exec(head)?.[1] ?? "") + spread(a.call)) : fewer(head);
+  if (many)
+    head = a.call
+      ? code([/^```python\n(\(\w+\))/.exec(head)?.[1] ?? "", spread(a.call)].join(" ").trim())
+      : fewer(head);
   return join(head, said);
 }
 /** The same for something in a module, asked in a text of the desk's own. */
@@ -313,9 +340,12 @@ function apart(value: string): [head: string, said: string] {
   return m ? [m[1].trim(), m[2].trim()] : ["", value];
 }
 const join = (head: string, said: string) => [plain(head), said].filter(Boolean).join("\n\n---\n");
-/** Without the places where nothing is known: `device: Unknown | None = None` is `device = None`. */
+/** Without the places where nothing is known: `device: Unknown | None = None` is `device = None`, `Dataset[Unknown]` a Dataset. */
 export const plain = (head: string) =>
-  head.replace(/: Unknown(?: \| None)?(?= ?=|,|\n|\)|$)/gm, "").replace(/ -> Unknown$/gm, "");
+  head
+    .replace(/: Unknown(?: \| None)?(?= ?=|,|\n|\)|$)/gm, "")
+    .replace(/ -> Unknown$/gm, "")
+    .replace(/\[Unknown(?:, Unknown)*\]/g, "");
 /** In how many ways it can be called. */
 const forms = (head: string) => head.match(/^(async )?def /gm)?.length ?? 0;
 function fewer(head: string) {

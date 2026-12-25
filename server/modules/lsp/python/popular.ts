@@ -2,6 +2,8 @@
 // wanted. Counted in the programs and notebooks of courses, and put in order by hand where those had too few.
 
 const modules: Record<string, string> = {
+  // The packages themselves.
+  "": "torch numpy pandas matplotlib sklearn math random collections os sys time json re typing functools itertools pathlib dataclasses datetime scipy seaborn transformers torchvision tqdm heapq bisect copy string statistics subprocess threading asyncio argparse logging csv sqlite3 pickle contextlib enum abc operator requests pytest unittest einops datasets polars sympy networkx PIL cv2 io shutil glob struct socket queue multiprocessing concurrent tempfile textwrap timeit decimal fractions inspect traceback warnings uuid hashlib base64 urllib http",
   torch:
     "tensor zeros ones randn arange cat stack Tensor nn no_grad matmul rand randint manual_seed linspace eye optim float32 long where full sum mean max argmax exp log sqrt softmax sigmoid relu tanh einsum device cuda from_numpy zeros_like ones_like randn_like save load topk clamp bmm tril triu norm equal allclose multinomial randperm empty Generator utils float64 int64 bool abs sort unique split chunk flatten unsqueeze squeeze meshgrid autograd compile inference_mode outer cumsum",
   "torch.nn":
@@ -14,7 +16,9 @@ const modules: Record<string, string> = {
   "torch.optim.lr_scheduler":
     "StepLR CosineAnnealingLR LambdaLR ReduceLROnPlateau OneCycleLR ExponentialLR MultiStepLR LinearLR SequentialLR",
   "torch.utils.data": "DataLoader Dataset TensorDataset random_split Subset ConcatDataset IterableDataset Sampler",
+  "torch.utils": "data tensorboard checkpoint",
   torchvision: "datasets transforms models utils io ops",
+  "torchvision.datasets": "MNIST FashionMNIST CIFAR10 CIFAR100 ImageFolder ImageNet",
   "torchvision.transforms":
     "Compose ToTensor Normalize Resize RandomHorizontalFlip RandomCrop CenterCrop RandomResizedCrop RandomRotation ColorJitter Grayscale Lambda ToPILImage",
   numpy:
@@ -24,6 +28,7 @@ const modules: Record<string, string> = {
     "default_rng seed randn rand randint normal choice uniform shuffle permutation random binomial Generator",
   pandas:
     "DataFrame read_csv Series concat to_datetime merge date_range get_dummies cut qcut isna read_parquet read_excel read_json read_sql Timestamp to_numeric pivot_table crosstab Timedelta MultiIndex Categorical melt set_option",
+  matplotlib: "pyplot cm colors animation patches ticker gridspec",
   "matplotlib.pyplot":
     "plot subplots figure show title xlabel ylabel legend scatter imshow hist bar savefig grid subplot tight_layout xlim ylim axis colorbar xticks yticks close style cm text axhline axvline fill_between contourf contour suptitle semilogy loglog errorbar boxplot pie barh annotate gca gcf",
   seaborn:
@@ -32,6 +37,31 @@ const modules: Record<string, string> = {
   "scipy.stats": "norm ttest_ind pearsonr linregress spearmanr chi2 chi2_contingency t uniform binom poisson bootstrap",
   "scipy.optimize": "minimize curve_fit linprog root brentq fsolve least_squares linear_sum_assignment",
   sklearn: "datasets linear_model model_selection metrics preprocessing ensemble tree svm neighbors cluster pipeline",
+  "sklearn.model_selection":
+    "train_test_split cross_val_score GridSearchCV KFold StratifiedKFold RandomizedSearchCV cross_validate learning_curve",
+  "sklearn.metrics":
+    "accuracy_score confusion_matrix classification_report mean_squared_error f1_score roc_auc_score r2_score precision_score recall_score mean_absolute_error ConfusionMatrixDisplay roc_curve log_loss",
+  "sklearn.linear_model": "LinearRegression LogisticRegression Ridge Lasso SGDClassifier SGDRegressor ElasticNet",
+  "sklearn.preprocessing": "StandardScaler OneHotEncoder MinMaxScaler LabelEncoder PolynomialFeatures",
+  "sklearn.ensemble":
+    "RandomForestClassifier RandomForestRegressor GradientBoostingClassifier GradientBoostingRegressor",
+  "sklearn.datasets":
+    "load_iris load_digits make_classification make_blobs make_moons fetch_california_housing load_breast_cancer make_regression",
+  "sklearn.cluster": "KMeans DBSCAN AgglomerativeClustering",
+  "sklearn.decomposition": "PCA TruncatedSVD NMF",
+  "sklearn.tree": "DecisionTreeClassifier DecisionTreeRegressor plot_tree",
+  "sklearn.svm": "SVC SVR LinearSVC",
+  "sklearn.neighbors": "KNeighborsClassifier KNeighborsRegressor NearestNeighbors",
+  "sklearn.pipeline": "Pipeline make_pipeline",
+  transformers:
+    "AutoTokenizer AutoModelForCausalLM AutoModel pipeline Trainer TrainingArguments AutoConfig AutoModelForSequenceClassification GPT2LMHeadModel",
+  typing: "Any Callable Literal NamedTuple Protocol TypeVar Optional Union Iterator Iterable TypedDict Generic Self",
+  dataclasses: "dataclass field asdict replace",
+  pathlib: "Path",
+  abc: "ABC abstractmethod",
+  enum: "Enum IntEnum auto StrEnum",
+  contextlib: "contextmanager suppress redirect_stdout",
+  "concurrent.futures": "ThreadPoolExecutor ProcessPoolExecutor as_completed Future",
   os: "path environ listdir makedirs getcwd getenv remove walk mkdir system cpu_count getpid rename sep stat scandir chdir",
   "os.path": "join exists dirname basename isfile isdir abspath splitext getsize expanduser",
   sys: "argv exit stdin path stdout stderr version maxsize getsizeof executable modules setrecursionlimit platform",

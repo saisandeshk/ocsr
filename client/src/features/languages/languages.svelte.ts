@@ -53,7 +53,12 @@ class Languages {
     teach(m);
     shown();
     this.documentation(m);
-    const hear = (e: M.editor.ICodeEditor) => (e as any).onDidType?.(() => (this.typed = { e, at: Date.now() })); // every editor has it; its public type does not say so
+    // Every editor has this event; its public type does not say so.
+    const hear = (e: M.editor.ICodeEditor) =>
+      (e as any).onDidType?.((text: string) => {
+        this.typed = { e, at: Date.now() };
+        if (text === " ") this.importing(e);
+      });
     m.editor.getEditors().forEach(hear);
     m.editor.onDidCreateEditor(hear);
     this.commands(m);
@@ -90,6 +95,15 @@ class Languages {
     ide.beforeMove((from, to) => this.moved(from, to));
   }
 
+  /** `from torch import `: now comes one of its names, so they are shown before the first letter. */
+  private importing(e: M.editor.ICodeEditor) {
+    const at = e.getPosition();
+    const m = e.getModel();
+    if (!m || !at || m.getLanguageId() !== "python") return;
+    const before = m.getLineContent(at.lineNumber).slice(0, at.column - 1);
+    if (/^\s*(import|from|from\s+[\w.]+\s+import|import\s+[\w.]+\s+as)\s$/.test(before))
+      e.trigger("import", "editor.action.triggerSuggest", { auto: true });
+  }
   private follow(model: M.editor.ITextModel) {
     if (model.uri.scheme !== "file") return;
     const lang = langOf(model.uri.path);
