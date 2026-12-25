@@ -78,7 +78,8 @@ export function run(env: Record<string, string>, cmd: string, args: string[], cw
     });
   });
 }
-/** A home and a PATH with nothing in it but what `tools` names. No systemd, so nothing here can touch the real service. */
+/** A home and a PATH with nothing in it but what `tools` names. Its systemctl refuses, whatever else a test puts on the PATH
+ *  behind it: the real one belongs to whoever runs the tests, and would restart their own desk. */
 export function place(dir: string, tools: string) {
   const home = join(dir, "home");
   const bin = join(dir, "bin");
@@ -90,6 +91,7 @@ export function place(dir: string, tools: string) {
     const p = at(t);
     if (p && !existsSync(join(bin, t))) symlinkSync(p, join(bin, t));
   }
+  for (const t of ["systemctl", "systemd-run", "loginctl"]) script(join(bin, t), "exit 1");
   return {
     home,
     bin,

@@ -274,7 +274,7 @@ test("a program that begins to listen in a workspace is announced, and others ar
   const ws = new WebSocket(`ws://127.0.0.1:${d.port}/ws/events`, { headers: { Authorization: "Bearer " + d.key } });
   ws.on("message", (m) => {
     const e = JSON.parse(String(m));
-    if (e.name === "port") heard.push(e);
+    if (e.name === "port") heard.push(e.data);
   });
   await new Promise((done) => ws.on("open", done));
   await new Promise((done) => setTimeout(done, 1500));

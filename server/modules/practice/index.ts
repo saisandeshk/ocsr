@@ -15,11 +15,30 @@ import type { Content } from "../content/index.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
+import { Files, fromPython } from "../run/problems.ts";
 import { words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, unit } from "./unit.ts";
+
+/** Tests that could not even begin: the mistake that stopped them, in the reader's own file or in what the tests ask of it. */
+function unloaded(broken: string, cause: string | undefined, tests: string[], own: Files): Partial<Checked> {
+  const f = cause ? fromPython(cause, own) : null;
+  if (!f?.crash.path) return { broken };
+  const { what, why, path } = f.crash;
+  const asked = /^module '([\w.]+)' has no attribute '(\w+)'|^cannot import name '(\w+)' from '([\w.]+)'/.exec(
+    why ?? "",
+  );
+  if (asked && tests.includes(basename(path)))
+    return {
+      broken: `The tests ask for \`${asked[2] ?? asked[3]}\`, and \`${asked[1] ?? asked[4]}.py\` has no such name.`,
+    };
+  return {
+    broken: `\`${basename(path)}\` cannot be loaded yet. ${what}${why ? `: ${why}` : ""}`,
+    problems: f.problems,
+  };
+}
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
 class Warm {
@@ -213,7 +232,7 @@ export default function (app: App) {
       (m) => {
         if (m.count !== undefined) out.total = m.count;
         if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
-        if (m.broken) out.broken = m.broken;
+        if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
       },
       signal,
     );

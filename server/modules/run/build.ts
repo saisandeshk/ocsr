@@ -145,7 +145,7 @@ export class Builder {
     if (own) return own;
     if (file)
       try {
-        return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
+        return (await this.app.use<Pythons>("pythons").pick(dirname(file), importsOf(file), true)).python;
       } catch {}
     try {
       const p = await this.app.use("tools").python?.();

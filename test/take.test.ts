@@ -378,7 +378,7 @@ test("one on its way can be stopped, and tells how far it is", async () => {
   } as any);
   line.onmessage = (e) => {
     const m = JSON.parse(String(e.data));
-    if (m.name === "take") heard.push(m);
+    if (m.name === "take") heard.push(m.data);
   };
   await new Promise((go) => (line.onopen = go));
   const taking = w.take({ url: at + "/slow.bin", job: "j1" });

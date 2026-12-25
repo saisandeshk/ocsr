@@ -60,6 +60,21 @@ test("a problem: untouched it fails, half right it says what is wrong, solved it
   assert.equal(all.passed, all.total);
   assert.ok((await d.api("GET", "/progress")).data.marks[ref].passed);
 });
+test("the rows of an array stand under each other", async (t) => {
+  if (!here) return t.skip();
+  const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(
+    (f: any) => f.path === "_load.py",
+  );
+  if (!loader) return t.skip();
+  await write({
+    "rows/_load.py": loader.text,
+    "rows/solution.py": "def twice(k, a):\n    return a\n",
+    "rows/tests.py":
+      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_it():\n    assert twice(7, np.eye(2)).sum() == 4\n",
+  });
+  const call = (await check("rows/solution.py")).results[0].call!.split("\n");
+  assert.equal(call[0].indexOf("[1."), call[1].indexOf("[0."));
+});
 test("a mistake in your own code is shown in your own code, and an endless loop ends", async () => {
   await write({
     "mine/stack.py": "def push(s, x):\n    return s.append(y)\n",
@@ -71,7 +86,15 @@ test("a mistake in your own code is shown in your own code, and an endless loop 
   assert.deepEqual(r.results[0].own, { path: "mine/stack.py", line: 2 });
   assert.equal((await check("mine/test_stack.py")).total, 1);
   await write({ "mine/broken.py": "def f(:\n", "mine/test_broken.py": "import broken\n" });
-  assert.match((await check("mine/broken.py")).broken!, /SyntaxError|invalid syntax/);
+  const broken = await check("mine/broken.py");
+  assert.match(broken.broken!, /^`broken\.py` cannot be loaded yet\. SyntaxError: [^\n]+$/);
+  assert.deepEqual([broken.problems![0].path, broken.problems![0].line], ["mine/broken.py", 1]);
+  await write({ "mine/broken.py": "import math\n\nlimit = maths.inf\n" });
+  const stops = await check("mine/broken.py");
+  assert.match(stops.broken!, /NameError: name 'maths' is not defined/);
+  assert.equal(stops.problems![0].line, 3);
+  await write({ "mine/broken.py": "def g(): pass\n", "mine/test_broken.py": "from broken import f\n" });
+  assert.equal((await check("mine/broken.py")).broken, "The tests ask for `f`, and `broken.py` has no such name.");
 });
 test("a program is held against its cases: output, status, files", async (t) => {
   await write({

@@ -53,6 +53,16 @@ test("a workspace is a folder, and deleting it can be undone", async () => {
   assert.equal((await d.api("POST", `/trash/${trash}/restore`)).data.id, "linked-lists");
   assert.equal((await d.api("GET", `/workspaces/${w.id}/file/src/main.c`)).data.text, "int x;\n");
 });
+test("an unnamed workspace with nothing in it is not listed, and the next new one is that one", async () => {
+  const make = async () => (await d.api("POST", "/workspaces", { name: "Untitled" })).data.id;
+  const listed = async () => (await d.api("GET", "/workspaces")).data.map((w: any) => w.id);
+  const one = await make();
+  assert.equal(await make(), one);
+  assert.ok(!(await listed()).includes(one));
+  await d.api("PUT", `/workspaces/${one}/file/a.py`, { text: "print(1)\n" });
+  assert.ok((await listed()).includes(one));
+  assert.notEqual(await make(), one);
+});
 test("files stay inside their workspace, and a change on disk is not overwritten", async () => {
   const w = (await d.api("POST", "/workspaces", { name: "files" })).data.id;
   assert.equal((await d.api("GET", `/workspaces/${w}/file/${encodeURIComponent("../../config.json")}`)).status, 400);

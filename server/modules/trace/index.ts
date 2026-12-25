@@ -74,7 +74,7 @@ export default function (app: App) {
         const python =
           t?.kind === "pytest"
             ? t.python
-            : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file))).python;
+            : (await app.use<Pythons>("pythons").pick(dirname(file), importsOf(file), true)).python;
         if (!current()) return;
         const p = recordPython({
           python,

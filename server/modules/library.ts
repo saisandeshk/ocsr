@@ -65,7 +65,7 @@ type Kept = {
 };
 type Copy = { path: string; size: number; at: number; shelf?: string; own: boolean };
 /** Raise this when reading gets better, and every book is read again. */
-const VERSION = 2;
+const VERSION = 3;
 const SMALL = 360;
 const clean = (s: string) =>
   s
@@ -563,7 +563,7 @@ export class Library {
     if (this.copies.get(id)?.some((c) => existsSync(c.path))) rmSync(part);
     else {
       const card = await this.readers
-        .ask<Card>("card", { path: part, cover: this.picture(id, 1) })
+        .ask<Card>("card", { path: part, name, cover: this.picture(id, 1) })
         .catch((e): Card => ({
           ...nameFrom(name),
           pages: 0,
@@ -572,10 +572,7 @@ export class Library {
           bad: e.message,
           locked: !!e.locked,
         }));
-      const named = nameFrom(name);
-      if (card.title === nameFrom(part).title) card.title = named.title;
-      card.aka = named.aka;
-      const stem = clean(change.title || (card.bad ? named.title : card.title));
+      const stem = clean(change.title || card.title);
       let file = stem + ".pdf";
       for (let n = 2; existsSync(join(this.own, file)); n++) file = `${stem} ${n}.pdf`;
       const to = join(this.own, file);

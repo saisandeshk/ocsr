@@ -35,8 +35,8 @@ export type Spec = {
   seen?: (text: string, path: string) => string;
   /** Which of the problems it reports are any. */
   fitting?: (list: any[], text: string, path: string) => any[];
-  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it. */
-  diagnose?: (d: any, all: any[]) => any;
+  /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
+  diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about. */
   mend?: Record<string, (result: any, text: string) => any>;
   /** Added below a document's text, for the server only. */
@@ -144,6 +144,17 @@ function compileCommands(p: Place) {
   return out;
 }
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
+/** Clang misses a `;` at the word that comes next, often on another line. To the reader it is missing where the line before ends. */
+export function unended(d: any, text: string) {
+  const { line, character } = d.range.start;
+  const all = text.split("\n");
+  if (!/^Expected ';'/.test(d.message) || all[line]?.slice(0, character).trim()) return;
+  const ends = (l: string) => l.replace(/\s*(\/\/[^"]*)?$/, "").length;
+  const i = all.slice(0, line).findLastIndex(ends);
+  if (i < 0) return;
+  const end = { line: i, character: ends(all[i]) };
+  return { start: end, end };
+}
 function cStyle() {
   const f = join(home, ".clang-format");
   if (!existsSync(f) && !existsSync(join(homedir(), ".clang-format")))
@@ -266,7 +277,7 @@ export const specs: Record<string, Spec> = {
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     // A template of the C++ library that cannot be made is reported where it is used. What follows from that inside the
     // library is put on the #include, which is not to blame, and the way there fills a screen: both are left out.
-    diagnose(d, all) {
+    diagnose(d, all, text) {
       const inside = (n: any) => /\/c(\+\+|%2B%2B)\//i.test(n?.location.uri);
       const notes = d.relatedInformation as any[] | undefined;
       if (/^In included file: /.test(d.message) && inside(notes?.[0]))
@@ -274,6 +285,7 @@ export const specs: Record<string, Spec> = {
       return {
         ...d,
         said: d.message,
+        at: unended(d, text),
         message: d.message.replace(/ \(fix(es)? available\)$/, ""),
         relatedInformation: notes?.filter(
           (n) =>

@@ -138,7 +138,7 @@
           heading: "Commands",
           rows: c.map((c) => ({
             title: c.title,
-            also: c.also?.split(" "),
+            also: `${c.group ?? ""} ${c.also ?? ""}`.toLowerCase().split(" "),
             note: c.group,
             icon: c.icon || ChevronRight,
             keys: keysOf(c.id).split(" ")[0],

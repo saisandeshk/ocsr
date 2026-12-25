@@ -465,7 +465,10 @@ export class Session {
   private found(path: string, list: any[]) {
     const text = this.docs.get(path)?.text;
     if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path);
-    this.problems.set(path, this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list)).filter(Boolean) : list);
+    this.problems.set(
+      path,
+      this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list, text ?? "")).filter(Boolean) : list,
+    );
     this.publish(path);
   }
   private publish(path: string, only?: Window) {

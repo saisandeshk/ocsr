@@ -11,6 +11,7 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
+  import { languages } from "../languages/languages.svelte";
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
@@ -56,13 +57,17 @@
               ? "warn"
               : "bad",
   );
+  /** The first program of a language may wait for its compiler or its packages to arrive. */
+  const comes = $derived(s?.phase === "building" ? languages.tools[s.lang] : undefined);
   const says = $derived(
     !s
       ? ""
       : done
         ? s.message || "Finished"
         : s.phase === "building"
-          ? "Building"
+          ? comes && comes.phase !== "failed"
+            ? `${comes.phase === "installing" ? "Installing" : "Fetching"} ${comes.what}`
+            : "Building"
           : s.waiting
             ? "Waiting for input"
             : s.message || "Running",
@@ -79,9 +84,10 @@
             ? [
                 s.runMs !== undefined && took(s.runMs),
                 s.peakKb && amount(s.peakKb * 1024),
-                s.cached || !s.buildMs || s.buildMs < 5 ? "" : `built in ${took(s.buildMs)}`,
+                s.cached || !s.buildMs || s.buildMs < 5 || s.runMs === undefined ? "" : `built in ${took(s.buildMs)}`,
               ]
             : [
+                comes?.phase === "downloading" && `${amount(comes.loaded)} of ${amount(comes.total)}`,
                 clock > 700 && took(clock, true),
                 s.flood && `${amount(s.flood.bytes)} printed so far. The end will show here.`,
               ]),

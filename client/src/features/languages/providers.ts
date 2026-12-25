@@ -264,7 +264,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
           async provideCodeActions(model, where, context, token) {
             const box = stretch(where);
             const diagnostics = (c.problems.get(model.uri.toString()) || []).filter((d) =>
-              m.Range.areIntersectingOrTouching(range(d.range), where),
+              m.Range.areIntersectingOrTouching(range(d.at || d.range), where),
             );
             const list: any[] =
               (await ask(

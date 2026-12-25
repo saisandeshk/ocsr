@@ -1,11 +1,16 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { join } from "node:path";
 import { App } from "./app.ts";
 import { home, loadConfig, root } from "./config.ts";
 import { Fail, Http, inside, sendFile, typeOf } from "./http.ts";
 import { modules } from "./modules.ts";
 import { Store } from "./store.ts";
+
+// By itself Node gives each address of a name a quarter of a second. From the other side of the world that is too short, and
+// every site there that has an IPv6 address as well would seem to be down.
+setDefaultAutoSelectFamilyAttemptTimeout(2500);
 
 const config = loadConfig();
 const http = new Http(config.port, config.key);

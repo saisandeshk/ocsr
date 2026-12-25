@@ -223,6 +223,21 @@ test("a dropped PDF stands on the shelf once, whatever its file is called", asyn
   assert.equal(cover.headers.get("content-type"), "image/webp");
   assert.equal((await d.api("GET", `/library/${a.data.id}/page/99`)).status, 404);
 });
+test("a PDF that says nothing about itself is called what its first page says, not what its file was called", async () => {
+  const pdf = makePdf([
+    {
+      lines: [
+        [500, 700, 28, "4"],
+        [200, 640, 20, "The Abstraction: The Process"],
+        [60, 560, 10, "In this chapter we discuss it."],
+      ],
+    },
+  ]);
+  const a = (await send("cpu-intro.pdf", pdf)).data;
+  assert.equal(a.title, "The Abstraction: The Process");
+  assert.ok(existsSync(join(d.home, "library", "The Abstraction The Process.pdf")));
+  await d.api("DELETE", `/library/${a.id}`);
+});
 test("a citation finds its section, its printed page and its words", async () => {
   const { id } = (await d.api("GET", "/library/match?title=" + encodeURIComponent("The Little Allocator"))).data;
   const place = async (q: string) => (await d.api("GET", `/library/${id}/place?${q}`)).data;
