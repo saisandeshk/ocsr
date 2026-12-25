@@ -225,6 +225,22 @@ test("what a library says of itself, set as it was meant", () => {
   assert.equal(first, "Return evenly spaced numbers.");
   assert.equal(params.get("num"), "How many.");
   assert.equal(marked("plain words"), "plain words");
+  // matplotlib writes in its own way: links with a dot in front, what may be left out in stars, tables, and a property on each line.
+  const plot = markdown(
+    "Plot *[x]*, *y* groups::\n\n    >>> plot(y)\n\nReturns\n-------\nlist of `.Line2D`\n    A list of lines.\n\nNotes\n-----\nSee `~.axes.Axes.plot` and `.axes.Axes.bar`.\n\n=============   ===============\ncharacter       description\n=============   ===============\n``'.'``         point marker\n``'|'``         vline marker\n=============   ===============\n\nProperties:\nalpha: float or None\ncolor or c: color\nlinewidth or lw: float\nzorder: float\n",
+  );
+  assert.match(plot, /^Plot `\[x\]`, \*y\* groups:\n/);
+  assert.match(plot, /- \*list of Line2D\*: A list of lines\./);
+  assert.match(plot, /See `plot` and `Axes\.bar`\./);
+  assert.match(
+    plot,
+    /\| character \| description \|\n\| --- \| --- \|\n\| `'\.'` \| point marker \|\n\| `'\\\|'` \| vline marker \|/,
+  );
+  assert.match(plot, /Properties:\n\n- `alpha`: float or None\n- `color or c`: color\n/);
+  assert.match(
+    markdown("Format::\n\n    'b'    # blue markers\n    'or'   # red circles\n"),
+    /#### Format\n\n```python\n'b' {4}# blue markers\n'or' {3}# red circles\n```/,
+  );
 });
 
 test("the editor and Run take the Python that has what a file imports, and the reader can choose one", async (t) => {

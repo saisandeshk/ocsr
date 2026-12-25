@@ -63,7 +63,9 @@
 .monaco-editor .monaco-resizable-hover {
   border-radius: var(--r-3);
 }
+/* A line between two parts reaches over both edges, and is cut there: nothing can be rolled sideways because of it. */
 .monaco-hover .hover-contents:not(.html-hover-contents) {
+  overflow-x: clip;
   padding: 8px 12px;
 }
 .monaco-editor .suggest-details {
@@ -73,6 +75,7 @@
   box-shadow: var(--shadow);
 }
 .monaco-editor .suggest-details > .monaco-scrollable-element > .body > .docs {
+  overflow-x: clip;
   padding: 8px 12px !important;
 }
 .monaco-editor .suggest-details > .monaco-scrollable-element > .body > .header > .codicon-close {

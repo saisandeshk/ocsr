@@ -24,7 +24,11 @@ const formula = (tex: string) => "`" + DISPLAY + tex.replace(/`/g, "'").replace(
 
 /* ── Within a line ───────────────────────────────────────────────────────── */
 
-const last = (name: string) => name.replace(/^!/, "").replace(/^~(?:.*\.)?/, "");
+const last = (name: string) =>
+  name
+    .replace(/^!/, "")
+    .replace(/^~(?:.*\.)?/, "")
+    .replace(/^\.(?:[a-z_]\w*\.)*(?=[A-Za-z_])/, "");
 /** Where the names of links lead that stand somewhere in the text: `.. _Adam: https://…`. */
 let targets = new Map<string, string>();
 /** Everything between backticks waits aside, so that what is done to the words leaves it alone. */
@@ -46,8 +50,10 @@ export function inline(text: string) {
       .replace(/`([^`]+)`(_{0,2})/g, (_, s: string, link) => {
         const name = s.replace(/\s+/g, " ");
         const url = link && targets.get(name.toLowerCase());
-        return url ? keep(`[${name}](${url})`) : link ? name : code(name);
+        return url ? keep(`[${name}](${url})`) : link ? name : code(last(name));
       })
+      // What may be left out, as matplotlib writes it: *[fmt]*.
+      .replace(/(?<![\w*])\*(\[[\w, ]+\])\*(?![\w*])/g, (_, s) => code(s))
       // Stars that belong to a name: *args, **kwargs.
       .replace(/(?<![\w*\\])(\*{1,2})(?=[A-Za-z_]\w*(?![\w*]))(?![^*\n]*\S\1(?!\w))/g, (s) => s.replace(/\*/g, "\\*"))
       .replace(/</g, "&lt;")
@@ -55,7 +61,9 @@ export function inline(text: string) {
       .replace(/\0(\d+)\0/g, (_, i) => kept[Number(i)])
   );
 }
-const joined = (lines: string[]) => inline(lines.map((l) => l.trim()).join(" "));
+/** Two colons at the end announce code to Sphinx, and one says it to people. */
+const joined = (lines: string[]) =>
+  inline(lines.map((l) => l.trim()).join(" ")).replace(/\s*::$/, (s) => (s[0] === " " ? "" : ":"));
 
 /* ── Sections ────────────────────────────────────────────────────────────── */
 
@@ -113,7 +121,9 @@ function entries(lines: string[], section: string) {
     const said = (google ? google[3] : bare ? bare[2] : section === "See also" && numpy ? numpy[2] : "") || "";
     const type = google ? google[2] : numpy && section !== "See also" ? numpy[2] : "";
     if (!m) {
-      out.push("- " + joined([head, ...more]));
+      // What is given back has a kind and no name: "list of `.Line2D`", and below it what that is.
+      const own = /^(Returns|Yields)$/.test(section) && more.length && head.length < 70 && !/[.:]$/.test(head);
+      out.push(own ? `- *${inline(head).replace(/[`*]/g, "")}*: ${joined(more)}` : "- " + joined([head, ...more]));
       continue;
     }
     // What belongs to its first sentence, and then whatever else there is, one step in.
@@ -121,7 +131,11 @@ function entries(lines: string[], section: string) {
     const first = joined([said, ...(end < 0 ? more : more.slice(0, end))].filter((l) => l.trim()));
     const below = end < 0 ? [] : blocks(more.slice(end));
     const name = m[1].replace(/\\/g, "").replace(/\s*([,/])\s*/g, "$1 ");
-    const kind = type.replace(/``?/g, "").replace(/:\w+:/g, "").trim();
+    const kind = type
+      .replace(/``?/g, "")
+      .replace(/:\w+:/g, "")
+      .replace(/~(?:\w+\.)*(?=\w)/g, "")
+      .trim();
     out.push(
       `- \`${name}\`` +
         (kind ? ` *${inline(kind).replace(/[`*]/g, "")}*` : "") +
@@ -144,6 +158,30 @@ function section(title: string, lines: string[]): string[] {
 const left = /^(versionadded|versionchanged|currentmodule|module|automodule|autosummary|autoclass|autofunction|plot|image|figure|index|toctree|only|testsetup|testcleanup|jupyter-execute|minigallery|raw)$/; // prettier-ignore
 const loud = /^(note|warning|caution|important|tip|hint|attention|danger|seealso|admonition|deprecated)$/;
 
+const pair = /^([A-Za-z_]\w*(?: or [\w, ]+)?):\s+(\S.*)$/;
+const pairs = (some: string[]) => some.length === 4 && some.every((l) => pair.test(l.trim()) && indentOf(l) === indentOf(some[0])) && !some.some((l) => /[.:]$/.test(l)); // prettier-ignore
+/** A simple table of Sphinx's as one of Markdown's: its columns begin where the signs above them do. */
+function table(lines: string[]): string | undefined {
+  const rule = /^\s*=+(\s+=+)+\s*$/;
+  const at = lines.flatMap((l, n) => (rule.test(l) ? [n] : []));
+  if (at[0] !== 0 || at.length < 2) return;
+  const starts = [...lines[0].matchAll(/=+/g)].map((m) => m.index);
+  const cells = (l: string) =>
+    starts.map((s, n) => inline(l.slice(s, starts[n + 1]).trim()).replace(/\|/g, "\\|") || " ");
+  const row = (all: string[]) => `| ${all.join(" | ")} |`;
+  const heads = at.length > 2 ? lines.slice(1, at[1]) : [];
+  const rows = lines.slice(at.length > 2 ? at[1] + 1 : 1, at.at(-1)).filter((l) => l.trim() && !/^[-\s]+$/.test(l));
+  if (rows.length > 80) return;
+  const head = heads.length ? cells(heads.at(-1)!) : starts.map(() => " ");
+  const all: string[][] = [];
+  for (const l of rows) {
+    const c = cells(l);
+    // A row whose first cell is empty goes on with the one above.
+    if (c[0] === " " && all.length) c.forEach((x, n) => x !== " " && (all.at(-1)![n] += " " + x));
+    else all.push(c);
+  }
+  return [row(head), row(starts.map(() => "---")), ...all.map(row)].join("\n");
+}
 function blocks(lines: string[]): string[] {
   const out: string[] = [];
   let words: string[] = [];
@@ -151,7 +189,7 @@ function blocks(lines: string[]): string[] {
     if (!words.length) return;
     const all = joined(words);
     words = [];
-    if (all.trim() && all !== ":") out.push(all.replace(/\s*::$/, ":"));
+    if (all.trim() && all !== ":") out.push(all);
   };
   let i = 0;
   /** The lines that belong to what stands at `at`: further in, with the empty ones between them. */
@@ -229,17 +267,33 @@ function blocks(lines: string[]): string[] {
       flush();
       i++;
       const own = block(at);
-      const code = t.endsWith("::") && !own.some((x) => /^\s*(>>>|\.\. )/.test(x)) && /[=()]/.test(own.join(""));
+      const code =
+        t.endsWith("::") &&
+        !own.some((x) => /^\s*(>>>|\.\. )/.test(x)) &&
+        (/[=()]/.test(own.join("")) || own.some((x) => /\S\s{2,}# /.test(x)));
       if (code) out.push(`#### ${called[named[1].toLowerCase()] ?? named[1]}`, fence(own));
       else out.push(...section(named[1], own));
       continue;
     }
-    // A table: its columns stand below each other only in letters of one width.
+    // A table. One whose columns are drawn with lines stands as it is, in letters of one width.
     if (/^=+(\s+=+)+$/.test(t) || /^\+[-=+]+\+$/.test(t)) {
       flush();
       const from = i;
       while (i < lines.length && lines[i].trim()) i++;
-      out.push(fence(lines.slice(from, i), "text"));
+      out.push(table(lines.slice(from, i)) ?? fence(lines.slice(from, i), "text"));
+      continue;
+    }
+    // One thing below the other with a word on each: what matplotlib says of all the properties of a line.
+    if ((!words.length || /:$/.test(words.at(-1)!)) && pairs(lines.slice(i, i + 4))) {
+      flush();
+      const from = i;
+      while (i < lines.length && (pair.test(lines[i].trim()) || (lines[i].trim() && indentOf(lines[i]) > at))) i++;
+      const all: string[][] = [];
+      for (const x of lines.slice(from, i)) indentOf(x) > at ? all.at(-1)!.push(x) : all.push([x]);
+      out.push(all.map(([x, ...more]) => {
+        const [, name, is] = pair.exec(x.trim())!;
+        return `- \`${name}\`: ${joined([is, ...more])}`;
+      }).join("\n")); // prettier-ignore
       continue;
     }
     const item = /^([-*•]|\(?\d+[.)]|#\.)\s+(.*)$/.exec(t);
