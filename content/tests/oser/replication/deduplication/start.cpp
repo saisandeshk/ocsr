@@ -7,6 +7,7 @@ int main(int argc, char **argv)
         std::cerr << "usage: deduplication FILE START\n";
         return 2;
     }
+    std::string path = argv[1]; // the state, which may not be there yet
     std::string client;
     long number, amount;
     while (std::cin >> client >> number >> amount) {

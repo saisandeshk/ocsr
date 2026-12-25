@@ -28,11 +28,12 @@ def fail(why):
 def give_up(why):
     global patience
     patience = 0.7
-    fail(why)
+    fail(why() if callable(why) else why)
 
 
 def until(what, why):
-    """Waits until what() is true, and returns what it said. If that does not happen, the test fails with this sentence."""
+    """Waits until what() is true, and returns what it said. If that does not happen, the test fails with this sentence, or
+    with the one that why() makes then."""
     end = time.monotonic() + patience
     while not (said := what()):
         if time.monotonic() > end:
@@ -201,6 +202,52 @@ def run(*args, within=0, why="Your program did not come to an end.", **more):
         give_up(why)
 
 
+class Output:
+    """What a program writes into a pipe, line by line as it comes."""
+
+    def __init__(self, pipe):
+        self.fd, self.waiting, self.over = pipe.fileno(), b"", False
+
+    def more(self, seconds):
+        """Reads what is there within this time. False when nothing came."""
+        if self.over or not select.select([self.fd], [], [], seconds)[0]:
+            return False
+        piece = os.read(self.fd, 65536)
+        self.over = not piece
+        self.waiting += piece
+        return True
+
+    def line(self):
+        """The next line, without its line break."""
+        end = time.monotonic() + patience
+        while b"\n" not in self.waiting:
+            if self.over:
+                fail(f"Your program ended its output with {self.waiting.decode(errors='replace')!r} where a line was expected.")
+            if not self.more(max(0, end - time.monotonic())) and time.monotonic() >= end:
+                give_up(f"No line came from your program. Until then came {self.waiting.decode(errors='replace')!r}.")
+        line, _, self.waiting = self.waiting.partition(b"\n")
+        return line.decode(errors="replace")
+
+    def skip(self, unwanted):
+        """Leaves out lines like this one that may still have been on their way."""
+        while (line := self.line()) == unwanted:
+            pass
+        self.waiting = line.encode() + b"\n" + self.waiting
+
+    def is_silent(self, seconds=0.05):
+        """Whether nothing comes for a while."""
+        return not self.waiting and not self.more(seconds)
+
+    def rest(self):
+        """All lines until the program closes its output."""
+        end = time.monotonic() + patience
+        while not self.over:
+            if not self.more(max(0, end - time.monotonic())) and not self.over and time.monotonic() >= end:
+                give_up("Your program did not close its output.")
+        lines, self.waiting = self.waiting.decode(errors="replace").splitlines(), b""
+        return lines
+
+
 class Line:
     """One end of a connection."""
 
@@ -247,7 +294,7 @@ class Line:
             try:
                 piece = self.s.recv(min(n - len(got), 1 << 20))
             except TimeoutError:
-                give_up(f"Only {len(got)} of {n} bytes came from your program: {bytes(got[:24])!r}")
+                give_up(f"Only {len(got)} of {n} bytes came from your program: {bytes(got[:24])!r}" if got else "Nothing came from your program.")
             except OSError as e:
                 fail(f"Your program broke the connection after {len(got)} of {n} bytes ({e.strerror}).")
             if not piece:
@@ -313,11 +360,12 @@ def connect(port, host="127.0.0.1", room=None):
 class Listener:
     """A server of ours, for programs that connect to one."""
 
-    def __init__(self, host="127.0.0.1", room=None):
+    def __init__(self, host="127.0.0.1", room=None, port=0):
         self.s = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET)
+        self.s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if room:
             self.s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, room)
-        self.s.bind((host, 0))
+        self.s.bind((host, port))
         self.s.listen()
         self.port = self.s.getsockname()[1]
 
@@ -451,3 +499,64 @@ def stingy(not_now=False):
     socket that does not block refuses every other write with EAGAIN. That is fair to poll, which will tell again, but
     not to a program that waits for an edge."""
     return preload(f"stingy{not_now:d}", f"#define NOT_NOW {not_now:d}\n" + STINGY)
+
+
+SLOW_DISK = r"""
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/uio.h>
+#include <time.h>
+#include <unistd.h>
+static int wait_for(int fd) {
+    struct stat st;
+    int file = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+    if (file) nanosleep(&(struct timespec){0, 40000000}, NULL);
+    return file;
+}
+static void note(int fd) {
+    struct stat st; char line[64];
+    int log = fstat(fd, &st) == 0 ? open(getenv("SAVED"), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644) : -1;
+    if (log < 0) return;
+    static ssize_t (*real)(int, const void *, size_t);
+    if (!real) real = (__typeof__(real))dlsym(RTLD_NEXT, "write");
+    real(log, line, snprintf(line, sizeof line, "%lu %ld\n", (unsigned long)st.st_ino, (long)st.st_size));
+    close(log);
+}
+#define SLOW(kind, name, takes, ...) kind name takes { REAL(name); int file = wait_for(fd); kind r = real(__VA_ARGS__); \
+    if (file && r >= 0 && (SYNC || fcntl(fd, F_GETFL) & O_DSYNC)) note(fd); return r; }
+#define SYNC 0
+SLOW(ssize_t, write, (int fd, const void *b, size_t n), fd, b, n)
+SLOW(ssize_t, pwrite, (int fd, const void *b, size_t n, off_t at), fd, b, n, at)
+SLOW(ssize_t, pwrite64, (int fd, const void *b, size_t n, off_t at), fd, b, n, at)
+SLOW(ssize_t, writev, (int fd, const struct iovec *v, int n), fd, v, n)
+#undef SYNC
+#define SYNC 1
+SLOW(int, fsync, (int fd), fd)
+SLOW(int, fdatasync, (int fd), fd)
+"""
+
+
+class SlowDisk:
+    """A disk that takes its time, so that nobody can say too early that something is on it. `env` is for the program."""
+
+    def __init__(self, folder):
+        self.log = pathlib.Path(folder) / ".saved"
+        self.env = {**preload("slow_disk", SLOW_DISK), "SAVED": str(self.log)}
+
+    def times(self):
+        """How often something was saved until now."""
+        return len(self.log.read_text().splitlines()) if self.log.exists() else 0
+
+    def saved(self, path):
+        """What of this file was there when it was last saved with fsync or fdatasync."""
+        try:
+            file, size = str(os.stat(path).st_ino), 0
+            for line in self.log.read_text().splitlines():
+                if line.split()[0] == file:
+                    size = int(line.split()[1])
+            return pathlib.Path(path).read_bytes()[:size]
+        except FileNotFoundError:
+            return b""
