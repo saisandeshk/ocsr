@@ -8,8 +8,10 @@ import reprlib
 import struct
 import sys
 
+from . import widgets
 from .wrong import cut
 
+VIEW = "application/vnd.jupyter.widget-view+json"  # a control: widgets.py
 METHODS = (
     ("text/html", "_repr_html_"),
     ("text/markdown", "_repr_markdown_"),
@@ -75,6 +77,7 @@ class Shows:
         self.tables = {}
         self.count = itertools.count(1)
         self.caught = None  # %%capture
+        self.night = None  # while a control is moved: whether the page is dark
 
     def bundle(self, value):
         """({kind: data}, {kind: facts}), or None when it has shown itself."""
@@ -129,6 +132,8 @@ class Shows:
     def send(self, data, facts=None, id=None, update=False, final=False, **more):
         out = {k: written(k, v) for k, v in data.items() if v is not None}
         facts = {k: v for k, v in (facts or {}).items() if v}
+        if "size" in facts:
+            more["size"] = facts.pop("size")
         for kind in ("image/png", "image/jpeg"):
             if isinstance(out.get(kind), str):
                 try:
@@ -140,6 +145,8 @@ class Shows:
                     f = f if isinstance(f, dict) else {}
                     w = f.get("width") or dots[0]
                     more.setdefault("size", [w, f.get("height") or round(dots[1] * w / dots[0])])
+        if VIEW in out:
+            widgets.controls.show(out[VIEW]["model_id"])
         message = {"t": "show", "data": out, "facts": facts, **more}
         if id:
             message["id"] = id
@@ -200,6 +207,7 @@ class Shows:
             return
         sys.stdout.flush()
         sys.stderr.flush()
+        widgets.controls.nth = 0
         self.wire.say(t="clear", wait=bool(wait))
 
 

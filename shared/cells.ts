@@ -275,6 +275,31 @@ export function masked(lines: string[], notebook = false): string[] {
   return out;
 }
 
+/* ── Controls ────────────────────────────────────────────────────────────── */
+
+/** What ipywidgets says of a control, or of a part of one such as its layout: `_model_name`, `value`, `children` and so on.
+ *  Where it means another one it says "IPY_MODEL_<name>". What an Output holds is not in here: it is a cell of that name. */
+export type Control = Record<string, unknown>;
+/** Nobody listens to it: it comes from the file, or its session has ended. */
+export const DEAD = "_dead";
+export const partOf = (v: unknown) => (typeof v === "string" && v.startsWith("IPY_MODEL_") ? v.slice(10) : undefined);
+/** The names of all it is made of. */
+export function* partsOf(v: unknown): Iterable<string> {
+  const name = partOf(v);
+  if (name) yield name;
+  else if (v && typeof v === "object") for (const x of Object.values(v)) yield* partsOf(x);
+}
+/** What moves along when these values of a control change, because jslink() has tied it to them. */
+export function* tied(all: Iterable<Control>, name: string, state: Control): Iterable<[string, Control]> {
+  for (const l of all) {
+    if (l._model_name !== "LinkModel" && l._model_name !== "DirectionalLinkModel") continue;
+    const [a, b] = [l.source, l.target] as [string, string][];
+    if (partOf(a?.[0]) === name && a[1] in state) yield [partOf(b?.[0])!, { [b[1]]: state[a[1]] }];
+    else if (l._model_name === "LinkModel" && partOf(b?.[0]) === name && b[1] in state)
+      yield [partOf(a?.[0])!, { [a[1]]: state[b[1]] }];
+  }
+}
+
 /* ── What a cell gives ───────────────────────────────────────────────────── */
 
 /** Something too large to send along: it is at /api/cells/data/<ref>. */
@@ -317,6 +342,7 @@ export type Shown = {
   /** It can be opened as a table, while the session lives. */ table?: { id: string; about: string };
   /** It brings scripts of its own: this is shown in a frame that has no rights here. */ live?: Ref;
   /** What draws it: the library's own script. */ script?: Ref;
+  /** It is a control: its name. */ control?: string;
 };
 export type Failure = { t: "error"; wrong: Wrong[]; /** As it was saved, when nothing more is known. */ text?: string };
 export type Output = Text | Shown | Failure;
@@ -390,6 +416,9 @@ export type Said = {
     string
   >;
   cells?: Change[];
+  /** What is new about controls, by name; null: it is closed. */ controls?: Record<string, Control | null>;
+  /** The last move of this window that the desk knew of when it said this and what follows. */ heard?: number;
+  /** Controls that were moved while a cell runs: their turn comes after it. */ waits?: string[];
   session?: SessionState;
   names?: Named[];
   /** The server's clock. */ now?: number;
@@ -408,6 +437,8 @@ export type Asks =
   | { do: "end" }
   | { do: "clear"; ids: string[] }
   | { do: "answer"; text: string }
+  /** A control has other values, or was pressed (`content`). Moves are numbered; `night`: the page is dark. */
+  | { do: "move"; id: string; state?: Control; content?: object; n: number; night: boolean }
   /** Whether the window shows them, and wants to hear of changes. */
   | { do: "names"; on: boolean };
 

@@ -4,12 +4,23 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { WebSocket } from "ws";
-import { change, type Asks, type CellState, type Named, type Said, type SessionState } from "../../shared/cells.ts";
+import {
+  change,
+  type Asks,
+  type CellState,
+  type Control,
+  type Named,
+  type Said,
+  type SessionState,
+} from "../../shared/cells.ts";
 import { patience, type Desk } from "./desk.ts";
 
 /** A window on one file, without the window. */
 export class Win {
-  cells = new Map<string, CellState>();
+  /** Cells, and what the Outputs among the controls hold. */ cells = new Map<string, CellState>();
+  controls = new Map<string, Control>();
+  waits: string[] = [];
+  heard = 0;
   session: SessionState = { phase: "none" };
   same: Record<string, string> = {};
   names: Named[] = [];
@@ -30,6 +41,11 @@ export class Win {
         if (!this.cells.has(c.id)) this.cells.set(c.id, { id: c.id, facts: {}, outputs: [] });
         change(this.cells.get(c.id)!, c);
       }
+      for (const [id, c] of Object.entries(m.controls ?? {}))
+        if (c) this.controls.set(id, { ...this.controls.get(id), ...c });
+        else this.controls.delete(id);
+      if (m.waits) this.waits = m.waits;
+      if (m.heard) this.heard = m.heard;
       if (m.session) this.session = m.session;
       if (m.names) this.names = m.names;
       if (m.fail) this.fails.push(m.fail);
@@ -45,16 +61,30 @@ export class Win {
       first: true,
       cells: sources.map((s, i) => ({ id: this.ids[i], key: keys[i] ?? `code\0\0${s}` })),
     });
-    await this.until(() => this.heard);
+    await this.until(() => this.first);
     return this;
-  }
-  private get heard() {
-    return this.ws.listenerCount("message") > 0 && this.session !== undefined && this.first;
   }
   private first = false;
   say(m: Asks) {
     if (m.do === "cells") this.ws.once("message", () => (this.first = true));
     this.ws.send(JSON.stringify(m));
+  }
+  /** The name of a control: the one that is called so, or of this kind. */
+  named(what: string) {
+    for (const [id, c] of this.controls) if (c.description === what || c._model_name === what + "Model") return id;
+    throw new Error(`There is no ${what} among ${[...this.controls.values()].map((c) => c._model_name)}`);
+  }
+  private moves = 0;
+  /** Moves a control, or presses it when there is no state. Gives the number of the move. */
+  move(id: string, state?: Control) {
+    this.say({
+      do: "move",
+      id,
+      ...(state ? { state } : { content: { event: "click" } }),
+      n: ++this.moves,
+      night: false,
+    });
+    return this.moves;
   }
   id(i: number) {
     return this.same[this.ids[i]] ?? this.ids[i];

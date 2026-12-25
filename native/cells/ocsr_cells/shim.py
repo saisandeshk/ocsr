@@ -8,6 +8,7 @@ import sys
 import types
 
 from . import shows as display_
+from . import widgets
 from .shows import DisplayHandle, png
 
 shell = None  # the one of this session
@@ -83,10 +84,8 @@ class ZMQInteractiveShell:
 
     enable_gui = enable_matplotlib = enable_pylab = set_custom_exc = set_next_input = nothing
 
-    def showtraceback(self, *_, **__):
-        import traceback
-
-        traceback.print_exc()
+    def showtraceback(self, exc_tuple=None, *_, **__):
+        self.session.fail(exc_tuple[1] if exc_tuple else sys.exc_info()[1])
 
 
 class Events:
@@ -394,13 +393,6 @@ def after_context(m):
         m._default_context._default_context = m._concrete_contexts["fork"]
 
 
-def after_tqdm(m):
-    from tqdm import std
-
-    m.tqdm = m.tqdm_notebook = std.tqdm
-    m.trange = m.tnrange = std.trange
-
-
 def after_plotly(m):
     m.renderers.default = "plotly_mimetype"
 
@@ -455,12 +447,12 @@ AFTER = {
     "matplotlib.figure": after_figure,
     "getpass": after_getpass,
     "multiprocessing.context": after_context,
-    "tqdm.notebook": after_tqdm,
     "plotly.io._renderers": after_plotly,
     "bokeh.io.showing": after_bokeh,
     "bokeh.io.notebook": after_bokeh_notebook,
     "altair": after_altair,
     "PIL.Image": after_pil,
+    **widgets.AFTER,
 }
 
 
