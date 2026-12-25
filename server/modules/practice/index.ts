@@ -17,11 +17,11 @@ import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
 import { Files, fromPython } from "../run/problems.ts";
-import { words } from "../run/guard.ts";
+import { EVERYBODY, held, launch, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasTests, langs } from "./langs.ts";
-import { alone, unit } from "./unit.ts";
+import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
 
 /** Tests that could not even begin: the mistake that stopped them, in the reader's own file or in what the tests ask of it. */
 function unloaded(broken: string, cause: string | undefined, tests: string[], own: Files): Partial<Checked> {
@@ -53,7 +53,7 @@ class Warm {
   }
   private start() {
     if (this.p) return this.p;
-    const p = (this.p = spawn(this.python, ["-u", join(import.meta.dirname, "pytester.py")], {
+    const p = (this.p = spawn(...held(this.python, ["-u", join(import.meta.dirname, "pytester.py")]), {
       stdio: ["pipe", "pipe", "ignore"],
       detached: true,
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", MPLBACKEND: "Agg", OMP_NUM_THREADS: "2" },
@@ -320,6 +320,11 @@ export default function (app: App) {
             mkdirSync(dirname(p), { recursive: true });
             writeFileSync(p, text);
           }
+        const l = await launch(b.file, [...args, ...words(c.args)], {
+          dir: at,
+          name: b.exe ? "./" + basename(path).replace(/\.\w+$/, "") : undefined,
+          env: { ...b.env, PYTHONDONTWRITEBYTECODE: "1", NO_COLOR: "1" },
+        });
         const t = performance.now();
         const r = await new Promise<{
           code: number | null;
@@ -327,23 +332,14 @@ export default function (app: App) {
           out: Buffer;
           err: Buffer;
           late?: boolean;
+          full?: boolean;
         }>((done) => {
-          const p = spawn(b.file, [...args, ...words(c.args)], {
-            cwd: at,
-            detached: true,
-            env: { ...process.env, ...b.env, PYTHONDONTWRITEBYTECODE: "1", NO_COLOR: "1" },
-            stdio: ["pipe", "pipe", "pipe"],
-            argv0: b.exe ? "./" + basename(path).replace(/\.\w+$/, "") : undefined,
-          });
+          const p = spawn(l.file, l.args, { cwd: at, detached: true, env: l.env, stdio: ["pipe", "pipe", "pipe"] });
           const o: Buffer[] = [];
           const e: Buffer[] = [];
           let size = 0;
           let late = false;
-          const kill = () => {
-            try {
-              process.kill(-p.pid!, "SIGKILL");
-            } catch {}
-          };
+          const kill = () => ended(p);
           const timer = setTimeout(() => {
             late = true;
             kill();
@@ -365,7 +361,15 @@ export default function (app: App) {
           p.on("close", (code, sig) => {
             clearTimeout(timer);
             signal.removeEventListener("abort", stop);
-            done({ code, signal: sig, out: Buffer.concat(o), err: Buffer.concat(e), late });
+            const how = howItEnded(l.report(), code, sig);
+            done({
+              code: how.code,
+              signal: how.by,
+              out: Buffer.concat(o),
+              err: Buffer.concat(e),
+              late,
+              full: how.full,
+            });
           });
         });
         const said = r.out.toString();
@@ -381,10 +385,11 @@ export default function (app: App) {
         const bad = (o: Partial<Result>) => Object.assign(res, { ok: false }, o);
         if (r.late)
           return bad({ message: "It did not come to an end within ten seconds.", got: said.slice(0, 4000) }) as Result;
-        if (r.signal && c.code === undefined)
+        if (r.full) return bad({ message: FULL, got: said.slice(0, 4000) }) as Result;
+        if (r.signal && (c.code === undefined || r.signal === "SIGSYS"))
           return bad({
             error: r.signal,
-            message: `Stopped by ${r.signal}.`,
+            message: r.signal === "SIGSYS" ? EVERYBODY : `Stopped by ${r.signal}.`,
             got: said.slice(0, 4000),
             want: c.stdout,
           }) as Result;

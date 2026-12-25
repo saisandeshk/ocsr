@@ -1,5 +1,5 @@
 // Tests that call the reader's own functions, or talk to their program: content/tests/<exercise>/tests.c, tests.cpp, tests.rs or tests.py.
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
@@ -11,8 +11,9 @@ import type { Pythons } from "../../python.ts";
 import { program } from "../run/belong.ts";
 import { unbuilt } from "../run/build.ts";
 import { fromPanic, fromRust, fromText, Files } from "../run/problems.ts";
-import { steady, which } from "../run/guard.ts";
+import { EVERYBODY, launch, type Report, steady, which } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
+import { signalName } from "../run/verdict.ts";
 
 type Work = {
   workspace: string;
@@ -34,32 +35,43 @@ export const SIGNALS: Record<number, string> = {
   4: "SIGILL",
   13: "SIGPIPE",
   15: "SIGTERM",
+  31: "SIGSYS",
 };
 export const means: Record<string, string> = {
   SIGSEGV: "Your code read or wrote memory that is not its own.",
   SIGABRT: "Your code was stopped by abort: a failed assert, or a heap that was damaged.",
   SIGFPE: "Your code divided a whole number by zero.",
   SIGBUS: "Your code reached for an address that cannot be.",
+  SIGSYS: EVERYBODY,
 };
-export const run = (
+export const FULL = "It took more memory than there is, and was stopped. Look for something that grows without end.";
+/** How a program ended that ran under the guard. */
+export const howItEnded = (r: Report | null, code: number | null, by: string | null) => ({
+  code: r ? (r.signal ? null : r.code) : code,
+  by: r ? (r.signal ? signalName(r.signal) : null) : by,
+  full: r?.why === "memory",
+});
+/** Ends a program that runs under the guard, with all that it has started. The guard does it when it is asked, and is no more either. */
+export const ended = (p: ChildProcess) => {
+  p.kill("SIGTERM");
+  setTimeout(() => p.kill("SIGKILL"), 2000).unref();
+};
+export async function run(
   cmd: string,
   args: string[],
   o: { cwd: string; env?: Record<string, string>; signal: AbortSignal; ms: number },
-) =>
-  new Promise<{ code: number | null; by: string | null; out: string; late: boolean }>((done) => {
-    const p = spawn(cmd, args, {
+) {
+  const l = await launch(cmd, args, { dir: o.cwd, env: o.env });
+  return new Promise<{ code: number | null; by: string | null; out: string; late: boolean; full?: boolean }>((done) => {
+    const p = spawn(l.file, l.args, {
       cwd: o.cwd,
       detached: true,
-      env: { ...process.env, ...o.env },
+      env: l.env,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
     let late = false;
-    const kill = () => {
-      try {
-        process.kill(-p.pid!, "SIGKILL");
-      } catch {}
-    };
+    const kill = () => ended(p);
     const t = setTimeout(() => {
       late = true;
       kill();
@@ -75,9 +87,10 @@ export const run = (
     });
     p.on("close", (code, by) => {
       clearTimeout(t);
-      done({ code, by, out, late });
+      done({ ...howItEnded(l.report(), code, by), out, late });
     });
   });
+}
 
 const compiling: typeof run = (cmd, args, o) =>
   steady(
@@ -190,7 +203,8 @@ async function runRust(exe: string, at: string, w: Work): Promise<Result[]> {
       res.ok = false;
       res.message = "It did not come to an end.";
       patience = 1000;
-    } else if (told) Object.assign(res, got === undefined ? { asserted: call } : { call, op: "==", got, want });
+    } else if (r.full) res.message = FULL;
+    else if (told) Object.assign(res, got === undefined ? { asserted: call } : { call, op: "==", got, want });
     else if (!res.ok && panic) {
       Object.assign(res, { error: panic.what, message: panic.why });
       if (panic.path) res.own = { path: panic.path, line: panic.line! };
@@ -199,7 +213,7 @@ async function runRust(exe: string, at: string, w: Work): Promise<Result[]> {
         error: "Stack overflow",
         message: "Your functions called each other until the stack was full.",
       });
-    else if (r.by) Object.assign(res, { error: r.by, message: `Stopped by ${r.by}.` });
+    else if (r.by) Object.assign(res, { error: r.by, message: means[r.by] ?? `Stopped by ${r.by}.` });
     else if (!res.ok) res.message = `Your code ended the program with status ${r.code}.`;
     const said = r.out.replace(told ?? "", "").replace(/\n?^thread '.*panicked at [\s\S]*?\nnote: .*\n/m, "");
     if (said.trim()) res.out = said;
@@ -339,7 +353,6 @@ export async function unit(file: string, w: Work): Promise<Checked> {
             }
           })
       : [];
-    void r;
     out.total = said[0]?.count ?? 0;
     for (const t of said.slice(1)) {
       const s = SIGNALS[t.signal] ?? (t.signal ? `signal ${t.signal}` : "");
@@ -363,6 +376,8 @@ export async function unit(file: string, w: Work): Promise<Checked> {
         );
       out.results.push(res);
     }
+    // They end together when there is no more memory for them.
+    if (r.full) out.results.push({ name: "The next test", id: "end", ok: false, message: FULL });
     out.passed = out.results.filter((x) => x.ok).length;
     out.total ||= out.results.length;
     out.ms = performance.now() - t0;

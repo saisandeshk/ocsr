@@ -131,6 +131,7 @@ function once(file: string, args: string[], o: How): Promise<Out> {
 }
 
 let ready: Promise<string> | undefined;
+let made = "";
 /** The compiled guard, or "" on a machine without a C compiler, where programs run without it. */
 export const guard = () =>
   (ready ??= (async () => {
@@ -138,7 +139,7 @@ export const guard = () =>
     const text = readFileSync(source);
     const dir = join(cache, "run");
     const exe = join(dir, "guard-" + createHash("sha1").update(text).digest("hex").slice(0, 10));
-    if (existsSync(exe)) return exe;
+    if (existsSync(exe)) return (made = exe);
     const gcc = which("gcc") || which("cc") || which("clang");
     if (!gcc) return "";
     mkdirSync(dir, { recursive: true });
@@ -149,8 +150,15 @@ export const guard = () =>
       return "";
     }
     renameSync(part, exe);
-    return exe;
+    return (made = exe);
   })());
+/** The command line of something that starts the reader's programs by itself, a debugger or a test runner: they cannot fork without
+ *  end, or signal the desk and everybody else. */
+export const held = (file: string, args: string[]): [string, string[]] =>
+  made ? [made, ["-k", file, ...args]] : [file, args];
+/** Why the guard stops a program with SIGSYS. */
+export const EVERYBODY =
+  "It was about to signal every process you have on this machine, this desk and all that runs here (`kill` with -1). -1 is also what `fork` returns when it fails.";
 
 export type Launch = { file: string; args: string[]; report: () => Report | null; env: Record<string, string> };
 const word = (text: string) => {

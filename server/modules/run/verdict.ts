@@ -1,6 +1,6 @@
 // How a run ended, in words: from what the guard reports, what gdb saw, and what the program printed last.
 import type { Crash, Frame, Problem, RunState } from "../../../shared/types.ts";
-import type { Report } from "./guard.ts";
+import { EVERYBODY, type Report } from "./guard.ts";
 import { Files, fromBash, fromNode, fromPanic, fromPython, fromSanitizer, plain } from "./problems.ts";
 import { size } from "./tty.ts";
 
@@ -133,6 +133,7 @@ export function crashOf(r: Report, output: string, f: Files): Crash {
   } else if (r.signal === 13)
     why = "It wrote to a pipe or socket that nobody reads any more, and did not handle SIGPIPE.";
   else if (r.signal === 14) why = "The alarm it had set went off, and nothing handled it.";
+  else if (r.signal === 31) [what, why] = ["Signal to everybody", EVERYBODY];
   else if (r.signal === 4)
     why = "The processor met an instruction it does not have. Compilers put one where the program should never arrive.";
   return {
@@ -245,6 +246,7 @@ export function verdict(
             : [],
       };
     }
+    if (signal === 31) return { ...base, ok: false, message: `Stopped. ${EVERYBODY}` };
     return { ...base, ok: false, message: `Stopped by ${signals[signal]?.[1] ?? `signal ${signal}`}` };
   }
   return {

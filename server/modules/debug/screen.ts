@@ -2,6 +2,7 @@
 import { closeSync, readdirSync, readFileSync, readlinkSync, write } from "node:fs";
 import { ReadStream } from "node:tty";
 import * as pty from "@lydell/node-pty";
+import { held } from "../run/guard.ts";
 
 const KEEP = 256 << 10;
 
@@ -42,7 +43,7 @@ export class Screen {
   }
   /** Runs a command in the terminal, for debuggers that start the program through us. */
   spawn(command: string[], cwd: string, env: Record<string, string>) {
-    this.child = pty.spawn(command[0], command.slice(1), {
+    this.child = pty.spawn(...held(command[0], command.slice(1)), {
       cols: this.size[0],
       rows: this.size[1],
       cwd,

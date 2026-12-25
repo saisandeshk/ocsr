@@ -1,6 +1,7 @@
 // Runs one program for ocsr and says exactly how it went. Compiled once by guard.ts.
 //
 //   guard -o report [-n name] [-i stdin-file] [-m limit-kb] [-w gdb-script] [-s] program args…
+//   guard -k program args…          only the limits below, and becomes the program: for debuggers and test runners
 //
 // It is the program's parent, so it knows the true exit status, time and peak memory. Everything the program starts
 // is its descendant (orphans come back to it), so nothing outlives the run. With -w it also watches for a deadly
@@ -9,7 +10,11 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
 #include <signal.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,6 +22,7 @@
 #include <sys/prctl.h>
 #include <sys/ptrace.h>
 #include <sys/resource.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <termios.h>
@@ -133,11 +139,60 @@ static void as_recorded(const char *file, char **argv, const char *home, int its
     if (at == 9) execveat(at, "", argv, environ, AT_EMPTY_PATH);
 }
 
+// kill(-1, …) goes to every process of this user: the desk, and whatever else has been running here for days. -1 is also what fork returns
+// when it fails. The kernel stops the program at such a call (SIGSYS), so that nobody is sent anything and the line is known. The desk,
+// what started it and what watches over the program cannot be signalled at all. This holds for whatever the program starts, in any language.
+#ifndef EVERYBODY
+#define EVERYBODY -1    // its test puts a process there that does not exist: nobody should try this one out
+#endif
+static void harmless(pid_t desk, pid_t watch)
+{
+#if defined __x86_64__
+    enum { HERE = AUDIT_ARCH_X86_64 };
+#elif defined __aarch64__
+    enum { HERE = AUDIT_ARCH_AARCH64 };
+#elif defined __riscv && __riscv_xlen == 64
+    enum { HERE = AUDIT_ARCH_RISCV64 };
+#else
+    enum { HERE = 0 }; return;
+#endif
+    char path[64]; snprintf(path, sizeof path, "/proc/%d/status", desk); long over = number_in(path, "PPid:");
+    #define LOAD(field) BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, field))
+    #define IS(value, yes, no) BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, (unsigned)(value), yes, no)
+    #define SAY(what) BPF_STMT(BPF_RET | BPF_K, what)
+    struct sock_filter rules[] = {
+        /*  0 */ LOAD(arch), IS(HERE, 0, 2),
+        /*  2 */ LOAD(nr), IS(SYS_kill, 3, 11),
+        /*  4 */ IS(AUDIT_ARCH_I386, 0, 10),            // gcc -m32
+        /*  5 */ LOAD(nr), IS(37, 0, 8),
+        /*  7 */ LOAD(args[1]), IS(0, 6, 0),            // signal 0 only asks whether somebody is there
+        /*  9 */ LOAD(args[0]), IS(EVERYBODY, 5, 0),
+        /* 11 */ IS(desk, 2, 0),
+        /* 12 */ IS(watch, 1, 0),
+        /* 13 */ IS(over > 1 ? over : 1, 0, 1),
+        /* 14 */ SAY(SECCOMP_RET_ERRNO | EPERM),
+        /* 15 */ SAY(SECCOMP_RET_ALLOW),
+        /* 16 */ SAY(SECCOMP_RET_TRAP),
+    };
+    struct sock_fprog all = { sizeof rules / sizeof *rules, rules };
+    if (!prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &all);
+}
+static void limits(pid_t desk, pid_t watch)
+{
+    // A fork bomb runs into this. The limit counts every task of this user, so it starts from how many there are now.
+    long tasks = 0; FILE *f = fopen("/proc/loadavg", "r"); if (f) { if (fscanf(f, "%*f %*f %*f %*d/%ld", &tasks) != 1) tasks = 0; fclose(f); }
+    struct rlimit r; if (tasks && !getrlimit(RLIMIT_NPROC, &r)) { rlim_t most = tasks + 2048; if (r.rlim_cur == RLIM_INFINITY || r.rlim_cur > most) { r.rlim_cur = most; setrlimit(RLIMIT_NPROC, &r); } }
+    // One byte: the kernel's way of saying "no core, and do not start the crash reporter either".
+    struct rlimit core = { 1, 1 }; setrlimit(RLIMIT_CORE, &core);
+    harmless(desk, watch);
+}
+
 int main(int argc, char **argv)
 {
-    const char *report = 0, *input = 0, *script = 0, *lesson = 0; char *name = 0; long limit = 0; int o, still = 0;
-    while ((o = getopt(argc, argv, "+o:n:i:m:w:l:s")) > 0) switch (o) { case 'o': report = optarg; break; case 'n': name = optarg; break; case 'i': input = optarg; break; case 'm': limit = atol(optarg); break; case 'w': script = optarg; break; case 'l': lesson = optarg; still = 1; break; case 's': still = 1; break; default: return 2; }
+    const char *report = 0, *input = 0, *script = 0, *lesson = 0; char *name = 0; long limit = 0; int o, still = 0, only = 0; pid_t desk = getppid();
+    while ((o = getopt(argc, argv, "+o:n:i:m:w:l:sk")) > 0) switch (o) { case 'k': only = 1; break; case 'o': report = optarg; break; case 'n': name = optarg; break; case 'i': input = optarg; break; case 'm': limit = atol(optarg); break; case 'w': script = optarg; break; case 'l': lesson = optarg; still = 1; break; case 's': still = 1; break; default: return 2; }
     if (optind >= argc) return 2;
+    if (only) { limits(desk, desk); execvp(argv[optind], argv + optind); return errno == ENOENT ? 127 : 126; }
 
     prctl(PR_SET_CHILD_SUBREAPER, 1); prctl(PR_SET_PDEATHSIG, SIGTERM);
     struct sigaction a = { .sa_handler = on_stop };
@@ -155,13 +210,9 @@ int main(int argc, char **argv)
         char c; setpgid(0, 0); close(ready[1]); prctl(PR_SET_PDEATHSIG, SIGKILL);
         signal(SIGTTOU, SIG_DFL); signal(SIGINT, SIG_DFL); signal(SIGQUIT, SIG_DFL); signal(SIGTERM, SIG_DFL); signal(SIGHUP, SIG_DFL); signal(SIGALRM, SIG_DFL);
         if (input) { int f = open(input, O_RDONLY); if (f >= 0) { dup2(f, 0); close(f); } }
-        // A fork bomb runs into this. The limit counts every task of this user, so it starts from how many there are now.
-        long tasks = 0; FILE *f = fopen("/proc/loadavg", "r"); if (f) { if (fscanf(f, "%*f %*f %*f %*d/%ld", &tasks) != 1) tasks = 0; fclose(f); }
-        struct rlimit r; if (tasks && !getrlimit(RLIMIT_NPROC, &r)) { rlim_t most = tasks + 2048; if (r.rlim_cur == RLIM_INFINITY || r.rlim_cur > most) { r.rlim_cur = most; setrlimit(RLIMIT_NPROC, &r); } }
-        // One byte: the kernel's way of saying "no core, and do not start the crash reporter either".
-        struct rlimit core = { 1, 1 }; setrlimit(RLIMIT_CORE, &core);
         prctl(PR_SET_PTRACER, PR_SET_PTRACER_ANY); if (still) personality(ADDR_NO_RANDOMIZE);
         while (read(ready[0], &c, 1) < 0 && errno == EINTR) ;
+        limits(desk, getppid());
         // What the program believes it is called: ./list, not the name of a file in our cache.
         const char *file = argv[optind]; if (name) argv[optind] = name;
         unsetenv("OCSR_WHERE"); unsetenv("OCSR_DIR");       // between us and the debugger's script

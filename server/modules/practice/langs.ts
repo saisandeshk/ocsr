@@ -8,7 +8,7 @@ import { inside } from "../../http.ts";
 import { names } from "../files.ts";
 import type { Run } from "../run/index.ts";
 import { Files, fromGo, fromPanic } from "../run/problems.ts";
-import { means, run, SIGNALS, spoken } from "./unit.ts";
+import { FULL, means, run, SIGNALS, spoken } from "./unit.ts";
 
 type Work = { workspace: string; dir: string; path: string; runs: Run; signal: AbortSignal };
 type Place = { path: string; line: number };
@@ -93,9 +93,10 @@ export async function langs(w: Work): Promise<Checked> {
   const go = (args: string[], ms = 60_000, cmd = b.file) =>
     run(cmd, args, { cwd: b.cwd, env: { ...b.env, RUST_BACKTRACE: "0", GOFLAGS: "" }, signal: w.signal, ms });
   const late = "It did not come to an end.";
-  const ended = (r: Result, x: { by: string | null; late: boolean; code: number | null }) => {
+  const ended = (r: Result, x: { by: string | null; late: boolean; code: number | null; full?: boolean }) => {
     r.ok = false;
     if (x.late) r.message = late;
+    else if (x.full) r.message = FULL;
     else {
       const by = x.by ?? SIGNALS[(x.code ?? 0) - 128];
       if (by) Object.assign(r, { error: by, message: means[by] ?? `Stopped by ${by}.` });

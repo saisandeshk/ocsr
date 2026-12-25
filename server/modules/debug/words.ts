@@ -1,6 +1,7 @@
 // What happened, the way one person would tell another.
 import { basename } from "node:path";
 import type { Point } from "../../../shared/debug.ts";
+import { EVERYBODY } from "../run/guard.ts";
 import type { Ending, Seen, Why } from "./engine.ts";
 
 const signals: Record<string, [string, string]> = {
@@ -9,7 +10,7 @@ const signals: Record<string, [string, string]> = {
   SIGFPE: ["Arithmetic error", "Usually a division by zero."],
   SIGILL: ["Illegal instruction", "The processor met something that is not an instruction."],
   SIGABRT: ["Aborted", "The program gave up: a failed assert, a heap that was damaged, or an exception nobody caught."],
-  SIGSYS: ["Bad system call", "The kernel refused a call."],
+  SIGSYS: ["Signal to everybody", EVERYBODY],
   SIGTRAP: ["Trap", "The program stopped itself."],
   SIGINT: ["Interrupted", "Ctrl+C."],
   SIGTERM: ["Terminated", "Something asked the program to end."],

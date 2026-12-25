@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import type { Go, Memory, Point, PointState, Value, View } from "../../../shared/debug.ts";
 import { Fail } from "../../http.ts";
+import { held } from "../run/guard.ts";
 import { tool, which } from "./build.ts";
 import { Dap } from "./dap.ts";
 import type { Engine, Hooks, Look, Seen, Spot, Start } from "./engine.ts";
@@ -59,8 +60,7 @@ export class Gdb implements Engine {
     this.dir = o.dir;
     const pretty = built.pretty ? ["-iex", `add-auto-load-safe-path ${built.pretty}`, "-d", built.pretty] : [];
     this.p = spawn(
-      path,
-      ["-nx", "-q", "-i=dap", ...pretty, "-x", join(import.meta.dirname, "desk_gdb.py"), built.program],
+      ...held(path, ["-nx", "-q", "-i=dap", ...pretty, "-x", join(import.meta.dirname, "desk_gdb.py"), built.program]),
       {
         cwd: built.cwd,
         env: {

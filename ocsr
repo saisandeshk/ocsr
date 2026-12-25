@@ -106,7 +106,7 @@ Environment=\"PATH=$(service_path)\"
 $(for v in "OCSR_HOME=$home" "OCSR_CACHE=$cache" "OCSR_SERVICE=$name" ${OCSR_PORT:+"OCSR_PORT=$OCSR_PORT"} ${LANG:+"LANG=$LANG"}; do echo "Environment=\"$v\""; done)
 StandardOutput=append:$log
 StandardError=append:$log
-Restart=on-failure
+Restart=always
 RestartSec=2
 KillMode=mixed
 TimeoutStopSec=10
