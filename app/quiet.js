@@ -35,8 +35,10 @@ export class Quiet {
       renameSync(this.file + ".new", this.file);
     } catch {} // the next start tries again
   }
-  /** Whether a page of this host is to be left as it is. */
-  leaves = (/** @type {string} */ host) => !this.on || !this.engine || this.loud.has(host);
+  /** Whether a page of this host is to be left as it is. GitHub always is: the lists bring scripts, and whoever could change a list
+   *  could then act there in the name of the reader, whose account may publish programs, this one too. It has no advertising. */
+  leaves = (/** @type {string} */ host) =>
+    !this.on || !this.engine || this.loud.has(host) || /(^|\.)github\.com$/.test(host);
   /** What becomes of a request, or nothing when it may go on. `top` is the host of the page it is for.
    * @param {{ url: string, resourceType: string }} d @param {string} by @param {string} top */
   answer(d, by, top) {

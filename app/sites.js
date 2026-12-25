@@ -1,7 +1,7 @@
 // What websites get in the app. Each is a view of its own, as a tab is in a browser, in a session of their own: it keeps their
 // sign-ins, and never sees the key of the desk. Here is what they may do, where their windows and files go, and the line between
 // their pages and the window.
-import { app, BrowserWindow, ipcMain, session, shell, webContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, session, shell, webContents } from "electron";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { menu } from "./menu.js";
@@ -165,9 +165,10 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     if (web(url))
       tell("view", (by && opener.get(by))?.id ?? by?.id, { at: "file", url, name: item.getFilename(), self: !asked });
   });
-  // The same for the desk's own files, and for what a result or a player in it has to give.
-  session.defaultSession.on("will-download", (e, _, by) => {
-    if (!by || !earned(by, "file", 30_000)) e.preventDefault();
+  // What a result or a player in the desk has to give needs a touch too. The desk's own files do not.
+  session.defaultSession.on("will-download", (e, item, by) => {
+    const own = link.config && URL.parse(item.getURL())?.origin === link.config.origin;
+    if (!own && !(by && earned(by, "file", 30_000))) e.preventDefault();
   });
 
   /* ── The line between a page and the window ────────────────────────────── */
@@ -260,9 +261,16 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
 export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./link.js").Link} */ link) {
   // The window stays on its own page. What the desk opens in a new window is for the browser the reader uses every day.
   feel(win.webContents);
+  speak(win.webContents, win);
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^(https?|mailto):/i.test(url) && earned(win.webContents, "window")) void shell.openExternal(url);
+  win.webContents.setWindowOpenHandler(({ url, referrer }) => {
+    const at = link.config,
+      own = (/** @type {string} */ u) => !!at && URL.parse(u)?.origin === at.origin;
+    if (!/^(https?|mailto):/i.test(url) || !earned(win.webContents, "window")) return { action: "deny" };
+    // A file of the desk that is wanted on the laptop. The other browser has no key to it.
+    if (at && own(url) && own(referrer.url) && !url.startsWith(at.origin + "/api/ports/"))
+      win.webContents.downloadURL(url, { headers: { Authorization: "Bearer " + at.key } });
+    else void shell.openExternal(url);
     return { action: "deny" };
   });
   win.webContents.on("will-frame-navigate", (e) => {
@@ -306,9 +314,47 @@ export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./lin
     hold(view, win, tell, save);
   });
 }
+/** What a page says in a box of its own, with alert() and the like. Electron shows it under our sign and without a word of whose it
+ *  is, as often as the page likes. It has no public way to change that: if this event gets another name, its own box is back. */
+function speak(/** @type {Electron.WebContents} */ c, /** @type {BrowserWindow} */ win) {
+  const over = () => BrowserWindow.fromWebContents(c) ?? win,
+    host = (/** @type {Electron.WebFrameMain | null} */ f) => hostOf(f) || "A page in the desk",
+    /** How often each has spoken; -1: the reader has heard enough. @type {Map<string, number>} */
+    said = new Map(),
+    any = /** @type {any} */ (c);
+  any.removeAllListeners("-run-dialog");
+  any.on("-run-dialog", async (/** @type {any} */ { frame, dialogType, messageText }, /** @type {any} */ done) => {
+    const who = host(frame),
+      n = said.get(who) ?? 0;
+    if (n < 0) return done(false, "");
+    said.set(who, n + 1);
+    const { response, checkboxChecked } = await dialog.showMessageBox(over(), {
+      message: `${who} says`,
+      detail: messageText.slice(0, 2000),
+      buttons: dialogType === "confirm" ? ["OK", "Cancel"] : ["OK"],
+      defaultId: 0,
+      cancelId: dialogType === "confirm" ? 1 : 0,
+      ...(n && { checkboxLabel: "Say no more until this tab is opened again" }),
+    });
+    if (checkboxChecked) said.set(who, -1);
+    if (!c.isDestroyed()) done(!response, "");
+  });
+  // It may ask the reader to stay, but not keep them.
+  c.on("will-prevent-unload", (e) => {
+    const stay = dialog.showMessageBoxSync(over(), {
+      message: `Leave ${hostOf(c.mainFrame) || "this page"}?`,
+      detail: "What you have typed there may be lost.",
+      buttons: ["Leave", "Stay"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (!stay) e.preventDefault();
+  });
+}
 /** What holds for a view, and for every window that comes out of it. */
 function hold(/** @type {Electron.WebContents} */ c, /** @type {BrowserWindow} */ win, tell, save) {
   feel(c);
+  speak(c, win);
   c.on("did-start-navigation", (e) => void (e.isMainFrame && !e.isSameDocument && led.set(c, hostOf(e.initiator))));
   c.on("will-navigate", (e) => {
     if (web(e.url) || (opener.has(c) && /^(about|blob):/.test(e.url))) return;

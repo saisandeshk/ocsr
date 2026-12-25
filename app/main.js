@@ -19,6 +19,7 @@ const BAR = 43; // the desk's top bar, which is the window's title bar here
 /** What a dialog of the desk lays over all that is behind it, and how much of it: --veil in client/src/styles/tokens.css. */
 const VEIL = { dark: { over: [4, 4, 6], much: 0.6 }, light: { over: [24, 24, 27], much: 0.28 } };
 
+mkdirSync(laptop, { recursive: true, mode: 0o700 });
 app.setPath("userData", join(laptop, "app"));
 app.setName("ocsr");
 app.setAppUserModelId("io.github.saisandeshk.ocsr");

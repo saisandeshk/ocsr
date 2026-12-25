@@ -100,7 +100,13 @@ The desk finds out in `hello` that an app holds its window (`helper.app`), and w
 
 Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
 
-What must hold: the key goes only into requests of the desk's own page (`sites.js`), only the window's page may ask anything of `main.js` (`ours`), nothing that a site says is used as a path, a program or an address without being checked, and a site reaches the desk's address only when the desk has sent it there.
+What must hold (`test/attack.app.test.ts` tries to break it):
+
+- **The key** goes only into requests of the desk's own page (`sites.js`), and only to a desk that has shown that it knows it: `/health?prove=<word>` answers with an HMAC over the word and the desk's port (`server/http.ts`, `meet` in `link.js`, `knock` in `helper/host.js`). On a shared machine anyone can listen on that port while the desk is away.
+- **A site gets one thing for one touch**, and by itself nothing: one window or tab, one mail, one file, one question for a name (`earned` in `sites.js`). Whether there was a touch the main process hears from Electron, never from the page. A file that comes without one is offered.
+- **The laptop and the reader's programs** (`localhost`, `p8080.localhost`) are out of reach for a site. Who sends a page there is asked of Electron (`led`): a site can steer a small window that stands on such a program.
+- **Nothing of a site looks like the desk**: a full window, a small window and what a page says with `alert()` each name their site.
+- Only the window's page may ask anything of `main.js` (`ours`), nothing that a site says is used as a path, a program or an address without being checked, and a site reaches the desk's address only when the desk has sent it there.
 
 ### Building and releasing it
 
