@@ -17,6 +17,7 @@ import {
   often,
   proper,
 } from "../../headers.ts";
+import { getting } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
 import { cHover, plainDoc } from "./clang.ts";
 import { brings, missing } from "./classics.ts";
@@ -28,7 +29,7 @@ import { change, closest, headerOf, type Fix } from "./slips.ts";
  * header to whoever has not included it. A library has a file for itself: some take each other's names.
  */
 export function readers(p: Place): string[] {
-  const dir = join(cache, "names");
+  const dir = join(cache, "headers");
   const text = (names: string[]) => names.map((n) => `#if __has_include(<${n}>)\n#include <${n}>\n#endif\n`).join("");
   const files = new Map([["c.c", text([...Object.keys(inC), ...Object.keys(inUnix)])]]);
   for (const l of libraries)
@@ -120,13 +121,6 @@ function absent(
       from: "Look for its library",
     }
   );
-}
-/** The library is got with one click, or by whoever may install things for all. */
-function getting(header: string, title: string, p: Place): Fix[] {
-  if (p.libs.able) return [{ title, edits: [], command: { command: "ocsr.library", arguments: [header] } }];
-  const line = p.libs.command(header);
-  const command = { command: "ocsr.write", arguments: [line] };
-  return line ? [{ title: "Write the command that installs it", edits: [], command }] : [];
 }
 export function told(list: any[], text: string, path: string, p: Place) {
   const now = includes(text);

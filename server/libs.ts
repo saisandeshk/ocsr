@@ -342,7 +342,8 @@ export class Libs {
   }
   /** What an administrator would type, where the desk cannot do it alone. */
   command(what: string) {
-    const file = /^-l/.test(what) ? `/usr/lib64/lib${what.slice(2)}.so` : `/usr/include/${what}`;
+    const own = /^:/.test(what) ? `/usr/bin/${what.slice(1)}` : `/usr/include/${what}`;
+    const file = /^-l/.test(what) ? `/usr/lib64/lib${what.slice(2)}.so` : own;
     if (what.startsWith("-m32")) return has("dnf") ? "sudo dnf install glibc-devel.i686 libgcc.i686" : "";
     return has("dnf") ? `sudo dnf install ${file}` : has("pacman") ? `pacman -F ${file.split("/").at(-1)}` : "";
   }

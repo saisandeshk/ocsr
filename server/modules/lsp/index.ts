@@ -90,9 +90,10 @@ export default function (app: App) {
       if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
         void s.packages(e.paths);
   });
-  // clangd learns from its environment where headers are, and only when it starts.
+  // clangd learns from its environment where headers are, the shell's which programs there are, and only when they start.
   app.on("libs", (e) => {
-    if (e.phase === "ready") for (const s of sessions.values()) if (s.name === "clangd") void s.restart();
+    if (e.phase !== "ready") return;
+    for (const s of sessions.values()) if (/^(clangd|bash-language-server)$/.test(s.name)) void s.restart();
   });
   app.on("path", (e) => {
     for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);

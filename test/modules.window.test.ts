@@ -1,0 +1,84 @@
+// A package that is not here, as somebody meets it who writes a program: the wavy line, the click that brings it, and the lists
+// after it, in a real browser and in two windows at once. Nothing is fetched (test/lib/packages.ts).
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type { Page } from "playwright-core";
+import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { here, packaged } from "./lib/packages.ts";
+
+let d: Desk;
+let world: Awaited<ReturnType<typeof packaged>>;
+let app: Awaited<ReturnType<typeof openApp>>;
+let page: Page;
+before(async () => {
+  world = await packaged();
+  d = await startDesk({ env: world.env });
+  app = await openApp(d);
+  page = app.page;
+});
+after(async () => {
+  await app.browser.close();
+  await d.stop();
+  world.stop();
+});
+
+/** A workspace with one file, open in the window. */
+async function write(path: string, text: string) {
+  const { id } = (await d.api("POST", "/workspaces", { name: path })).data;
+  const { dir } = (await d.api("GET", "/workspaces/" + id)).data;
+  writeFileSync(join(dir, path), text);
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: [path], active: path } });
+  await app.go("/w/" + id);
+  await shown(page, page.locator(".view-line").first());
+  return id as string;
+}
+const wave = ".squiggly-error";
+const none = (p: Page) => p.waitForFunction((w) => !document.querySelector(w), wave, { timeout: 15_000 * patience });
+const row = (text: string) => page.locator(".suggest-widget.visible .monaco-list-row", { hasText: text }).first();
+
+test("a package is brought by a click on its name, for every window that shows the file", async (t) => {
+  if (!here("typescript")) return t.skip("the server for TypeScript is not here");
+  const id = await write("a.js", 'const _ = require("lodash");\n\n');
+  await shown(page, page.locator(wave).first());
+  const other = await app.context.newPage();
+  await other.goto(`${d.base}/#/w/${id}`);
+  await shown(other, other.locator(wave).first());
+  await page.bringToFront();
+
+  await page.locator(".view-line span span", { hasText: "lodash" }).last().click();
+  await page.keyboard.press("Control+.");
+  const fix = page.locator(".action-widget .monaco-list-row", { hasText: "Install lodash" }).first();
+  await shown(page, fix);
+  await fix.click();
+  await page.waitForFunction(() => (window as any).messages.some((m: string) => /^lodash is here/.test(m)));
+  await none(page);
+  await none(other);
+  await other.close();
+
+  await page.locator(".view-line").first().click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type("_.chu", { delay: 20 });
+  await shown(page, row("chunk"));
+  assert.deepEqual(app.errors, []);
+});
+
+test("what a call has to be given is offered while its places are filled in", async (t) => {
+  if (!here("clangd")) return t.skip("clangd is not here");
+  await write("a.c", "#include <string.h>\n\nvoid f(char *target, const char *origin)\n{\n    \n}\n");
+  await page.locator(".view-line", { hasText: "{" }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.type("memcp", { delay: 20 });
+  await shown(page, row("memcpy"));
+  await page.keyboard.press("Tab");
+  await shown(page, page.locator(".parameter-hints-widget.visible"));
+  await page.keyboard.type("targ", { delay: 20 });
+  await shown(page, row("target"));
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("orig", { delay: 20 });
+  await shown(page, row("origin"));
+  assert.deepEqual(app.errors, []);
+});

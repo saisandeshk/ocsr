@@ -16,8 +16,10 @@ import * as headers from "./headers.ts";
 import * as node from "./node.ts";
 import { fromRustc } from "./rustc.ts";
 import type { Message, Session } from "./session.ts";
+import * as shell from "./shell.ts";
 import * as slips from "./slips.ts";
 import { python, rust, wayOut } from "./wording.ts";
+import * as ziglang from "./zig.ts";
 
 /** Where a server works. `files` lists the workspace's files, `open` what is open, both as full paths. `memo` is the server's own. */
 export type Place = {
@@ -445,7 +447,13 @@ export const specs: Record<string, Spec> = {
           );
         }),
     },
-    fitting: slips.zig,
+    fitting: (list, text, path, p) =>
+      ziglang.told(
+        slips.zig(list).map((d) => ({ ...d, path })),
+        p,
+        () => text,
+      ),
+    around: ziglang.around,
     async launch(p) {
       const zig = (await p.tools.ensure("zig")).path;
       p.memo.zig = zig;
@@ -498,7 +506,7 @@ export const specs: Record<string, Spec> = {
           out.push({ path: at, range, severity: 1, source: "zig", message: m[5], relatedInformation: [] });
         else out.at(-1)?.relatedInformation.push({ location: { uri: "file://" + at, range }, message: m[5] });
       }
-      return { program: file, found: slips.zig(out) };
+      return { program: file, found: ziglang.told(slips.zig(out), p) };
     },
   },
 
@@ -588,7 +596,8 @@ export const specs: Record<string, Spec> = {
 
   "bash-language-server": {
     tool: "bash-language-server",
-    fitting: slips.shell,
+    fitting: shell.told,
+    around: shell.around,
     async launch(p) {
       const script = (await p.tools.ensure("bash-language-server")).path;
       p.memo.shellcheck = (await p.tools.ensure("shellcheck")).path;
