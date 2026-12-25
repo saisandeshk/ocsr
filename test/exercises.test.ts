@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { delimiter, extname, join, relative } from "node:path";
 import { after, before, describe, it, test } from "node:test";
-import { patience, root, startDesk, type Desk } from "./lib/desk.ts";
+import { exercises, patience, root, startDesk, type Desk } from "./lib/desk.ts";
 
 const all = join(root, "content/tests");
 const found: string[] = [];
@@ -23,6 +23,7 @@ if (existsSync(all)) look(all);
 let d: Desk;
 before(async () => {
   d = await startDesk();
+  assert.ok(await exercises(d), "the exercises can be fetched");
 });
 after(() => d.stop());
 

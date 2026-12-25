@@ -89,6 +89,7 @@ export function makeFlags(text: string) {
     ),
   ];
 }
+const MANY = 4000;
 function compileCommands(p: Place) {
   const files = p.files();
   const sources = files.filter((f) => /\.(c|h)$/i.test(f) || cpp.test(f));
@@ -101,7 +102,10 @@ function compileCommands(p: Place) {
   const gcc = which("gcc") || which("clang") || "gcc";
   const gxx = which("g++") || which("clang++") || "g++";
   const out: Record<string, { workingDirectory: string; compilationCommand: string[] }> = {};
-  for (const f of new Set([...(project ? [] : sources), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
+  // More than a few thousand would keep the machine busy for an hour. Then only what stands beside the open files is read.
+  const near = new Set(p.open().map((f) => dirname(f)));
+  const own = sources.length > MANY ? sources.filter((f) => near.has(dirname(f))) : sources;
+  for (const f of new Set([...(project ? [] : own), ...p.open().filter((f) => !f.startsWith(p.dir + "/"))])) {
     const inside = f.startsWith(p.dir + "/");
     const stem = f.replace(/\.[^.]+$/, "");
     const isHeader = header.test(f) || !inside;

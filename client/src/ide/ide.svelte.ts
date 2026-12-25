@@ -102,6 +102,16 @@ class Ide {
   lang = $derived(this.tab?.doc?.lang ?? (this.active && !this.tab?.virtual ? langOf(this.active) : "text"));
   tree = $state.raw<Entry[]>([]);
   known = new Map<string, Entry>();
+  /** The tree does not hold everything: this is a kernel. Its lower folders are read when somebody opens them. */
+  cut = $state(false);
+  /** Those that were opened. */
+  private deep = new Set<string>();
+  /** Every file by its name, in a tree that does not hold them all. */
+  private names = $state.raw<Entry[] | null>(null);
+  private listed = $derived.by(() => {
+    const flat = (l: Entry[]): Entry[] => l.flatMap((e) => (e.dir ? flat(e.children || []) : e.more ? [] : [e]));
+    return this.names ?? flat(this.tree);
+  });
   cursor = $state({ line: 1, column: 1, selected: 0, lines: 0, cursors: 1 });
   problems = $state.raw<Problem[]>([]);
   panel = $state<string | null>(null);
@@ -173,6 +183,11 @@ class Ide {
     this.ws = this.docs.ws = w.id;
     drafts.begin();
     this.dir = w.dir || "";
+    // Where its tabs and its open folders are, should the tree not reach that far down.
+    const above = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf("/")));
+    const tabs: string[] = [...(s.tabs || []), ...(s.groups ?? []).flatMap((g: any) => g.tabs || [])];
+    const folders = Object.entries(s.folders ?? {}).flatMap(([p, open]) => (open ? [p] : []));
+    this.deep = new Set([...folders, ...tabs.map(above)].filter(Boolean));
     const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
     if (!came) {
@@ -218,6 +233,8 @@ class Ide {
     this.at = 0;
     this.tree = [];
     this.known.clear();
+    this.names = null;
+    this.naming = 0;
     this.loading.clear();
     this.docs.late = false;
     this.trail = [];
@@ -290,24 +307,52 @@ class Ide {
       );
     }
   }
-  files(list = this.tree): Entry[] {
-    return list.flatMap((e) => (e.dir ? this.files(e.children || []) : e.more ? [] : [e]));
+  files(): Entry[] {
+    return this.listed;
+  }
+  /** Reads a folder below the edge of the tree. */
+  async expand(path: string) {
+    if (this.deep.has(path)) return;
+    this.deep.add(path);
+    await this.refresh();
+  }
+  private naming = 0;
+  private async name(ws: string) {
+    const now = Date.now();
+    if (now - this.naming < 5000) return;
+    this.naming = now;
+    const all = await api.get<string[]>(`/workspaces/${ws}/names`).catch(() => null);
+    if (all && this.ws === ws && this.cut)
+      this.names = all.map((path) => ({
+        name: path.slice(path.lastIndexOf("/") + 1),
+        path,
+        dir: false,
+        size: 0,
+        at: 0,
+      }));
   }
   async refresh() {
     const ws = this.ws;
     if (!ws) return false;
-    const tree = await api.get<Entry[]>(`/workspaces/${ws}/tree`).catch(() => null);
+    const open = [...this.deep].slice(-400);
+    const url = `/workspaces/${ws}/tree`;
+    const tree = await (open.length ? api.post<Entry[]>(url, { open }) : api.get<Entry[]>(url)).catch(() => null);
     if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
+    let cut = false;
     const walk = (l: Entry[]) => {
       for (const e of l) {
         known.set(e.path, e);
+        cut ||= !!(e.rest || e.more);
         if (e.children) walk(e.children);
       }
     };
     walk(tree);
     this.tree = tree;
     this.known = known;
+    this.cut = cut;
+    if (cut) void this.name(ws);
+    else this.names = null;
     // The tree says when each file last changed: that is how a window that was away finds out what it missed.
     for (const d of this.docs.all.values()) {
       const e = known.get(d.path);
@@ -852,7 +897,7 @@ class Ide {
     if (o.over) await Promise.all(Object.keys(files).map((p) => this.docs.look(p)));
     if (o.open !== false) await this.open(typeof o.open === "string" ? o.open : Object.keys(files)[0]);
   }
-  async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string }) {
+  async act(o: { do: "folder" | "move" | "copy" | "delete"; path: string; to?: string; sure?: boolean }) {
     const under = (p: string) => p === o.path || p.startsWith(o.path + "/");
     if (o.do === "move" && o.to)
       for (const f of this.moving)

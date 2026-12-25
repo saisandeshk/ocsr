@@ -498,13 +498,13 @@ export class Session {
   private hide(path: string) {
     if (this.showing.delete(path)) this.say("textDocument/didClose", { textDocument: { uri: link(path) } });
   }
-  /** Files changed on disk, by us or by anything else. */
-  files(paths: string[]) {
+  /** Files changed on disk, by us or by anything else. Null: so many at once that one has to look what came and went. */
+  files(paths: string[] | null) {
     const known = new Set(this.list || []);
     this.list = undefined;
     if (!this.live) return;
     const now = new Set(this.place.files());
-    const changes = paths
+    const changes = (paths ?? [...now.symmetricDifference(known)].slice(0, 3000))
       .filter((p) => now.has(p) || known.has(p))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });

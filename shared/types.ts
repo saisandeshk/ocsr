@@ -61,6 +61,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
 export type Version = {

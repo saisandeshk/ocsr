@@ -5,7 +5,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { Checked, Result } from "../../../shared/practice.ts";
 import type { Entry } from "../../../shared/types.ts";
 import { inside } from "../../http.ts";
-import { tree } from "../files.ts";
+import { names } from "../files.ts";
 import type { Run } from "../run/index.ts";
 import { Files, fromGo, fromPanic } from "../run/problems.ts";
 import { means, run, SIGNALS, spoken } from "./unit.ts";
@@ -27,11 +27,10 @@ const read = (file: string) => {
   }
 };
 /** The files with this ending in a folder and below it, as far as anyone would look. */
-function* sources(dir: string, ext: string, list: Entry[] = tree(dir)): Generator<string> {
-  for (const e of list)
-    if (e.dir) yield* sources(dir, ext, e.children ?? []);
-    else if (extname(e.path) === ext) yield join(dir, e.path);
-}
+const sources = (dir: string, ext: string) =>
+  names(dir)
+    .filter((f) => extname(f) === ext)
+    .map((f) => join(dir, f));
 const packageOf = (file: string, dir: string) => {
   for (let d = dirname(file); d.startsWith(dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return d;
 };

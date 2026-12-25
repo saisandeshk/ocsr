@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import { check, find, record, recordPy, zig } from "./lib/record.ts";
 import { NativeTimeline } from "../shared/trace/native.ts";
 import { ObjectTimeline } from "../shared/trace/objects.ts";
-import { root, startDesk, type Desk } from "./lib/desk.ts";
+import { exercises, root, startDesk, type Desk } from "./lib/desk.ts";
 
 const text = (name: string) => readFileSync(join(root, "test/trace", name), "utf8");
 const said = (t: any, error = false) =>
@@ -474,6 +474,7 @@ function timeline(got: any[]) {
   return t;
 }
 test("a test in C runs alone and is followed through the reader's own functions; so is a case with its input", async () => {
+  assert.ok(await exercises(d), "the exercises can be fetched");
   const path = "projects/lru-cache/hash-table.c";
   await d.api("PUT", `/workspaces/${ws}/file/${path}`, {
     text: readFileSync(

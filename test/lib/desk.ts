@@ -92,6 +92,12 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
 }
 export type Desk = Awaited<ReturnType<typeof startDesk>>;
 
+/** Whether the exercises are here. A desk in a test downloads nothing by itself, so where they are missing it is asked to. */
+export async function exercises(d: Desk) {
+  const here = (r: { data: any }) => r.data.sources.find((s: { id: string }) => s.id === "oser").here as boolean;
+  return here(await d.api("GET", "/content")) || here(await d.api("POST", "/content/refresh"));
+}
+
 /** A machine that is shared and slow gets more time before a test gives up on it. */
 export const patience = process.env.CI ? 5 : 1;
 
