@@ -24,6 +24,7 @@ export async function openHelped(
     args: [
       "--headless=new",
       "--no-sandbox",
+      "--host-resolver-rules=MAP *.test 127.0.0.1",
       "--disable-features=DisableLoadExtensionCommandLineSwitch",
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,
@@ -39,7 +40,7 @@ export async function openHelped(
       errors.push(m.text());
   });
   await page.goto(`${HELPER_ORIGIN}/desk.html${o.hash || ""}`);
-  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000): Promise<NonNullable<T>> => {
+  const until = async <T>(f: () => T | Promise<T>, what: string, ms = 8000 * patience): Promise<NonNullable<T>> => {
     for (const end = Date.now() + ms; ;) {
       const v = await Promise.resolve()
         .then(f)
@@ -69,7 +70,7 @@ export async function openHelped(
     until,
     setup /** Playwright tells every frame that it has the focus, and keys then stay with the outer page until something is clicked. */,
     ready: async () => {
-      await until(() => app()?.$("header"), "the app", 15000);
+      await until(() => app()?.$("header"), "the app", 15000 * patience);
       await app()
         .locator("header")
         .click({ position: { x: 4, y: 40 } });
@@ -89,7 +90,8 @@ export async function website(handle: RequestListener) {
   const port = (s.address() as any).port;
   return {
     port,
-    url: `http://localhost:${port}`,
+    // A name on the web. "localhost" would be the reader's own machine.
+    url: `http://town.test:${port}`,
     close: () => {
       s.closeAllConnections();
       s.close();

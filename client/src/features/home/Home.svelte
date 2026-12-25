@@ -100,6 +100,8 @@
     { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText },
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
+  /** What waits for you today: lines that belong together. */
+  const waiting = $derived(slots.filter((s) => s.place === "home" && (s.when?.() ?? true)));
 </script>
 
 <div class={["home", { fresh, alone: !!roadmap.error }]}>
@@ -112,7 +114,7 @@
             <Button size="s" onclick={load}>Try again</Button>
           </div>{/if}
         {#if last}<section class="last" data-path={last.path || "none"} aria-label="Continue">
-            <p class="when">
+            <p class="eyebrow">
               {#if roadmap.path(last.path)}<span class="sign small">{roadmap.path(last.path)!.code}</span><span>
                   {roadmap.path(last.path)!.name}
                 </span><i></i>{/if}<span>{ago(last.opened)}</span>
@@ -120,13 +122,13 @@
             <h1>{last.name}</h1>
             <ul>
               {#if was}<li>
-                  <Kind size={15} strokeWidth={1.75} /><span class="cut">{named(last, was)}</span>{#if place(was)}<span
+                  <Kind size={16} strokeWidth={1.75} /><span class="cut">{named(last, was)}</span>{#if place(was)}<span
                       class="num"
                     >
                       {place(was)}
                     </span>{/if}
                 </li>{/if}{#if last.file}<li>
-                  <FileCode size={15} strokeWidth={1.75} /><code class="cut">{last.file}</code>
+                  <FileCode size={16} strokeWidth={1.75} /><code class="cut">{last.file}</code>
                 </li>{/if}{#if !was && !last.file}<li>
                   {#if ahead}<span class="cut">{ahead.verb} {ahead.title}</span>{:else}{inside(last).join(" · ") ||
                       "Nothing open in it yet"}{/if}
@@ -135,21 +137,23 @@
             <Button look="path" size="l" onclick={resume}>Continue<kbd>↵</kbd></Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
         <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />
-        {#if fresh}<section class="tries" aria-label="Things to try">
+        {#if waiting.length}<section aria-label="Today">
+            <h2 class="label">Today</h2>
+            {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
+          </section>{/if}
+        {#if fresh}<section aria-label="Things to try">
             <h2 class="label">Or try one of these</h2>
             <ul>
               {#each tries as t (t.url)}<li>
-                  <button onclick={() => void openLink(t.url, t.title).catch(fail)}>
-                    <span class="ic"><t.icon size={16} strokeWidth={1.75} /></span><span class="cut">
-                      {t.title}
-                    </span><small>{t.note}</small>
+                  <button class="entry" onclick={() => void openLink(t.url, t.title).catch(fail)}>
+                    <t.icon size={16} strokeWidth={1.75} /><b class="cut">{t.title}</b><small>{t.note}</small>
                   </button>
                 </li>{/each}
               {#if first}<li data-path={first.paths[0]}>
-                  <button onclick={() => void openTopic(first)}>
-                    <span class="ic"><Station state="new" size={14} /></span><span class="cut">
-                      {first.title}
-                    </span><small>First station, {roadmap.path(first.paths[0])?.name}</small>
+                  <button class="entry" onclick={() => void openTopic(first)}>
+                    <Station state="new" size={16} /><b class="cut">{first.title}</b><small>
+                      First station, {roadmap.path(first.paths[0])?.name}
+                    </small>
                   </button>
                 </li>{/if}
             </ul>
@@ -165,7 +169,7 @@
                 </li>{/each}
             </ol>
           </section>{/if}
-        {#each slots.filter((s) => s.place === "home" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}
+
         {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
       {/if}
     </div>
@@ -197,7 +201,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 34px;
+    gap: 32px;
     width: min(100%, 600px);
     margin: 0 auto;
     padding: clamp(28px, 9cqh, 104px) 24px 48px;
@@ -221,29 +225,17 @@
       position: sticky;
       top: 0;
       height: 100cqh;
+      margin-left: 28px;
     }
-  }
-  .when {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--ink-3);
-  }
-  .when i {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--ink-4);
   }
   h1 {
     margin-top: 9px;
-    font: 650 30px/1.16 var(--sans);
+    font: var(--t-title);
     letter-spacing: -0.026em;
     overflow-wrap: anywhere;
   }
   .ask {
     margin: 0 0 -10px;
-    font-size: 34px;
   }
   .fresh .col {
     padding-top: clamp(28px, 19cqh, 220px);
@@ -256,13 +248,14 @@
   .last li {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 12px;
     min-width: 0;
     color: var(--ink-2);
     font: 400 14px/1.45 var(--sans);
   }
   .last li > :global(svg) {
     flex: none;
+    margin: 0 2px;
     color: var(--ink-4);
   }
   code {
@@ -272,12 +265,12 @@
     margin-left: 2px;
     white-space: nowrap;
   }
-  kbd {
-    margin-left: 3px;
-    font: 500 13px/1 var(--mono);
-    opacity: 0.7;
+  h2 {
+    margin-bottom: 6px;
   }
   h2 button {
+    margin: -6px;
+    padding: 6px;
     font: inherit;
     letter-spacing: inherit;
     text-transform: inherit;
@@ -333,38 +326,7 @@
   .past button {
     color: var(--ink-4) !important;
   }
-  .tries ul {
-    margin-top: 8px;
-  }
-  .tries li button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: calc(100% + 20px);
-    height: 42px;
-    margin: 0 -10px;
-    padding: 0 10px;
-    border-radius: var(--r-3);
-    color: var(--ink);
-    font: 450 14px/1.4 var(--sans);
-  }
-  .tries li button:hover {
-    background: var(--hover);
-  }
-  .ic {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 18px;
-    color: var(--ink-3);
-  }
-  small {
-    margin-left: auto;
-    padding-left: 12px;
-    color: var(--ink-4);
-    font-size: 12.5px;
-    white-space: nowrap;
-  }
+
   .bad {
     display: flex;
     align-items: center;
@@ -384,7 +346,7 @@
       padding: 24px 18px 40px;
     }
     h1 {
-      font-size: 25px;
+      font-size: 24px;
     }
     .next ol {
       grid-template-columns: repeat(2, minmax(0, 1fr));

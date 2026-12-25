@@ -1,14 +1,15 @@
 // What the text editor itself can do, under names a reader understands and with VS Code's keys. They are commands like
-// any other, so the palette finds them and the Keys page can give them other keys.
+// any other, so the palette finds them and the Keys page can give them other keys. The last word of a row is what
+// people used to other editors look for.
 import { command, type Command } from "../core/commands.svelte";
 import { prefs } from "../core/prefs.svelte";
 import { ide } from "./ide.svelte";
 
-const table: Record<string, [id: string, title: string, keys?: string][]> = {
+const table: Record<string, [id: string, title: string, keys?: string, also?: string][]> = {
   Edit: [
     ["undo", "Undo", "Mod+Z"],
     ["redo", "Redo", "Mod+Y Mod+Shift+Z"],
-    ["editor.action.commentLine", "Comment or uncomment lines", "Mod+/"],
+    ["editor.action.commentLine", "Comment or uncomment lines", "Mod+/", "toggle comment"],
     ["editor.action.blockComment", "Comment or uncomment a stretch", "Alt+Shift+A"],
     ["editor.action.moveLinesUpAction", "Move lines up", "Alt+ArrowUp"],
     ["editor.action.moveLinesDownAction", "Move lines down", "Alt+ArrowDown"],
@@ -30,44 +31,44 @@ const table: Record<string, [id: string, title: string, keys?: string][]> = {
     ["editor.action.transformToSnakecase", "Make snake_case"],
     ["editor.action.transformToCamelcase", "Make camelCase"],
     ["editor.action.transformToPascalcase", "Make PascalCase"],
-    ["editor.action.formatDocument", "Format the file", "Alt+Shift+F"],
+    ["editor.action.formatDocument", "Format the file", "Alt+Shift+F", "document beautify"],
     ["editor.action.formatSelection", "Format the selection"],
     ["editor.action.reindentlines", "Indent the file again"],
     ["editor.action.trimTrailingWhitespace", "Remove spaces at line ends"],
     ["editor.action.removeBrackets", "Remove the brackets around", "Mod+Alt+Backspace"],
-    ["editor.action.triggerSuggest", "Suggest", "Mod+Space"],
-    ["editor.action.triggerParameterHints", "Show the parameters", "Mod+Shift+Space"],
-    ["editor.action.quickFix", "Fix or improve here", "Mod+."],
+    ["editor.action.triggerSuggest", "Suggest", "Mod+Space", "completion autocomplete intellisense"],
+    ["editor.action.triggerParameterHints", "Show the parameters", "Mod+Shift+Space", "signature help"],
+    ["editor.action.quickFix", "Fix or improve here", "Mod+.", "quick fix code action"],
     ["editor.action.refactor", "Refactor", "Mod+Shift+R"],
-    ["editor.action.rename", "Rename everywhere", "F2"],
+    ["editor.action.rename", "Rename everywhere", "F2", "symbol"],
     ["editor.action.linkedEditing", "Edit the matching tag too", "Mod+Shift+F2"],
     ["editor.action.pasteAsText", "Paste as plain text"],
   ],
   Select: [
-    ["editor.action.addSelectionToNextFindMatch", "Select the next match too", "Mod+D"],
-    ["editor.action.selectHighlights", "Select every match", "Mod+Shift+L"],
-    ["editor.action.changeAll", "Change every occurrence", "Mod+F2"],
+    ["editor.action.addSelectionToNextFindMatch", "Select the next match too", "Mod+D", "multi cursor"],
+    ["editor.action.selectHighlights", "Select every match", "Mod+Shift+L", "multi cursor"],
+    ["editor.action.changeAll", "Change every match", "Mod+F2"],
     ["editor.action.moveSelectionToNextFindMatch", "Skip this match, select the next"],
-    ["editor.action.insertCursorAbove", "Add a cursor above", "Mod+Alt+ArrowUp"],
-    ["editor.action.insertCursorBelow", "Add a cursor below", "Mod+Alt+ArrowDown"],
+    ["editor.action.insertCursorAbove", "Add a cursor above", "Mod+Alt+ArrowUp", "multi cursor"],
+    ["editor.action.insertCursorBelow", "Add a cursor below", "Mod+Alt+ArrowDown", "multi cursor"],
     ["editor.action.insertCursorAtEndOfEachLineSelected", "Add a cursor to each selected line", "Alt+Shift+I"],
     ["cursorUndo", "Undo the last cursor move", "Mod+U"],
-    ["editor.action.smartSelect.expand", "Select more", "Alt+Shift+ArrowRight"],
-    ["editor.action.smartSelect.shrink", "Select less", "Alt+Shift+ArrowLeft"],
+    ["editor.action.smartSelect.expand", "Select more", "Alt+Shift+ArrowRight", "expand selection"],
+    ["editor.action.smartSelect.shrink", "Select less", "Alt+Shift+ArrowLeft", "shrink selection"],
     ["expandLineSelection", "Select the line"],
     ["editor.action.selectToBracket", "Select to the bracket"],
   ],
   Go: [
-    ["editor.action.revealDefinition", "Go to the definition", "F12 Mod+F12"],
-    ["editor.action.peekDefinition", "Look at the definition here", "Alt+F12"],
+    ["editor.action.revealDefinition", "Go to the definition", "F12 Mod+F12", "jump symbol"],
+    ["editor.action.peekDefinition", "Look at the definition here", "Alt+F12", "peek"],
     ["editor.action.revealDeclaration", "Go to the declaration"],
-    ["editor.action.goToTypeDefinition", "Go to the type"],
+    ["editor.action.goToTypeDefinition", "Go to the type", "", "type definition"],
     ["editor.action.goToImplementation", "Go to the implementation"],
-    ["editor.action.goToReferences", "Show every use", "Shift+F12"],
+    ["editor.action.goToReferences", "Show every use", "Shift+F12", "find references usages callers"],
     ["editor.action.jumpToBracket", "Go to the matching bracket", "Mod+Shift+\\"],
     ["editor.action.wordHighlight.next", "Next occurrence of this word", "F7"],
     ["editor.action.wordHighlight.prev", "Previous occurrence of this word", "Shift+F7"],
-    ["editor.action.showHover", "Explain what is under the cursor"],
+    ["editor.action.showHover", "Explain what is under the cursor", "", "hover documentation"],
   ],
   Find: [
     ["actions.find", "Find in this file", "Mod+F"],
@@ -95,9 +96,10 @@ const table: Record<string, [id: string, title: string, keys?: string][]> = {
 /** The editor that has the focus: one inside a comparison or a peek counts too. */
 export const target = () => ide.monaco?.editor.getEditors().find((e) => e.hasTextFocus()) ?? ide.editor;
 const list = Object.entries(table).flatMap(([group, rows]) =>
-  rows.map(([id, title, keys]): Command => ({
+  rows.map(([id, title, keys, also]): Command => ({
     id: "edit:" + id,
     title,
+    also,
     group,
     keys,
     where: "code",

@@ -10,9 +10,10 @@
   import Compare from "../../ide/views/Compare.svelte";
   import { viewOf } from "../../ide/views";
   import { ago, clock, day } from "../../ui/ago";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { back, url } from ".";
-  let { path }: { path: string } = $props();
+  let { path, active }: { path: string; active: boolean } = $props();
   type Text = { id: number; text?: string; binary?: boolean };
   let list = $state.raw<Version[] | null>(null);
   let error = $state("");
@@ -155,82 +156,82 @@
   }
 </script>
 
-<div class={["history", { narrow: width < 640 }]} bind:clientWidth={width}>
-  <div class="past">
-    <!-- svelte-ignore a11y_interactive_supports_focus (one of its rows is current; the arrows move it) -->
-    <div class="line" role="listbox" tabindex="0" aria-label="Versions" bind:this={box} onkeydown={key}>
-      {#if error}<p class="faint">{error}</p>{:else if list && !stops.length}<p class="faint">
-          Nothing kept yet. Every save from now on is.
-        </p>{/if}
-      {#each days as d (d.day)}<p class="label">{d.day}</p>
-        {#each d.items as v (v.id)}<!-- svelte-ignore a11y_click_events_have_key_events (the list itself takes the keys) -->
-          <div
-            class={["stop", { named: v.name, on: v.id === at }]}
-            role="option"
-            tabindex="-1"
-            aria-selected={v.id === at}
-            onclick={() => {
-              at = v.id;
-            }}
-            ondblclick={() => (naming = v.id)}
-          >
-            <i></i><span class="when">{clock(v.at)}</span>
-            {#if naming === v.id}<!-- svelte-ignore a11y_autofocus --><input
-                autofocus
-                value={v.name ?? ""}
-                placeholder="Name this version"
-                aria-label="Name"
-                maxlength="120"
-                onfocus={(e) => e.currentTarget.select()}
-                onblur={(e) => naming === v.id && name(v, e.currentTarget.value)}
-                onkeydown={(e) => {
-                  e.stopPropagation();
-                  if (e.key === "Enter") void name(v, e.currentTarget.value);
-                  else if (e.key === "Escape") {
-                    naming = null;
-                    box?.focus();
-                  }
-                }}
-              />
-            {:else}<span class="cut">
-                {v.gone ? "Deleted" : v.name || v.why || (v === stops.at(-1) ? "First version" : "")}
-              </span>{#if !v.gone && v !== stops.at(-1) && (v.added || v.removed)}<span class="n">
-                  {#if v.added}<b>+{v.added}</b>{/if}{#if v.removed}<b class="minus">−{v.removed}</b>{/if}
-                </span>{/if}{/if}
-          </div>{/each}{/each}
-    </div>
-    {#if current}<div class="act">
-        <Button size="s" icon={RotateCcw} disabled={!gone && index === 0} onclick={() => restore(current!)}>
-          {gone ? "Bring it back" : "Go back to this"}
-        </Button><Button
-          look="quiet"
-          size="s"
-          icon={Bookmark}
-          label={current.name ? "Rename" : "Name this version"}
-          keys="F2"
-          onclick={() => (naming = current!.id)}
-        /><span></span>
-        {#if !picture}<Button
+{#if list && !stops.length && !error}<Blank title="No earlier versions yet">
+    Each time this file is saved, how it was is kept here.
+  </Blank>{:else}<div class={["history", { narrow: width < 640 }]} bind:clientWidth={width}>
+    <div class="past">
+      <!-- svelte-ignore a11y_interactive_supports_focus (one of its rows is current; the arrows move it) -->
+      <div class="line" role="listbox" tabindex="0" aria-label="Versions" bind:this={box} onkeydown={key}>
+        {#if error}<p class="faint">{error}</p>{/if}
+        {#each days as d (d.day)}<p class="label">{d.day}</p>
+          {#each d.items as v (v.id)}<!-- svelte-ignore a11y_click_events_have_key_events (the list itself takes the keys) -->
+            <div
+              class={["stop", { named: v.name, on: v.id === at }]}
+              role="option"
+              tabindex="-1"
+              aria-selected={v.id === at}
+              onclick={() => {
+                at = v.id;
+              }}
+              ondblclick={() => (naming = v.id)}
+            >
+              <i></i><span class="when">{clock(v.at)}</span>
+              {#if naming === v.id}<!-- svelte-ignore a11y_autofocus --><input
+                  autofocus
+                  value={v.name ?? ""}
+                  placeholder="Name this version"
+                  aria-label="Name"
+                  maxlength="120"
+                  onfocus={(e) => e.currentTarget.select()}
+                  onblur={(e) => naming === v.id && name(v, e.currentTarget.value)}
+                  onkeydown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") void name(v, e.currentTarget.value);
+                    else if (e.key === "Escape") {
+                      naming = null;
+                      box?.focus();
+                    }
+                  }}
+                />
+              {:else}<span class="cut">
+                  {v.gone ? "Deleted" : v.name || v.why || (v === stops.at(-1) ? "First version" : "")}
+                </span>{#if !v.gone && v !== stops.at(-1) && (v.added || v.removed)}<span class="n">
+                    {#if v.added}<b>+{v.added}</b>{/if}{#if v.removed}<b class="minus">−{v.removed}</b>{/if}
+                  </span>{/if}{/if}
+            </div>{/each}{/each}
+      </div>
+      {#if current}<div class="act">
+          <Button size="s" icon={RotateCcw} disabled={!gone && index === 0} onclick={() => restore(current!)}>
+            {gone ? "Bring it back" : "Go back to this"}
+          </Button><Button
             look="quiet"
             size="s"
-            pressed={step}
-            onclick={() => (step = !step)}
-            label="Show what this version changed, not what changed since"
-          >
-            Only this
-          </Button>{/if}
-      </div>{/if}
-  </div>
-  <div class="view">
-    {#if picture && current}<div class="room">
-        <img src={`/api${url(`/version/${current.id}?raw=1`)}`} alt={`${path}, ${ago(current.at)}`} />
-      </div>
-    {:else if shown?.now.binary}<p class="faint">
-        This version holds bytes, not text, so there is nothing to compare. You can still go back to it.
-      </p>
-    {:else if sides}<Compare {...sides} />{/if}
-  </div>
-</div>
+            icon={Bookmark}
+            label={current.name ? "Rename" : "Name this version"}
+            keys="F2"
+            onclick={() => (naming = current!.id)}
+          /><span></span>
+          {#if !picture}<Button
+              look="quiet"
+              size="s"
+              pressed={step}
+              onclick={() => (step = !step)}
+              label="Show what this version changed, not what changed since"
+            >
+              Only this
+            </Button>{/if}
+        </div>{/if}
+    </div>
+    <div class="view">
+      {#if picture && current}<div class="room">
+          <img src={`/api${url(`/version/${current.id}?raw=1`)}`} alt={`${path}, ${ago(current.at)}`} />
+        </div>
+      {:else if shown?.now.binary}<p class="faint">
+          This version holds bytes, not text, so there is nothing to compare. You can still go back to it.
+        </p>
+      {:else if sides}<Compare {...sides} {active} />{/if}
+    </div>
+  </div>{/if}
 
 <style>
   .history {

@@ -61,7 +61,7 @@ export class ObjectTimeline extends Timeline {
         break;
       }
       case "c":
-        this.enter(r[1], n - 1);
+        this.enter(r[1]);
         this.vars.push(new Map());
         break;
       case "r":

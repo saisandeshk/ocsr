@@ -1,7 +1,7 @@
 <script lang="ts">
   // One box for everything: a pasted link opens, words search your whole library, and every command is here too.
   // A lookup borrows the box for one thing, such as the files of the workspace.
-  import { ArrowRight, Command as Cmd, Globe, Search } from "@lucide/svelte";
+  import { ChevronRight, Globe, Search } from "@lucide/svelte";
   import { flushSync } from "svelte";
   import { command, commands, keysOf, run } from "../core/commands.svelte";
   import { desk, identify, openLink } from "../core/desk.svelte";
@@ -58,6 +58,13 @@
     if (!chosen) lookup?.leave?.();
   };
   const hide = () => el.close();
+  /** A title without its number and its punctuation. */
+  const plain = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/^[\d.]+\s+/, "")
+      .replace(/[^\p{L}\p{N}.]+/gu, " ")
+      .trim();
   const match = (title: string, words: string[]) => {
     const t = title.toLowerCase();
     let s = 0;
@@ -68,15 +75,30 @@
     }
     return s / Math.sqrt(t.length);
   };
+  /** What can be done changes while the palette is open: a workspace arrives, a program ends. */
+  const able = $derived(
+    open && !lookup
+      ? Object.values(commands)
+          .filter((c) => c.when?.() ?? true)
+          .map((c) => c.id)
+          .join(" ")
+      : "",
+  );
+  let asked = "";
   $effect(() => {
-    if (!open) return;
+    if (!open) return void (asked = "");
+    void able;
     const text = q.trim();
     const mode = only;
     const stop = new AbortController();
     const own = lookup;
-    at = 0;
+    // Another question starts at the top, and an Enter that waited was meant for the one before.
+    if (asked !== `${mode}\n${q}`) {
+      at = 0;
+      waiting = null;
+    }
+    asked = `${mode}\n${q}`;
     ready = "\0";
-    waiting = null;
     const wait = setTimeout(
       async () => {
         if (own && !text.startsWith(">")) {
@@ -116,7 +138,7 @@
           rows: c.map((c) => ({
             title: c.title,
             note: c.group,
-            icon: c.icon || Cmd,
+            icon: c.icon || ChevronRight,
             keys: keysOf(c.id).split(" ")[0],
             run: () => {
               lately = [c.id, ...lately.filter((x) => x !== c.id)].slice(0, 30);
@@ -157,7 +179,14 @@
           );
           if (stop.signal.aborted) return;
           busy = false;
-          found.push(...lists.filter((l) => l.rows.length));
+          // What you typed the name of comes first, wherever it is from: a file, a lesson, a section of a book.
+          const near = (r: Row | undefined) => {
+            const title = plain(r?.title ?? "").replace(/^[\d.]+ /, "");
+            return title === plain(text) ? 2 : title.startsWith(plain(text)) ? 1 : 0;
+          };
+          const best = (l: Group) => (l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]));
+          for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
+          found.push(...lists.filter((l) => l.rows.length).sort((a, b) => best(b) - best(a)));
         }
         groups = [...found, ...(mode === "link" ? [] : commandRows.rows.length ? [commandRows] : [])];
         done(q);
@@ -300,7 +329,7 @@
                   {#each pieces(r.text) as [t, on]}{#if on}<b>{t}</b>{:else}{t}{/if}{/each}
                 </span>{/if}{#if r.note}<small class="cut">{r.note}</small>{/if}{#if r.keys}<kbd>
                   {pretty(r.keys)}
-                </kbd>{:else if s + i === at}<ArrowRight size={14} />{/if}
+                </kbd>{/if}
             </button>{/each}{:else}{#if q.trim() && !busy}<p class="none">
               {lookup
                 ? (lookup.none ?? "Nothing matches that.")
@@ -346,9 +375,6 @@
     color: var(--ink);
     font: 400 16px var(--sans);
     letter-spacing: -0.01em;
-  }
-  input::placeholder {
-    color: var(--ink-4);
   }
   #found {
     max-height: min(56vh, 480px);
@@ -415,7 +441,7 @@
   small {
     margin-left: auto;
     padding-left: 16px;
-    font: 400 12px/1 var(--sans);
+    font: 400 12px/1.45 var(--sans);
     color: var(--ink-4);
     max-width: 45%;
   }
@@ -426,11 +452,7 @@
   small + kbd {
     margin-left: 4px;
   }
-  button > :global(svg:last-child) {
-    margin-left: 8px;
-    color: var(--ink-3);
-    flex: none;
-  }
+
   .cut:nth-of-type(2) {
     flex: 0 1 auto;
     line-height: 1.3;

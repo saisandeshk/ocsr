@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, patience, shown, startDesk, type Desk } from "./lib/desk.ts";
 
 // The IDE as someone uses it, by keyboard: what only shows when the parts work together.
 let d: Desk;
@@ -21,6 +21,7 @@ async function space(name: string, files: Record<string, string>, tabs: string[]
   await d.api("POST", `/workspaces/${id}/files`, { do: "write", path: "", files });
   await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs, active: tabs.at(-1) ?? null } });
   await a.go("/w/" + id);
+  await a.page.waitForFunction((n) => document.title === n, name);
   await a.page.waitForSelector(tabs.length ? ".view-line" : ".blank");
   return id as string;
 }
@@ -107,10 +108,42 @@ test("a new name reaches files whose tabs were not looked at yet, letters typed 
   await a.page.locator(".monaco-editor.rename-box").waitFor();
   await keyboard.type("add");
   await keyboard.press("Enter");
-  await a.page.locator(".toast", { hasText: "Changed 3 files" }).waitFor();
+  await shown(a.page, a.page.locator(".toast", { hasText: "Changed 3 files" }));
   for (const [path, was] of Object.entries(files))
     await until(path, async () => (await text(id, path)) === was.replace(/\bsum\(/, "add("));
   await a.page.locator(".toast button", { hasText: "Undo" }).click();
   for (const [path, was] of Object.entries(files)) await until(path, async () => (await text(id, path)) === was);
   assert.deepEqual(a.errors, []);
+});
+
+test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {
+  const files = {
+    "a.c": "#include <stdio.h>\nint main(void)\n{\n    \n}\n",
+    "b.cpp": "#include <vector>\nint size(std::vector<int> &v) { return v.size(); }\n",
+  };
+  await space("Suggestions", files, ["b.cpp", "a.c"]);
+  const { keyboard } = a.page;
+  const ready = a.page.locator("button", { hasText: /^\s*clangd\s*$/ });
+  if (!(await ready.waitFor().then(() => true, () => false))) return t.skip("clangd is not here yet"); // prettier-ignore
+  const suggested = async (word: string) => {
+    await keyboard.press("Control+G");
+    await a.page.locator("dialog[open] input").waitFor();
+    await keyboard.type("4");
+    await keyboard.press("Enter");
+    await a.page.locator("dialog[open]").waitFor({ state: "detached" });
+    await keyboard.press("End");
+    await keyboard.type(word, { delay: 30 });
+    const row = a.page.locator(".suggest-widget.visible .monaco-list-row");
+    await row.first().waitFor();
+    await a.page.waitForTimeout(700);
+    const list = (await row.allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+    await keyboard.press("Escape");
+    for (const _ of word) await keyboard.press("Backspace");
+    return list;
+  };
+  const loop = await suggested("whi");
+  assert.equal(loop.filter((x) => /^while\b/.test(x)).length, 1, loop.join(" | "));
+  const names = await suggested("for");
+  assert.ok(!names.some((x) => x.includes("::")), names.join(" | "));
+  assert.ok((await suggested("prin")).some((x) => x.startsWith("printf")));
 });

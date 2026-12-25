@@ -29,11 +29,19 @@
   $effect(() => {
     if (!follow || want || i < 0) return;
     const row = box.querySelector<HTMLElement>(`[data-n="${i}"]`);
-    if (row)
-      box.scrollTo({
-        top: row.offsetTop - box.clientHeight * 0.32,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      });
+    if (!row) return;
+    const off = () => row.offsetTop - box.clientHeight * 0.32 - box.scrollTop;
+    const near = Math.abs(off()) < box.clientHeight * 2;
+    if (near && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return box.scrollBy({ top: off(), behavior: "smooth" });
+    // Passages far away have only a guessed height, and get their own when they come into view: the way there is corrected until it holds.
+    let frame = 0;
+    const land = (left: number) => {
+      box.scrollTop += off();
+      if (left) frame = requestAnimationFrame(() => land(left - 1));
+    };
+    land(6);
+    return () => cancelAnimationFrame(frame);
   });
   const hold = (el: HTMLElement) => {
     const off = [
@@ -56,7 +64,7 @@
   };
 </script>
 
-<div bind:this={box} class="said" {@attach hold}>
+<div bind:this={box} class={["said", { long: (lines.at(-1)?.at ?? 0) >= 3600 }]} {@attach hold}>
   {#each rows as { l, n } (n)}<p data-n={n} class={{ on: n === i, past: n < i }}>
       <button class="num" aria-label={`Go to ${clock(l.at)}`}>{clock(l.at)}</button><span>
         {#each cut(l.text) as t, k}{#if k % 2}<mark>{t}</mark>{:else}{t}{/if}{/each}
@@ -87,6 +95,9 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 52px;
     cursor: pointer;
+  }
+  .long p {
+    grid-template-columns: 72px minmax(0, 1fr);
   }
   p:hover {
     background: var(--hover);

@@ -43,6 +43,11 @@ const titles = () =>
 const state = () => (existsSync(join(local, "state")) ? readFileSync(join(local, "state"), "utf8").trim() : "");
 const close = (pids: number[]) =>
   pids.forEach((p) => look(`Stop-Process -Id ${p} -Force -ErrorAction SilentlyContinue`));
+/** Asks the desk through the tunnel, as the window does. */
+const desk = async (path: string): Promise<any> => {
+  const { origin, key } = JSON.parse(readFileSync(join(local, "helper", "config.json"), "utf8"));
+  return (await fetch(origin + path, { headers: { Authorization: "Bearer " + key } })).json();
+};
 const place = (name: string) => look(`[Environment]::GetFolderPath('${name}')`);
 
 /** Someone at a PowerShell window, as it is on a new laptop: no script files allowed. */
@@ -115,6 +120,47 @@ test("Enter goes on with the last workspace: a website beside the code", { timeo
   assert.match(titles(), /Linked lists/);
 });
 
+test(
+  "working there: find a file, run it, record it, and Ctrl+W closes a tab and not the window",
+  { timeout: 150_000 },
+  async (t) => {
+    /** `codes`: the way a keyboard sends keys. Without, the way touch keyboards and other programs do: they never say where on the keyboard a key is. */
+    const press = async (keys: string | number[], then = 1200) => {
+      const send =
+        typeof keys === "string"
+          ? `[Windows.Forms.SendKeys]::SendWait('${keys}')`
+          : `$k = Add-Type -PassThru -Name Keys -Namespace Real -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte place, uint how, UIntPtr more); [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint key, uint kind);'; $all = ${keys.join(", ")}; foreach ($x in $all) { $k::keybd_event($x, $k::MapVirtualKey($x, 0), 0, [UIntPtr]::Zero) }; [array]::Reverse($all); foreach ($x in $all) { $k::keybd_event($x, $k::MapVirtualKey($x, 0), 2, [UIntPtr]::Zero) }`;
+      look(
+        `Add-Type -AssemblyName System.Windows.Forms; $w = Get-Process | Where-Object { $_.MainWindowTitle -match 'Linked lists' } | Select-Object -First 1; $null = (New-Object -ComObject WScript.Shell).AppActivate($w.Id); Start-Sleep -Milliseconds 300; ${send}`,
+      );
+      await wait(then);
+    };
+    const [ctrl, enter, w] = [0x11, 0x0d, 0x57];
+    const here = async () => (await desk("/api/workspaces")).find((x: { name: string }) => x.name === "Linked lists");
+    try {
+      await press("^p");
+      await press("reverse.c");
+      await press("{ENTER}", 6000);
+      const { id, file } = await here();
+      assert.equal(file, "reverse.c", "the file is open");
+      await press([ctrl, enter], 8000);
+      const said = (await desk(`/api/run/${id}/said`)).text;
+      t.diagnostic(said);
+      assert.match(said, /25\s+16\s+9\s+4\s+1/, "it ran");
+    } finally {
+      picture("3-run");
+    }
+    await press("^+{ENTER}", 8000);
+    await press("{RIGHT}".repeat(14), 1500);
+    picture("4-recorded");
+    await press([ctrl, w], 3500);
+    picture("5-tab-closed");
+    t.diagnostic(titles());
+    assert.match(titles(), /Linked lists/, "the window is still there");
+    assert.notEqual((await here()).file, "reverse.c", "the tab is closed");
+  },
+);
+
 test("the command says how things are, and the icon opens the same desk again", { timeout: 90_000 }, async (t) => {
   ps.type("ocsr status");
   const said = await ps.hears(/Folder[\s\S]*PS .*>/);
@@ -122,7 +168,7 @@ test("the command says how things are, and the icon opens the same desk again", 
   assert.match(said, /Tunnel\s+up/);
   look(`Invoke-Item '${join(place("Desktop"), "ocsr.lnk")}'`);
   await wait(8000);
-  picture("3-from-the-icon");
+  picture("6-from-the-icon");
   assert.equal(keepers().length, 1, "one keeper however many windows");
   assert.equal(tunnels().length, 1, "one tunnel however many windows");
 });
@@ -151,7 +197,7 @@ test("without a second computer: ocsr in WSL opens the same way", { timeout: 180
   await until("the desk", () => state().startsWith("up"));
   await until("the window", () => windows().length);
   await wait(10_000);
-  picture("4-wsl");
+  picture("7-wsl");
   assert.match(titles(), /ocsr/i);
   close(windows());
 });

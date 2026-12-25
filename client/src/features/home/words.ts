@@ -11,8 +11,8 @@ export function ago(at: number, now = Date.now()): string {
   if (s < 3600) return near.format(-Math.floor(s / 60), "minute");
   if (days <= 0 || s < 6 * 3600) return near.format(-Math.floor(s / 3600), "hour");
   if (days === 1) return "Yesterday";
-  if (days < 7) return new Date(at).toLocaleDateString("en", { weekday: "long" });
-  return new Date(at).toLocaleDateString("en", {
+  if (days < 7) return new Date(at).toLocaleDateString("en-GB", { weekday: "long" });
+  return new Date(at).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     ...(now - at > 300 * day ? { year: "numeric" } : {}),

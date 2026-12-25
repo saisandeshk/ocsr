@@ -99,6 +99,8 @@ The look, the editor and the keys are in the app's settings. What belongs to the
 | `address` | how laptops reach it, such as `"you@machine.example.org:2222"` | the address your SSH came in on |
 | `books` | folders whose PDFs appear in the library, such as `["~/Books"]`. Also in the library itself | none |
 | `sources` | where the courses come from, one by one | see [other courses](MOVING.md#other-courses) |
+| `ask` | a program of your own that [answers questions](MOVING.md#someone-else-who-answers) | none |
+| `fetch` | `"later"` waits with the helpers for C and Python, about 70 MB to download, until you open such a file | right after the first start |
 
 A complete one:
 
@@ -158,4 +160,5 @@ Whatever is wrong, `ocsr status` on the laptop and `ocsr doctor` on the machine 
 - The desk listens on `127.0.0.1` only. From another computer the way in is SSH.
 - Each laptop has a key of its own on the machine, limited to opening the tunnel (`restrict,port-forwarding`). It cannot start a shell.
 - The desk asks for its own key as well, on every request. Other people with an account on the machine can reach the port, but not get past that.
+- What your own programs serve on the machine (`localhost:8080`) reaches your laptop through the desk, behind the same two keys. No port is opened for it.
 - Someone with both keys can run programs as you. If a laptop is lost, run `ocsr laptop remove NAME` and `ocsr key new` on the machine.

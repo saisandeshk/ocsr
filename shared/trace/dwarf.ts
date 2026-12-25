@@ -45,6 +45,16 @@ class Reader {
     const lo = this.u32();
     return lo + this.s32() * 2 ** 32;
   }
+  /** The number that `read` finds, right to its last digit however large it is. */
+  exact(read: "s64" | "leb" | "sleb"): number | bigint {
+    const from = this.i;
+    const n = this[read]();
+    if (Number.isSafeInteger(n)) return n;
+    if (read === "s64") return this.v.getBigInt64(from, true);
+    let x = 0n;
+    for (let i = this.i - 1; i >= from; i--) x = (x << 7n) | BigInt(this.d[i] & 127);
+    return read === "leb" ? x : BigInt.asIntN((this.i - from) * 7, x);
+  }
   leb() {
     let r = 0;
     let m = 1;
@@ -169,8 +179,10 @@ const AT: Record<number, string> = {
   0x15: "discr",
   0x16: "discrValue",
   0x1b: "dir",
+  0x1d: "container",
   0x1c: "value",
   0x22: "inline",
+  0x25: "producer",
   0x2f: "upper",
   0x31: "origin",
   0x34: "artificial",
@@ -191,6 +203,7 @@ const AT: Record<number, string> = {
   0x72: "strBase",
   0x73: "addrBase",
   0x74: "rangeBase",
+  0x8c: "placeBase",
 };
 const T = {
   array: 1,
@@ -234,6 +247,7 @@ type Unit = {
   strBase: number;
   addrBase: number;
   rangeBase: number;
+  placeBase: number;
 };
 type Die = { tag: number; at: number; kids: Die[]; parent: Die | null; unit: Unit; [attribute: string]: any };
 type Abbrev = { tag: number; kids: boolean; attrs: [string | undefined, number, number][] };
@@ -264,7 +278,17 @@ class Entries {
         abbrevs = r.u32();
         r.u8();
       }
-      this.units.push({ at, next: end, version, abbrevs, body: r.i, strBase: 8, addrBase: 8, rangeBase: 12 });
+      this.units.push({
+        at,
+        next: end,
+        version,
+        abbrevs,
+        body: r.i,
+        strBase: 8,
+        addrBase: 8,
+        rangeBase: 12,
+        placeBase: 12,
+      });
       r.i = end;
     }
   }
@@ -303,7 +327,7 @@ class Entries {
     this.tables.set(at, t);
     return t;
   }
-  private value(u: Unit, form: number, implicit: number, wanted: boolean): any {
+  private value(u: Unit, form: number, implicit: number, wanted: boolean, exact = false): any {
     const r = this.info;
     const indexed = (i: number) => () => {
       const o = this.section(".debug_str_offsets");
@@ -320,7 +344,7 @@ class Entries {
       case 0x20:
         return r.u64();
       case 0x07:
-        return r.s64();
+        return exact ? r.exact("s64") : r.s64();
       case 0x05:
         return r.u16();
       case 0x06:
@@ -330,9 +354,9 @@ class Entries {
       case 0x0c:
         return r.u8();
       case 0x0d:
-        return r.sleb();
+        return exact ? r.exact("sleb") : r.sleb();
       case 0x0f:
-        return r.leb();
+        return exact ? r.exact("leb") : r.leb();
       case 0x1e:
         return r.take(16);
       case 0x08:
@@ -395,6 +419,8 @@ class Entries {
         const i = r.leb();
         return { index: i };
       }
+      case 0x16:
+        return this.value(u, r.leb(), implicit, wanted, exact);
       default:
         throw new Error(`The debug information uses a form this reader does not know (0x${form.toString(16)}).`);
     }
@@ -418,7 +444,7 @@ class Entries {
       const a = table.get(code)!;
       const die: Die = { tag: a.tag, at, kids: [], parent: into, unit: u };
       for (const [name, form, implicit] of a.attrs) {
-        const v = this.value(u, form, implicit, name !== undefined);
+        const v = this.value(u, form, implicit, name !== undefined, name === "discrValue" || name === "value");
         if (name === undefined) continue;
         if (name === "high" && form !== 0x01 && form !== 0x1b && !(form >= 0x29 && form <= 0x2c)) die.highIsSize = true;
         die[name] = v;
@@ -427,6 +453,7 @@ class Entries {
         if (die.strBase) u.strBase = die.strBase;
         if (die.addrBase) u.addrBase = die.addrBase;
         if (die.rangeBase) u.rangeBase = die.rangeBase;
+        if (die.placeBase) u.placeBase = die.placeBase;
         if (onlyRoot) {
           die.partial = true;
           return (u.root = die);
@@ -493,6 +520,52 @@ class Entries {
         list.push([a, a + r.leb()]);
       } else return list;
     }
+  }
+  /** Where a variable is, address by address, when its place changes on the way through a function. */
+  places(d: Die): { from: number; to: number; place: Uint8Array }[] {
+    const where = d.location;
+    if (where === undefined || where instanceof Uint8Array) return [];
+    const u = d.unit;
+    const list: { from: number; to: number; place: Uint8Array }[] = [];
+    let base = u.root?.low || 0;
+    if (u.version < 5) {
+      const r = this.section(".debug_loc");
+      r.i = where;
+      while (!r.end) {
+        const a = r.u64();
+        const b = r.u64();
+        if (!a && !b) break;
+        if (a > 2 ** 63) base = b;
+        else list.push({ from: base + a, to: base + b, place: r.take(r.u16()) });
+      }
+      return list;
+    }
+    const r = this.section(".debug_loclists");
+    const index = (i: number) => {
+      const o = this.section(".debug_addr");
+      o.i = u.addrBase + i * 8;
+      return o.u64();
+    };
+    if (typeof where === "object") {
+      r.i = u.placeBase + where.index * 4;
+      r.i = u.placeBase + r.u32();
+    } else r.i = where;
+    while (!r.end) {
+      const k = r.u8();
+      if (k === 1) base = index(r.leb());
+      else if (k === 6) base = r.u64();
+      else if (k >= 2 && k <= 8) {
+        let from = 0;
+        let to = Infinity;
+        if (k === 2) [from, to] = [index(r.leb()), index(r.leb())];
+        else if (k === 3) to = (from = index(r.leb())) + r.leb();
+        else if (k === 4) [from, to] = [base + r.leb(), base + r.leb()];
+        else if (k === 7) [from, to] = [r.u64(), r.u64()];
+        else if (k === 8) to = (from = r.u64()) + r.leb();
+        list.push({ from, to, place: r.take(r.leb()) });
+      } else break;
+    }
+    return list;
   }
   /** An attribute of the entry, or of the declaration it completes. */
   get(d: Die | undefined, name: string): any {
@@ -746,10 +819,12 @@ function readFrames(elf: Elf, wanted: (low: number) => boolean) {
   return rules;
 }
 
-/** A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
+/** What the first instructions of a function say about its frame.
+ *  A function with wide values (AVX) moves its frame down to a round address. How far that is from the frame's usual top
  *  differs from call to call, so its places are counted from the round address instead. Every stop can work that out
  *  from a register, as (register + offset) & mask. */
-type Round = {
+type Opening = {
+  /** 0 when nothing is rounded: the places are counted from the usual top. */
   mask: number;
   /** The offset from the stack pointer where the function is entered, and from rbp in its body. */
   entry: number;
@@ -759,7 +834,7 @@ type Round = {
   sp?: number;
   top?: number;
 };
-function roundOf(code: Uint8Array): Round | undefined {
+function openingOf(code: Uint8Array): Opening | undefined {
   let i = 0;
   const is = (...b: number[]) => b.every((x, k) => code[i + k] === x) && (i += b.length) > 0;
   const s8 = () => (code[i++] << 24) >> 24;
@@ -780,7 +855,6 @@ function roundOf(code: Uint8Array): Round | undefined {
   let before = 0;
   while (push()) before += 8;
   const mask = and();
-  if (!mask) return;
   let room = 0;
   for (;;)
     if (push()) room += 8;
@@ -791,7 +865,10 @@ function roundOf(code: Uint8Array): Round | undefined {
       room -= s32(); // a large frame is taken page by page, in a loop
       if (!is(0x48, 0x81, 0xec, 0, 16, 0, 0, 0x48, 0x83, 0x0c, 0x24, 0, 0x4c, 0x39, 0xdc, 0x75, 0xef)) return;
     } else if (!is(0x48, 0x83, 0x0c, 0x24, 0)) break;
-  return { mask, entry: -8 - before, body: -before, sp: -room };
+  // gcc sometimes prepares for rounding, finds that it is not needed, and still counts from the stack pointer.
+  return mask
+    ? { mask, entry: -8 - before, body: -before, sp: -room }
+    : { mask, entry: 8, body: 16, sp: -16 - before - room };
 }
 
 /* ── Names, as the programmer wrote them ─────────────────────────────────── */
@@ -912,7 +989,12 @@ class Types {
         const bits = { name, size };
         if (enc === 2) return { k: "bool", ...bits };
         if (enc === 3) return { k: "complex", ...bits };
-        if (enc === 4) return { k: "float", ...bits };
+        if (enc === 0x80 && /^complex /.test(name))
+          return { k: "complex", signed: !/unsigned/.test(name), whole: true, ...bits };
+        if (enc === 4 || enc === 15) {
+          const as = enc === 15 ? "decimal" : /bf16/.test(name) ? "brain" : /128/.test(name) ? "quad" : undefined;
+          return { k: "float", ...(as ? { as } : {}), ...bits };
+        }
         if (enc === 0x10 || ((enc === 6 || enc === 8) && /^(char|char8_t)$/.test(name)))
           return { k: "char", signed: enc === 6, ...bits };
         return { k: "int", signed: enc === 5 || enc === 6, ...bits };
@@ -964,7 +1046,7 @@ class Types {
         };
       }
       case T.memberPointer:
-        return { k: "opaque", name: "member pointer", size: 8 };
+        return this.toMember(d);
       case T.subroutine:
         return { k: "function", name: this.signature(d, ""), size: 1 };
       case T.unspecified:
@@ -973,12 +1055,12 @@ class Types {
         const under = this.strip(this.of(d.type));
         const names = d.kids
           .filter((k) => k.tag === T.enumerator)
-          .map((k): [string, number] => [String(e.get(k, "name")), Number(k.value)]);
+          .map((k): [string, string] => [String(e.get(k, "name")), String(k.value)]);
         return {
           k: "enum",
           name: tidy(name) || "enum",
           size,
-          signed: under?.k === "int" ? !!under.signed : names.some((n) => n[1] < 0),
+          signed: under?.k === "int" ? !!under.signed : names.some((n) => n[1].startsWith("-")),
           names,
         };
       }
@@ -1002,9 +1084,17 @@ class Types {
         const n = this.name(of);
         const inner = /^(.*?)(\[.*)$/.exec(n);
         const dims = counts.map((c) => `[${typeof c === "number" && c >= 0 ? c : ""}]`).join("");
+        const language = this.language(d);
         return {
           k: "array",
-          name: inner ? inner[1] + dims + inner[2] : n + dims,
+          name:
+            language === "Zig"
+              ? dims + n
+              : language === "Rust"
+                ? counts.reduceRight<string>((s, c) => `[${s}; ${typeof c === "number" && c >= 0 ? c : "?"}]`, n)
+                : inner
+                  ? inner[1] + dims + inner[2]
+                  : n + dims,
           size: 0,
           of,
           counts: counts.length ? counts : [-1],
@@ -1018,8 +1108,16 @@ class Types {
         return { k: "opaque", name: tidy(name) || "?", size };
     }
   }
+  private toMember(d: Die): Type {
+    const of = this.of(d.container);
+    const what = d.type === undefined ? undefined : this.e.find(d.type);
+    const star = `${this.name(of)}::*`;
+    return what?.tag === T.subroutine
+      ? { k: "member", name: this.signature(what, `(${star})`), size: 16, of, function: true }
+      : { k: "member", name: `${this.name(this.of(d.type))} ${star}`, size: 8, of, function: false };
+  }
   private signature(d: Die, middle: string) {
-    const args = d.kids.filter((k) => k.tag === T.param).map((k) => this.name(this.of(k.type)));
+    const args = d.kids.filter((k) => k.tag === T.param && !k.artificial).map((k) => this.name(this.of(k.type)));
     return `${this.name(this.of(d.type))} ${middle}(${args.join(", ") || "void"})`;
   }
   private struct(d: Die, raw: string, size: number): Type {
@@ -1077,7 +1175,7 @@ class Types {
             const m = v.kids.find((x) => x.tag === T.member);
             return (
               m && {
-                is: v.discrValue === undefined ? null : Number(v.discrValue),
+                is: v.discrValue === undefined ? null : String(v.discrValue),
                 member: { name: String(e.get(m, "name") ?? ""), type: this.of(m.type), at: Number(m.offset ?? 0) },
               }
             );
@@ -1092,6 +1190,7 @@ class Types {
     const std = this.qualified(d);
     if (
       /^(std|__gnu_cxx|alloc|core)::/.test(std) ||
+      (t.members.length === 2 && t.members.some((m) => m.name === "payload") && this.language(d) === "Zig") ||
       name === "&str" ||
       name.startsWith("&[") ||
       name.startsWith("&mut [") ||
@@ -1108,6 +1207,15 @@ class Types {
     return this.list;
   }
   /** In C a structure's name comes with its keyword. */
+  /** Zig calls itself C there, and only says who wrote it. */
+  private language(d: Die): "Zig" | "Rust" | "C" {
+    const root = d.unit.root;
+    return Number(root?.language) === 0x1c
+      ? "Rust"
+      : String(this.e.get(root, "producer") ?? "").startsWith("zig")
+        ? "Zig"
+        : "C";
+  }
   private inC(d: Die) {
     return [1, 2, 0x0c, 0x1d, 0x2c, 0x3e].includes(Number(d.unit.root?.language));
   }
@@ -1169,6 +1277,25 @@ class Types {
       const a = this.align(type);
       return Math.ceil(header / a) * a;
     };
+    const payload = t.members.find((m) => m.name === "payload");
+    if (payload && t.members.length === 2 && this.language(d) === "Zig") {
+      const mark = t.members.find((m) => m !== payload)!;
+      const kinds = this.strip(mark.type);
+      const held = this.strip(payload.type);
+      if (mark.name === "some") return { as: "optional", of: payload.type, has: mark.at, at: payload.at, none: "null" };
+      if (mark.name === "error")
+        return { as: "result", of: payload.type, at: payload.at, error: mark.at, errors: mark.type };
+      if (mark.name === "tag" && kinds?.k === "enum" && held?.k === "struct")
+        t.cases = {
+          at: mark.at,
+          size: kinds.size,
+          of: kinds.names.map(([name, is]) => {
+            const m = held.members.find((x) => x.name === name);
+            return { is, member: { name, type: m?.type ?? -1, at: payload.at + (m?.at ?? 0) } };
+          }),
+        };
+      return;
+    }
     switch (head) {
       case "basic_string": {
         const s = p("_M_dataplus", "_M_p");
@@ -1632,7 +1759,7 @@ export function describe(
     const s = [...elf.sections.values()].find((s) => s.code && at >= s.at && at < s.at + s.size);
     return s ? s.body.subarray(at - s.at) : new Uint8Array();
   };
-  const rounds = new Map<Fn, Round>();
+  const rounds = new Map<Fn, Opening>();
   const plan: string[] = [];
   for (const { fn: f, base, die } of bases) {
     if (!mine.includes(f)) continue;
@@ -1641,12 +1768,22 @@ export function describe(
     const list = rules.get(f.low) ?? [inside];
     const settled =
       list.find((x) => x.reg === 6) ?? list.findLast((x) => x.off === Math.max(...list.map((y) => y.off))) ?? inside;
-    const round = roundOf(codeAt(f.low));
-    if (round) rounds.set(f, round);
+    const opening = openingOf(codeAt(f.low));
+    const round = opening?.mask ? opening : undefined;
+    if (round) {
+      rounds.set(f, round);
+      f.round = true;
+    }
     f.saved = round ? [[6, round.fp ?? null]] : settled.saved.filter((x) => x[0] !== 16);
     // Once the function has begun, rbp or the stack pointer is the frame's top less a constant.
     const held = (reg: number): Loc | undefined => {
-      const fixed = round ? (reg === 6 ? round.fp : reg === 7 ? round.sp : undefined) : reg === settled.reg ? -settled.off : undefined; // prettier-ignore
+      const fixed = round
+        ? { 6: round.fp, 7: round.sp }[reg]
+        : reg === settled.reg
+          ? -settled.off
+          : reg === 7 && settled.reg === 6
+            ? opening?.sp
+            : undefined;
       return fixed !== undefined ? { in: "frame", at: fixed } : reg === 7 ? undefined : { in: "register", at: reg };
     };
     const op = base?.[0];
@@ -1664,11 +1801,24 @@ export function describe(
       for (const k of d.kids) {
         if (k.tag === T.param || k.tag === T.variable) {
           const name = String(e.get(k, "name") ?? "");
-          const l = locate(k.location, frameBase, held);
-          if (!name || (!l && k.location === undefined)) continue;
+          if (!name) continue;
+          let l = locate(k.location, frameBase, held);
+          // It begins in a register and is soon put into the frame, where it can be read from then on.
+          const long = new Map<string, number>();
+          let most = 0;
+          for (const x of l ? [] : e.places(k)) {
+            const it = locate(x.place, frameBase, held);
+            const key = it && it.in !== "register" ? JSON.stringify(it) : "";
+            const length = (long.get(key) ?? 0) + x.to - x.from;
+            long.set(key, length);
+            if (key && length > most) [l, most] = [it, length];
+          }
           if (!l) continue;
           if (l.in === "register") registers |= 1 << l.at;
-          if (/^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg)/.test(name)) continue;
+          if (
+            /^__(func__|PRETTY_FUNCTION__|FUNCTION__|for_range|for_begin|for_end|in_chrg|closure|vtt_parm)/.test(name)
+          )
+            continue;
           f.vars.push({
             name,
             type: types.of(e.get(k, "type")),
@@ -1694,7 +1844,7 @@ export function describe(
           (flat(types, f.returns).some((x) => x.float) ? 2 : 0) |
           (flat(types, f.returns).some((x) => x.wide) ? 4 : 0);
     const fp = round ? (round.fp === undefined ? 0 : -round.fp) : (list.find((x) => x.reg === 6)?.off ?? 0);
-    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : 0;
+    const sp = round ? -(round.sp ?? 0) : settled.reg === 7 ? settled.off : -(opening?.sp ?? 0);
     plan.push(
       `fn ${f.low.toString(16)} ${f.high.toString(16)} ${fp} ${sp} ${back} ${round?.mask ?? -1} ${round?.body ?? 0}`,
     );

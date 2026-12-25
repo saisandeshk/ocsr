@@ -31,6 +31,13 @@ export const town = () =>
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/three":
         return html(page("Page three", `<h1>Three</h1>${long}`));
+      case "/own": // code inside an element of its own, as on MDN, after a folded menu
+        return html(
+          page(
+            "Its own elements",
+            `<nav style="height:0;overflow:hidden"><a href="/two">Reduce it</a></nav><h1>Own</h1><p>To reduce is to fold.</p><my-code class="brush: js"></my-code>${long}<script>document.querySelector("my-code").attachShadow({mode:"open"}).innerHTML="<pre style='height:300px'><code>const total = list.reduce(add);\\nlog(total);</code></pre>"</script>`,
+          ),
+        );
       case "/icon.svg":
         r.writeHead(200, { "Content-Type": "image/svg+xml" });
         return r.end(
@@ -62,6 +69,12 @@ export const town = () =>
             `<h1>Buster</h1><script>try{if(top!==self)top.location=self.location}catch(e){document.title="Could not leave"}</script>`,
           ),
         );
+      case "/late": // writes itself anew when it is already there
+        return html(
+          `<!doctype html><title>Late</title><script>setTimeout(()=>{document.open();document.write('<!doctype html><title>Late</title><style>body{background:#fff;color:#111}</style><h1>Written late</h1><p>'+'words '.repeat(80));document.close()},300)</script><p>Wait`,
+        );
+      case "/silent":
+        return;
       case "/paper.pdf":
         r.writeHead(200, { "Content-Type": "application/pdf" });
         return r.end("%PDF-1.4\n");

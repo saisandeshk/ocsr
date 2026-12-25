@@ -1,12 +1,14 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { BookOpen, Bug, ChartSpline, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
+  import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
+  import { emit } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
   import Find from "../terminal/Find.svelte";
@@ -168,6 +170,13 @@
           >
             Plots
           </Button>{/if}
+        {#if done && s.ok === false && can("ask.open")}<Button
+            look="quiet"
+            size="s"
+            icon={Hand}
+            label="Ask what went wrong"
+            onclick={() => emit("ask", { question: "What went wrong?" })}
+          />{/if}
         {#if s.lang !== "sql"}<Button
             look="quiet"
             size="s"
@@ -230,12 +239,13 @@
       }}
     />{/if}
   <div class={["term", { blank: !s }]} bind:this={host}></div>
-  {#if !s}<div class="none">
-      <p>What your program prints appears here.</p>
-      {#if runner.path}<Button look="line" onclick={() => runner.run()} keys="Mod+Enter">
-          Run {runner.path.split("/").pop()}
-        </Button>{:else}<p class="faint">Open a program, then press {pretty("Mod+Enter")}</p>{/if}
-    </div>{/if}
+  {#if !s}<Blank over>
+      What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
+          "Mod+Enter",
+        )}.{/if}{#snippet action()}{#if runner.path}<Button onclick={() => runner.run()} keys="Mod+Enter">
+            Run {runner.path.split("/").pop()}
+          </Button>{/if}{/snippet}
+    </Blank>{/if}
 </div>
 
 <style>
@@ -376,7 +386,7 @@
   .hint {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 5px;
     flex: none;
     height: 30px;
     padding: 0 13px 0 10px;
@@ -416,10 +426,7 @@
     outline: none;
   }
   textarea:focus {
-    border-color: var(--path-mid);
-  }
-  textarea::placeholder {
-    color: var(--ink-4);
+    border-color: var(--path-line);
   }
   .term {
     flex: 1;
@@ -429,17 +436,7 @@
   .blank {
     visibility: hidden;
   }
-  .none {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 12px;
-    padding: 16px;
-    color: var(--ink-3);
-    text-align: center;
-  }
+
   @container (max-width: 420px) {
     .vals {
       display: none;

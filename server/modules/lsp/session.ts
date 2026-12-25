@@ -57,6 +57,8 @@ export function applied(text: string, changes: { range?: any; text: string }[]) 
   return text;
 }
 
+/** What a server calls the work of reading all files. */
+const reads = /index|load|graph|scan|workspace/i;
 /** Takes messages out of a stream. Large ones arrive in many pieces, which are joined once. */
 function frames(stream: Readable, take: (m: Message) => void) {
   let parts: Buffer[] = [];
@@ -113,6 +115,9 @@ export class Session {
   private since = 0;
   private told = "";
   private work = new Map<string, string>();
+  /** When it was last given files to read, and when it last had read them all. */
+  private fed = 0;
+  private went = 0;
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
 
@@ -165,6 +170,7 @@ export class Session {
         stdio: ["pipe", "pipe", "pipe"],
       });
       this.child = p;
+      this.went = 0;
       this.launching = false;
       this.note(`Started ${l.cmd}`);
       const over = (why: string) => {
@@ -199,7 +205,7 @@ export class Session {
       }
       this.say("initialized", {});
       this.live = true;
-      this.since = Date.now();
+      this.since = this.fed = Date.now();
       this.told = "";
       this.follow();
       for (const [path, d] of this.docs) this.open(path, d);
@@ -315,12 +321,25 @@ export class Session {
       const title = v.title || this.work.get(p.token)?.split("\t")[0] || "";
       const more =
         v.percentage !== undefined ? `${Math.round(v.percentage)}%` : /^\d+\/\d+/.exec(v.message || "")?.[0] || "";
-      if (v.kind === "end") this.work.delete(p.token);
-      else this.work.set(p.token, `${title}\t${more}`);
+      if (v.kind === "end") {
+        this.work.delete(p.token);
+        if (reads.test(title)) this.went = Date.now();
+      } else this.work.set(p.token, `${title}\t${more}`);
       if (!this.timers.has("work"))
         this.soon("work", 300, () => this.every({ method: "ocsr/work", params: { message: this.busy } }));
     } else if (m.method === "window/logMessage" || m.method === "window/showMessage") {
       if (p.type <= 2) this.note(p.message);
+    }
+  }
+  /** Where a name is used is known only when every file has been read. Asked sooner, clangd renames in some and leaves the others. */
+  private async read() {
+    for (const end = Date.now() + 20_000; this.live && Date.now() < end;) {
+      const long = Date.now() - this.fed;
+      // Quiet can also mean that a slow machine has not begun. One that always says when it is done is waited for, unless
+      // it was only told of something that leaves it nothing to read.
+      const done = this.spec.tells ? this.went >= this.fed || (this.went > 0 && long > 2000) : long > 300;
+      if (done && ![...this.work.values()].some((w) => reads.test(w))) return;
+      await sleep(40);
     }
   }
   get busy() {
@@ -457,6 +476,7 @@ export class Session {
     const now = JSON.stringify(s);
     if (s && now !== this.told) {
       this.told = now;
+      this.fed = Date.now();
       this.say("workspace/didChangeConfiguration", { settings: s });
     }
   }
@@ -613,7 +633,10 @@ export class Session {
           reply({ result: null });
         },
       );
-    void this.ask(m.method, p, (id) => w.asked.set(m.id!, id)).then(reply);
+    const everywhere = /^textDocument\/(rename|references|implementation)$/.test(m.method);
+    void (everywhere ? this.read() : Promise.resolve())
+      .then(() => this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)))
+      .then(reply);
   }
   /** The text the server holds for a document. */
   text(path: string) {

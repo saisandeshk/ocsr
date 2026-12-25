@@ -29,6 +29,8 @@ import {
 const PAGE = 4096;
 const GRAIN = 8;
 const REGISTERS = 256;
+/** No program has memory above this. An address read from memory that nobody has set yet may well say so. */
+const HIGHEST = 2 ** 47;
 const SCRATCH = 2 ** 50;
 const LIST = 200;
 const DEEP = 60;
@@ -119,12 +121,15 @@ type Owner = {
   frame: number;
   passed?: boolean;
 };
-type Slot = { fn: Fn; frame: number };
+/** `over`: it has reached its end. What is called from there on is not called by it, however near its frame lies. */
+type Slot = { fn: Fn; frame: number; over?: boolean };
 
 export class NativeTimeline extends Timeline {
   program: Program;
   private types: Type[];
   private bias = 0;
+  private planned: number;
+  private zig: boolean;
   private tls = 0;
   private memory = new Memory();
   private cursor = -1;
@@ -168,6 +173,8 @@ export class NativeTimeline extends Timeline {
         quiet: [...program.points.quiet],
       },
     };
+    this.planned = program.points.at.length;
+    this.zig = program.files.some((f) => f.endsWith(".zig"));
     this.types = program.types;
     this.files = program.files;
     this.sources = sources;
@@ -243,9 +250,8 @@ export class NativeTimeline extends Timeline {
       } else if (tag === 2) {
         const n = number();
         const at = number();
-        const p = this.program.points;
-        const near = atMost(p.at, at, this.program.points.quiet.length > n ? n : p.at.length);
-        this.after(n, at, near);
+        // Only the places of the plan are in the order of their addresses.
+        this.after(n, at, atMost(this.program.points.at, at, this.planned));
       } else if (tag === 3) {
         const e = d[i++] === 2;
         const size = number();
@@ -262,8 +268,11 @@ export class NativeTimeline extends Timeline {
       else if (tag === 6) {
         const size = d[i++];
         if (this.top >= 0) {
-          this.results.set(this.top, d.slice(i, i + size));
-          this.leaving();
+          this.slots[this.top].over = true;
+          if (size) {
+            this.results.set(this.top, d.slice(i, i + size));
+            this.leaving();
+          }
         }
         i += size;
       } else if (tag === 7) {
@@ -363,11 +372,11 @@ export class NativeTimeline extends Timeline {
     if (this.last) {
       this.fresh = true;
     } else if (entry) {
-      while (slot && slot.frame <= top && this.near(slot.frame, top)) {
+      while (slot && (slot.over || (slot.frame <= top && this.near(slot.frame, top)))) {
         this.leave();
         slot = this.slots[this.top];
       }
-      this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+      this.slots[this.enter(fn.name)] = { fn, frame: top };
     } else {
       let c = this.top;
       while (c >= 0 && (this.slots[c].frame !== top || this.slots[c].fn !== fn)) c = this.calls[c].parent;
@@ -376,7 +385,7 @@ export class NativeTimeline extends Timeline {
           this.leave();
           slot = this.slots[this.top];
         }
-        this.slots[this.enter(fn.name, this.length - 1)] = { fn, frame: top };
+        this.slots[this.enter(fn.name)] = { fn, frame: top };
       } else while (this.top !== c) this.leave();
     }
     if (!this.highest || (top > this.highest && this.near(top, this.highest))) this.highest = top;
@@ -432,6 +441,7 @@ export class NativeTimeline extends Timeline {
   }
   /** The last step in (since, n] whose memory shows a store to these bytes, or -1. */
   private written(at: number, size: number, since: number, n: number): number {
+    if (!(at >= 0 && at + size <= HIGHEST)) return -1;
     let best = -1;
     const look = (l: number[]) => {
       for (let i = atMost(l, n); i >= 0 && l[i] > since && l[i] > best; i--)
@@ -457,8 +467,27 @@ export class NativeTimeline extends Timeline {
     const passed = !!this.slots[call].fn.vars[i]?.param;
     return { since: this.calls[call].start - +passed, passed };
   }
+  /** Zig fills what is `undefined` with this byte, which tells no more than if nothing had been stored. */
+  private blank(at: number, size: number, n: number) {
+    if (!this.zig || !size || size > PAGE) return false;
+    for (let i = 0; i < size; i++) if (this.memory.byte(at + i) !== 0xaa) return false;
+    if (size > 1) return true;
+    // A single byte may well be meant. It is not when others came with it.
+    const k = this.written(at, 1, -1, n);
+    const wide = (from: number, to: number, starts: Column<Float64Array>, sizes: Column<any>) => {
+      for (let i = from; i < to; i++)
+        if (sizes.data[i] > 1 && starts.data[i] <= at && starts.data[i] + sizes.data[i] > at) return true;
+      return false;
+    };
+    return (
+      k >= 0 &&
+      (wide(k ? this.runEnd.data[k - 1] : 0, this.runEnd.data[k], this.runAt, this.runSize) ||
+        wide(k ? this.wroteEnd.data[k - 1] : 0, this.wroteEnd.data[k], this.wroteAt, this.wroteSize))
+    );
+  }
   /** Whether anything was stored here since its owner came to be. A moved block keeps what it held. */
   private isSet(at: number, size: number, o: Owner, n: number): boolean {
+    if (this.blank(at, size, n)) return false;
     if (o.passed || this.written(at, size, o.since, n) >= 0) return true;
     if (o.id[0] !== "b") return o.id[0] === "g" || o.id[0] === "s";
     const b = this.blocks[Number(o.id.slice(1))];
@@ -595,6 +624,7 @@ export class NativeTimeline extends Timeline {
       ...more,
     });
     if (!t) return v("opaque", "?");
+    if (t.k === "int" && !t.size) return v("none", t.name === "()" ? "()" : "{}"); // a type with only one value
     switch (t.k) {
       case "int":
       case "char":
@@ -605,26 +635,31 @@ export class NativeTimeline extends Timeline {
         if (t.k === "bool") return v("bool", raw ? "true" : "false", { num });
         if (t.k === "char") return v("char", quoted(Number(raw)), { num });
         if (t.k === "enum") {
-          const one = t.names.find((x) => x[1] === num);
+          const plain = (x: string | number | bigint) => BigInt.asUintN(t.size * 8, BigInt(x));
+          const is = plain(raw);
+          const one = t.names.find((x) => plain(x[1]) === is);
           if (one) return v("enum", one[0], { num });
-          const flags = typeof num === "number" && num > 0 ? t.names.filter((x) => x[1] && (num & x[1]) === x[1]) : [];
-          const sum = flags.reduce((a, x) => a | x[1], 0);
-          return v("enum", flags.length && sum === num ? flags.map((x) => x[0]).join(" | ") : String(raw), { num });
+          const flags = t.names.filter((x) => plain(x[1]) && (is & plain(x[1])) === plain(x[1]));
+          const sum = flags.reduce((a, x) => a | plain(x[1]), 0n);
+          return v("enum", flags.length && sum === is ? flags.map((x) => x[0]).join(" | ") : String(raw), { num });
         }
         return v("number", String(raw), { num });
       }
       case "float": {
-        const [text, num] = float(this.memory.read(at, t.size));
+        const [text, num] = float(this.memory.read(at, t.size), t.as);
         return v("number", text, { num });
       }
       case "complex": {
         const half = t.size / 2;
-        const [a] = float(this.memory.read(at, half));
-        const [b] = float(this.memory.read(at + half, half));
+        const [a, b] = [at, at + half].map((x) =>
+          t.whole ? String(this.integer(x, half, !!t.signed)) : float(this.memory.read(x, half))[0],
+        );
         return v("number", `${a} ${b.startsWith("-") ? "-" : "+"} ${b.replace("-", "")}i`);
       }
       case "pointer":
         return this.pointer(name, label, t, at, place, set, n);
+      case "member":
+        return v("opaque", this.member(t, at));
       case "array":
         return this.array(v, this.counts(t, o.frame), t.of, at, o, n, depth);
       case "struct":
@@ -635,8 +670,10 @@ export class NativeTimeline extends Timeline {
   }
   private integer(at: number, size: number, signed: boolean, bits?: [number, number]): number | bigint {
     if (bits) {
+      // A packed field may reach into the bytes after its type's own.
       let x = 0n;
-      for (let i = size - 1; i >= 0; i--) x = (x << 8n) | BigInt(this.memory.byte(at + i));
+      for (let i = Math.max(size, Math.ceil((bits[0] + bits[1]) / 8)) - 1; i >= 0; i--)
+        x = (x << 8n) | BigInt(this.memory.byte(at + i));
       x = (x >> BigInt(bits[0])) & ((1n << BigInt(bits[1])) - 1n);
       if (signed && x >> BigInt(bits[1] - 1)) x -= 1n << BigInt(bits[1]);
       return Number.isSafeInteger(Number(x)) ? Number(x) : x;
@@ -681,7 +718,14 @@ export class NativeTimeline extends Timeline {
       if (it.kind !== "opaque")
         return { ...v, text: it.text, num: it.num, ...(it.items || it.kind === "pointer" ? {} : { kind: it.kind }) };
     }
+    // In Rust a reference to a box stands for what is in the box.
+    if (to.state === "ok" && target?.k === "pointer" && /^&(mut )?(alloc::boxed::)?Box</.test(label))
+      return this.pointer(name, label, target, address, place, set, n);
+    const empty =
+      target?.k === "struct" && target.cases && to.state === "ok" ? this.caseAt(target.cases, address) : undefined;
+    const holds = empty && this.type(empty.member.type);
     if (to.state === "null") v.text = "NULL";
+    else if (empty && (!holds?.size || (holds.k === "struct" && !holds.members.length))) v.text = empty.member.name;
     else if (to.state === "function") v.text = "&" + this.functionAt(address);
     else if (
       (to.state === "ok" || to.state === "freed") &&
@@ -690,8 +734,23 @@ export class NativeTimeline extends Timeline {
       this.readable(address, n)
     )
       v.text = JSON.stringify(this.chars(address, 400).text);
+    else if (to.state === "ok" && /^\*(const )?\[\d+:0\]u8$/.test(label) && this.readable(address, n))
+      v.text = JSON.stringify(this.chars(address, 400).text);
     else v.text = "0x" + address.toString(16);
     return v;
+  }
+  private member(t: Type & { k: "member" }, at: number): string {
+    const what = this.integer(at, 8, true);
+    const of = this.type(t.of);
+    if (what === (t.function ? 0 : -1)) return "NULL";
+    if (!t.function) {
+      const m = of?.k === "struct" ? of.members.find((x) => x.at === Number(what) && x.name && !x.base) : undefined;
+      return m ? `&${of!.name}::${m.name}` : `${what} bytes into it`;
+    }
+    const address = Number(what);
+    if (address % 2) return `virtual function ${(address - 1) / 8 + 1} of ${of?.name}`;
+    const name = this.functionAt(address);
+    return name ? "&" + name : "0x" + address.toString(16);
   }
   private functionAt(address: number) {
     const f = this.program.functions.find((x) => x.low === address - this.bias);
@@ -862,15 +921,11 @@ export class NativeTimeline extends Timeline {
       }
     }
     if (t.cases) {
-      const c = t.cases;
-      const which = c.size ? BigInt(this.integer(at + c.at, c.size, false)) : 0n;
-      const wide = c.size * 8 || 64;
-      const hit =
-        c.of.find((x) => x.is !== null && BigInt.asUintN(wide, BigInt(x.is)) === which) ??
-        c.of.find((x) => x.is === null) ??
-        c.of[0];
+      const hit = this.caseAt(t.cases, at);
       if (hit) {
         const inner = this.value(hit.member.name, hit.member.type, at + hit.member.at, o, n, depth + 1);
+        if (inner.kind !== "struct" && inner.kind !== "none")
+          return v("struct", `${hit.member.name}(${short(inner)})`, { items: [inner] });
         const empty = !inner.items?.length;
         const bare = inner.items?.every((x) => /^\d+$/.test(x.name));
         const said = empty ? "" : bare ? `(${inner.items!.map(short).join(", ")})` : ` ${inner.text}`;
@@ -1154,7 +1209,13 @@ export class NativeTimeline extends Timeline {
       }
       case "optional": {
         const has = this.memory.byte(at + w.has);
-        if (!has) return v("none", "empty");
+        if (!has) return v("none", w.none ?? "empty");
+        const inner = this.value("", w.of, at + w.at, o, n, depth + 1);
+        return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to };
+      }
+      case "result": {
+        const wrong = this.value("", w.errors, at + w.error, o, n, depth + 1);
+        if (wrong.num) return v("enum", wrong.text, { num: wrong.num });
         const inner = this.value("", w.of, at + w.at, o, n, depth + 1);
         return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to };
       }
@@ -1176,6 +1237,25 @@ export class NativeTimeline extends Timeline {
         return { ...v(inner.kind, inner.text), num: inner.num, items: inner.items, total: inner.total, to: inner.to };
       }
     }
+  }
+
+  /** Which case of an enum with contents stands at a place. */
+  private caseAt(c: NonNullable<(Type & { k: "struct" })["cases"]>, at: number) {
+    // Without a mark there is only one case that a value can be: the others hold something that no value can be.
+    if (!c.size) return c.of.find((x) => this.possible(x.member.type)) ?? c.of[0];
+    const which = BigInt(this.integer(at + c.at, c.size, false));
+    return (
+      c.of.find((x) => x.is !== null && BigInt.asUintN(c.size * 8, BigInt(x.is)) === which) ??
+      c.of.find((x) => x.is === null)
+    );
+  }
+  /** Rust has types without any value, like `!` and Infallible, and what holds one of them cannot exist either. */
+  private possible(i: number, depth = 0): boolean {
+    const t = this.type(i);
+    if (t?.name === "!") return false;
+    if (t?.k !== "struct" || depth > 6) return true;
+    if (t.cases && !t.cases.of.some((x) => this.possible(x.member.type, depth + 1))) return false;
+    return t.members.every((m) => this.possible(m.type, depth + 1));
   }
 
   /* ── The whole state ── */
@@ -1226,16 +1306,35 @@ export class NativeTimeline extends Timeline {
     return Infinity;
   }
 
+  /** Where a frame that waits for another one stands: the call itself, which may be on a later line than its last stop.
+   *  The way back is written above the frame of what it called. */
+  private waiting(fn: Fn, call: number, inner: number, p: number): { pc: number; p: number } {
+    const at = this.program.points.at;
+    const s = this.slots[inner];
+    const back = this.calls[inner].parent === call && !s.fn.round ? this.word(s.frame - 8) - this.bias - 1 : NaN;
+    if (!(back >= fn.low && back < fn.high)) return { pc: at[p], p };
+    // The places of the plan are in the order of their addresses; those behind them were found while it ran.
+    let lo = 0;
+    let hi = this.planned - 1;
+    while (lo < hi) {
+      const m = (lo + hi + 1) >> 1;
+      if (at[m] <= back) lo = m;
+      else hi = m - 1;
+    }
+    return { pc: back, p: this.program.points.fn[lo] === this.program.points.fn[p] ? lo : p };
+  }
   private variables(
     n: number,
     stack = this.stack(n),
-  ): { call: number; at: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
+  ): { call: number; at: number; p: number; vars: { v: Var; o: Owner; seen: boolean }[] }[] {
     const points = this.program.points;
-    return stack.map(({ call, at }) => {
+    return stack.map(({ call, at }, depth) => {
       const slot = this.slots[call.id];
       const fn = slot.fn;
-      const p = this.pointOf.data[at];
-      const pc = points.at[p];
+      const last = this.pointOf.data[at];
+      const { pc, p } = depth
+        ? this.waiting(fn, call.id, stack[depth - 1].call.id, last)
+        : { pc: points.at[last], p: last };
       const line = points.line[p];
       const begun = !points.quiet[p] || at > call.start;
       const saved = this.savedBy(call.id, n);
@@ -1243,29 +1342,50 @@ export class NativeTimeline extends Timeline {
       fn.vars.forEach((v, i) => {
         if ((v.scope && !within(v.scope, pc)) || this.hidden.has(v.name)) return;
         const where = this.resolve(v.loc, slot.frame, saved);
+        if (!(where >= 0 && where < HIGHEST)) return; // it lies behind a pointer that is not set yet
         const size = this.sizeOf(v.type, slot.frame);
+        // What a lambda has captured lies behind a pointer, and was there before. An array as long as the program wants, and
+        // an object that is about to be returned, lie behind one too, but are new.
+        const t = this.type(v.type);
+        const lengthy = t?.k === "array" && !!v.loc.then && t.counts.some((c) => typeof c !== "number");
+        const captured = /operator\(\)$|\{closure|<lambda/.test(fn.name) && !!v.loc.then?.includes("*") && !lengthy;
+        // What came in a register is stored by the function itself, in its first moments. Until then its place holds anything.
+        const late =
+          v.param &&
+          v.loc.in === "frame" &&
+          !v.loc.then &&
+          v.loc.at < 0 &&
+          points.at[this.pointOf.data[call.start]] === fn.low &&
+          this.written(where, size, call.start, n) < 0;
+        const given = (v.param || captured) && !late;
+        // In Rust a variable is in scope only once it has its value, which may have been stored well before its line.
         const since = v.fixed
           ? 0
-          : v.param
+          : v.param || captured
             ? call.start - 1
-            : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at);
+            : this.files[fn.file]?.endsWith(".rs")
+              ? call.start
+              : this.begins(call.id, i, v, v.scope ? this.enteredScope(call.id, v.scope, at) : call.start, at);
+        // Making room for an array of this many elements touches the memory, and stores nothing there.
+        const from = lengthy ? Math.max(since, this.written(slot.frame + v.loc.at, 8, since, n)) : since;
         const o: Owner = {
           id: v.fixed ? `s${this.program.functions.indexOf(fn)}.${i}` : `c${call.id}.${i}`,
           at: where,
           size,
           type: v.type,
-          since,
+          since: from,
           name: v.name,
           frame: slot.frame,
-          passed: v.param,
+          passed: given,
         };
-        const set = v.fixed || (v.param && begun) || this.written(where, size, since, n) >= 0;
+        const set = v.fixed || (given && begun) || this.written(where, size, from, n) >= 0;
         vars.push({ v, o, seen: v.param ? begun : set || (since < Infinity && v.line < line) });
       });
       // An inner variable hides an outer one of the same name.
       return {
         call: call.id,
         at,
+        p,
         vars: vars.filter((x, i) => !vars.some((y, j) => j > i && y.v.name === x.v.name && y.v.scope && y.seen)),
       };
     });
@@ -1302,8 +1422,8 @@ export class NativeTimeline extends Timeline {
       frames.push({
         call: f.call,
         name: c.name,
-        path: this.path(f.at),
-        line: this.line(f.at),
+        path: this.files[this.program.points.file[f.p]] ?? this.path(f.at),
+        line: this.program.points.line[f.p],
         vars: f.vars.filter((x) => x.seen).map((x) => this.value(x.v.name, x.v.type, x.o.at, x.o, n)),
         ...(c.end === n && !c.open && this.results.has(c.id) ? { result: this.resultOf(c.id, n) } : {}),
       });
@@ -1612,7 +1732,35 @@ const brief = (items: Value[], total: number, open: string, close: string) =>
   open + items.slice(0, 12).map(short).join(", ") + (total > 12 ? ", …" : "") + close;
 
 /** A floating number in the fewest digits that name it exactly, and as a double. */
-function float(b: Uint8Array): [string, number] {
+/** A number as a reader would write it, from its exact value m · 2^e, or m · 10^e: `digits` of it, without zeros at the end. */
+function written(m: bigint, e: number, base: 2 | 10, digits: number): string {
+  if (!m) return "0";
+  let num = m;
+  let den = 1n;
+  if (e > 0) num *= BigInt(base) ** BigInt(e);
+  else den *= BigInt(base) ** BigInt(-e);
+  let ten = num.toString().length - den.toString().length - digits;
+  if (ten > 0) den *= 10n ** BigInt(ten);
+  else num *= 10n ** BigInt(-ten);
+  let q = (num * 2n + den) / (den * 2n);
+  let s = q.toString();
+  if (s.length > digits + 1) {
+    ten += 1;
+    q = (q + 5n) / 10n;
+    s = q.toString();
+  }
+  const cut = s.replace(/0+$/, "");
+  const power = ten + s.length - 1;
+  return power < -5 || power > 20
+    ? `${cut[0]}${cut.length > 1 ? "." + cut.slice(1) : ""}e${power < 0 ? "-" : "+"}${Math.abs(power)}`
+    : power < 0
+      ? "0." + "0".repeat(-power - 1) + cut
+      : cut.length <= power + 1
+        ? cut + "0".repeat(power + 1 - cut.length)
+        : cut.slice(0, power + 1) + "." + cut.slice(power + 1);
+}
+/** How it is written, and as near as JavaScript comes to it. */
+function float(b: Uint8Array, as?: "brain" | "quad" | "decimal"): [string, number] {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const say = (x: number, digits: string): [string, number] => [
     Number.isNaN(x)
@@ -1623,11 +1771,34 @@ function float(b: Uint8Array): [string, number] {
           ? "inf"
           : x === -Infinity
             ? "-inf"
-            : Object.is(x, -0)
+            : Object.is(x, -0) && /^-?0?$/.test(digits)
               ? "-0"
               : digits,
     x,
   ];
+  if (as === "decimal") {
+    // Sign, exponent and digits as one binary number each: the way x86 keeps decimal numbers.
+    let x = 0n;
+    for (let i = b.length - 1; i >= 0; i--) x = (x << 8n) | BigInt(b[i]);
+    const bits = b.length * 8;
+    const [low, bias] = { 4: [23, 101], 8: [53, 398] }[b.length] ?? [113, 6176];
+    const sign = x >> BigInt(bits - 1) ? -1 : 1;
+    const top = Number((x >> BigInt(bits - 6)) & 31n);
+    if (top === 31) return say(NaN, "");
+    if (top === 30) return say(sign * Infinity, "");
+    const wide = top >> 3 === 3; // the first digit is 8 or 9
+    const field = bits - 1 - low;
+    const e = Number((x >> BigInt(wide ? low - 2 : low)) & ((1n << BigInt(field)) - 1n)) - bias;
+    const m = wide ? (4n << BigInt(low - 2)) | (x & ((1n << BigInt(low - 2)) - 1n)) : x & ((1n << BigInt(low)) - 1n);
+    const text = (sign < 0 ? "-" : "") + written(m, e, 10, Math.max(1, m.toString().length));
+    return say(Number(text), text);
+  }
+  if (as === "brain") {
+    const f = new DataView(new ArrayBuffer(4));
+    f.setUint16(2, v.getUint16(0, true), true);
+    const x = f.getFloat32(0, true);
+    return say(x, String(Number(x.toPrecision(4))));
+  }
   if (b.length === 4) {
     const x = v.getFloat32(0, true);
     for (let p = 6; p < 10; p++) {
@@ -1648,43 +1819,16 @@ function float(b: Uint8Array): [string, number] {
       (h >> 15 ? -1 : 1) * (e === 31 ? (m ? NaN : Infinity) : e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24);
     return say(x, String(Number(x.toPrecision(5))));
   }
-  // The x87 format: 64 bits of mantissa with its leading one written out, 15 of exponent, a sign.
-  const m = v.getBigUint64(0, true);
-  const se = v.getUint16(8, true);
-  const e = (se & 0x7fff) - 16383 - 63;
+  // The x87 format has 64 bits of mantissa with its leading one written out, the IEEE one 112 without it. Both have 15 of
+  // exponent and a sign, and the smallest numbers share the exponent of the ones above them.
+  const quad = as === "quad";
+  const se = v.getUint16(quad ? 14 : 8, true);
+  const field = se & 0x7fff;
   const sign = se >> 15 ? -1 : 1;
-  if ((se & 0x7fff) === 0x7fff) return say((m << 1n) & 0xffffffffffffffffn ? NaN : sign * Infinity, "");
+  const part = quad ? (v.getBigUint64(8, true) & 0xffffffffffffn) * 2n ** 64n + v.getBigUint64(0, true) : 0n;
+  const m = quad ? part | (field ? 1n << 112n : 0n) : v.getBigUint64(0, true);
+  if (field === 0x7fff) return say((quad ? part : (m << 1n) & 0xffffffffffffffffn) ? NaN : sign * Infinity, "");
   if (!m) return say(sign * 0, "0");
-  const scaled = (digits: number) => {
-    let ten = 0;
-    let num = m;
-    let den = 1n;
-    if (e > 0) num <<= BigInt(e);
-    else den <<= BigInt(-e);
-    const size = num.toString().length - den.toString().length;
-    ten = size - digits;
-    if (ten > 0) den *= 10n ** BigInt(ten);
-    else num *= 10n ** BigInt(-ten);
-    let q = (num * 2n + den) / (den * 2n);
-    let s = q.toString();
-    if (s.length > digits + 1) {
-      ten += 1;
-      q = (q + 5n) / 10n;
-      s = q.toString();
-    }
-    return { s, ten };
-  };
-  const { s, ten } = scaled(18);
-  const cut = s.replace(/0+$/, "");
-  const power = ten + s.length - 1;
-  const near = Number(m) * 2 ** e;
-  const body =
-    power < -5 || power > 20
-      ? `${cut[0]}${cut.length > 1 ? "." + cut.slice(1) : ""}e${power < 0 ? "-" : "+"}${Math.abs(power)}`
-      : power < 0
-        ? "0." + "0".repeat(-power - 1) + cut
-        : cut.length <= power + 1
-          ? cut + "0".repeat(power + 1 - cut.length)
-          : cut.slice(0, power + 1) + "." + cut.slice(power + 1);
-  return say(sign * near, (sign < 0 ? "-" : "") + body);
+  const e = Math.max(field, 1) - 16383 - (quad ? 112 : 63);
+  return say(sign * Number(m) * 2 ** e, (sign < 0 ? "-" : "") + written(m, e, 2, quad ? 33 : 18));
 }

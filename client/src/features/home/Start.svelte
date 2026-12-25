@@ -49,7 +49,8 @@
         () => {},
       );
   });
-  const begin = async () => go("/w/" + (await api.post("/workspaces", { name: text })).id);
+  /** Enter can come before a pasted link has been recognised as one. */
+  const begin = async () => (await openLink(text)) || go("/w/" + (await api.post("/workspaces", { name: text })).id);
   const rows = $derived.by((): Row[] => {
     if (!text) return [];
     if (link?.q === text)
@@ -117,10 +118,16 @@
     e.preventDefault();
     e.stopPropagation();
   }
+  /** This page has one field, so what is typed or pasted while nothing has the keys is meant for it. */
+  function stray(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.altKey || document.activeElement !== document.body) return;
+    if (e.ctrlKey || e.metaKey ? e.key === "v" : /^\S$/.test(e.key)) box.focus();
+  }
 </script>
 
+<svelte:window onkeydown={stray} />
 <div class={["start", { big }]}>
-  <label>
+  <label class="field big">
     <Search size={big ? 18 : 16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
       bind:this={box}
       bind:value={q}
@@ -170,44 +177,12 @@
   .start {
     position: relative;
   }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-4);
-    background: var(--surface);
-    color: var(--ink-4);
-    transition: border-color var(--fast);
-  }
-  label:hover {
-    border-color: var(--line-3);
-  }
-  label:focus-within {
-    border-color: var(--path-mid);
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    background: none;
-    outline: none;
-    color: var(--ink);
-    font: 400 14px/1 var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
-  }
-  .big label {
+  .start.big label {
     height: 56px;
     padding: 0 18px;
-    gap: 13px;
   }
-  .big input {
-    font-size: 16px;
+  .start.big input {
+    font-size: 15.5px;
   }
   ul {
     position: absolute;

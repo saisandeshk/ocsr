@@ -1,0 +1,22 @@
+[
+  {"name": "One number", "stdin": "7 RET\n", "stdout": "7\n", "code": 0},
+  {"name": "The program of the exercise", "stdin": "8 3 SUB 2 MUL RET\n", "stdout": "10\n", "code": 0},
+  {"name": "All four operations", "stdin": "7 5 ADD 2 MUL 20 SUB 3 DIV RET\n", "stdout": "1\n", "code": 0},
+  {"name": "The first value is the left one of a subtraction", "stdin": "10 4 3 SUB SUB RET\n", "stdout": "9\n", "code": 0},
+  {"name": "And the one that is divided", "stdin": "9 2 DIV RET\n", "stdout": "4\n", "code": 0},
+  {"name": "Operands can wait on the stack", "stdin": "1 2 3 4 5 ADD ADD ADD ADD RET\n", "stdout": "15\n", "code": 0},
+  {"name": "Subtraction wraps around", "stdin": "0 1 SUB RET\n", "stdout": "65535\n", "code": 0},
+  {"name": "Addition does so too", "stdin": "65535 2 ADD RET\n", "stdout": "1\n", "code": 0},
+  {"name": "And multiplication", "stdin": "65535 65535 MUL RET\n", "stdout": "1\n", "code": 0},
+  {"name": "Sixteen values", "stdin": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD ADD RET\n", "stdout": "136\n", "code": 0},
+  {"name": "What comes after RET does not run", "stdin": "7 RET ADD\n", "stdout": "7\n", "code": 0},
+  {"name": "An operation with one value", "stdin": "4 SUB RET\n", "stdout": "error\n", "code": 0},
+  {"name": "An operation with none", "stdin": "MUL RET\n", "stdout": "error\n", "code": 0},
+  {"name": "RET with nothing to return", "stdin": "RET\n", "stdout": "error\n", "code": 0},
+  {"name": "RET with two values", "stdin": "1 2 RET\n", "stdout": "error\n", "code": 0},
+  {"name": "Two values below a result are left over, too", "stdin": "1 2 3 ADD RET\n", "stdout": "error\n", "code": 0},
+  {"name": "Division by zero", "stdin": "8 0 DIV RET\n", "stdout": "error\n", "code": 0},
+  {"name": "A program without RET", "stdin": "4\n", "stdout": "error\n", "code": 0},
+  {"name": "An empty program", "stdin": "\n", "stdout": "error\n", "code": 0},
+  {"name": "A thousand values", "stdin": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 RET\n", "stdout": "error\n", "code": 0}
+]

@@ -90,7 +90,10 @@ addEventListener(
   true,
 );
 addEventListener("keydown", (e) => {
-  if (!e.defaultPrevented && into(e, ".monaco-editor, textarea, [contenteditable]:not([contenteditable=false])"))
+  if (
+    !e.defaultPrevented &&
+    into(e, ".monaco-editor, textarea, .toast input, [contenteditable]:not([contenteditable=false])")
+  )
     typed();
 });
 

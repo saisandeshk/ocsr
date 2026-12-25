@@ -1,5 +1,6 @@
 <script lang="ts">
   // Lessons, exercises and problems: one reader for all three. The server writes the text; this gives it a place to be read in.
+  import { sight } from "../../core/sights.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { onMount, tick, untrack } from "svelte";
@@ -15,6 +16,7 @@
   import { look, prefs } from "../../core/prefs.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
   import Station from "../topic/Station.svelte";
@@ -30,6 +32,7 @@
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
+  const id = untrack(() => source.id);
   const ref = untrack(() => source.ref!);
   const marks = new Marks(ref);
   const words = new Words();
@@ -253,14 +256,10 @@
       };
       return;
     }
-    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]');
+    const cite = t.closest<HTMLElement>('.cites [data-kind="book"]:not(:has(a))');
     if (cite) {
-      const at = cite.dataset.at ?? "";
       const { openBook } = await import("../pdf");
-      return void openBook(cite.dataset.book!, {
-        section: /§\s?([\d.]+)/.exec(at)?.[1],
-        page: /pp?\.\s?(\w+)/.exec(at)?.[1],
-      }).catch(fail);
+      return void openBook(cite.dataset.book!, cite.dataset.at).catch(fail);
     }
     if (getSelection()?.isCollapsed) marks.picked = marks.at(e.clientX, e.clientY);
   }
@@ -348,6 +347,37 @@
       note: more,
     });
   };
+
+  /** The section that is being read, as text. */
+  function reading() {
+    const all = [...body!.querySelectorAll<HTMLElement>("h1, h2, h3")];
+    const from = all.find((h) => h.id === now);
+    const until = from && all.slice(all.indexOf(from) + 1).find((h) => h.tagName <= from.tagName);
+    const r = document.createRange();
+    r.selectNodeContents(body!);
+    if (from) r.setStartBefore(from);
+    if (until) r.setEndBefore(until);
+    // Laid out as it is on the page, a table or a program keeps its shape.
+    const box = document.createElement("div");
+    box.append(r.cloneContents());
+    box.style.cssText = "position:absolute;left:-9999px;width:800px";
+    body!.append(box);
+    const text = box.innerText;
+    box.remove();
+    return text;
+  }
+  $effect(() => {
+    if (!active || !d || !body) return;
+    return sight({
+      id: "reading",
+      kind: "page",
+      order: 10,
+      title: () =>
+        d && [`${d.no ?? ""} ${d.title}`.trim(), d.toc.find((t) => t.id === now)?.title].filter(Boolean).join(" › "),
+      get: reading,
+      offers: () => (d?.kind === "lesson" ? ["Explain this section", "Test me on this"] : ["Give me a hint"]),
+    });
+  });
 
   const here = () => active && !!d;
   $effect(() => {
@@ -449,12 +479,7 @@
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
   $effect(() => {
-    if (
-      active &&
-      view &&
-      !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]")
-    )
-      view.focus({ preventScroll: true });
+    if (active && view && desk.takes(id)) view.focus({ preventScroll: true });
   });
 </script>
 
@@ -529,21 +554,18 @@
       <div bind:this={page} class="page">
         {#if d}
           <header>
-            <p class="from">
+            <p class="eyebrow">
               <Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if said(d)}<b>
                   {said(d)}
-                </b>{/if}{#if d.level}<span>
-                  {d.level}
-                </span>{/if}{#if d.part && d.part !== d.ref}{#if d.kind === "problem"}<span class="cut">
+                </b>{/if}{#if d.level}<i></i><span>{d.level}</span>{/if}{#if d.kind !== "problem"}{#if said(d)}<i
+                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
                     {d.partTitle}
-                  </span>{:else}<button class="cut" onclick={() => go(d!.part!)}>
-                    {d.partTitle}
-                  </button>{/if}{:else if d.courseTitle}<span class="cut">{d.courseTitle}</span>{/if}
+                  </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
             <h1>{d.title}</h1>
             {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
                 {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
-                    Go on
+                    Open your file
                   </Button>{:else if d.kind === "problem"}<Button
                     look="path"
                     size="l"
@@ -637,10 +659,9 @@
               chosen = null;
             }}
           />
-        {:else if failed}<div class="say">
-            <h3>{failed}</h3>
-            <Button onclick={load}>Try again</Button>
-          </div>{/if}
+        {:else if failed}<Blank page alert title="This page did not load">
+            {failed}{#snippet action()}<Button onclick={load}>Try again</Button>{/snippet}
+          </Blank>{/if}
       </div>
     </div>
     {#if d && outline}<aside class={["contents", { sheet: !wide, beside: wide }]}>
@@ -760,6 +781,10 @@
     container-type: inline-size;
     font-size: var(--read);
   }
+  /* The contents lie over the room beside the text, so that the scrollbar stands at the edge and not between the two. */
+  .view.wide {
+    padding-right: 268px;
+  }
   .page {
     position: relative;
     max-width: calc(43em + 108px);
@@ -775,21 +800,12 @@
     font: 660 1.94em/1.15 var(--sans);
     letter-spacing: -0.028em;
   }
-  .from {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    min-width: 0;
-    color: var(--ink-3);
-    font: 500 12px/1.4 var(--mono);
-    letter-spacing: -0.01em;
-  }
-  .from b {
+  .eyebrow b {
     color: var(--ink);
-    font-weight: 600;
+    font-weight: 550;
     white-space: nowrap;
   }
-  .from button:hover {
+  .eyebrow button:hover {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-color: var(--path);
@@ -870,20 +886,14 @@
   }
   .contents.beside {
     --ground: var(--surface);
-    flex: none;
+    position: absolute;
+    top: 0;
+    right: 10px;
     width: 268px;
+    max-height: 100%;
     padding: 34px 14px 40px 0;
   }
-  .say {
-    display: grid;
-    justify-items: center;
-    gap: 14px;
-    padding: 18vh 0;
-    text-align: center;
-  }
-  .say h3 {
-    font: 500 15px/1.5 var(--sans);
-  }
+
   @container (width < 620px) {
     .page {
       padding: 26px 20px 70px;

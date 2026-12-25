@@ -1,0 +1,17 @@
+[
+  {"name": "A number", "stdin": "42\n", "stdout": "tree 42\nvm 42\npredicted 1 0\nused 1 0\n", "code": 0},
+  {"name": "From left to right", "stdin": "8-3-1\n", "stdout": "tree 4\nvm 4\npredicted 2 0\nused 2 0\n", "code": 0},
+  {"name": "A binding", "stdin": "let x=5 in x-2\n", "stdout": "tree 3\nvm 3\npredicted 2 1\nused 2 1\n", "code": 0},
+  {"name": "The zero arm", "stdin": "let x=3 in ifz(x-3,x*x,1/0)\n", "stdout": "tree 9\nvm 9\npredicted 2 1\nused 2 1\n", "code": 0},
+  {"name": "The other arm, with an error at byte 10", "stdin": "ifz(1,99,9/0)\n", "stdout": "tree evaluate 10\nvm evaluate 10\npredicted 2 0\nused 2 0\n", "code": 0},
+  {"name": "The arm that runs can be the shallow one", "stdin": "ifz(0,1,2+(3+(4+5)))\n", "stdout": "tree 1\nvm 1\npredicted 4 0\nused 1 0\n", "code": 0},
+  {"name": "Or the one without bindings", "stdin": "ifz(1,let a=1 in let b=2 in a,5)\n", "stdout": "tree 5\nvm 5\npredicted 1 2\nused 1 0\n", "code": 0},
+  {"name": "Values wait while others are computed", "stdin": "1+(2+(3+(4+5)))\n", "stdout": "tree 15\nvm 15\npredicted 5 0\nused 5 0\n", "code": 0},
+  {"name": "Bindings and values at once", "stdin": "10-(let a=1 in 20-(let b=2 in a*b))\n", "stdout": "tree 65528\nvm 65528\npredicted 4 2\nused 4 2\n", "code": 0},
+  {"name": "Arithmetic wraps around", "stdin": "65535*65535\n0-1\n(65535+1)/2\n", "stdout": "tree 1\nvm 1\npredicted 2 0\nused 2 0\ntree 65535\nvm 65535\npredicted 2 0\nused 2 0\ntree 0\nvm 0\npredicted 2 0\nused 2 0\n", "code": 0},
+  {"name": "Each error keeps its place", "stdin": "1/0\n 1 / 0\nlet x=0 in 100/x\n1+2+3/(4-4)\n", "stdout": "tree evaluate 1\nvm evaluate 1\npredicted 2 0\nused 2 0\ntree evaluate 3\nvm evaluate 3\npredicted 2 0\nused 2 0\ntree evaluate 14\nvm evaluate 14\npredicted 2 1\nused 2 1\ntree evaluate 5\nvm evaluate 5\npredicted 4 0\nused 4 0\n", "code": 0},
+  {"name": "The first error ends the run", "stdin": "1/0+2/0\n1/(2/0)\n", "stdout": "tree evaluate 1\nvm evaluate 1\npredicted 3 0\nused 2 0\ntree evaluate 4\nvm evaluate 4\npredicted 3 0\nused 3 0\n", "code": 0},
+  {"name": "Other phases come before", "stdin": "3+@\n(1\nifz(0,4,z)\n7\n", "stdout": "scan 2\nparse 2\nresolve 8\ntree 7\nvm 7\npredicted 1 0\nused 1 0\n", "code": 0},
+  {"name": "Both stacks are empty again after an error", "stdin": "1+(let x=2 in 3+x/0)\nlet x=5 in x\n1+2\n", "stdout": "tree evaluate 17\nvm evaluate 17\npredicted 4 1\nused 4 1\ntree 5\nvm 5\npredicted 1 1\nused 1 1\ntree 3\nvm 3\npredicted 2 0\nused 2 0\n", "code": 0},
+  {"name": "Four hundred terms", "stdin": "1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1\n", "stdout": "tree 400\nvm 400\npredicted 2 0\nused 2 0\n", "code": 0}
+]

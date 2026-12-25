@@ -4,7 +4,7 @@
   import { run } from "../core/commands.svelte";
   import { desk, openLink } from "../core/desk.svelte";
   import { prefs } from "../core/prefs.svelte";
-  import { slots, sourceViews, type Slot } from "../core/registry";
+  import { finders, slots, sourceViews, type Found, type Slot } from "../core/registry";
   import { fail } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Lazy from "../ui/Lazy.svelte";
@@ -23,6 +23,7 @@
   const beside = $derived(prefs.drawerSide === "right");
   const size = $derived(beside ? "drawerx" : "drawer");
   const start = $derived(beside ? 0.56 : 0.62);
+  const STATUS = 24; // the status bar under the editor, which the reading side does not have
   $effect(() => {
     if (drawer) seen = drawer;
   });
@@ -46,6 +47,25 @@
         : []),
     ];
   };
+  // A workspace with a name and nothing to read yet: lessons called like it, from the reader's own library.
+  let ideas = $state.raw<Found[]>([]);
+  const name = $derived(desk.ws && !desk.sources.length ? desk.ws.name : "");
+  $effect(() => {
+    ideas = [];
+    const words = (name.toLowerCase().match(/[\p{L}\d+#]{3,}/gu) ?? []).map((w) => w.replace(/s$/, ""));
+    const lessons = finders.find((f) => f.id === "lessons");
+    if (!lessons || !words.length) return;
+    const stop = new AbortController();
+    void Promise.resolve(lessons.find(name, stop.signal)).then(
+      (l) => {
+        if (stop.signal.aborted) return;
+        const share = (x: Found) => words.filter((w) => new RegExp("\\b" + RegExp.escape(w), "i").test(x.title)).length;
+        ideas = l.filter(share).sort((a, b) => share(b) - share(a));
+      },
+      () => {},
+    );
+    return () => stop.abort();
+  });
   async function submit(e: Event) {
     e.preventDefault();
     if (!link.trim()) return;
@@ -101,8 +121,9 @@
           </div>{/each}
       </div>
     {:else}
+      <div class="top"></div>
       <div class="start">
-        <form onsubmit={submit}>
+        <form class="field big" onsubmit={submit}>
           <Link size={18} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
             autofocus
             bind:value={link}
@@ -111,9 +132,26 @@
             spellcheck="false"
           /><Button look="path" type="submit" disabled={!link.trim()}>Open</Button>
         </form>
-        <p>
-          A YouTube video, a course page, an article, a paper, a PDF or a GitHub file. It opens here, beside your code.
-        </p>
+        <div class="under">
+          <p>
+            A YouTube video, a course page, an article, a paper, a PDF or a GitHub file. It opens here, beside your
+            code.
+          </p>
+          {#if ideas.length}<section aria-label="From your lessons">
+              <h2 class="label">Or from your lessons</h2>
+              <ul>
+                {#each ideas as x (x.title + x.note)}<li data-path={x.path}>
+                    <button class="entry" onclick={() => void Promise.resolve(x.run()).catch(fail)}>
+                      {#if x.icon}<x.icon size={16} strokeWidth={1.75} />{/if}<b class="cut">{x.title}</b><small
+                        class="cut"
+                      >
+                        {x.note}
+                      </small>
+                    </button>
+                  </li>{/each}
+              </ul>
+            </section>{/if}
+        </div>
       </div>
     {/if}
   </section>{/snippet}
@@ -125,6 +163,7 @@
   column={!beside}
   at={desk.size(size, start)}
   {start}
+  less={beside ? 0 : STATUS}
   min={beside ? 280 : 130}
   minB={beside ? 260 : 120}
   label="Resize the drawer"
@@ -160,46 +199,53 @@
   .pane :global([aria-selected="true"] .kind) {
     color: var(--path);
   }
+  /* The line under the tabs goes on where there are none yet. */
+  .top {
+    flex: none;
+    height: var(--h-tabs);
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  /* The box stands in the middle whatever there is to say under it, on one line with the languages of the editor. */
   .start {
     flex: 1;
     display: grid;
-    place-content: center;
-    justify-items: center;
+    grid-template: 1fr auto 1.15fr / minmax(0, 440px);
+    justify-content: center;
     gap: 14px;
-    padding: 24px;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 24px;
+    margin-bottom: var(--h-status);
   }
-  form {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: min(440px, 100%);
+  .start form {
+    grid-row: 2;
     height: 52px;
     padding: 0 10px 0 16px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-4);
-    background: var(--bg);
-    color: var(--ink-3);
-    transition: border-color var(--fast);
   }
-  form:focus-within {
-    border-color: var(--path-mid);
+  .under {
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 34px;
+    padding-bottom: 24px;
   }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    background: none;
-    outline: none;
-    color: var(--ink);
-    font: 400 15px var(--sans);
+  section h2 {
+    margin-bottom: 6px;
   }
-  input::placeholder {
-    color: var(--ink-4);
+  li b {
+    flex: 0 1 auto;
+  }
+  li small {
+    flex: 1 1 80px;
+    text-align: right;
   }
   p {
     max-width: 380px;
+    margin: 0 auto;
     text-align: center;
+    text-wrap: balance;
     color: var(--ink-4);
   }
 </style>

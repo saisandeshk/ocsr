@@ -1,0 +1,5 @@
+[
+  { "name": "The program moves the three bytes", "files": { "three": "abc" }, "args": "three 3", "stdout": "3 bytes\nsame allocation: yes\n" },
+  { "name": "A file with fewer bytes than the size", "files": { "three": "abc" }, "args": "three 10", "stdout": "3 bytes\nsame allocation: yes\n" },
+  { "name": "A file with more", "files": { "ten": "abcdefghij" }, "args": "ten 4", "stdout": "4 bytes\nsame allocation: yes\n" }
+]

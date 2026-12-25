@@ -6,44 +6,68 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
   const marks = new CSSStyleSheet(),
     paint = () => {
       const { path = "#6aa5ff", "on-path": ink = "#000" } = ocsr.now.colors;
+      // The first rule tells Dark Reader that these colours are not the page's: it would make both marks the same dark blue.
       marks.replaceSync(
-        `::highlight(ocsr-found) { background: color-mix(in srgb, ${path} 34%, transparent); } ::highlight(ocsr-here) { background: ${path}; color: ${ink}; }`,
+        `#__darkreader__ocsr {} ::highlight(ocsr-found) { background: color-mix(in srgb, ${path} 34%, transparent); } ::highlight(ocsr-here) { background: ${path}; color: ${ink}; }`,
       );
     };
   const mark = (/** @type {string} */ name, /** @type {Range[]} */ ranges) => {
     if (!ranges.length) return void CSS.highlights.delete(name);
-    if (!document.adoptedStyleSheets.includes(marks)) {
-      paint();
-      document.adoptedStyleSheets.push(marks);
+    if (!marks.cssRules.length) paint();
+    for (const r of ranges) {
+      const { adoptedStyleSheets: worn } = /** @type {Document | ShadowRoot} */ (r.startContainer.getRootNode());
+      if (!worn.includes(marks)) worn.push(marks);
     }
     const h = new Highlight(...ranges);
     h.priority = name === "ocsr-here" ? 2 : 1;
     CSS.highlights.set(name, h);
   };
 
+  // Some sites draw their code inside elements of their own (MDN's <mdn-code-example>), each with a tree of its own.
+  const up = (/** @type {Element} */ el) =>
+    el.parentElement || /** @type {ShadowRoot | null} */ (el.parentNode)?.host || null;
+  /** @returns {Generator<Text>} */
+  function* texts(/** @type {Node} */ root) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode())
+      if (n instanceof Text) yield n;
+      else if (/** @type {Element} */ (n).shadowRoot) yield* texts(/** @type {Element} */ (n).shadowRoot);
+  }
+
   /* ── Finding text ── */
   /** The visible text of the page as one string, with a line break between blocks, and which node each part came from. */
   function words() {
-    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT),
-      parts = /** @type {[number, Text][]} */ ([]),
+    const parts = /** @type {[number, Text][]} */ ([]),
       blocks = new Map();
     let text = "",
       last = null;
     const block = (/** @type {Element | null} */ el) => {
       let x = el;
-      while (x && !blocks.has(x) && getComputedStyle(x).display.startsWith("inline")) x = x.parentElement;
+      while (x && !blocks.has(x) && getComputedStyle(x).display.startsWith("inline")) x = up(x);
       const b = x && blocks.has(x) ? blocks.get(x) : x;
       blocks.set(el, b);
       return b;
     };
-    for (let n = /** @type {Text} */ (walk.nextNode()); n; n = /** @type {Text} */ (walk.nextNode())) {
+    // A folded menu, or words kept for a screen reader: there, but cut to nothing.
+    const cut = new Map([[/** @type {Element | null} */ (document.body), false]]);
+    const folded = (/** @type {Element | null} */ el) => {
+      if (el && !cut.has(el))
+        cut.set(
+          el,
+          ((el.clientHeight < 2 || el.clientWidth < 2) && getComputedStyle(el).overflow !== "visible") ||
+            folded(up(el)),
+        );
+      return cut.get(el) ?? false;
+    };
+    for (const n of texts(document.body)) {
       const el = n.parentElement;
       if (
         !n.data.trim()
           ? !text || /\s$/.test(text)
           : !el ||
             /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA|OPTION)$/i.test(el.tagName) ||
-            !el.checkVisibility({ visibilityProperty: true })
+            !el.checkVisibility({ visibilityProperty: true }) ||
+            folded(el)
       )
         continue;
       const b = block(el);
@@ -152,9 +176,12 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
       (lines.length === 1 && first.length <= 10 ? q(first) : q(first.slice(0, 5)) + "," + q(last.slice(-5)))
     );
   }
+  // The document knows nothing of a selection inside an element's own tree; that tree does.
+  let tree = /** @type {Document | ShadowRoot} */ (document);
+  const chosen = () => /** @type {Document} */ (tree).getSelection?.() ?? getSelection();
   /** The selection, grown to whole words, or null when there is none worth offering anything for. */
   function selected() {
-    const s = getSelection();
+    const s = chosen();
     if (!s?.rangeCount || s.isCollapsed) return null;
     const r = s.getRangeAt(0).cloneRange(),
       a = r.startContainer,
@@ -180,10 +207,26 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     const s = selected();
     if (s) {
       say({ say: "note", text: s.text, url: lead(s.text) });
-      getSelection()?.removeAllRanges();
+      chosen()?.removeAllRanges();
     }
     hideBar();
   };
+  on("look", () => {
+    const s = selected();
+    if (s) return say({ say: "looks", text: "They selected:\n" + s.text });
+    // The blocks of text that can be seen now, and a little above and below.
+    const kinds = "p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, figcaption";
+    const out = [];
+    let size = 0;
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(kinds))) {
+      const b = el.getBoundingClientRect();
+      if (!b.height || b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3 || el.querySelector(kinds)) continue;
+      const text = el.innerText.trim();
+      if (text) out.push(text);
+      if ((size += text.length) > 9000) break;
+    }
+    say({ say: "looks", text: out.join("\n") || document.body.innerText.slice(0, 9000) });
+  });
   on("take", (/** @type {{ what: string }} */ { what }) => {
     const s = selected();
     if (what === "note") note();
@@ -244,7 +287,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
   }
   function send(/** @type {Element | null} */ block, /** @type {string} */ text = textOf(block)) {
     const chain = [];
-    for (let x = block?.querySelector("code") || block, i = 0; x && i < 5; x = x.parentElement, i++)
+    for (let x = block?.querySelector("code") || block, i = 0; x && i < 5; x = up(x), i++)
       chain.push(
         x.getAttribute("class") || "",
         x.getAttribute("data-lang") || x.getAttribute("data-language") || x.getAttribute("lang") || "",
@@ -324,7 +367,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
   };
   changed.add(() => {
     dress();
-    if (document.adoptedStyleSheets.includes(marks)) paint();
+    if (marks.cssRules.length) paint();
   });
   /** On top of everything, even of the page's own dialogs. */
   const raise = () => {
@@ -367,7 +410,9 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
   addEventListener(
     "pointerup",
     (e) => {
-      if (e.target !== ui?.host) soon(10);
+      if (e.target === ui?.host) return;
+      tree = /** @type {Document | ShadowRoot} */ (/** @type {Node} */ (e.composedPath()[0]).getRootNode());
+      soon(10);
     },
     true,
   );
@@ -386,7 +431,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     true,
   );
   document.addEventListener("selectionchange", () => {
-    if (getSelection()?.isCollapsed) hideBar();
+    if (chosen()?.isCollapsed) hideBar();
   });
   addEventListener(
     "scroll",
@@ -420,7 +465,7 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     let x = right - w - 6;
     u.code.style.visibility = "hidden";
     for (let i = 0; i < 5; i++) {
-      const hit = document
+      const hit = /** @type {Document | ShadowRoot} */ (block.getRootNode())
         .elementFromPoint(x + w / 2, top + w / 2)
         ?.closest("button, a, [role=button], clipboard-copy, .copy, [class*=copy i]");
       if (!hit || hit.contains(block)) break;
@@ -433,21 +478,20 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
       right: Math.max(4, innerWidth - x - w) + "px",
     });
   }
-  addEventListener(
-    "pointerover",
-    (e) => {
-      if (e.target === ui?.host || e.buttons) return;
-      const b = blockOf(/** @type {Element} */ (e.target));
-      if (b === over) return;
-      if (b && ui?.bar.hidden !== false) return showCode(b);
-      // The page's own button may stand just outside the block; do not run away from the pointer on its way there.
-      if (over) {
-        const r = over.getBoundingClientRect();
-        if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8)
-          hideCode();
-      }
-    },
-    { capture: true, passive: true },
-  );
+  const at = (/** @type {PointerEvent} */ e) => {
+    if (e.target === ui?.host || e.buttons) return;
+    const b = blockOf(/** @type {Element} */ (e.composedPath()[0]));
+    if (b === over) return;
+    if (b && ui?.bar.hidden !== false) return showCode(b);
+    // The page's own button may stand just outside the block; do not run away from the pointer on its way there.
+    if (over) {
+      const r = over.getBoundingClientRect();
+      if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8)
+        hideCode();
+    }
+  };
+  addEventListener("pointerover", at, { capture: true, passive: true });
+  // Scrolling hides the button, and a pointer that is still on the same code enters nothing when it moves again.
+  addEventListener("pointermove", (e) => over || at(e), { capture: true, passive: true });
   document.documentElement.addEventListener("pointerleave", hideCode);
 }

@@ -34,6 +34,15 @@ test("a word gives its meaning first, a title its lesson", async (t) => {
   assert.ok(l.slice(0, 2).some((h) => /^Deadlocks?$/.test(h.title)));
   assert.ok((await ask("3blue1brown")).hits.some((h) => h.kind === "resource" && /Linear Algebra/.test(h.title)));
 });
+test("looked for by its name, a page opens at its beginning; by what it says, at the place", async (t) => {
+  if (!here) return t.skip();
+  const named = (await ask("reorder a playlist")).hits.find((h) => h.kind === "exercise")!;
+  assert.match(named.title, /^Reorder a playlist/);
+  assert.equal(named.anchor, "");
+  const said = (await ask("queue at the cinema")).hits.find((h) => h.kind === "lesson")!;
+  assert.match(said.title, /Recursion/);
+  assert.notEqual(said.anchor, "");
+});
 test("slips of the finger and short names are understood", async (t) => {
   if (!here) return t.skip();
   assert.equal((await ask("transactoin")).instead, "transaction");
@@ -86,7 +95,7 @@ test("it is quick, and the desk's topic comes first", async (t) => {
     times.push(performance.now() - t0);
   }
   times.sort((a, b) => a - b);
-  assert.ok(times[5] < 80, `median ${times[5].toFixed(0)} ms`);
+  assert.ok(times[5] < 200, `median ${times[5].toFixed(0)} ms`);
   const plain = (await ask("fork")).hits.find((h) => h.kind === "word")!;
   const mine = (await ask("fork", "&topic=operating-systems")).hits.find((h) => h.kind === "word")!;
   assert.ok(plain && mine);

@@ -1,0 +1,13 @@
+[
+  { "name": "A program and its result", "args": "echo hello", "stdout": "hello\nexit 0\n", "code": 0 },
+  { "name": "Every argument arrives as it was given", "args": "printf '[%s]' one 'two three' '' '*'", "stdout": "[one][two three][][*]exit 0\n", "code": 0 },
+  { "name": "A program that says no", "args": "false", "stdout": "exit 1\n", "code": 0 },
+  { "name": "A status of its own", "args": "sh -c 'exit 42'", "stdout": "exit 42\n", "code": 0 },
+  { "name": "The program reads the input", "args": "cat", "stdin": "first\nsecond\n", "stdout": "first\nsecond\nexit 0\n", "code": 0 },
+  { "name": "A program that takes its time is waited for", "args": "sh -c 'sleep 0.2; echo late'", "stdout": "late\nexit 0\n", "code": 0 },
+  { "name": "Ended by a signal", "args": "sh -c 'kill -TERM $$'", "stdout": "signal 15\n", "code": 0 },
+  { "name": "What was printed before the signal stays", "args": "sh -c 'echo before; kill -KILL $$; echo after'", "stdout": "before\nsignal 9\n", "code": 0 },
+  { "name": "No program of that name", "args": "no-such-program hello", "stdout": "", "code": 1 },
+  { "name": "A name with a slash is not looked up in PATH", "args": "./echo hello", "stdout": "", "code": 1 },
+  { "name": "A file that is not a program", "args": "./notes", "files": { "notes": "milk\n" }, "stdout": "", "code": 1 }
+]

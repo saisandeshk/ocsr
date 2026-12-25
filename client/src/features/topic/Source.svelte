@@ -3,28 +3,24 @@
   import type { Source } from "../../../../shared/types";
   import { loadProgress, roadmap } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
+  import Blank from "../../ui/Blank.svelte";
+  import Button from "../../ui/Button.svelte";
   import Topic from "./Topic.svelte";
-  let { source }: { source: Source; active: boolean } = $props();
+  let { source, active }: { source: Source; active: boolean } = $props();
+  // svelte-ignore state_referenced_locally
+  const id = source.id;
+  let page = $state<HTMLElement>();
   void roadmap.load();
   void loadProgress();
   const topic = $derived(roadmap.topic(source.ref));
+  $effect(() => {
+    if (active && page && desk.takes(id)) page.focus({ preventScroll: true });
+  });
 </script>
 
-{#if topic}<Topic {topic} line={desk.ws?.path ?? topic.paths[0]} />{:else if roadmap.atlas || roadmap.error}<p>
-    <span>{roadmap.error || "This topic is no longer on the roadmap."}</span>
-  </p>{/if}
-
-<style>
-  p {
-    display: grid;
-    place-content: center;
-    height: 100%;
-    padding: 24px;
-    color: var(--ink-3);
-    text-align: center;
-  }
-  span {
-    max-width: 46ch;
-    text-wrap: balance;
-  }
-</style>
+{#if topic}<Topic {topic} line={desk.ws?.path ?? topic.paths[0]} bind:page />{:else if roadmap.error}<Blank
+    alert
+    title="The roadmap did not load"
+  >
+    {roadmap.error}{#snippet action()}<Button onclick={() => void roadmap.load()}>Try again</Button>{/snippet}
+  </Blank>{:else if roadmap.atlas}<Blank>This topic is no longer on the roadmap.</Blank>{/if}

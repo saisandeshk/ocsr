@@ -29,7 +29,10 @@ export function arrive(t: Trail, e: { url: string; key: string; nav: string }, s
   const n = known < 0 ? i : known;
   return { steps: steps.map((s, k) => (k === n ? { ...s, url: e.url, key: e.key } : s)), i: n, want: -1 };
 }
-/** Whether the browser may walk to a step itself: it still knows the entry, and no other site has moved since, which would be pulled back too. */
+const origin = (s: Step) => URL.parse(s.url)?.origin;
+/** Whether the browser may walk to a step itself: it still knows the entry, the way there never leaves the site (a page is shown
+    no entries beyond that), and no other site has moved since, which would be pulled back too. */
 export const walkable = (t: Trail, to: number, others: Trail[]) =>
   !!t.steps[to]?.key &&
+  t.steps.slice(Math.min(t.i, to), Math.max(t.i, to) + 1).every((s) => origin(s) === origin(t.steps[t.i])) &&
   !others.some((o) => o.steps.slice(1).some((s) => s.seq > Math.min(t.steps[t.i].seq, t.steps[to].seq)));

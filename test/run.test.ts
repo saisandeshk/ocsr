@@ -97,6 +97,11 @@ after(async () => {
 test("programs in many languages build, run and say hello", async (t) => {
   const all: [string, string, string][] = [
     ["gcc", "a.c", '#include <stdio.h>\nint main(void) { puts("hello from C"); return 0; }\n'],
+    [
+      "gcc",
+      "posix.c", // what C itself does not have, as in the editor
+      '#include <stdio.h>\n#include <string.h>\n#include <netdb.h>\nint main(void) { struct addrinfo h = { 0 }; char *s = strdup("hello from C"); return h.ai_flags + !puts(s); }\n',
+    ],
     ["g++", "b.cpp", '#include <iostream>\nint main() { std::cout << "hello from C++\\n"; }\n'],
     ["python3", "c.py", 'print("hello from Python")\n'],
     ["bash", "d.sh", 'echo "hello from Bash"\n'],

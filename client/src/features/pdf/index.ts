@@ -1,6 +1,7 @@
 // PDFs and books: the reader, the library, and the ways into both.
+import { portOf } from "../../../../shared/ports";
 import { BookText, Library, TextSearch } from "@lucide/svelte";
-import { pdfAddress, type Book, type Heading } from "../../../../shared/pdf";
+import { lastOf, pdfAddress, type Book, type Heading } from "../../../../shared/pdf";
 import type { Source } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { command } from "../../core/commands.svelte";
@@ -13,15 +14,12 @@ export { openBook } from "./open";
 const asked = new Map<string, Promise<boolean>>();
 /** Most PDFs give themselves away by their address. Addresses that look like a file without saying which are asked what they hold. */
 async function claim(url: URL): Promise<Partial<Source> | undefined> {
+  if (portOf(url)) return; // a program of the reader's shows it
   const page = Number(/[#&]page=(\d+)/.exec(url.hash)?.[1]) || undefined;
   const at = page ? { page } : undefined;
   const known = pdfAddress(url);
   if (known) return { title: known.title, url: known.url.replace("//arxiv.org/pdf/", "//arxiv.org/abs/"), at };
-  if (
-    !/pdf|download|attachment|bitstream|viewcontent|\/files?\/|\/papers?\//i.test(url.pathname + url.search) ||
-    /^(127\.|localhost$)/.test(url.hostname)
-  )
-    return;
+  if (!/pdf|download|attachment|bitstream|viewcontent|\/files?\/|\/papers?\//i.test(url.pathname + url.search)) return;
   const key = url.origin + url.pathname + url.search;
   let is = asked.get(key);
   if (!is) {
@@ -31,8 +29,7 @@ async function claim(url: URL): Promise<Partial<Source> | undefined> {
     );
     asked.set(key, is);
   }
-  if (await is)
-    return { title: decodeURIComponent(url.pathname.split("/").filter(Boolean).pop() || url.hostname), url: key, at };
+  if (await is) return { title: lastOf(url), url: key, at };
 }
 registerSource({ kind: "pdf", label: "PDF", icon: BookText, load: () => import("./Reader.svelte"), claim });
 registerScreen({ view: "library", title: () => "Library", load: () => import("./Library.svelte") });

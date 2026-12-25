@@ -584,5 +584,11 @@ export default function (app: App) {
   const tools = new Tools({ emit: (e) => app.emit("tool", e) });
   app.offer("tools", tools);
   app.onClose(() => tools.close());
+  // The first file someone opens should not wait for a download. What C and Python need comes right after the first start,
+  // everything else when it is first needed.
+  if (app.config.fetch !== "later" && process.env.OCSR_FETCH !== "later" && !existsSync(join(cache, "tools")))
+    setTimeout(async () => {
+      for (const name of ["clangd", "basedpyright", "ruff", "debugpy"]) await tools.ensure(name).catch(() => {});
+    }, 3000).unref();
   app.route("GET", "/api/tools", () => [...tools.busy.values()]);
 }

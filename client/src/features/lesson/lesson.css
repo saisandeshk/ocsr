@@ -147,11 +147,7 @@
   margin: 1.35em 0;
   padding: 0.25em 0;
   overflow: auto hidden;
-  scrollbar-width: none;
   max-width: var(--measure);
-}
-.lesson .math-block:hover {
-  scrollbar-width: thin;
 }
 .lesson .math-block .katex-display {
   margin: 0;
@@ -528,7 +524,7 @@
 [data-theme="dark"] .lesson .fig:not([data-themes]) img {
   padding: 14px;
   border-radius: 8px;
-  background: #f7f7f8;
+  background: var(--paper);
 }
 
 /* code and what it prints */
@@ -578,7 +574,6 @@
 .lesson .code :is(.code-text, .out pre) {
   font: 400 0.815em/1.63 var(--mono);
   font-variant-ligatures: none;
-  scrollbar-color: transparent transparent;
 }
 .lesson .code :is(.code-text code, .out pre code) {
   padding: 0;
@@ -587,8 +582,9 @@
   color: var(--s-text);
   white-space: pre;
 }
-.lesson .code:hover :is(.code-text, .out pre) {
-  scrollbar-color: var(--line-3) transparent;
+/* What scrolls sideways shows its bar under the pointer, in room that is always kept. */
+.lesson :is(.math-block, .code-text, .out pre):not(:hover)::-webkit-scrollbar-thumb {
+  background: transparent;
 }
 .lesson .out {
   border-top: 1px solid var(--line);
@@ -943,6 +939,7 @@
   }
   .lesson .words td:nth-child(3) {
     display: block;
+    width: auto;
     margin-top: 0.15em;
     font-size: 0.94em;
   }

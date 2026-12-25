@@ -15,11 +15,13 @@
   --t-strong: 550 13px/1.45 var(--sans);
   --t-read: 400 15.5px/1.68 var(--sans);
   --t-code: 400 13px/1.6 var(--mono);
+  --t-title: 650 28px/1.18 var(--sans);
 
   --r-1: 4px;
   --r-2: 6px;
   --r-3: 8px;
   --r-4: 12px;
+  --paper: #f7f7f8; /* under a figure that was drawn on white */
   --h-bar: 44px;
   --h-tabs: 36px;
   --h-tool: 34px;
@@ -41,8 +43,8 @@
   --line-3: #3c3c45;
   --ink: #f4f4f5;
   --ink-2: #c8c8d0;
-  --ink-3: #9292a0;
-  --ink-4: #62626e;
+  --ink-3: #a3a3b0;
+  --ink-4: #838391;
   --solid: #fafafa;
   --on-solid: #09090b;
   --on-path: #09090b;
@@ -51,11 +53,13 @@
   --bad: #f87171;
   --info: #60a5fa;
   --shadow: 0 0 0 1px rgb(255 255 255 / 0.05), 0 18px 50px -12px rgb(0 0 0 / 0.85), 0 4px 14px rgb(0 0 0 / 0.5);
+  --found: #7a5b1f;
+  --found-soft: #4a3a1a;
   --dot: rgb(255 255 255 / 0.06);
   --veil: rgb(4 4 6 / 0.6);
   /* syntax: the same in lessons, in the editor and in every other piece of code */
   --s-text: #dcdce2;
-  --s-comment: #6f6f7c;
+  --s-comment: #7f7f8d;
   --s-keyword: #ff7ab0;
   --s-type: #62d3ef;
   --s-string: #a6dd7a;
@@ -64,7 +68,7 @@
   --s-variable: #dcdce2;
   --s-constant: #ff9f80;
   --s-meta: #ee86e0;
-  --s-punct: #9292a0;
+  --s-punct: #a3a3b0;
   --p-core: #6aa5ff;
   --p-ml-foundations: #ab8dff;
   --p-llm: #f475aa;
@@ -93,42 +97,44 @@
   --line-3: #b9b9c3;
   --ink: #09090b;
   --ink-2: #33333a;
-  --ink-3: #5c5c68;
-  --ink-4: #8b8b98;
+  --ink-3: #4e4e59;
+  --ink-4: #696975;
   --solid: #18181b;
   --on-solid: #fafafa;
   --on-path: #ffffff;
-  --ok: #059669;
-  --warn: #b45309;
-  --bad: #dc2626;
-  --info: #2563eb;
+  --ok: #047857;
+  --warn: #a84c07;
+  --bad: #d02121;
+  --info: #205cdf;
   --shadow: 0 0 0 1px rgb(9 9 11 / 0.06), 0 18px 50px -16px rgb(9 9 11 / 0.28), 0 3px 10px rgb(9 9 11 / 0.08);
+  --found: #ffdf8a;
+  --found-soft: #fff0c2;
   --dot: rgb(9 9 11 / 0.09);
   --veil: rgb(24 24 27 / 0.28);
   --s-text: #27272a;
-  --s-comment: #85858f;
+  --s-comment: #6b6b77;
   --s-keyword: #c0265e;
-  --s-type: #0b7a91;
-  --s-string: #2f7d32;
-  --s-number: #b4530a;
+  --s-type: #0a7288;
+  --s-string: #2b752e;
+  --s-number: #ab4f09;
   --s-function: #6b3fd4;
   --s-variable: #27272a;
   --s-constant: #9a3c12;
   --s-meta: #a2229c;
-  --s-punct: #6b6b76;
+  --s-punct: #62626d;
   --p-core: #1f63e0;
   --p-ml-foundations: #7a3ae6;
   --p-llm: #c2185b;
-  --p-rl: #d9530b;
-  --p-vision: #0a83a3;
+  --p-rl: #c2410c;
+  --p-vision: #087592;
   --p-generative: #ad2a9c;
-  --p-safety: #9a6c00;
-  --p-mlsys: #05875f;
+  --p-safety: #8a6100;
+  --p-mlsys: #047a55;
   --p-distributed: #4f46e5;
-  --p-databases: #0b8278;
-  --p-os-perf: #557f0b;
+  --p-databases: #0a766d;
+  --p-os-perf: #4f760a;
   --p-architecture: #a6531a;
-  --p-plc: #cc3348;
+  --p-plc: #c62f44;
   --p-security: #c01f1f;
   --p-theory: #4b5b70;
 }
@@ -187,5 +193,6 @@
 [data-path] {
   --path-soft: color-mix(in srgb, var(--path) 12%, transparent);
   --path-mid: color-mix(in srgb, var(--path) 34%, transparent);
+  --path-line: color-mix(in srgb, var(--path) 72%, transparent);
   --path-strong: color-mix(in srgb, var(--path) 82%, var(--ink));
 }

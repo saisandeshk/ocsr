@@ -16,6 +16,15 @@
   const c = $derived(ide.cursor);
   const here = $derived(git.repos.find((r) => !r.root || ide.active?.startsWith(r.root + "/")) ?? git.repos[0]);
   const changed = $derived(Object.keys(git.changes).length);
+  const told = $derived(
+    [
+      changed ? `${changed} changed ${changed === 1 ? "file" : "files"}` : "Nothing changed since the last commit",
+      here?.ahead && `${here.ahead} to push`,
+      here?.behind && `${here.behind} to pull`,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
   let indent = $state({ size: 4, spaces: true });
   $effect(() => {
     const m = doc?.model;
@@ -90,14 +99,12 @@
           n.append(ide.group.vim!);
         }}
       ></span>{/key}{/if}
-  {#if here}<span
-      class="branch"
-      {@attach tip(
-        changed ? `${changed} changed ${changed === 1 ? "file" : "files"}` : "Nothing changed since the last commit",
-      )}
-    >
-      <GitBranch size={12} strokeWidth={1.75} /><span class="cut">{here.branch}</span>
-    </span>{/if}
+  {#if here}<button class="branch" onclick={() => run("git.branch")} {@attach tip(told)}>
+      <GitBranch size={12} strokeWidth={1.75} /><span class="cut">{here.branch || "No branch"}</span>
+      {#if here.ahead}<span class="num">↑{here.ahead}</span>{/if}{#if here.behind}<span class="num">
+          ↓{here.behind}
+        </span>{/if}
+    </button>{/if}
   {#if ide.docs.late}<span
       class="late"
       {@attach tip("Your machine does not answer. What you type is kept in this browser and saved when it does.")}
@@ -192,13 +199,13 @@
     background: var(--hover);
     color: var(--ink);
   }
-  .branch {
+  footer .branch {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     min-width: 0;
-    max-width: 160px;
-    margin-right: 8px;
+    max-width: 200px;
+    margin: 0 4px 0 -5px;
   }
   .cut {
     line-height: 1.4;

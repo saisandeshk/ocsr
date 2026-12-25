@@ -40,14 +40,21 @@ Features plug in through `core/registry.ts` from their `features/<name>/index.ts
 - `registerScreen({ view, title, load })`: a whole screen, by the first word of the address.
 - `registerSlot({ place, id, order, load, when })`: room left by the frame: `bar`, `status`, `run`, `settings`, `rail`, `home`, and `reading`, a drawer under or beside what you read that is open while `when` holds.
 - `registerFinder({ id, heading, order, find })`: results in the palette.
-- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`. `here: true` wins over the app's own command on the same keys while `when` holds, as Mod+B does in the notes.
+- `registerLookup({ id, placeholder, find, leave })`: the palette's box used for one thing, as files, symbols and lines do. Open it with `run("palette.open", text, id)`. A row's `peek` shows it in place, and `leave` puts back what peeking moved.
+- `command({ id, title, group, keys, when, run })`: anything the user can do. The palette, the keys and the buttons all go through `run("id")`. `here: true` wins over the app's own command on the same keys while `when` holds, as Mod+B does in the notes. `where: "code"` works only while the code has the focus, and wins there.
 
 Everything is loaded lazily (`load: () => import("./X.svelte")`), so `index.ts` files stay tiny and import nothing heavy.
 
 State to use, never to duplicate:
 
 - `desk` (`core/desk.svelte.ts`): the open workspace. `desk.add(source)`, `desk.show(id)`, `desk.mark(id, { page: 12 })` to remember a place, `desk.set({…})`, `desk.size/resize` for pane sizes, `openLink(text)`.
-- `ide` (`ide/ide.svelte.ts`): the editor. `open(path, {line})`, `openVirtual(id, {title, text})`, `write({path: text})`, `text(path)`, `save/saveAll`, `mark(owner, path, marks)` to draw on lines, `setProblems(owner, problems)`, `onGutter`, `onChange`, `show(panelId)`, `ide.monaco`, `ide.editor`.
+- `ide` (`ide/ide.svelte.ts`): the editor. `open(path, {line})`, `openVirtual(id, {title, text})`, `write({path: text})`, `text(path)`, `save/saveAll`, `mark(owner, path, marks)` to draw on lines, `setProblems(owner, problems)`, `onGutter`, `onChange`, `show(panelId)`, `ide.monaco`, `ide.editor`. More of it:
+  - Tabs live in one or two `groups`; `ide.editor`, `ide.active` and `ide.tab` mean the one with the focus. `open(path, { beside, preview, focus: false })` chooses where and how, and `openView(id, { title, load, props })` fills a tab with a component of yours.
+  - `write` can be undone as one step and leaves the versions before it in the history. `hold(path)` keeps a text loaded without a tab until you call its `done`. `reveal(line)` moves the cursor; inside `glance(() => …)` that is not a place to come back to.
+  - `beforeSave(f)` and `beforeMove(f)` let a feature act first (formatting, imports). `onMenu(f)` adds to the menu of the code.
+  - Who completes a language also calls `offerSnippets` (`ide/snippets.ts`): Monaco stops asking at the first group of providers that answers.
+- What is typed lives in `ide/docs.svelte.ts`: saved a moment later, kept in the browser while the server is away, and merged line by line (`shared/merge.ts`) with what changed on disk meanwhile. Only where both changed the same lines is the owner asked. Write files through `ide.write` or the server's `files`, never past them, or the history does not know.
+- An error of the server may carry a command (`new Fail(status, message, type)`): what only a terminal can do, such as a sign-in. The message then offers to open one with it typed in.
 - `prefs` / `setPref`, `route` / `go(path)`, `on(event)`, `api.get/post/put/patch/del`, `socket(path)`, `toast(text, {action})`, `fail(error)`.
 
 Need something these do not offer? Add it to them, small and general, and say so in your report. Do not reach around them.
@@ -56,13 +63,19 @@ Need something these do not offer? Add it to them, small and general, and say so
 
 A `Source` has a `kind`, a `ref` (inside ocsr) or `url` (outside), and `at`, the place where the reader left it. Every kind restores `at` exactly: the second in a video, the page and zoom of a PDF, the scroll of a lesson. An open source watches `source.at`: a note or a citation that leads to a place writes it there (`seconds`, `page`, `find` for a passage).
 
+What is in front of the reader says so with `sight({ id, kind, order, title, get, offers })` from `core/sights.svelte.ts`, for as long as it is there: a question asked with **Ask** can take it along, and `get` is only called then. `emit("ask", { part, question })` opens it with a passage, or asks at once.
+
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
 ## The helper and the page
 
 The laptop opens `chrome-extension://<id>/desk.html`. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
 
+What the helper changes in the browser (`helper/rules.js`) is set by that page each time it opens, because the page is always read from the folder. Its background script is not: a browser that loads the helper from a folder keeps the first one it saw for good. So `background.js` holds only what need never change.
+
 YouTube's player must be framed by our own page (it refuses an extension page), so the `video` source embeds it directly.
+
+**The reader's own web servers.** `localhost:8080` is the machine, but in a browser on the laptop it would be the laptop. So the desk passes such a program on under `p8080.localhost:<port of the desk>` (`s8443.` for https): browsers send every `*.localhost` name to themselves, and so into the tunnel, and each program gets an origin of its own. `shared/ports.ts` translates; it happens only where an address leaves the app for a frame (`enter`) and where it comes back (`plain`), so everything else, notes included, knows only `localhost:8080`. The way in is `/api/ports/go`, behind the desk's key; after that a cookie holds the door open, or the helper's rule 6 where the browser leaves cookies out. `server/modules/ports.ts` rewrites what would betray the detour (Host, Origin, redirects, cookie domains, CORS answers), and announces a program that begins to listen.
 
 ## Working on it
 

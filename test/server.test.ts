@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { startDesk, type Desk } from "./lib/desk.ts";
+import { openApp, startDesk, type Desk } from "./lib/desk.ts";
 let d: Desk;
 before(async () => {
   d = await startDesk();
@@ -20,6 +20,26 @@ test("the desk is locked to its key, its machine and its own pages", async () =>
   assert.equal(opened.status, 303);
   assert.match(opened.headers.get("set-cookie")!, /HttpOnly; SameSite=Strict/);
   assert.equal(opened.headers.get("location"), "/");
+});
+test("what others wrote cannot run in the app, nor put it into a frame", async () => {
+  const page = await fetch(d.base + "/", { headers: { Authorization: "Bearer " + d.key } });
+  const policy = page.headers.get("content-security-policy")!;
+  assert.match(policy, /frame-ancestors 'self' chrome-extension:\/\/\*/);
+  assert.doesNotMatch(/script-src ([^;]*)/.exec(policy)![1], /'unsafe-inline'|'unsafe-eval'|\*|https?:/);
+  const a = await openApp(d);
+  try {
+    const ran = await a.page.evaluate(async () => {
+      document.body.insertAdjacentHTML("beforeend", `<img src="data:," onerror="window.ran = 'image'">`);
+      const s = document.createElement("script");
+      s.textContent = "window.ran = 'script'";
+      document.body.append(s);
+      await new Promise((r) => setTimeout(r, 200));
+      return (window as any).ran;
+    });
+    assert.equal(ran, undefined);
+  } finally {
+    await a.browser.close();
+  }
 });
 test("a workspace is a folder, and deleting it can be undone", async () => {
   const w = (await d.api("POST", "/workspaces", { name: "Linked lists!" })).data;

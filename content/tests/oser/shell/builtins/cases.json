@@ -1,0 +1,16 @@
+[
+  { "name": "What was set can be read back", "stdin": "set COLOR blue\nget COLOR\n", "stdout": "blue\n", "code": 0 },
+  { "name": "The new directory is there for the next command", "stdin": "cd /\npwd\n", "stdout": "/\n", "code": 0 },
+  { "name": "A relative path starts where you are", "stdin": "cd /usr\npwd\ncd bin/..\ncd lib\ncd ..\npwd\n", "stdout": "/usr\n/usr\n", "code": 0 },
+  { "name": "Setting a name again replaces its value", "stdin": "set COLOR blue\nset COLOR red\nget COLOR\n", "stdout": "red\n", "code": 0 },
+  { "name": "Each name keeps its own value", "stdin": "set COLOR blue\nset SHAPE round\nset SIZE xl\nget COLOR\nget SHAPE\nget SIZE\n", "stdout": "blue\nround\nxl\n", "code": 0 },
+  { "name": "A name is not found by its beginning", "stdin": "set COLORS many\nset COLOR blue\nget COLORS\nget COLOR\nget COLO\n", "stdout": "many\nblue\n", "code": 0 },
+  { "name": "A name that is not set prints nothing, and the next command runs", "stdin": "get NO_SUCH_NAME\ncd /\npwd\n", "stdout": "/\n", "code": 0 },
+  { "name": "A directory that does not exist leaves you where you are", "stdin": "cd /usr\ncd /no/such/directory\npwd\n", "stdout": "/usr\n", "code": 0 },
+  { "name": "After exit nothing more runs", "stdin": "cd /\nexit\npwd\n", "stdout": "", "code": 0 },
+  { "name": "The last line may have no line break", "stdin": "cd /\npwd", "stdout": "/\n", "code": 0 },
+  { "name": "Blanks around and between the words", "stdin": "\n   \n  set   COLOR \t blue  \n\n get COLOR\n", "stdout": "blue\n", "code": 0 },
+  { "name": "A command is known by its whole name", "stdin": "cd /\npwdx\npw\ncdrom /usr\n", "stdout": "", "code": 0 },
+  { "name": "Only exit itself is the end", "stdin": "cd /\nexits\nexi\npwd\n", "stdout": "/\n", "code": 0 },
+  { "name": "Too few or too many arguments change nothing", "stdin": "cd /usr\nset COLOR blue\nset COLOR\nset COLOR light green\nget\nget COLOR SHAPE\ncd / /tmp\npwd\nget COLOR\n", "stdout": "/usr\nblue\n", "code": 0 }
+]

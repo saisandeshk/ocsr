@@ -3,10 +3,13 @@
   import { Copy, Download, Ellipsis, Printer, Search } from "@lucide/svelte";
   import type { NoteGroup } from "../../../../shared/notes";
   import { api } from "../../core/api";
+  import { roadmap } from "../../core/atlas.svelte";
   import { on } from "../../core/events.svelte";
   import { route, go } from "../../core/router.svelte";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
+  import { pretty } from "../../ui/tip";
   import { onColor, paint } from "./color";
   import { openNote } from "./found";
   import { iconOf } from "./icons";
@@ -25,6 +28,7 @@
     ["topic", "Topics"],
     ["code", "Code"],
   ];
+  void roadmap.load();
   let q = $state(route.query.get("q") || "");
   let kind = $state(route.query.get("kind") || "");
   let groups = $state.raw<NoteGroup[] | null>(null);
@@ -94,7 +98,7 @@
       ? "Today"
       : d < 2
         ? "Yesterday"
-        : day.toLocaleDateString("en", { day: "numeric", month: "short", ...(d > 300 ? { year: "numeric" } : {}) });
+        : day.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d > 300 ? { year: "numeric" } : {}) });
   };
   /** Fills a block and marks the words that were searched for. */
   const fill = (text: string, id: string) => (node: HTMLElement) => {
@@ -173,11 +177,12 @@
   };
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<main bind:this={main} onkeydown={key}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="all" bind:this={main} onkeydown={key}>
+  <h1 class="sr">Your notes</h1>
   <div class="page">
     <div class="top">
-      <label>
+      <label class="field big">
         <Search size={16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
           autofocus
           bind:this={box}
@@ -198,42 +203,43 @@
             </button>{/each}
         </div>{/if}
     </div>
-    {#if failed}<div class="state">
-        <h2>Your notes did not load</h2>
-        <p>{failed}</p>
-        <Button onclick={() => load()}>Try again</Button>
-      </div>
-    {:else if groups && !groups.length}<div class="state">
-        {#if q.trim() || kind}<h2>Nothing matches</h2>
-          <p>
-            {q.trim()
-              ? `No note has “${q.trim()}”${kind ? " in what came from there" : ""}.`
-              : "Nothing was noted from there yet."}
-          </p>
-          <Button
-            onclick={() => {
-              q = "";
-              kind = "";
-              box.focus();
-            }}
-          >
-            Show everything
-          </Button>
-        {:else}<h2>No notes yet</h2>
-          <p>
-            Open a workspace and press Ctrl Shift N to write. Or select something in a lesson, a video or a page and add
-            it: each note remembers where it came from.
-          </p>
-          <Button onclick={() => go("/")}>Go to the desk</Button>{/if}
-      </div>{/if}
+    {#if failed}<Blank page alert title="Your notes did not load">
+        {failed}{#snippet action()}<Button onclick={() => load()}>Try again</Button>{/snippet}
+      </Blank>
+    {:else if groups && !groups.length}{#if q.trim() || kind}<Blank page title="Nothing matches">
+          {q.trim()
+            ? `No note has “${q.trim()}”${kind ? " in what came from there" : ""}.`
+            : "Nothing was noted from there yet."}{#snippet action()}<Button
+              onclick={() => {
+                q = "";
+                kind = "";
+                box.focus();
+              }}
+            >
+              Show everything
+            </Button>{/snippet}
+        </Blank>
+      {:else}<Blank page title="No notes yet">
+          Select something in a lesson, a video, a page or your code and add it: each note remembers where it came from.
+          In a workspace, {pretty("Mod+Shift+N")} opens its page for writing.{#snippet action()}<Button
+              onclick={() => go("/")}
+            >
+              Back to the desk
+            </Button>{/snippet}
+        </Blank>{/if}{/if}
     {#each failed ? [] : shown as g (g.id)}
       <section data-path={g.path || "none"}>
         <header>
-          <button class="name" data-stop onclick={() => openNote(g.id)}><span class="cut">{g.name}</span></button><span
-            class="when num"
-          >
-            {ago(g.at)}
-          </span><Menu items={items(g)} align="end" width={210}>
+          <p class="eyebrow">
+            {#if roadmap.path(g.path)}<span class="sign small">{roadmap.path(g.path)!.code}</span>{/if}<button
+              class="name cut"
+              data-stop
+              onclick={() => openNote(g.id)}
+            >
+              {g.name}
+            </button><i></i><span class="when">{ago(g.at)}</span>
+          </p>
+          <Menu items={items(g)} align="end" width={210}>
             {#snippet button({ toggle, open })}<Button
                 look="quiet"
                 size="s"
@@ -249,7 +255,6 @@
             data-stop
             role="link"
             tabindex="-1"
-            aria-label="Open in {g.name}"
             onclick={(e) => click(e, g, b.line)}
             onkeydown={(e) => {
               if (e.key === "Enter" && e.target === e.currentTarget) void openNote(g.id, b.line);
@@ -263,10 +268,10 @@
     {/each}
     {#if groups && groups.length > show}<div {@attach sentinel}></div>{/if}
   </div>
-</main>
+</div>
 
 <style>
-  main {
+  .all {
     height: 100%;
     overflow: auto;
     scrollbar-gutter: stable;
@@ -287,34 +292,7 @@
     padding: 28px 14px 12px;
     background: linear-gradient(var(--surface) calc(100% - 10px), transparent);
   }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-3);
-    background: var(--bg);
-    color: var(--ink-4);
-    transition: border-color var(--fast);
-  }
-  label:focus-within {
-    border-color: var(--path-mid);
-  }
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    border: 0;
-    outline: none;
-    background: none;
-    color: var(--ink);
-    font: 400 15px var(--sans);
-  }
-  input::placeholder {
-    color: var(--ink-4);
-  }
+
   .kinds {
     display: flex;
     gap: 2px;
@@ -345,33 +323,21 @@
     color: var(--ink);
   }
   section {
-    padding: 22px 0 6px;
+    padding: 14px 0 22px;
+  }
+  section + section {
+    border-top: 1px solid var(--line);
   }
   header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
     height: 34px;
-    margin-bottom: 4px;
   }
   .name {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    padding: 4px 8px 4px 0;
-    border-radius: var(--r-2);
     color: var(--ink);
-    font: 600 15px/1.4 var(--sans);
-    letter-spacing: -0.012em;
-  }
-  .name::before {
-    content: "";
-    flex: none;
-    width: 3px;
-    height: 15px;
-    margin-right: 11px;
-    border-radius: 2px;
-    background: var(--path);
+    font: var(--t-strong);
   }
   .name:hover {
     text-decoration: underline;
@@ -379,7 +345,6 @@
     text-underline-offset: 4px;
   }
   .when {
-    margin-left: auto;
     white-space: nowrap;
   }
   .block {
@@ -393,6 +358,13 @@
     transition: background var(--fast);
     content-visibility: auto;
     contain-intrinsic-size: auto 60px;
+  }
+  /* Many notes on one page: their titles step back a size. */
+  .block :global(h1) {
+    font-size: 20px;
+  }
+  .block :global(h2) {
+    font-size: 17px;
   }
   .block:hover {
     background: var(--bg);
@@ -414,22 +386,7 @@
     background: var(--hover);
     color: var(--ink);
   }
-  .state {
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    padding: 12vh 16px 0;
-    text-align: center;
-    color: var(--ink-3);
-  }
-  .state h2 {
-    font-size: 15px;
-  }
-  .state p {
-    max-width: 430px;
-    margin-bottom: 8px;
-    text-wrap: pretty;
-  }
+
   :global(::highlight(found)) {
     background: color-mix(in srgb, var(--warn) 30%, transparent);
   }

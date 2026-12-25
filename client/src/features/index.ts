@@ -18,5 +18,7 @@ import "./debug";
 import "./terminal";
 import "./find";
 import "./history";
+import "./changes";
 import "./video";
+import "./ask";
 import "./system";

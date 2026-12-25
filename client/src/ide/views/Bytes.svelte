@@ -67,7 +67,9 @@
                 ? "NumPy array"
                 : s.startsWith("\0asm")
                   ? "WebAssembly"
-                  : "Not text";
+                  : total > 8 << 20 && !b.some((x) => x < 9)
+                    ? "Large text"
+                    : "Not text";
   });
 </script>
 
@@ -77,7 +79,7 @@
       size="s"
       onclick={() => ide.open(path, { as: "text" })}
     >
-      Open as text anyway
+      {kind === "Large text" ? "Open it all" : "Open as text anyway"}
     </Button>{/if}
 </div>
 {#if error}<p class="faint">This file could not be read.</p>{/if}

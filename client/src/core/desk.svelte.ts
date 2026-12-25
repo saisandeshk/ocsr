@@ -2,8 +2,9 @@
 import type { Source, View, Workspace } from "../../../shared/types";
 import { api, ApiError } from "./api";
 import { emit } from "./events.svelte";
+import { address } from "./link";
 import { sourceViews } from "./registry";
-import { go, moves } from "./router.svelte";
+import { ahead, go, moves } from "./router.svelte";
 import { fail, toast } from "./toast.svelte";
 
 class Desk {
@@ -15,16 +16,27 @@ class Desk {
   private timer = 0;
   private away = 0;
   private sending: Promise<unknown> = Promise.resolve();
+  private got?: { id: string; turn: number; ws: Promise<Workspace> };
 
+  /** Asks for a workspace that is about to be opened, once what was changed in this one has been written. */
+  fetch(id: string) {
+    if (this.got?.id !== id || this.got.turn !== moves())
+      this.got = {
+        id,
+        turn: moves(),
+        ws: this.flush().then(() => api.get<Workspace>("/workspaces/" + encodeURIComponent(id))),
+      };
+    return this.got.ws;
+  }
+  /** The one that is open stays until the next is here, so that nothing flashes by in between. */
   async open(id: string) {
     if (this.ws?.id === id) return;
-    await this.flush();
     this.loading = id;
-    this.ws = null;
     const here = moves();
     try {
-      const w = await api.get<Workspace>("/workspaces/" + encodeURIComponent(id));
+      const w = await this.fetch(id);
       if (this.loading !== id) return;
+      void this.flush(); // changed while the next one was on its way
       this.ws = w;
       this.color();
       emit("desk", { id });
@@ -33,12 +45,16 @@ class Desk {
       fail(e);
       go("/", { replace: true });
     } finally {
+      this.got = undefined;
       if (this.loading === id) this.loading = "";
     }
   }
+  /** A moment later, so that whatever leaves with it can still say where it was. */
   async close() {
-    await this.flush();
+    await Promise.resolve();
+    const sent = this.flush();
     this.ws = null;
+    await sent;
   }
   color() {
     document.documentElement.dataset.path = this.ws?.path || "core";
@@ -80,16 +96,27 @@ class Desk {
     if (this.ws) this.set({ sizes: { ...this.ws.sizes, [name]: at } });
   }
 
+  private asked = $state("");
+  /** Whether a source that has come to the front takes the keyboard: the reader has just opened it, or is not writing anywhere. */
+  takes(id: string) {
+    const asked = this.asked === id;
+    if (asked) this.asked = "";
+    return asked || !document.activeElement?.closest("input, textarea, [contenteditable], .ide, dialog, [popover]");
+  }
   /** Open something on the reading side. If it is already open, its tab comes forward. */
   add(s: Omit<Source, "id"> & { id?: string }, o: { after?: string; quiet?: boolean } = {}) {
     if (!this.ws) return;
     const same = this.sources.find((x) => x.kind === s.kind && (s.ref ? x.ref === s.ref : x.url === s.url));
     if (same) {
       if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } });
-      if (!o.quiet) this.show(same.id);
+      if (!o.quiet) {
+        this.asked = same.id;
+        this.show(same.id);
+      }
       return same;
     }
     const n: Source = { ...s, id: s.id || crypto.randomUUID().slice(0, 8) };
+    if (!o.quiet) this.asked = n.id;
     const list = [...this.sources];
     const i = list.findIndex((x) => x.id === (o.after ?? this.ws!.active));
     list.splice(i < 0 ? list.length : i + 1, 0, n);
@@ -163,17 +190,12 @@ class Desk {
   }
 }
 export const desk = new Desk();
+ahead.set("w", (id) => desk.fetch(id));
 
 /** Works out what a pasted address is. */
 export async function identify(text: string): Promise<Omit<Source, "id"> | null> {
-  const t = text.trim();
-  let url: URL;
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : "https://" + t);
-  } catch {
-    return null;
-  }
-  if (!/^https?:$/.test(url.protocol) || !/\.|^localhost$/.test(url.hostname) || /\s/.test(t)) return null;
+  const url = address(text);
+  if (!url) return null;
   for (const v of [...sourceViews.values()].filter((v) => v.claim).sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0))) {
     const s = await v.claim!(url);
     if (s) return { title: url.hostname.replace(/^www\./, ""), url: url.href, ...s, kind: v.kind };

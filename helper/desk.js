@@ -1,5 +1,7 @@
 // The window of the desk. It holds the app and, as its own direct children, every open website: only here do the
 // reader's sign-ins reach them. What is said between the two is written down in shared/helper.ts.
+import { allowed, fixFor, parse } from "./fixes.js";
+import { settle as settleRules } from "./rules.js";
 /** @import { FromHelper, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @typedef {{ frame: HTMLIFrameElement, url: string, frameId: number, port: any, inner: Set<any>, quiet: boolean, rect?: Rect }} Site */
 const { version } = chrome.runtime.getManifest(),
@@ -90,8 +92,7 @@ async function reach() {
     });
   }
   // The rules need the address and the key just read, so they are set each time before the app opens.
-  if ((await chrome.runtime.sendMessage("ready?")) === false)
-    console.error("The rules that let sites open here could not be set.");
+  await settleRules().catch((e) => console.error("The rules that let sites open here could not be set.", e));
   reaching = false;
   app?.remove();
   sites.forEach((_, id) => shut(id));
@@ -271,8 +272,10 @@ const byFrame = (/** @type {number} */ frameId) => [...sites].find(([, s]) => s.
 /** Tells a page what it needs to know: at its start, and again whenever that changes. */
 function settle(port) {
   const s = port.site,
-    h = hosts.hosts[hostOf(port.sender.url)]?.dark,
-    dark = !!s && look.dark && (h ?? hosts.dark);
+    host = hostOf(port.sender.url),
+    h = hosts.hosts[host]?.dark,
+    // What the reader's own program serves (p8080.localhost) shows itself as it is, unless they want it dark.
+    dark = !!s && look.dark && (h ?? (hosts.dark && !host.endsWith(".localhost")));
   // The recoloring is large and is loaded only into pages that will use it.
   if (dark && !port.inked) {
     port.inked = true;
@@ -373,13 +376,24 @@ function cookies(port) {
     soon();
   };
 }
+/** @type {ReturnType<typeof read> | undefined} */
+let known;
+const read = () =>
+  fetch("fixes.txt")
+    .then((r) => r.text())
+    .then(parse, () => []);
+const fixes = () => (known ??= read());
 /** Style sheets from other addresses, for the recoloring. Without the reader's sign-in, since the page could read the result. */
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
   if (m?.drawing && sender.tab?.id === tab) {
     void kind(m.drawing).then(reply);
     return true;
   }
-  if (!m?.sheet || sender.tab?.id !== tab) return;
+  if (m?.fixes && sender.tab?.id === tab) {
+    void fixes().then((all) => reply(fixFor(all, m.fixes)));
+    return true;
+  }
+  if (!m?.sheet || sender.tab?.id !== tab || !allowed(m.sheet, sender.url)) return;
   fetch(m.sheet, { credentials: "omit", signal: AbortSignal.timeout(8000) })
     .then(async (r) =>
       reply(

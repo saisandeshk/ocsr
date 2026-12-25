@@ -1,6 +1,7 @@
 <script lang="ts">
   // A video, made for studying: its length as a line with the chapters on it, what is said beside it, and a hand on it
   // from everywhere. The picture and its own controls are the player's; everything around them is ours.
+  import { sight } from "../../core/sights.svelte";
   import {
     Copy,
     Ellipsis,
@@ -24,6 +25,7 @@
   import { prefs, setPref } from "../../core/prefs.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
+  import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
@@ -182,6 +184,11 @@
     if (ready) player!.seek(to);
     else later = to;
   }
+  /** Chosen in a list: the keys go back to the video, so that Space plays it and does not choose again. */
+  function jump(at: number) {
+    seek(at);
+    root.focus({ preventScroll: true });
+  }
   // A note, or a link with a second in it, points at another moment of a video that is already open.
   const place = $derived(source.at);
   $effect(() => {
@@ -195,6 +202,21 @@
   function note() {
     emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) });
   }
+  $effect(() => {
+    if (!active) return;
+    return sight({
+      id: "reading",
+      kind: "moment",
+      order: 10,
+      title: () => `${source.title} at ${clock(reel.at)}`,
+      get: () =>
+        lines
+          .filter((l) => l.at > reel.at - 100 && l.at < reel.at + 25)
+          .map((l) => `${clock(l.at)} ${l.text}`)
+          .join("\n") || `The video "${source.title}" at ${clock(reel.at)}. It has no transcript.`,
+      offers: () => (lines.length ? ["Explain what was just said"] : []),
+    });
+  });
   const speed = (r: number) => {
     setPref("videoRate", r);
     player?.rate(r);
@@ -313,7 +335,10 @@
     [0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => ({
       label: r === 1 ? "Normal" : r + "×",
       checked: r === rate,
-      run: () => speed(r),
+      run: () => {
+        speed(r);
+        root.focus({ preventScroll: true });
+      },
     }));
   const more = (): Item[] => [
     {
@@ -326,6 +351,9 @@
     ...(helper.ready && clip?.on !== "file" ? [{ label: "Open as a page", icon: Globe, run: page }] : []),
     { label: "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
+  $effect(() => {
+    if (active && desk.takes(id)) root.focus({ preventScroll: true });
+  });
   // The player takes the keyboard when it is clicked, and with it every shortcut. It gets the click; the keys come back.
   const back = () =>
     setTimeout(() => {
@@ -446,9 +474,10 @@
     {#if parts.length}
       <section class="beside">
         <div class="heads">
-          <div role="tablist" aria-label="About this video">
+          <div role="tablist" aria-label="About this video" {@attach arrows}>
             {#each parts as [p, label]}<button
                 role="tab"
+                tabindex={part === p ? 0 : -1}
                 aria-selected={part === p}
                 onclick={() => setPref("videoPart", p)}
               >
@@ -465,20 +494,12 @@
             </label>{/if}
         </div>
         <div class="part">
-          {#if part === "said"}<Transcript
-              {lines}
-              at={reel.at}
-              {q}
-              onseek={(t) => {
-                seek(t);
-                root.focus({ preventScroll: true });
-              }}
-            />
+          {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={jump} />
           {:else if part === "chapters"}<ol class="stops">
               {#each chapters as c, n (c.at)}<li>
                   <button
                     class={{ on: c === chapter, past: c.at <= reel.at, end: n === chapters.length - 1 }}
-                    onclick={() => seek(c.at)}
+                    onclick={() => jump(c.at)}
                   >
                     <i></i><span>{c.title}</span><span class="num">{clock(c.at)}</span>
                   </button>
@@ -656,9 +677,6 @@
     color: var(--ink);
     font: 400 12.5px/1 var(--sans);
   }
-  input::placeholder {
-    color: var(--ink-4);
-  }
   .part {
     position: relative;
     flex: 1;
@@ -735,6 +753,21 @@
   }
   .queue .on .num:first-child {
     color: var(--path);
+  }
+  /* With the notes open under it, what is said matters more than a title the tab has too. */
+  @container video (height < 560px) and (width < 960px) {
+    .split .name {
+      display: none;
+    }
+  }
+  @container video (height < 440px) and (width < 960px) {
+    .split .stage {
+      min-height: 150px;
+      max-height: 42cqh;
+    }
+    .split .beside {
+      flex-basis: 120px;
+    }
   }
   /* Room for both: the words stand beside the picture. */
   @container video (width >= 960px) {
