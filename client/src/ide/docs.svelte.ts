@@ -113,7 +113,8 @@ export class Docs {
     if (text) model.detectIndentation(lang !== "make" && lang !== "go", prefs.tabSize);
     void this.color(d, lang);
     model.onDidChangeContent(() => {
-      const dirty = model.getAlternativeVersionId() !== d.saved;
+      // A text that was sent and never answered may be on the disk: then the old one has to be sent again.
+      const dirty = model.getAlternativeVersionId() !== d.saved || d.tried.length > 0;
       if (d.dirty !== dirty) d.dirty = dirty;
       if (dirty) this.soon(d);
       this.changed.forEach((f) => f(path));
@@ -160,7 +161,9 @@ export class Docs {
   /** What our text and the one on the disk both come from: the last of ours that arrived there, even when the answer to its save
    *  was lost and somebody has changed the file since. */
   private common(d: Doc, theirs: string) {
-    return d.tried.toReversed().find((t) => t === theirs || merge(d.base, t, theirs) === theirs) ?? d.base;
+    if (d.tried.includes(theirs)) return theirs;
+    // One that goes back to where it began would fit into anything.
+    return d.tried.findLast((t) => t !== d.base && merge(d.base, t, theirs) === theirs) ?? d.base;
   }
   /** The file has another name now. Its text goes with it, saved or not. */
   rename(d: Doc, path: string, lang?: string) {
@@ -253,20 +256,28 @@ export class Docs {
       if (away(e)) d.late = true;
       if (ws === this.ws) await drafts.put(this.draft(d));
       if (away(e)) return this.again();
-      // Said once, not after every key. If another workspace is open by now, the draft is all there is to do.
-      const known = d.trouble === e.message;
+      // Said once, not after every key, and where the text is on the screen it stands above it. If another workspace is open by
+      // now, the draft is all there is to do.
+      const known = d.trouble === e.message || this.monaco!.editor.getEditors().some((x) => x.getModel() === d.model);
       d.trouble = e.message;
+      this.again();
       if (!known && ws === this.ws) throw e;
     }
   }
-  // While something waits, ask every few seconds. A tunnel that hangs does not say when it is back.
-  again(ms = 2500) {
+  // While something waits, try every few seconds. A tunnel that hangs does not say when it is back, nor does a full disk say
+  // when there is room.
+  again(ms?: number) {
     clearTimeout(this.retry);
-    this.retry = window.setTimeout(async () => {
-      const late = [...this.all.values()].filter((d) => d.late);
-      await Promise.all(late.map((d) => this.push(d).catch(fail)));
-      if (late.some((d) => d.late)) this.again();
-    }, ms);
+    const waiting = () => [...this.all.values()].filter((d) => d.dirty && !d.clash && (d.late || d.trouble));
+    const all = waiting();
+    if (!all.length) return;
+    this.retry = window.setTimeout(
+      async () => {
+        await Promise.all(waiting().map((d) => this.push(d).catch(fail)));
+        this.again();
+      },
+      ms ?? (all.some((d) => d.late) ? 2500 : 10_000),
+    );
   }
 
   /** What is on disk meets what is here. */

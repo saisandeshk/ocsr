@@ -11,6 +11,8 @@ export type Question = {
   /** Questions that belong together, so that "and why?" is understood. */ thread: string;
   question: string;
   parts: Part[];
+  /** Who is asked, and how thoroughly. Where it is missing, what the settings say. */ using?: string;
+  how?: How;
 };
 export type Asked = {
   id: string;

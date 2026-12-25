@@ -70,7 +70,7 @@ class Desk {
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => void this.flush(), 400);
   }
-  /** Writes what has changed. While the server is away nothing is lost: it waits, and goes out when there is an answer. */
+  /** Writes what has changed. While the server is away, or its disk is full, nothing is lost: it waits, and goes out when it can. */
   async flush(leaving = false) {
     clearTimeout(this.timer);
     const q = $state.snapshot(this.queue) as Partial<Workspace>;
@@ -82,7 +82,9 @@ class Desk {
         this.away = 0;
       },
       (e) => {
-        if (!(e instanceof ApiError) || e.status) return fail(e);
+        const full = e instanceof ApiError && e.status === 507;
+        if (!full && (!(e instanceof ApiError) || e.status)) return fail(e);
+        if (full && !this.away) fail(e); // said once
         if (this.ws?.id !== id) return;
         this.queue = { ...q, ...this.queue };
         clearTimeout(this.timer);
