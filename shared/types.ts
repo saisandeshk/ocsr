@@ -1,5 +1,5 @@
 // The words the server and the client share. Change these with care: every module speaks them.
-import type { Output } from "./cells.ts";
+import type { Control, Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
 export type SourceKind =
@@ -275,6 +275,9 @@ export type Doc = {
     lang: string;
     cells: NotebookCell[];
     /** Programs inside its text, already in color: "python\0print(1)" → HTML. */ colors: Record<string, string>;
+    /** What it keeps of its controls, by name, and what the Outputs among them hold. */
+    controls?: Record<string, Control>;
+    sheets?: Record<string, Output[]>;
   };
 };
 export type NotebookCell = {

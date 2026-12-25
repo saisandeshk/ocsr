@@ -110,6 +110,10 @@ export class Kernel {
   run(m: object) {
     this.send({ do: "run", ...m, stops: this.stops });
   }
+  /** Somebody moved a control. */
+  turn(m: object) {
+    this.send({ do: "turn", ...m, stops: this.stops });
+  }
   /** To the whole group: a program that a cell started stops as well. */
   interrupt() {
     if (!this.pid) return;

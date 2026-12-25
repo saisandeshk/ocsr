@@ -12,7 +12,9 @@ import {
   type Call,
   type CellState,
   type Change,
+  type Control,
   type Facts,
+  type Failure,
   type Known,
   type Named,
   type Output,
@@ -26,6 +28,7 @@ import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
+import { Controls, controlsIn, kept, type Move } from "./controls.ts";
 import { Kernel } from "./kernel.ts";
 import { plain as sayings, type Notebook, type Result } from "./notebook.ts";
 import { Paper } from "./paper.ts";
@@ -49,6 +52,9 @@ const KEPT = 100; // cells that were deleted, in case it is undone
 // An interrupt that hits os.system() is lost: it is repeated, and then ending the session is offered.
 const TRIES = 4;
 const AGAIN = 400; // ms
+const SOON = 250; // ms; what was cleared stays so long, for what follows to take its place without a flash
+const SLOW = 400; // ms; what a control set going and is not done by then is shown as a cell that runs
+const CALM = 1000; // ms after the last control was moved
 
 type Out = Paper | Output;
 export class Cell {
@@ -62,6 +68,7 @@ export class Cell {
   /** Not yet told to the windows. */ news = { facts: false, at: new Set<Out>() };
   /** Its results are not those in the file any more. */ ran = false;
   /** A short name for the results it has in the file. */ saw = "";
+  /** What went wrong when a control was moved: gone when the next move goes well. */ fault: Failure | null = null;
   constructor(id: string, key: string) {
     this.id = id;
     this.key = key;
@@ -77,7 +84,10 @@ class Window {
   ws: WebSocket;
   /** Its names for cells that have another here. */ names = new Map<string, string>();
   wants = false;
-  /** Cells it has not heard the last of, because it could not keep up. */ behind = new Set<string>();
+  /** It has got all there is. Before, it could make nothing of what is new. */ told = false;
+  /** Cells and controls it has not heard the last of, because it could not keep up. */ behind = new Set<string>();
+  /** Its last move that is known here, and the last it knows to be. */ moved = 0;
+  heard = 0;
   constructor(ws: WebSocket) {
     this.ws = ws;
   }
@@ -113,12 +123,30 @@ export class Book {
   private patience?: NodeJS.Timeout;
   private pages = new Map<number, (m: any) => void>();
   private asked = 0;
+  private controls: Controls;
+  /** Somebody moved a control, and Python does what hangs on it. `cell` shows the control. */
+  private turning: { cell: Cell | null; before: Facts; began: number; slow?: NodeJS.Timeout; wrong?: boolean } | null =
+    null;
+  /** Controls that the windows know to wait. */ private waits = "";
+  private calm?: NodeJS.Timeout;
+  private swept = 0;
 
   constructor(workspace: string, dir: string, path: string, host: Host) {
     this.workspace = workspace;
     this.dir = dir;
     this.path = path;
     this.host = host;
+    this.controls = new Controls({
+      store: host.store,
+      stir: () => this.stir(),
+      free: () => !!this.kernel?.pid && !this.running && !this.turning && !this.queue.length,
+      watched: () => this.watched,
+      turn: (m) => this.turn(m),
+      place: (c, o) => this.place(c, o),
+      print: (c, err, text) => this.write(c, err, text),
+      empty: (c) => this.empty(c),
+      close: (id) => this.unshow(id),
+    });
   }
   get alive() {
     return !!this.kernel;
@@ -126,9 +154,14 @@ export class Book {
   get watched() {
     return this.windows.size > 0;
   }
+  /** Every place where something is shown: cells, and the Outputs in them. */
+  private get places(): Cell[] {
+    return [...this.cells, ...this.gone, ...this.controls.sheets.values()];
+  }
   /** Everything shown here that is in the store. */
   *refs(): Iterable<string> {
-    for (const c of [...this.cells, ...this.gone]) {
+    yield* this.controls.refs();
+    for (const c of this.places) {
       yield* Object.values(c.facts.files ?? {});
       for (const o of c.outputs)
         if (!(o instanceof Paper) && o.t === "show")
@@ -167,7 +200,11 @@ export class Book {
     else if (m.do === "end") this.end();
     else if (m.do === "clear") this.clear(m.ids.map((id) => this.find(w, id)));
     else if (m.do === "answer") this.answer(String(m.text));
-    else if (m.do === "names") {
+    else if (m.do === "move") {
+      w.moved = Number(m.n);
+      this.controls.night = !!m.night;
+      this.controls.move({ id: String(m.id), ...(m.state ? { state: m.state } : { content: m.content ?? {} }) });
+    } else if (m.do === "names") {
       w.wants = m.on;
       if (m.on) this.look(w);
     }
@@ -210,16 +247,24 @@ export class Book {
     this.cells = now as Cell[];
     const kept = new Set(this.cells);
     this.gone = [...this.gone, ...before].filter((c) => !kept.has(c)).slice(-KEPT);
-    if (first)
+    if (first) {
+      w.told = true;
       w.say({
         same,
         ...(this.from ? { from: this.from } : {}),
-        all: this.cells.filter((c) => c.facts.phase || c.facts.files || c.outputs.length).map((c) => c.state()),
+        all: [
+          ...this.cells.filter((c) => c.facts.phase || c.facts.files || c.outputs.length),
+          ...this.controls.sheets.values(),
+        ].map((c) => c.state()),
+        controls: Object.fromEntries(this.controls.all),
+        waits: this.waits ? this.waits.split(" ") : [],
         session: this.state,
         now: Date.now(),
       });
-    else if (fresh.length)
+    } else if (fresh.length)
       w.say({ same, cells: this.cells.filter((c) => Object.values(same).includes(c.id)).map(whole) });
+    // A player rests when nobody looks.
+    if (first) this.controls.next();
   }
 
   /* ── The file of a notebook ──────────────────────────────────────────── */
@@ -243,6 +288,8 @@ export class Book {
     });
     const results = nb.cells.map((s): Result => ({ outputs: s.outputs, n: s.value("execution_count") ?? null }));
     const by = new Map(results.map((r, i) => [r.n, cells[i].id]));
+    const number = (n: number) => by.get(n);
+    const read: Out[] = [];
     cells.forEach((c, i) => {
       const saw = short(results[i]);
       const files = nb.cells[i].kind !== "code" && !c.facts.files && nb.cells[i].value("attachments");
@@ -254,13 +301,15 @@ export class Book {
         return;
       const { outputs, n } = results[i];
       c.saw = saw;
-      c.outputs = opened(outputs, this.host.store, (n) => by.get(n));
+      c.outputs = opened(outputs, this.host.store, number);
+      read.push(...c.outputs);
       c.named.clear();
       const phase = c.outputs.some((o) => !(o instanceof Paper) && o.t === "error") ? "failed" : "done";
       c.facts = n !== null || outputs.length ? { phase, n, ran: printOf(nb.cells[i].source) } : {};
       c.outputs.forEach((o) => this.touch(c, o));
       this.touch(c);
     });
+    this.controls.restore(kept(nb.metadata, controlsIn(read), this.host.store, number));
   }
   /** A picture that a notebook keeps beside a text cell. */
   private picture(name: string, data: unknown): [string, string][] {
@@ -280,7 +329,9 @@ export class Book {
       const c = this.cells[i];
       if (!c?.ran || c === this.running || c.facts.phase === "waiting") return;
       const n = c.facts.n ?? null;
-      const r = { outputs: saved(c.outputs, this.host.store, n, number), n };
+      const shown = controlsIn(c.outputs);
+      const r: Result = { outputs: saved(c.outputs, this.host.store, n, number), n };
+      if (shown.length) r.controls = this.controls.saved(shown, (s) => saved(s.outputs, this.host.store, null, number));
       by.set(j, r);
       took.push([c, short(r)]);
     });
@@ -294,8 +345,8 @@ export class Book {
     else c.news.facts = true;
     this.stir(c);
   }
-  private stir(c: Cell) {
-    this.touched.add(c);
+  private stir(c?: Cell) {
+    if (c) this.touched.add(c);
     this.timer ??= setTimeout(() => this.flush(), BEAT);
   }
   private flush() {
@@ -303,23 +354,46 @@ export class Book {
     this.timer = undefined;
     const cells = [...this.touched].map((c) => changes(c));
     this.touched.clear();
-    const text = JSON.stringify({ cells, now: Date.now() } satisfies Said);
+    const controls = this.controls.news;
+    this.controls.news = {};
+    const waits = this.running || this.turning?.cell?.facts.phase === "running" ? this.controls.waiting.join(" ") : "";
+    const names = [...cells.map((c) => c.id), ...Object.keys(controls)];
+    const news: Said = {
+      ...(cells.length ? { cells } : {}),
+      ...(Object.keys(controls).length ? { controls } : {}),
+      ...(waits !== this.waits ? { waits: waits ? waits.split(" ") : [] } : {}),
+    };
+    this.waits = waits;
+    const text = Object.keys(news).length ? JSON.stringify({ ...news, now: Date.now() } satisfies Said) : "";
     let slow = false;
     for (const w of this.windows) {
-      if (w.ws.readyState !== 1) continue;
+      if (w.ws.readyState !== 1 || !w.told) continue;
+      // What follows knows of its moves up to this one.
+      if (text && w.heard !== w.moved) w.say({ heard: (w.heard = w.moved) });
       // A window at the end of a thin line gets the last of what it missed, not everything on the way there.
       if (w.ws.bufferedAmount > (w.behind.size ? 64 << 10 : 1 << 20)) {
-        for (const c of cells) w.behind.add(c.id);
+        for (const id of names) w.behind.add(id);
         slow = true;
       } else if (w.behind.size) {
-        for (const c of cells) w.behind.add(c.id);
-        w.say({ cells: this.cells.filter((c) => w.behind.has(c.id)).map(whole), now: Date.now() });
+        for (const id of names) w.behind.add(id);
+        w.say({ ...news, ...this.missed(w.behind), now: Date.now() });
         w.behind.clear();
-      } else if (cells.length) w.ws.send(text);
+      } else if (text) w.ws.send(text);
     }
     // What is much takes longer to draw than to say.
     if (slow || text.length > 64 << 10)
       this.timer = setTimeout(() => this.flush(), slow ? 200 : Math.min(400, BEAT + text.length / 1000));
+  }
+  private missed(names: Set<string>): Said {
+    const cells = this.places.filter((c) => names.has(c.id));
+    const others = [...names].filter((id) => this.controls.all.has(id) || !cells.some((c) => c.id === id));
+    return {
+      waits: this.waits ? this.waits.split(" ") : [],
+      cells: cells.map(whole),
+      controls: Object.fromEntries(
+        others.map((id): [string, Control | null] => [id, this.controls.all.get(id) ?? null]),
+      ),
+    };
   }
   private session(change: Partial<SessionState>) {
     this.state = { ...this.state, ...change };
@@ -335,15 +409,17 @@ export class Book {
       const has = this.queue.find((q) => q.cell === cell);
       if (has) has.source = source;
       else if (cell !== this.running) {
-        this.queue.push({ cell, source, before: cell.facts });
-        cell.facts = { ...cell.facts, phase: "waiting" };
+        const before = cell === this.turning?.cell ? this.turning.before : cell.facts;
+        this.queue.push({ cell, source, before });
+        cell.facts = { ...before, phase: "waiting" };
         this.touch(cell);
       }
     }
     this.next();
   }
   private next() {
-    if (this.running || !this.queue.length || this.state.phase === "starting") return;
+    if (this.running || this.turning || this.state.phase === "starting") return;
+    if (!this.queue.length) return this.controls.next();
     if (!this.kernel) return void this.start();
     const { cell, source } = this.queue.shift()!;
     this.running = this.last = cell;
@@ -408,8 +484,9 @@ export class Book {
   }
   stop() {
     this.drop();
+    this.controls.stop();
     if (this.state.phase === "starting") return this.end();
-    if (!this.running) return;
+    if (!this.running && !this.turning) return;
     clearInterval(this.patience);
     let n = 0;
     const again = () =>
@@ -429,11 +506,13 @@ export class Book {
   /** Python is gone, whatever the reason. */
   private over() {
     this.running = null;
+    this.settle();
+    this.controls.end();
     clearInterval(this.patience);
     this.patience = undefined;
     for (const f of this.pages.values()) f({ gone: true });
     this.pages.clear();
-    for (const c of [...this.cells, ...this.gone])
+    for (const c of this.places)
       for (const o of c.outputs)
         if (!(o instanceof Paper) && o.t === "show" && o.table) {
           delete o.table;
@@ -443,7 +522,7 @@ export class Book {
     for (const w of this.windows) if (w.wants) w.say({ names: [] });
   }
   private ended(r: Report | null, code: number) {
-    const cell = this.running;
+    const cell = this.running ?? this.turning?.cell;
     this.kernel = null;
     let calls: Call[] = [];
     let why =
@@ -465,7 +544,7 @@ export class Book {
       }
       why += " What the cells had made is gone; the next run begins afresh.";
       this.place(cell, { t: "error", wrong: [{ name: "", text: why, calls }] });
-      this.finish(cell, { phase: "failed" });
+      if (this.running) this.finish(cell, { phase: "failed" });
     }
     this.drop();
     this.over();
@@ -495,22 +574,116 @@ export class Book {
     return cell === undefined ? rest : { ...rest, cell: this.runs.get(cell)?.id };
   }
   private finish(cell: Cell, facts: Partial<Facts>) {
-    // It gave nothing: what stood there from before goes now.
-    if (cell.wipe) this.empty(cell);
+    this.wiped();
     const { began, ...rest } = cell.facts;
     cell.facts = { ms: Date.now() - (began ?? Date.now()), ...rest, ...facts, old: false, asks: undefined };
     this.touch(cell);
     this.running = null;
     clearInterval(this.patience);
     this.patience = undefined;
-    this.host.tidy();
+    this.tidy();
     this.onResults();
+  }
+  /** Nothing came: what stood there from before goes now. */
+  private wiped() {
+    for (const c of this.places) if (c.wipe) this.empty(c);
+  }
+  private tidy() {
+    this.swept = Date.now();
+    this.controls.tidy(controlsIn([...this.cells, ...this.gone].flatMap((c) => c.outputs)));
+    this.host.tidy();
+  }
+
+  /* ── Controls ────────────────────────────────────────────────────────── */
+
+  private turn(m: Move) {
+    const shows = (c: Cell) => this.controls.within(controlsIn(c.outputs)).has(m.id);
+    const cell = this.cells.find(shows) ?? this.gone.find(shows) ?? null;
+    this.turning = { cell, before: cell?.facts ?? {}, began: Date.now() };
+    this.kernel!.turn({ ...m, night: this.controls.night });
+    // One long turn after another is one long run.
+    if (this.state.phase === "busy") this.long();
+    else this.turning.slow = setTimeout(() => this.long(), SLOW);
+  }
+  /** It takes its time, or asks something: now it looks like the cell at work that it is, and can be stopped. */
+  private long() {
+    const { cell, before, began, slow } = this.turning!;
+    clearTimeout(slow);
+    if (cell && cell.facts === before) {
+      cell.facts = { ...before, phase: "running", began };
+      this.touch(cell);
+    }
+    if (this.state.phase !== "busy") this.session({ phase: "busy", stopping: false });
+  }
+  private turned(m: any) {
+    const { cell, wrong } = this.turning!;
+    if (m.error?.length) this.fault(cell ?? this.last, m.error);
+    else if (!wrong && cell?.fault) this.take(cell, cell.fault);
+    this.wiped();
+    if (cell) cell.ran = true;
+    this.settle();
+    clearInterval(this.patience);
+    this.patience = undefined;
+    this.next();
+    if (this.state.phase === "busy" && !this.running && !this.turning) this.session({ phase: "idle", stopping: false });
+    else this.flush(); // at once: somebody's hand is on it
+    if (Date.now() - this.swept > 5000) this.tidy();
+    clearTimeout(this.calm);
+    this.calm = setTimeout(() => this.rest(), CALM);
+  }
+  /** The turn is over, however it went. */
+  private settle() {
+    if (!this.turning) return;
+    const { cell, before, slow } = this.turning;
+    clearTimeout(slow);
+    this.turning = null;
+    if (cell?.facts.phase !== "running") return;
+    cell.facts = before;
+    this.touch(cell);
+  }
+  /** The hand rests: the file gets what became of the results, and lists of names are looked up again. */
+  rest() {
+    if (!this.calm) return;
+    clearTimeout(this.calm);
+    this.calm = undefined;
+    this.tidy();
+    this.onResults();
+    this.glance();
+  }
+  /** What went wrong outside of any Output stands under the control, in the place of what went wrong before. */
+  private fault(cell: Cell | null, error: any[]) {
+    if (!cell) return;
+    const o: Failure = { t: "error", wrong: error.map((w) => this.wrong(w)) };
+    const at = cell.outputs.indexOf(cell.fault!);
+    if (at < 0) this.place(cell, o);
+    else {
+      cell.outputs[at] = o;
+      this.touch(cell, o);
+    }
+    cell.fault = o;
+    if (this.turning) this.turning.wrong = true;
+  }
+  private take(cell: Cell, o: Out) {
+    const at = cell.outputs.indexOf(o);
+    if (at < 0) return;
+    cell.outputs.splice(at, 1);
+    cell.outputs.slice(at).forEach((x) => cell.news.at.add(x));
+    this.touch(cell);
+  }
+  /** A control was closed: nothing shows it any more. */
+  private unshow(id: string) {
+    for (const c of this.places)
+      for (const o of [...c.outputs]) if (!(o instanceof Paper) && o.t === "show" && o.control === id) this.take(c, o);
   }
 
   /* ── What Python says ────────────────────────────────────────────────── */
 
+  /** Where that goes which is printed and shown now. */
+  private get here() {
+    return this.controls.into ?? this.turning?.cell ?? this.running ?? this.last;
+  }
   private said(m: any) {
-    const cell = this.running ?? this.last;
+    const cell = this.here;
     if (m.t === "hello") {
       this.kernel!.pid = m.pid;
       this.kernel!.exe = m.exe;
@@ -528,29 +701,44 @@ export class Book {
         (e) => this.kernel?.send({ do: "answer", why: e.message }),
       );
     else if (m.t === "packages") this.host.packages(m.paths);
+    else if (m.t === "controls") this.controls.hear(m.news, m.gone);
+    else if (m.t === "into") this.controls.into = m.id ? this.controls.sheet(m.id) : null;
+    else if (m.t === "twin") {
+      for (const c of this.places) {
+        const o = c.later.get(m.key);
+        if (!o) continue;
+        const twin = this.host.store.put("image/png", Buffer.from(m.data, "base64"));
+        if (m.night) o.dark = twin;
+        else o.data = { ...o.data, "image/png": twin };
+        delete o.later;
+        c.later.delete(m.key);
+        this.touch(c, o);
+        c.ran = true;
+        this.onResults();
+      }
+    } else if (m.t === "turned") this.turned(m);
     else if (m.t === "path") this.host.path(this.workspace, m.paths);
     else if (!cell) return;
     else if (m.t === "show") this.show(cell, m);
-    else if (m.t === "dark") {
-      const o = cell.later.get(m.key);
-      if (!o) return;
-      o.dark = this.host.store.put("image/png", Buffer.from(m.data, "base64"));
-      this.touch(cell, o);
-      cell.ran = true;
-      this.onResults();
-    } else if (m.t === "clear") {
+    else if (m.t === "error")
+      if (this.turning && !this.controls.into) this.fault(cell, m.error);
+      else this.place(cell, { t: "error", wrong: m.error.map((w: any) => this.wrong(w)) });
+    else if (m.t === "clear") {
       cell.wipe = true;
-      if (!m.wait) this.empty(cell);
+      if (!m.wait) setTimeout(() => cell.wipe && this.empty(cell), SOON);
     } else if (m.t === "input") {
-      cell.facts = { ...cell.facts, asks: { prompt: m.prompt, secret: m.secret } };
-      this.touch(cell);
+      if (this.turning) this.long();
+      const asks = this.running ?? this.turning?.cell ?? cell;
+      asks.facts = { ...asks.facts, asks: { prompt: m.prompt, secret: m.secret } };
+      this.touch(asks);
     } else if (m.t === "done") {
+      const cell = this.running!;
       if (m.error?.length) this.place(cell, { t: "error", wrong: m.error.map((w: any) => this.wrong(w)) });
       this.finish(cell, { phase: m.ok ? "done" : m.stopped ? "stopped" : "failed", ms: m.ms });
       if (!m.ok) this.drop();
-      if (this.queue.length) this.next();
-      else this.session({ phase: "idle", stopping: false });
-      for (const w of this.windows) if (w.wants) return this.look(w);
+      if (!this.queue.length) this.session({ phase: "idle", stopping: false });
+      this.next();
+      this.glance();
     }
   }
   private wrong(w: Omit<Wrong, "calls"> & { calls: any[] }): Wrong {
@@ -563,6 +751,7 @@ export class Book {
   /** Before anything new: what was to be replaced goes. */
   private empty(cell: Cell) {
     cell.wipe = false;
+    cell.fault = null;
     cell.outputs = [];
     cell.named.clear();
     cell.later.clear();
@@ -584,8 +773,9 @@ export class Book {
     this.touch(cell, o);
   }
   print(err: boolean, text: string) {
-    const cell = this.running ?? this.last;
-    if (!cell) return;
+    if (this.here) this.write(this.here, err, text);
+  }
+  private write(cell: Cell, err: boolean, text: string) {
     if (cell.wipe) this.empty(cell);
     const last = cell.outputs.at(-1);
     let paper = last instanceof Paper && last.err === err ? last : null;
@@ -606,12 +796,13 @@ export class Book {
       ...(m.value ? { value: true } : {}),
       ...(m.size ? { size: m.size } : {}),
       ...(m.table ? { table: m.table } : {}),
+      ...(facts.later ? { later: true } : {}),
       ...(facts.dark ? { dark: store.put("image/png", Buffer.from(facts.dark, "base64")) } : {}),
       ...(facts.script ? { script: store.file("text/javascript", facts.script) } : {}),
     };
     if (m.update) {
       // Wherever it was shown: in this cell, or in one long before.
-      for (const c of [...this.cells, ...this.gone]) {
+      for (const c of this.places) {
         const old = c.named.get(m.id);
         if (!old) continue;
         const { value } = old as Shown;
@@ -623,12 +814,10 @@ export class Book {
     }
     this.place(cell, o);
     if (m.id) cell.named.set(m.id, o);
-    if (facts.later) {
-      cell.later.set(facts.later, o);
-    }
+    if (facts.later) cell.later.set(facts.later, o);
   }
   private answer(text: string) {
-    const cell = this.running;
+    const cell = this.running ?? this.turning?.cell;
     if (!cell?.facts.asks) return;
     const { prompt, secret } = cell.facts.asks;
     cell.facts = { ...cell.facts, asks: undefined };
@@ -651,6 +840,11 @@ export class Book {
 
   /* ── Looking in ──────────────────────────────────────────────────────── */
 
+  /** Those who show the names want to know what became of them. */
+  private glance() {
+    const w = [...this.windows].find((w) => w.wants);
+    if (w) this.look(w);
+  }
   private look(w: Window) {
     if (this.kernel?.pid) this.kernel.send({ do: "names" });
     else w.say({ names: [] });
@@ -675,6 +869,7 @@ export class Book {
   close(why = "The file is gone.") {
     this.end();
     clearTimeout(this.timer);
+    clearTimeout(this.calm);
     for (const w of this.windows) w.ws.close(4004, why);
   }
 }

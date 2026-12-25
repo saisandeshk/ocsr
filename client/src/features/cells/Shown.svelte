@@ -2,13 +2,16 @@
   // One thing a cell showed: the richest of the forms it came in.
   import type { Ref, Shown } from "../../../../shared/cells";
   import { look } from "../../core/prefs.svelte";
+  import Lazy from "../../ui/Lazy.svelte";
   import Frame from "./Frame.svelte";
   import Html from "./Html.svelte";
+  import Picture from "./Picture.svelte";
   import Printed from "./Printed.svelte";
   import Prose from "./Prose.svelte";
   import { kindOf, textNow, textOf, urlOf, type Host } from "./results";
   let { o, host }: { o: Shown; host: Host } = $props();
-  const kind = $derived(o.live ? "live" : kindOf(o.data));
+  // A figure under a control comes for the page as it looks now, the other picture of it a moment later.
+  const kind = $derived(o.live ? "live" : o.dark ? "image/png" : kindOf(o.data));
   const data = $derived(kind && kind !== "live" ? o.data[kind] : undefined);
   const alt = $derived(typeof o.data["text/plain"] === "string" ? o.data["text/plain"] : "");
   let came = $state.raw<string>();
@@ -38,19 +41,24 @@
   const src = $derived(
     kind === "image/svg+xml"
       ? words && `data:image/svg+xml,${encodeURIComponent(words)}`
-      : data && urlOf(twin ?? (data as Ref)),
+      : (data || o.dark) && urlOf(twin ?? (data as Ref | undefined) ?? o.dark!),
   );
+  const controls = () => import("./widgets/Root.svelte");
 </script>
 
 {#if missing}<p>{missing}</p>
+{:else if o.control && host.controls?.get(o.control)}<Lazy load={controls} props={{ id: o.control, host }} />
+{:else if o.control && !/\d%\|.*\|.*\[/.test(alt)}<p>
+    A control that was not kept with the notebook. Run the cell to see it.
+  </p>
 {:else if kind === "live"}<Frame {o} {host} />
-{:else if kind?.startsWith("image/")}{#if src}<img
+{:else if kind?.startsWith("image/")}{#if src}<Picture
       {src}
       {alt}
-      width={o.size?.[0]}
-      height={o.size?.[1]}
-      class={{ sheet: look.dark && !twin, ink: !look.dark && !!o.dark }}
-      onerror={() => (missing = "This picture is no longer kept. Run the cell again.")}
+      size={o.size}
+      sheet={look.dark && !twin}
+      ink={!look.dark && (!!o.dark || !!o.later)}
+      onlost={() => (missing = "This picture is no longer kept. Run the cell again.")}
     />{/if}
 {:else if kind?.startsWith("video/")}<!-- svelte-ignore a11y_media_has_caption --><video
     controls
@@ -66,18 +74,6 @@
   />{/if}
 
 <style>
-  img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    border-radius: var(--r-1);
-  }
-  .sheet {
-    background: var(--paper);
-  }
-  .ink {
-    mix-blend-mode: multiply;
-  }
   video {
     display: block;
     max-width: 100%;
@@ -93,5 +89,6 @@
   }
   p {
     color: var(--ink-4);
+    font: 400 13px/1.45 var(--sans);
   }
 </style>

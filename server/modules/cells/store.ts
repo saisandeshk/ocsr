@@ -6,6 +6,7 @@ import type { Data, Output, Ref, Shown } from "../../../shared/cells.ts";
 type Kept = { type: string; body: Buffer; at: number };
 const LONG = 24 << 10;
 const PLOTLY = "application/vnd.plotly.v1+json";
+const CONTROL = "application/vnd.jupyter.widget-view+json";
 // Without its scripts it would be nothing. (Tables that Colab saved and scikit-learn's models have some they can do without.)
 const LIVE = /<(?:script|iframe|object|embed|canvas)\b/i;
 const STILL = /<table\b[^>]*\bdataframe\b|\bsk-top-container\b/;
@@ -58,6 +59,8 @@ export class Store {
     const data = this.data(from);
     const html = this.text(data["text/html"]);
     const live = data[PLOTLY] ? PLOTLY : LIVE.test(html) && !STILL.test(html) ? "text/html" : "";
+    const control = (from[CONTROL] as { model_id?: unknown } | undefined)?.model_id;
+    if (typeof control === "string") return { t: "show", data, control };
     if (!live) return { t: "show", data };
     const body = this.put(live, Buffer.from(this.text(data[live])));
     data[live] = body;
