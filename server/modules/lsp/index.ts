@@ -1,16 +1,20 @@
 // Language servers for the editor. A window opens /ws/lsp/<workspace>/<server> and speaks the language server protocol,
 // without the introductions: those are made here, once, however many windows there are (session.ts).
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Entry } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
+import type { Libs } from "../../libs.ts";
+import type { Packages } from "../../packages.ts";
 import type { Pythons } from "../../python.ts";
 import type { Tools } from "../../tools.ts";
 import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
+import { ordered, undefineds } from "./python/imports.ts";
+import { forget, modules } from "./python/index.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
 
@@ -28,7 +32,23 @@ export default function (app: App) {
       name,
       dir,
       tools,
-      python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
+      packages: app.use<Packages>("packages"),
+      libs: app.use<Libs>("libs"),
+      async python({ front, open, all, folders }, now) {
+        const pythons = app.use<Pythons>("pythons");
+        const lacks = async (modules: string[], one?: string) => {
+          const p = await pythons.pick(dir, modules, dir, false, one);
+          return { python: p.python, n: p.missing.filter((m) => !folders.has(m)).length };
+        };
+        // One for the whole workspace, if there is one that has it all. Else the file in front decides, as it does for Run.
+        for (const modules of [all, open, front]) {
+          const best = await lacks(modules);
+          if (!best.n || modules === front) return now && (await lacks(modules, now)).n <= best.n ? now : best.python;
+        }
+        throw new Error("There is always a file in front.");
+      },
+      offers: (module) => app.use<Pythons>("pythons").offers(module),
+      byHand: (module, path) => app.use<Pythons>("pythons").command([module], dirname(path), dir),
       files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
@@ -43,6 +63,19 @@ export default function (app: App) {
         tools,
         ask: (method, params) => s.ask(method, params),
       });
+    if (name === "basedpyright")
+      s.own["ocsr/imports"] = async (path) => {
+        const { names } = modules(s.place.memo.python || "python3");
+        const lost = undefineds(s.said(path));
+        return ordered({
+          text: s.text(path) ?? "",
+          lost,
+          path,
+          top: dir,
+          names,
+          ruff: (await tools.ensure("ruff")).path,
+        });
+      };
     if (name === "ruff")
       for (const method of ["textDocument/formatting", "textDocument/rangeFormatting"])
         s.own[method] = async (path, p) => {
@@ -79,13 +112,17 @@ export default function (app: App) {
     for (const [key, s] of sessions)
       if (key.startsWith(e.workspace + "/")) s.files(e.many ? null : (e.paths as string[]).map((p) => join(s.dir, p)));
   });
-  // Without a workspace, it is the desk's own Python, which is anybody's.
+  // Without a workspace, it is the desk's own Python, which is anybody's, or its own project for single files in Rust or Go.
+  const whose: Record<string, string> = { node: "typescript", rust: "rust-analyzer", go: "gopls" };
   app.on("packages", (e) => {
-    for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
+    for (const [key, s] of sessions)
+      if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
+        void s.packages(e.paths);
   });
-  // clangd learns from its environment where headers are, and only when it starts.
+  // clangd learns from its environment where headers are, the shell's which programs there are, and only when they start.
   app.on("libs", (e) => {
-    if (e.phase === "ready") for (const s of sessions.values()) if (s.name === "clangd") void s.restart();
+    if (e.phase !== "ready") return;
+    for (const s of sessions.values()) if (/^(clangd|bash-language-server)$/.test(s.name)) void s.restart();
   });
   app.on("path", (e) => {
     for (const [key, s] of sessions) if (key.startsWith(e.workspace + "/")) s.path(e.paths);
@@ -103,6 +140,7 @@ export default function (app: App) {
   app.on("workspaces", () => void drop((s) => !existsSync(s.dir)));
   app.onClose(async () => {
     clearInterval(pulse);
+    forget();
     await drop(() => true);
   });
 

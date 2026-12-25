@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser } from "playwright-core";
 import type { Adding, Link, Machine, Status } from "../../shared/link.ts";
-import { root } from "./desk.ts";
+import { ours, root } from "./desk.ts";
 
 const types: Record<string, string> = {
   html: "text/html",
@@ -32,7 +32,7 @@ export async function firstScreen(
 ) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("pageerror", (e) => ours(e) && errors.push(String(e)));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.route("http://window.test/**", (r) => {
     const name = new URL(r.request().url()).pathname.slice(1),

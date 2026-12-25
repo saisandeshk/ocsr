@@ -82,6 +82,7 @@ test(
     await press("{RIGHT}".repeat(14), 1500);
     picture("4-recorded");
     await press([ctrl, w], 3500);
+    for (let i = 0; i < 20 && (await here()).file === "reverse.c"; i++) await wait(500);
     picture("5-tab-closed");
     t.diagnostic(titles());
     assert.match(titles(), /Linked lists/, "the window is still there");

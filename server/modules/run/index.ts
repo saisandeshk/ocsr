@@ -10,7 +10,9 @@ import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, full, inside } from "../../http.ts";
 import { Once } from "../../once.ts";
+import { libraryOf } from "../../headers.ts";
 import type { Libs } from "../../libs.ts";
+import { kindOf, type Packages } from "../../packages.ts";
 import type { Counter } from "../cost/index.ts";
 import type { Kernel } from "../kernel/index.ts";
 import type { Pythons } from "../../python.ts";
@@ -18,10 +20,11 @@ import type { Workspaces } from "../workspaces.ts";
 import asm from "./asm.ts";
 import { Builder, checked, type Build } from "./build.ts";
 import { guard, launch, PATH, pipes, which, words } from "./guard.ts";
+import { misnamed } from "../lsp/headers.ts";
 import { lacks } from "./lacks.ts";
 import { bookshop, Postgres } from "./sql.ts";
 import { Plots } from "./plots.ts";
-import { Files, fromText, fromTsc } from "./problems.ts";
+import { Files, fromText } from "./problems.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
 
@@ -121,7 +124,15 @@ export default function (app: App) {
     const wanting = (text: string, tool?: string) => {
       const what = tool ? "=" + tool : lacks(text);
       const libs = app.use<Libs>("libs");
-      return what ? { library: what, ...(libs.able ? {} : { libraryBy: libs.command(what) }) } : {};
+      // One that is misspelled, or that only Windows has, is in no library.
+      if (!what || (!/^[-:=]/.test(what) && misnamed(what, request.path))) return {};
+      const libraryName = libraryOf(what)?.name;
+      return { library: what, libraryName, ...(libs.able ? {} : { libraryBy: libs.command(what) }) };
+    };
+    /** The packages it did not find. */
+    const lacking = (text: string) => {
+      const kind = kindOf(request.path);
+      return kind ? app.use<Packages>("packages").want(kind, text, entry, dir) : {};
     };
     const run = async (): Promise<Partial<RunState>> => {
       if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
@@ -133,6 +144,7 @@ export default function (app: App) {
         return {
           ...built,
           ...wanting(b.text, b.wants),
+          ...lacking(b.text),
           ok: false,
           code: null,
           message: b.message || (n ? `Did not build: ${n} ${n === 1 ? "error" : "errors"}` : "Did not build"),
@@ -201,13 +213,6 @@ export default function (app: App) {
         message: counting ? "Counting" : undefined,
         ...(watching ? { kernel: watching.id } : {}),
       });
-      const types =
-        lang === "typescript"
-          ? builder.types(workspace, request.path, abort.signal).then(
-              (r) => (r ? fromTsc(r.out, files) : []),
-              () => [] as Problem[],
-            )
-          : null;
       const exit = await new Promise<{ code: number; signal: number }>((done) => {
         if (lesson) {
           const p = pipes(how, b.cwd, {
@@ -285,15 +290,12 @@ export default function (app: App) {
         missing: module,
         ...(pythons.offers(module) ? {} : { install: pythons.command([module], dirname(entry), dir) }),
       };
-      if (types)
-        void types.then(
-          (p) => p.length && l.state.phase === "done" && set({ problems: [...(l.state.problems || []), ...p] }),
-        );
       return {
         ...end,
         ...(cost ? { cost } : {}),
         ...missing,
         ...(lang === "make" && end.code ? wanting(text) : {}),
+        ...(end.code ? lacking(text) : {}),
         problems: [...b.problems, ...end.problems, ...more],
       };
     };

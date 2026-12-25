@@ -2,7 +2,7 @@
 // they were, with what they printed. GET/POST /api/terminals/:workspace, and /ws/terminal/:workspace/:id for one of them.
 import { existsSync, readFileSync, readlinkSync } from "node:fs";
 import { userInfo } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { TerminalInfo } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
@@ -26,6 +26,7 @@ type Shell = {
   begins?: NodeJS.Timeout;
   looking?: NodeJS.Timeout;
 };
+const quote = (s: string) => (/^[\w./@+-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
 /** The program that has the keyboard, or nothing while that is the shell. */
 function busy({ tty }: Shell) {
   try {
@@ -52,11 +53,19 @@ export default function (app: App) {
 
   /** What takes a shell into the workspace's own Python, which is the one that Run takes too. Typed where one sees it: the
    *  owner's own files may have put other folders first on the path by then. */
-  function entering(cwd: string, shell: string) {
-    const python = venv(cwd);
-    const script = python && join(dirname(python), shell === "fish" ? "activate.fish" : "activate");
-    return script && existsSync(script)
-      ? ` ${shell === "fish" ? "source" : "."} ${relative(cwd, script)}\r`
+  function entering(cwd: string, shell: string, chosen?: string) {
+    const python = chosen && existsSync(chosen) ? chosen : venv(cwd);
+    if (!python) return;
+    const bin = dirname(python);
+    const fish = shell === "fish";
+    const script = join(bin, fish ? "activate.fish" : "activate");
+    const from = script.startsWith(cwd + sep) ? relative(cwd, script) : script;
+    if (existsSync(script)) return ` ${fish ? "source" : "."} ${quote(from)}\r`;
+    // One that conda made has nothing to read: its programs come first, and that is all there is to it.
+    return python === chosen
+      ? fish
+        ? ` set -x PATH ${quote(bin)} $PATH\r`
+        : ` PATH=${quote(bin)}:$PATH\r`
       : undefined;
   }
   const write = (s: Shell, text: string) => {
@@ -95,7 +104,7 @@ export default function (app: App) {
       tty: undefined!,
       once: new Once(),
       busy: "",
-      held: entering(cwd, basename(shell)),
+      held: entering(cwd, basename(shell), spaces.get(workspace).python),
     };
     if (s.held) setTimeout(() => begin(s), 2000).unref(); // a shell that says nothing
     s.tty = new Tty({

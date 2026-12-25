@@ -4,6 +4,8 @@ import type { Mark } from "./ide.svelte";
 
 /** The beginning of a long value, cut where a part of it ends. */
 export const brief = (s: string, n = 64) => (s.length <= n ? s : s.slice(0, n).replace(/[\s,]+[^\s,]*$/, "") + ", …");
+/** What a name in Python stands for all along: `np = <module 'numpy' from …>` says nothing about the line. */
+const steady = /^<(module|function|class|built-in|bound method)\b/;
 const QUIET = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\/\/.*$|#(?!include).*$/g;
 
 /** Values for the lines from `from` to `line`: only names that stand on a line, and each name once, on the nearest line. A value
@@ -25,14 +27,14 @@ export function atEnds(
           .replace(QUIET, "")
           .match(/[A-Za-z_]\w*/g) ?? [],
       ),
-    ].filter((w) => values.has(w) && !told.has(w));
+    ].filter((w) => values.has(w) && !steady.test(values.get(w)!) && !told.has(w));
     if (!names.length) continue;
     names.forEach((w) => told.add(w));
     out.push({
       line: l,
       after: names
         .map((w) => {
-          const v = brief(values.get(w)!);
+          const v = brief(values.get(w)!.replace(/\s*\n\s*/g, " ")); // the rows of a tensor
           return v.startsWith("→") ? `${w} ${v}` : `${w} = ${v}`;
         })
         .join("   "),

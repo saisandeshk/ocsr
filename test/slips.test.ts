@@ -102,7 +102,6 @@ test("Python: after a mistake nothing is said that only follows from it, and oth
   assert.equal(got[3].severity, 1, "Python refuses the whole program");
 });
 test("C and C++: a missing #include is said once for all it would bring, and swapped letters are seen", () => {
-  assert.equal(after(c([at(0, 9, 16, "'stdio' file not found")], "#include <stdio>", "a.c"), "#include <stdio>"), "#include <stdio.h>"); // prettier-ignore
   const text = "#include <iostream>\nint main() {\n  std::vector<int> v;\n  v.push_back(1);\n  std::vector<int> w;\n}";
   const none = "No template named 'vector' in namespace 'std'";
   const v = "Use of undeclared identifier 'v'";

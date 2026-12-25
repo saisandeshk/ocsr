@@ -5,6 +5,7 @@ import prefs from "./modules/prefs.ts";
 import workspaces from "./modules/workspaces.ts";
 import tools from "./tools.ts";
 import libs from "./libs.ts";
+import packages from "./packages.ts";
 import history from "./modules/history.ts";
 import files from "./modules/files.ts";
 import git from "./modules/git.ts";
@@ -39,6 +40,7 @@ export const modules: Record<string, Module> = {
   workspaces,
   tools,
   libs,
+  packages,
   history,
   files,
   git,

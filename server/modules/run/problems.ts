@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, normalize, relative, resolve } from "node:path";
 import type { Crash, Fix, Frame, Problem, Severity } from "../../../shared/types.ts";
+import { byPath, nameless } from "../lsp/golang.ts";
 
 export const plain = (s: string) =>
   s.replace(/\x1b\[[0-9;:?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "").replace(/\r+\n/g, "\n");
@@ -334,6 +335,13 @@ export function fromRust(lines: string, f: Files): { problems: Problem[]; text: 
   }
   return { problems, text };
 }
+/** A package that is not there, as the editor says it. Go adds where it has looked, and a command. */
+const absent = (message: string) =>
+  message
+    .replace(/^package (\S+) is not in std\b.*/, "Go has no package $1.")
+    .replace(/^"(.+)" is relative, but relative import paths are not supported.*/, (_, path) => byPath(path))
+    .replace(/^invalid import path: $/, nameless)
+    .replace(/^no required module provides package ([^\s;]+).*/, "$1 is not installed here.");
 /** go: "./main.go:5:2: message". */
 export const fromGo = (text: string, f: Files): Problem[] =>
   [...plain(text).matchAll(/^(?:vet: )?(\S+?\.go):(\d+):(?:(\d+):)? (.+)$/gm)].flatMap((m) => {
@@ -349,30 +357,10 @@ export const fromGo = (text: string, f: Files): Problem[] =>
         endLine: line,
         endColumn: f.word(path, line, column),
         severity: "error" as const,
-        message: m[4],
+        message: absent(m[4]),
         source: "go",
       },
     ];
-  });
-/** tsc without --pretty: "main.ts(2,16): error TS2322: message". */
-export const fromTsc = (text: string, f: Files): Problem[] =>
-  [...plain(text).matchAll(/^(.+?)\((\d+),(\d+)\): (error|warning) (TS\d+): (.+(?:\n  .+)*)$/gm)].flatMap((m) => {
-    const path = f.path(m[1]);
-    return path
-      ? [
-          {
-            path,
-            line: +m[2],
-            column: +m[3],
-            endLine: +m[2],
-            endColumn: f.word(path, +m[2], +m[3]),
-            severity: m[4] as Severity,
-            message: m[6],
-            source: "ts",
-            code: m[5],
-          },
-        ]
-      : [];
   });
 
 /* ── What a program printed as it failed ─────────────────────────────────── */

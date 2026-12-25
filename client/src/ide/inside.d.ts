@@ -23,3 +23,12 @@ declare module "monaco-editor/base/common/cancellation.js" {
 declare module "monaco-editor/editor/contrib/rename/browser/renameWidget.js" {
   export const RenameWidget: { prototype: any };
 }
+declare module "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js" {
+  export const SuggestDetailsWidget: any;
+}
+declare module "monaco-editor/editor/contrib/hover/browser/contentHoverWidget.js" {
+  export const ContentHoverWidget: any;
+}
+declare module "monaco-editor/base/browser/dom.js" {
+  export const Dimension: any;
+}

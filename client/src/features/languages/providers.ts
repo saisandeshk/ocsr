@@ -4,6 +4,7 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Connection } from "./connection";
 import {
   at,
+  beside,
   edit,
   legend,
   links,
@@ -13,9 +14,9 @@ import {
   range,
   recolor,
   stretch,
+  type Suggestion,
   suggestions,
   symbol,
-  type Suggestion,
 } from "./convert";
 import { toast } from "../../core/toast.svelte";
 import { dense } from "../../ide/docs.svelte";
@@ -46,7 +47,10 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
         ? { id: "editor.action.triggerSuggest", title: x.title }
         : commands.has(x.command)
           ? { id: "ocsr.server", title: x.title, arguments: [c.name, x.command, x.arguments] }
-          : undefined;
+          : // What the desk itself does: getting a package that a file lacks (run/editor.ts).
+            /^ocsr\./.test(x.command)
+            ? { id: x.command, title: x.title, arguments: x.arguments }
+            : undefined;
 
   // A space is no reason to open a list, whatever TypeScript says.
   if (can("completion"))
@@ -85,8 +89,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
               return r
                 ? {
                     ...item,
-                    detail: r.detail ?? item.detail,
-                    documentation: r.documentation ? prose(r.documentation, langs[0]) : item.documentation,
+                    documentation: beside({ ...(item as Suggestion).lsp, ...r }, (item as Suggestion).lang),
                     additionalTextEdits: r.additionalTextEdits?.map(edit) ?? item.additionalTextEdits,
                   }
                 : item;

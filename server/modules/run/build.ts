@@ -21,8 +21,10 @@ import { Fail, inside } from "../../http.ts";
 import type { Pythons, Start } from "../../python.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
+import { comesWith } from "../../headers.ts";
 import type { Libs } from "../../libs.ts";
-import { tool, which, words, type Out } from "./guard.ts";
+import { goSum, goWork, type Packages } from "../../packages.ts";
+import { tool, which, words } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
 export type Build = {
@@ -84,31 +86,9 @@ const need: Record<string, string> = {
   zig: "sudo snap install zig --classic --beta",
   make: "sudo apt install make",
 };
-/** What programs are linked with when they include these. */
-const libraries: [RegExp, string[]][] = [
-  [/^(ncurses|curses|panel|menu|form)\b/, ["-lncurses"]],
-  [/^readline\//, ["-lreadline"]],
-  [/^zlib\.h/, ["-lz"]],
-  [/^gmp/, ["-lgmp"]],
-  [/^sqlite3\.h/, ["-lsqlite3"]],
-  [/^openssl\//, ["-lssl", "-lcrypto"]],
-  [/^curl\//, ["-lcurl"]],
-  [/^gtest\//, ["-lgtest_main", "-lgtest"]],
-  [/^gmock\//, ["-lgmock_main", "-lgmock", "-lgtest"]],
-  [/^catch2\//, ["-lCatch2Main", "-lCatch2"]],
-  [/^cmocka\.h/, ["-lcmocka"]],
-  [/^SDL2\//, ["-lSDL2"]],
-  [/^liburing/, ["-luring"]],
-  [/^uv\.h/, ["-luv"]],
-  [/^pcap/, ["-lpcap"]],
-  [/^png\.h/, ["-lpng"]],
-  [/^GL\/gl/, ["-lGL"]],
-  [/^GLFW\//, ["-lglfw"]],
-  [/^X11\//, ["-lX11"]],
-];
-/** The flags for a program that includes these headers of the system, from the list above or from what the desk has fetched. */
+/** The flags for a program that includes these headers of the system. */
 export const linked = (app: App, systems: Iterable<string>) => [
-  ...new Set([...systems].flatMap((s) => libraries.find(([r]) => r.test(s))?.[1] ?? app.use<Libs>("libs").links(s))),
+  ...new Set([...systems].flatMap((s) => app.use<Libs>("libs").links(s))),
 ];
 /** GNU's own dialect, as in the editor, the debugger and a plain Makefile: strict C17 hides strdup, fork and most of POSIX. */
 export const defaults: Record<string, RunOptions> = {
@@ -152,8 +132,10 @@ export class Builder {
       tools = this.app.use("tools");
     } catch {}
     try {
-      const t = await tools?.ensure(name);
-      if (t?.path) return t.path;
+      // Rust comes as a whole, under the name of the language.
+      const rust = lang === "rust";
+      const t = await tools?.ensure(rust ? lang : name);
+      if (t?.path) return rust ? join(dirname(t.path), name) : t.path;
     } catch {}
     throw new Missing(langName[lang] || name, need[name]);
   }
@@ -389,6 +371,9 @@ export class Builder {
     if (!main) return this.part(j);
     j = { ...j, entry: main, cwd: dirname(main), files: new Files(j.dir, dirname(main)) };
     const p = program(main, j.dir);
+    // Some libraries keep their headers in a folder that has to be named. From here on the compiler knows it.
+    const libs = this.app.use<Libs>("libs");
+    for (const h of p.systems) if (!comesWith(h)) libs.has(h);
     const checks = checked(j.o);
     const cc = await this.find(p.cpp ? "g++" : "gcc", p.cpp ? "cpp" : "c");
     const version = await this.version(cc);
@@ -396,7 +381,8 @@ export class Builder {
     const shared = [...p.headers, ...p.include].map((h) =>
       statSync(h).isFile() ? h + "\n" + readFileSync(h, "utf8") : h,
     );
-    const read = (f: string) => relative(j.cwd, f) || basename(f);
+    // "-o.c" would be an option.
+    const read = (f: string) => (relative(j.cwd, f) || basename(f)).replace(/^-/, "./-");
     const parts = await Promise.all(
       p.files.map(async (f) => {
         const { gcc, args } = await this.compiler(j, f, p);
@@ -634,6 +620,7 @@ export class Builder {
       }
     }
     const all = this.near(j, ".rs");
+    const lent = await this.app.use<Packages>("packages").externsOf(entry, +this.level(j.o) > 1, j.signal);
     const args = [
       "--edition",
       j.o.std || "2024",
@@ -645,6 +632,7 @@ export class Builder {
       "--crate-name",
       basename(entry, ".rs").replace(/\W/g, "_") || "main",
       ...(test ? ["--test"] : []),
+      ...lent,
       ...flags,
     ];
     return this.kept(
@@ -699,6 +687,7 @@ export class Builder {
   private async go(j: Job): Promise<Build> {
     const go = await this.find("go");
     const project = this.above(j, "go.mod");
+    const env = goWork(j.entry, j.dir);
     const here = readdirSync(j.cwd)
       .filter((f) => f.endsWith(".go") && !f.endsWith("_test.go"))
       .map((f) => join(j.cwd, f));
@@ -719,6 +708,7 @@ export class Builder {
         cached: true,
         file: go,
         args: ["test", j.test ? "-json" : "-v", ...(project ? ["."] : [...tests, ...with_].map((f) => basename(f)))],
+        env,
       };
     }
     const set = [
@@ -734,6 +724,7 @@ export class Builder {
         await this.version(go, "version"),
         project ? "." : entry.join("\n"),
         args.join("\n"),
+        goSum(j.entry, j.dir),
         ...all.map((f) => f + readFileSync(f, "utf8")),
       ),
       entry,
@@ -741,7 +732,7 @@ export class Builder {
         const r = await tool(go, [...args, "-o", exe, ...(project ? ["."] : entry.map((f) => "./" + basename(f)))], {
           cwd: j.cwd,
           signal: j.signal,
-          env: { GOFLAGS: "" },
+          env: { ...env, GOFLAGS: "" },
         });
         const text = r.err.replace(/^# .*\n/gm, "");
         return { ok: !r.code, problems: fromGo(text, j.files), text };
@@ -765,10 +756,16 @@ export class Builder {
       const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
       return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
     }
-    if (j.lang === "javascript")
-      return go(await this.find("node", "javascript").catch(() => process.execPath), [...flags, f]);
+    // A package.json that only lists packages does not say how its files are to be read. Node finds out, and need not tell.
+    const quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
+    if (j.lang === "javascript") {
+      const node = await this.find("node", "javascript").catch(() => process.execPath);
+      const knows = +(/^v(\d+)/.exec(await this.version(node))?.[1] ?? 0) >= 22;
+      return go(node, [...(knows ? [quiet] : []), ...flags, f]);
+    }
     if (j.lang === "typescript")
       return go(process.execPath, [
+        quiet,
         "--disable-warning=ExperimentalWarning",
         "--enable-source-maps",
         "--import",
@@ -792,36 +789,6 @@ export class Builder {
         ...(/^run\s*:/m.test(readFileSync(j.entry, "utf8")) ? ["run"] : []),
       ]);
     throw new Fail(400, `${basename(j.path)} is not something that runs.`);
-  }
-  /** TypeScript runs without its types being checked. This checks them, beside the run. */
-  async types(id: string, path: string, signal?: AbortSignal): Promise<Out | null> {
-    const dir = this.spaces.dir(id);
-    const entry = inside(dir, path);
-    const tsc = join(import.meta.dirname, "../../../node_modules/typescript/bin/tsc");
-    return existsSync(tsc)
-      ? tool(
-          process.execPath,
-          [
-            tsc,
-            "--noEmit",
-            "--strict",
-            "--pretty",
-            "false",
-            "--skipLibCheck",
-            "--allowImportingTsExtensions",
-            "--target",
-            "esnext",
-            "--module",
-            "nodenext",
-            "--moduleResolution",
-            "nodenext",
-            "--types",
-            "",
-            basename(entry),
-          ],
-          { cwd: dirname(entry), signal },
-        )
-      : null;
   }
 }
 class Missing extends Error {

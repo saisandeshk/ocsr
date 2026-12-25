@@ -40,7 +40,11 @@ import type { Store } from "./store.ts";
 export type Host = {
   store: Store;
   /** Forgets the pictures that nothing shows any more. */ tidy(): void;
-  /** Which Python runs a file, by what it imports. */ python(dir: string, imports: string): Promise<string>;
+  /** Which Python runs a file, by what it imports. */ python(
+    dir: string,
+    workspace: string,
+    text: string,
+  ): Promise<string>;
   /** Where `pip install` goes from a Python. */ pip(exe: string, version: string): Promise<object>;
   /** Packages came or went, here. */ packages(paths: string[]): void;
   /** Where a session finds modules besides the usual places. */ path(workspace: string, paths: string[]): void;
@@ -458,7 +462,7 @@ export class Book {
     this.runs.clear();
     const at = dirname(join(this.dir, this.path));
     try {
-      const python = await this.host.python(at, this.cells.map((c) => c.key).join("\n"));
+      const python = await this.host.python(at, this.dir, this.cells.map((c) => c.key).join("\n"));
       if ((this.state.phase as string) !== "starting") return;
       const kernel: Kernel = await Kernel.start(
         python,

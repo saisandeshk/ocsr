@@ -50,6 +50,8 @@ export const town = () =>
           r.writeHead(200, { "Content-Type": "text/css" });
           r.end("body { background: #fdf6e3; max-width: 20em }");
         }, 1900);
+      case "/slow": // time enough to turn to another tab
+        return void setTimeout(() => html(page("Slow", `<h1>Slow</h1>${long}`)), 700);
       case "/three":
         return html(page("Page three", `<h1>Three</h1>${long}`));
       case "/own": // code inside an element of its own, as on MDN, after a folded menu

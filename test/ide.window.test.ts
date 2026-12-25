@@ -355,6 +355,8 @@ test("whoever opens a file and writes at once writes in that file", async () => 
     await keyboard.type(f);
     await a.page.locator("#found [aria-selected=true]", { hasText: f }).waitFor();
     await keyboard.press("Enter");
+    // No hand is as quick as this one: what comes before the box has closed is for the box.
+    await a.page.waitForFunction(() => !document.querySelector("dialog[open]"));
   };
   const is = (f: string, stands: string) =>
     until(f, async () => (await text(id, f)) === stands).catch(async () => assert.equal(await text(id, f), stands));
@@ -371,6 +373,12 @@ test("whoever opens a file and writes at once writes in that file", async () => 
   await keyboard.type("in");
   await keyboard.press("Backspace");
   await is("c.c", "// c\nint pasted;\ni");
+  // The next key right behind it does not make it go away.
+  for (let i = 0; i < 3; i++) {
+    await keyboard.press("Control+V");
+    await keyboard.press("Enter");
+  }
+  await is("c.c", "// c\nint pasted;\ni" + "int pasted;\n".repeat(3));
   // Vim takes the letters as what they are to it.
   await d.api("PATCH", "/prefs", { vim: true });
   await a.page.locator(".vimline", { hasText: "NORMAL" }).waitFor();

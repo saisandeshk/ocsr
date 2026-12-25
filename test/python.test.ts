@@ -1,0 +1,529 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { after, before, test } from "node:test";
+import { atEnds } from "../client/src/ide/ends.ts";
+import { imports } from "../shared/python.ts";
+import { DISPLAY, MATH } from "../shared/lsp.ts";
+import { environments } from "../server/environments.ts";
+import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
+import { changes } from "../server/modules/lsp/python/imports.ts";
+import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
+import { clear, lent } from "../server/modules/lsp/python/lent.ts";
+import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
+import { popular } from "../server/modules/lsp/python/popular.ts";
+import { openApp, startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
+import { labels, speak, type Space } from "./lib/server.ts";
+
+// Python in the editor as an IDE has it. The libraries here are small ones made for this, so that nothing depends on what is installed.
+const put = (dir: string, files: Record<string, string>) => {
+  for (const [f, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, f)), { recursive: true });
+    writeFileSync(join(dir, f), text);
+  }
+};
+const TINY = {
+  "tiny/__init__.py":
+    '"""Small tensors for small machines."""\nimport math, os\nfrom .tensor import Tensor as Tensor, zeros as zeros\nfrom . import nn as nn\nVERSION = "1.0"\n',
+  "tiny/tensor.py":
+    'class Tensor:\n    """A box of numbers."""\n    shape: tuple\n    def mean(self) -> float:\n        """What they are on average."""\n        return 0.0\n    def map2_(self) -> None: ...\n    def unsqueeze(self) -> "Tensor":\n        return self\ndef zeros(*size: int, device=None) -> Tensor:\n    """Nothing but zeros."""\n    return Tensor()\n',
+  "tiny/nn/__init__.py": "from .modules import Linear as Linear\nfrom . import functional as functional\n",
+  "tiny/nn/functional.py": "def softmax(x, dim: int): ...\n",
+  "tiny/nn/modules.py":
+    'class Linear:\n    r"""Applies an affine linear transformation to the incoming data: :math:`y = xA^T + b`.\n\n    Args:\n        in_features: size of each input sample\n        bias: If set to ``False``, the layer will not learn a bias. Default: ``True``\n\n    Shape:\n        - Input: :math:`(*, H)`\n    """\n    def __init__(self, in_features: int, out_features: int, bias: bool = True, device=None): ...\n    def forward(self, x): ...\n',
+};
+const envs = scratch("ocsr-envs");
+const has = (tool: string) => {
+  try {
+    execFileSync("sh", ["-c", `command -v ${tool}`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
+let d: Desk;
+let here: Space;
+before(async () => {
+  if (!has("python3")) return;
+  execFileSync("python3", ["-m", "venv", "--without-pip", join(envs, "mine")]);
+  const site = execFileSync(join(envs, "mine/bin/python"), ["-c", "import site; print(site.getsitepackages()[0])"]);
+  put(String(site).trim(), TINY);
+  d = await startDesk({ env: { OCSR_PYTHONS: envs } });
+  here = await space("Python");
+});
+after(() => d?.stop());
+const space = async (name: string): Promise<Space> => {
+  const { id } = (await d.api("POST", "/workspaces", { name })).data;
+  return { id, dir: (await d.api("GET", "/workspaces/" + id)).data.dir };
+};
+const python = (path: string, text: string, at = here) => speak(d, at, "basedpyright", path, "python", text);
+
+test("Pythons made with conda and the like are found, the newest first, and none is started for that", () => {
+  const dir = scratch("ocsr-pythons");
+  const make = (name: string, files: Record<string, string>) => {
+    put(join(dir, name), files);
+    mkdirSync(join(dir, name, "bin"), { recursive: true });
+    symlinkSync("/bin/false", join(dir, name, "bin/python"));
+  };
+  make("ml", { "conda-meta/python-3.12.16-h1_0_cpython.json": "{}" });
+  make("new", { "pyvenv.cfg": "home = /usr/bin\nversion_info = 3.14.1\n" });
+  make("old", { "pyvenv.cfg": "version = 3.8.10\n" });
+  put(dir, { "notes/readme.txt": "not one" });
+  process.env.OCSR_PYTHONS = dir;
+  try {
+    assert.deepEqual(
+      environments().map((e) => [e.name, e.version]),
+      [
+        ["new", "3.14.1"],
+        ["ml", "3.12.16"],
+      ],
+    );
+  } finally {
+    delete process.env.OCSR_PYTHONS;
+  }
+});
+test("the first names of what a program imports", () => {
+  assert.deepEqual(
+    imports("import os, numpy as np\nfrom torch.nn import functional as F\n  import a.b\nfrom . import x\n"),
+    ["os", "numpy", "torch", "a"],
+  );
+});
+
+test("where one is in a text: in a string, or in a call", () => {
+  const q = (text: string) =>
+    quoted(text, { line: text.split("\n").length - 1, character: text.split("\n").at(-1)!.length });
+  for (const [text, is] of [
+    ['x = "np.', true],
+    ["# np.", true],
+    ['x = "a" + np.', false],
+    ['x = "\\" np.', true],
+    ['"""\nnp.', true],
+    ['"""\na"""\nnp.', false],
+    ['f"{np.', false],
+    ['f"{{np.', true],
+    ["it = 'a\nnp.", false],
+  ] as const)
+    assert.equal(q(text), is, text);
+  const c = (text: string) => {
+    const lines = text.split("\n");
+    const at = called(text, { line: lines.length - 1, character: lines.at(-1)!.length });
+    return at && /^\w+/.exec(lines[at.line].slice(at.character))![0];
+  };
+  assert.equal(c("nn.Linear(3, "), "Linear");
+  assert.equal(c("f(a, g(b), "), "f");
+  assert.equal(c("f(\n    [1, 2],\n    '(', "), "f");
+  assert.equal(c("x = (1, "), undefined);
+});
+test("a call as one reads it", () => {
+  assert.equal(plain("x: Unknown | None = None, y: int"), "x = None, y: int");
+  assert.equal(plain("def f(a: Unknown) -> Unknown"), "def f(a)");
+  assert.equal(spread("f(a, b)"), "def f(a, b)");
+  assert.equal(
+    spread("linspace(start, stop, num=50, endpoint=True, retstep=False, dtype=(1, 2), sep=',')"),
+    "def linspace(\n    start,\n    stop,\n    num=50,\n    endpoint=True,\n    retstep=False,\n    dtype=(1, 2),\n    sep=','\n)",
+  );
+});
+
+test("the line that brings a name goes where one would write it", () => {
+  const with_ = (o: Parameters<typeof bring>[0], text: string, cell?: [number, number]) => {
+    const lines = text.split("\n");
+    for (const e of bring(o, text, cell).toReversed()) {
+      const { line, character } = e.range.start;
+      const all = lines.join("\n").split("\n");
+      all[line] = all[line].slice(0, character) + e.newText + all[line].slice(character);
+      lines.splice(0, lines.length, ...all.join("\n").split("\n"));
+    }
+    return lines.join("\n");
+  };
+  const loader = { name: "DataLoader", module: "torch.utils.data", kind: "c" } as const;
+  const np = { name: "np", module: "", kind: "m", as: "numpy" } as const;
+  assert.equal(line(np), "import numpy as np");
+  assert.equal(with_(np, "x = 1\n"), "import numpy as np\n\nx = 1\n");
+  assert.equal(with_(np, '"""About."""\n\nx = 1\n'), '"""About."""\nimport numpy as np\n\nx = 1\n');
+  assert.equal(with_(np, "import os\nfrom a import (\n    b,\n)\n\nx = 1\n"), "import os\nfrom a import (\n    b,\n)\nimport numpy as np\n\nx = 1\n"); // prettier-ignore
+  assert.equal(
+    with_(loader, "from torch.utils.data import Dataset\n"),
+    "from torch.utils.data import Dataset, DataLoader\n",
+  );
+  assert.equal(with_(loader, "from torch.utils.data import (\n    Dataset\n)\n"), "from torch.utils.data import (\n    Dataset,\n    DataLoader,\n)\n"); // prettier-ignore
+  // In a notebook what another cell brings may not have been run.
+  assert.equal(
+    with_(np, "# %%\nimport os\n# %%\nx = 1\n", [3, 4]),
+    "# %%\nimport os\n# %%\nimport numpy as np\nx = 1\n",
+  );
+  assert.deepEqual(
+    [...bound("import numpy as np, os.path\nfrom torch import (nn,  # layers\n    optim as o)\n")],
+    [
+      ["np", "numpy"],
+      ["os", "os"],
+      ["nn", "torch.nn"],
+      ["o", "torch.optim"],
+    ],
+  );
+});
+test("what people use most comes first, by what a thing is", () => {
+  assert.equal(popular("torch", []).get("tensor"), 0);
+  assert.equal(popular("some.module", []).size, 0);
+  const first = (...names: string[]) => names.toSorted((a, b) => (popular(undefined, names).get(a) ?? 99) - (popular(undefined, names).get(b) ?? 99))[0]; // prettier-ignore
+  assert.equal(first("map2_", "unsqueeze", "shape", "mean"), "shape");
+  assert.equal(first("abs", "iterrows", "head", "shape"), "head");
+  assert.equal(first("casefold", "capitalize", "split"), "split");
+});
+
+test("beside the lines stand values, not what a name is all along", () => {
+  const lines = ["import torch", "x = torch.ones(2, 2)", "def f(): ...", "y = f(x)"];
+  const m: any = { getLineCount: () => lines.length, getLineContent: (n: number) => lines[n - 1] };
+  const values = new Map([
+    ["torch", "<module 'torch' from '/somewhere/torch/__init__.py'>"],
+    ["f", "<function f at 0x7f00>"],
+    ["x", "tensor([[1., 1.],\n        [1., 1.]])"],
+  ]);
+  assert.deepEqual(
+    atEnds(m, 1, 4, values).map((x) => [x.line, x.after]),
+    [[4, "x = tensor([[1., 1.], [1., 1.]])"]],
+  );
+});
+
+test("one's own names come before those of a library", () => {
+  const text = `class Net(nn.Module):
+    size: int = 3
+    def __init__(self, n):
+        self.hidden = nn.Linear(4, n)
+        self.out: nn.Module = nn.Linear(n, 3)
+        self.a, self.b = 1, 2
+        if self.a == 2: pass
+        x = self.other
+    async def mix(self, x): ...
+def outside(x): ...
+`;
+  assert.deepEqual([...ownNames(text).keys()], ["size", "hidden", "out", "a", "b", "mix"]);
+});
+
+test("what a library says of itself, set as it was meant", () => {
+  const google = markdown(
+    "Applies a softmax: :math:`\\text{Softmax}(x_i)`.\n\n.. math::\n    \\frac{a}{b}\n\nArgs:\n    input (Tensor): the input\n    dim (int): A dimension along which\n        it is computed.\n\nReturns:\n    a Tensor\n\nExample::\n\n    >>> f(1)\n",
+  );
+  assert.match(google, new RegExp(`${MATH}[^\\n]*Softmax`));
+  assert.match(google, new RegExp(`${DISPLAY}[^\\n]*frac`));
+  assert.match(
+    google,
+    /#### Parameters\n\n- `input` \*Tensor\*: the input\n- `dim` \*int\*: A dimension along which\n? *it is computed\./,
+  );
+  assert.match(google, /#### Returns\n/);
+  assert.match(google, /```python\n>>> f\(1\)\n```/);
+  const numpy = markdown(
+    "Return evenly spaced numbers.\n\nParameters\n----------\nstart : array_like\n    Where it starts.\nnum : int, optional\n    How many.\n",
+  );
+  const { first, params } = parts(numpy);
+  assert.equal(first, "Return evenly spaced numbers.");
+  assert.equal(params.get("num"), "How many.");
+  assert.equal(marked("plain words"), "plain words");
+});
+
+test("the editor and Run take the Python that has what a file imports, and the reader can choose one", async (t) => {
+  if (!d) return t.skip("no python3");
+  const it = await space("Which");
+  await d.api("PUT", `/workspaces/${it.id}/file/uses.py`, { text: "import tiny\nprint(tiny.VERSION)\n" });
+  const which = async (modules: string, more = "") =>
+    (await d.api("GET", `/python/${it.id}?path=uses.py&modules=${modules}${more}`)).data;
+  const mine = join(envs, "mine/bin/python");
+  assert.equal((await which("tiny")).python, mine);
+  assert.equal((await which("tiny")).name, "mine");
+  assert.notEqual((await which("json")).python, mine);
+  const all = (await which("tiny", "&all=1")).all;
+  assert.deepEqual(all.find((k: any) => k.name === "mine").missing, []);
+  assert.deepEqual(all.find((k: any) => k.name !== "mine").missing, ["tiny"]);
+
+  assert.equal((await d.api("PUT", `/python/${it.id}`, { python: "/no/such/python" })).status, 404);
+  await d.api("PUT", `/python/${it.id}`, { python: mine });
+  assert.deepEqual([(await which("json")).python, (await which("json")).chosen], [mine, true]);
+  await d.api("PUT", `/python/${it.id}`, {});
+  assert.equal((await which("json")).chosen, false);
+  assert.notEqual((await which("json")).python, mine);
+});
+
+test("an import that is written later finds its Python: names, documentation, parameters and what is missing", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("later.py", "x = 1\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  s.change("import tiny\nimport tiny.nn as nn\n\nx = tiny.\n");
+  // The desk looks for a Python that has it, a moment after it was written.
+  let l: string[] = [];
+  for (let i = 0; i < 60 && !l.includes("zeros"); i++) {
+    l = labels(await s.ask("completion", 3, 9));
+    if (!l.includes("zeros")) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(l.includes("Tensor") && l.includes("zeros") && l.includes("nn"), l.join());
+  assert.ok(!l.includes("math") && !l.includes("os"), "what the library itself needs is not for its readers");
+
+  const text = "import tiny\nimport tiny.nn as nn\n\nx = tiny.zeros(2)\nx.\nlayer = nn.Linear(\n";
+  s.change(text);
+  const members = (await s.ask("completion", 4, 2)).items;
+  const sorted = members.toSorted((a: any, b: any) => (a.sortText < b.sortText ? -1 : 1)).map((i: any) => i.label);
+  assert.equal(sorted[0], "shape", sorted.join());
+
+  const lists = (await s.ask("completion", 5, 11)).items;
+  const linear = lists.find((i: any) => i.label === "Linear");
+  assert.ok(JSON.stringify(linear.data).length < 30, "a name says where it is from only when somebody asks");
+  const said = (await s.ask("completionItem/resolve", 5, 11, linear)).documentation.value;
+  assert.match(said, /class Linear\(/);
+  assert.match(said, new RegExp(`Applies an affine linear transformation to the incoming data: \`${MATH}`));
+  assert.match(said, /`in_features`: size of each input sample/);
+
+  const hover = (await s.ask("hover", 5, 13)).contents.value;
+  assert.match(hover, /device = None/);
+  assert.doesNotMatch(hover, /Unknown|:math:|[^`]``[^`]/);
+  assert.match(hover, /#### Shape/);
+
+  const help = await s.ask("signatureHelp", 5, 18, { context: { triggerKind: 1, isRetrigger: false } });
+  const [sig] = help.signatures;
+  const first = sig.parameters[0];
+  assert.equal(sig.label.slice(...first.label), "in_features: int");
+  assert.equal(first.documentation.value, "size of each input sample");
+  const last = sig.parameters.at(-1);
+  assert.equal(sig.label.slice(...last.label), "device = None");
+  s.close();
+});
+
+test("while an import is written: only what can stand there, the usual first", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("writes.py", "import tiny\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  const list = async (line: string) => {
+    s.change("import tiny\n" + line);
+    const items: any[] = (await s.ask("completion", 1, line.length)).items;
+    return items.toSorted((a, b) => (a.sortText < b.sortText ? -1 : 1)).map((i) => i.label);
+  };
+  let all: string[] = [];
+  for (let i = 0; i < 60 && !(all.includes("tiny") && all.includes("math")); i++) {
+    all = await list("import ");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.ok(
+    ["tiny", "math", "sys", "json"].every((m) => all.includes(m)),
+    all.slice(0, 40).join(),
+  );
+  assert.ok(all.indexOf("random") < all.indexOf("tiny"), "what everyone uses is above");
+  assert.deepEqual(await list("import tiny."), ["nn", "tensor"]);
+  assert.deepEqual((await list("from os import pat")).filter((l) => l === "path").length, 1);
+  assert.deepEqual(await list("import numpy as "), ["np"]);
+  assert.deepEqual(await list("import tiny as "), []);
+  s.close();
+});
+
+test("a name that is not imported yet comes with its import, in the list and as a fix, also into the right cell", async (t) => {
+  if (!d) return t.skip("no python3");
+  const text = "import tiny\n\nlayer = Linea\nother = Linear(1, 2)\n";
+  const s = await python("brings.py", text);
+  if (!s) return t.skip("basedpyright is not here yet");
+  const wrong = await s.problem((x) => /Linear/.test(x.message));
+  assert.ok(wrong, "the name is not known");
+  let one: any;
+  for (let i = 0; i < 60 && !one; i++) {
+    one = (await s.ask("completion", 2, 13)).items.find((x: any) => x.label === "Linear");
+    if (!one) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.deepEqual(one.additionalTextEdits, [
+    {
+      range: { start: { line: 1, character: 0 }, end: { line: 1, character: 0 } },
+      newText: "from tiny.nn import Linear\n",
+    },
+  ]);
+  const fixes = await s.ask("codeAction", 3, 8, { range: wrong.range, context: { diagnostics: [wrong] } });
+  assert.equal(fixes[0].title, 'Add "from tiny.nn import Linear"');
+  s.close();
+
+  const cells = "# %%\nimport tiny\n# %%\nLinea\n";
+  const n = (await python("brings_cells.py", cells))!;
+  const it = (await n.ask("completion", 3, 5)).items.find((x: any) => x.label === "Linear");
+  assert.deepEqual(it.additionalTextEdits[0].range.start, { line: 3, character: 0 });
+  n.close();
+});
+
+test("one key puts the imports in order: what is missing comes, what nobody uses goes, in cells too", async (t) => {
+  if (!d) return t.skip("no python3");
+  const change = (text: string, edits: any[]) => {
+    const all = text.split("\n");
+    const at = (p: { line: number; character: number }) =>
+      all.slice(0, p.line).join("\n").length + (p.line ? 1 : 0) + p.character;
+    for (const e of edits.toReversed())
+      text = text.slice(0, at(e.range.start)) + e.newText + text.slice(at(e.range.end));
+    return text;
+  };
+  for (const [a, b] of [
+    ["a\nb\nc", "a\nc"],
+    ["a", "x\na"],
+    ["a\n", "a\nb"],
+    ["a", "a\nb\nc"],
+    ["a\nb", "a"],
+    ["", "a\n"],
+    ["a\nb\nc\nd", "x\nb\nc\ny\nz"],
+  ])
+    assert.equal(change(a, changes(a, b)), b, JSON.stringify([a, b]));
+
+  const text =
+    "import sys\nimport tiny\nimport os\n\nprint(os.name, tiny.zeros(2))\nlayer = Linear(1, 2)\nprint(softmax(layer, dim=1))\n";
+  const s = await python("order.py", text);
+  if (!s) return t.skip("basedpyright is not here yet");
+  const wrong = await s.problem((x) => /"Linear" is not defined/.test(x.message));
+  const fixes = await s.ask("codeAction", 5, 8, { range: wrong.range, context: { diagnostics: [wrong] } });
+  const all = fixes.find((f: any) => f.title === "Add all 2 missing imports");
+  assert.match(change(text, Object.values<any>(all.edit.changes)[0]), /^from tiny\.nn import Linear$/m);
+  const r = await s.ask("ocsr/imports", 0, 0);
+  assert.equal(
+    change(text, r.edits),
+    "import os\n\nimport tiny\nfrom tiny.nn import Linear\nfrom tiny.nn.functional import softmax\n\nprint(os.name, tiny.zeros(2))\nlayer = Linear(1, 2)\nprint(softmax(layer, dim=1))\n",
+  );
+  assert.equal(r.said, "Added Linear and softmax, removed sys");
+  s.close();
+
+  const cells =
+    "# %%\nimport sys\nimport tiny\n# %%\n%time tiny.zeros(3)\nlayer = Linear(1, 2)\n# %% [markdown]\n# import nothing\n";
+  const n = (await python("order_cells.py", cells))!;
+  await n.problem((x) => /"Linear" is not defined/.test(x.message));
+  const c = await n.ask("ocsr/imports", 0, 0);
+  assert.equal(
+    change(cells, c.edits),
+    "# %%\nimport tiny\n# %%\n%time tiny.zeros(3)\nfrom tiny.nn import Linear\nlayer = Linear(1, 2)\n# %% [markdown]\n# import nothing\n",
+  );
+  n.close();
+});
+
+test("a module that is not here is said in plain words, with the way to get it", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python(
+    "missing.py",
+    "import tiny\nimport tinny\nimport tiny.nn.functionel\nimport zzz_nothing\nfrom .beside import x\ntry:\n    import triton\nexcept ImportError:\n    triton = None\nimport helper\n",
+  );
+  if (!s) return t.skip("basedpyright is not here yet");
+  put(here.dir, { "helper.py": "" });
+  const said = async (line: number) => {
+    const p = await s.problem((x) => x.range.start.line === line && /installed|module|There is no/.test(x.message));
+    return p && [p.message, p.severity, (p.fixes ?? []).map((f: any) => f.title).join()];
+  };
+  assert.deepEqual(await said(1), ["tinny is not installed here. Did you mean tiny?", 1, "Change to tiny"]);
+  assert.deepEqual(await said(2), [
+    "tiny.nn has no module functionel. Did you mean functional?",
+    1,
+    "Change to functional",
+  ]);
+  assert.deepEqual(await said(3), [
+    "zzz_nothing is not installed here, and the desk knows no package of that name.",
+    1,
+    "Write the command that installs zzz_nothing",
+  ]);
+  assert.deepEqual(await said(4), ["There is no beside.py beside this file.", 1, ""]);
+  assert.deepEqual(
+    await said(6),
+    ["triton is not installed here.", 2, "Install triton"],
+    "the program has a way without it",
+  );
+  s.close();
+});
+
+test("what a network returns is known, though torch does not say it; and a wrong call is one", async (t) => {
+  if (!d) return t.skip("no python3");
+  // As torch has it, made small: the lines that the desk says better, among others that keep their numbers.
+  const dir = scratch("ocsr-lent");
+  put(dir, {
+    "torch/nn/modules/module.py":
+      'from collections.abc import Callable, Iterator\nfrom typing import Any, Union, TypeVar, overload\nfrom torch import Tensor\nclass Module:\n    forward: Callable[..., Any]\n    def _wrapped_call_impl(self, *args, **kwargs): ...\n    __call__: Callable[..., Any] = _wrapped_call_impl\n    def __getattr__(self, name: str) -> Union[Tensor, "Module"]: ...\n',
+    "torch/nn/modules/container.py":
+      "from collections.abc import Iterator\nfrom .module import Module\nclass Sequential(Module):\n    def __iter__(self) -> Iterator[Module]: ...\n    def forward(self, input):\n        return input\n",
+  });
+  const files = lent(["torch", "numpy"], ["/nowhere", dir]);
+  assert.deepEqual(
+    [...files.keys()].map((f) => f.slice(dir.length)),
+    ["/torch/nn/modules/module.py", "/torch/nn/modules/container.py"],
+    "a file that this version does not have is left out",
+  );
+  for (const [f, text] of files) {
+    const before = readFileSync(f, "utf8").split("\n");
+    const now = text.split("\n");
+    assert.ok(now.length > before.length);
+    before
+      .slice(0, -1)
+      .forEach((l, i) => assert.equal(now[i].slice(0, 12), l.slice(0, 12), "every line keeps its number"));
+  }
+  assert.equal(lent(["numpy"], [dir]).size, 0);
+  assert.equal(clear("out: torch._tensor.Tensor | torch.nn.modules.module._lent.Tensor"), "out: Tensor");
+  assert.equal(clear("a torch._tensor.Tensor"), "a torch._tensor.Tensor", "nothing else is touched");
+
+  // And with the real one, where it is installed.
+  const s = await python(
+    "far/net.py", // the others here want what only the small one has: each file has the Python that it needs
+    "import torch\nfrom torch import nn\nfrom torch.utils.data import DataLoader, TensorDataset\n\nclass Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.a = nn.Linear(4, 2)\n        self.more = nn.ModuleList([nn.Linear(2, 2)])\n    def forward(self, x):\n        x = self.a(x)\n        for l in self.more:\n            x = l(x)\n        return x\n\nx = torch.randn(3, 4)\nnet = Net()\nout = net(x)\nfor a, b in DataLoader(TensorDataset(x, x)):\n    a.shape\nnet(x, 3)\n",
+  );
+  if (!s) return t.skip("basedpyright is not here yet");
+  const hover = async (line: number, character: number) =>
+    (await s.ask("hover", line, character))?.contents?.value ?? "";
+  if (!/randn/.test(await hover(15, 12))) return t.skip("no torch here");
+  let said = "";
+  for (let i = 0; i < 40 && !/Tensor/.test(said); i++) {
+    said = await hover(17, 1);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.match(said, /out: Tensor/, "without a word about types in the program");
+  assert.match(await hover(18, 4), /a: Tensor/);
+  const wrong = await s.problem((x) => x.range.start.line === 20);
+  assert.match(wrong.message, /Expected 1 positional argument/);
+  assert.equal(
+    (await s.problems())!.filter((x: any) => x.severity < 3).length,
+    1,
+    "and nothing else is said to be wrong",
+  );
+  // Whoever goes there reads the library's own file.
+  const [there] = await s.ask("definition", 4, 14);
+  assert.match(there.uri, /torch\/nn\/modules\/module\.py$/);
+  s.close();
+});
+
+test("in the browser: what is typed before the server is ready is answered, and a formula is a formula", async (t) => {
+  if (!d) return t.skip("no python3");
+  const it = await space("Window");
+  await d.api("PUT", `/workspaces/${it.id}/file/net.py`, {
+    text: "import tiny\nimport tiny.nn as nn\n\nnn.Linear(1, 2)\n",
+  });
+  await d.api("PATCH", "/workspaces/" + it.id, { view: "code", ide: { tabs: ["net.py"], active: "net.py" } });
+  const a = await openApp(d, { width: 1536, height: 864 });
+  try {
+    const p = a.page;
+    await a.go("/w/" + it.id);
+    await p.locator(".view-line").first().click();
+    await p.keyboard.press("Control+End");
+    await p.keyboard.type("nn.Li");
+    const list = p.locator(".suggest-widget.visible");
+    await list.getByText("Linear").first().waitFor({ timeout: 30_000 });
+    // What it is stands beside the list, without a key for it.
+    const beside = p.locator(".suggest-details-container .suggest-details");
+    await beside.getByText("Applies an affine linear").waitFor();
+    await beside.locator(".formula .katex").first().waitFor();
+    assert.doesNotMatch(await beside.innerText(), /:math:/);
+    // Closed once, it stays closed.
+    await p.keyboard.press("Control+Space");
+    await beside.waitFor({ state: "hidden" });
+    await p.keyboard.press("Escape");
+    await p.keyboard.type("n");
+    await list.getByText("Linear").first().waitFor();
+    assert.equal(await beside.isVisible(), false);
+    await p.keyboard.press("Escape");
+
+    const status = p.locator("footer[aria-label=Status]");
+    await status.getByText(/^Python 3\.\d+ · mine$/).click();
+    const menu = p.getByRole("menu").filter({ hasText: "What runs this workspace" });
+    await menu.getByRole("menuitemradio", { name: /Whichever has what a file imports/ }).waitFor();
+    await menu.getByRole("menuitemradio", { name: /^mine/ }).click();
+    await assert.doesNotReject(async () => {
+      for (let i = 0; i < 50; i++) {
+        if ((await d.api("GET", "/workspaces/" + it.id)).data.python === join(envs, "mine/bin/python")) return;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error("the choice was not kept");
+    });
+    assert.deepEqual(a.errors, []);
+  } finally {
+    await a.browser.close();
+  }
+});

@@ -24,6 +24,7 @@ import { userInfo } from "node:os";
 import { delimiter, dirname, join, relative, resolve } from "node:path";
 import type { App } from "./app.ts";
 import { cache } from "./config.ts";
+import { libraryOf } from "./headers.ts";
 import { Fail } from "./http.ts";
 
 /** Where programs are that the desk has got for itself. After all others: what the system has is meant first. */
@@ -32,34 +33,34 @@ const triple = process.arch === "arm64" ? "aarch64-linux-gnu" : "x86_64-linux-gn
 const arch = process.arch === "arm64" ? "arm64" : "amd64";
 const DAY = 86_400_000;
 
-/** What is wanted most, by the start of the header's name. Everything else is looked up in the index of all packages, which has to
- *  be fetched once. */
-const known: [RegExp, string][] = [
-  [/^readline\//, "libreadline-dev"],
-  [/^(n?curses|panel|menu|form|term)\.h$|^ncursesw?\//, "libncurses-dev"],
-  [/^openssl\//, "libssl-dev"],
-  [/^curl\//, "libcurl4-openssl-dev"],
-  [/^SDL2\//, "libsdl2-dev"],
-  [/^gtest\//, "libgtest-dev"],
-  [/^gmock\//, "libgmock-dev"],
-  [/^zlib\.h$/, "zlib1g-dev"],
-  [/^gmp(xx)?\.h$/, "libgmp-dev"],
-  [/^sqlite3\.h$/, "libsqlite3-dev"],
-  [/^Eigen\//, "libeigen3-dev"],
-  [/^liburing(\/|\.h$)/, "liburing-dev"],
-  [/^uv\.h$/, "libuv1-dev"],
-  [/^fuse3\//, "libfuse3-dev"],
-  [/^pcap(\/|\.h$)/, "libpcap0.8-dev"],
-  [/^png\.h$/, "libpng-dev"],
-  [/^GL\/glu\.h$/, "libglu1-mesa-dev"],
-  [/^GL\/gl/, "libgl-dev"],
-  [/^GLFW\//, "libglfw3-dev"],
-  [/^X11\//, "libx11-dev"],
-  [/^check\.h$/, "check"],
-  // Headers of the C library that only a program for 32-bit machines misses.
-  [/^-m32\+\+$/, "g++-multilib"],
-  [/^-m32$/, "gcc-multilib"],
-];
+/** The C library as only a program for 32-bit machines misses it. */
+const small: Record<string, string> = { "-m32++": "g++-multilib", "-m32": "gcc-multilib" };
+
+/**
+ * What a library says of itself for pkg-config, in "x.pc": in which folders its headers are, those of what it needs as well, and
+ * what a program is linked with. `dirs`: where such files are.
+ */
+export function pkg(name: string, dirs: string[], met = new Set<string>()): { include: string[]; links: string[] } {
+  const file = dirs.map((d) => join(d, name + ".pc")).find((f) => existsSync(f));
+  if (!file || met.has(name)) return { include: [], links: [] };
+  met.add(name);
+  const text = readFileSync(file, "utf8");
+  const vars = new Map([...text.matchAll(/^(\w+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
+  const full = (s: string, depth = 0): string =>
+    depth > 8 ? "" : s.replace(/\$\{(\w+)\}/g, (_, v) => full(vars.get(v) ?? "", depth + 1));
+  const field = (k: string) => full(new RegExp(`^${k}:(.*)$`, "m").exec(text)?.[1] ?? "");
+  const flags = (k: string, start: string) =>
+    field(k)
+      .split(/\s+/)
+      .filter((f) => f.startsWith(start) && f.length > 2);
+  const needs = [...field("Requires").matchAll(/([a-zA-Z][\w+.-]*)(\s*[<>=!]+\s*\S+)?/g)].map((m) =>
+    pkg(m[1], dirs, met),
+  );
+  return {
+    include: [...new Set([...flags("Cflags", "-I").map((f) => f.slice(2)), ...needs.flatMap((n) => n.include)])],
+    links: [...new Set([...flags("Libs", "-l"), ...needs.flatMap((n) => n.links)])],
+  };
+}
 
 type Line = { path: string; packages: string[] };
 /** The package to take for a header or a library, from what the index says of all files that end like it. `dir`: where the
@@ -260,7 +261,7 @@ export class Libs {
   }
   /** Folders that are not there yet are no trouble to a compiler, and a terminal that is open knows them once they are. */
   private apply() {
-    if (!this.able) return;
+    if (!this.able && !this.state.dirs.length) return;
     const at = (...p: string[]) => join(this.root, ...p);
     const gcc = (() => {
       try {
@@ -280,20 +281,69 @@ export class Libs {
     add("CPLUS_INCLUDE_PATH", headers);
     add("LIBRARY_PATH", [...libs, ...gcc]);
     add("LD_LIBRARY_PATH", libs, true);
-    add("PKG_CONFIG_PATH", [at("usr/lib", triple, "pkgconfig"), at("usr/share/pkgconfig")]);
+    add("PKG_CONFIG_PATH", this.notes.slice(0, 2));
     add("CMAKE_PREFIX_PATH", [at("usr")]);
     add("PATH", bins, true);
     // These look for their other half where the system would have it.
     if (existsSync(at("usr/libexec/valgrind"))) process.env.VALGRIND_LIB = at("usr/libexec/valgrind");
   }
+  /** Where libraries say for pkg-config how they are used: the desk's first, then the system's. */
+  private get notes() {
+    return [this.root, "/"].flatMap((r) => [
+      join(r, "usr/lib", triple, "pkgconfig"),
+      join(r, "usr/share/pkgconfig"),
+      ...(r === "/" ? ["/usr/lib/pkgconfig", "/usr/lib64/pkgconfig"] : []),
+    ]);
+  }
   /** The flags for a program that includes this. */
   links(header: string): string[] {
     const { links } = this.state;
-    return links[header] ?? links[header.split("/")[0]] ?? [];
+    return libraryOf(header)?.links ?? links[header] ?? links[header.split("/")[0]] ?? [];
+  }
+  /** Where a header is, for a compiler that the desk starts. */
+  where(header: string): string | undefined {
+    const dirs = [join(this.root, "usr/include"), join(this.root, "usr/include", triple), ...this.state.dirs];
+    return [...dirs, "/usr/local/include", "/usr/include", join("/usr/include", triple)].find((d) =>
+      existsSync(join(d, header)),
+    );
+  }
+  /** Whether a header is here. One that has only now been found in a folder of its library's is known from then on. */
+  has(header: string): boolean {
+    if (this.where(header)) return true;
+    if (!this.settle(header)) return false;
+    this.app.emit("libs", { what: header, phase: "ready" });
+    return true;
+  }
+  /** A header that is here in a folder which has to be named, "glib-2.0/glib.h": from now on that folder is known, with what the
+   *  library says of itself. Whether that has found it. */
+  private settle(header: string): boolean {
+    const found = ["/usr/include", join(this.root, "usr/include")].flatMap((top) =>
+      (existsSync(top) ? readdirSync(top) : []).map((d) => join(top, d)).filter((d) => existsSync(join(d, header))),
+    );
+    for (const dir of found)
+      for (const notes of this.notes)
+        for (const f of (existsSync(notes) ? readdirSync(notes) : [])
+          .filter((n) => n.endsWith(".pc"))
+          .sort((a, b) => a.length - b.length)) {
+          if (!readFileSync(join(notes, f), "utf8").includes("/" + dir.split("/").at(-1))) continue;
+          const { include, links } = pkg(f.slice(0, -3), this.notes);
+          if (!include.includes(dir)) continue;
+          this.state.dirs = [...new Set([...this.state.dirs, ...include.filter((d) => !/\/usr\/include\/?$/.test(d))])];
+          this.state.links[header.split("/")[0]] = links;
+          this.keep();
+          return true;
+        }
+    return false;
+  }
+  private keep() {
+    mkdirSync(this.root, { recursive: true });
+    writeFileSync(this.file, JSON.stringify(this.state, null, 1));
+    this.apply();
   }
   /** What an administrator would type, where the desk cannot do it alone. */
   command(what: string) {
-    const file = /^-l/.test(what) ? `/usr/lib64/lib${what.slice(2)}.so` : `/usr/include/${what}`;
+    const own = /^:/.test(what) ? `/usr/bin/${what.slice(1)}` : `/usr/include/${what}`;
+    const file = /^-l/.test(what) ? `/usr/lib64/lib${what.slice(2)}.so` : own;
     if (what.startsWith("-m32")) return has("dnf") ? "sudo dnf install glibc-devel.i686 libgcc.i686" : "";
     return has("dnf") ? `sudo dnf install ${file}` : has("pacman") ? `pacman -F ${file.split("/").at(-1)}` : "";
   }
@@ -347,10 +397,9 @@ export class Libs {
     if (!/^[-:]/.test(what))
       for (const d of readdirSync("/usr/include"))
         if (existsSync(join("/usr/include", d, what))) return { dir: join("/usr/include", d) };
-    const often = known.find(([r]) => r.test(what))?.[1];
-    // Of a package that everybody has, its folder is still to be said.
-    if (often)
-      return { package: often, ...(what.startsWith("Eigen/") ? { dir: join(this.root, "usr/include/eigen3") } : {}) };
+    // What is wanted most is known. Everything else is looked up in the index of all packages, which has to be fetched once.
+    const often = small[what] ?? libraryOf(what)?.package;
+    if (often) return { package: often };
     const file = await this.index();
     const end = what.startsWith("-l") ? `/lib${what.slice(2)}.so` : `/${what.replace(/^:/, "")}`;
     const r = await run("bash", ["-c", 'gzip -dc "$1" | grep -aF -- "$2"', "bash", file, end]);
@@ -426,10 +475,8 @@ export class Libs {
         }
         this.state.packages = [...new Set([...this.state.packages, ...list.map((p) => p.name)])];
       }
-      if (dir && !this.state.dirs.includes(dir)) this.state.dirs.push(dir);
-      mkdirSync(this.root, { recursive: true });
-      writeFileSync(this.file, JSON.stringify(this.state, null, 1));
-      this.apply();
+      if (!/^[-:=]/.test(what) && !this.where(what) && !this.settle(what) && dir) this.state.dirs.push(dir);
+      this.keep();
       tell({ phase: "ready" });
       return { package: name };
     } catch (e: any) {
@@ -480,7 +527,7 @@ export class Libs {
     const flags = names.sort((a, b) => Number(/_main$/.test(b)) - Number(/_main$/.test(a))).map((l) => "-l" + l);
     for (const p of paths) {
       const h = /^\/usr\/include\/(?:[\w-]+-linux-gnu\/)?([^/]+)/.exec(p)?.[1];
-      if (h) this.state.links[h] = flags;
+      if (h && !h.endsWith("-linux-gnu")) this.state.links[h] = flags;
     }
   }
 }

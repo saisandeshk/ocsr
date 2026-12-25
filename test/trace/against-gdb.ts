@@ -150,7 +150,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   const dir = o.dir ?? mkdtempSync(join(scratch, "program-"));
   let r;
   let again;
-  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, exe: o.exe, options: { flags: o.flags, ...o.options }, env: { ...o.env, LD_PRELOAD: poison, OCSR_POISON: "0" } });
+  const once = () => record(files, { main: o.main, args: o.args, stdin: o.stdin, dir, limit, exact: o.exact, exe: o.exe, options: { flags: o.flags, ...o.options }, env: { ...o.env, LD_PRELOAD: poison, OCSR_POISON: "0" }, most: 120_000 });
   try {
     r = await once();
     again = (await once()).t as any;

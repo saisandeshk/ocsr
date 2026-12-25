@@ -230,9 +230,14 @@
             install it from a terminal.
           </p>
           <Button size="s" icon={SquareTerminal} onclick={() => runner.byHand(s!.install!)}>Write the command</Button>
-        {:else}<p><code>{s.missing}</code> is not installed here.</p>
-          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install(s!.missing!)}>
-            {runner.installing ? "Installing" : "Install it and run again"}
+        {:else}<p>
+            {#each [s.missing, ...(s.more ?? [])] as name, i}{i ? (i === s.more!.length ? " and " : ", ") : ""}<code>
+                {name}
+              </code>{/each}
+            {s.more ? "are" : "is"} not installed here.
+          </p>
+          <Button size="s" look="path" busy={runner.installing} onclick={() => runner.install()}>
+            {runner.installing ? "Installing" : `Install ${s.more ? "them" : "it"} and run again`}
           </Button>{/if}
       </div>{/if}
     {#if s.library && done}<div class="offer">
@@ -240,9 +245,10 @@
           {#if s.library.startsWith("-m32")}This program is built for 32-bit machines (<code>-m32</code>), and this one
             has no C for them.{:else if s.library.startsWith(":")}<code>{s.library.slice(1)}</code> is not on this machine.{:else if !s.library.startsWith("=")}<code>
               {s.library}
-            </code> belongs to a library that is not on this machine.{/if}
-          {#if s.libraryBy === undefined}The desk can keep a copy for you, from the system's own packages. That needs no
-            administrator.{/if}
+            </code>
+            {#if s.libraryName}belongs to {s.libraryName}, which is not on this machine.{:else}is not on this machine.{/if}{/if}
+          {#if s.libraryBy === undefined}The desk can {#if s.libraryName || /^[-:=]/.test(s.library)}keep a copy for
+              you, from{:else}look for a library that has it, in{/if} the system's own packages. That needs no administrator.{/if}
         </p>
         {#if s.libraryBy === undefined}<Button
             size="s"

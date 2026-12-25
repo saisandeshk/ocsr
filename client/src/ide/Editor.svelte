@@ -108,7 +108,8 @@
         hideCursorInOverviewRuler: true,
         scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
         quickSuggestions: { other: true, comments: false, strings: false },
-        suggest: { preview: true, localityBonus: true },
+        // Without the last one Monaco takes another option's default for it, and is silent in what a call has to be given.
+        suggest: { preview: true, localityBonus: true, snippetsPreventQuickSuggestions: false },
         tabCompletion: "on",
         acceptSuggestionOnEnter: "smart", // of a word that is typed out, Enter begins the next line
         autoIndent: "full", // or it knows brackets, and none of the rules in indent.ts
@@ -120,6 +121,8 @@
         contextmenu: false,
         dragAndDrop: true,
         dropIntoEditor: { enabled: false },
+        // It asks around for other ways to paste, and gives the paste up when somebody writes on meanwhile.
+        pasteAs: { enabled: false },
         renderWhitespace: "selection",
         multiCursorModifier: "alt",
         accessibilitySupport: "off",
@@ -144,8 +147,17 @@
       follow(ed);
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
+      // Esc means no list, also when it is still on its way: it would come a moment later and take the next Enter.
+      ed.onKeyDown((e) => {
+        if (e.keyCode === monaco.KeyCode.Escape)
+          ed!.getContribution<M.editor.IEditorContribution & { model: { cancel(): void } }>("editor.contrib.suggestController")?.model.cancel();
+      }); // prettier-ignore
       ide.attach(g, ed);
-      void import("./snippets").then((s) => s.install(monaco));
+      const made = ed;
+      void import("./snippets").then((s) => {
+        s.install(monaco);
+        if (!gone) s.begins(made);
+      });
     })().catch(fail);
     // Ctrl and the wheel change the size of the code, not of the page.
     const wheel = (e: WheelEvent) => {

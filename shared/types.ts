@@ -52,6 +52,8 @@ export type Workspace = {
   view: View;
   /** The half that had the keys last. They are there again when you come back. */
   side?: "read" | "code";
+  /** The Python that the reader chose for its programs. Without one the desk chooses, by what a program imports. */
+  python?: string;
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** What the reader folded or unfolded in the rail. */
@@ -74,6 +76,7 @@ export type Entry = {
   at: number;
   children?: Entry[];
   /** Stands for this many entries that are not listed. */ more?: number;
+  /** Stands for this many whose names cannot be shown: a program made them out of whatever was in its memory. */ odd?: number;
   /** A folder whose content is not listed until somebody opens it. */ rest?: boolean;
 };
 /** One kept state of a file. `why` says what was about to happen to it, `name` is what the owner called it. */
@@ -352,14 +355,17 @@ export type RunState = {
   files?: string[];
   /** SQL asked for tables that do not exist here, but do in this example database. */
   offer?: "bookshop";
-  /** A Python module it could not find. */
+  /** A package it could not find: a Python module, or a package for JavaScript, Rust or Go. `more`: others it lacks as well. */
   missing?: string;
+  more?: string[];
   /** For one the desk does not know, and so does not install by itself: the command that does. */
   install?: string;
   /** What a C or C++ program wants and this machine lacks: a header, "-lname", or "-m32" for C for 32-bit machines. `libraryBy`:
    *  what an administrator would type, where the desk cannot get it alone. */
   library?: string;
   libraryBy?: string;
+  /** The library that has it, by its name, where the desk knows it. */
+  libraryName?: string;
   /** What each line cost, when that was asked for: under this name at /api/cost/. */
   cost?: string;
   /** Its calls to the kernel can be seen: this is the name of the watch. */

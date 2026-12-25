@@ -102,6 +102,8 @@ export async function exercises(d: Desk) {
 
 /** A machine that is shared and slow gets more time before a test gives up on it. */
 export const patience = process.env.CI ? 5 : 1;
+/** A player from YouTube has errors of its own, which are nobody's here. */
+export const ours = (e: Error) => !/\bhttps:\/\//.test(e.stack ?? "");
 
 /** Waits for something in the window. When it does not come, says what stands there instead, and leaves a picture. */
 export async function shown(page: Page, what: Locator) {
@@ -134,7 +136,7 @@ export async function openApp(
   const page: Page = await context.newPage();
   const errors: string[] = [];
   page.setDefaultTimeout(30_000);
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("pageerror", (e) => ours(e) && errors.push(String(e)));
   page.on("console", (m) => {
     // The browser says that something could not be loaded, but not what.
     const what = m.text().startsWith("Failed to load") ? " " + m.location().url.replace(/^http:\/\/[^/]+/, "") : "";

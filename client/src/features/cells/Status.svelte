@@ -2,9 +2,11 @@
   // The session of the file in front: which Python it is, whether it works, and what can be done with all cells at once.
   import { Eraser, FastForward, RotateCcw, Square, Variable } from "@lucide/svelte";
   import { can, keysOf, run } from "../../core/commands.svelte";
+  import { toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
+  import { python } from "../languages/python.svelte";
   import { front } from "./front.svelte";
   const s = $derived(front.book?.session ?? { phase: "none" as const });
   const left = $derived.by(() => {
@@ -39,13 +41,27 @@
     "line",
     { label: "Names and values", icon: Variable, run: () => ide.show("names") },
     { label: "Clear all results", icon: Eraser, run: () => void run("cells.clear") },
+    "line",
+    ...python.items(() => {
+      if (s.exe && python.which && python.which.python !== s.exe)
+        toast("The session of this file goes on with the Python it has.", {
+          action: { label: "Start afresh", run: () => void run("cells.afresh") },
+        });
+    }),
   ];
+  const near = () => python.list().catch(() => {});
+  const show = async (toggle: (e?: Event) => void, e: Event) => {
+    const at = e.currentTarget;
+    await near();
+    toggle({ currentTarget: at } as any);
+  };
 </script>
 
-<Menu {items} align="end" width={230}>
+<Menu {items} align="end" width={300}>
   {#snippet button({ toggle })}<button
       class={{ bad: s.phase === "ended" }}
-      onclick={toggle}
+      onpointerenter={near}
+      onclick={(e) => show(toggle, e)}
       {@attach tip(s.why ?? s.exe ?? "It begins with the first cell that is run")}
     >
       {#if s.phase === "busy" || s.phase === "starting"}<i></i>{/if}{says}

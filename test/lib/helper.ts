@@ -4,7 +4,7 @@ import { createServer, type RequestListener } from "node:http";
 import { join } from "node:path";
 import { chromium, type Frame } from "playwright-core";
 import { HELPER_ORIGIN } from "../../shared/helper.ts";
-import { type Desk, findBrowser, patience, root } from "./desk.ts";
+import { findBrowser, ours, patience, root, type Desk } from "./desk.ts";
 import { scratch } from "./scratch.ts";
 
 export async function openHelped(
@@ -34,7 +34,7 @@ export async function openHelped(
   context.setDefaultTimeout(8000 * patience);
   const page = context.pages()[0] || (await context.newPage());
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("pageerror", (e) => ours(e) && errors.push(String(e)));
   page.on("console", (m) => {
     if (m.type() === "error" && m.location().url.startsWith(d.base) && !m.text().startsWith("Blocked autofocusing"))
       errors.push(m.text());

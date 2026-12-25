@@ -153,7 +153,8 @@ export class Http {
     upgrade: (req: IncomingMessage, socket: Duplex, head: Buffer) => boolean;
   };
   server = createServer((req, res) => void this.handle(req, res));
-  wss = new WebSocketServer({ noServer: true, maxPayload: 32 << 20 });
+  // A list of a thousand names is a tenth of its size when it is packed, and most desks are at the end of a tunnel.
+  wss = new WebSocketServer({ noServer: true, maxPayload: 32 << 20, perMessageDeflate: { threshold: 4096 } });
 
   constructor(port: number, key: string) {
     this.port = port;
