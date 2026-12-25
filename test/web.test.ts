@@ -244,7 +244,8 @@ test("a page that is too wide becomes smaller until its text is whole; the reade
   assert.ok(room > 900 && room < 1000, `not smaller than it has to be: ${room}`);
   await f.locator("#next").click();
   f = await at("/course/2");
-  assert.ok(Math.abs((await now()).began - room) < 12, "the next page of this site begins that way");
+  const began = await h.until(async () => (await now()).began, "the next page to begin");
+  assert.ok(Math.abs(began - room) < 12, `the next page of this site begins that way: ${began}, ${room}`);
   assert.equal(await a().getByRole("button", { name: "back to its own size" }).count(), 0);
   // The desk's window becomes narrower, and the page with it.
   await h.page.setViewportSize({ width: 1400, height: 864 });
