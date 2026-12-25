@@ -46,7 +46,10 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
         ? { id: "editor.action.triggerSuggest", title: x.title }
         : commands.has(x.command)
           ? { id: "ocsr.server", title: x.title, arguments: [c.name, x.command, x.arguments] }
-          : undefined;
+          : // What the desk itself does: getting a package that a file lacks (run/editor.ts).
+            /^ocsr\./.test(x.command)
+            ? { id: x.command, title: x.title, arguments: x.arguments }
+            : undefined;
 
   // A space is no reason to open a list, whatever TypeScript says.
   if (can("completion"))

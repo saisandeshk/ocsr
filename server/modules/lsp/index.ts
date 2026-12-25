@@ -79,9 +79,12 @@ export default function (app: App) {
     for (const [key, s] of sessions)
       if (key.startsWith(e.workspace + "/")) s.files(e.many ? null : (e.paths as string[]).map((p) => join(s.dir, p)));
   });
-  // Without a workspace, it is the desk's own Python, which is anybody's.
+  // Without a workspace, it is the desk's own Python, which is anybody's, or its own project for single files in Rust or Go.
+  const whose: Record<string, string> = { node: "typescript", rust: "rust-analyzer", go: "gopls" };
   app.on("packages", (e) => {
-    for (const [key, s] of sessions) if (!e.workspace || key.startsWith(e.workspace + "/")) void s.packages(e.paths);
+    for (const [key, s] of sessions)
+      if (s.name === (whose[e.kind] ?? "basedpyright") && (!e.workspace || key.startsWith(e.workspace + "/")))
+        void s.packages(e.paths);
   });
   // clangd learns from its environment where headers are, and only when it starts.
   app.on("libs", (e) => {

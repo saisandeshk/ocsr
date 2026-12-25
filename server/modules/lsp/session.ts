@@ -312,7 +312,7 @@ export class Session {
     const s = JSON.stringify({ jsonrpc: "2.0", ...m });
     p.stdin.write(`Content-Length: ${Buffer.byteLength(s)}\r\n\r\n${s}`);
   }
-  private say(method: string, params?: any) {
+  say(method: string, params?: any) {
     this.write(this.child, { method, params });
   }
   /** Asks the server. The answer is a message with `result` or `error`; when the server dies, an empty result. */
@@ -458,11 +458,12 @@ export class Session {
   private pull(path: string, ms: number) {
     if (this.spec.pull)
       this.soon("pull" + path, ms, async () => {
-        const r =
-          this.live &&
-          this.docs.has(path) &&
-          (await this.ask("textDocument/diagnostic", { textDocument: { uri: link(path) } }));
-        if (r && r.result?.items) this.found(path, r.result.items);
+        const d = this.docs.get(path);
+        if (!this.live || !d) return;
+        const v = d.version;
+        const list = await this.spec.pull!({ place: this.place, session: this, path, text: d.text });
+        // While it looked, the text may have moved on, and then it is asked again.
+        if (list && this.docs.get(path)?.version === v) this.found(path, list);
       });
   }
   private check(path: string) {
@@ -483,7 +484,7 @@ export class Session {
   }
   private found(path: string, list: any[]) {
     const text = this.docs.get(path)?.text;
-    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path);
+    if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path, this.place);
     this.problems.set(
       path,
       this.spec.diagnose ? list.map((d) => this.spec.diagnose!(d, list, text ?? "")).filter(Boolean) : list,
@@ -543,6 +544,8 @@ export class Session {
     const changes = (paths ?? [...now.symmetricDifference(known)].slice(0, 3000))
       .filter((p) => now.has(p) || known.has(p))
       .map((p) => ({ uri: link(p), type: !now.has(p) ? 3 : known.has(p) ? 2 : 1 }));
+    const along = this.spec.along?.(changes.map((c) => place(c.uri)!)) ?? [];
+    if (along.length) void this.packages(along);
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
     this.follow();
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
@@ -554,14 +557,18 @@ export class Session {
     this.place.memo.path = [...new Set([...(this.place.memo.path ?? []), ...paths])].slice(-20);
     if (this.live) this.follow();
   }
-  /** Python packages came or went, or a whole environment, which may change which Python this is. */
+  /** Packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
-    if (!this.live || !this.spec.later) return;
-    await this.spec.later(this.place).catch(() => {});
+    if (!this.live) return;
+    await this.spec.later?.(this.place).catch(() => {});
     this.say("workspace/didChangeWatchedFiles", { changes: paths.map((p) => ({ uri: link(p), type: 1 })) });
     // By itself it would wait five seconds for more of them. Settings, also those it has, make it look at once.
     this.told = "";
     this.follow();
+    for (const p of this.docs.keys()) {
+      this.pull(p, 100);
+      this.check(p);
+    }
   }
 
   /* ── Windows ─────────────────────────────────────────────────────────── */
@@ -693,7 +700,14 @@ export class Session {
             message: `${this.name} is still reading the other files. Nothing was changed. Try again when it is done.`,
           },
         });
-      return this.ask(m.method!, p, (id) => w.asked.set(m.id!, id)).then(reply);
+      const ask = () => this.ask(m.method!, p, (id) => w.asked.set(m.id!, id));
+      const around = this.spec.around?.[m.method!];
+      if (!around) return ask().then(reply);
+      const text = (path && w.texts.get(path)) || "";
+      return around({ place: this.place, session: this, path: path ?? "", text, params: p, ask }).then(reply, (e) => {
+        this.note(e.stack ?? e.message);
+        reply({ result: null });
+      });
     });
   }
   /** The text the server holds for a document. */

@@ -79,8 +79,9 @@ export function above(file: string, top: string, ...names: string[]) {
 
 /* ── What is missing ─────────────────────────────────────────────────────── */
 
-/** "lodash/fp" is a part of lodash, "@scope/name/part" one of @scope/name. */
-const whole = (name: string) => /^(@[\w.~-]+\/)?[\w.~-]+/.exec(name)?.[0] ?? name;
+/** "lodash/fp" is a part of lodash, "@scope/name/part" one of @scope/name. Nothing for what cannot be the name of a package: many
+ *  projects write "@/parts" and "~/parts" for folders of their own, and what is given back here may end up in a command. */
+const whole = (name: string) => /^(@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]*(?=$|\/)/i.exec(name)?.[0] ?? "";
 const lost: Record<Kind, RegExp> = {
   node: /Cannot find (?:package|module) '([^'./][^']*)'(?: imported from|\r?\nRequire stack)/g,
   rust: /(?:unresolved module or unlinked crate|can't find crate for|cannot find module or crate) `(\w+)`/g,
@@ -91,11 +92,11 @@ export const lacking = (kind: Kind, said: string) => [
   ...new Set(
     [...plain(said).matchAll(lost[kind])]
       .map((m) => (kind === "node" ? whole(m[1]) : m[1].replace(/[.;:]+$/, "")))
-      .filter((n) => kind !== "node" || !isBuiltin(n)),
+      .filter((n) => n && (kind !== "node" || !isBuiltin(n))),
   ),
 ];
-/** What a file in JavaScript or TypeScript imports by a package's name, and where: for each the text between the quotes. Types
- *  alone are gone before the program runs. */
+/** The packages that a file in JavaScript or TypeScript imports, and where each is named. Types alone are gone before the program
+ *  runs. */
 export function imports(text: string) {
   const out: { name: string; at: number; end: number }[] = [];
   const bare = text.replace(/\/\*[^]*?\*\/|(?<=^|[\s;{}(),])\/\/.*/g, (m) => m.replace(/[^\n]/g, " "));
@@ -104,29 +105,47 @@ export function imports(text: string) {
   )) {
     if (/^\s*type\b(?!\s*(,|from\b))/.test(m[2] ?? "") || (m[1] === "export" && m[2] === undefined)) continue;
     const said = m[4] ?? m[6];
-    if (/^[./#]|^\w+:/.test(said) || isBuiltin(said)) continue;
+    const name = whole(said);
+    if (!name || isBuiltin(said)) continue;
     const at = m.index + m[0].lastIndexOf(said);
-    out.push({ name: whole(said), at, end: at + said.length });
+    out.push({ name, at, end: at + name.length });
   }
   return out;
 }
-/** Whether Node finds a package from a file: in its folder, or in any above it. */
-export function here(name: string, file: string) {
+/** Where Node finds a package from a file: in its folder, or in one above it. */
+export function here(name: string, file: string): string | undefined {
   for (let d = dirname(file); ; d = dirname(d)) {
-    if (existsSync(join(d, "node_modules", name))) return true;
-    if (d === dirname(d)) return false;
+    const at = join(d, "node_modules", name);
+    if (existsSync(at)) return at;
+    if (d === dirname(d)) return;
   }
 }
-/** The packages a file imports and Node will not find. Someone who has given names a meaning of their own knows better. */
+/** What the project of a file says of itself. */
+export const about = (file: string, top: string) => json(join(above(file, top, "package.json") ?? top, "package.json"));
+/** The packages that a project lists. */
+export const listed = (file: string, top: string) => {
+  const { dependencies, devDependencies } = about(file, top);
+  return Object.keys({ ...dependencies, ...devDependencies });
+};
+/** Files in which someone gives names a meaning of their own, and how one sees that. */
+const meanings: [string, RegExp][] = [
+  ["tsconfig.json", /"(paths|baseUrl)"\s*:/],
+  ["jsconfig.json", /"(paths|baseUrl)"\s*:/],
+  ["vite.config.ts", /\balias\b/],
+  ["vite.config.js", /\balias\b/],
+  ["webpack.config.js", /\balias\b/],
+  [".pnp.cjs", /^/],
+];
+/** The packages a file imports and Node will not find. */
 export function missing(text: string, file: string, top: string) {
   const all = imports(text);
   if (!all.length) return [];
-  const project = above(file, top, "package.json");
-  const own = project && json(join(project, "package.json")).name;
-  const settings = above(file, top, "tsconfig.json", "jsconfig.json");
-  const meant =
-    settings && ["tsconfig.json", "jsconfig.json"].some((f) => /"(paths|baseUrl)"\s*:/.test(read(join(settings, f))));
-  return meant ? [] : all.filter((i) => i.name !== own && !here(i.name, file));
+  const known = meanings.some(([f, sign]) => {
+    const at = above(file, top, f);
+    return at && sign.test(read(join(at, f)));
+  });
+  const own = about(file, top).name;
+  return known ? [] : all.filter((i) => i.name !== own && !here(i.name, file));
 }
 
 /* ── The desk's own projects for single files ────────────────────────────── */
@@ -215,6 +234,20 @@ const keepers: [string, string][] = [
   ["bun.lock", "bun"],
 ];
 const keeper = (dir: string) => keepers.find(([f]) => existsSync(join(dir, f)))?.[1] ?? "npm";
+/** Whether one click is enough. What a project itself asks for always comes; Go runs nothing when it fetches. */
+export const offered = (kind: Kind, name: string, file: string, top: string) =>
+  kind === "go" ||
+  (kind === "rust" ? RUST.has(name) : NODE.has(name) || name.startsWith("@types/") || listed(file, top).includes(name));
+/** The packages of a language that the desk knows by name. */
+export const popular = (kind: Kind): string[] =>
+  kind === "node" ? [...NODE] : kind === "rust" ? [...RUST.keys()] : [];
+/** For one that it does not know: what one types in the workspace to get it. */
+export function byHand(name: string, file: string, top: string) {
+  const at = above(file, top, "package.json") ?? top;
+  const by = keeper(at);
+  const line = `${by} ${by === "npm" ? "install" : "add"} ${name}`;
+  return at === top ? line : `(cd '${relative(top, at).replaceAll("'", "'\\''")}' && ${line})`;
+}
 /** What went wrong, in a sentence, out of the pages that npm, cargo and go write about it. */
 function why(said: string, names: string[]) {
   const text = plain(said);
@@ -247,16 +280,6 @@ export class Packages {
   private get tools() {
     return this.app.use<Tools>("tools");
   }
-  /** Whether one click is enough. What a project itself asks for always comes; Go runs nothing when it fetches. */
-  offers(kind: Kind, name: string, file: string, top: string) {
-    if (kind === "go") return true;
-    if (kind === "rust") return RUST.has(name);
-    return NODE.has(name) || name.startsWith("@types/") || this.listed(name, file, top);
-  }
-  private listed(name: string, file: string, top: string) {
-    const about = json(join(above(file, top, "package.json") ?? top, "package.json"));
-    return name in { ...about.dependencies, ...about.devDependencies };
-  }
   /** What a run says of packages it did not find: one, and the others that come with the same click. A name in Rust that the
    *  desk does not know may as well be a module of one's own. */
   want(kind: Kind, said: string, file: string, top: string): { missing?: string; more?: string[]; install?: string } {
@@ -264,16 +287,9 @@ export class Packages {
     // Node stops at the first it does not find. The file says what comes after it.
     if (kind === "node" && all.length)
       for (const i of missing(read(file), file, top)) if (!all.includes(i.name)) all.push(i.name);
-    const [first, ...more] = all.filter((n) => this.offers(kind, n, file, top));
+    const [first, ...more] = all.filter((n) => offered(kind, n, file, top));
     if (first) return { missing: first, ...(more.length ? { more } : {}) };
-    return all.length && kind === "node" ? { missing: all[0], install: this.command(all[0], file, top) } : {};
-  }
-  /** For one that the desk does not know: what one types in the workspace to get it. */
-  command(name: string, file: string, top: string) {
-    const at = above(file, top, "package.json") ?? top;
-    const by = keeper(at);
-    const line = `${by} ${by === "npm" ? "install" : "add"} ${name}`;
-    return at === top ? line : `(cd '${relative(top, at).replaceAll("'", "'\\''")}' && ${line})`;
+    return all.length && kind === "node" ? { missing: all[0], install: byHand(all[0], file, top) } : {};
   }
 
   /** Gets packages for a file: into its project, or, for a single file in Rust or Go, into the desk's own. In each
@@ -282,7 +298,7 @@ export class Packages {
     const kind = kindOf(file);
     if (!kind) throw new Fail(400, `${basename(file)} is in no language that the desk gets packages for.`);
     for (const n of names)
-      if (!this.offers(kind, n, file, top))
+      if (!offered(kind, n, file, top))
         throw new Fail(400, `${n} is not a package the desk knows. If it is one, add it in a terminal.`);
     const job = (this.going.get(kind) ?? Promise.resolve())
       .catch(() => {})
@@ -306,7 +322,7 @@ export class Packages {
     if (!cmd) throw new Fail(501, `This needs ${by}, which is not on this machine.`);
     const env = { PATH: [dirname(process.execPath), ...searchPath].join(":"), npm_config_cache: join(cache, "npm") };
     // A project that lists them is one whose packages have not been fetched yet.
-    const all = names.every((n) => this.listed(n, file, top));
+    const all = names.every((n) => listed(file, top).includes(n));
     const args =
       by === "npm"
         ? ["install", "--no-audit", "--no-fund", "--prefix", root, ...(all ? [] : names)]

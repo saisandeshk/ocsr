@@ -8,7 +8,9 @@ import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
+import * as node from "./node.ts";
 import { fromRustc } from "./rustc.ts";
+import type { Message, Session } from "./session.ts";
 import * as slips from "./slips.ts";
 import { brief, python, rust } from "./wording.ts";
 
@@ -23,6 +25,15 @@ export type Place = {
   memo: Record<string, any>;
 };
 export type Launch = { cmd: string; args: string[]; env?: Record<string, string>; init?: any };
+/** A question on its way: `ask` passes it on to the server. */
+export type Around = {
+  place: Place;
+  session: Session;
+  path: string;
+  text: string;
+  params: any;
+  ask: () => Promise<Message>;
+};
 export type Spec = {
   tool: string;
   launch: (p: Place) => Promise<Launch>;
@@ -30,8 +41,10 @@ export type Spec = {
   settings?: (p: Place) => any;
   /** Slow preparation that may finish after the server is up. The settings are asked again afterwards. */
   later?: (p: Place) => Promise<unknown>;
-  /** It only reports problems when asked. */
-  pull?: boolean;
+  /** It only reports problems when asked. This asks for those of one file. */
+  pull?: (x: Omit<Around, "params" | "ask">) => Promise<any[] | undefined>;
+  /** Which other files have changed when these have: packages that came with the file that lists them. */
+  along?: (paths: string[]) => string[];
   /** It learns of a file that changed or went while closed only by being shown it. */
   shown?: RegExp;
   /** It says when it begins to read all files and when it is done, even when it knew them already. */
@@ -39,11 +52,13 @@ export type Spec = {
   /** What it is given instead of a text, as many lines of the same length. */
   seen?: (text: string, path: string) => string;
   /** Which of the problems it reports are any. */
-  fitting?: (list: any[], text: string, path: string) => any[];
+  fitting?: (list: any[], text: string, path: string, p: Place) => any[];
   /** Changes a reported problem, one of `all` in its file, or drops it by returning nothing. A message it rewrites stays in `said`: servers look for fixes by it, and by `range`: where it is shown instead goes to `at`. */
   diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
+  /** Takes a question on its way, to add to what the server says or to answer it from elsewhere. */
+  around?: Record<string, (x: Around) => Promise<Message>>;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
   /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
@@ -538,8 +553,10 @@ export const specs: Record<string, Spec> = {
   // The native compiler is its own language server: it starts in milliseconds and fetches typings (Node's, a library's) by itself, into our cache.
   typescript: {
     tool: "typescript",
-    pull: true,
-    fitting: slips.typescript,
+    pull: node.problems,
+    along: node.along,
+    fitting: node.told,
+    around: node.around,
     // Files without an import or export share one global scope: two exercises that both declare `sum` would clash and take each
     // other's types. Here each file is a program of its own, unless a project or a web page says how they belong together.
     tail: (p, text) =>

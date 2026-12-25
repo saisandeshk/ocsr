@@ -72,6 +72,11 @@
   margin: 12px 0 4px;
   font: var(--t-strong);
 }
+/* The box is measured before the font with this sign is there. Without its width the message took one line more than was thought,
+   and the last row, with "Quick Fix", was cut off. */
+.monaco-hover .marker-severity {
+  width: 16px;
+}
 .monaco-hover .hover-contents hr {
   margin: 8px -10px;
 }
