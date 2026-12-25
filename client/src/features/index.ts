@@ -25,4 +25,5 @@ import "./history";
 import "./changes";
 import "./video";
 import "./ask";
+import "./app";
 import "./system";

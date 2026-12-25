@@ -4,6 +4,8 @@ import {
   APP_ORIGIN,
   HELPER_ORIGIN,
   PROTOCOL,
+  type AppAsk,
+  type AppState,
   type FromHelper,
   type Host,
   type Rect,
@@ -14,12 +16,13 @@ import {
 } from "../../../../shared/helper";
 import { enter, plain } from "../../../../shared/ports";
 import { saved } from "../../../../shared/take";
-import { commands, keysOf, press, strong } from "../../core/commands.svelte";
+import { commands, keysOf, press, run, strong } from "../../core/commands.svelte";
+import { openLink } from "../../core/desk.svelte";
 import { emit } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go, route } from "../../core/router.svelte";
 import { signed } from "../../core/signed";
-import { toasts } from "../../core/toast.svelte";
+import { fail, toasts } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 
 const around = [HELPER_ORIGIN, APP_ORIGIN].find((o) => parent !== window && o === location.ancestorOrigins?.[0]);
@@ -29,7 +32,11 @@ export const helper = $state({
   old: false,
   /** The application, when it is that and not a browser. */
   app: around === APP_ORIGIN ? ({} as Partial<Shell>) : null,
+  /** What it says of itself, as soon as it does. */
+  state: null as AppState | null,
 });
+/** Asks the application for something that belongs to the laptop. */
+export const shell = (ask: AppAsk) => tell({ do: "app", ask });
 /** Whether the keys belong to an editor just now. Shortcuts that an editor also knows (Ctrl+F) look here first. */
 export const writing = $state({ on: false });
 
@@ -181,8 +188,12 @@ export function toEditor() {
 let from: { id: string; el: Element | null } | null = null;
 function key({ chord, id }: { chord: string; id?: string }) {
   if (chord === "Escape") return toEditor();
+  inside(id, () => press(chord));
+}
+/** Does something as if it had been asked for in the page of a site. */
+function inside(id: string | undefined, what: () => unknown) {
   from = id ? { id, el: document.activeElement } : null;
-  press(chord);
+  what();
   // A palette or a menu that opened wants the keyboard; anything else leaves it with the page.
   setTimeout(() => {
     if (floating([]) !== true) from = null;
@@ -247,7 +258,10 @@ export function start() {
       for (const side of ["left", "right"] as const)
         document.documentElement.style.setProperty(`--bar-${side}`, m[side] + "px");
       measure();
-    } else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
+    } else if (m.on === "app") helper.state = m.state;
+    else if (m.on === "open") void openLink(m.url).catch(fail);
+    else if (m.on === "run") inside(m.site, () => run(m.id));
+    else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
     else if (m.on === "captions") emit("captions", m);

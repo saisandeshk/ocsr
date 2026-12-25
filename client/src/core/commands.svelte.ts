@@ -13,6 +13,7 @@ export type Command = {
   /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean;
   /** Its keys work only while the code has the focus, and there they win. */ where?: "code";
   /** Belongs to where the focus is (bold in the notes), so it wins over an app command on the same keys. Needs a `when`. */ here?: boolean;
+  /** Gives way to any other command on the same keys. */ last?: boolean;
   run: (...args: any[]) => unknown;
 };
 export const commands = $state<Record<string, Command>>({});
@@ -75,7 +76,7 @@ export function press(c: string, typing = false, code = false) {
       keysOf(x.id).split(" ").includes(c) &&
       (x.when?.() ?? true),
   );
-  const hit = hits.find((x) => x.here || x.where === "code") ?? hits[0];
+  const hit = hits.find((x) => x.here || x.where === "code") ?? hits.find((x) => !x.last) ?? hits[0];
   if (hit) run(hit.id);
   return !!hit;
 }

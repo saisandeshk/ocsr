@@ -160,6 +160,7 @@ const wishes = {
     sites.forEach((_, id) => shut(id));
     tell({ on: "hello", protocol: parseInt(host.version), version: host.version, app: host.app });
     edges();
+    host.opened();
   },
   look({ dark, colors, title }) {
     look = { dark, colors };
@@ -177,6 +178,7 @@ const wishes = {
   },
   hosts(m) {
     hosts = m;
+    host.mind(m.hosts);
     sites.forEach(size);
     all().forEach(settle);
   },
@@ -240,6 +242,7 @@ const wishes = {
       Object.assign(g.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
     }
   },
+  app: ({ ask }) => host.ask(ask),
   // When the app takes the keyboard by itself, this page may hear of it late and still think that the site has it.
   focus({ id }) {
     const f = id ? sites.get(id)?.view : app;
@@ -347,7 +350,8 @@ host.listen({
     } else if (at === "opens") {
       led.add(url);
       report(id, { say: "open", url, quiet: false });
-    } else {
+    } else if (at === "runs") tell({ on: "run", id: name, site: id });
+    else {
       s.url = url;
       report(id, { say: "failed", url, error });
     }
@@ -446,6 +450,7 @@ const kind = once(async (url) => {
   return white > all * 0.6 && color < ink * 0.25 ? "paper" : white > all * 0.35 ? "bright" : "";
 });
 
+host.hear(tell);
 await reach();
 // The launcher may move the desk to another port, or bring a new key, while this window is open.
 host.follow(async () => {

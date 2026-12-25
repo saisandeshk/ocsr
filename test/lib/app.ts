@@ -1,7 +1,7 @@
 // Opens the desk in the application (app/), on a screen that nobody sees. What is inside is reached as in a browser, through its
 // debugging port. OCSR_APP names a program that has been built; else it is Electron with the folder as it stands.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { chromium, type Browser, type Frame, type Page } from "playwright-core";
@@ -51,7 +51,10 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
       ...(o.args ?? []),
       ...(process.env.OCSR_APP ? [] : [join(root, "app")]),
     ],
-    { env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir }, stdio: ["ignore", "pipe", "pipe"] },
+    {
+      env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
   );
   let at = "";
   for (const s of [p.stdout!, p.stderr!])
@@ -90,6 +93,15 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     page.frames().find((f) => f.parentFrame() === page.mainFrame() && f.url().startsWith(d.base)) as Frame;
   return {
     p,
+    /** Starts it once more, as an icon or a link does. */
+    again: async (...words: string[]) => {
+      const args = ["--no-sandbox", ...(process.env.OCSR_APP ? [] : [join(root, "app")]), ...words];
+      const second = spawn(electron, args, {
+        env: { ...process.env, DISPLAY: await display(), OCSR_LAPTOP: dir, OCSR_FETCH: "never" },
+        stdio: "ignore",
+      });
+      await new Promise((done) => second.once("exit", done));
+    },
     dir,
     browser,
     page,
@@ -116,4 +128,3 @@ export async function openInApp(d: Pick<Desk, "base" | "key">, o: { args?: strin
     },
   };
 }
-void [readdirSync, readFileSync];

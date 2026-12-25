@@ -509,12 +509,25 @@
                 },
               ]
             : []),
+          ...(helper.state?.quiet && !mine
+            ? [
+                {
+                  label: "Advertising",
+                  checked: !!hostPrefs(host).ads,
+                  note: "this site",
+                  run: () => {
+                    setHost(host, { ads: hostPrefs(host).ads ? undefined : true });
+                    setTimeout(reload, 100);
+                  },
+                },
+              ]
+            : []),
           "line",
         ] as Item[])
       : []),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
-    { label: "Open in a browser tab", icon: ExternalLink, run: tab },
+    { label: helper.app ? "Open in the browser" : "Open in a browser tab", icon: ExternalLink, run: tab },
   ];
 </script>
 

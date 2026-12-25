@@ -1,10 +1,12 @@
 // The desk in the application on the laptop: every site is a view of its own beside the code, and stays outside of the desk.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { noApp, openInApp } from "./lib/app.ts";
-import { type Desk, patience, startDesk } from "./lib/desk.ts";
+import { type Desk, patience, root, startDesk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 import { town } from "./lib/town.ts";
 
 describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
@@ -24,7 +26,12 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
       sources: [{ id: "one", kind: "site", title: "One", url: t.url + "/" }],
       active: "one",
     });
-    h = await openInApp(d);
+    // What to keep out: two rules of our own in the place of the long lists.
+    const dir = join(scratch("ocsr-app"), "ocsr");
+    const { FiltersEngine } = createRequire(join(root, "app/quiet.js"))("@ghostery/adblocker");
+    mkdirSync(join(dir, "app"), { recursive: true });
+    writeFileSync(join(dir, "app/quiet.bin"), FiltersEngine.parse("/ads/*\n##.ad-banner\n").serialize());
+    h = await openInApp(d, { dir });
     await h.ready();
     await a().evaluate((id) => void (location.hash = "#/w/" + id), ws);
   });
@@ -44,6 +51,14 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   const go = async (url: string) => {
     await a().locator('.on input[aria-label="Address"]').fill(url);
     await a().locator('.on input[aria-label="Address"]').press("Enter");
+  };
+
+  /** By its name, as with F1. */
+  const choose = async (name: string) => {
+    await a().locator(".view-lines").first().click();
+    await h.page.keyboard.press("F1");
+    await a().locator("dialog[open] input").fill(name);
+    await a().getByRole("option", { name }).first().click();
   };
 
   test("a site is a view of its own; its title, links and history work as in a tab", async () => {
@@ -165,6 +180,54 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
         .flatMap((c) => c.pages())
         .some((p) => p !== h.page && p.url().startsWith(d.base)),
     );
+  });
+
+  test("a site that asks for a name by itself gets it from a dialog, and says when it was wrong", async () => {
+    await go(t.url + "/members");
+    const box = h.page.locator("dialog.ask");
+    await box.getByText("town.test asks who you are").waitFor();
+    await box.getByText("Solutions of the course").waitFor();
+    await box.getByLabel("Name").fill("ada");
+    await box.getByLabel("Password").fill("wrong");
+    await h.page.keyboard.press("Enter");
+    await box.getByText("That was not accepted.").waitFor();
+    await box.getByLabel("Name").fill("ada");
+    await box.getByLabel("Password").fill("engine");
+    await box.getByRole("button", { name: "Sign in" }).click();
+    await h.until(async () => (await tabs())[0] === "Members", "the page behind it");
+  });
+
+  test("advertising stays out, and comes back for a site where it is wanted", async () => {
+    await go(t.url + "/noisy");
+    await h.until(async () => (await tabs())[0] === "Noisy", "the page");
+    const f = await at("/noisy");
+    assert.equal(await f.locator(".ad-banner").isVisible(), false);
+    await a().getByRole("button", { name: "More" }).first().click();
+    await a().getByRole("menuitemradio", { name: "Advertising" }).click();
+    await h.until(async () => (await tabs())[0] === "An advertisement ran", "what was kept out");
+    assert.equal(await (await at("/noisy")).locator(".ad-banner").isVisible(), true);
+  });
+
+  test("everything becomes larger, the page beside the code too, and it stays so", async () => {
+    const f = await at("/noisy");
+    const wide = () => h.page.evaluate(() => innerWidth);
+    const [was, inside] = [await wide(), await f.evaluate(() => devicePixelRatio)];
+    await choose("Everything larger");
+    await h.until(async () => (await wide()) < was, "a larger window's page");
+    await h.until(async () => (await f.evaluate(() => devicePixelRatio)) > inside, "a larger site");
+    assert.equal(JSON.parse(readFileSync(join(h.dir, "app.json"), "utf8")).zoom, 1.1);
+    await choose("Everything at its own size");
+    await h.until(async () => (await wide()) === was, "its own size");
+  });
+
+  test("a link from another program opens beside the code, in the window that is there", async () => {
+    const n = (await tabs()).length;
+    await h.again(`ocsr://open?url=${encodeURIComponent(t.url + "/two")}`);
+    await h.until(async () => (await tabs()).includes("The second page"), "the page it names");
+    assert.equal((await tabs()).length, n + 1);
+    await h.again("ocsr://open?url=file:///etc/passwd", "ocsr://run?command=rm", "--", "http://not.ours.test/");
+    await h.page.waitForTimeout(300);
+    assert.equal((await tabs()).length, n + 1, "and nothing else that comes this way");
   });
 
   test("the top bar is the window's: its empty places move it, and the system's buttons have their room", async () => {
