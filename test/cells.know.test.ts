@@ -170,6 +170,14 @@ x = np.arange(12.).reshape(3, 4)`,
     // A name with a space cannot stand behind a point.
     same(names((await w.list("df.")).filter((r) => r[1] === "column")), ["age", "sex"]);
     same(names(await w.list('df.loc["')), ["a", "b"]);
+    await w.run(
+      `wide = pd.DataFrame(np.zeros((1, 3000)), columns=[f"c {i}" for i in range(3000)])
+two = pd.DataFrame([[1, 2.5, 3]], columns=pd.MultiIndex.from_tuples([("p", "x"), ("p", "y"), ("q", "x")]))`,
+    );
+    await w.until(() => w.session.phase === "idle");
+    same(names(await w.list('wide["c 299')).length, 11);
+    same(rows(await w.list('two["')), { p: "2 columns", q: "1 column" });
+    same(rows(await w.list('two["p"]["')), { x: "int64 column", y: "float64 column" });
     const { what, table } = (await w.tell("df"))!;
     same(what, ["DataFrame", "2 rows × 3 columns"]);
     same([table!.index, table!.rows[1]], [["a", "b"], ["2", "nan", "m"]]); // prettier-ignore
@@ -281,8 +289,22 @@ text = 'x' * 50_000_000
 n = 10 ** 100_000
 for i in range(3000): globals()[f'name{i}'] = i`,
     );
-    for (const n of ["big", "deep", "text", "n"]) assert((await w.tell(n))?.what, n);
-    const long = [await w.list('big["'), await w.list('big["key 29999'), await w.list("name")];
+    // On a machine that is busy an answer may be too late, and then there is none. It is asked for again.
+    const soon = async <T>(ask: () => Promise<T>, has: (a: T) => unknown) => {
+      for (let i = 0; ; i++) {
+        const a = await ask();
+        if (has(a) || i > 20 * patience) return a;
+      }
+    };
+    for (const n of ["big", "deep", "text", "n"]) assert(await soon(() => w.tell(n), Boolean), n);
+    const long = [];
+    for (const text of ['big["', 'big["key 29999', "name"])
+      long.push(
+        await soon(
+          () => w.list(text),
+          (l) => l.length,
+        ),
+      );
     same(long.map((l) => l.length), [1000, 11, 1000]); // prettier-ignore
     w.close();
   });

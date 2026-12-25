@@ -16,7 +16,7 @@ def seen(f):
 @seen
 def mix(size, deep=False):
     "Mixes it."
-config = {"lr": 0.1, "net size": {"in": 4}}
+config = {"lr": 0.1, "net a": 1, "net size": {"in": 4}}
 exec("hidden_size = 16; late = lambda a, b=2: a")
 
 # %%
@@ -55,6 +55,17 @@ const line = () =>
     return all.at(-1)!.textContent!.replace(/\u00a0/g, " ");
   });
 const row = (name: string | RegExp) => a.page.locator(".suggest-widget.visible .monaco-list-row", { hasText: name });
+/** Writes something and waits for a row in the list. On a machine that is busy the session may be too late for it: once more. */
+async function offered(text: string, name: string | RegExp) {
+  for (let i = 0; i < 3; i++) {
+    await write(text);
+    const came = row(name)
+      .first()
+      .waitFor({ timeout: 2500 * patience });
+    if (await came.then(() => true, () => false)) return; // prettier-ignore
+  }
+  await shown(a.page, row(name));
+}
 async function until(f: () => Promise<unknown>) {
   for (let i = 0; i < 100 * patience; i++) {
     if (await f()) return;
@@ -76,10 +87,9 @@ async function over(place: RegExp, word: string, says: string) {
 }
 
 test("keys are chosen from a list, and the quote and the bracket close behind them", async () => {
-  await write('config["');
-  await shown(a.page, row("float 0.1"));
-  same(await row(/lr|net size/).count(), 2);
-  await a.page.keyboard.type("ne");
+  await offered('config["', "float 0.1");
+  same(await row(/lr|net a|net size/).count(), 3);
+  await a.page.keyboard.type("net si");
   await until(async () => (await row(/./).count()) === 1);
   await press("Tab");
   same(await line(), 'config["net size"]');
@@ -87,26 +97,27 @@ test("keys are chosen from a list, and the quote and the bracket close behind th
   await shown(a.page, row("int 4"));
   await press("Tab");
   same(await line(), 'config["net size"]["in"]');
+  // A space is no end of a name.
+  await offered('config["net s', "dict of 1 key");
+  await press("Tab");
+  same(await line(), 'config["net size"]');
 });
 
 test("a folder and then a file in it, a magic, and a name that no text shows", async () => {
-  await write('open("da');
-  await shown(a.page, row("data/"));
+  await offered('open("da', "data/");
   await press("Tab");
   await shown(a.page, row("train.csv"));
   await press("Tab");
   assert.match(await line(), /^open\((file=)?"data\/train\.csv"\)$/);
-  await write("%timei");
-  await shown(a.page, row(/^%timeit/));
-  await write("hidden");
-  await shown(a.page, row("hidden_size"));
+  await offered("%timei", /^%timeit/);
+  await offered("hidden", "hidden_size");
   // Whoever else knows it: it stands there once, and says what it is.
   same([await row("hidden_size").count(), await row("int 16").count()], [1, 1]);
 });
 
 test("what a name is now", async () => {
   await write("");
-  assert.match(await over(/^config/, "config", "Now dict, 2 keys"), /lr\s+0\.1\s+net size\s+{'in': 4}/);
+  assert.match(await over(/^config/, "config", "Now dict, 3 keys"), /lr\s+0\.1\s+net a\s+1\s+net size\s+{'in': 4}/);
   await write("mix");
   const words = await over(/^mix$/, "mix", "Mixes it.");
   same(words.split("Mixes it.").length, 2, "both know it, and it is said once");

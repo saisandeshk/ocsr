@@ -201,6 +201,8 @@ def column(v, name):
         return Like(column(v.value if type(v) is Like else v.obj, name))
     if k == "frame":
         at = v.columns.get_loc(name) if name in v.columns else unknown()
+        if type(at) is slice and v.columns.nlevels > 1:
+            return Like(v.iloc[:0, at].droplevel(0, axis=1))
         return v.iloc[:, at] if type(at) is int else unknown()
     if k == "polars":
         return v.get_column(name) if name in v.columns else unknown()
@@ -922,17 +924,21 @@ def members(v, typed):
     return [r for r in out if r[3]] + sorted((r for r in out if not r[3]), key=lambda r: (r[0][0] == "_", r[0].lower()))
 
 
-def columns(v):
-    """The columns of a table, and what is in each."""
+def columns(v, typed=""):
+    """The columns of a table, and what is in each. Of very many, those with the letters that are written already."""
     k = kind(v)
     table = v.obj if k == "group" else v
     if kind(table) == "frame":
-        names, of = table.columns[:MOST].tolist(), table.dtypes.iloc[:MOST].tolist()
+        names, of = table.columns[: 50 * MOST].tolist(), table.dtypes.iloc
+        if table.columns.nlevels > 1:  # `t["a"]` is all of them that are called ("a", …)
+            above = [n[0] for n in names]
+            return [(n, many(above.count(n), "column")) for n in list(dict.fromkeys(above))[:MOST]]
     elif kind(table) == "polars":
-        names, of = table.columns[:MOST], table.dtypes[:MOST]
+        names, of = table.columns, table.dtypes
     else:
         return []  # what is lazy would have to work for it
-    return [(n, f"{str(d).lower()} column") for n, d in zip(names, of)]
+    at = [i for i, n in enumerate(names) if type(n) is str and typed.lower() in n.lower()] if len(names) > MOST and typed else range(len(names))
+    return [(names[i], f"{str(of[i]).lower()} column") for i in at[: MOST + 1]]
 
 
 def keys(v, place=0, typed=""):
@@ -943,7 +949,7 @@ def keys(v, place=0, typed=""):
     if k in ("loc", "iloc"):
         table = v.obj
         if k == "loc" and place == 1 and kind(table) == "frame":
-            return columns(table)
+            return columns(table, typed)
         index = table.index
         # Rows with names. Numbers nobody wants to choose from a list.
         if k == "loc" and place == 0 and kind(table) in ("frame", "series") and str(index.dtype) in ("object", "str", "string", "category"):
@@ -952,7 +958,7 @@ def keys(v, place=0, typed=""):
     if place:
         return []
     if k in ("frame", "polars", "group"):
-        return columns(v)
+        return columns(v, typed)
     if k == "dict":
         pairs, until = dict.items(v), time.perf_counter() + SOON
         if len(pairs) > MOST and typed:

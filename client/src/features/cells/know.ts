@@ -3,6 +3,7 @@
 // things themselves; where both know something it is said once.
 import type * as M from "monaco-editor/editor/editor.api.js";
 import { CompletionModel } from "monaco-editor/editor/contrib/suggest/browser/completionModel.js";
+import { SuggestModel } from "monaco-editor/editor/contrib/suggest/browser/suggestModel.js";
 import { ILanguageFeaturesService } from "monaco-editor/editor/common/services/languageFeatures.js";
 import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices.js";
 import {
@@ -29,6 +30,7 @@ type Item = M.languages.CompletionItem & {
   /** It says more than the server's item of the same name, or it is no Python and the server's items are beside the point. */
   wins?: boolean;
   alone?: boolean;
+  /** It may have spaces and signs in it: the name of a column, of a file. */ phrase?: boolean;
   book: Book;
   tell?: Question;
 };
@@ -152,7 +154,11 @@ async function suggest(...[model, p, context, token]: Asked): Promise<List | nul
   if (!at) return null;
   const { book, lines, line } = at;
   const aside = asideAt(lines, line, p.column);
-  if (aside) return { suggestions: (await asides(book, aside, p)).map((i) => ({ ...i, alone: true })), patience: 0 };
+  if (aside)
+    return {
+      suggestions: (await asides(book, aside, p)).map((i) => ({ ...i, alone: true, phrase: true })),
+      patience: 0,
+    };
   const spot = spotAt(lines, line, p.column);
   if (!spot) return null;
   // Asked for by hand, any word between quotes may be the name of a file.
@@ -181,7 +187,12 @@ async function suggest(...[model, p, context, token]: Asked): Promise<List | nul
                 ? { ...around, of: `${of}[${code}]` }
                 : { ...around, of, calls, place, braces, key: name };
       return [
-        { ...item(book, row, i, p, to), wins: spot.at === "text" || spot.at === "key" || kind === "column", tell },
+        {
+          ...item(book, row, i, p, to),
+          wins: spot.at === "text" || spot.at === "key" || kind === "column",
+          phrase: spot.at === "text",
+          tell,
+        },
       ];
     }),
   };
@@ -281,6 +292,18 @@ CompletionModel.prototype._createCachedState = function () {
       this._itemsByProvider.set(provider, [
         { provider, isInvalid: true, textLabel: "", sortTextLow: "", completion: {}, container: { incomplete: true } },
       ]);
+};
+
+/** To Monaco a new word begins behind a space, and there it leaves the list as it is. In `df["height m` it is still the same one. */
+const goOn = SuggestModel.prototype._onNewContext;
+SuggestModel.prototype._onNewContext = function (now: any) {
+  const word = this._context?.leadingWord;
+  if (word && now.leadingWord.startColumn > word.startColumn && this._completionModel?._items[0]?.completion.phrase) {
+    const { startColumn } = word;
+    const { column: endColumn, leadingLineContent } = now;
+    now = { ...now, leadingWord: { startColumn, endColumn, word: leadingLineContent.slice(startColumn - 1) } };
+  }
+  goOn.call(this, now);
 };
 
 /* ── What it is now ──────────────────────────────────────────────────────── */
