@@ -89,6 +89,11 @@ NEW(_ZnwmSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !
 NEW(_ZnamSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !n))
 HOOK void *mmap(void *at, size_t n, int prot, int flags, int fd, off_t off) { void *p = __mmap(at, n, prot, flags, fd, off); if (p != MAP_FAILED && prot & PROT_READ) note(LOG_MAP, p, n, CALLER); return p; }
 HOOK void *mmap64(void *at, size_t n, int prot, int flags, int fd, off_t off) { return mmap(at, n, prot, flags, fd, off); }
+HOOK void *mremap(void *p, size_t n, size_t more, int flags, ...) {
+    va_list l; va_start(l, flags); void *to = va_arg(l, void *), *q = (void *)syscall(SYS_mremap, p, n, more, flags, to); va_end(l);
+    if (q != MAP_FAILED) { note(LOG_UNMAP, p, n, 0); note(LOG_MAP, q, more, CALLER); }
+    return q;
+}
 HOOK int munmap(void *p, size_t n) { note(LOG_UNMAP, p, n, 0); return syscall(SYS_munmap, p, n); }
 
 #include "library.h"
