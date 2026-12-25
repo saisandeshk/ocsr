@@ -590,7 +590,7 @@ export class Session {
         const v = d?.version;
         const r = d && (await this.spec.check!(this.place, path).catch(() => undefined));
         if (!r || this.docs.get(path)?.version !== v) return;
-        d.known = v;
+        if (!r.partly) d.known = v;
         for (const [p, doc] of this.docs) {
           const mine = r.found.filter((x) => x.path === p);
           if (!mine.length && !doc.checked.has(r.program)) continue;
@@ -691,7 +691,9 @@ export class Session {
   }
   /** The reader has run something here for the first time, and the server may do more than read. */
   allowed() {
-    if (this.live) this.follow();
+    if (!this.live) return;
+    this.follow();
+    for (const p of this.docs.keys()) this.check(p);
   }
   /** Packages came or went, or a whole environment, which may change which Python this is. */
   async packages(paths: string[]) {
@@ -808,11 +810,14 @@ export class Session {
     const mend = m.method === "textDocument/signatureHelp" ? signatures : this.spec.mend?.[m.method];
     const own = this.own[m.method];
     if (m.method === "completionItem/resolve") Object.assign(p, this.whole(p));
+    const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
+    let answered = false;
     const reply = (r: Message) => {
+      if (answered) return;
+      answered = true;
       w.asked.delete(m.id!);
       let result = (mend && r.result ? mend(r.result, w.texts.get(path!) ?? "", p) : r.result) ?? null;
       if (m.method === "textDocument/completion") result = this.slim(calls(result));
-      const ours = m.method === "textDocument/codeAction" ? offers(p) : [];
       if (r.error && !ours.length) return this.send(w, { id: m.id, error: r.error });
       if (m.method !== "textDocument/codeAction") return this.send(w, { id: m.id, result });
       // Compiler and server may both know a way: it stands there once.
@@ -823,6 +828,9 @@ export class Session {
       }
       this.send(w, { id: m.id, result: [...all.values()] });
     };
+    // Of what is not on this machine no server knows more. One that is busy is not waited for: after half a second the editor
+    // drops the question as soon as a mark changes, and shows nothing.
+    if (ours.some((a) => a.command?.command.startsWith("ocsr."))) setTimeout(() => reply({ result: null }), 250);
     if (own)
       return void own(path!, p).then(
         (result) => reply({ result }),

@@ -15,6 +15,7 @@ import { Fail, inside } from "./http.ts";
 import { tool } from "./modules/run/guard.ts";
 import type { Workspaces } from "./modules/workspaces.ts";
 import type { Pythons } from "./python.ts";
+import { onFirstRun, ran } from "./ran.ts";
 import { searchPath, which, type Tools } from "./tools.ts";
 
 export type Kind = "node" | "rust" | "go";
@@ -168,13 +169,30 @@ const crates = () => {
 };
 /** The crates that a single file can have at once. */
 export const fetched = () => crates().map((c) => c.name);
-/** Those of them that a program names. A module of its own, or one of `std`, may be called the same. */
-const uses = (text: string) =>
-  crates().filter(
-    ({ name }) =>
-      new RegExp(`(?<![\\w:])${name}\\s*::|\\b(use|extern\\s+crate)\\s+${name}\\b`).test(text) &&
-      !new RegExp(`\\bmod\\s+${name}\\b|\\buse\\s+(std|core|alloc)::[^;]*\\b${name}\\b(?!\\s*::)`).test(text),
-  );
+/** Where a program in Rust names a crate. A module of its own, or one of `std` or `tokio`, may be called the same. */
+function named(name: string, text: string) {
+  if (!text.includes(name)) return -1;
+  if (new RegExp(`\\bmod\\s+${name}\\b|\\buse\\s+\\w+\\s*::[^;]*\\b${name}\\b(?!\\s*::)`).test(text)) return -1;
+  // What stands in the braces of `use nom::{bytes::complete}` is nom's.
+  const tops = text.replace(/(?<=\buse\s+\w+\s*::)[^;]*/g, (x) => x.replace(/[^\n]/g, " "));
+  return tops.search(new RegExp(`(?<![\\w:])${name}\\s*::|(?<=\\b(use|extern\\s+crate)\\s+)${name}\\b`));
+}
+const uses = (text: string) => crates().filter(({ name }) => named(name, text) >= 0);
+/** The crates that a file names and its project does not list, by the text alone, with the place of each: cargo is not asked before the
+ *  reader has run something there. Only well-known ones, any other name may be something of the project's. */
+export function unlisted(text: string, file: string, top: string) {
+  const at = above(file, top, "Cargo.toml");
+  if (!at) return [];
+  const toml = read(join(at, "Cargo.toml"));
+  const bare = text.replace(/'\\?.'|\/\/.*|\/\*[^]*?\*\/|"(?:[^"\\]|\\[^])*"/g, (x) => x.replace(/[^\n]/g, " "));
+  return [...RUST.keys()].flatMap((name) => {
+    if (new RegExp(`\\b${name.replaceAll("_", "[-_]")}\\b`).test(toml)) return [];
+    const from = named(name, bare);
+    const own = () =>
+      [dirname(file), join(at, "src")].some((d) => [name, name + ".rs"].some((f) => existsSync(join(d, f))));
+    return from < 0 || own() ? [] : [{ name, from }];
+  });
+}
 /** A program's text with that of its modules. */
 function parts(file: string, seen = new Set<string>()): string {
   if (seen.has(file)) return "";
@@ -234,6 +252,20 @@ export function goSum(file: string, top: string) {
 }
 
 /* ── Getting them ────────────────────────────────────────────────────────── */
+
+/** Files with lines that the desk keeps for a workspace. Nothing that is unpacked or cloned gets in there (ran.ts). */
+const noted = (top: string, what: "made" | "left") => {
+  const at = join(top, ".ocsr", what);
+  const all = () => read(at).split("\n").filter(Boolean);
+  return { all, add: (dir: string) => put(at, [...new Set([...all(), dir])].join("\n") + "\n") };
+};
+/** What came with somebody's project is not started before the reader has run something there. One that began here is the reader's. */
+const strange = (dir: string, top: string) => !ran(top) && !noted(top, "made").all().includes(dir);
+const later = (what: string) =>
+  new Fail(
+    409,
+    `${what} can start programs that came with this project. Run something here first, then packages come with a click.`,
+  );
 
 /** Who looks after a project's packages, by the file that one leaves. */
 const keepers: [string, string][] = [
@@ -328,7 +360,13 @@ export class Packages {
     const near = join(dirname(process.execPath), by);
     const cmd = existsSync(near) ? near : which(by);
     if (!cmd) throw new Fail(501, `This needs ${by}, which is not on this machine.`);
+    const begins =
+      by === "npm" &&
+      !["package.json", "package-lock.json", ".npmrc", "node_modules"].some((f) => existsSync(join(root, f)));
+    const wary = !begins && strange(root, top);
+    if (wary && by !== "npm") throw later(by);
     const env = {
+      ...(wary ? { npm_config_git: "git" } : {}), // its .npmrc could name another program for that
       PATH: [dirname(process.execPath), ...searchPath].join(":"),
       npm_config_cache: join(cache, "npm"),
       // It tries three times, and of itself lets more than a minute go by before it says that there is no network.
@@ -344,8 +382,24 @@ export class Packages {
           ? ["install"]
           : ["add", ...names];
     if (!all && names.every((n) => n.startsWith("@types/"))) args.push("-D");
+    if (wary) args.push("--ignore-scripts");
     await this.run(cmd, args, root, env);
+    if (begins) noted(top, "made").add(root);
+    if (wary) noted(top, "left").add(root);
     return names.map((n) => join(root, "node_modules", n));
+  }
+  /** The scripts that were left out when packages came. Some build with them what they need. */
+  makeUp(top: string) {
+    for (const root of noted(top, "left").all()) {
+      const npm = join(dirname(process.execPath), "npm");
+      const env = { PATH: [dirname(process.execPath), ...searchPath].join(":"), npm_config_cache: join(cache, "npm") };
+      const job = (this.going.get("node") ?? Promise.resolve())
+        .catch(() => {})
+        .then(() => this.run(existsSync(npm) ? npm : "npm", ["rebuild", "--prefix", root], root, env))
+        .then(() => this.app.emit("packages", { kind: "node", paths: [join(root, "node_modules")] }))
+        .catch((e) => console.error("The scripts of packages did not run:", e.message));
+      this.going.set("node", job);
+    }
   }
   /** cargo, which stands beside the compiler, and finds it there. */
   private async cargo() {
@@ -356,6 +410,8 @@ export class Packages {
     const { cargo, env } = await this.cargo();
     const project = above(file, top, "Cargo.toml");
     const dir = project ?? kept("rust");
+    // cargo starts the compiler, and a project can name a program of its own for it. That is only read by who stands in its folder.
+    const from = project && !ran(top) ? cache : dir;
     const at = join(dir, "Cargo.toml");
     if (!project && !existsSync(at)) {
       put(join(dir, "lib.rs"), "");
@@ -366,8 +422,8 @@ export class Packages {
     }
     const before = read(at);
     try {
-      for (const n of names) await this.run(cargo, ["add", "--manifest-path", at, ...RUST.get(n)!], dir, env);
-      if (project) await this.run(cargo, ["fetch", "--manifest-path", at], dir, env);
+      for (const n of names) await this.run(cargo, ["add", "--manifest-path", at, ...RUST.get(n)!], from, env);
+      if (project) await this.run(cargo, ["fetch", "--manifest-path", at], from, env);
       else await this.externs(names.map((n) => `use ${n};`).join("\n"));
     } catch (e) {
       put(at, before); // One that cannot be had, or built, would stand in the way of all the others.
@@ -445,6 +501,7 @@ export class Packages {
 export default function (app: App) {
   const all = new Packages(app);
   app.offer("packages", all);
+  onFirstRun((dir) => all.makeUp(dir));
   app.route("POST", "/api/packages/add", async (c) => {
     const { names, workspace, path } = await c.json();
     if (

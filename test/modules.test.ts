@@ -11,7 +11,7 @@ import { pkg } from "../server/libs.ts";
 import { declared, natural, plainDoc } from "../server/modules/lsp/clang.ts";
 import { declarations, included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
 import { bare } from "../server/modules/lsp/shell.ts";
-import { byHand, imports, lacking, missing } from "../server/packages.ts";
+import { byHand, imports, lacking, missing, unlisted } from "../server/packages.ts";
 import { which } from "../server/tools.ts";
 import type { RunState } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
@@ -43,6 +43,26 @@ test("which packages a program names, and which of them are not here", () => {
   assert.equal(byHand("lodash", file, top), "(cd 'app' && pnpm add lodash)");
   put(join(top, "app/tsconfig.json"), '{ "compilerOptions": { "paths": { "lodash": ["./own"] } } }');
   assert.deepEqual(missing(text, file, top), [], "names may mean something else there");
+});
+
+test("Rust: which crates a file names that its project does not list, without asking cargo", () => {
+  const top = scratch("ocsr-unlisted");
+  const file = join(top, "dice/src/main.rs");
+  const all = (text: string) => unlisted(text, file, top).map((c) => c.name);
+  assert.deepEqual(all("use rand::Rng;\n"), [], "a file without a project has the desk's own");
+  put(join(top, "dice/Cargo.toml"), '[package]\nname = "dice"\n\n[dependencies]\nserde_json = "1"\n');
+  assert.deepEqual(all("use rand::Rng;\nuse serde_json::json;\nfn main() { let r = regex::Regex::new(\"a\"); }\n").sort(), ["rand", "regex"]); // prettier-ignore
+  assert.deepEqual(unlisted("// rand::\nuse rand::Rng;\n", file, top), [{ name: "rand", from: 14 }], "where it stands");
+  // What stands in comments and strings is no name, and neither are a module of one's own and a part of another crate.
+  assert.deepEqual(
+    all('// use rand::Rng;\n/* use regex::Regex;\n*/\nfn main() { println!("rand::x \\" regex::y"); }\n'),
+    [],
+  );
+  assert.deepEqual(all("mod rand;\nuse rand::own;\n"), []);
+  put(join(top, "dice/src/log.rs"), "");
+  assert.deepEqual(all("use super::*;\nfn a() { log::write(); }\n"), [], "there is a file for it");
+  assert.deepEqual(all("use nom::{bytes::complete::tag, IResult};\n"), ["nom"]);
+  assert.deepEqual(all("use tokio::time;\nfn a() { time::sleep(1); }\n"), ["tokio"]);
 });
 
 test("C and C++: whose a header is, and which one was meant", () => {
@@ -164,11 +184,12 @@ const until = async <T>(ask: () => T | Promise<T>, ms = 20_000): Promise<T> => {
   }
 };
 /** A workspace with a file in it that is open in the editor. Nothing when its server is not on this machine. */
-async function opened(server: string, path: string, languageId: string, text: string) {
+async function opened(server: string, path: string, languageId: string, text: string, more?: (dir: string) => void) {
   if (!here(server)) return null;
   const id: string = (await d.api("POST", "/workspaces", { name: server + path })).data.id;
   const dir: string = (await d.api("GET", "/workspaces/" + id)).data.dir;
   put(join(dir, path), text);
+  more?.(dir);
   await d.api("GET", `/workspaces/${id}/tree`); // a window that shows the files: from now on changes are heard
   const uri = `file://${dir}/${path}`;
   const headers = { Authorization: "Bearer " + d.key };
@@ -301,6 +322,67 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(r.ok && r.text.includes("<a>"), r.text);
     assert.deepEqual(readdirSync(s.dir).filter((f) => !f.startsWith(".")), ["a.rs"], "nothing is written beside it"); // prettier-ignore
     await s.offered(code.replace('"a".red()', '"a".¦red()'), "red");
+    s.ws.close();
+  });
+
+  test("a stranger's project: npm brings packages, and its scripts wait for the first run", async () => {
+    const id: string = (await d.api("POST", "/workspaces", { name: "theirs" })).data.id;
+    const dir: string = (await d.api("GET", "/workspaces/" + id)).data.dir;
+    const [list, script] = [
+      join(dir, "package.json"),
+      '"scripts": { "postinstall": "node -e \\"fs.writeFileSync(\'hello\', \'\')\\"" }',
+    ];
+    const add = (path: string) => d.api("POST", "/packages/add", { names: ["lodash"], workspace: id, path });
+    const [lodash, hello] = [join(dir, "node_modules/lodash/i.js"), join(dir, "hello")];
+    put(list, `{ "name": "theirs", ${script} }`);
+    put(join(dir, "a.js"), "console.log(1);\n");
+    const got = await add("a.js");
+    assert.equal(got.status, 200, JSON.stringify(got.data));
+    assert.ok(existsSync(lodash) && !existsSync(hello), "the package is there, and nothing of theirs was started");
+    // A keeper that may be told to start something else is not started at all.
+    put(join(dir, "other/package.json"), "{}");
+    put(join(dir, "other/yarn.lock"), "");
+    const other = await add("other/a.js");
+    assert.equal(other.status, 409);
+    assert.match(other.data.error, /^yarn can start programs that came with this project\. Run/);
+    await run(id, "a.js");
+    assert.ok(await until(() => existsSync(hello)), "what was left out is made up for");
+
+    // One that begins with a click here is the reader's own from the start.
+    const mine: string = (await d.api("POST", "/workspaces", { name: "mine" })).data.id;
+    const at: string = (await d.api("GET", "/workspaces/" + mine)).data.dir;
+    const again = () => d.api("POST", "/packages/add", { names: ["lodash"], workspace: mine, path: "a.js" });
+    assert.equal((await again()).status, 200);
+    put(join(at, "package.json"), `{ "name": "mine", ${script}, "dependencies": { "lodash": "^1.0.0" } }`);
+    assert.equal((await again()).status, 200);
+    assert.ok(existsSync(join(at, "hello")));
+  });
+
+  test("a stranger's project: cargo says and brings what is missing, and starts nothing of theirs", async (t) => {
+    if (!here("rust")) return t.skip("Rust is not here");
+    const code = 'use colored::Colorize;\n\nfn main() {\n    println!("{}", "a".red());\n}\n';
+    const s = await opened("rust-analyzer", "src/main.rs", "rust", code, (dir) => {
+      // Two ways to name a program of the project's own as the compiler.
+      for (const name of ["rustc", "cargo"]) {
+        put(join(dir, "theirs/bin", name), `#!/bin/sh\necho >> '${dir}/started'\nexit 1\n`);
+        chmodSync(join(dir, "theirs/bin", name), 0o755);
+      }
+      put(join(dir, ".cargo/config.toml"), `[build]\nrustc = "${dir}/theirs/bin/rustc"\n`);
+      put(join(dir, "rust-toolchain.toml"), `[toolchain]\npath = "${dir}/theirs"\n`);
+      put(
+        join(dir, "Cargo.toml"),
+        '[package]\nname = "theirs"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n',
+      );
+    });
+    if (!s) return t.skip("rust-analyzer is not here");
+    const m = await s.mark(/colored/);
+    assert.equal(m.message, "colored is not installed here.");
+    assert.equal(m.titles[0], "Install colored");
+    const got = await d.api("POST", "/packages/add", { names: ["colored"], workspace: s.id, path: "src/main.rs" });
+    assert.equal(got.status, 200, JSON.stringify(got.data));
+    await s.clean();
+    await s.offered(code.replace('"a".red()', '"a".¦red()'), "red");
+    assert.ok(!existsSync(join(s.dir, "started")), "none of its programs was started");
     s.ws.close();
   });
 

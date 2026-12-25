@@ -2,7 +2,8 @@
 // comes, and which there are. A single file that uses crates has a project too, which the desk keeps for it (packages.ts).
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { above, fetched, lacking, lent, offered, popular } from "../../packages.ts";
+import { above, fetched, lacking, lent, offered, popular, unlisted } from "../../packages.ts";
+import { ran } from "../../ran.ts";
 import { absent } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
 import type { Message } from "./session.ts";
@@ -91,6 +92,8 @@ export function told(list: any[], text: string, path: string, p: Place) {
   const lacks: { name: string; range: any }[] = [];
   const numbers = new Set(list.map((d) => d.code?.value ?? d.code));
   const rest = list.flatMap((d) => {
+    // Before the first run nothing of a project is started, its macros neither (ran.ts). That is no fault of the program.
+    if (/^proc-macro expansion is disabled/.test(d.message)) return [];
     // Beside a method that is spelled wrong the compiler takes the trait that has the right one for idle.
     if (d.code === "unused_imports" && numbers.has("E0599")) return [];
     const [name] = lacking("rust", d.said ?? d.message);
@@ -106,6 +109,17 @@ export function told(list: any[], text: string, path: string, p: Place) {
     return [];
   });
   return [...absent("rust", lacks, path, p.dir, [...met].map(meant)), ...rest];
+}
+/** Which crates a file of a project lacks, by its text. Cargo would say it, and is not asked before the first run (ran.ts). */
+export function unasked(path: string, p: Place) {
+  if (ran(p.dir)) return [];
+  const text = read(path);
+  const lacks = unlisted(text, path, p.dir).map(({ name, from }) => {
+    const line = text.slice(0, from).split("\n").length - 1;
+    const character = from - (text.lastIndexOf("\n", from - 1) + 1);
+    return { name, range: { start: { line, character }, end: { line, character: character + name.length } } };
+  });
+  return absent("rust", lacks, path, p.dir).map((d) => ({ ...d, path }));
 }
 
 export const around: Record<string, (x: Around) => Promise<Message>> = {

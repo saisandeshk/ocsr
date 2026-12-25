@@ -241,6 +241,15 @@ class Runner {
       this.installing = false;
     }
   }
+  /** What the last run did not find has come in another way. Nothing that the compiler said for want of it still holds. */
+  came(names: string[]) {
+    const s = this.state;
+    const lacks = [s?.library, s?.missing, ...(s?.more ?? [])];
+    if (!s || this.busy || !names.some((n) => lacks.includes(n))) return;
+    const [missing, ...more] = lacks.slice(1).filter((n) => n !== undefined && !names.includes(n)) as string[];
+    this.state = { ...s, library: undefined, missing, more: more.length ? more : undefined };
+    if (!missing) this.report([]);
+  }
   /** How far a library is that is being fetched. */
   library = $state("");
   /** Gets a header, a library or 32-bit C for the desk alone, then runs the program again. */

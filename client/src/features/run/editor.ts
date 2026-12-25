@@ -36,6 +36,7 @@ async function install(m: typeof M, uri: string, names: string[]) {
   try {
     await api.post("/packages/add", { names, workspace: desk.ws!.id, path });
     toast(`${all} ${names.length > 1 ? "are" : "is"} here`, { kind: "ok" });
+    runner.came(names);
   } catch (e) {
     fail(e);
   } finally {
@@ -48,7 +49,9 @@ export function teach(m: typeof M) {
   // The fixes that a language server's part offers for what is not on this machine (server/modules/lsp/absent.ts).
   m.editor.registerCommand("ocsr.install", (_, uri: string, names: string[]) => install(m, uri, names));
   m.editor.registerCommand("ocsr.write", (_, command: string) => runner.byHand(command));
-  m.editor.registerCommand("ocsr.library", (_, what: string) => get(what));
+  m.editor.registerCommand("ocsr.library", async (_, what: string) => {
+    if (await get(what)) runner.came([what]);
+  });
   m.languages.registerCodeActionProvider(
     "*",
     {
