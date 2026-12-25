@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ocsr, on the machine it runs on. `./ocsr` sets everything up and says what to paste on the laptop; after that it only
 # reports. Your work is in ~/ocsr. Everything in ~/.cache/ocsr can be deleted and comes back.
-# The laptop has a command of the same name: laptop/ocsr.ps1 (Windows) and laptop/ocsr.sh (Linux).
+# The laptop has the app (app/), which laptop/ocsr.ps1 (Windows) and laptop/ocsr.sh (Linux) install. One that refuses the app has a
+# command of the same name as this one instead: laptop/browser.ps1 and laptop/browser.sh.
 # `a && b || die` is meant as it reads here: die when either of them fails.
 # shellcheck disable=SC2015
 set -uo pipefail
@@ -157,7 +158,8 @@ address() { # how a laptop reaches this machine: what config.json says, or the a
 lines() { # windows=… and linux=…: the one line to paste on each kind of laptop
   local from to; from=$(git -C "$root" remote get-url origin 2>/dev/null | sed -nE 's#^(https://|git@|ssh://git@)github\.com[:/]([^/]+/[^/]+)$#\2#p')
   from=https://raw.githubusercontent.com/${from:-saisandeshk/ocsr}; from=${from%.git}/main/laptop
-  if [ "${WSL_DISTRO_NAME:-}" ]; then echo "windows=\$ocsr='wsl:$WSL_DISTRO_NAME'; irm $from/ocsr.ps1 | iex"; return; fi
+  # Into WSL there is no SSH, which is the only way the app knows.
+  if [ "${WSL_DISTRO_NAME:-}" ]; then echo "windows=\$ocsr='wsl:$WSL_DISTRO_NAME'; irm $from/browser.ps1 | iex"; return; fi
   to=$(address); echo "windows=\$ocsr='$to'; irm $from/ocsr.ps1 | iex"; echo "linux=curl -fsSL $from/ocsr.sh | bash -s add $to"
 }
 laptops() { [ ! -e "$keys" ] || sed -n 's/^restrict,port-forwarding ssh-ed25519 [^ ]* ocsr@//p' "$keys" 2>/dev/null; }
@@ -185,9 +187,9 @@ laptop() {
 }
 drop_key() { [ ! -e "$keys" ] || { grep -vF -- "$1" "$keys" >"$keys.ocsr"; cat "$keys.ocsr" >"$keys"; rm -f "$keys.ocsr"; }; }
 bundle_version() { local from=(laptop); cd "$root" || return; [ ! -d helper ] || from+=(helper); find "${from[@]}" -type f ! -name config.json ! -name status.json -print0 2>/dev/null | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12; }
-bundle() { # everything the laptop needs, as this machine has it: the helper, the laptop's own command, the icon
+bundle() { # everything the laptop needs, as this machine has it: the helper, the icon, and the command for one without the app
   local t; t=$(mktemp -d) && [ ! -d "$root/helper" ] || { cp -R "$root/helper" "$t/helper"; rm -f "$t"/helper/{config,status}.json; }
-  cp "$root"/laptop/* "$t" && bundle_version >"$t/version"
+  cp "$root"/laptop/ocsr.{ico,png} "$t" && cp "$root/laptop/browser.ps1" "$t/ocsr.ps1" && cp "$root/laptop/browser.sh" "$t/ocsr.sh" && bundle_version >"$t/version"
   # Chromium derives an extension's id from its public key: the first half of its hash, in letters a to p.
   [ ! -f "$t/helper/manifest.json" ] || sed -nE 's/.*"key": *"([^"]+)".*/\1/p' "$t/helper/manifest.json" | base64 -d 2>/dev/null | sha256sum | cut -c1-32 | tr 0-9a-f a-p >"$t/helper-id"
   tar -C "$t" -czf - . ; rm -rf "$t"
@@ -218,7 +220,7 @@ new_key() {
   start || die "ocsr does not start with the new key." "See: $(me) logs"; line "" "The desk has a new key. Laptops with the ocsr icon fetch it by themselves; old addresses stop working." ""
 }
 icon() { # for sitting in front of this machine: the laptop's window, without the tunnel
-  [ -z "${WSL_DISTRO_NAME:-}" ] || { echo; paste_this; return; }; ensure >&2; exec bash "$root/laptop/ocsr.sh" add here
+  [ -z "${WSL_DISTRO_NAME:-}" ] || { echo; paste_this; return; }; ensure >&2; exec bash "$root/laptop/browser.sh" add here
 }
 
 backup() { # FILE, or - for a stream: all of ~/ocsr. Its databases are copied by SQLite itself, so they are whole even while in use.

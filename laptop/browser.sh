@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# ocsr, on a Linux laptop: opens your desk in a window of its own, and keeps the way to your machine open while it is there.
-# It is set up with the line ./ocsr prints on the machine: curl -fsSL …/laptop/ocsr.sh | bash -s add you@machine
-# After that this file and the helper come from the machine itself, so the two always fit. Windows has ocsr.ps1, which
-# does the same in the same order: change them together.
+# ocsr without the app (ocsr.sh), for a Linux laptop that refuses it: opens your desk in a window of your browser, and keeps the way
+# to your machine open while it is there. It is set up with: curl -fsSL …/laptop/browser.sh | bash -s add you@machine
+# After that this file, as ocsr.sh, and the helper come from the machine itself, so the two always fit. Windows has browser.ps1,
+# which does the same in the same order: change them together.
 #
 # Everything is in ~/.local/share/ocsr:
 #   settings          use=<machine>  browser=auto|brave|chromium|edge|chrome|/a/path  window=own|everyday

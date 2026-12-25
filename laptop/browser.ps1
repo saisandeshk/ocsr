@@ -1,7 +1,7 @@
-# ocsr, on a Windows laptop: opens your desk in a window of its own, and keeps the way to your machine open while it is there.
-# It is set up with the line ./ocsr prints on the machine: $ocsr='you@machine'; irm .../laptop/ocsr.ps1 | iex
-# After that this file and the helper come from the machine itself, so the two always fit. Linux has ocsr.sh, which does
-# the same in the same order: change them together.
+# ocsr without the app (ocsr.ps1), for a Windows laptop that refuses it: opens your desk in a window of Brave or Edge, and keeps the
+# way to your machine open while it is there. It is set up with: $ocsr='you@machine'; irm .../laptop/browser.ps1 | iex
+# After that this file, as ocsr.ps1, and the helper come from the machine itself, so the two always fit. Linux has browser.sh,
+# which does the same in the same order: change them together.
 #
 # Everything is in %LOCALAPPDATA%\ocsr:
 #   settings          use=<machine>  browser=auto|brave|chromium|edge|chrome|C:\a\path  window=own|everyday
