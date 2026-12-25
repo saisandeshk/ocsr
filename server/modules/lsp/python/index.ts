@@ -114,18 +114,32 @@ async function members(session: Session, place: Place, module: string): Promise<
   return items;
 }
 const asked = (module: string): [string, Spot] => [`import ${module} as m\nm.\n`, { line: 1, character: 2 }];
+/** What the classes of a text make themselves, in the order in which it stands there: `self.hidden = …`, `size: int`, `def mix(self`.
+ *  After `self.` they are what one is looking for, and torch has a hundred names beside them. */
+export function ownNames(text: string) {
+  const out = new Map<string, number>();
+  const add = (name: string) => name.startsWith("__") || out.has(name) || out.set(name, out.size);
+  for (const line of text.split("\n")) {
+    const made = /^\s+(?:async\s+)?def\s+(\w+)\s*\(\s*(?:self|cls)\b|^\s+(\w+)\s*:(?!=)\s*\S/.exec(line);
+    if (made) add(made[1] ?? made[2]);
+    const left = /^\s+((?:\(?\s*self\.\w+\s*(?::[^=]+)?,?\s*)+)\)?\s*=(?!=)/.exec(line)?.[1];
+    for (const [, name] of left?.matchAll(/\bself\.(\w+)/g) ?? []) add(name);
+  }
+  return out;
+}
 /** The likeliest first, and shorter: of "12.9999.abs" the number in the middle says nothing. Without a module they are the members of
  *  some thing. */
-function tidy(items: any[], module?: string) {
+function tidy(items: any[], module?: string, text = "") {
+  const own = module === undefined ? ownNames(text) : new Map<string, number>();
   const at = popular(
     module,
     items.map((i) => i.label),
   );
   return items.map((i) => {
-    const n = at.get(i.label);
+    const [group, n] = own.has(i.label) ? ["000", own.get(i.label)!] : ["001", at.get(i.label)];
     return {
       ...i,
-      sortText: n === undefined ? i.sortText?.replace(/^(\d\d)\.9999\./, "$1") : `00${String(n).padStart(3, "0")}`,
+      sortText: n === undefined ? i.sortText?.replace(/^(\d\d)\.9999\./, "$1") : group + String(n).padStart(3, "0"),
     };
   });
 }
@@ -165,7 +179,7 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
       const additionalTextEdits = bring(meant, text, cell(path, text, params.position));
       return { result: { isIncomplete: false, items: items.map((i) => ({ ...i, additionalTextEdits })) } };
     }
-    const items = dotted ? tidy(all) : all;
+    const items = dotted ? tidy(all, undefined, text) : all;
     // All members are here, and each letter after the dot only leaves some of them out: no need to ask again.
     if (dotted) return { result: { isIncomplete: false, items } };
     const short = word.length < 2 && word !== "F" && word !== "T";

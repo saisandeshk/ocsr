@@ -9,7 +9,7 @@ import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
 import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
 import { changes } from "../server/modules/lsp/python/imports.ts";
-import { called, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
+import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { bound, bring, line } from "../server/modules/lsp/python/names.ts";
 import { popular } from "../server/modules/lsp/python/popular.ts";
@@ -184,6 +184,21 @@ test("beside the lines stand values, not what a name is all along", () => {
     atEnds(m, 1, 4, values).map((x) => [x.line, x.after]),
     [[4, "x = tensor([[1., 1.], [1., 1.]])"]],
   );
+});
+
+test("one's own names come before those of a library", () => {
+  const text = `class Net(nn.Module):
+    size: int = 3
+    def __init__(self, n):
+        self.hidden = nn.Linear(4, n)
+        self.out: nn.Module = nn.Linear(n, 3)
+        self.a, self.b = 1, 2
+        if self.a == 2: pass
+        x = self.other
+    async def mix(self, x): ...
+def outside(x): ...
+`;
+  assert.deepEqual([...ownNames(text).keys()], ["size", "hidden", "out", "a", "b", "mix"]);
 });
 
 test("what a library says of itself, set as it was meant", () => {
