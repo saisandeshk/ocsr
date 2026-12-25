@@ -68,6 +68,7 @@ if (location.origin === "ocsr://window" && window === window.top) {
     ears.forEach((f) => f(m));
   });
   addEventListener("pagehide", () => say({ say: "gone" }));
+  addEventListener("pointerdown", (e) => e.isTrusted && e.pointerType !== "mouse" && ipcRenderer.send("touch"), true);
   addEventListener("pageshow", (e) => e.persisted && say({ say: "begun" }));
   const begin = () =>
     scripts({

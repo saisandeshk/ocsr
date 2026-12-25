@@ -40,7 +40,7 @@
   import { emit, on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
   import { sourceViews } from "../../core/registry";
-  import { fail, toast } from "../../core/toast.svelte";
+  import { dismiss, fail, toast } from "../../core/toast.svelte";
   import { offerOf } from "../../../../shared/take";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
@@ -122,6 +122,7 @@
       trail.steps[trail.i].at = m.at;
       mark(m.at);
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
+    else if (m.say === "take" && m.self) offered(m.url, m.name);
     else if (m.say === "take") void keepFile(m.url, m.name).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
@@ -226,6 +227,15 @@
     if (s && s.kind !== "site" && s.kind !== "files") desk.add(s, { after: id });
     else await take(at, { name });
   }
+  /** Nobody has asked for this one, so it waits for a word. A page that comes with many gets one message, for the last of them. */
+  function offered(at: string, name = "") {
+    dismiss(offering);
+    offering = toast(`${siteName(url)} offers ${name || "a file"}`, {
+      ms: 20_000,
+      action: { label: "Put it into the workspace", run: () => void keepFile(at, name).catch(fail) },
+    });
+  }
+  let offering = 0;
   let kin = id; // the last tab opened from here, so that several opened in a row keep their order
   async function beside(href: string, quiet = false) {
     const s = await identify(href);

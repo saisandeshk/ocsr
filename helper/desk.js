@@ -387,15 +387,17 @@ host.listen({
       else if (m.say === "captions") {
         if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
-      else if (m.say === "icon") void picture(m.url).then((data) => report(id, { say: "icon", data }));
-      else if (p.top || ["open", "take", "zoom", "note", "code"].includes(m.say)) {
+      else if (m.say === "icon") {
+        const own = /^data:/.test(m.url) || allowed(m.url, p.url);
+        void (own ? picture(m.url) : Promise.resolve("")).then((data) => report(id, { say: "icon", data }));
+      } else if (p.top || ["open", "take", "zoom", "note", "code"].includes(m.say)) {
         if (m.say === "take" || m.say === "open") led.add(m.url);
         report(id, m);
       }
     };
     settle(p);
   },
-  move(view, { at, url, error, name, menu }) {
+  move(view, { at, url, error, name, self, menu }) {
     const [id, s] = byView(view) ?? [];
     if (!s) return;
     if (at === "loading") report(id, { say: "loading", url });
@@ -409,7 +411,7 @@ host.listen({
     } else if (at === "file") {
       led.add(url);
       report(id, { say: "loaded" });
-      report(id, { say: "take", url, name });
+      report(id, { say: "take", url, name, self });
     } else if (at === "opens") {
       led.add(url);
       report(id, { say: "open", url, quiet: false });
@@ -423,7 +425,7 @@ host.listen({
   /** What a page asks for its dark look: what it needs to look right, what a picture is, a style sheet from another address.
       That one comes without the reader's sign-in, since the page could read it. */
   asked(m, url) {
-    if (m.drawing) return kind(m.drawing);
+    if (m.drawing) return /^data:/.test(m.drawing) || allowed(m.drawing, url) ? kind(m.drawing) : null;
     if (m.fixes) return fixes().then((all) => fixFor(all, m.fixes));
     return m.sheet && allowed(m.sheet, url) ? sheet(m.sheet) : null;
   },

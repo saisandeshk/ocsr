@@ -73,9 +73,23 @@ export function view(/** @type {string} */ url) {
       ears.move(v, { at: "failed", url: e.validatedURL, error: e.errorDescription.replace("ERR_", "") });
   });
   on(["render-process-gone"], () => ears.move(v, { at: "failed", url: own.url, error: "CRASHED" }));
+  on(["enter-html-full-screen"], () => fills(new URL(own.url).host));
+  on(["leave-html-full-screen"], () => full?.remove());
   shell.go(0, url);
   v.src = url;
   return v;
+}
+/** @type {HTMLElement | undefined} */
+let full;
+/** As every browser does: a page that fills the window could draw anything there, also a desk that asks for a password. */
+function fills(/** @type {string} */ host) {
+  full?.remove();
+  const note = (full = document.createElement("div"));
+  Object.assign(note, { className: "full", popover: "manual", role: "status" });
+  note.textContent = `${host} fills the window. Esc leads back.`;
+  document.body.append(note);
+  note.showPopover();
+  setTimeout(() => note.remove(), 5000);
 }
 export function close(/** @type {any} */ v) {
   views.delete(v);
@@ -168,7 +182,7 @@ shell.onLogin(
     box.innerHTML = `<form method="dialog"><h2></h2><p></p><label>Name<input name="name" autocomplete="off" spellcheck="false" autofocus></label><label>Password<input name="word" type="password"></label><menu><button type="button">Cancel</button><button class="go">Sign in</button></menu></form>`;
     const form = box.querySelector("form");
     box.querySelector("h2").textContent = `${host} asks who you are`;
-    box.querySelector("p").textContent = again ? "That was not accepted." : realm;
+    box.querySelector("p").textContent = again ? "That was not accepted." : realm && `It says: “${realm}”`;
     let said = /** @type {string[] | null} */ (null);
     form.onsubmit = () => (said = [form.elements["name"].value, form.elements["word"].value]);
     box.querySelector("button").onclick = () => box.close();

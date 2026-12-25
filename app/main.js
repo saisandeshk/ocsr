@@ -9,7 +9,7 @@ import { laptop, read, save } from "./folder.js";
 import { Link } from "./link.js";
 import { menu, pick } from "./menu.js";
 import { Quiet } from "./quiet.js";
-import { guard, isPage, sites } from "./sites.js";
+import { earned, guard, isPage, sites, touch } from "./sites.js";
 import { Update } from "./update.js";
 
 const here = import.meta.dirname;
@@ -280,25 +280,28 @@ on("opened", () => {
 
 /* ── Names and passwords that a site asks for by itself ──────────────────── */
 
-/** @type {Map<number, (name?: string, word?: string) => void>} */
+/** @type {Map<number, { done: (name?: string, word?: string) => void, by?: Electron.WebContents }>} */
 const asked = new Map();
 let count = 0;
 /** Who has asked once already gets to hear that it was wrong. */
 const before = new Set();
 app.on("login", (e, by, d, who, done) => {
   e.preventDefault();
-  if (!who.isProxy && !isPage(d.url)) return done();
+  // Not again and again by itself: whoever says no would never get out of it.
+  if (!who.isProxy && !(isPage(d.url) && by && earned(by, "login", 30_000))) return done();
   const key = `${by?.id} ${who.host} ${who.realm}`,
     again = before.has(key);
   before.add(key);
   setTimeout(() => before.delete(key), 60_000);
-  asked.set(++count, done);
+  asked.set(++count, { done, by });
   tell("login", count, { host: who.isProxy ? `The proxy ${who.host}` : who.host, realm: who.realm, again });
 });
 on("login", (n, said) => {
-  if (Array.isArray(said)) asked.get(n)?.(String(said[0]), String(said[1]));
-  else asked.get(n)?.();
+  const { done, by } = asked.get(n) ?? {};
   asked.delete(n);
+  if (!Array.isArray(said)) return done?.();
+  if (by && !by.isDestroyed()) touch(by, ["window", "mail", "file"]); // when it was wrong, the site may ask once more
+  done?.(String(said[0]), String(said[1]));
 });
 
 /* ── The way to the machine ──────────────────────────────────────────────── */

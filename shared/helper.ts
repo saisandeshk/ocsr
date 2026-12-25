@@ -146,8 +146,8 @@ export type SiteSays =
   | { say: "icon"; data: string }
   | { say: "scroll"; at: Place }
   | { say: "open"; url: string; quiet: boolean }
-  /** A link to a file was clicked. `name`: what the page calls it. */
-  | { say: "take"; url: string; name?: string }
+  /** A link to a file was clicked. `name`: what the page calls it. `self`: nobody has clicked, the page came with it by itself. */
+  | { say: "take"; url: string; name?: string; self?: boolean }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
   | { say: "code"; text: string; hints: CodeHints }
@@ -177,6 +177,7 @@ export type Move = {
   menu?: { lines: MenuLine[]; x: number; y: number };
   error?: string;
   name?: string;
+  self?: boolean;
 };
 export type Ears = {
   page: (p: Page) => void;
