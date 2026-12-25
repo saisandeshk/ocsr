@@ -140,7 +140,7 @@ function bitsOf(v: Value): [number, number] {
   return bit === undefined ? [parseInt(at, 36) * 8, Number(size) * 8] : [parseInt(at, 36) * 8 + Number(bit), Number(bits)];
 }
 
-export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean; exe?: string; env?: Record<string, string> } = {}): Promise<Report> {
+export async function against(name: string, files: Record<string, string>, o: { main?: string; args?: string[]; stdin?: string; flags?: string; options?: Record<string, any>; limit?: number; dir?: string; memory?: boolean; exact?: boolean; exe?: string; env?: Record<string, string>; /** It runs in a process that the test starts. */ child?: boolean } = {}): Promise<Report> {
   const from = performance.now();
   const limit = o.limit ?? 1500;
   const found = new Map<string, Difference>();
@@ -178,7 +178,7 @@ export async function against(name: string, files: Record<string, string>, o: { 
   const elf = readFileSync(r.exe);
   const { shim } = await recorderTools();
   const g = await underGdb({
-    exe: r.exe, args: (o.args ?? []).join(" "), limit, ask: o.memory === false ? [] : ask, entry: Number(elf.readBigUInt64LE(24)) + bias, files: r.program.files.map((f) => join(dir, f)),
+    child: !!o.child, exe: r.exe, args: (o.args ?? []).join(" "), limit, ask: o.memory === false ? [] : ask, entry: Number(elf.readBigUInt64LE(24)) + bias, files: r.program.files.map((f) => join(dir, f)),
     points: points.map((x) => x + bias), after: later.map((x) => x + bias),
     functions: r.program.functions.map((f) => [f.low + bias, f.high + bias, 4096 - Math.min(0, ...f.vars.filter((v) => v.loc.in === "frame").map((v) => v.loc.at))]),
     env: { ...r.env, LD_PRELOAD: `${poison}:${shim}`, OCSR_TRACE_PRELOAD: poison, OCSR_TRACE_LOG: "900", OCSR_POISON: "1" },
@@ -414,8 +414,10 @@ function exercises(): Job[] {
       const name = `${relative(top, home)}/${main}:`;
       const tests = join(home, "tests" + extname(main));
       if (existsSync(tests)) {
-        const ids = [...readFileSync(tests, "utf8").matchAll(/^TEST\((\w+)\)/gm)].map((m) => m[1]);
-        for (const id of right ? ids.slice(0, 4) : ids.slice(1, 2)) jobs.push({ name: name + id, files, o: { main }, test: [tests, id] });
+        const checks = readFileSync(tests, "utf8");
+        const ids = [...checks.matchAll(/^TEST\((\w+)\)/gm)].map((m) => m[1]);
+        const own = (id: string) => /\bfork\(\)/.test(checks) || checks.split(/^(?=TEST\()/m).some((x) => x.startsWith(`TEST(${id})`) && x.includes("check_program("));
+        for (const id of right ? ids.slice(0, 4) : ids.slice(1, 2)) jobs.push({ name: name + id, files, o: { main, child: own(id) }, test: [tests, id] });
       } else if (/\bmain\s*\(/.test(all[main]))
         for (const c of cases.slice(0, right ? 3 : 1))
           jobs.push({ name: name + c.name, files: { ...files, ...Object.fromEntries(Object.entries(c.files ?? {}).filter((x) => x[1] !== null)) }, o: { main, args: c.args ? c.args.split(/\s+/) : [], stdin: c.stdin ?? "", flags: main.endsWith(".rs") ? "" : "-pthread" } });

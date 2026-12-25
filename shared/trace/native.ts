@@ -684,7 +684,7 @@ export class NativeTimeline extends Timeline {
     const since = id[0] === "u" ? this.calls[Number(of)].start : id[0] === "m" ? this.blocks[Number(of)].born : 0;
     return { at: parseInt(at, 36), size: Number(size), since: since - 1, passed: id[0] === "k" || id[0] === "m" };
   }
-  private unnamed(at: number, size: number, n: number): Owner | undefined {
+  private unnamed(at: number, size: number, n: number, alive = false): Owner | undefined {
     const id = `${at.toString(36)}.${size}`;
     const found = (id: string): Owner => ({ id, type: -1, name: "", frame: 0, ...this.nameless(id) });
     const b = this.blockAt(at, n);
@@ -710,7 +710,7 @@ export class NativeTimeline extends Timeline {
         !within(v.scope, here) &&
         this.firstIn(call.id, v.scope, n) < n,
     );
-    return at < end || was ? undefined : found(`u${id}.${call.id}`);
+    return at < end || (was && !alive) ? undefined : found(`u${id}.${call.id}`);
   }
   /** Whether a library keeps this memory. What is in it is not known. */
   private elsewhere(at: number) {
@@ -883,7 +883,7 @@ export class NativeTimeline extends Timeline {
     n: number,
   ): Value {
     const address = this.word(at);
-    const to = this.target(address, t.to, n);
+    const to = this.target(address, t.to, n, name === "this");
     const v: Value = { name, type: label, kind: "pointer", text: "", place, set, to };
     const target = this.type(t.to);
     const seen = to.state === "ok" && !this.elsewhere(address);
@@ -943,7 +943,8 @@ export class NativeTimeline extends Timeline {
   private readable(at: number, n: number) {
     return this.memory.pages.has(Math.floor(at / PAGE)) || this.blockAt(at, n) >= 0;
   }
-  private target(address: number, type: number, n: number): Target {
+  /** `alive`: what a member function runs for is there, also while it is being made in the place of one that has gone. */
+  private target(address: number, type: number, n: number, alive = false): Target {
     if (!address) return { state: "null" };
     if (this.functionAt(address)) return { state: "function" };
     const size = this.sizeOf(type);
@@ -968,7 +969,7 @@ export class NativeTimeline extends Timeline {
     if (before && before.state === "ok" && before.o.at + before.o.size === address && this.endsWith(before.o, t))
       return { state: "end", id: before.o.id };
     if (here) return { state: here.state, id: here.o.id };
-    const o = this.unnamed(address, size, n);
+    const o = this.unnamed(address, size, n, alive);
     if (!o) return { state: this.elsewhere(address) ? "ok" : this.onStack(address) ? "gone" : "wild" };
     return !t || t.k === "char" || t.k === "opaque" || t.k === "function" ? { state: "ok" } : { state: "ok", id: o.id };
   }
@@ -1171,9 +1172,13 @@ export class NativeTimeline extends Timeline {
     const nothing = () => (why ? v("opaque", why, { set: true }) : v("opaque", "not made yet", { set: false }));
     // What lies there from before may look like one that is empty, or like the one that was there.
     if (!this.isSet(at, t.size || 1, o, n)) return nothing();
+    /** A mapped file is read page by page, when the program comes to it. */
+    const unread = (address: number, x: Owner) =>
+      x.id[0] === "b" && this.blocks[Number(x.id.slice(1))].file && !this.isSet(address, 1, x, n);
     const held = (address: number, size: number): Owner | null => {
       const x = this.ownerAt(address, n);
       if (x?.id[0] === "b" && this.blocks[Number(x.id.slice(1))].died <= n) why = "freed";
+      else if (x && size && unread(address, x)) why = "not read yet";
       if (x) return !why && x.at + x.size >= address + size ? x : null;
       if (!address) return null;
       const u = this.unnamed(address, size, n);
@@ -1192,7 +1197,10 @@ export class NativeTimeline extends Timeline {
       total: number,
       map = false,
     ): Value => {
-      const items = places.map((p, i) => kept(this.value(String(i), of, p.at, p.o, n, depth + 1)));
+      const items = places.map((p, i) => {
+        const x = this.value(String(i), of, p.at, p.o, n, depth + 1);
+        return unread(p.at, p.o) ? x : kept(x);
+      });
       if (map) for (const x of items) x.items?.forEach(kept);
       if (map)
         for (const x of items) {

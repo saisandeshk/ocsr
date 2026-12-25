@@ -25,7 +25,12 @@ extern char *__curbrk __attribute__((weak)); extern void *__libc_malloc(size_t),
 #define CALLER ((uint64_t)__builtin_return_address(0))
 #define HOOK __attribute__((visibility("default")))
 
-static log_t *shared;
+static log_t *shared; static uint32_t own_pid;
+// Two processes may write into the log until one of them is recorded. Then it is that one's alone.
+static bool logged(void) {
+    const uint32_t owner = shared ? __atomic_load_n(&shared->owner, __ATOMIC_ACQUIRE) : 0; if (owner && owner != own_pid) shared = NULL;
+    return shared;
+}
 
 // The recorder empties the log at every stop. A library call that fills it alone asks for one.
 static void wait_for_room(void) { __atomic_store_n(&shared->full, 1, __ATOMIC_RELEASE); raise(SIGTRAP); }
@@ -35,7 +40,7 @@ static entry_t *place(void) {
     return &shared->entry[n % LOG_SIZE];
 }
 static void note(uint32_t op, const void *at, uint64_t size, uint64_t more) {
-    if (!shared) return;
+    if (!logged()) return;
     entry_t *e = place(); e->at = (uint64_t)at; e->size = size; e->more = more; e->held = 0; __atomic_store_n(&e->op, op, __ATOMIC_RELEASE);
 }
 
@@ -53,7 +58,7 @@ static size_t leftover(const char *p, size_t n) {
 // The recorder gets a copy of that, or it would take it for something the program has stored. The first `own` bytes
 // are the program's: they were there before realloc made the block larger, or have just been filled.
 static void given(void *p, size_t size, uint64_t caller, size_t own, size_t held) {
-    if (!shared) return;
+    if (!logged()) return;
     held = held > own ? held - own : 0; const char *from = (char *)p + own;
     entry_t *e = place(); e->at = (uint64_t)p; e->size = size; e->more = caller; e->from = (uint64_t)from; e->held = held;
     if (held) {
@@ -111,7 +116,7 @@ NEW(_ZnamSt11align_val_t, (size_t n, size_t a), (n, a), __libc_memalign(a, n + !
 /* ── Memory from the system ──────────────────────────────────────────────── */
 
 static size_t pages(size_t n) { return (n + 4095) & -4096UL; }
-static void mapped(const void *p, size_t n, int what, uint64_t caller) { if (!shared) return; entry_t *e = place(); e->at = (uint64_t)p; e->size = n; e->more = caller; e->from = what; e->held = 0; __atomic_store_n(&e->op, LOG_MAP, __ATOMIC_RELEASE); }
+static void mapped(const void *p, size_t n, int what, uint64_t caller) { if (!logged()) return; entry_t *e = place(); e->at = (uint64_t)p; e->size = n; e->more = caller; e->from = what; e->held = 0; __atomic_store_n(&e->op, LOG_MAP, __ATOMIC_RELEASE); }
 HOOK void *mmap(void *at, size_t n, int prot, int flags, int fd, off_t off) {
     void *p = __mmap(at, n, prot, flags, fd, off); if (p == MAP_FAILED) return p;
     if (prot & PROT_READ) mapped(p, n, (flags & MAP_ANONYMOUS ? 0 : MAP_IS_FILE) | ((flags & MAP_TYPE) == MAP_PRIVATE ? 0 : MAP_IS_SHARED), CALLER); else if (flags & MAP_FIXED) note(LOG_UNMAP, p, pages(n), 0);
@@ -136,7 +141,8 @@ HOOK int brk(void *to) { char *old = __sbrk(0); if (__sbrk((char *)to - old) == 
 
 #include "library.h"
 
-static void forked(void) { shared = NULL; }   // a child has its own memory, but would write into our log
+// A child has its own memory, but would write into our log. As long as nothing of the reader's has run, it may be the one that will.
+static void forked(void) { if (shared && !shared->owner) own_pid = getpid(); else shared = NULL; }
 
 __attribute__((constructor)) static void begin(void) {
     const char *fd = getenv("OCSR_TRACE_LOG"); if (!fd) return;
@@ -145,5 +151,5 @@ __attribute__((constructor)) static void begin(void) {
     const char *before = getenv("OCSR_TRACE_PRELOAD"); if (before && *before) setenv("LD_PRELOAD", before, 1); else unsetenv("LD_PRELOAD");
     unsetenv("OCSR_TRACE_LOG"); unsetenv("OCSR_TRACE_PRELOAD"); setvbuf(stdout, NULL, _IOLBF, 0);
     theirs = dlsym(RTLD_DEFAULT, "malloc"); if (theirs == ours) theirs = NULL;
-    if (p != MAP_FAILED) { ((log_t *)p)->out = (uint64_t)&stdout; __atomic_store_n(&shared, p, __ATOMIC_RELEASE); pthread_atfork(NULL, NULL, forked); }
+    own_pid = getpid(); if (p != MAP_FAILED) { ((log_t *)p)->out = (uint64_t)&stdout; __atomic_store_n(&shared, p, __ATOMIC_RELEASE); pthread_atfork(NULL, NULL, forked); }
 }

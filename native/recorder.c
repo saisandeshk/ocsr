@@ -247,6 +247,43 @@ static void differences(uint64_t sp, bool with_stack, uint64_t below) {
     if (by_page && pwrite(clear_refs, "4", 1, 0) != 1) by_page = false;
 }
 
+/* ── Which process it is ─────────────────────────────────────────────────── */
+
+// A test may start the reader's program in a process of its own. Where a line of it will run first nobody knows, so until then all
+// processes are kept, and the one that comes to such a line is the one that is recorded. The others go on alone.
+static pid_t first_pid, kin[64]; static int kin_count; static bool output_apart;
+static bool is_kin(int tid) { for (int i = 0; i < kin_count; i++) if (kin[i] == tid) return true; return false; }
+static int open_of(pid_t p, const char *what, int flags) { char path[64]; snprintf(path, sizeof path, "/proc/%d/%s", p, what); return open(path, flags | O_CLOEXEC); }
+static bool open_memory(void) {
+    memory = open_of(pid, "mem", O_RDWR); pagemap = open_of(pid, "pagemap", O_RDONLY); clear_refs = marks_pages() ? open_of(pid, "clear_refs", O_WRONLY) : -1; return memory >= 0;
+}
+// Takes our marks out of a process that has its own copy of the code.
+static void unmark(pid_t p) {
+    const int f = open_of(p, "mem", O_RDWR); if (f < 0) return;
+    for (int i = 0; i < stop_count; i++) if (pwrite(f, stops[i].code, TRAP_SIZE, stops[i].at) < 0) break;
+    close(f);
+}
+static void follow(pid_t child) {
+    for (int i = 0; i < kin_count; i++) if (kin[i] == child) kin[i] = pid;
+    close(memory); if (pagemap >= 0) close(pagemap); if (clear_refs >= 0) close(clear_refs);
+    pid = child; forked = true; if (!open_memory()) die("The program's memory could not be opened: %s.", strerror(errno));
+    // What it prints may go into a file of its own, where the test looks for it.
+    struct stat ours, its; const int to = open_of(pid, "fd/1", O_RDONLY | O_NONBLOCK);
+    if (to >= 0 && !fstat(to, &its) && S_ISREG(its.st_mode) && !fstat(output[0], &ours) && (its.st_ino != ours.st_ino || its.st_dev != ours.st_dev)) output[0] = to, output_apart = true, output_seen = 0; else if (to >= 0) close(to);
+}
+// One of the others has stopped. It may have come to a mark of ours before that was taken out.
+static void leave(int tid, int sig, int event) {
+    for (int i = 0; i < kin_count; i++) if (kin[i] == tid) kin[i--] = kin[--kin_count];
+    if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK || event == PTRACE_EVENT_CLONE) { unsigned long child = 0; int st; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child); while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ; ptrace(PTRACE_DETACH, child, 0, 0); }
+    regs_t r;
+    if (sig == SIGTRAP && !event && !ptrace(PTRACE_GETREGS, tid, 0, &r)) { const uint64_t at = PC(&r) - TRAP_SIZE; if (at >= text_lo && at < text_hi && stop_at[at - text_lo] >= 0) PC(&r) = at, ptrace(PTRACE_SETREGS, tid, 0, &r); }
+    ptrace(PTRACE_DETACH, tid, 0, event || (sig & 0x7f) == SIGTRAP ? 0 : sig);
+}
+// The process that began it all has its own work to end: it looks at what the program did, and takes away what it has made for it.
+static void wait_for_kin(void) {
+    int st; for (int i = 0; pid != first_pid && i < 100; i++) { const int tid = waitpid(-1, &st, __WALL | WNOHANG); if (tid > 0 && WIFSTOPPED(st)) leave(tid, WSTOPSIG(st), st >> 16); else if (tid == first_pid) return; else if (tid <= 0) usleep(20000); }
+}
+
 /* ── What happened since the last stop ───────────────────────────────────── */
 
 // Both streams go to the end of one file, so what they say is in the order it was said. Whoever wrote last stands at the end of the file.
@@ -261,7 +298,7 @@ static void drain_output(void) {
     const uint64_t size = s.st_size, first = lseek(output[0], 0, SEEK_CUR), second = lseek(output[1], 0, SEEK_CUR); output_grew = true;
     if (size < output_seen) output_seen = 0;   // it has emptied the file: /dev/stdout opened anew
     if (output_seen >= OUTPUT_LIMIT) { output_seen = size; return; }
-    said(first > second, MIN(MIN(first, second), OUTPUT_LIMIT)); said(second > first, MIN(size, OUTPUT_LIMIT));
+    if (output_apart) said(0, MIN(size, OUTPUT_LIMIT)); else said(first > second, MIN(MIN(first, second), OUTPUT_LIMIT)), said(second > first, MIN(size, OUTPUT_LIMIT));
     if (size >= OUTPUT_LIMIT) byte(&out, T_NOTE), byte(&out, NOTE_OUTPUT_CUT), number(&out, 0);
 }
 // What it has printed and not sent yet waits in the buffer of its stdout, and is lost if it dies before the line ends.
@@ -352,7 +389,8 @@ static void drain_calls(void) {
 static uint64_t nanoseconds(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000ULL + t.tv_nsec; }
 static void step(const regs_t *r, int point, int function, uint64_t cfa, bool with_stack) {
     if (!begun) {
-        begun = true; byte(&out, T_BEGIN); number(&out, bias); number(&out, tls_size ? THREAD_BASE(r) - ((tls_size + tls_align - 1) & -tls_align) : 0); number(&out, args_at); number(&out, args_count); number(&out, names_count); tell_others();
+        begun = true; __atomic_store_n(&shared->owner, (uint32_t)pid, __ATOMIC_RELEASE); for (int i = 0; i < kin_count; i++) unmark(kin[i]);
+        byte(&out, T_BEGIN); number(&out, bias); number(&out, tls_size ? THREAD_BASE(r) - ((tls_size + tls_align - 1) & -tls_align) : 0); number(&out, args_at); number(&out, args_count); number(&out, names_count); tell_others();
         for (int i = 0; i < stop_count; i++) if (stops[i].after >= 0) { byte(&out, T_POINT); number(&out, stops[i].after); number(&out, stops[i].at - bias); }
         for (int i = 0; i < constant_count; i++) { const size_t n = constants[i].hi - constants[i].lo; uint8_t *now = reserve(n), *zero = reserve(n); if (peek(constants[i].lo, now, n)) compare(constants[i].lo, now, zero, n); munmap(now, n); munmap(zero, n); }
         if (tls_size) { const uint64_t n = (tls_size + tls_align - 1) & -tls_align; add_range(THREAD_BASE(r) - n, THREAD_BASE(r), n, false); }
@@ -456,6 +494,7 @@ static uint64_t frame_of(const stop_t *s, const regs_t *r) {
     const function_t *f = &functions[s->function]; return f->round != -1 ? (reg_value(r, 6) + f->round_from) & f->round : reg_value(r, s->rule.reg) + s->rule.off;
 }
 static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
+    if (!begun && tid != pid && s->point >= 0 && !functions[s->function].library && is_kin(tid)) follow(tid);
     PC(r) = s->at; if (tid != pid || functions[s->function].library) busy(s->function); else for (int i = 0; muted_count && i < function_count; i++) if (functions[i].muted) mute(i, false);
     if (tid == pid && !finished) {
         const uint64_t cfa = s->point >= 0 || s->after >= 0 ? frame_of(s, r) : 0;
@@ -467,7 +506,7 @@ static void at_breakpoint(int tid, const stop_t *s, regs_t *r) {
         if (s->result) { uint8_t v[80]; const int mask = functions[s->function].result, n = mask ? results(tid, r, mask, v) : 0; byte(&out, T_RESULT); byte(&out, n); bytes(&out, v, n); }
         if (steps - resumed_at >= limit || sent + out.n - resumed_bytes > BYTES_LIMIT || compared > SECONDS_LIMIT * 1000000000ULL) {   // a lot of steps, a lot to send, or a lot of memory to look at
             byte(&out, T_PAUSE); flush(); char c = 0; while (read(3, &c, 1) < 0 && errno == EINTR) ;
-            if (c != 'm') { kill(pid, SIGKILL); exit(0); }
+            if (c != 'm') { kill(pid, SIGKILL); wait_for_kin(); exit(0); }
             resumed_at = steps; resumed_bytes = sent; compared = 0;
         }
     }
@@ -508,13 +547,10 @@ static void at_event(int tid, int event) {
     if (event == PTRACE_EVENT_CLONE || event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK) {
         int st; while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ;
         const bool thread = event == PTRACE_EVENT_CLONE;
-        if (!finished && (begun || !thread)) { byte(&out, T_NOTE); byte(&out, thread ? NOTE_THREAD : NOTE_FORK); number(&out, thread ? (unsigned long)++thread_count : child); if (thread) tell_others(); }
-        if (event == PTRACE_EVENT_FORK) {   // the child has its own copy of the code: take our marks out of it and let it go
-            forked = true;
-            char path[64]; snprintf(path, sizeof path, "/proc/%lu/mem", child); const int f = open(path, O_RDWR | O_CLOEXEC);
-            if (f >= 0) { for (int i = 0; i < stop_count; i++) if (pwrite(f, stops[i].code, TRAP_SIZE, stops[i].at) < 0) break; close(f); }
-            ptrace(PTRACE_DETACH, child, 0, 0);
-        } else ptrace(go, child, 0, 0);
+        if (!finished && begun) { byte(&out, T_NOTE); byte(&out, thread ? NOTE_THREAD : NOTE_FORK); number(&out, thread ? (unsigned long)++thread_count : child); if (thread) tell_others(); }
+        if (event == PTRACE_EVENT_FORK && !begun && kin_count < (int)(sizeof kin / sizeof *kin)) { kin[kin_count++] = child; ptrace(go, child, 0, 0); }
+        else if (event == PTRACE_EVENT_FORK) forked = true, unmark(child), ptrace(PTRACE_DETACH, child, 0, 0);
+        else ptrace(go, child, 0, 0);
     } else if (event == PTRACE_EVENT_EXEC) {
         if (tid == pid && begun && !finished) { byte(&out, T_NOTE); byte(&out, NOTE_EXEC); number(&out, 0); finished = true; flush(); }
         ptrace(PTRACE_DETACH, tid, 0, 0); return;
@@ -561,8 +597,8 @@ static void start(const char *shim, char **argv) {
     close(log); int st; waitpid(pid, &st, 0); if (!WIFSTOPPED(st)) die("The program could not be started.");
     if (ptrace(PTRACE_SETOPTIONS, pid, 0, PTRACE_O_EXITKILL | PTRACE_O_TRACESYSGOOD | PTRACE_O_TRACEEXEC | PTRACE_O_TRACECLONE | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK | PTRACE_O_TRACEEXIT)) die("This machine does not let one program follow another (ptrace: %s).", strerror(errno));
     ptrace(PTRACE_CONT, pid, 0, 0); waitpid(pid, &st, 0); if (st >> 8 != (SIGTRAP | PTRACE_EVENT_EXEC << 8)) die("The program could not be started.");
-    char path[64]; snprintf(path, sizeof path, "/proc/%d/mem", pid); memory = open(path, O_RDWR | O_CLOEXEC); if (memory < 0) die("The program's memory could not be opened: %s.", strerror(errno));
-    snprintf(path, sizeof path, "/proc/%d/pagemap", pid); pagemap = open(path, O_RDONLY | O_CLOEXEC); snprintf(path, sizeof path, "/proc/%d/clear_refs", pid); clear_refs = marks_pages() ? open(path, O_WRONLY | O_CLOEXEC) : -1;
+    first_pid = pid; if (!open_memory()) die("The program's memory could not be opened: %s.", strerror(errno));
+    char path[64];
     char *exe = own_file; uint64_t lo, hi; const ssize_t n = readlink((snprintf(path, sizeof path, "/proc/%d/exe", pid), path), exe, sizeof own_file - 1); if (n <= 0) die("The program's file is not where it was."); exe[n] = 0; if (!mapping(0, exe, &lo, &hi, NULL)) die("The program is not in memory.");
     file_lo = lo; bias = lo - (first_segment & -PAGE); regs_t r; ptrace(PTRACE_GETREGS, pid, 0, &r); if (!mapping(SP(&r), NULL, &lo, &hi, NULL)) die("The program has no stack.");
     // The arguments and the environment lie above main's frame. A program may write into them: strtok does.
@@ -594,7 +630,8 @@ int main(int argc, char **argv) {
         if (tid < 0) { if (errno == EINTR) { if (begun) drain_output(); flush(); continue; } break; }
         if (!WIFSTOPPED(st)) { if (tid == pid) break; continue; }
         const int sig = WSTOPSIG(st), event = st >> 16;
-        if (sig == (SIGTRAP | 0x80)) at_syscall(tid);
+        if (begun && is_kin(tid)) leave(tid, sig, event);
+        else if (sig == (SIGTRAP | 0x80)) at_syscall(tid);
         else if (event == PTRACE_EVENT_STOP) ptrace(go, tid, 0, 0);
         else if (event) at_event(tid, event);
         else {
@@ -604,5 +641,5 @@ int main(int argc, char **argv) {
         }
         if (out.n > 64 << 10) flush();
     }
-    drain_output(); byte(&out, T_END); byte(&out, crashed || WIFSIGNALED(st)); number(&out, crashed ? crashed : WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st)); flush(); return 0;
+    drain_output(); byte(&out, T_END); byte(&out, crashed || WIFSIGNALED(st)); number(&out, crashed ? crashed : WIFSIGNALED(st) ? WTERMSIG(st) : WEXITSTATUS(st)); flush(); wait_for_kin(); return 0;
 }

@@ -389,6 +389,7 @@ def calls(f):
 
 
 def main():
+    global inferior
     for line in ("startup-with-shell off", "disable-randomization on", "pagination off", "confirm off", "breakpoint always-inserted on", "print thread-events off", "print inferior-events off", "print frame-arguments none", "debuginfod enabled off", "max-value-size unlimited", "print symbol-loading off", "print elements unlimited"):
         gdb.execute("set " + line)
     gdb.execute("handle all nostop noprint pass", to_string=True)
@@ -408,9 +409,16 @@ def main():
     if gdb.newest_frame().pc() != job["entry"]:  # a program without libraries begins there
         gdb.execute("tbreak *%#x" % job["entry"], to_string=True)  # the libraries are in place by then
         gdb.execute("continue", to_string=True)
+    if job["child"]:  # a test that runs the program in a process of its own
+        gdb.execute("set follow-fork-mode child")
+        gdb.execute("tcatch fork", to_string=True)
+        gdb.execute("continue", to_string=True)
+        gdb.execute("stepi", to_string=True)
+        gdb.execute("set follow-fork-mode parent")
+        inferior = gdb.selected_inferior()
     for at in sorted(points | after):
         b = gdb.Breakpoint("*%#x" % at, internal=True)
-        b.silent, b.thread = True, 1  # two threads at once, and gdb loses a stop
+        b.silent, b.thread = True, gdb.selected_thread().global_num  # two threads at once, and gdb loses a stop
     lows, last, stops = {f[0]: f[2] for f in functions}, None, 0
     while stops < job["limit"]:
         gdb.execute("continue", to_string=True)

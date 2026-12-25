@@ -2,11 +2,12 @@
 // trace.test.ts, and trace.gdb.test.ts holds larger ones against gdb; here is what neither can tell.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { root } from "./lib/desk.ts";
 import { find, record, tested, zig } from "./lib/record.ts";
+import { scratch } from "./lib/scratch.ts";
 import { flagsFor } from "../server/modules/trace/native.ts";
 import type { State, Timeline, Value } from "../shared/trace/timeline.ts";
 
@@ -388,6 +389,111 @@ test("C++: one test of an exercise, where main and malloc are not the reader's",
     made: "7",
     room: "{first: ?, last: 7}",
   });
+});
+
+test("C: a test that starts the program in a process of its own is recorded there", { skip: !has("gcc") }, async () => {
+  const dir = scratch("ocsr-own-process");
+  writeFileSync(
+    join(dir, "tests.c"),
+    `#include "check.h"
+TEST(once) { struct check_ran r = check_program("3\\n", 2); CHECK_STR(r.out, "9\\n"); }
+TEST(another_first) { if (!fork()) _exit(0); wait(NULL); struct check_ran r = check_program("4\\n", 2); CHECK_STR(r.out, "16\\n"); }
+TEST(it_crashes) { check_program("5\\n", 2); }
+`,
+  );
+  const files = {
+    "square.c": `#include <stdio.h>
+#include <stdlib.h>
+int main(void) {
+    int *n = malloc(sizeof *n), *none = NULL;
+    if (scanf("%d", n) != 1) return 1;
+    if (*n == 5) *none = 1;
+    printf("%d\\n", *n * *n);
+    free(n);
+    return 0;
+}
+`,
+  };
+  const told: Record<string, unknown> = {};
+  for (const id of ["once", "another_first", "it_crashes"]) {
+    const { end, ...made } = await tested(join(dir, "tests.c"), id, files);
+    const { t } = await record(files, made);
+    end();
+    told[id] = [t.line(t.length - 1), t.state(t.length - 1).frames.map((f) => f.name), t.printedBefore(Infinity).map((o) => o.text).join(""), t.ending?.ok, t.ending?.signal]; // prettier-ignore
+  }
+  assert.deepEqual(told, {
+    once: [10, ["main"], "9\n", true, undefined],
+    another_first: [10, ["main"], "16\n", true, undefined],
+    it_crashes: [6, ["main"], "", false, "SIGSEGV"],
+  });
+});
+
+test(
+  "C++: what shows a part of a mapped file has nothing to show before that is read",
+  { skip: !has("g++") },
+  async () => {
+    const { t } = await record({
+      "a.cpp": `#include <fcntl.h>
+#include <span>
+#include <string_view>
+#include <sys/mman.h>
+#include <unistd.h>
+int main() {
+    int fd = open("a.bin", O_RDWR | O_CREAT | O_TRUNC, 0644);
+    if (write(fd, "Hi there", 8) != 8) return 1;
+    const char *p = (const char *)mmap(nullptr, 8, PROT_READ, MAP_PRIVATE, fd, 0);
+    std::string_view text{p, 2};
+    std::span<const unsigned char> bytes{(const unsigned char *)p, 3};
+    int first = 0;
+    first = p[0];
+    munmap((void *)p, 8);
+    return first != 'H';
+}
+`,
+    });
+    assert.deepEqual(at(t, 13, "text bytes"), { text: "not read yet", bytes: "not read yet" });
+    assert.deepEqual(at(t, 14, "text bytes"), { text: '"Hi"', bytes: "[72, 105, 32]" });
+  },
+);
+
+test("C++: an object that is made where one of an earlier block was is there", { skip: !has("g++") }, async () => {
+  const { t } = await record({
+    "a.cpp": `#include <optional>
+#include <vector>
+struct leaf {
+    std::vector<int> all;
+    int next;
+};
+struct node {
+    int first;
+    std::vector<int> rest;
+};
+std::optional<leaf> last(int n) {
+    if (n < 2) return {};
+    return leaf{{n}, n};
+}
+std::optional<node> read(int n) {
+    node made{n, {n, n + 1}};
+    return made;
+}
+int walk() {
+    int at = 0;
+    for (int i = 0; i < 5; i++) {
+        if (auto l = last(at)) return l->next;
+        auto it = read(at);
+        if (!it) return 1;
+        at = it->rest.back();
+    }
+    return 0;
+}
+int main() { return walk() - 2; }
+`,
+  });
+  const states = [...t.stops].flatMap((n) => {
+    const [f] = t.state(n).frames;
+    return f?.name === "node::node" ? (f.vars.find((v) => v.name === "this")?.to?.state ?? "") : [];
+  });
+  assert.deepEqual(states, ["ok", "ok"]);
 });
 
 test("Rust: references to what has no name, and a variable without a value", { skip: !has("rustc") }, async () => {

@@ -1815,7 +1815,7 @@ export function describe(
         if (k.tag === T.function && k.low !== undefined && k.high > k.low) {
           const line = Number(e.get(k, "line") ?? 0);
           const fn: Fn = {
-            name: scopeName(k),
+            name: scopeName(k).replace(/^your_main$/, "main"), // what the tests of an exercise call it, which have one too
             file: -1,
             line,
             low: k.low,
