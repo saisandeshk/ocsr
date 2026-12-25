@@ -286,7 +286,8 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   });
 
   test("a page that names no colors has white paper under it, as in a browser, and none when it is made dark", async () => {
-    const under = () => h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background);
+    const under = () =>
+      h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.backgroundColor);
     await go(t.url + "/bare");
     await at("/bare");
     await h.until(async () => (await under()) === "", "the desk's own under a page that the desk recolors");
@@ -302,7 +303,7 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     const seen = new Set<string>();
     const sheet = () => f.evaluate(() => getComputedStyle(document.body ?? document.documentElement).backgroundColor);
     await h.until(async () => {
-      seen.add(await h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.background));
+      seen.add(await h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.backgroundColor));
       return !["rgba(0, 0, 0, 0)", "rgb(253, 246, 227)"].includes(await sheet());
     }, "its dark look");
     assert.deepEqual([...seen], [""]);
