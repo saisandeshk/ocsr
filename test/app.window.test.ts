@@ -227,7 +227,7 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await a().getByRole("button", { name: "More" }).first().click();
     await a().getByRole("menuitemradio", { name: "Advertising" }).click();
     await h.until(async () => (await tabs())[0] === "An advertisement ran", "what was kept out");
-    assert.equal(await (await at("/noisy")).locator(".ad-banner").isVisible(), true);
+    await (await at("/noisy")).locator(".ad-banner").waitFor(); // it is seen once the page has its dark look
   });
 
   test("a page that is too wide becomes smaller, and another tab of the same site keeps its own size", async () => {

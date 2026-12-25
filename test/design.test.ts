@@ -149,11 +149,21 @@ test("lines run through both sides, and nothing is wider than its pane", async (
 });
 
 test("a desk that is left while it loads keeps its tabs", async () => {
+  /** The browser itself refuses while one page is taking the place of the other. A hand presses the key again. */
+  const reload = async (until: "commit" | "load") => {
+    for (let left = 5; ; left--)
+      try {
+        return await a.page.reload({ waitUntil: until });
+      } catch (e) {
+        if (!left || !/Not attached to an active page/.test(String(e))) throw e;
+        await a.page.waitForTimeout(100);
+      }
+  };
   for (const wait of [0, 40, 120]) {
-    await a.page.reload({ waitUntil: "commit" });
+    await reload("commit");
     await a.page.waitForTimeout(wait);
   }
-  await a.page.reload();
+  await reload("load");
   await all(4);
   assert.deepEqual(await kept(), tabs);
 });
