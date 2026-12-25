@@ -11,6 +11,7 @@ import { apart, format } from "../cells/checks.ts";
 import { names } from "../files.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { lookUp } from "./docs.ts";
+import { forget } from "./python/index.ts";
 import { specs } from "./servers.ts";
 import { Session } from "./session.ts";
 
@@ -28,7 +29,15 @@ export default function (app: App) {
       name,
       dir,
       tools,
-      python: async () => (await app.use<Pythons>("pythons").pick(dir)).python,
+      async python({ open, all, folders }, now) {
+        const pythons = app.use<Pythons>("pythons");
+        const lacks = async (modules: string[], one?: string) => {
+          const p = await pythons.pick(dir, modules, dir, false, one);
+          return { python: p.python, n: p.missing.filter((m) => !folders.has(m)).length };
+        };
+        const best = await lacks(all).then((p) => (p.n ? lacks(open) : p));
+        return now && (await lacks(open, now)).n <= best.n ? now : best.python;
+      },
       files: () => names(dir).map((p) => join(dir, p)),
       ended: () => sessions.get(key) === s && sessions.delete(key),
     });
@@ -103,6 +112,7 @@ export default function (app: App) {
   app.on("workspaces", () => void drop((s) => !existsSync(s.dir)));
   app.onClose(async () => {
     clearInterval(pulse);
+    forget();
     await drop(() => true);
   });
 

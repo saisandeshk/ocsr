@@ -4,11 +4,16 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
+import { imports } from "../../../shared/python.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
 import { fitting, seen } from "../cells/checks.ts";
 import { certain, telling } from "./certain.ts";
 import { cHover, complaint } from "./clang.ts";
+import python_, { modules, warm } from "./python/index.ts";
+import { types } from "./python/types.ts";
+import { wanted, type Wanted } from "./python/wanted.ts";
 import { fromRustc } from "./rustc.ts";
+import type { Message, Session } from "./session.ts";
 import * as slips from "./slips.ts";
 import { brief, python, rust } from "./wording.ts";
 
@@ -16,20 +21,38 @@ import { brief, python, rust } from "./wording.ts";
 export type Place = {
   dir: string;
   tools: Tools;
-  /** The Python that runs this folder's programs. */
-  python: () => Promise<string>;
+  /** The Python that has what the programs want. `now`: the one in use, which stays while no other has more of it. */
+  python: (w: Wanted, now?: string) => Promise<string>;
   files: () => string[];
   open: () => string[];
+  /** What is written in the files that are open. */
+  texts: () => string[];
   memo: Record<string, any>;
+  /** The settings have changed: the server gets them again. */
+  follow: () => void;
+  /** What is being prepared, for the line at the bottom of the window. Nothing when it is done. */
+  tell: (what: string) => void;
 };
 export type Launch = { cmd: string; args: string[]; env?: Record<string, string>; init?: any };
+/** A question on its way: `ask` passes it on to the server. */
+export type Around = {
+  place: Place;
+  session: Session;
+  path: string;
+  text: string;
+  params: any;
+  ask: () => Promise<Message>;
+};
 export type Spec = {
   tool: string;
   launch: (p: Place) => Promise<Launch>;
   /** What the server may ask for. Asked again when files come and go, and sent on when the answer changed. */
   settings?: (p: Place) => any;
-  /** Slow preparation that may finish after the server is up. The settings are asked again afterwards. */
-  later?: (p: Place) => Promise<unknown>;
+  /** Slow preparation that may finish after the server is up. The settings are asked again afterwards. `more`: only because a text
+   *  wants something new. */
+  later?: (p: Place, more?: boolean) => Promise<unknown>;
+  /** What a text wants of its surroundings. When there is something new, they are prepared again. */
+  wants?: (text: string) => string[];
   /** It only reports problems when asked. */
   pull?: boolean;
   /** It learns of a file that changed or went while closed only by being shown it. */
@@ -44,6 +67,12 @@ export type Spec = {
   diagnose?: (d: any, all: any[], text: string) => any;
   /** Changes an answer on its way out. `text` is the document it is about, `asked` what was asked. */
   mend?: Record<string, (result: any, text: string, asked: any) => any>;
+  /** Takes a question on its way, to add to what the server says or to answer it from elsewhere. */
+  around?: Record<string, (x: Around) => Promise<Message>>;
+  /** Asks ahead of the reader what a text will make them ask. */
+  warm?: (p: Place, session: Session, text: string) => Promise<unknown>;
+  /** Files came, went or changed. */
+  files?: (p: Place) => void;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
   /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
@@ -293,17 +322,34 @@ export const specs: Record<string, Spec> = {
       p.memo.python = p.tools.quickPython(p.dir);
       return { cmd: process.execPath, args: ["--max-old-space-size=3072", script, "--stdio"] };
     },
-    async later(p) {
-      p.memo.python = await p.python();
+    async later(p, more) {
+      const now = p.memo.python;
+      p.memo.python = await p.python(wanted(p), more ? now : undefined);
+      if (more && p.memo.python === now) return;
+      p.memo.lists?.clear();
+      const { names } = modules(p.memo.python);
+      void names.learn(p.tell);
+      names.files(p.files());
+      types(p.tools).then(
+        (dirs) => {
+          p.memo.types = dirs;
+          p.follow();
+        },
+        () => {}, // without them it knows less of pandas and sklearn, and nothing else is missing
+      );
     },
+    wants: imports,
+    around: python_,
+    files: (p) => p.memo.python && modules(p.memo.python).names.files(p.files()),
+    warm,
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },
       basedpyright: {
         disableOrganizeImports: true,
         analysis: {
           typeCheckingMode: "standard",
-          extraPaths: p.memo.path ?? [],
-          autoImportCompletions: true,
+          extraPaths: [...(p.memo.path ?? []), ...(p.memo.types ?? [])],
+          autoImportCompletions: false, // python/names.ts has them from every package, and knows which are likely
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,
           diagnosticMode: "openFilesOnly",

@@ -58,26 +58,117 @@
 .monaco-editor .glyph-margin-widgets .cgmr[class*="codicon-gutter-lightbulb"]::before {
   color: var(--ink-4);
 }
-/* What a name is comes as a page of Markdown, whose headings are no titles in so small a box. */
+/* What is said about a name is one page, wherever it stands: under the pointer, beside a suggestion, below the call that is being
+   written. */
 .monaco-editor .monaco-resizable-hover {
   border-radius: var(--r-3);
 }
 .monaco-hover .hover-contents:not(.html-hover-contents) {
-  padding: 6px 10px;
+  padding: 8px 12px;
 }
-.monaco-hover .hover-contents :is(p, ul, ol, pre, .code) {
-  margin: 6px 0;
+.monaco-editor .suggest-details {
+  border-color: var(--line-2) !important;
+  border-radius: var(--r-3);
+  background: var(--raised) !important;
+  box-shadow: var(--shadow);
 }
-.monaco-hover .hover-contents :is(h1, h2, h3, h4, h5, h6) {
-  margin: 12px 0 4px;
-  font: var(--t-strong);
+.monaco-editor .suggest-details > .monaco-scrollable-element > .body > .docs {
+  padding: 8px 12px !important;
 }
-.monaco-hover .hover-contents hr {
-  margin: 8px -10px;
+.monaco-editor .suggest-details > .monaco-scrollable-element > .body > .header > .codicon-close {
+  top: 7px;
+  right: 7px;
+  padding: 2px;
+  border-radius: var(--r-1);
+  background: var(--raised);
+  color: var(--ink-4);
 }
-.monaco-hover .hover-contents :first-child {
-  margin-top: 0;
+.monaco-editor .suggest-details > .monaco-scrollable-element > .body > .header > .codicon-close:hover {
+  background: var(--hover);
+  color: var(--ink);
 }
-.monaco-hover .hover-contents :last-child {
-  margin-bottom: 0;
+.monaco-editor .parameter-hints-widget > .phwrapper {
+  max-width: 560px;
+}
+.monaco-editor .parameter-hints-widget .signature {
+  padding: 6px 12px 7px;
+}
+.monaco-editor .parameter-hints-widget .docs {
+  padding: 0 12px 4px;
+}
+:is(.monaco-hover, .suggest-details, .parameter-hints-widget) .rendered-markdown {
+  max-width: 600px;
+  color: var(--ink-2);
+  font: var(--t-ui);
+
+  & :is(p, ul, ol, pre, .code) {
+    margin: 7px 0;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    margin: 14px 0 5px;
+    color: var(--ink);
+    font: var(--t-strong);
+  }
+  & :is(ul, ol) {
+    padding-left: 16px;
+  }
+  & li {
+    margin: 4px 0;
+    padding: 0;
+  }
+  & li::marker {
+    color: var(--ink-4);
+  }
+  & li > :is(ul, ol) {
+    margin: 4px 0;
+  }
+  & strong {
+    color: var(--ink);
+    font-weight: 550;
+  }
+  & em {
+    color: var(--ink-3);
+  }
+  & code {
+    padding: 1px 4px;
+    border-radius: var(--r-1);
+    background: var(--hover);
+    color: var(--ink);
+    font: 400 12px/1.5 var(--mono);
+  }
+  & .monaco-tokenized-source {
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  & hr {
+    height: 0;
+    margin: 9px -60px 9px -12px;
+    border: 0;
+    border-top: 1px solid var(--line-2);
+  }
+  & .formula {
+    color: var(--ink);
+  }
+  & .formula.wide {
+    display: block;
+    margin: 10px 0;
+    overflow: auto hidden;
+    text-align: left;
+  }
+  & .formula .katex {
+    font-size: 1.12em;
+  }
+  & .formula.wide .katex-display {
+    margin: 0;
+    text-align: left;
+  }
+  & .formula.wide .katex-display > .katex {
+    text-align: left;
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
 }

@@ -1,10 +1,13 @@
-// Which Python runs a program: the folder's own environment if it has one; else the first of the desk's, and the courses',
-// that has everything the program imports. What is missing can be added to an environment of the desk's own.
+// Which Python runs a program: the one that the reader chose for the workspace, or the folder's own environment; else the first of
+// the desk's, the courses' and those made on this machine with conda and the like that has everything the program imports.
+// What is missing can be added to an environment of the desk's own.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, relative, sep } from "node:path";
+import { imports, type Known, type Which } from "../shared/python.ts";
 import type { App } from "./app.ts";
-import { cache } from "./config.ts";
+import { cache, home } from "./config.ts";
+import { environments, versionOf } from "./environments.ts";
 import { Fail, inside } from "./http.ts";
 import type { Workspaces } from "./modules/workspaces.ts";
 import { venv, type Tools } from "./tools.ts";
@@ -20,14 +23,6 @@ const KNOWN: Record<string, string> = Object.fromEntries(
 );
 /** Without a graphics card, PyTorch's usual package brings two gigabytes of drivers nobody can use. */
 const card = () => existsSync("/proc/driver/nvidia/version");
-/** What a program imports, first names only. */
-export const imports = (text: string) => [
-  ...new Set(
-    [...text.matchAll(/^[ \t]*(?:from[ \t]+(\w+)[\w.]*[ \t]+import\b|import[ \t]+([\w., \t]+))/gm)]
-      .flatMap((m) => (m[1] ? [m[1]] : m[2].split(",").map((s) => s.trim().split(/[\s.]/)[0])))
-      .filter(Boolean),
-  ),
-];
 /** What a file imports, and what the files beside it do that it imports. Nothing if it cannot be read. */
 export function importsOf(file: string) {
   const all = new Set<string>();
@@ -155,10 +150,26 @@ export class Pythons {
     }
     return p;
   }
-  /** `dir`: the folder of the program, whose own modules count as present, as do those of the folders above it up to `top`.
-   *  `now`: somebody waits for this program. While the desk's Python is still being fetched, one that does not need its
-   *  packages runs with the Python that is here. */
-  async pick(dir: string, modules: string[] = [], top = dir, now = false): Promise<Pick> {
+  /** The one that the reader chose for a workspace, while it is there. */
+  private chosen(top: string) {
+    if (dirname(top) !== join(home, "workspaces")) return;
+    const { python } = this.app.use<Workspaces>("workspaces").get(basename(top));
+    return python && existsSync(python) ? python : undefined;
+  }
+  private get courses(): Omit<Known, "version">[] {
+    try {
+      const content = this.app.use("content");
+      return [...content.courses.values()]
+        .map((c: any) => ({ python: content.runner(c.id)?.python, name: c.title, course: true }))
+        .filter((c) => c.python?.startsWith("/"));
+    } catch {
+      return [];
+    }
+  }
+  /** `dir`: the folder of the program, whose own modules count as present, as do those of the folders above it up to `top`,
+   *  the workspace. `now`: somebody waits for this program. While the desk's Python is still being fetched, one that does not
+   *  need its packages runs with the Python that is here. `one`: only this one is asked, unless the workspace has its own. */
+  async pick(dir: string, modules: string[] = [], top = dir, now = false, one?: string): Promise<Pick> {
     const tools = this.app.use<Tools>("tools");
     const look = async (python: string): Promise<Pick> => {
       const dirs = new Set<string>();
@@ -169,8 +180,8 @@ export class Pythons {
       });
       return { python, missing, above: [...dirs] };
     };
-    const local = venv(dir);
-    if (local) return look(local);
+    const set = this.chosen(top) ?? venv(dir);
+    if (set ?? one) return look((set ?? one)!);
     const quick = now && !tools.settled && tools.quickPython();
     if (quick) {
       const it = await look(quick);
@@ -180,27 +191,45 @@ export class Pythons {
       }
     }
     const base = await tools.python();
-    const content = (() => {
-      try {
-        return this.app.use("content");
-      } catch {
-        return null;
-      }
-    })();
-    const courses: string[] = content
-      ? [...content.courses.keys()]
-          .map((c: string) => content.runner(c)?.python)
-          .filter((p: string) => p?.startsWith("/"))
-      : [];
-    const all = [...new Set([...(this.own ? [this.own] : []), base, ...courses])];
+    const all = [...new Set([...(this.own ? [this.own] : []), base, ...this.courses.map((c) => c.python)])];
     if (!modules.length) return { python: all[0], missing: [], above: [] };
-    let best: Pick | undefined;
+    const seen: Pick[] = [];
     for (const python of all) {
-      const now = await look(python);
-      if (!now.missing.length) return now;
-      if (!best || now.missing.length < best.missing.length) best = now;
+      const it = await look(python);
+      if (!it.missing.length) return it;
+      seen.push(it);
     }
-    return best!;
+    const others = environments().filter((e) => !all.includes(e.python));
+    seen.push(...(await Promise.all(others.map((e) => look(e.python)))));
+    return seen.reduce((best, it) => (it.missing.length < best.missing.length ? it : best));
+  }
+  /** Which one runs a program of a workspace, in words. `all`: and every other, with what it lacks of the modules. */
+  async which(dir: string, modules: string[], top: string, all: boolean): Promise<Which> {
+    const tools = this.app.use<Tools>("tools");
+    const { python, missing } = await this.pick(dir, modules, top);
+    const base = await tools.python();
+    const local = venv(dir);
+    const desk = this.own ?? base;
+    const list: Omit<Known, "version">[] = [
+      ...(local ? [{ python: local, name: relative(top, dirname(dirname(local))) }] : []),
+      { python: desk, name: desk.startsWith(cache + sep) ? "the desk's own" : "this machine's" },
+      ...environments(),
+      ...this.courses.filter((c) => c.python.startsWith("/")),
+    ];
+    const known = (k: Omit<Known, "version">): Known => ({ ...k, version: versionOf(k.python) });
+    const it = list.find((k) => k.python === python) ?? {
+      python,
+      name: python === base ? "this machine's" : basename(dirname(dirname(python))),
+    };
+    const once = [...new Map(list.map((k) => [k.python, k])).values()];
+    return {
+      ...known(it),
+      missing,
+      chosen: this.chosen(top) === python,
+      ...(all
+        ? { all: await Promise.all(once.map(async (k) => ({ ...known(k), missing: (await this.lacks(k.python, modules, dir)).filter((m) => !holder(m, dir, top)) }))) }
+        : {}),
+    }; // prettier-ignore
   }
   /** For a program of a workspace, whose folder is `top`. */
   async start(file: string, top: string, also: string[] = []): Promise<Start> {
@@ -214,18 +243,18 @@ export class Pythons {
   /** For modules we do not offer: what one types in the workspace to install them, into an environment that may first be made. */
   command(modules: string[], dir: string, workspace: string) {
     const names = modules.map((m) => KNOWN[m] ?? m).join(" ");
+    const chosen = this.chosen(workspace);
+    if (chosen) return `${chosen} -m pip install ${names}`;
     const local = venv(dir);
     const env = local ? relative(workspace, dirname(dirname(local))) : ".venv";
     if (local && !existsSync(join(dirname(local), "pip"))) return `uv pip install --python ${env} ${names}`;
     return `${local ? "" : `python3 -m venv --system-site-packages ${env} && `}${env}/bin/pip install ${names}`;
   }
-  /** Adds packages to the environment of the program's folder, or to the desk's own, which sees everything the usual Python has. */
-  add(modules: string[], dir?: string): Promise<void> {
-    const names = modules.map((m) => {
-      const p = KNOWN[m];
-      if (!p) throw new Fail(400, `${m} is not a package the desk knows. If it is one, add it in a terminal.`);
-      return p;
-    });
+  /** Adds packages to the environment that was chosen or is in the program's folder, or to the desk's own, which sees everything the
+   *  usual Python has. Into that one comes at once whatever else the program needs: it may have run with another until now. */
+  add(modules: string[], file?: string, top = ""): Promise<void> {
+    const unknown = modules.find((m) => !KNOWN[m]);
+    if (unknown) throw new Fail(400, `${unknown} is not a package the desk knows. If it is one, add it in a terminal.`);
     const tell = (o: object) => this.app.emit("python", { modules, ...o });
     const job = this.going
       .catch(() => {})
@@ -235,8 +264,14 @@ export class Pythons {
           tell({ phase: "installing" });
           const uv = (await tools.ensure("uv")).path;
           const vars = { UV_CACHE_DIR: join(cache, "uv"), UV_NO_CONFIG: "1" };
-          const local = dir && venv(dir);
+          const dir = file && dirname(file);
+          const local = dir && (this.chosen(top) ?? venv(dir));
           const python = local || (await this.make(uv, vars));
+          if (dir && !local) {
+            const lacks = await this.lacks(python, importsOf(file), dir);
+            modules = [...new Set([...modules, ...lacks.filter((m) => KNOWN[m] && !holder(m, dir, top || dir))])];
+          }
+          const names = modules.map((m) => KNOWN[m]);
           await tools.run(
             uv,
             ["pip", "install", "--python", python, ...(card() ? [] : ["--torch-backend", "cpu"]), ...names],
@@ -244,14 +279,14 @@ export class Pythons {
           );
           tell({ phase: "ready" });
           // The folder's own environment is watched with the folder.
-          if (!local) {
-            const lib = join(this.env, "lib");
+          if (!local?.startsWith(top + sep)) {
+            const lib = join(dirname(dirname(python)), "lib");
             const paths = readdirSync(lib).flatMap((v) => names.map((n) => join(lib, v, "site-packages", n)));
             this.app.emit("packages", { paths });
           }
         } catch (e: any) {
           tell({ phase: "failed", message: e.message });
-          throw new Fail(502, `${names.join(" and ")} could not be installed. ${e.message}`);
+          throw new Fail(502, `${modules.map((m) => KNOWN[m]).join(" and ")} could not be installed. ${e.message}`);
         }
       });
     this.going = job;
@@ -267,7 +302,24 @@ export default function (app: App) {
     if (!Array.isArray(modules) || !modules.length || modules.length > 20 || modules.some((m) => typeof m !== "string"))
       throw new Fail(400, "Say which modules.");
     const dir = app.use<Workspaces>("workspaces").dir(String(workspace));
-    await all.add(modules, dirname(inside(dir, String(path))));
+    await all.add(modules, inside(dir, String(path)), dir);
+    return { ok: true };
+  });
+  app.route("GET", "/api/python/:workspace", async (c) => {
+    const dir = app.use<Workspaces>("workspaces").dir(c.params.workspace);
+    const modules = (c.query("modules") || "").split(",").filter((m) => /^\w+$/.test(m));
+    return all.which(dirname(inside(dir, c.query("path") || "x")), modules, dir, !!c.query("all"));
+  });
+  // Nothing, or what is no longer there, is to let the desk choose again.
+  app.route("PUT", "/api/python/:workspace", async (c) => {
+    const { python } = await c.json();
+    const spaces = app.use<Workspaces>("workspaces");
+    const w = spaces.get(c.params.workspace);
+    const dir = spaces.dir(w.id);
+    if (python !== undefined && (typeof python !== "string" || !existsSync(python)))
+      throw new Fail(404, "That Python is no longer there.");
+    spaces.save({ ...w, python });
+    app.emit("packages", { workspace: w.id, paths: [dir] });
     return { ok: true };
   });
 }

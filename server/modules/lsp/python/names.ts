@@ -1,0 +1,363 @@
+// What a Python can import: every name that the packages in it offer, learned once by reading them (names.py) and kept on the disk. For
+// a name that is typed and not there yet, the places it can come from, the likeliest first, and the line that brings it.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { basename, dirname, join, relative, sep } from "node:path";
+import { createInterface } from "node:readline";
+import { cache } from "../../../config.ts";
+
+type Kind = "c" | "f" | "v" | "m";
+/** `as`: the name everybody gives it. `via`: what its module is called in this file, where it needs no import: np, for np.linspace. */
+export type Offer = { name: string; module: string; kind: Kind; as?: string; via?: string };
+/** What a file has: the packages it uses, what its names stand for, and the other way round; and what the reader's own files offer. */
+type Here = {
+  used: Set<string>;
+  names: Map<string, string>;
+  via: Map<string, string>;
+  mine: Map<string, Offer[]>;
+};
+type Edit = { range: { start: Spot; end: Spot }; newText: string };
+type Spot = { line: number; character: number };
+
+/** What people call these, wherever they learned it. */
+const usual: Record<string, [module: string, name?: string]> = {
+  np: ["numpy"],
+  pd: ["pandas"],
+  plt: ["matplotlib.pyplot"],
+  mpl: ["matplotlib"],
+  sns: ["seaborn"],
+  nn: ["torch.nn"],
+  F: ["torch.nn.functional"],
+  optim: ["torch", "optim"],
+  tf: ["tensorflow"],
+  jnp: ["jax.numpy"],
+  sp: ["scipy"],
+  sm: ["statsmodels.api"],
+  nx: ["networkx"],
+  pl: ["polars"],
+  pa: ["pyarrow"],
+  st: ["streamlit"],
+  px: ["plotly.express"],
+  go: ["plotly.graph_objects"],
+  dt: ["datetime"],
+  ET: ["xml.etree.ElementTree"],
+  T: ["torchvision.transforms"],
+};
+/** The packages that programs of this kind use, the ones used most first. A name from any other is offered after them. */
+const often =
+  "pathlib collections math random dataclasses typing functools itertools time json os sys re datetime enum abc copy contextlib numpy torch pandas matplotlib sklearn scipy tqdm heapq bisect operator string subprocess threading concurrent multiprocessing asyncio queue socket struct statistics fractions decimal argparse logging csv sqlite3 pickle io shutil glob tempfile textwrap urllib http collections.abc unittest pytest hypothesis torchvision seaborn einops transformers datasets sympy networkx PIL cv2 requests polars plotly statsmodels xgboost lightgbm jax flax optax pydantic fastapi flask httpx aiohttp rich click yaml sqlalchemy duckdb numba dask gymnasium nltk spacy openai anthropic".split(
+    " ",
+  );
+const rank = new Map(often.map((m, i) => [m, i]));
+/** Kept for old programs: what stands here has moved elsewhere. */
+const former = /^(typing_extensions|numpy\.(core|matlib|compat)|torch\.(ao|legacy|testing|package|onnx|masked)|scipy\.misc|pandas\.(core|compat)|matplotlib\.(pylab|cbook))\b/; // prettier-ignore
+
+/** Of torch, what one meets first. The rest is for those who know what they are looking for. */
+const prime = /^torch\.(nn(\.functional|\.init|\.utils)?|optim(\.lr_scheduler)?|utils\.data|autograd|linalg|distributions|amp|cuda|fft|special|func)$/; // prettier-ignore
+const annotations = new Set("Any Callable ClassVar Dict Final Generic Iterable Iterator List Literal Mapping NamedTuple NewType Optional Protocol Self Sequence Set Tuple Type TypeAlias TypeVar TypedDict Union cast overload".split(" ")); // prettier-ignore
+/** Things that have the name of their module, and are what people mean by it. */
+const twice = new Set(["tqdm", "datetime", "pprint"]);
+
+export class Names {
+  private python: string;
+  private byName = new Map<string, Offer[]>();
+  private modules = new Map<string, Map<string, Kind>>();
+  /** All names in small letters, in order, to find those that begin like this. */
+  private sorted: [low: string, name: string][] = [];
+  private own = new Map<string, { at: number; names: [string, Kind][] }>();
+  /** Settled when everything that was new has been read. */
+  ready: Promise<void> = Promise.resolve();
+  private going = false;
+  constructor(python: string) {
+    this.python = python;
+  }
+
+  /** Reads what is new since the last time. `tell` hears which packages those are. */
+  learn(tell: (what: string) => void = () => {}) {
+    if (this.going) return this.ready;
+    this.going = true;
+    const dir = join(cache, "names", createHash("sha1").update(this.python).digest("hex").slice(0, 12));
+    return (this.ready = new Promise<void>((done) => {
+      const p = spawn(this.python, [join(import.meta.dirname, "names.py"), dir], { cwd: "/", stdio: ["ignore", "pipe", "pipe"] }); // prettier-ignore
+      let all: Record<string, string> = {};
+      createInterface({ input: p.stdout }).on("line", (l) => {
+        try {
+          const m = JSON.parse(l);
+          if (m.all) {
+            all = m.all;
+            // What was read before is there at once.
+            this.take(dir, all);
+            const known = m.new.filter((n: string) => rank.has(n));
+            if (known.length) tell(`Getting to know ${known.slice(0, 3).join(", ")}`);
+          }
+        } catch {}
+      });
+      p.stderr.resume();
+      const over = () => {
+        this.take(dir, all);
+        this.going = false;
+        tell("");
+        done();
+      };
+      p.on("error", over);
+      p.on("close", over);
+    }));
+  }
+  private take(dir: string, all: Record<string, string>) {
+    this.byName.clear();
+    this.modules.clear();
+    for (const file of Object.values(all)) {
+      const f = join(dir, file);
+      if (!existsSync(f)) continue;
+      let offers: Record<string, Partial<Record<Kind, string[]>>>;
+      try {
+        offers = JSON.parse(readFileSync(f, "utf8"));
+      } catch {
+        continue;
+      }
+      for (const [module, kinds] of Object.entries(offers)) this.put(module, Object.entries(kinds) as [Kind, string[]][]); // prettier-ignore
+    }
+    this.sorted = [...this.byName.keys()].map((n) => [n.toLowerCase(), n] as [string, string]).sort((a, b) => (a[0] < b[0] ? -1 : 1)); // prettier-ignore
+  }
+  private put(module: string, kinds: [Kind, string[]][]) {
+    const inside = new Map<string, Kind>();
+    this.modules.set(module, inside);
+    for (const [kind, names] of kinds)
+      for (const name of names) {
+        inside.set(name, kind);
+        const list = this.byName.get(name);
+        const offer = { name, module, kind };
+        if (list) list.push(offer);
+        else this.byName.set(name, [offer]);
+      }
+  }
+  /** Whether a file of the reader's own has the name of a package, and stands in its place. */
+  shadowed(module: string) {
+    const top = module.split(".")[0];
+    return [...this.own.keys()].some((p) => p.endsWith(`/${top}.py`) || p.endsWith(`/${top}/__init__.py`));
+  }
+  /** Whether there is a module of this name, and what it is that a module calls so. */
+  has(module: string) {
+    return this.modules.has(module);
+  }
+  kind(module: string, name: string) {
+    return this.modules.get(module)?.get(name);
+  }
+
+  /** The reader's own files, read again when they have changed. */
+  files(paths: string[]) {
+    const now = paths.filter((p) => p.endsWith(".py")).slice(0, 400);
+    for (const p of this.own.keys()) if (!now.includes(p)) this.own.delete(p);
+    const changed = now.filter((p) => {
+      const at = statSync(p, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+      if (this.own.get(p)?.at === at) return false;
+      this.own.set(p, { at, names: this.own.get(p)?.names ?? [] });
+      return true;
+    });
+    if (!changed.length) return;
+    const p = spawn(this.python, [join(import.meta.dirname, "names.py"), "-", ...changed], { cwd: "/", stdio: ["ignore", "pipe", "ignore"] }); // prettier-ignore
+    p.on("error", () => {});
+    createInterface({ input: p.stdout }).on("line", (l) => {
+      try {
+        const [path, kinds] = JSON.parse(l) as [string, Record<Kind, string[]>];
+        const mine = this.own.get(path);
+        if (mine) mine.names = Object.entries(kinds).flatMap(([k, all]) => all.map((n) => [n, k] as [string, Kind]));
+      } catch {}
+    });
+  }
+  private mine(from: string, top: string) {
+    const out = new Map<string, Offer[]>();
+    for (const [path, { names }] of this.own) {
+      if (path === from) continue;
+      const base = dirname(path) === dirname(from) ? dirname(path) : top;
+      const parts = relative(base, path).replace(/(\/__init__)?\.py$/, "").split(sep); // prettier-ignore
+      if (parts.some((p) => !/^[A-Za-z_]\w*$/.test(p))) continue;
+      const module = parts.join(".");
+      for (const [name, kind] of names) out.set(name, [...(out.get(name) ?? []), { name, kind, module }]);
+    }
+    return out;
+  }
+  /** What a file has already, worked out once for each state of it. */
+  private last?: { text: string; from: string; here: Here };
+  private here(text: string, from: string, top: string): Here {
+    if (this.last?.text === text && this.last.from === from) return this.last.here;
+    const names = bound(text);
+    const here = {
+      used: imported(text),
+      names,
+      via: new Map([...names].filter(([, m]) => this.modules.has(m)).map(([name, m]) => [m, name])),
+      mine: this.mine(from, top),
+    };
+    this.last = { text, from, here };
+    return here;
+  }
+
+  /** How likely it is that this place is meant, the higher the likelier. */
+  private worth(o: Offer, { used, mine }: Here) {
+    if (!o.module) return o.as ? 150 : rank.has(o.name) ? 100 : 20;
+    if (mine.get(o.name)?.includes(o)) return 200;
+    const top = o.module.split(".")[0];
+    const place = rank.get(o.module) ?? rank.get(top);
+    return (
+      (used.has(o.module) ? 60 : used.has(top) ? 12 : 0) +
+      (place === undefined ? -60 : 40 - place / 3) -
+      9 * (o.module.split(".").length - 1) -
+      (former.test(o.module) ? 45 : top === "torch" && !prime.test(o.module) ? 25 : 0) -
+      (o.kind === "v" ? 12 : o.kind === "m" ? 6 : 0) +
+      (o.as ? 90 : 0) +
+      (/^typing/.test(o.module) ? (o.module === "typing" && annotations.has(o.name) ? 60 : -15) : 0) +
+      (o.name === o.module && twice.has(o.name) ? 90 : 0)
+    );
+  }
+  private alias(name: string): Offer[] {
+    const [module, inside] = (Object.hasOwn(usual, name) && usual[name]) || [];
+    if (!module || !this.modules.has(module)) return [];
+    return inside ? [{ name, module, kind: "m", as: name }] : [{ name, module: "", kind: "m", as: module }];
+  }
+  private places(name: string, here: Here): [worth: number, o: Offer][] {
+    const all: Offer[] = [
+      ...this.alias(name),
+      ...(here.mine.get(name) ?? []),
+      ...(this.byName.get(name) ?? []),
+      ...(this.modules.has(name) ? [{ name, module: "", kind: "m" as const }] : []),
+    ];
+    return all.map((o): [number, Offer] => [this.worth(o, here), o]).sort((a, b) => b[0] - a[0]);
+  }
+  /** The places a name can come from, the likeliest first. */
+  of(name: string, text: string, from: string, top: string): Offer[] {
+    const here = this.here(text, from, top);
+    // The same thing is often offered by a package and by the file in it where it is made. The shorter way is the one people write.
+    const seen: Offer[] = [];
+    for (const [, o] of this.places(name, here))
+      if (!seen.some((s) => s.module && o.module.startsWith(s.module + ".") && s.kind === o.kind))
+        seen.push(here.via.has(o.module) ? { ...o, via: here.via.get(o.module) } : o);
+    return seen;
+  }
+  /** Names that begin like this or have a part that does, each from its likeliest place. `more`: there are others besides. */
+  find(word: string, text: string, from: string, top: string, most = 40): { offers: Offer[]; more: boolean } {
+    const here = this.here(text, from, top);
+    const low = word.toLowerCase();
+    const found = new Map<string, number>();
+    const add = (name: string, score: number) => {
+      if (!found.has(name) && !here.names.has(name)) found.set(name, score);
+    };
+    if (Object.hasOwn(usual, word)) add(word, 80);
+    for (const name of here.mine.keys()) if (name.toLowerCase().startsWith(low)) add(name, 60);
+    for (const m of this.modules.keys()) if (!m.includes(".") && m.toLowerCase().startsWith(low)) add(m, 20);
+    let [a, b] = [0, this.sorted.length];
+    while (a < b) {
+      const i = (a + b) >> 1;
+      if (this.sorted[i][0] < low) a = i + 1;
+      else b = i;
+    }
+    for (; a < this.sorted.length && this.sorted[a][0].startsWith(low); a++) {
+      const name = this.sorted[a][1];
+      add(name, (name.startsWith(word) ? 12 : 0) - Math.min(20, name.length - word.length));
+    }
+    // "loader" finds DataLoader, "split" train_test_split. Looked for only when it is long enough to mean something.
+    if (low.length >= 4 && found.size < 400)
+      for (const [l, name] of this.sorted) {
+        const at = l.indexOf(low, 1);
+        if (at > 0 && (name[at - 1] === "_" || (/[A-Z]/.test(name[at]) && /[a-z\d]/.test(name[at - 1]))))
+          add(name, -60);
+      }
+    const best = [...found]
+      .map(([name, score]) => {
+        const [worth, o] = this.places(name, here)[0];
+        return { o: here.via.has(o.module) ? { ...o, via: here.via.get(o.module) } : o, score: score + worth };
+      })
+      .sort((x, y) => y.score - x.score || (x.o.name < y.o.name ? -1 : 1));
+    return { offers: best.slice(0, most).map((x) => x.o), more: best.length > most };
+  }
+}
+
+/* ── The line that brings it ─────────────────────────────────────────────── */
+
+/** The packages and modules that a text imports. */
+export function imported(text: string) {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/^[ \t]*(?:from[ \t]+([\w.]+)[ \t]+import\b|import[ \t]+([\w., \t]+))/gm))
+    for (const x of m[1] ? [m[1]] : m[2].split(",").map((s) => s.trim().split(/\s/)[0]))
+      if (x && x[0] !== ".") out.add(x).add(x.split(".")[0]);
+  return out;
+}
+/** What each name stands for that an import has made: np is numpy, nn is torch.nn. */
+export function bound(text: string) {
+  const out = new Map<string, string>();
+  for (const [, from, list, plain] of text.matchAll(
+    /^(?:from[ \t]+([\w.]+)[ \t]+import[ \t]*(\([^)]*\)|[^\n#(]+)|import[ \t]+([^\n#]+))/gm,
+  ))
+    // prettier-ignore
+    for (const part of (list ?? plain).replace(/[()\\]/g, " ").replace(/#[^\n]*/g, "").split(",")) {
+      const [, name, as] = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(part) ?? [];
+      if (!name) continue;
+      if (from) out.set(as ?? name, `${from}.${name}`);
+      else if (as) out.set(as, name);
+      else out.set(name.split(".")[0], name.split(".")[0]);
+    }
+  return out;
+}
+/** The line that brings it, as one would write it. */
+export const line = (o: Offer) =>
+  o.module ? `from ${o.module} import ${o.name}` : o.as && o.as !== o.name ? `import ${o.as} as ${o.name}` : `import ${o.name}`; // prettier-ignore
+
+/** Where that line goes: into one that takes from the same place already, else below the others; at the top when there are none.
+ *  `cell`: the lines of the cell one is in, where there are cells. What stands in another may not have been run. */
+export function bring(o: Offer, text: string, cell?: [from: number, to: number]): Edit[] {
+  const all = text.split("\n");
+  const [from, to] = cell ?? [0, all.length];
+  const put = (line: number, character: number, newText: string): Edit[] => [
+    { range: { start: { line, character }, end: { line, character } }, newText },
+  ];
+  let after = -1;
+  let start = from;
+  let quote = "";
+  for (let n = from; n < to; n++) {
+    const l = all[n];
+    if (quote) {
+      if (l.includes(quote)) quote = "";
+      if (after < 0) start = n + 1;
+      continue;
+    }
+    const said = /^[rbuRBU]{0,2}("""|''')/.exec(l);
+    if (said) {
+      if (!l.slice(said[0].length).includes(said[1])) quote = said[1];
+      if (after < 0) start = n + 1;
+      continue;
+    }
+    const taken = /^from\s+([\w.]+)\s+import\s+(\()?/.exec(l);
+    if (taken || /^import\s/.test(l)) {
+      let end = n;
+      if (taken?.[2]) while (end < to - 1 && !all[end].includes(")")) end++;
+      else while (end < to - 1 && all[end].endsWith("\\")) end++;
+      if (taken && taken[1] === o.module && !/import\s+\*/.test(l)) {
+        const close = taken[2] ? all[end].indexOf(")") : all[end].replace(/\s*(#.*)?$/, "").length;
+        // In a list with a name on each line it gets a line of its own.
+        if (taken[2] && end > n && !all[end].slice(0, close).trim()) {
+          const last = all[end - 1];
+          const comma = /,\s*(#.*)?$/.test(last) ? "" : ",";
+          const code = last.replace(/\s*(#.*)?$/, "").length;
+          return [...(comma ? put(end - 1, code, ",") : []), ...put(end, 0, `${/^\s*/.exec(last)![0]}${o.name},\n`)];
+        }
+        const before = all[end].slice(0, close).trimEnd();
+        return put(end, before.length, `${before.endsWith(",") ? " " : ", "}${o.name}`);
+      }
+      after = n = end;
+      continue;
+    }
+    if (/^(#|\s*$|%)/.test(l)) {
+      // A comment at the very top belongs to the file, one further down to what follows it.
+      if (after < 0 && l.trim() && n === start) start = n + 1;
+      continue;
+    }
+    if (/^(if|try|with|else|except|finally)\b/.test(l) || /^\s/.test(l)) continue; // imports may depend on something
+    if (after >= 0 || n > from + 400) break;
+    // Code before any import: that is where it goes.
+    break;
+  }
+  if (after >= 0) return put(Math.min(after + 1, all.length), 0, `${after + 1 >= all.length ? "\n" : ""}${line(o)}\n`);
+  const gap = (all[start] ?? "").trim() ? "\n" : "";
+  return put(Math.min(start, all.length - 1), 0, `${line(o)}\n${cell ? "" : gap}`);
+}
+export const nameOf = (path: string) => basename(path, ".py");

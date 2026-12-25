@@ -8,3 +8,9 @@ declare module "monaco-editor/editor/browser/services/bulkEditService.js" {
 declare module "monaco-editor/editor/common/services/resolverService.js" {
   export const ITextModelService: any;
 }
+declare module "monaco-editor/platform/markdown/browser/markdownRenderer.js" {
+  export const MarkdownRendererService: { prototype: any };
+}
+declare module "monaco-editor/platform/storage/common/storage.js" {
+  export const IStorageService: any;
+}

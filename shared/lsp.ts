@@ -27,3 +27,7 @@ export const protocolName: Record<string, string> = {
 export type ServerState = { phase: "starting" | "ready" | "failed"; version?: string; caps?: any; message?: string };
 /** The answer to "ocsr/docs": the page that describes what is under the cursor. */
 export type DocsPage = { name: string; title: string; url: string; site: string };
+
+/** Before a formula in the code of a documentation: in the line, or by itself. A window sets it; anywhere else it reads as TeX. */
+export const MATH = "\u2062";
+export const DISPLAY = "\u2063";

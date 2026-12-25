@@ -114,6 +114,28 @@ export const pins: Record<string, Tool> = {
       },
     ],
   },
+  // What pandas, scikit-learn and others do not say about their types themselves (lsp/python/types.ts).
+  "python-types": {
+    version: "2026-12-02",
+    what: "types for Python packages",
+    bin: "",
+    size: 692_084,
+    packs: () => [
+      {
+        url: "https://files.pythonhosted.org/packages/bd/b7/dd19b78bd7425b317571f01b3beb154dfbe492b92b41dfac17863c989a34/pandas_stubs-3.1.2.261202-py3-none-any.whl",
+        sum: "062b0a108edc34b058e05b0cd3a6a9ee5d61be2648574b7d9ab4ebf546dffec5",
+        as: "zip",
+        into: "pandas",
+      },
+      {
+        url: "https://codeload.github.com/microsoft/python-type-stubs/tar.gz/19affca5d5d75e3271267221c5da6611cb13791c",
+        sum: "71eb0728daeceaca0c814fd96fccaf154b112ccb000b6fa537c3ba8ba9d8a036",
+        as: "tgz",
+        into: "more",
+        strip: 1,
+      },
+    ],
+  },
   // A folder to put on PYTHONPATH, so it works with whichever Python runs the program.
   debugpy: {
     version: "1.8.23",

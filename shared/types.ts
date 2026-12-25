@@ -52,6 +52,8 @@ export type Workspace = {
   view: View;
   /** The half that had the keys last. They are there again when you come back. */
   side?: "read" | "code";
+  /** The Python that the reader chose for its programs. Without one the desk chooses, by what a program imports. */
+  python?: string;
   /** The IDE's own state. Opaque to everything else. */
   ide: { tabs: string[]; active: string | null; panel?: string | null; [k: string]: any };
   /** What the reader folded or unfolded in the rail. */

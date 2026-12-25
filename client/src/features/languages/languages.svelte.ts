@@ -14,6 +14,7 @@ import { at, marker, problem } from "./convert";
 import { apply, fromServer } from "./edits";
 import { teach } from "./places";
 import { provide } from "./providers";
+import { math, shown } from "./shown";
 
 /** A name somewhere on the machine. `path` is what `ide.open` takes; `own` when it is a file of the workspace. */
 export type Name = {
@@ -41,6 +42,8 @@ class Languages {
   private links = new Map<string, Connection>();
   private offers = new Map<string, ReturnType<typeof provide>>();
   private started = false;
+  /** Where something was typed last. */
+  private typed?: { e: M.editor.ICodeEditor; at: number };
 
   /** Called when a workspace is on screen. From then on, opening a file is enough. */
   start() {
@@ -48,7 +51,11 @@ class Languages {
     this.started = true;
     const m = ide.monaco!;
     teach(m);
+    shown();
     this.documentation(m);
+    const hear = (e: M.editor.ICodeEditor) => (e as any).onDidType?.(() => (this.typed = { e, at: Date.now() })); // every editor has it; its public type does not say so
+    m.editor.getEditors().forEach(hear);
+    m.editor.onDidCreateEditor(hear);
     this.commands(m);
     m.editor.getModels().forEach((x) => this.follow(x));
     m.editor.onDidCreateModel((x) => this.follow(x));
@@ -132,7 +139,7 @@ class Languages {
       this.offers.get(c.name)?.dispose();
       this.offers.delete(c.name);
       c.caps = caps || null;
-      if (caps)
+      if (caps) {
         this.offers.set(
           c.name,
           provide(
@@ -141,6 +148,9 @@ class Languages {
             Object.keys(serversFor).filter((l) => serversFor[l].includes(c.name)),
           ),
         );
+        this.late(c);
+        if (c.name === "basedpyright") void math();
+      }
     } else if (method === "ocsr/work") {
       if (this.servers[c.name]) this.servers[c.name].work = p.message;
     } else if (method === "textDocument/publishDiagnostics") {
@@ -170,6 +180,16 @@ class Languages {
         },
       );
     else if (/^workspace\/\w+\/refresh$/.test(method)) this.offers.get(c.name)?.refresh();
+  }
+  /** Whoever was quicker than the server gets now what the last letters would have shown. */
+  private late(c: Connection) {
+    const { e, at } = this.typed ?? {};
+    const model = e?.getModel();
+    const p = e?.getPosition();
+    if (!e || !model || !p || Date.now() - at! > 30_000 || !e.hasTextFocus() || !c.docs.has(model)) return;
+    const before = model.getLineContent(p.lineNumber).slice(0, p.column - 1);
+    if (/[(,]\s*$/.test(before)) e.trigger("late", "editor.action.triggerParameterHints", {});
+    else if (/[\w.]$/.test(before)) e.trigger("late", "editor.action.triggerSuggest", { auto: true });
   }
   restart(name: string) {
     this.links.get(name)?.say("ocsr/restart");
