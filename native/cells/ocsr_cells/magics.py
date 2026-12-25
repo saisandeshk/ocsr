@@ -1,10 +1,13 @@
 # What people write in cells that is not Python. The desk turns `!ls` into __cells__.shell("ls") and `%cd x` into
 # __cells__.magic("cd", "x") (shared/cells.ts, translate); here they do what they say.
 import ast
+import builtins
 import contextlib
 import difflib
 import fcntl
+import fnmatch
 import importlib
+import inspect
 import io
 import os
 import pty
@@ -20,6 +23,7 @@ import termios
 import threading
 import time
 
+from . import know
 from .wrong import Say
 
 COLS = 100
@@ -602,45 +606,24 @@ class Magics:
     # ── name? ────────────────────────────────────────────────────────────────
 
     def about(self, name, marks):
-        import inspect
-
-        if "*" in name:
-            import fnmatch
-
-            print("\n".join(sorted(n for n in {**vars(__import__("builtins")), **self.names} if fnmatch.fnmatch(n, name))))
-            return
+        """The desk shows it below the editor: it is read while one writes on, and is no result of the cell."""
         if name.startswith("%"):
-            f = self.find("cell" if name[:2] == "%%" else "line", name.lstrip("%"))
-            print(inspect.getdoc(f) or f"{name} is known here.") if f else self.unknown(name.lstrip("%"), "%")
-            return
+            f = self.find("cell" if name[:2] == "%%" else "line", name.lstrip("%")) or self.unknown(name.lstrip("%"), "%")
+            told = {"name": name, "what": ["magic"], "doc": inspect.getdoc(f) or ""}
+        elif "*" in name:
+            of, point, like = name.rpartition(".")
+            known = [r[0] for r in know.members(self.value(of), like)] if of else [*self.names, *vars(builtins)]
+            found = sorted({n for n in known if fnmatch.fnmatch(n, like) and (n[:1] != "_" or like[:1] == "_")}, key=str.lower)
+            told = {"name": name, "what": [know.many(len(found), "name")], "names": [of + point + n for n in found[: know.MOST]]}
+        else:
+            told = know.about(self.value(name), name, marks == "??")
+        self.session.wire.say(t="about", about=told)
+
+    def value(self, name):
         try:
-            value = eval(name, self.names)
+            return eval(name, self.names)
         except Exception as e:
             raise Say(f"{name} is not known here: {e}.") from None
-        blocks = []
-        if callable(value):
-            try:
-                blocks.append(f"```python\n{name.rpartition('.')[2]}{inspect.signature(value)}\n```")
-            except (ValueError, TypeError):
-                pass
-        else:
-            text = repr(value)
-            blocks.append(f"```python\n{text[:400]}{'…' if len(text) > 400 else ''}\n```")
-        kind = f"`{type(value).__module__}.{type(value).__name__}`".replace("`builtins.", "`")
-        if marks == "??":
-            try:
-                blocks.append(f"```python\n{inspect.getsource(value).rstrip()}\n```")
-            except (OSError, TypeError):
-                marks = "?"
-        if marks == "?":
-            doc = inspect.getdoc(value)
-            blocks.append(f"```text\n{doc}\n```" if doc else "There is no description of it.")
-        with contextlib.suppress(TypeError, OSError):
-            where = inspect.getsourcefile(value)
-            if where and where[0] != "<":
-                kind += f" in `{where}`"
-        blocks.append(kind)
-        self.session.shows.send({"text/markdown": "\n\n".join(blocks), "text/plain": inspect.getdoc(value) or ""})
 
 
 # Said and done with: about how a notebook looks elsewhere, or about what is so here anyway.

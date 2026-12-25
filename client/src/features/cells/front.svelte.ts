@@ -12,8 +12,11 @@ type Parts = { Book: typeof Book; Stage: typeof Stage };
 let parts: Parts | null = null;
 let coming: Promise<unknown> | null = null;
 const load = () =>
-  (coming ??= Promise.all([import("./book.svelte"), import("./stage.svelte")]).then(
-    ([b, s]) => (parts = { Book: b.Book, Stage: s.Stage }),
+  (coming ??= Promise.all([import("./book.svelte"), import("./stage.svelte"), import("./know")]).then(
+    ([b, s, k]) => {
+      k.teach((model) => front.bookOn(model));
+      parts = { Book: b.Book, Stage: s.Stage };
+    },
     (e) => {
       coming = null;
       throw e;
@@ -30,6 +33,9 @@ class Front {
 
   bookAt(path: string) {
     for (const [d, b] of this.books) if (d.path === path) return b;
+  }
+  bookOn(model: M.editor.ITextModel) {
+    for (const [d, b] of this.books) if (d.model === model) return b;
   }
   /** Follows an editor from text to text. */
   attach(g: Group, ed: M.editor.IStandaloneCodeEditor) {

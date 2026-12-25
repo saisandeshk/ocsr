@@ -66,14 +66,17 @@ class Wire:
         with self.lock:
             if fd != 1:
                 self.settle()
-            view = memoryview(data)
-            try:
-                while view:
-                    view = view[os.write(fd, view) :]
-            except OSError:
-                return  # the desk is gone, and this process soon
+            self.write(fd, data)
             if fd != 1:
                 self.settle()
+
+    def write(self, fd, data):
+        view = memoryview(data)
+        try:
+            while view:
+                view = view[os.write(fd, view) :]
+        except OSError:
+            pass  # the desk is gone, and this process soon
 
     @contextlib.contextmanager
     def whole(self):
@@ -89,6 +92,11 @@ class Wire:
 
     def say(self, **message):
         self.send(OUT, json.dumps(message, separators=(",", ":"), default=str).encode("utf-8", "replace") + b"\n")
+
+    def reply(self, ask, text):
+        """An answer that has no place among what is printed: it goes at once. `text` is JSON already."""
+        with self.whole(), self.lock:
+            self.write(OUT, f'{{"t":"know","ask":{ask},"r":{text}}}\n'.encode())
 
     def read(self):
         """Reads what has come, waiting when there is nothing. Returns False when the desk is gone."""

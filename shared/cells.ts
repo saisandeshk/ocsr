@@ -1,6 +1,7 @@
 // Cells: a Python text cut up by lines that begin with "# %%". A notebook (.ipynb) is shown and edited as such a text, too.
 // Here is what both sides must agree on: where a cell begins, what is in it, which cell is which after an edit, and
 // what people write in cells that is not Python.
+import type { About, Answer, Question } from "./know.ts";
 import { compare } from "./merge.ts";
 
 export type Kind = "code" | "text" | "raw";
@@ -152,7 +153,7 @@ export type Special = {
 };
 const SET = /^([A-Za-z_][\w.]*(?:\s*,\s*[A-Za-z_][\w.]*)*\s*=\s*)([!%])(?=[\w./~({$"'])/;
 const PIP = /^(?:pip3?|conda|uv pip)\s+(?:install|uninstall|list|show|freeze)\b/;
-const ASKS = /^(\?\??)([A-Za-z_*][\w.*]*)\s*$|^([A-Za-z_][\w.]*(?:[[(][^#?]*[\])][\w.]*)*)(\?\??)\s*$/;
+const ASKS = /^(\?\??)([A-Za-z_*][\w.*]*)\s*$|^([A-Za-z_*][\w.*]*(?:[[(][^#?]*[\])][\w.]*)*)(\?\??)\s*$/;
 
 function special(text: string): Pick<Special, "set" | "sign" | "name" | "rest"> | null {
   if (text[0] === "!") return { set: "", sign: "!", name: "", rest: text.replace(/^!!?/, "") };
@@ -264,7 +265,7 @@ export function masked(lines: string[], notebook = false): string[] {
       // `%time x = f()` makes an x.
       const timed =
         s.sign === "%" && !s.set && s.line === s.to && /^%time(it)? +(?=[^\s-])/.exec(lines[at].trimStart());
-      const asked = s.sign === "?" && s.line === s.to && /^([^?]+)\?+\s*$/.exec(lines[at]);
+      const asked = s.sign === "?" && s.line === s.to && /^([^?*]+)\?+\s*$/.exec(lines[at]);
       out[at] = asked
         ? asked[1].padEnd(lines[at].length)
         : timed
@@ -422,6 +423,9 @@ export type Said = {
   /** Controls that were moved while a cell runs: their turn comes after it. */ waits?: string[];
   session?: SessionState;
   names?: Named[];
+  /** The answer to question `n` of this window: null when there is no session, when it is at work or does not know. */
+  knows?: { n: number; a: Answer | null };
+  /** What a cell of this window asked with `name?`. */ about?: About;
   /** The server's clock. */ now?: number;
   /** The web address its file was taken from. */ from?: string;
   /** Results were written into the file: it had the first time, and has the second. */ at?: [from: number, to: number];
@@ -441,7 +445,9 @@ export type Asks =
   /** A control has other values, or was pressed (`content`). Moves are numbered; `night`: the page is dark. */
   | { do: "move"; id: string; state?: Control; content?: object; n: number; night: boolean }
   /** Whether the window shows them, and wants to hear of changes. */
-  | { do: "names"; on: boolean };
+  | { do: "names"; on: boolean }
+  /** What the session knows of what is being written: answered at once, or with null. */
+  | { do: "know"; n: number; ask: Question };
 
 /** A short name for a text, the same everywhere. */
 export function print(text: string): string {

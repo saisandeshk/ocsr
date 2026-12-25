@@ -4,6 +4,8 @@ import itertools
 import reprlib
 import types
 
+from . import know
+
 MOST = 500  # names
 WIDE = 200  # columns
 
@@ -76,15 +78,16 @@ def one(name, value):
         if shape(value):
             out["table"] = True
         return out
-    if callable(getattr(value, "parameters", None)) and callable(getattr(value, "state_dict", None)):  # a network of torch
-        n = sum(p.numel() for p in value.parameters())
-        out["size"] = f"{n:,} parameters"
-        return out
-    if isinstance(value, (str, bytes, list, tuple, set, frozenset, dict)):
+    told = know.tell(value)  # which runs nothing of the owner's
+    if know.kind(value) == "network" and len(told["what"]) > 1:
+        out["size"] = told["what"][1]
+    elif t in (str, bytes, list, tuple, set, frozenset, dict):
         out["size"] = f"{len(value):,}"
-    if t.__module__ == "builtins" or t.__repr__ is not object.__repr__:
-        # The repr of something unknown may be long or slow: only that of plain things and of what is short.
-        out["value"] = short.repr(value)[:200]
+    text = know.say(value, 200)
+    if text == know.short(value) and "rows" in told:
+        text = ", ".join(f"{n}={x}" for n, x in told["rows"])
+    if text != t.__name__:
+        out["value"] = text[:200]
     return out
 
 

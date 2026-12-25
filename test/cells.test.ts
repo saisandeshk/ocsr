@@ -327,10 +327,6 @@ describe("a session", { concurrency: true }, () => {
     const [u] = await w.run("%matplotlb inline");
     assert.deepEqual([u.phase, u.wrong[0].name], ["failed", ""]);
     assert.match(u.wrong[0].text, /^There is no %matplotlb here\./);
-    assert.match(
-      (await w.run("len?"))[0].c.outputs.map((o) => (o.t === "show" ? o.data["text/markdown"] : "")).join(),
-      /number of items/,
-    );
     w.close();
   });
 

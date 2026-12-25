@@ -1,5 +1,5 @@
 // Cells: a Python file cut up by "# %%" lines, or a notebook, worked on piece by piece in a session that stays alive.
-import { Variable } from "@lucide/svelte";
+import { CircleQuestionMark, Variable } from "@lucide/svelte";
 import { command } from "../../core/commands.svelte";
 import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
@@ -109,5 +109,13 @@ registerPanel({
   order: 30,
   load: () => import("./Names.svelte"),
   when: on,
+});
+registerPanel({
+  id: "about",
+  title: "About",
+  icon: CircleQuestionMark,
+  order: 31,
+  load: () => import("./About.svelte"),
+  when: () => on() && !!front.book!.about,
 });
 registerSlot({ place: "status", id: "cells", order: 5, load: () => import("./Status.svelte"), when: on });

@@ -18,6 +18,7 @@ import types
 
 from . import look, shim, widgets, wrong
 from . import shows as display
+from .know import Know
 from .magics import Magics, adopt
 from .wire import IN, Asked, Stream, Wire
 from .wrong import Say
@@ -49,6 +50,7 @@ class Session:
         self.out = {}
         self.sources = [""]
         self.names.update(In=self.sources, Out=self.out)
+        self.know = Know(self)
         self.last = [None] * 3  # what _, __ and ___ stand for
         self.task = None  # the cell that runs, or what a control has set going
         self.inside = False  # its own code is at work, it does not wait for something
@@ -90,6 +92,8 @@ class Session:
                 self.task = self.loop.create_task(self.cell(m) if m["do"] == "run" else self.turn(m))
             elif m["do"] == "names":
                 self.wire.say(t="names", list=look.names(self.names))
+            elif m["do"] == "know":
+                self.wire.reply(m["ask"], self.know.answer(m))
             elif m["do"] == "page":
                 self.wire.say(t="page", ask=m["ask"], **self.page(m))
         self.wire.inbox = waiting

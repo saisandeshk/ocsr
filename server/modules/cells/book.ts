@@ -24,11 +24,14 @@ import {
   type Shown,
   type Wrong,
 } from "../../../shared/cells.ts";
+import type { About, Answer, Question } from "../../../shared/know.ts";
 import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
+import { markdown } from "../lsp/python/docstring.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Controls, controlsIn, kept, type Move } from "./controls.ts";
+import { files } from "./files.ts";
 import { Kernel } from "./kernel.ts";
 import { plain as sayings, type Notebook, type Result } from "./notebook.ts";
 import { Paper } from "./paper.ts";
@@ -59,6 +62,7 @@ const AGAIN = 400; // ms
 const SOON = 250; // ms; what was cleared stays so long, for what follows to take its place without a flash
 const SLOW = 400; // ms; what a control set going and is not done by then is shown as a cell that runs
 const CALM = 1000; // ms after the last control was moved
+const PROMPT = 100; // ms; who writes waits no longer for what the session knows
 
 type Out = Paper | Output;
 export class Cell {
@@ -126,6 +130,11 @@ export class Book {
   private timer?: NodeJS.Timeout;
   private patience?: NodeJS.Timeout;
   private pages = new Map<number, (m: any) => void>();
+  private questions = new Map<number, (a: Answer | null) => void>();
+  /** Questions it has not answered in time. Until it does it is asked nothing more. */ private late =
+    new Set<number>();
+  /** Where it stood when it last said so: paths begin there. */ private where = "";
+  /** The window that ran something last: what a cell asks with `name?` is shown there. */ private asker?: Window;
   private asked = 0;
   private controls: Controls;
   /** Somebody moved a control, and Python does what hangs on it. `cell` shows the control. */
@@ -199,7 +208,10 @@ export class Book {
   }
   private hear(w: Window, m: Asks) {
     if (m.do === "cells") this.sync(w, m.cells, m.first);
-    else if (m.do === "run") this.run(m.cells.map((c) => ({ cell: this.find(w, c.id), source: String(c.source) })));
+    else if (m.do === "run") {
+      this.asker = w;
+      this.run(m.cells.map((c) => ({ cell: this.find(w, c.id), source: String(c.source) })));
+    } else if (m.do === "know") void this.know(m.ask).then((a) => w.say({ knows: { n: m.n, a } }));
     else if (m.do === "stop") this.stop();
     else if (m.do === "end") this.end();
     else if (m.do === "clear") this.clear(m.ids.map((id) => this.find(w, id)));
@@ -516,6 +528,10 @@ export class Book {
     this.patience = undefined;
     for (const f of this.pages.values()) f({ gone: true });
     this.pages.clear();
+    for (const f of this.questions.values()) f(null);
+    this.questions.clear();
+    this.late.clear();
+    this.where = "";
     for (const c of this.places)
       for (const o of c.outputs)
         if (!(o instanceof Paper) && o.t === "show" && o.table) {
@@ -699,7 +715,11 @@ export class Book {
     } else if (m.t === "page") {
       this.pages.get(m.ask)?.(m);
       this.pages.delete(m.ask);
-    } else if (m.t === "ask")
+    } else if (m.t === "know") {
+      this.questions.get(m.ask)?.(m.r);
+      this.late.delete(m.ask);
+    } else if (m.t === "about") this.asker?.say({ about: this.about(m.about) });
+    else if (m.t === "ask")
       void this.host.pip(this.kernel!.exe, this.state.python!).then(
         (to) => this.kernel?.send({ do: "answer", ...to }),
         (e) => this.kernel?.send({ do: "answer", why: e.message }),
@@ -843,6 +863,43 @@ export class Book {
   }
 
   /* ── Looking in ──────────────────────────────────────────────────────── */
+
+  /** What the session knows of what somebody writes. It has a moment for the answer, and is not asked while it is at work. */
+  private async know(q: Question): Promise<Answer | null> {
+    const { kernel } = this;
+    const rests = !!kernel?.pid && this.state.phase === "idle" && !this.turning && !this.late.size;
+    const got = !rests || q.want === "files" ? null : await this.question(kernel, q);
+    if (got?.about) got.about = this.about(got.about);
+    for (const x of [got?.tell, got?.call]) if (x?.doc) x.doc = markdown(x.doc);
+    if (got?.files) this.where = got.files;
+    const typed = got?.files || (!got && (q.want === "files" || (q.want === "list" && q.file)));
+    return typed ? { list: await files(this.where || dirname(this.file), (q as { typed: string }).typed) } : got;
+  }
+  private question(kernel: Kernel, q: Question) {
+    const ask = ++this.asked;
+    return new Promise<(Answer & { files?: string }) | null>((done) => {
+      const timer = setTimeout(
+        () => {
+          this.late.add(ask);
+          answer(null);
+        },
+        // Who asks for all there is can wait for a file to be read.
+        q.want === "about" ? 10 * PROMPT : PROMPT,
+      );
+      const answer = (a: any) => {
+        clearTimeout(timer);
+        this.questions.delete(ask);
+        done(a);
+      };
+      this.questions.set(ask, answer);
+      kernel.send({ do: "know", ask, ...q });
+    });
+  }
+  private about(a: Omit<About, "cell"> & { cell?: unknown }): About {
+    const cell = this.runs.get(a.cell as number)?.id;
+    // How it is called stands above its description already.
+    return { ...a, cell, ...(a.doc ? { doc: markdown(a.doc, /\w+$/.exec(a.name ?? "")?.[0]) } : {}) };
+  }
 
   /** Those who show the names want to know what became of them. */
   private glance() {

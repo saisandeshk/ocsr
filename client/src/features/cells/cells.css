@@ -108,3 +108,32 @@
 .cells-prose blockquote[data-box] > p:first-child + * {
   margin-top: 0.2em;
 }
+
+/* What the session says of a name, where the pointer rests and beside the list: a few rows of a table. */
+:is(.monaco-hover .hover-contents, .suggest-details .docs) table {
+  margin: 6px 0;
+  border-collapse: collapse;
+  font: 400 12px/1.5 var(--mono);
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) :is(th, td) {
+  max-width: 180px;
+  padding: 1px 0 1px 16px;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) :is(th, td):first-child {
+  padding-left: 0;
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) th {
+  color: var(--ink);
+  font-weight: 550;
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) th:not([align]) {
+  text-align: left;
+}
+:is(.monaco-hover .hover-contents, .suggest-details .docs) td em {
+  color: var(--ink-4);
+  font-style: normal;
+}
