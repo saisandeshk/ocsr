@@ -1,7 +1,10 @@
-// Libraries that a C or C++ program wants and this machine lacks. On Debian and Ubuntu they are in the distribution's own
+// Libraries and programs that are wanted and that this machine lacks. On Debian and Ubuntu they are in the distribution's own
 // packages, which apt looks up, fetches and checks for anybody; only installing them needs an administrator. So they are unpacked
-// into a folder of the desk's, <cache>/tools/libs, and compilers, linkers and programs find them there through the environment,
-// which everything the desk starts inherits. Nothing of the system changes. Without the folder they are gone again.
+// into a folder of the desk's, <cache>/tools/libs, and compilers, linkers, shells and programs find them there through the
+// environment, which everything the desk starts inherits. Nothing of the system changes. Without the folder they are gone again.
+//
+// What is wanted is said as a program would: "readline/readline.h", "-lreadline", "-m32" for 32-bit C, ":valgrind" for the program
+// of that name, "=qemu-system-riscv" for a package.
 import { execFile, spawn } from "node:child_process";
 import {
   existsSync,
@@ -60,10 +63,15 @@ type Line = { path: string; packages: string[] };
  *  compiler has to look besides, when the header is not where headers are. */
 export function choose(what: string, lines: Line[]): { package: string; dir?: string } | null {
   const lib = /^-l(.+)$/.exec(what)?.[1];
+  const program = /^:(.+)$/.exec(what)?.[1];
   const good = (p: string) => !/-cross$|-(arm|mips|ppc|s390|riscv|i386|x32)\w*-cross|^universe\/debug\//.test(p);
   const found = lines.flatMap(({ path, packages }) => {
     const names = packages.filter(good);
     if (!names.length) return [];
+    if (program)
+      return /^usr\/(s?bin|games)\/[^/]+$/.test(path) && path.endsWith("/" + program)
+        ? [{ far: 0, dir: "", names }]
+        : [];
     if (lib) return path.replace(`${triple}/`, "") === `usr/lib/lib${lib}.so` ? [{ far: 0, dir: "", names }] : [];
     const m = /^usr\/include\/(?:([\w-]+-linux-gnu)\/)?(.*)$/.exec(path);
     if (!m || (m[1] && m[1] !== triple) || !(m[2] === what || m[2].endsWith("/" + what))) return [];
@@ -140,6 +148,17 @@ export function mend(root: string, system = "/") {
       : text.replace(/^(prefix|exec_prefix)=("?)\/usr(?=["/\s]|$)/gm, `$1=$2${root}/usr`);
     if (now !== text) writeFileSync(p, now);
   }
+  // Java's programs are chosen by a script that runs when it is installed.
+  const jvm = join(root, "usr/lib/jvm");
+  if (existsSync(jvm))
+    for (const v of readdirSync(jvm)) {
+      const bin = join(jvm, v, "bin");
+      if (!v.startsWith("java-") || !existsSync(bin)) continue;
+      mkdirSync(join(root, "usr/bin"), { recursive: true });
+      for (const x of readdirSync(bin))
+        if (!lstatSync(join(root, "usr/bin", x), { throwIfNoEntry: false }))
+          symlinkSync(join(bin, x), join(root, "usr/bin", x));
+    }
   // A folder of headers that both have is found here first. What only the system has in it must be seen in it too.
   const shared = join(root, "usr/include", triple);
   if (existsSync(shared))
@@ -221,7 +240,9 @@ export class Libs {
     add("LD_LIBRARY_PATH", libs, true);
     add("PKG_CONFIG_PATH", [at("usr/lib", triple, "pkgconfig"), at("usr/share/pkgconfig")]);
     add("CMAKE_PREFIX_PATH", [at("usr")]);
-    add("PATH", [at("usr/bin")], true);
+    add("PATH", [at("usr/bin"), at("usr/sbin"), at("usr/games")], true);
+    // These look for their other half where the system would have it.
+    if (existsSync(at("usr/libexec/valgrind"))) process.env.VALGRIND_LIB = at("usr/libexec/valgrind");
   }
   /** The flags for a program that includes this. */
   links(header: string): string[] {
@@ -256,7 +277,7 @@ export class Libs {
     for (const base of new Set([near, far]))
       for (const part of base ? [ubuntu ? "" : "main/"] : []) {
         const url = `${base}dists/${suite}/${part}Contents-${arch}.gz`;
-        const pick = `^usr/(include/|lib/(${triple}/)?lib[^/]*\\.so[[:space:]])`;
+        const pick = `^usr/(include/|s?bin/|games/|lib/(${triple}/)?lib[^/]*\\.so[[:space:]])`;
         const r = await run(
           "bash",
           [
@@ -279,8 +300,9 @@ export class Libs {
     throw new Fail(502, `The list of ${name}'s packages could not be fetched.`);
   }
   async find(what: string): Promise<{ package?: string; dir?: string }> {
+    if (what.startsWith("=")) return { package: what.slice(1) };
     // It may be on this machine, in a folder that has to be named.
-    if (!what.startsWith("-"))
+    if (!/^[-:]/.test(what))
       for (const d of readdirSync("/usr/include"))
         if (existsSync(join("/usr/include", d, what))) return { dir: join("/usr/include", d) };
     const often = known.find(([r]) => r.test(what))?.[1];
@@ -288,7 +310,7 @@ export class Libs {
     if (often)
       return { package: often, ...(what.startsWith("Eigen/") ? { dir: join(this.root, "usr/include/eigen3") } : {}) };
     const file = await this.index();
-    const end = what.startsWith("-l") ? `/lib${what.slice(2)}.so` : `/${what}`;
+    const end = what.startsWith("-l") ? `/lib${what.slice(2)}.so` : `/${what.replace(/^:/, "")}`;
     const r = await run("bash", ["-c", 'gzip -dc "$1" | grep -aF -- "$2"', "bash", file, end]);
     const lines = r.out.split("\n").flatMap((l) => {
       const m = /^(.+?)\s+(\S+)$/.exec(l);
@@ -298,7 +320,9 @@ export class Libs {
     if (!c)
       throw new Fail(
         404,
-        `No package of ${this.system.name} has ${what.startsWith("-l") ? `a library ${what.slice(2)}` : what}. It may be misspelled, or a file that belongs to the project.`,
+        what.startsWith(":")
+          ? `No package of ${this.system.name} has a program called ${what.slice(1)}.`
+          : `No package of ${this.system.name} has ${what.startsWith("-l") ? `a library ${what.slice(2)}` : what}. It may be misspelled, or a file that belongs to the project.`,
       );
     return { package: c.package, ...(c.dir ? { dir: join(this.root, "usr/include", c.dir) } : {}) };
   }
@@ -427,7 +451,7 @@ export default function (app: App) {
     const { what } = await c.json();
     if (
       typeof what !== "string" ||
-      !/^(-l[\w+.-]+|-m32(\+\+)?|[\w+.-]+(\/[\w+.-]+)*)$/.test(what) ||
+      !/^(-l[\w+.-]+|-m32(\+\+)?|=[a-z\d][a-z\d+.-]+|:[\w+.-]+|[\w+.-]+(\/[\w+.-]+)*)$/.test(what) ||
       what.includes("..")
     )
       throw new Fail(400, "Say which header it is, as the program names it.");

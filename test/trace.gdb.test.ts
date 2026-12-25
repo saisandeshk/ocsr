@@ -18,7 +18,7 @@ for (const [files, there, gdbs] of [
   [["layout.c"], true, null],
   [["storage.c", "storage.h"], true, null],
   [["mappings.c"], true, null],
-  [["shared.c"], true, /^more\b/], // the end of what is left: gdb sees that nothing is there
+  [["shared.c"], true, /^(more|name)\b/], // the end of what is left: gdb sees that nothing is there; and a name made by chance
   [["classes.cpp"], true, null],
   [["containers.cpp"], true, null],
   [["owned.rs"], has("rustc"), /^(ArcInner<|t\.0\.|threads\b|u8\[48\])/], // threads count there, and their handles stand anywhere
@@ -32,7 +32,9 @@ for (const [files, there, gdbs] of [
     const r = await against(basename(files[0]), all, { main: files[0], limit: files[0] === "owned.rs" ? 700 : 400 });
     assert.ok(r.stops > 35 && r.values > 5000, `${r.stops} stops, ${r.values} values: ${r.problem}`);
     // Where an async function keeps its variables is up to the allocator, and that to which thread came first.
-    const chance = (d: { kind: string; where: string }) => /OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where);
+    // And in shared.c the child writes at some moment between its start and the end of the wait for it.
+    const chance = (d: { kind: string; where: string }) =>
+      (/OTHER PLACE/.test(d.kind) && /\{async_fn/.test(d.where)) || /line (25|30), main shared\.c/.test(d.where);
     const found = r.differences.filter((d) => wrong.test(d.kind) && !gdbs?.test(d.what) && !chance(d));
     assert.deepEqual(
       found.map((d) => `${d.kind}: ${d.where}: ${d.what} is ${d.here}, gdb says ${d.there}`),
