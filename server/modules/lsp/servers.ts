@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { cache, home } from "../../config.ts";
 import type { Libs } from "../../libs.ts";
-import { goWork, type Packages } from "../../packages.ts";
+import { above, goWork, type Packages } from "../../packages.ts";
 import { ran } from "../../ran.ts";
 import { imports } from "../../../shared/python.ts";
 import { searchPath, which, type Tools } from "../../tools.ts";
@@ -101,8 +101,9 @@ export type Spec = {
   files?: (p: Place) => void;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
-  /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to. */
-  check?: (p: Place, path: string) => Promise<{ program: string; found: any[] } | undefined>;
+  /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to.
+   *  `partly`: the compiler was not asked, and what the server says of the grammar stays. */
+  check?: (p: Place, path: string) => Promise<{ program: string; found: any[]; partly?: boolean } | undefined>;
 };
 
 const path = (...first: string[]) => [...first, dirname(process.execPath), ...searchPath].join(":");
@@ -221,7 +222,7 @@ function cStyle() {
 
 /** The compiler's word on a program without Cargo. */
 async function rustCheck(p: Place, file: string) {
-  for (let d = dirname(file); d.startsWith(p.dir); d = dirname(d)) if (existsSync(join(d, "Cargo.toml"))) return;
+  if (above(file, p.dir, "Cargo.toml")) return { program: file, found: crates.unasked(file, p), partly: true };
   // One that has only now been made is not in the list yet.
   const program = crates.programOf(file, crates.rustRoots([...new Set([...p.files(), file])]));
   const kind = /\bfn\s+main\b/.test(read(program)) ? "bin" : "lib";
@@ -295,7 +296,7 @@ export const specs: Record<string, Spec> = {
           "--completion-style=bundled",
           "--header-insertion=iwyu",
           "--header-insertion-decorators=0",
-          "--limit-results=100",
+          "--limit-results=400", // after one letter printf is not among the first hundred
           "--rename-file-limit=1000",
           "--use-dirty-headers",
           "--pch-storage=memory",
@@ -529,6 +530,7 @@ export const specs: Record<string, Spec> = {
       };
     },
     check: rustCheck,
+    along: (paths) => paths.filter((f) => basename(f) === "Cargo.toml"),
   },
 
   zls: {

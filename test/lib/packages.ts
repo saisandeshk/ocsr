@@ -3,7 +3,7 @@
 // tests and nothing else, so that what is there and what is missing is known.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -42,6 +42,10 @@ export async function packaged() {
   });
   await new Promise<void>((ok) => registry.listen(0, "127.0.0.1", ok));
 
+  // yarn: only that it is there.
+  put(join(box, "bin/yarn"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(box, "bin/yarn"), 0o755);
+
   // cargo: a folder of crates instead of the one that all of them are in.
   const crates = join(cache, "crates");
   put(join(cache, "cargo/config.toml"), `[source.crates-io]\nreplace-with = "own"\n[source.own]\ndirectory = "${crates}"\n[net]\noffline = true\n`); // prettier-ignore
@@ -60,6 +64,7 @@ export async function packaged() {
     cache,
     env: {
       OCSR_CACHE: cache,
+      PATH: `${join(box, "bin")}:${process.env.PATH}`,
       npm_config_registry: `http://127.0.0.1:${(registry.address() as any).port}/`,
       CARGO_HOME: join(cache, "cargo"),
       GOPATH: join(cache, "gopath"),

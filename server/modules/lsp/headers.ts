@@ -9,6 +9,7 @@ import { plainly } from "../../cpp.ts";
 import {
   about,
   elsewhere,
+  headersOf,
   inC,
   inCpp,
   inherited,
@@ -28,14 +29,14 @@ import { change, closest, headerOf, type Fix } from "./slips.ts";
 
 /**
  * Files of the desk's that include what a program in C may want, so that clangd has read it all once and offers `socket` with its
- * header to whoever has not included it. A library has a file for itself: some take each other's names.
+ * header to whoever has not included it. Each header of a library has a file for itself: some take each other's names.
  */
 export function readers(p: Place): string[] {
   const dir = join(cache, "headers");
   const text = (names: string[]) => names.map((n) => `#if __has_include(<${n}>)\n#include <${n}>\n#endif\n`).join("");
   const files = new Map([["c.c", text([...Object.keys(inC), ...Object.keys(inUnix)])]]);
-  for (const l of libraries)
-    if (!l.plus && p.libs.where(l.main)) files.set(l.main.replace(/\W/g, "_") + ".c", `#include <${l.main}>\n`);
+  for (const h of libraries.filter((l) => !l.plus).flatMap(headersOf))
+    if (p.libs.where(h)) files.set(h.replace(/\W/g, "_") + ".c", `#include <${h}>\n`);
   mkdirSync(dir, { recursive: true });
   return [...files].map(([name, t]) => {
     const f = join(dir, name);
@@ -274,27 +275,52 @@ export const placeholders = (snippet: string) =>
 /** "const char *format, ..." is one place to fill in. */
 const taken = (list: string) => list.split(/,(?! *\.\.\.)(?![^(]*\))/).map((x) => x.trim());
 
+/** A function as its header has it. `from`: the header, of those that a library brings. */
+type Declared = Map<string, { gives: string; takes: string[]; from?: string }>;
 /**
  * clang knows the functions of C by heart. Until `printf` is written out it offers its own idea of it, which has no names for what
  * it takes. The headers have them, and the compiler writes them out, also of those that a macro declares.
  */
-export async function declarations(p: Place) {
+export async function declarations(p: Place): Promise<Declared> {
   const gcc = which("gcc") || which("clang");
-  const args = ["-E", "-P", "-D_GNU_SOURCE", p.memo.readers[0]];
-  const text = gcc ? await p.tools.run(gcc, args, { ms: 10_000 }).catch(() => "") : "";
-  const all = new Map<string, string[]>();
-  for (const one of text.split(/[;{}]/)) {
-    const m = /^\s*(?:\w+[\s*]+)+?(\w+)\s*\(((?:[^()]|\([^()]*\))+)\)/.exec(one);
-    if (m) all.set(m[1], taken(m[2].replace(/\s+/g, " ").replace(/\b__(?=\w+(?:\[\w*\]|\))*(?:,|$))/g, "")));
+  const files: string[] = gcc ? p.memo.readers : [];
+  const args = ["-E", "-P", "-D_GNU_SOURCE"];
+  const texts = await Promise.all(files.map((f) => p.tools.run(gcc!, [...args, f], { ms: 10_000 }).catch(() => "")));
+  const all: Declared = new Map();
+  for (const [i, text] of texts.entries()) {
+    const from = i ? /<(.+)>/.exec(readFileSync(files[i], "utf8"))?.[1] : undefined;
+    for (const one of text.replace(/__attribute__ *\(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\)/g, "").split(/[;{}]/)) {
+      const m = /^\s*(?!return\b|else\b|typedef\b)((?:\w+[\s*]+)+?)(\w+)\s*\(((?:[^()]|\([^()]*\))+)\)/.exec(one);
+      if (!m || all.has(m[2])) continue;
+      const list = m[3]
+        .replace(/\s+/g, " ")
+        .replace(/\b__(?=\w+(?:\[\w*\]|\))*(?:,|$))/g, "")
+        .trim();
+      const gives = clean(m[1].replace(/\s+/g, " ").replace(/\b(extern|static|inline|__inline(__)?|_Noreturn) /g, ""));
+      all.set(m[2], { gives: gives.trim(), takes: list === "void" ? [] : taken(list), from });
+    }
   }
   return all;
 }
-/** With the names, where the types are the same: a program may have a function of its own that is called like one of these. */
-function written(item: any, all: Map<string, string[]>) {
+const holes = (takes: string[]) => `(${takes.map((x, n) => `\${${n + 1}:${x}}`).join(", ")})`;
+/** With the names, where the types are the same: a program may have a function of its own that is called like one of these.
+ *  `called`: the call stands there already. */
+function written(item: any, all: Declared, called: boolean) {
   const name = String(item.label).trim();
   const detail: string = item.labelDetails?.detail ?? "";
-  const known = item.kind === 3 && /^\(.+\)$/.test(detail) && all.get(name);
-  if (!known) return item;
+  const whole = all.get(name.replace(/^std::/, ""));
+  const known = whole?.takes;
+  // C++ has the functions of C in std:: as well, by `using`, which does not say what they are.
+  if (item.kind === 18 && whole && !whole.from && item.textEdit)
+    return {
+      ...item,
+      kind: 3,
+      detail: whole.gives,
+      labelDetails: { ...item.labelDetails, detail: `(${whole.takes.join(", ")})` },
+      insertTextFormat: 2,
+      textEdit: { ...item.textEdit, newText: item.textEdit.newText + (called ? "" : holes(whole.takes)) },
+    };
+  if (item.kind !== 3 || !/^\(.+\)$/.test(detail) || !known) return item;
   const own = taken(detail.slice(1, -1)).map(parameter);
   const now = known.map(parameter);
   const type = (x: { type: string }) =>
@@ -307,14 +333,12 @@ function written(item: any, all: Map<string, string[]>) {
   return {
     ...item,
     labelDetails: { ...item.labelDetails, detail: `(${known.join(", ")})` },
-    ...(text.startsWith(name + "(${")
-      ? { textEdit: { ...item.textEdit, newText: `${name}(${known.map((x, n) => `\${${n + 1}:${x}}`).join(", ")})` } }
-      : {}),
+    ...(text.startsWith(name + "(${") ? { textEdit: { ...item.textEdit, newText: name + holes(known) } } : {}),
   };
 }
 
 /** Of the functions of the headers, those first that one meets first: `printf` before `pause`. What else is offered keeps its place. */
-function familiar(items: any[], known: Map<string, string[]>) {
+function familiar(items: any[], known: Declared) {
   const theirs = items.filter((i) => i.kind === 3 && known.has(i.label));
   const places = theirs.map((i) => i.sortText).sort();
   const key = (i: any) => i.sortText[0] + (homeOf(i.label) ? "0" : "1") + i.sortText;
@@ -323,13 +347,21 @@ function familiar(items: any[], known: Map<string, string[]>) {
   return items;
 }
 
-/** What a library keeps to itself, or has for those who mix its versions: `fmt::detail`, `fmt::v10`. And `sqrt` for five more
- *  kinds of numbers: `sqrtf32x`, `sqrtf128`. */
-const aside = /^(_.*|v\d+|details?|impl|internal|priv|private_\w*|\w+f(32x?|64x?|128))$/;
+/** What a library keeps to itself, or has for those who mix its versions: `fmt::detail`, `fmt::v10`. */
+const aside = /^(_.*|v\d+|details?|impl|internal|priv|private_\w*)$/;
+/** `sqrt` for five more kinds of numbers: `sqrtf32x`, `sqrtf128`. */
+const rare = /\wf(32x?|64x?|128)$/;
+/** <math.h> is in C++ also <cmath>, and the other way round. */
+const twin = (h: string) =>
+  inherited.test(h)
+    ? h.slice(1) + ".h"
+    : h.endsWith(".h") && inherited.test("c" + h.slice(0, -2))
+      ? "c" + h.slice(0, -2)
+      : h;
 /** `typed`: the letters of it that stand there already. `before`: what stands before them. */
-function offer(item: any, plain: boolean, typed: string, before: string, all: string[]): any[] {
+function offer(item: any, plain: boolean, typed: string, before: string, all: string[], known: Declared): any[] {
   const name = String(item.label).trim();
-  const got = brought(all);
+  const got = new Set([...brought(all)].flatMap((h) => [h, twin(h)]));
   // Whoever has typed out "else" goes on in the next line. This would leave a semicolon there.
   if (/^\s*else\s*\$0;$/.test(item.textEdit?.newText ?? "")) return [];
   if (plain ? name.includes("::") : name.startsWith("std::pmr::")) return [];
@@ -342,11 +374,17 @@ function offer(item: any, plain: boolean, typed: string, before: string, all: st
   // Of some libraries it knows the names and not the header.
   const from = !edits && /^\w+$/.test(name) && libraryWith(name);
   if (from && !got.has(from)) edits = missing(`Use of undeclared identifier '${name}'`, all)?.fix.edits;
+  // Of others the compiler knows it. A function of the program's own may have the same name, and takes something else.
+  const theirs = !edits && !from && item.kind === 3 ? known.get(name) : undefined;
+  const close = (s: string) => clean(s).replace(/\s/g, "");
+  if (theirs?.from && close(item.labelDetails?.detail ?? "") === close(`(${theirs.takes.join(", ")})`)) {
+    const lib = libraryOf(theirs.from);
+    if (![...got].some((h) => lib?.own.test(h))) edits = brings(all, theirs.from);
+  }
   const kin = !edits && familyOf(name);
   // One of the program's own headers may have it already, and this one has everything.
   if (kin && !all.some((l) => included(l)?.own) && !got.has("bits/stdc++.h")) {
-    const [c, plus] = [kin, "c" + kin.slice(0, -2)];
-    if (!got.has(c) && !got.has(plus)) edits = brings(all, !plain && inherited.test(plus) ? plus : c);
+    if (!got.has(kin)) edits = brings(all, plain ? kin : twin(kin));
   }
   const bring = /^#include <([^>]+)>/.exec(edits?.[0]?.newText ?? "")?.[1];
   // Parts of the library's insides, and in C what only C++ has.
@@ -362,7 +400,7 @@ function offer(item: any, plain: boolean, typed: string, before: string, all: st
   const first = met && " " + (typed ? rank(met) : "");
   // What is there comes before what has yet to be included.
   const away = !bring ? "0" : often[plain ? "c" : "cpp"].includes(bring) ? "1" : "2";
-  const order = aside.test(name) && !typed.startsWith(name[0]) ? "3" : away;
+  const order = rare.test(name) || (aside.test(name) && !typed.startsWith(name[0])) ? "3" : away;
   const detail = item.labelDetails?.detail;
   // In C the name of a structure stands behind that word.
   const word = plain && [7, 22].includes(item.kind) && !/\b(struct|union)\s+$/.test(before) ? "struct " : "";
@@ -378,10 +416,10 @@ function offer(item: any, plain: boolean, typed: string, before: string, all: st
         ? {
             documentation: {
               ...item.documentation,
-              value: plainDoc(item.documentation.value, detail).replace(
-                /^From `<(.+)>`/,
-                (_: string, h: string) => `From \`<${proper(h, plain)}>\``,
-              ),
+              value: plainDoc(item.documentation.value, detail)
+                .replace(/^From `<(.+)>`/, (_: string, h: string) => `From \`<${proper(h, plain)}>\``)
+                // Of the six ways of `std::sqrt` only the one for complex numbers is described.
+                .replace(/\bReturn complex (?=[a-z])/, detail === "(…)" ? "Return the " : "$&"),
             },
           }
         : {}),
@@ -461,9 +499,12 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
       const before = all.slice(0, character - typed.length);
       const lines = text.split("\n");
       const met = new Set<string>();
-      const known: Map<string, string[]> = await p.memo.declared;
+      const known: Declared = await p.memo.declared;
+      const called = /^\w*\(/.test(all.slice(character));
+      const whole = new Set(list.filter((i) => i.kind === 3).map((i) => i.label.trim()));
       const offered = list
-        .flatMap((i) => offer(written(i, known), plain, typed.toLowerCase(), before, lines))
+        .filter((i) => i.kind !== 18 || !whole.has(i.label.trim()))
+        .flatMap((i) => offer(written(i, known, called), plain, typed.toLowerCase(), before, lines, known))
         // C has no two functions of one name: the other is a macro of the library's.
         .filter((i) => !plain || !/^\w+$/.test(i.label) || (!met.has(i.label) && met.add(i.label)));
       const items = familiar(offered, known);

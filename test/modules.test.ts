@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readdirSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { libraries, libraryOf, libraryWith, proper } from "../server/headers.ts";
+import { headersOf, libraries, libraryOf, libraryWith, proper } from "../server/headers.ts";
 import { pkg } from "../server/libs.ts";
 import { declared, natural, plainDoc } from "../server/modules/lsp/clang.ts";
-import { included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
+import { declarations, included, misnamed, placeholders, sibling } from "../server/modules/lsp/headers.ts";
 import { bare } from "../server/modules/lsp/shell.ts";
-import { byHand, imports, lacking, missing } from "../server/packages.ts";
+import { byHand, imports, lacking, missing, unlisted } from "../server/packages.ts";
+import { which } from "../server/tools.ts";
 import type { RunState } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { here, packaged, put } from "./lib/packages.ts";
@@ -44,6 +45,26 @@ test("which packages a program names, and which of them are not here", () => {
   assert.deepEqual(missing(text, file, top), [], "names may mean something else there");
 });
 
+test("Rust: which crates a file names that its project does not list, without asking cargo", () => {
+  const top = scratch("ocsr-unlisted");
+  const file = join(top, "dice/src/main.rs");
+  const all = (text: string) => unlisted(text, file, top).map((c) => c.name);
+  assert.deepEqual(all("use rand::Rng;\n"), [], "a file without a project has the desk's own");
+  put(join(top, "dice/Cargo.toml"), '[package]\nname = "dice"\n\n[dependencies]\nserde_json = "1"\n');
+  assert.deepEqual(all("use rand::Rng;\nuse serde_json::json;\nfn main() { let r = regex::Regex::new(\"a\"); }\n").sort(), ["rand", "regex"]); // prettier-ignore
+  assert.deepEqual(unlisted("// rand::\nuse rand::Rng;\n", file, top), [{ name: "rand", from: 14 }], "where it stands");
+  // What stands in comments and strings is no name, and neither are a module of one's own and a part of another crate.
+  assert.deepEqual(
+    all('// use rand::Rng;\n/* use regex::Regex;\n*/\nfn main() { println!("rand::x \\" regex::y"); }\n'),
+    [],
+  );
+  assert.deepEqual(all("mod rand;\nuse rand::own;\n"), []);
+  put(join(top, "dice/src/log.rs"), "");
+  assert.deepEqual(all("use super::*;\nfn a() { log::write(); }\n"), [], "there is a file for it");
+  assert.deepEqual(all("use nom::{bytes::complete::tag, IResult};\n"), ["nom"]);
+  assert.deepEqual(all("use tokio::time;\nfn a() { time::sleep(1); }\n"), ["tokio"]);
+});
+
 test("C and C++: whose a header is, and which one was meant", () => {
   assert.equal(libraryOf("curl/easy.h")?.name, "libcurl");
   assert.equal(proper("curl/easy.h"), "curl/curl.h", "it is only included whole");
@@ -70,6 +91,29 @@ test("C: types of the library by the names under which one writes them", () => {
   assert.equal(natural("void qsort(void *base, __compar_fn_t __compar)"), "void qsort(void *base, int (*compar)(const void *, const void *))"); // prettier-ignore
   assert.equal(natural("double _Complex z"), "double complex z");
   assert.equal(natural("__FILE *stream"), "FILE *stream");
+});
+
+test("C: what a function takes, as the compiler writes its header out", async (t) => {
+  if (!which("gcc") && !which("clang")) return t.skip("no compiler is here");
+  const dir = scratch("ocsr-headers");
+  const [own, lib] = [join(dir, "c.c"), join(dir, "lib.c")];
+  put(own, "");
+  put(lib, "#include <some/lib.h>\n");
+  const said: Record<string, string> = {
+    [own]:
+      "extern void *memcpy (void *__restrict __dest, const void *__restrict __src,\n   size_t __n) __attribute__ ((__nothrow__ , __leaf__)) __attribute__ ((__nonnull__ (1, 2)));\nextern int printf (const char *__restrict __format, ...);\nextern __pid_t fork (void) __attribute__ ((__nothrow__));\nstatic __inline int twice (int __x) { return memset (__x, 2); }\n",
+    [lib]:
+      "__attribute__((__warn_unused_result__)) int lib_open(const char *name, void (*done)(int, void *), int flags);\nint printf(int);\n",
+  };
+  const run = async (_: string, args: string[]) => said[args.at(-1)!];
+  const all = await declarations({ memo: { readers: [own, lib] }, tools: { run } } as any);
+  assert.deepEqual([...all.keys()], ["memcpy", "printf", "fork", "twice", "lib_open"], "what is only called is none");
+  assert.deepEqual(all.get("memcpy")!.takes, ["void *__restrict dest", "const void *__restrict src", "size_t n"]);
+  assert.deepEqual(all.get("printf"), { gives: "int", takes: ["const char *__restrict format, ..."], from: undefined });
+  assert.deepEqual(all.get("fork"), { gives: "pid_t", takes: [], from: undefined });
+  assert.deepEqual(all.get("lib_open"), { gives: "int", takes: ["const char *name", "void (*done)(int, void *)", "int flags"], from: "some/lib.h" }); // prettier-ignore
+  const readline = libraryOf("readline/readline.h")!;
+  assert.deepEqual(headersOf(readline), ["readline/readline.h", "readline/history.h"]);
 });
 
 test("C and C++: a library says how it is used", () => {
@@ -140,11 +184,12 @@ const until = async <T>(ask: () => T | Promise<T>, ms = 20_000): Promise<T> => {
   }
 };
 /** A workspace with a file in it that is open in the editor. Nothing when its server is not on this machine. */
-async function opened(server: string, path: string, languageId: string, text: string) {
+async function opened(server: string, path: string, languageId: string, text: string, more?: (dir: string) => void) {
   if (!here(server)) return null;
   const id: string = (await d.api("POST", "/workspaces", { name: server + path })).data.id;
   const dir: string = (await d.api("GET", "/workspaces/" + id)).data.dir;
   put(join(dir, path), text);
+  more?.(dir);
   await d.api("GET", `/workspaces/${id}/tree`); // a window that shows the files: from now on changes are heard
   const uri = `file://${dir}/${path}`;
   const headers = { Authorization: "Bearer " + d.key };
@@ -280,6 +325,67 @@ describe("with the language servers", { concurrency: 3 }, () => {
     s.ws.close();
   });
 
+  test("a stranger's project: npm brings packages, and its scripts wait for the first run", async () => {
+    const id: string = (await d.api("POST", "/workspaces", { name: "theirs" })).data.id;
+    const dir: string = (await d.api("GET", "/workspaces/" + id)).data.dir;
+    const [list, script] = [
+      join(dir, "package.json"),
+      '"scripts": { "postinstall": "node -e \\"fs.writeFileSync(\'hello\', \'\')\\"" }',
+    ];
+    const add = (path: string) => d.api("POST", "/packages/add", { names: ["lodash"], workspace: id, path });
+    const [lodash, hello] = [join(dir, "node_modules/lodash/i.js"), join(dir, "hello")];
+    put(list, `{ "name": "theirs", ${script} }`);
+    put(join(dir, "a.js"), "console.log(1);\n");
+    const got = await add("a.js");
+    assert.equal(got.status, 200, JSON.stringify(got.data));
+    assert.ok(existsSync(lodash) && !existsSync(hello), "the package is there, and nothing of theirs was started");
+    // A keeper that may be told to start something else is not started at all.
+    put(join(dir, "other/package.json"), "{}");
+    put(join(dir, "other/yarn.lock"), "");
+    const other = await add("other/a.js");
+    assert.equal(other.status, 409);
+    assert.match(other.data.error, /^yarn can start programs that came with this project\. Run/);
+    await run(id, "a.js");
+    assert.ok(await until(() => existsSync(hello)), "what was left out is made up for");
+
+    // One that begins with a click here is the reader's own from the start.
+    const mine: string = (await d.api("POST", "/workspaces", { name: "mine" })).data.id;
+    const at: string = (await d.api("GET", "/workspaces/" + mine)).data.dir;
+    const again = () => d.api("POST", "/packages/add", { names: ["lodash"], workspace: mine, path: "a.js" });
+    assert.equal((await again()).status, 200);
+    put(join(at, "package.json"), `{ "name": "mine", ${script}, "dependencies": { "lodash": "^1.0.0" } }`);
+    assert.equal((await again()).status, 200);
+    assert.ok(existsSync(join(at, "hello")));
+  });
+
+  test("a stranger's project: cargo says and brings what is missing, and starts nothing of theirs", async (t) => {
+    if (!here("rust")) return t.skip("Rust is not here");
+    const code = 'use colored::Colorize;\n\nfn main() {\n    println!("{}", "a".red());\n}\n';
+    const s = await opened("rust-analyzer", "src/main.rs", "rust", code, (dir) => {
+      // Two ways to name a program of the project's own as the compiler.
+      for (const name of ["rustc", "cargo"]) {
+        put(join(dir, "theirs/bin", name), `#!/bin/sh\necho >> '${dir}/started'\nexit 1\n`);
+        chmodSync(join(dir, "theirs/bin", name), 0o755);
+      }
+      put(join(dir, ".cargo/config.toml"), `[build]\nrustc = "${dir}/theirs/bin/rustc"\n`);
+      put(join(dir, "rust-toolchain.toml"), `[toolchain]\npath = "${dir}/theirs"\n`);
+      put(
+        join(dir, "Cargo.toml"),
+        '[package]\nname = "theirs"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n',
+      );
+    });
+    if (!s) return t.skip("rust-analyzer is not here");
+    const m = await s.mark(/colored/);
+    assert.equal(m.message, "colored is not installed here.");
+    assert.equal(m.titles[0], "Install colored");
+    const got = await d.api("POST", "/packages/add", { names: ["colored"], workspace: s.id, path: "src/main.rs" });
+    assert.equal(got.status, 200, JSON.stringify(got.data));
+    await s.clean();
+    await s.offered(code.replace('"a".red()', '"a".¦red()'), "red");
+    assert.ok(!existsSync(join(s.dir, "started")), "none of its programs was started");
+    s.ws.close();
+  });
+
   test("Go: a single file takes a module that the desk keeps, and says which one it lacks", async (t) => {
     const code = 'package main\n\nimport "example.com/greet"\n\nfunc main() {\n\tprintln(greet.Hello("you"))\n}\n';
     const s = await opened("gopls", "a.go", "go", code);
@@ -355,6 +461,10 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(first, "with the name of what it takes");
     assert.equal(first.label.trim(), "strlen", "before strlcat, which hardly anybody uses");
     assert.match(first.textEdit.newText, /^strlen\(\$\{1:s\}\)/);
+    // One letter leaves hundreds, and the server sends only some.
+    const names = await s.offered("#include <stdio.h>\n\nint main(void)\n{\n    p¦\n}\n", "printf");
+    const place = (n: string) => names.findIndex((i) => i.label.trim() === n);
+    assert.ok(place("printf") < place("pclose"), "which hardly anybody uses");
     s.ws.close();
   });
 
@@ -370,6 +480,19 @@ describe("with the language servers", { concurrency: 3 }, () => {
     assert.ok(await until(async () => said.test(await hover())), await hover());
     const names = await s.offered(code.replace("v.push_back(1);", "v.¦"), "push_back");
     assert.ok(!names.some((i) => i.label.trim().startsWith("_")), "nothing of the library's insides");
+    // The functions of C are in std:: by `using`, and the server does not say what they are.
+    const copy = "#include <cstring>\n\nint main()\n{\n    std::memcp¦\n}\n";
+    const c = await until(async () => {
+      const [i] = await s.offered(copy, "memcpy");
+      return i.textEdit?.newText === "memcpy(${1:dest}, ${2:src}, ${3:n})" && i;
+    });
+    assert.ok(c, "a call with its names");
+    assert.equal(c.detail, "void *");
+    const roots = await s.offered("#include <cmath>\n\nint main()\n{\n    sqr¦\n}\n", "sqrt");
+    const [plain, wide] = ["sqrt", "sqrtf128"].map((n) => roots.findIndex((i) => i.label.trim() === n));
+    assert.ok(wide < 0 || plain < wide, "before those for numbers that hardly anybody uses");
+    const [root] = await s.offered("#include <cmath>\n\nint main()\n{\n    std::sqr¦\n}\n", "sqrt");
+    assert.doesNotMatch(root.documentation?.value ?? "", /complex/, "it is described for every number");
     s.ws.close();
   });
 

@@ -164,6 +164,10 @@ const names: [RegExp, string][] = [
   [/^(testing|TEST|TEST_F|EXPECT_\w+|ASSERT_\w+)$/, "gtest/gtest.h"],
 ]; // prettier-ignore
 export const libraryWith = (name: string) => names.find(([r]) => r.test(name))?.[1];
+/** The headers of a library that a program may include: `add_history` is not in readline's first. */
+export const headersOf = (l: Library) => [
+  ...new Set([l.main, ...names.map(([, h]) => h).filter((h) => l.own.test(h))]),
+];
 
 /** Headers that other systems have, and what does here what people want from them. */
 export const elsewhere: Record<string, [system: string, instead: string]> = {

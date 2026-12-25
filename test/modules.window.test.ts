@@ -73,6 +73,24 @@ test("a package is brought by a click on its name, for every window that shows t
   assert.deepEqual(app.errors, []);
 });
 
+test("what a run missed is no longer said once the editor has brought it", async (t) => {
+  if (!here("rust-analyzer") || !here("rust")) return t.skip("Rust is not here");
+  await write("a.rs", 'use colored::Colorize;\n\nfn main() {\n    println!("{}", "a".red());\n}\n');
+  await page.getByRole("button", { name: /^Run/ }).first().click();
+  const offer = page.getByRole("button", { name: "Install it and run again" });
+  await shown(page, offer);
+  await shown(page, page.locator(wave).first());
+  await page.locator(".view-line span span", { hasText: "colored" }).first().click();
+  await page.keyboard.press("Control+.");
+  const fix = page.locator(".action-widget .monaco-list-row", { hasText: "Install colored" }).first();
+  await shown(page, fix);
+  await fix.click();
+  await page.waitForFunction(() => (window as any).messages.some((m: string) => /^colored is here/.test(m)));
+  await none(page);
+  assert.equal(await offer.count(), 0, "the output does not ask for it either");
+  assert.deepEqual(app.errors, []);
+});
+
 test("what a call has to be given is offered while its places are filled in", async (t) => {
   if (!here("clangd")) return t.skip("clangd is not here");
   const id = await write("a.c", "#include <string.h>\n\nvoid f(char *target, const char *origin)\n{\n    \n}\n");
