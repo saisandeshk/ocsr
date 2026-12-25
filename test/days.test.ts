@@ -113,9 +113,9 @@ test("a goal is chosen by what one can do there, and the front page leads to it"
     await page.getByText("Your goal. 3 stations to go, one after the other.").waitFor();
 
     // What is known already is marked in one go; until it is done, no station moves.
-    await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await page.getByRole("button", { name: "Mark what I know" }).click();
     await page.getByRole("heading", { name: "What do you know already?" }).waitFor();
+    await sheet.waitFor({ state: "detached" });
     await page.getByRole("listbox", { name: "Map" }).focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
