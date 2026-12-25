@@ -354,24 +354,21 @@ const parts: Record<string, string> = {
   "worker_threads": "several threads",
   "zlib": "makes data smaller, with gzip and others",
 }; // prettier-ignore
-/** What a package is, in its own words. */
-function introduce(name: string, path: string, top: string) {
+/** What a package is, in its own words. The page that describes it stands below every hover already (docs.ts). */
+function introduce(name: string, path: string) {
   if (isBuiltin(name)) {
-    const [part] = name.replace(/^node:/, "").split("/");
-    const what = parts[part];
-    return `**${name}** is a part of Node${what ? `: ${what}` : ""}.\n\n[nodejs.org](https://nodejs.org/api/${part}.html)`;
+    const what = parts[name.replace(/^node:/, "").split("/")[0]];
+    return `**${name}** is a part of Node${what ? `: ${what}` : ""}.`;
   }
   const [root = ""] = imports(`import "${name}"`).map((i) => i.name);
   if (!root) return;
-  const npm = `[npm](https://www.npmjs.com/package/${root})`;
   const at = here(root, path);
-  if (!at) return missing(`import "${name}"`, path, top).length ? npm.replace("[", `[${root} on `) : undefined;
+  if (!at) return ""; // The server would say: module "lodash".
   const of = JSON.parse(read(join(at, "package.json")) || "{}");
-  const home = /^https?:\/\/[^\s)]+$/.exec(of.homepage ?? "")?.[0];
   return [
     `**${root}**${of.version ? ` ${of.version}` : ""}`,
     typeof of.description === "string" ? of.description.replace(/\s+/g, " ").slice(0, 300) : "",
-    (home ? `[${new URL(home).hostname.replace(/^www\./, "")}](${home}) · ` : "") + npm,
+    /^https?:\/\/\S+$/.test(of.homepage ?? "") ? `[${root} on npm](https://www.npmjs.com/package/${root})` : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -508,10 +505,10 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     return { result: [...near, ...more, ...rest] };
   },
 
-  async "textDocument/hover"({ place, path, text, params, ask }) {
+  async "textDocument/hover"({ path, text, params, ask }) {
     const spec = quoted(text, params.position);
-    const value = spec && introduce(spec.name, path, place.dir);
-    if (value) return { result: { contents: { kind: "markdown", value } } };
+    const value = spec && introduce(spec.name, path);
+    if (value !== undefined) return { result: value ? { contents: { kind: "markdown", value } } : null };
     const r = await ask();
     if (r.result?.contents?.value) r.result.contents.value = plain(r.result.contents.value);
     return r;
