@@ -54,6 +54,7 @@ State to use, never to duplicate:
   - `beforeSave(f)` and `beforeMove(f)` let a feature act first (formatting, imports). `onMenu(f)` adds to the menu of the code.
   - Who completes a language also calls `offerSnippets` (`ide/snippets.ts`): Monaco stops asking at the first group of providers that answers.
 - What is typed lives in `ide/docs.svelte.ts`: saved a moment later, kept in the browser while the server is away, and merged line by line (`shared/merge.ts`) with what changed on disk meanwhile. Only where both changed the same lines is the owner asked. Write files through `ide.write` or the server's `files`, never past them, or the history does not know.
+- An error of the server may carry a command (`new Fail(status, message, type)`): what only a terminal can do, such as a sign-in. The message then offers to open one with it typed in.
 - `prefs` / `setPref`, `route` / `go(path)`, `on(event)`, `api.get/post/put/patch/del`, `socket(path)`, `toast(text, {action})`, `fail(error)`.
 
 Need something these do not offer? Add it to them, small and general, and say so in your report. Do not reach around them.
@@ -70,7 +71,11 @@ What the reader wants to keep goes to the notes: `emit("capture", { kind, title,
 
 The laptop opens `chrome-extension://<id>/desk.html`. That page holds two kinds of frames as direct children: the app (`http://127.0.0.1:<port>/`, filling the window) and one frame per open website, laid exactly over the rectangle the app gives it. Websites are direct children of the extension page because only there do the reader's own sign-ins reach them. The app and the helper talk with `postMessage`, always checking origin and source. Without the helper the app still works in any browser: sites that allow framing open in a plain frame, others offer a side window.
 
+What the helper changes in the browser (`helper/rules.js`) is set by that page each time it opens, because the page is always read from the folder. Its background script is not: a browser that loads the helper from a folder keeps the first one it saw for good. So `background.js` holds only what need never change.
+
 YouTube's player must be framed by our own page (it refuses an extension page), so the `video` source embeds it directly.
+
+**The reader's own web servers.** `localhost:8080` is the machine, but in a browser on the laptop it would be the laptop. So the desk passes such a program on under `p8080.localhost:<port of the desk>` (`s8443.` for https): browsers send every `*.localhost` name to themselves, and so into the tunnel, and each program gets an origin of its own. `shared/ports.ts` translates; it happens only where an address leaves the app for a frame (`enter`) and where it comes back (`plain`), so everything else, notes included, knows only `localhost:8080`. The way in is `/api/ports/go`, behind the desk's key; after that a cookie holds the door open, or the helper's rule 6 where the browser leaves cookies out. `server/modules/ports.ts` rewrites what would betray the detour (Host, Origin, redirects, cookie domains, CORS answers), and announces a program that begins to listen.
 
 ## Working on it
 

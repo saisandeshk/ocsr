@@ -75,15 +75,30 @@
     }
     return s / Math.sqrt(t.length);
   };
+  /** What can be done changes while the palette is open: a workspace arrives, a program ends. */
+  const able = $derived(
+    open && !lookup
+      ? Object.values(commands)
+          .filter((c) => c.when?.() ?? true)
+          .map((c) => c.id)
+          .join(" ")
+      : "",
+  );
+  let asked = "";
   $effect(() => {
-    if (!open) return;
+    if (!open) return void (asked = "");
+    void able;
     const text = q.trim();
     const mode = only;
     const stop = new AbortController();
     const own = lookup;
-    at = 0;
+    // Another question starts at the top, and an Enter that waited was meant for the one before.
+    if (asked !== `${mode}\n${q}`) {
+      at = 0;
+      waiting = null;
+    }
+    asked = `${mode}\n${q}`;
     ready = "\0";
-    waiting = null;
     const wait = setTimeout(
       async () => {
         if (own && !text.startsWith(">")) {

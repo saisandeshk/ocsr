@@ -8,7 +8,8 @@ A learning desk for one person. On the left is whatever you are learning from: a
 </picture>
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
-- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, and a view of the assembly your compiler made.
+- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made.
+- **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
 - **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
@@ -24,7 +25,7 @@ git clone https://github.com/saisandeshk/ocsr ~/ocsr-code
 
 **2. On your laptop,** paste the one line it prints, in PowerShell on Windows or in a terminal on Linux. It may ask once for your password on the machine. Then there is an ocsr icon in your menu, and the desk opens.
 
-That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
+That is all. The machine needs `git`, `curl` and an SSH server, and `gcc` to run C. ocsr fetches the helpers for C and Python right after its first start, and the rest when it is first needed. `ocsr doctor` says what is missing and how to get it. Sitting in front of the Linux machine itself? Then step 2 is `ocsr icon`.
 
 [docs/SETUP.md](docs/SETUP.md) has the details: browsers, settings, what goes where, and what to do when something does not work.
 
@@ -40,6 +41,7 @@ Click the icon. It opens the way to your machine, and closes it again after the 
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
+| `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |

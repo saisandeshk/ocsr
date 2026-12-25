@@ -27,6 +27,8 @@ export type Config = {
   name?: string;
   /** How a laptop reaches this machine, "you@host" or "you@host:2222", when ./ocsr guesses it wrong. */
   address?: string;
+  /** "later" fetches compilers' helpers only when they are first needed, not those for C and Python right after the first start. */
+  fetch?: "later";
   /** A program of your own that answers questions: it reads the question and writes the answer, both as plain text. */
   ask?: { command: string | string[] };
 };

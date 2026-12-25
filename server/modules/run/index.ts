@@ -119,7 +119,7 @@ export default function (app: App) {
         fixed: request.options?.fixed || !!lesson,
         clean: !!lesson,
         exact: lesson && (lang === "c" || lang === "bash") && !builder.course(lesson) ? b.cwd : undefined,
-        env: { ...b.env, ...(lesson ? await recorded(lesson, b.cwd) : {}) },
+        env: { ...b.env, ...(lesson ? await recorded(lesson, b.cwd) : { OCSR_WORKSPACE: workspace }) },
         dir,
       });
       if (l.stopped) throw new DOMException("", "AbortError");

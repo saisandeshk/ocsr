@@ -69,6 +69,12 @@ export const town = () =>
             `<h1>Buster</h1><script>try{if(top!==self)top.location=self.location}catch(e){document.title="Could not leave"}</script>`,
           ),
         );
+      case "/late": // writes itself anew when it is already there
+        return html(
+          `<!doctype html><title>Late</title><script>setTimeout(()=>{document.open();document.write('<!doctype html><title>Late</title><style>body{background:#fff;color:#111}</style><h1>Written late</h1><p>'+'words '.repeat(80));document.close()},300)</script><p>Wait`,
+        );
+      case "/silent":
+        return;
       case "/paper.pdf":
         r.writeHead(200, { "Content-Type": "application/pdf" });
         return r.end("%PDF-1.4\n");

@@ -381,7 +381,8 @@ class Builder {
       if (arrow === "right") b.right.push({ cell: c.key, to: v.to!.id! });
       return cell;
     }
-    const t = said(v, this.s, 26);
+    const empty = this.hollow(v);
+    const t = empty ? { text: empty, tone: c.w < 40 ? "none" : undefined } : said(v, this.s, 26);
     const none = t.tone === "none";
     return this.add(b, {
       ...c,
@@ -405,10 +406,16 @@ class Builder {
   private links(own: string, x: Value) {
     if (x.kind === "pointer" || x.to) {
       const o = x.to?.id && this.objs.get(x.to.id);
-      if (o && x.to!.state !== "null") return o.value.kind === "struct" && kindOf(o.value.type) === own;
+      if (o && x.to!.state !== "null")
+        return (o.value.kind === "struct" || o.value.kind === "enum") && kindOf(o.value.type) === own;
     }
     if (x.kind === "pointer") return x.type.split(/\W+/).includes(own) && !/\*\s*\*/.test(x.type);
     return x.kind === "none" && (ONWARD.test(x.name) || BACK.test(x.name) || SIDE.test(x.name));
+  }
+  /** A case with nothing in it, as the leaves of a tree in Rust are. It reads like NULL, unless a variable is looking at it. */
+  private hollow(x: Value) {
+    const o = x.to?.id && !this.tagged.has(x.to.id) ? this.objs.get(x.to.id) : undefined;
+    return o?.value.kind === "enum" && o.value.num === undefined ? o.value.text : undefined;
   }
   private struct(b: Box, v: Value) {
     const rows = this.rows(v);
@@ -448,12 +455,12 @@ class Builder {
         for (const r of onward) {
           this.put(b, r.v, { key: r.name, x, y: 0, w: 24, h, name: r.name }, "next");
           x += 24;
-          if (r.v.to?.id && r.v.to.state === "ok") b.next ??= r.v.to.id;
+          if (r.v.to?.id && r.v.to.state === "ok" && !this.hollow(r.v)) b.next ??= r.v.to.id;
         }
       else {
         const kids = many ? many.v.items!.filter((c) => c.to?.id && c.to.state === "ok") : onward.map((r) => r.v);
         kids.forEach((c, i) => {
-          if (!c.to?.id || c.to.state === "null") return;
+          if (!c.to?.id || c.to.state === "null" || this.hollow(c)) return;
           const to = this.box(c.to.id, c.name);
           if (!to) return;
           const side =
@@ -559,6 +566,7 @@ class Builder {
     return (
       !!x.to?.id &&
       x.to.state !== "null" &&
+      !this.hollow(x) &&
       !x.text.startsWith('"') &&
       (x.kind === "pointer" ? x.to.state !== "gone" && x.to.state !== "wild" : !this.folds(x))
     );

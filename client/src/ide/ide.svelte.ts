@@ -171,6 +171,7 @@ class Ide {
     await this.saveAll();
     this.reset();
     this.ws = this.docs.ws = w.id;
+    drafts.begin();
     this.dir = w.dir || "";
     const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
@@ -217,17 +218,28 @@ class Ide {
     this.step = -1;
   }
   /** What was typed and never reached the server: a closed lid, a crash, a tunnel that did not come back. */
-  private async rescue() {
+  private rescuing: Promise<void> | null = null;
+  private rescue() {
+    return (this.rescuing ??= this.giveBack().finally(() => (this.rescuing = null)));
+  }
+  private async giveBack() {
     const ws = this.ws;
     const back: string[] = [];
-    for (const d of await drafts.list(ws)) {
+    for (const d of await drafts.list(ws, () => this.ready && void this.rescue())) {
       const old = await this.doc(d.path).catch(() => undefined);
       if (this.ws !== ws) return;
       if (old === undefined) continue;
       const doc = old ?? this.docs.make(d.path, "");
+      // What is being typed here comes first. Once it is saved, the other text meets it like any change on disk.
+      if (doc.dirty) await this.docs.push(doc).catch(() => {});
+      if (this.ws !== ws) return;
+      if (doc.dirty) {
+        setTimeout(() => this.ws === ws && void this.rescue(), 2000);
+        continue;
+      }
       const disk = { text: doc.text(), at: doc.at };
       if (disk.text === d.text) {
-        void drafts.drop(ws, d.path);
+        void drafts.drop(ws, d.path, d.key);
         if (!this.isOpen(d.path)) this.docs.drop(doc);
         continue;
       }
@@ -236,6 +248,9 @@ class Ide {
       doc.saved = -1;
       doc.dirty = true;
       this.docs.meet(doc, disk);
+      // From here on it is this window's own text.
+      if (doc.dirty) await this.docs.hold(doc);
+      void drafts.drop(ws, d.path, d.key);
       back.push(d.path);
       if (doc.clash) await this.open(d.path);
       else await this.docs.push(doc).catch(fail);
@@ -1012,6 +1027,7 @@ class Ide {
       if (!this.ready) return void this.load().catch(fail);
       await this.refresh();
       this.docs.again(0);
+      await this.rescue();
     });
     on("desk", () => void this.load().catch(fail));
     addEventListener("pagehide", () => {

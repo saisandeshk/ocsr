@@ -1,0 +1,21 @@
+[
+  {"name": "The line of the exercise", "stdin": "let x=12 in x\n", "stdout": "let [0,3)\nname [4,5)\n= [5,6)\nnumber [6,8)\nin [9,11)\nname [12,13)\nend [13,13)\n", "code": 0},
+  {"name": "Every symbol is a token of its own", "stdin": "+-*/()=,\n", "stdout": "+ [0,1)\n- [1,2)\n* [2,3)\n/ [3,4)\n( [4,5)\n) [5,6)\n= [6,7)\n, [7,8)\nend [8,8)\n", "code": 0},
+  {"name": "Whitespace separates tokens and is none", "stdin": "1 2\t\t3 \u000b\f\r 4\n", "stdout": "number [0,1)\nnumber [2,3)\nnumber [5,6)\nnumber [11,12)\nend [12,12)\n", "code": 0},
+  {"name": "Nothing has to separate a name from a symbol", "stdin": "a*(b2-10)\n", "stdout": "name [0,1)\n* [1,2)\n( [2,3)\nname [3,5)\n- [5,6)\nnumber [6,8)\n) [8,9)\nend [9,9)\n", "code": 0},
+  {"name": "The three words are reserved", "stdin": "ifz let in\n", "stdout": "ifz [0,3)\nlet [4,7)\nin [8,10)\nend [10,10)\n", "code": 0},
+  {"name": "A longer word is a name", "stdin": "let2 int ifzero letin in2\n", "stdout": "name [0,4)\nname [5,8)\nname [9,15)\nname [16,21)\nname [22,25)\nend [25,25)\n", "code": 0},
+  {"name": "So is a shorter one, or one with capitals", "stdin": "le i if Let IN ifZ\n", "stdout": "name [0,2)\nname [3,4)\nname [5,7)\nname [8,11)\nname [12,14)\nname [15,18)\nend [18,18)\n", "code": 0},
+  {"name": "A minus never belongs to a number", "stdin": "-5--3\n", "stdout": "- [0,1)\nnumber [1,2)\n- [2,3)\n- [3,4)\nnumber [4,5)\nend [5,5)\n", "code": 0},
+  {"name": "The largest number", "stdin": "65535 0\n", "stdout": "number [0,5)\nnumber [6,7)\nend [7,7)\n", "code": 0},
+  {"name": "One more is too large", "stdin": "1+65536\n", "stdout": "scan 2\n", "code": 0},
+  {"name": "A number that does not fit into any type is too large", "stdin": "2 * 99999999999999999999999999\n", "stdout": "scan 4\n", "code": 0},
+  {"name": "Neither is one that wraps around to a small number", "stdin": "4294967297\n", "stdout": "scan 0\n", "code": 0},
+  {"name": "A character that is no token", "stdin": "3+@\n", "stdout": "scan 2\n", "code": 0},
+  {"name": "An underscore is no letter", "stdin": "a_b\n", "stdout": "scan 1\n", "code": 0},
+  {"name": "Letters outside ASCII are none either", "stdin": "1+é\n", "stdout": "scan 2\n", "code": 0},
+  {"name": "The first error counts", "stdin": "1 $ 65536\n", "stdout": "scan 2\n", "code": 0},
+  {"name": "It does so too the other way around", "stdin": "70000 $\n", "stdout": "scan 0\n", "code": 0},
+  {"name": "The end comes after trailing spaces", "stdin": "x   \n", "stdout": "name [0,1)\nend [4,4)\n", "code": 0},
+  {"name": "An empty line has only an end", "stdin": "\n", "stdout": "end [0,0)\n", "code": 0}
+]

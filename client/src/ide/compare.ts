@@ -12,8 +12,8 @@ export type Comparison = {
   /** The file waits for the owner to choose between the two. */
   settle?: boolean;
 };
-export const compareWith = (id: string, title: string, props: Comparison) =>
-  ide.openView(id, { title, load: () => import("./views/Compare.svelte"), props });
+export const compareWith = (id: string, title: string, props: Comparison, focus?: boolean) =>
+  ide.openView(id, { title, load: () => import("./views/Compare.svelte"), props, focus });
 export const compareDisk = (d: Doc) =>
   compareWith("disk:" + d.path, `${d.path.split("/").pop()}: disk and here`, {
     path: d.path,
@@ -21,12 +21,13 @@ export const compareDisk = (d: Doc) =>
     line: 1,
     settle: true,
   });
-export async function compareHead(path: string, line?: number) {
+export async function compareHead(path: string, line?: number, focus?: boolean) {
   const text = await git.committed(path);
   if (text !== null)
-    compareWith("head:" + path, `${path.split("/").pop()}: changes`, {
-      path,
-      left: { label: "Last commit", text },
-      line,
-    });
+    compareWith(
+      "head:" + path,
+      `${path.split("/").pop()}: changes`,
+      { path, left: { label: "Last commit", text }, line },
+      focus,
+    );
 }

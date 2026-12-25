@@ -1,0 +1,16 @@
+[
+  {"name": "A task that is alone runs through", "args": "100", "stdin": "C 0 5\n", "stdout": "C C C C C\nC response 0 turnaround 5\n", "code": 0},
+  {"name": "After two ticks a task has to let newer ones pass", "args": "100", "stdin": "C 0 5\nN 0 1\n", "stdout": "C C N C C C\nC response 0 turnaround 6\nN response 2 turnaround 3\n", "code": 0},
+  {"name": "A newcomer interrupts a task of the lower queue", "args": "100", "stdin": "C 0 6\nN 3 1\n", "stdout": "C C C N C C C\nC response 0 turnaround 7\nN response 0 turnaround 1\n", "code": 0},
+  {"name": "It does not interrupt a task of the upper queue", "args": "100", "stdin": "C 0 6\nN 1 1\n", "stdout": "C C N C C C C\nC response 0 turnaround 7\nN response 1 turnaround 2\n", "code": 0},
+  {"name": "A task that sleeps after one tick still has one", "args": "100", "stdin": "C 0 8\nI 0 1 3 1\n", "stdout": "C C I C C C I C C C\nC response 0 turnaround 10\nI response 2 turnaround 7\n", "code": 0},
+  {"name": "Sleeping does not renew what a task has used", "args": "100", "stdin": "C 0 9\nI 0 1 1 1 2 2\n", "stdout": "C C I C I C C C I I C C C\nC response 0 turnaround 13\nI response 2 turnaround 10\n", "code": 0},
+  {"name": "Who used its last tick and slept wakes in the lower queue", "args": "100", "stdin": "I 0 2 3 1\nC 0 8\n", "stdout": "I I C C C C I C C C C\nI response 0 turnaround 7\nC response 2 turnaround 11\n", "code": 0},
+  {"name": "In the lower queue tasks take turns of two ticks", "args": "100", "stdin": "A 0 7\nB 0 5\n", "stdout": "A A B B A A B B A A B A\nA response 0 turnaround 12\nB response 2 turnaround 11\n", "code": 0},
+  {"name": "An interrupted task keeps its place and the rest of its turn", "args": "100", "stdin": "A 0 7\nB 0 7\nN 5 1\n", "stdout": "A A B B A N A B B A A B B A B\nA response 0 turnaround 14\nB response 2 turnaround 15\nN response 0 turnaround 1\n", "code": 0},
+  {"name": "A boost brings a task back to the upper queue", "args": "4", "stdin": "C 0 9\nN 5 2\n", "stdout": "C C C C C C N N C C C\nC response 0 turnaround 11\nN response 1 turnaround 3\n", "code": 0},
+  {"name": "Without a boost a stream of short tasks starves a long one", "args": "100", "stdin": "C 0 4\nD 1 2\nE 3 2\nF 5 2\nG 7 2\nH 9 2\n", "stdout": "C C D D E E F F G G H H C C\nC response 0 turnaround 14\nD response 1 turnaround 3\nE response 1 turnaround 3\nF response 1 turnaround 3\nG response 1 turnaround 3\nH response 1 turnaround 3\n", "code": 0},
+  {"name": "With one it goes on", "args": "6", "stdin": "C 0 4\nD 1 2\nE 3 2\nF 5 2\nG 7 2\nH 9 2\n", "stdout": "C C D D E E F F C C G G H H\nC response 0 turnaround 10\nD response 1 turnaround 3\nE response 1 turnaround 3\nF response 1 turnaround 3\nG response 3 turnaround 5\nH response 3 turnaround 5\n", "code": 0},
+  {"name": "A boost reaches a sleeping task too", "args": "5", "stdin": "I 0 2 4 2\nC 0 9\nN 7 1\n", "stdout": "I I C C C C C I I N C C C C\nI response 0 turnaround 9\nC response 2 turnaround 14\nN response 2 turnaround 3\n", "code": 0},
+  {"name": "When all sleep the processor is idle", "args": "100", "stdin": "I 1 1 2 1\n", "stdout": "- I - - I\nI response 0 turnaround 4\n", "code": 0}
+]

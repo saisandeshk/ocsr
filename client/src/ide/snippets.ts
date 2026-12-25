@@ -150,6 +150,8 @@ const load = async () => {
   mine = (await api.get<Own>("/snippets")).list;
 };
 
+/** The words that stand for a snippet in a language. */
+export const snippetWords = (lang: string) => new Set(Object.keys({ ...own[lang], ...mine.all, ...mine[lang] }));
 /** The editor asks the providers that fit a file best and stops at the first answer, so whoever completes a language offers these too. */
 export const offerSnippets = (monaco: typeof M, files: M.languages.LanguageSelector) =>
   monaco.languages.registerCompletionItemProvider(files, {
