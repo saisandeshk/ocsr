@@ -64,8 +64,10 @@
   /** Somebody goes from stop to stop. A tab that has only come back with the desk leaves the editor as it is. */
   let moved = false;
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
+  /** The editor has its texts again. After a start its tabs are there first, and which of them is in front a little later. */
+  const there = $derived(ide.ready && (!!ide.active || !ide.group.tabs.length));
   $effect(() => {
-    if (!active || !spot || !ide.ready) return;
+    if (!active || !spot || !there) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {

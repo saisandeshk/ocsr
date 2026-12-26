@@ -335,22 +335,23 @@ test(
       await p.reload();
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await marked.first().waitFor();
-      // The first marked line is still the one where it begins, once the editor has come to rest.
+      // Once the editor has come to rest, the first marked line is still the one where it begins, and all of them are in the middle of
+      // the view, far down in a text that has only just come.
       await p.waitForFunction(() => {
-        const top = (n?: Element) => n?.getBoundingClientRect().top ?? -1;
-        const lines = [...document.querySelectorAll(".monaco-editor .view-lines .view-line")];
-        const [mark] = document.querySelectorAll(".monaco-editor .walk-lines");
-        const def = lines.find((l) => /def\sforward/.test(l.textContent!));
-        return def && mark && Math.abs(top(def) - top(mark)) < 2;
+        const box = (n?: Element) => n?.getBoundingClientRect() ?? new DOMRect();
+        const all = (of: string) => [...document.querySelectorAll(".monaco-editor " + of)];
+        const def = all(".view-lines .view-line").find((l) => /def\sforward/.test(l.textContent!));
+        const [mark] = all(".walk-lines");
+        const edges = all(".walk-edge").map(box);
+        const frame = box(document.querySelector(".monaco-editor")!);
+        return (
+          def &&
+          mark &&
+          Math.abs(box(def).top - box(mark).top) < 2 &&
+          edges.length === 3 &&
+          edges.every((e) => e.top > frame.top + 40 && e.bottom < frame.bottom - 40)
+        );
       });
-      // All of them are in view, far down in a text that has only just come.
-      const [frame, first, last] = await Promise.all([
-        p.locator(".monaco-editor").first().boundingBox(),
-        p.locator(".monaco-editor .walk-edge").first().boundingBox(),
-        p.locator(".monaco-editor .walk-edge").last().boundingBox(),
-      ]);
-      assert.equal(await p.locator(".monaco-editor .walk-edge").count(), 3);
-      assert.ok(first!.y > frame!.y + 40 && last!.y + last!.height < frame!.y + frame!.height - 40, "in the middle");
       writeFileSync(file, model);
 
       await walk.getByRole("button", { name: "Done" }).click();
