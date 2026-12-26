@@ -29,7 +29,9 @@
   </section>
 {:else}<section aria-label="Your route" data-path={r.path}>
     <h2 class="label">
-      <span class="cut">On your route <button onclick={() => go("/route/" + r.id)}>{r.title}</button></span><small>
+      <span class="on-it">
+        On your route <button class="cut" onclick={() => go("/route/" + r.id)}>{r.title}</button>
+      </span><small>
         {done} of {placesOf(r).length}
       </small>
     </h2>
@@ -67,6 +69,12 @@
     flex: none;
     font: inherit;
     letter-spacing: inherit;
+  }
+  .on-it {
+    display: flex;
+    gap: 1ch;
+    min-width: 0;
+    white-space: nowrap;
   }
   h2 button {
     margin: -6px;

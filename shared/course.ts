@@ -332,6 +332,8 @@ function read(bits: Bit[], as: As = {}): Got {
   let seconds: number | undefined;
   let mode: LinkKind | "work" | "none" | undefined;
   let word = "";
+  /** The number of a section, on a line of its own before its title: "4.10". */
+  let ahead = "";
   /** After another day of the week a new title may come. */
   let fresh = true;
   const add = (l: Link, near = as.near ?? (as.work ? "assignment" : undefined)) => {
@@ -339,7 +341,7 @@ function read(bits: Bit[], as: As = {}): Got {
     seconds = undefined;
   };
   const begin = (raw: string, main?: Link, what?: What) => {
-    const said = titled(raw);
+    const said = ahead ? { ...titled(raw), title: trim(raw), no: ahead } : titled(raw);
     if (letters(said.title) < 2 || nothing.test(trim(raw)) || (main && chores.test(trim(raw)))) return false;
     const at = main && as.work && !said.what && !what ? workAt(main.url) : undefined;
     const is = said.what ?? what ?? at?.[0];
@@ -379,6 +381,10 @@ function read(bits: Bit[], as: As = {}): Got {
   for (let line of linesOf(bits)) {
     const links = () => linksOf(line);
     let front = typeof line[0] === "string" ? line[0] : "";
+    if (!steps.length && line.length === 1 && /^\s*\d{1,3}(\.(\d{1,3}|x))+\s*$/.test(front)) {
+      ahead = front.trim();
+      continue;
+    }
     const d = dated(front || (line.length === 1 ? textOf(line) : ""));
     if (d) {
       ({ day, monday } = d);

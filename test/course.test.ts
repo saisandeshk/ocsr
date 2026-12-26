@@ -9,7 +9,10 @@ import { after, before, describe, it, test } from "node:test";
 import { courseOf, elsewhere, kindOf, playlist, summary, SURE, titled, type Course } from "../shared/course.ts";
 import { outline, type Outline } from "../shared/outline.ts";
 import { addressOf } from "../shared/web.ts";
+import { Run } from "../client/src/features/course/run.ts";
 import { clean, renewed } from "../server/modules/courses/kept.ts";
+import { lineOf } from "../server/modules/courses/line.ts";
+import type { Atlas } from "../shared/types.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
 const dir = join(import.meta.dirname, "fixtures/courses");
@@ -137,6 +140,16 @@ describe("real courses", () => {
     );
     assert.equal(stepsOf(c).length, 0);
   });
+  it("a number on a line of its own belongs to the title below it", () => {
+    const rows = Array.from(
+      { length: 12 },
+      (_, i) => `<li><div>0.${i + 1}</div><div><a href="/part-${i}/">Topic ${"ABCDEFGHIJKL"[i]}</a></div></li>`,
+    ).join("");
+    const c = courseOf(
+      outline(`<title>A tutorial</title><h1>A tutorial</h1><h2>Chapter 0</h2><ul>${rows}</ul>`, "https://x.org/"),
+    );
+    assert.deepEqual(told(c).slice(8, 11), ["0.9 Topic I: reading", "0.10 Topic J: reading", "0.11 Topic K: reading"]);
+  });
 });
 
 describe("playlists", () => {
@@ -206,6 +219,56 @@ describe("words and addresses", () => {
     same("http://www.x.org/a/index.html#top", "https://x.org/a/");
     assert.notEqual(addressOf("https://x.org/#/lecture/2"), addressOf("https://x.org/#/lecture/3"));
   });
+});
+
+describe("which line it is on", () => {
+  const topic = (title: string, paths: string[], ...at: [string, string][]) => ({
+    title,
+    paths,
+    resources: at.map(([title, url]) => ({ title, url })),
+  });
+  const atlas = {
+    paths: [
+      { id: "core", name: "Core CS", tagline: "From programming to the operating system", topics: ["ds", "db"] },
+      { id: "data", name: "Database Systems", tagline: "Storage and queries", topics: ["db", "query"] },
+      { id: "plc", name: "Languages & Compilers", tagline: "Interpreters and types", topics: ["comp"] },
+    ],
+    topics: {
+      ds: topic("Data Structures", ["core"], ["CS 61B: Data Structures", "https://fa25.structures.es/"]),
+      db: topic("Databases", ["core", "data"], ["Intro to Databases, lectures 1-2", "https://db.edu/fall/schedule"]),
+      query: topic("Queries", ["data"], ["Intro to Databases, the rest", "https://db.edu/fall/schedule"]),
+      comp: topic("Compilers", ["plc"], ["Compilers", "https://big.edu/~ann/compilers"]),
+    },
+  } as unknown as Atlas;
+  const line = (title: string, url: string, ...steps: string[]) =>
+    lineOf(atlas, { title, url, stages: [{ title: "", steps: steps.map((title) => ({ title, links: [] })) }] });
+  it("that of the stations which name it, in another term too", () => {
+    assert.equal(line("Data Structures", "https://sp24.structures.es/"), "core");
+    assert.equal(line("CS61B Spring 2030", "https://elsewhere.edu/"), "core");
+    assert.equal(line("Intro to Databases", "https://db.edu/fall/schedule"), "data", "two of its stations are there");
+  });
+  it("else the one whose words it uses, and none when there are none", () => {
+    assert.equal(line("Writing interpreters", "https://x.org/", "Types", "Scanning"), "plc");
+    assert.equal(line("Pottery", "https://big.edu/~bob/pottery", "Clay", "Glaze"), undefined);
+  });
+});
+
+describe("a video that is watched", () => {
+  const play = (r: Run, from: number, to: number, length: number) => {
+    let done = false;
+    for (let at = from; at <= to; at += 5) done = r.to(at, length) || done;
+    return done;
+  };
+  it("is done near its end, and not by a leap to it", () => {
+    const r = new Run();
+    assert.equal(play(r, 0, 900, 1000), false);
+    assert.equal(play(r, 900, 970, 1000), true);
+    const leap = new Run();
+    assert.equal(play(leap, 0, 20, 1000), false);
+    assert.equal(play(leap, 950, 1000, 1000), false);
+    assert.equal(new Run().to(0, 0), false, "its length is not known yet");
+  });
+  it("goes on where it was left the day before", () => assert.equal(play(new Run(), 600, 1000, 1000), true));
 });
 
 describe("a route that is kept", () => {

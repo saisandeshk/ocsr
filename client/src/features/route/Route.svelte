@@ -230,6 +230,7 @@
   }
   .do {
     display: flex;
+    flex-wrap: wrap;
     margin-top: 22px;
   }
   .do :global(.next) {

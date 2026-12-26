@@ -39,7 +39,7 @@
   let busy = $state(false);
   let link = $state.raw<{ q: string; s: Omit<Source, "id"> } | null>(null);
   /** The course that is on the pasted page. */
-  let course = $state.raw<{ q: string; title: string; says: string } | null>(null);
+  let course = $state.raw<{ q: string; says: string } | null>(null);
   let box: HTMLInputElement;
   const id = $props.id();
   const text = $derived(q.trim());
@@ -63,8 +63,7 @@
       import("../../../../shared/course"),
       read(listOf(url) ?? url).catch(() => null),
     ]);
-    if (t === text && got && got.course.sure >= SURE)
-      course = { q: t, title: got.course.title, says: summary(got.course.stages) };
+    if (t === text && got && got.course.sure >= SURE) course = { q: t, says: summary(got.course.stages) };
   }
   /** The name of a program: whoever types "list.c" wants to write it. */
   const file = $derived(/^\w[\w.+-]*\.\w+$/.test(text) && langOf(text) !== "text" ? text : "");
@@ -102,7 +101,7 @@
       const found = course?.q === text ? course : null;
       const all: Row = {
         id: "course",
-        title: `Follow ${found?.title ?? "the whole playlist"}`,
+        title: list ? "Follow the whole playlist" : "Follow it as a course",
         note: found?.says ?? "",
         icon: Milestone,
         run: () => follow(list ?? url),

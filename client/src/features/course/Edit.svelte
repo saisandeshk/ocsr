@@ -112,6 +112,9 @@
     { label: "Add a link", icon: Link2, run: () => ((wide = s.id), (more = s.id)) },
     { label: "Move up", icon: ArrowUp, run: () => draft.move(s.id, -1) },
     { label: "Move down", icon: ArrowDown, run: () => draft.move(s.id, 1) },
+    isOn(s)
+      ? { label: "Leave it out", icon: X, run: () => draft.tick([s], false) }
+      : { label: "Take it in", icon: Check, run: () => draft.tick([s], true) },
     ...(draft.stages.length > 1
       ? ([
           "line",
@@ -539,27 +542,27 @@
     margin-left: -4px;
   }
   @container (width < 560px) {
-    /* What there is for a step goes below its name, which needs the line for itself. */
-    .row {
-      grid-template-columns: 30px auto minmax(0, 1fr);
-    }
-    .full .row {
-      grid-template-columns: 20px 30px auto minmax(0, 1fr) auto;
-    }
-    .row .links,
-    .row .none {
-      grid-column: 2 / -1;
+    /* Where a step has several things, they go below its name, which needs the line for itself. */
+    .links:has(span + span) {
+      grid-column: 3 / -1;
       grid-row: 2;
       justify-self: start;
       height: 24px;
       margin-top: -4px;
       padding: 0 0 4px;
     }
-    .full .row :is(.links, .none) {
-      grid-column: 3 / -1;
-    }
-    .side,
+    /* There is no room to take hold of a step. Its menu moves it as well. */
     .grip {
+      display: none;
+    }
+    .full .row {
+      grid-template-columns: 30px auto minmax(0, 1fr) auto auto;
+      margin-left: 0;
+    }
+    .full .all {
+      grid-column: 2 / -1;
+    }
+    .side {
       opacity: 1;
     }
   }
