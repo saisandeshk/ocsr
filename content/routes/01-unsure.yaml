@@ -34,23 +34,24 @@ stages:
     steps:
       - ref: computer-systems/your-first-c-program
         from: the-question-that-starts-it-all
-        until: picture-it
+        until: step-through-it
         topic: c-programming
         do: >-
-          The smallest program in C, and how it becomes something that runs. Run the blocks right in the page, and change a
-          word in one of them to see what the compiler says.
+          The smallest program in C, and how it becomes something that runs. Run the blocks right in the page. The code of a
+          block then stands on the right: change a word in it, run it again, and read what the compiler says.
       - ref: desk/words/letters
         topic: c-programming
         do: >-
-          The same book, one letter at a time. When it passes, do what stands under "Go on" at the end of the page: record it,
-          and watch your program at work, forwards and backwards.
+          The same book, one letter at a time. When it passes, stay for the last lines of the page: they tell you how to
+          record your program, and to watch it at work, forwards and backwards.
       - ref: computer-systems/what-happens-when-you-run-a-program
         from: the-question-that-starts-it-all
-        until: picture-it
+        until: step-through-it
         topic: dev-environment
         do: >-
           Now that you have run one: what happened between pressing Enter and the first line of output? Every step in here is
-          a subject of its own.
+          a subject of its own. Look at the long listings and do not try to learn them. The table at the end says it all
+          once more.
   - title: Find it at once
     text: >-
       Your first program asked a dictionary for a word 26,687 times and never had to wait. How it does that is one of the best
@@ -91,7 +92,7 @@ stages:
     steps:
       - ref: llms-from-scratch/a-language-model-predicts-the-next-token
         from: the-question-that-starts-it-all
-        until: step-6-the-probability-of-a-whole-sentence
+        until: step-7-why-one-job-is-enough
         topic: language-modeling
         do: >-
           The one job that every language model does, in a world of six words. The formulas in it say nothing that the
@@ -107,7 +108,8 @@ stages:
         topic: language-modeling
         do: >-
           With six letters back, your program did not know what to do at almost half of the new places. Here is why. The
-          lesson counts words in four sentences about a cat and a dog, and that table is a small brother of yours.
+          lesson counts words, in four sentences: in two of them a cat sits, in one it runs, and in one a dog runs. Its
+          table is a small brother of yours.
       - url: https://www.youtube.com/watch?v=aircAruvnKk
         title: But what is a neural network?
         by: 3Blue1Brown
