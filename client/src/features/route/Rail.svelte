@@ -151,8 +151,11 @@
   li:first-child::before {
     top: 17px;
   }
-  li:last-child:not(:has(.steps))::before {
+  li:last-child::before {
     bottom: 17px;
+  }
+  li:last-child:has(.steps)::before {
+    bottom: 26px;
   }
   .stop {
     position: relative;

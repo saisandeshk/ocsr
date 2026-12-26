@@ -196,7 +196,7 @@
               {#if !goal.id}<li>
                   <button class="entry" onclick={() => go("/map?goal")}>
                     <Flag size={16} strokeWidth={1.75} /><b class="cut">Choose where you want to get</b><small>
-                      {roadmap.atlas?.routes.length} routes, {roadmap.atlas?.paths.length} lines
+                      {roadmap.atlas?.routes.length ? "A route, a line or a station" : "The desk plans the way"}
                     </small>
                   </button>
                 </li>{/if}

@@ -66,6 +66,7 @@
 
 <style>
   .guide {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -114,6 +115,12 @@
   b {
     color: var(--ink);
     font-weight: 500;
+  }
+  /* In a narrow pane the name of the stage needs the room. */
+  @container (width < 300px) {
+    .where small {
+      display: none;
+    }
   }
   .go {
     display: flex;

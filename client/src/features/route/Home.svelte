@@ -12,7 +12,7 @@
   const done = $derived(doneOn(r));
   const WIDE = 4;
   /** As many stages as there is room for, the one before this first. */
-  const from = $derived(Math.max(0, Math.min((now?.stage ?? 0) - 1, r.stages.length - WIDE)));
+  const from = $derived(Math.max(0, Math.min((now?.stage ?? r.stages.length) - 1, r.stages.length - WIDE)));
   const stateOf = (i: number): State =>
     isThrough(r, i) ? "known" : i === now?.stage || r.stages[i].steps.some(isDone) ? "underway" : "new";
 </script>

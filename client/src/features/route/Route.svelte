@@ -63,6 +63,14 @@
   });
 </script>
 
+{#snippet onwards()}{#if onward.length}<ul class="onward">
+      {#each onward as o (o.from + o.to.id)}<li data-path={o.to.path}>
+          <button class="entry" onclick={() => see(o.to.id)}>
+            <span class="sign small">{roadmap.path(o.to.path)?.code}</span><b class="cut">{o.to.title}</b>
+            {#if o.from}<small>{now ? "after" : "if it was"} {o.from}</small>{/if}
+          </button>
+        </li>{/each}
+    </ul>{/if}{/snippet}
 <div bind:this={page} class="page" data-path={r.path} tabindex="-1">
   <article>
     <header>
@@ -75,12 +83,17 @@
       </p>
       <h1>{r.title}</h1>
       <p class="scope">{r.text}</p>
+      {#if !now}<div class="whole">
+          <p><Check size={17} strokeWidth={2} />You have been all the way.</p>
+          <h2>{asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>
+          {@render onwards()}
+        </div>{/if}
       <div class="do">
         {#if now}<Button look="path" size="l" class="next" onclick={() => start(now)}>
             <span>{begun ? "Go on" : "Start"}</span><small class="cut">
               {verb(now.at)}: {now.at.title}
             </small><ArrowRight size={16} strokeWidth={2} />
-          </Button>{:else}<p class="whole"><Check size={17} strokeWidth={2} />You have been all the way.</p>{/if}
+          </Button>{/if}
       </div>
     </header>
     <ol class="line" bind:this={list}>
@@ -119,19 +132,12 @@
             </ol>{/if}
           <p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>
         </li>{/each}
-      <li class="stage end">
-        <span class="dot"><i></i></span>
-        <h2>{now ? "At the end" : asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>
-        {#if now}<p class="about">{r.gives}</p>{/if}
-        {#if onward.length}<ul class="onward">
-            {#each onward as o (o.from + o.to.id)}<li data-path={o.to.path}>
-                <button class="entry" onclick={() => see(o.to.id)}>
-                  <span class="sign small">{roadmap.path(o.to.path)?.code}</span><b class="cut">{o.to.title}</b>
-                  {#if o.from}<small>{now ? "after" : "if it was"} {o.from}</small>{/if}
-                </button>
-              </li>{/each}
-          </ul>{/if}
-      </li>
+      {#if now}<li class="stage end">
+          <span class="dot"><i></i></span>
+          <h2>At the end</h2>
+          <p class="about">{r.gives}</p>
+          {@render onwards()}
+        </li>{/if}
     </ol>
   </article>
 </div>
@@ -194,13 +200,17 @@
     letter-spacing: 0;
   }
   .whole {
+    margin-top: 26px;
+  }
+  .whole p {
     display: flex;
     align-items: center;
     gap: 9px;
-    color: var(--ink);
-    font: 550 14px/1.5 var(--sans);
+    margin-bottom: 18px;
+    color: var(--ink-2);
+    font: 400 14px/1.5 var(--sans);
   }
-  .whole :global(svg) {
+  .whole p :global(svg) {
     color: var(--path);
   }
   .stage {

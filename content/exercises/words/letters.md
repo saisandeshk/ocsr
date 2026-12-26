@@ -26,7 +26,7 @@ e  13571 |##################################################
 
 **Try first** — Draw 26 boxes in a row on paper, for a to z, and put a stroke into the right one for each letter of `Abba`. You found the box of b without looking through the others. How would you tell a machine which box it is, when all it sees of the letter is the number 98?
 
-**Go on** — The file `line.txt` holds one short line. Record `./letters line.txt` with the time machine, and drag its slider from left to right. You see the letter go into `c` and the count in its box go up. Drag back, and it goes down again.
+**Go on** — The file `line.txt` holds one short line. Press the small arrow beside Run, write `line.txt` under Arguments, and record the program with Ctrl+Shift+Enter. Now drag the slider of the time machine from left to right: each letter goes into `c`, and the count in its box goes up. Drag back, and it goes down again.
 
 ## Concepts to learn
 

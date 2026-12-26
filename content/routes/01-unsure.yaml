@@ -42,8 +42,8 @@ stages:
       - ref: desk/words/letters
         topic: c-programming
         do: >-
-          The same book, one letter at a time. When it passes, record it with line.txt and drag the slider back and forth.
-          This is the picture of a running program that most people never get to see.
+          The same book, one letter at a time. When it passes, do what stands under "Go on" at the end of the page: record it,
+          and watch your program at work, forwards and backwards.
       - ref: computer-systems/what-happens-when-you-run-a-program
         from: the-question-that-starts-it-all
         until: picture-it
@@ -143,8 +143,8 @@ stages:
       - ref: desk/words/serve
         topic: computer-networking
         do: >-
-          Start the program, and open the page that the desk offers you. It stands beside your code, and changes when your
-          code does.
+          Start the program, and open the page that the desk offers you. It stands beside your code, and shows the new state
+          each time you run the program again.
       - ref: databases/life-without-a-database
         from: the-question-that-starts-it-all
         until: problem-4-keeping-the-data-consistent

@@ -13,6 +13,6 @@ The book lies beside your programs as `book.txt`. Any other text will do as well
 1. [Find a word without searching](table.md)
 1. [Let the book write](write.md)
 1. [Teach a network to write](learn.md)
-1. [Let others ask](serve.md)
+1. [Put the book on a website](serve.md)
 
 **Read and investigate** — When all six work, choose the one you would like to go on with, and make it do something that nobody has asked you for.
