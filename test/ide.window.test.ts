@@ -406,6 +406,15 @@ test("whoever opens a file and writes at once writes in that file", async () => 
   await keyboard.press("Escape");
   await keyboard.type("ddp");
   await is("d.c", "// d\n\nint n;");
+  // Without a file there is nothing that could have a mode.
+  const tabs = a.page.getByRole("tab", { name: /\.c$/ });
+  for (let n = await tabs.count(); n; n--) {
+    await keyboard.press("Alt+w");
+    await until("one tab less", async () => (await tabs.count()) < n);
+  }
+  await a.page.locator(".vimline").waitFor({ state: "detached" });
+  await open("d.c");
+  await a.page.locator(".vimline", { hasText: "NORMAL" }).waitFor();
   await d.api("PATCH", "/prefs", { vim: false });
   await a.page.locator(".vimline").waitFor({ state: "detached" });
   await is("a.c", "// a\n");

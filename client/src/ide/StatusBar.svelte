@@ -93,7 +93,7 @@
 </script>
 
 <footer aria-label="Status">
-  {#if prefs.vim && ide.group.vim}{#key ide.group.vim}<span
+  {#if prefs.vim && ide.tab && ide.group.vim}{#key ide.group.vim}<span
         class="vim"
         {@attach (n) => {
           n.append(ide.group.vim!);

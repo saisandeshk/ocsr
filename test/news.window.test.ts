@@ -28,6 +28,17 @@ test("whoever was here before hears of it once, and can try it at once", async (
   await d.api("PATCH", "/prefs", { news: "2026-01-01" });
   await a.page.reload();
   await shown(a.page, line());
+  for (const [width, height] of [
+    [1366, 768],
+    [1920, 1080],
+    [1536, 864],
+  ]) {
+    await a.page.setViewportSize({ width, height });
+    const [has, needs] = await line()
+      .locator(".cut")
+      .evaluate((e) => [e.clientWidth, e.scrollWidth]);
+    assert.ok(needs <= has, `${width} wide, the line needs ${needs} and has ${has}`);
+  }
   await line().click();
   await shown(a.page, a.page.getByRole("heading", { level: 1, name: "What is new" }));
   await a.page

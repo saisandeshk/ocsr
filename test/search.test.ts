@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { meant, type SearchAnswer } from "../shared/search.ts";
-import { readable } from "../shared/tex.ts";
+import { readable, titled } from "../shared/tex.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
@@ -42,6 +42,9 @@ test("formulas read as text", () => {
   assert.equal(readable("\\dfrac{\\partial f}{\\partial x}"), "∂f/∂x");
   assert.equal(readable("x^2 + \\sqrt{b^2 - 4ac}"), "x² + √(b² - 4ac)");
   assert.equal(readable("\\mathbf{x} \\in \\mathbb{R}^{n}"), "x ∈ℝⁿ");
+  assert.equal(readable("\\sqrt{d_k}"), "√d_k", "what one can type is found");
+  assert.equal(titled("Why attention divides by $\\sqrt{d_k}$"), "Why attention divides by √dₖ");
+  assert.equal(titled("From $x_{i-1}$ to $d_{model}$ for $5"), "From xᵢ₋₁ to d_model for $5");
 });
 test("a word gives its meaning first, a title its lesson", async (t) => {
   if (!here) return t.skip();
