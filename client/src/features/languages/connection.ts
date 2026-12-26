@@ -3,7 +3,7 @@
 import type * as M from "monaco-editor/editor/editor.api.js";
 import { protocolName } from "../../../../shared/lsp";
 import { langOf } from "../../../../shared/syntax";
-import { socket } from "../../core/api";
+import { socket } from "../../core/line";
 
 type Reply = { result?: any; error?: { code: number; message: string } };
 export class Connection {

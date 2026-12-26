@@ -2,10 +2,11 @@
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
 import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
-import { api, socket } from "../../core/api";
+import { api } from "../../core/api";
 import { Post } from "../../core/post";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
+import { socket } from "../../core/line";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { terminals } from "../terminal/terminals.svelte";

@@ -5,6 +5,7 @@
 import type { Component } from "svelte";
 import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Entry, Problem } from "../../../shared/types";
+import { foldersOf, treeOf } from "../../../shared/next";
 import { langOf } from "../../../shared/syntax";
 import { api } from "../core/api";
 import { given } from "../core/commands.svelte";
@@ -199,10 +200,7 @@ class Ide {
     drafts.begin();
     this.dir = w.dir || "";
     // Where its tabs and its open folders are, should the tree not reach that far down.
-    const above = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf("/")));
-    const tabs: string[] = [...(s.tabs || []), ...(s.groups ?? []).flatMap((g: any) => g.tabs || [])];
-    const folders = Object.entries(s.folders ?? {}).flatMap(([p, open]) => (open ? [p] : []));
-    this.deep = new Set([...folders, ...tabs.map(above)].filter(Boolean));
+    this.deep = new Set(foldersOf(s));
     const [, came] = await Promise.all([this.lib(), this.refresh()]);
     if (this.ws !== w.id) return;
     if (!came) {
@@ -361,8 +359,10 @@ class Ide {
     const ws = this.ws;
     if (!ws) return false;
     const open = [...this.deep].slice(-400);
-    const url = `/workspaces/${ws}/tree`;
-    const tree = await (open.length ? api.post<Entry[]>(url, { open }) : api.get<Entry[]>(url)).catch(() => null);
+    const url = treeOf(ws, open);
+    const tree = await (
+      url.length < 8000 ? api.get<Entry[]>(url) : api.post<Entry[]>(`/workspaces/${ws}/tree`, { open })
+    ).catch(() => null);
     if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
     let cut = false;

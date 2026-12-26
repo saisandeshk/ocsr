@@ -3,9 +3,9 @@
 import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Ask, DebugState, Go, Memory, Point, PointState, Shot, Tell, Value, View } from "../../../../shared/debug";
 import { langOf } from "../../../../shared/syntax";
-import { socket } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
+import { socket } from "../../core/line";
 import { fail, toast } from "../../core/toast.svelte";
 import { atEnds } from "../../ide/ends";
 import { ide } from "../../ide/ide.svelte";

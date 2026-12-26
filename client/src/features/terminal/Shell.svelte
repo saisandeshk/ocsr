@@ -1,8 +1,9 @@
 <script lang="ts">
   // One shell. A dropped tunnel only makes it wait: the shell goes on, and what it printed meanwhile is drawn when the way is back.
   import { onMount } from "svelte";
-  import { api, socket } from "../../core/api";
+  import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
+  import { socket } from "../../core/line";
   import { Post } from "../../core/post";
   import { look, prefs } from "../../core/prefs.svelte";
   import { toast } from "../../core/toast.svelte";

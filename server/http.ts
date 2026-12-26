@@ -44,6 +44,8 @@ export type Ctx = {
   query: (name: string) => string;
   json: <T = any>(limit?: number) => Promise<T>;
   bytes: (limit?: number) => Promise<Buffer>;
+  /** What is at this address stays the same for good, because the address names its version: the browser need not ask again. */
+  forGood: () => void;
 };
 /** Return a value to send it as JSON, or write to `res` yourself and return nothing. */
 export type Handler = (c: Ctx) => unknown | Promise<unknown>;
@@ -122,12 +124,18 @@ export function sendFile(c: Pick<Ctx, "req" | "res">, path: string, headers: Rec
 function sendJson({ req, res }: Ctx, out: unknown) {
   const body = JSON.stringify(out);
   const head: Record<string, string> = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-  if (body.length < 4096) return void res.writeHead(200, head).end(body);
-  if (req.method === "GET") {
+  if (body.length >= 4096 && req.method === "GET") {
     head.ETag = `"${createHash("sha1").update(body).digest("base64url")}"`;
     head["Cache-Control"] = "private, no-cache";
     if (req.headers["if-none-match"] === head.ETag) return void res.writeHead(304, head).end();
   }
+  const kept = res.getHeader("Cache-Control");
+  if (kept) head["Cache-Control"] = String(kept);
+  sendText({ req, res }, body, head);
+}
+/** Sends a text, small when that is worth the while. */
+export function sendText({ req, res }: Pick<Ctx, "req" | "res">, body: string, head: Record<string, string>) {
+  if (body.length < 1400) return void res.writeHead(200, head).end(body);
   const takes = String(req.headers["accept-encoding"]);
   const send = (how: string) => (e: Error | null, z: Buffer) =>
     void (e
@@ -159,6 +167,10 @@ export class Http {
   constructor(port: number, key: string) {
     this.port = port;
     this.key = Buffer.from(key);
+    // Whoever reads for a while finds the way still open. By itself Node closes it after five seconds, and every click after that
+    // would first have to go to the machine and back to open another.
+    this.server.keepAliveTimeout = 10 * 60_000;
+    this.server.headersTimeout = 11 * 60_000;
     this.server.on("upgrade", (req, socket, head) => this.upgrade(req, socket, head));
   }
 
@@ -214,6 +226,21 @@ export class Http {
     return !!o && o !== `http://${req.headers.host}`;
   }
 
+  /** What a GET of this address would answer ("/workspaces"), for whoever sends it along with something else. Undefined when it is
+   *  refused, or no plain answer. */
+  async ask(path: string): Promise<unknown> {
+    const url = new URL("/api" + path, "http://x");
+    try {
+      for (const r of this.routes) {
+        const m = r.method === "GET" && r.test.exec(url.pathname);
+        if (!m) continue;
+        const c = this.ctx(nobody, nobody, url);
+        r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
+        return await r.handle(c);
+      }
+    } catch {} // the window asks for it, and hears why
+  }
+
   private ctx(req: IncomingMessage, res: ServerResponse, url: URL): Ctx {
     const bytes = (limit = 64 << 20) =>
       new Promise<Buffer>((done, fail) => {
@@ -236,6 +263,7 @@ export class Http {
       params: {},
       query: (n) => url.searchParams.get(n) || "",
       bytes,
+      forGood: () => res.setHeader("Cache-Control", "private, max-age=31536000, immutable"),
       json: async (limit) => {
         const b = await bytes(limit);
         try {
@@ -256,15 +284,13 @@ export class Http {
     try {
       if (!this.ours(req)) throw new Fail(421, "This desk answers only on its own machine.");
       const key = url.searchParams.get("key");
-      if (key !== null && this.same(key)) {
-        // Trade the key in the address for a cookie, and take it out of the address.
+      const opens = key !== null && this.same(key);
+      if (opens) {
+        // Trade the key in the address for a cookie. The page of the desk takes it out of the address by itself: to send the browser
+        // there once more would take another way to the machine and back.
+        res.setHeader("Set-Cookie", `ocsr=${this.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`);
         url.searchParams.delete("key");
-        return void res
-          .writeHead(303, {
-            Location: url.pathname + url.search,
-            "Set-Cookie": `ocsr=${this.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`,
-          })
-          .end();
+        if (url.pathname !== "/") return void res.writeHead(303, { Location: url.pathname + url.search }).end();
       }
       if (url.pathname === "/health") {
         // While the desk is away, anyone on a shared machine could listen in its place. So whoever has the key asks for a proof
@@ -273,7 +299,7 @@ export class Http {
         const proof = createHmac("sha256", this.key).update(`desk ${this.port} ${word}`).digest("hex");
         return sendJson(c, { ok: true, app: "ocsr", ...(word && { port: this.port, proof }) });
       }
-      if (!this.allowed(req)) {
+      if (!opens && !this.allowed(req)) {
         if (url.pathname.startsWith("/api/")) throw new Fail(401, "This desk is locked.");
         return void res.writeHead(401, { "Content-Type": "text/html; charset=utf-8" }).end(locked);
       }
@@ -304,24 +330,38 @@ export class Http {
     }
   }
 
+  /** Hands a socket to the module that is meant by this address. Says whether there is one. */
+  speak(ws: WebSocket, req: IncomingMessage, path: string) {
+    const url = new URL(path, "http://x");
+    for (const s of this.sockets) {
+      const m = s.test.exec(url.pathname);
+      if (!m) continue;
+      const params = Object.fromEntries(s.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
+      s.handle(ws, { req, url, params, query: (n) => url.searchParams.get(n) || "" });
+      return true;
+    }
+    return false;
+  }
   private upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
     if (this.aside?.upgrade(req, socket, head)) return;
     const url = new URL(req.url || "/", "http://x");
     if (!this.ours(req) || this.foreign(req) || !this.allowed(req))
       return void socket.end("HTTP/1.1 401 Unauthorized\r\n\r\n");
-    for (const s of this.sockets) {
-      const m = s.test.exec(url.pathname);
-      if (!m) continue;
-      const params = Object.fromEntries(s.names.map((n, i) => [n, decodeURIComponent(m[i + 1])]));
+    if (this.sockets.some((s) => s.test.test(url.pathname)))
       return void this.wss.handleUpgrade(req, socket, head, (ws) => {
         ws.on("error", () => ws.close());
-        s.handle(ws, { req, url, params, query: (n) => url.searchParams.get(n) || "" });
+        this.speak(ws, req, req.url!);
       });
-    }
     if (!this.server.listeners("upgrade").some((l) => l !== this.server.listeners("upgrade")[0]))
       socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
   }
 }
+
+/** Who asks when nobody does: a route that wants to know, or to write by itself, is no plain answer. */
+const nobody: any = new Proxy({}, { get: () => fails() });
+const fails = () => {
+  throw new Fail(400, "There is nobody here.");
+};
 
 /** Joins a path the client sent onto a folder and refuses to leave that folder. */
 export function inside(folder: string, path: string) {

@@ -8,7 +8,36 @@ export class ApiError extends Error {
     this.type = type;
   }
 }
+/* Answers that came along with another one, before anybody has asked: see shared/next.ts. They are as true as any answer that is
+   just on its way, so they count for a moment only, and not after the server has said that something of the kind has changed. */
+const along = new Map<string, { answer: unknown; until: number }>();
+export function bring(answers: Record<string, unknown> = {}) {
+  const until = performance.now() + 15_000;
+  for (const [path, answer] of Object.entries(answers)) along.set(path, { answer, until });
+}
+/** What the server announces makes them old. `about`: "files", "progress", "terminals" and so on, as in the addresses; "": all. */
+export function age(about: string, workspace = "") {
+  for (const path of along.keys())
+    if (about === "content" || path.startsWith("/" + about) || (workspace && path.includes(`/${workspace}`)))
+      along.delete(path);
+}
+function brought(path: string) {
+  const it = along.get(path);
+  if (!it || it.until < performance.now()) return;
+  // Two that ask in the same moment both get it. Whoever comes later wants to know how it is then.
+  it.until = Math.min(it.until, performance.now() + 1000);
+  return structuredClone(it.answer);
+}
 async function call<T>(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<T> {
+  if (method === "GET") {
+    const had = brought(path);
+    if (had !== undefined) return had as T;
+  } else {
+    const [, about, id] = path.split("/");
+    // To write down what is open, or how large it is, changes nothing in the files.
+    if (method === "PATCH" && about === "workspaces") along.delete("/workspaces");
+    else age(about, about === "workspaces" ? id : "");
+  }
   let r: Response;
   try {
     r = await fetch("/api" + path, {
@@ -36,5 +65,5 @@ export const api = {
   patch: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PATCH", path, body, init),
   del: <T = any>(path: string) => call<T>("DELETE", path),
 };
-export const socket = (path: string) => new WebSocket(`ws://${location.host}${path}`);
-export const enc = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+export { enc } from "../../../shared/next";
+bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));

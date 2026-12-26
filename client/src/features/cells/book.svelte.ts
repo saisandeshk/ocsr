@@ -18,7 +18,7 @@ import {
   type SessionState,
 } from "../../../../shared/cells";
 import type { About, Answer, Question } from "../../../../shared/know";
-import { socket } from "../../core/api";
+import { socket } from "../../core/line";
 import { toast } from "../../core/toast.svelte";
 import type { Doc } from "../../ide/docs.svelte";
 import { ide } from "../../ide/ide.svelte";
