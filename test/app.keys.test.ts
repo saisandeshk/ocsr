@@ -44,6 +44,8 @@ describe(
     let windows: ChildProcess;
     let a: Awaited<ReturnType<typeof startApp>>;
     let ws = "";
+    /** Every page that was asked for. */
+    const asked: string[] = [];
     const x = (...words: string[]) =>
       execFileSync(xdotool!, words, { env: { ...env, DISPLAY: a.display }, encoding: "utf8" }).trim();
     const type = (text: string) => x("type", "--delay", "25", text);
@@ -62,13 +64,18 @@ describe(
     /** As a link from another program does it: beside the code, in front. */
     const open = async (path: string, port = (s.address() as any).port) => {
       const url = `http://town.test:${port}${path}`;
+      const own = port === (s.address() as any).port;
+      const before = asked.length;
       await a.again(`ocsr://open?url=${encodeURIComponent(url)}`);
       const there = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources.some((x: any) => x.url === url);
       for (let n = 0; n < 100 && !(await there()); n++) await wait(100);
+      // A key that is pressed while one tab takes the place of another belongs to nobody. The new one is there when it asks for its page.
+      for (let n = 0; own && n < 100 && !asked.slice(before).includes(path); n++) await wait(100);
       await wait(800);
     };
     before(async () => {
       s = createServer((q, r) => {
+        asked.push(q.url!);
         if (q.url === "/silent") return;
         r.setHeader("content-type", "text/html");
         // It wants the keyboard: when it opens, and all the time when it is asked for so.

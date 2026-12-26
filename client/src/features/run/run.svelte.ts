@@ -139,6 +139,7 @@ class Runner {
     this.plots = null;
     this.tables = [];
     this.before = [];
+    this.asked = "";
     this.early = [];
     this.post = new Post();
     this.away = this.stopping = false;
