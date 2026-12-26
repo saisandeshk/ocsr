@@ -3,7 +3,7 @@ import { lastName, titleOf, whereIs, type Stop, type Walk, type WalkLine } from 
 import { repoAt } from "../../../../shared/take";
 import type { Source, WorkspaceCard } from "../../../../shared/types";
 import { api } from "../../core/api";
-import { desk } from "../../core/desk.svelte";
+import { desk, make } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { go } from "../../core/router.svelte";
 import { git } from "../../ide/git.svelte";
@@ -18,6 +18,7 @@ class Walks {
   lines = $state.raw<WalkLine[]>([]);
   private of = "";
   private timer = 0;
+  private coming = Promise.resolve();
 
   listen() {
     on("walk", (e: { workspace: string }) => {
@@ -25,13 +26,15 @@ class Walks {
       if (this.of === e.workspace) this.timer = window.setTimeout(() => void this.load(true), 250);
     });
   }
-  async load(again = false) {
+  load(again = false) {
     const ws = desk.ws?.id;
-    if (!ws || (this.of === ws && !again)) return;
+    if (!ws || (this.of === ws && !again)) return this.coming;
     if (this.of !== ws) this.lines = [];
     this.of = ws;
-    const lines = await api.get<WalkLine[]>("/walks/" + ws).catch(() => []);
-    if (this.of === ws) this.lines = lines;
+    return (this.coming = api.get<WalkLine[]>("/walks/" + ws).then(
+      (lines) => void (this.of === ws && (this.lines = lines)),
+      () => {},
+    ));
   }
 
   /** The repositories that lie in this workspace. */
@@ -49,10 +52,6 @@ class Walks {
     const roots = !all.length || git.repos.some((r) => !r.root) ? ["", ...all] : files ? [...all, ""] : all;
     return here ? [here, ...roots.filter((r) => r !== here)] : roots;
   }
-  /** Whether there is anything to be shown. */
-  get some() {
-    return !!desk.ws && ide.known.size > 0;
-  }
   name = (root: string) => lastName(root) || desk.ws?.name || "";
 
   /** A walk through a folder or a file. One that was made before is gone on with. */
@@ -60,9 +59,8 @@ class Walks {
     const ws = desk.ws;
     if (!ws || !(await asking.helped())) return;
     emit("hush"); // a video that plays waits
-    await this.load();
-    const had = this.lines.find((l) => l.root === root && l.wish.toLowerCase() === wish.toLowerCase());
-    this.open(had?.total || had?.making ? had : await api.post<Walk>("/walks/" + ws.id, { root, wish }));
+    const w = await api.post<Walk>("/walks/" + ws.id, { root, wish });
+    if (desk.ws?.id === ws.id) this.open(w);
   }
   open(w: Pick<Walk, "id" | "root" | "wish">) {
     if (asking.open) asking.hide();
@@ -142,6 +140,12 @@ class Walks {
 }
 export const walks = new Walks();
 
+/** The files of a workspace come a moment after it. */
+export const files = (id = desk.ws?.id) =>
+  new Promise<void>((done) => {
+    if (desk.ws?.id === id && ide.ready) return done();
+    const off = on("ide", (e: { id: string }) => e.id === id && (off(), done()));
+  });
 /** From the address of a repository: its code comes into the workspace that is open, or into one of its own, and the walk begins. */
 export async function around(url: string, wish = "") {
   const what = repoAt(url);
@@ -149,11 +153,10 @@ export async function around(url: string, wish = "") {
   if (!what || !(await asking.helped())) return;
   if (!desk.ws) {
     const had = (await api.get<WorkspaceCard[]>("/workspaces")).find((w) => w.name === what.name);
-    const id = had?.id ?? (await api.post<{ id: string }>("/workspaces", { name: what.name })).id;
-    const there = new Promise<void>((done) => {
-      const off = on("ide", (e: { id: string }) => e.id === id && (off(), done()));
-    });
-    go("/w/" + id);
+    const w = had ? { id: had.id, again: false } : await make({ name: what.name });
+    if (w.again) return;
+    const there = files(w.id);
+    go("/w/" + w.id);
     await there;
   }
   const path = await take(url, { known: true });

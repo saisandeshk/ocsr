@@ -8,7 +8,7 @@ import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerLookup, registerSlot, registerSource, type Found } from "../../core/registry";
 import { fail } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
-import { around, walks } from "./walk.svelte";
+import { around, files, walks } from "./walk.svelte";
 
 registerSource({ kind: "walk", label: "A walk", icon: Footprints, load: () => import("./Walk.svelte") });
 
@@ -51,6 +51,7 @@ registerLookup({
   placeholder: "What do you want to understand? Or choose what to see",
   none: "There is no code in this workspace yet. Paste the address of a repository to get some.",
   find(q) {
+    if (!ide.known.size) return [];
     const roots = walks.roots;
     const one = file();
     const said: Found[] =
@@ -109,11 +110,11 @@ command({
   group: "Learn",
   keys: "Alt+Shift+G",
   icon: Footprints,
-  when: () => walks.some,
+  when: () => !!desk.ws,
   /** `root`: somebody has pointed at something, such as a folder, or a repository that has just come. */
   run: async (root?: string) => {
     if (typeof root === "string") return begin(root);
-    await walks.load();
+    await Promise.all([walks.load(), files()]);
     return run("palette.open", "", "walk");
   },
 });

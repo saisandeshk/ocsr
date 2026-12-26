@@ -2,7 +2,7 @@
 // (server/mind.ts) writes it stop by stop, so that the first can be looked at while the others are on their way. A place that is not
 // in the code is not shown.
 //   GET    /api/walks/:workspace               those that were made here, a line for each
-//   POST   /api/walks/:workspace               { root, wish }: begins one, and answers before it has a stop
+//   POST   /api/walks/:workspace               { root, wish }: begins one, and answers before it has a stop; or the one there is
 //   GET    /api/walks/:workspace/:id           as far as it is; `walk` tells the windows when there is more
 //   GET    /api/walks/:workspace/:id/text      what is said in it with the code as it is now, `?stop=2` of one stop
 //   POST   /api/walks/:workspace/:id/again     writes it once more
@@ -205,6 +205,14 @@ export default function (app: App) {
     const { root = "", wish = "" } = await c.json<{ root?: string; wish?: string }>();
     if (typeof root !== "string" || typeof wish !== "string") throw new Fail(400, "Around what?");
     place(w.id, root);
+    // One that was made before is gone on with, and somebody who has pressed twice wants one.
+    const asked = wish.trim().slice(0, 500);
+    const had = (
+      db.prepare("select * from walks where workspace=? and root=? order by made desc").all(w.id, root) as any[]
+    )
+      .map(read)
+      .find((x) => x.wish.toLowerCase() === asked.toLowerCase() && (x.making || x.stops.length));
+    if (had) return had;
     mind.ready();
     const id = randomUUID().slice(0, 12);
     const body: Body = { what: "", stops: [], tries: [], next: [], reads: [], of: 0 };
@@ -213,7 +221,7 @@ export default function (app: App) {
       w.id,
       Date.now(),
       root,
-      wish.trim().slice(0, 500),
+      asked,
       JSON.stringify(body),
       null,
     );

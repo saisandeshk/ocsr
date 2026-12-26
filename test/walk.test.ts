@@ -344,7 +344,7 @@ test(
 
       await walk.getByRole("button", { name: "Done" }).click();
       await walk.getByRole("heading", { name: "You have seen how it works" }).waitFor();
-      assert.equal(await marked.count(), 0);
+      await marked.first().waitFor({ state: "detached" });
       await walk.getByRole("button", { name: "How the sum is made" }).waitFor();
       await walk.getByRole("button", { name: "Quiz me on this" }).waitFor();
       // Closed, it is offered where nothing is open, and goes on.
