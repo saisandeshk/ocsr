@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ahead } from "../client/chunks.ts";
+import { enc } from "../shared/next.ts";
 import type { WorkspaceCard } from "../shared/types.ts";
 import { first } from "./along.ts";
 import { type Ctx, type Http, sendText } from "./http.ts";
@@ -72,5 +73,9 @@ export function pageOf(http: Http, dist: string) {
         "Content-Security-Policy": policy(html),
       },
     );
+    // Most likely the reader goes on where they were. The first lesson of a day takes its time to be put together: that is now.
+    const last = all[0]?.sources.find((s) => s.id === all[0].active);
+    if (!work && last?.ref && /^(lesson|exercise|problem)$/.test(last.kind))
+      setTimeout(() => void http.ask("/doc/" + enc(last.ref!)), 300).unref();
   };
 }
