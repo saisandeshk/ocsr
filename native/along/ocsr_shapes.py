@@ -200,18 +200,25 @@ def mine(name):
     if name in files:
         return files[name]
     files[name] = None
-    path = os.path.realpath(name)
-    if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
-        try:
-            with open(path, "rb") as f:
-                text = f.read(2_000_000)
-            if any(a.encode() in text for a in ARRAYS) or b"shape" in text:
-                import ast
+    path, text, cell = name, "", name.startswith("<cell ")
+    try:
+        if cell:
+            import linecache
 
-                files[name] = (path, ast.parse(text), None)
-                files[name] = (*files[name][:2], Reader(files[name][1]).scopes)
-        except Exception:
-            pass
+            # What a cell works with was imported in another.
+            text = "".join(linecache.getlines(name)) if any(a in sys.modules for a in ARRAYS) else ""
+        else:
+            path = os.path.realpath(name)
+            if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
+                with open(path, "rb") as f:
+                    text = f.read(2_000_000).decode(errors="replace")
+        if text and (cell or "shape" in text or any(a in text for a in ARRAYS)):
+            import ast
+
+            tree = compile(text, name, "exec", ast.PyCF_ONLY_AST | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+            files[name] = (path, tree, Reader(tree).scopes)
+    except Exception:
+        pass
     return files[name]
 
 

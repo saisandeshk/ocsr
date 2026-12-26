@@ -5,7 +5,7 @@ For a test that fails it says what was called, with what, what came back, and wh
 """
 import ast, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
-sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../run/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
+sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../../../native/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
 
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:

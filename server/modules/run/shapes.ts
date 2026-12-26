@@ -1,4 +1,4 @@
-// What the lines of a Python program made: along/ocsr_shapes.py writes it down while the program runs, one line of JSON for each
+// What the lines of a Python program made: native/along/ocsr_shapes.py writes it down while the program runs, one line of JSON for each
 // thing. This reads what has come since the last time and tells it on, a few times a second at most.
 import { closeSync, openSync, readSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";

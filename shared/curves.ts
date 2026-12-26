@@ -8,8 +8,8 @@ export type Read = { form: string; names: string[]; units: string[]; values: num
 export type Curve = { name: string; unit: string; points: [number, number][]; lost?: number };
 /** One picture: up to three lines over the same steps. */
 export type Chart = { title: string; x: string; lines: Curve[] };
-/** An earlier run of the same program. `change`: what was changed for it, beside the one before. */
-export type Before = { at: number; ok: boolean; change: string; tables: Table[] };
+/** An earlier run of the same program. `change`: what was changed for it, beside the one before; null for the first. */
+export type Before = { at: number; ok: boolean; change: string | null; tables: Table[] };
 
 const ANSI = /\x1b\[[\d;?]*[ -/]*[@-~]|\x1b[()][\w]|[\x00-\x08\x0b\x0c\x0e-\x1f]/g;
 const CLOCK = /\d{4}-\d\d-\d\d[T ]?|(?<![\d.])\d{1,3}:\d\d(?::\d\d)?(?:[.,]\d+)?(?!\d)/g;
@@ -121,10 +121,51 @@ export function named(program: string, count: number): string[] | null {
       return /^[rRbBuU]?(['"])/.test(a) ? [] : [a];
     });
     if (values.length !== count) continue;
-    const names = values.map(called);
+    // `print(k, 1 / (k + 1))`: the second is not k.
+    const names = values.map(called).map((n, i, all) => (all.indexOf(n) < i ? "" : n));
     if (names.some(Boolean)) return names.map((n) => word(n));
   }
   return null;
+}
+
+/* ── From lines to tables ───────────────────────────────────────────────────────────────────────────────────────────── */
+const ROWS = 1200;
+const TABLES = 40;
+type Form = { t: Table; n: number; every: number; /** The first row that nobody has been told yet. */ told: number };
+/** Reads line after line, and puts those of one form into one table. */
+export class Lines {
+  forms = new Map<string, Form>();
+  private program: string;
+  constructor(program = "") {
+    this.program = program;
+  }
+  /** Those that came more than twice. */
+  get tables() {
+    return [...this.forms.values()].filter((f) => f.t.rows.length > 2).map((f) => f.t);
+  }
+  line(text: string): Form | null {
+    const r = read(text);
+    if (!r) return null;
+    let f = this.forms.get(r.form);
+    if (!f) {
+      // Forms that came once and never again make room.
+      if (this.forms.size >= TABLES)
+        for (const [form, x] of this.forms) if (x.t.rows.length < 2) this.forms.delete(form);
+      if (this.forms.size >= TABLES) return null;
+      const names = r.names.some(Boolean) ? r.names : (named(this.program, r.names.length) ?? r.names);
+      f = { t: { form: r.form, names, units: r.units, rows: [] }, n: 0, every: 1, told: 0 };
+      this.forms.set(r.form, f);
+    }
+    if (f.n++ % f.every) return null;
+    f.t.rows.push(r.values);
+    // A long run keeps its shape with half the points.
+    if (f.t.rows.length > ROWS) {
+      f.t.rows = f.t.rows.filter((_, i) => i % 2 === 0);
+      f.every *= 2;
+      f.told = 0;
+    }
+    return f;
+  }
 }
 
 /* ── From tables to pictures ────────────────────────────────────────────────────────────────────────────────────────── */

@@ -65,6 +65,7 @@ describe("lines with numbers", () => {
     assert.deepEqual(named("print(f'{i:7d}/{max_steps:7d}: {loss.item():.4f}')", 3), ["i", "max steps", "loss"]);
     assert.deepEqual(named(`print("a, b", round(losses["val"].mean().item(), 3), end="")`, 1), ["val"]);
     assert.deepEqual(named("print(sum(losses) / len(losses))", 1), ["losses"]);
+    assert.deepEqual(named("print(k, 1.5 / (k + 1))", 2), ["k", ""]);
     const { charts: c } = drawn(
       times(8, (i) => `${i} ${(2 / (i + 1)).toFixed(4)}`),
       "print(k, loss.data)",
@@ -199,7 +200,7 @@ describe("the recorder of shapes", () => {
         stdio: "pipe",
         env: {
           PATH: process.env.PATH,
-          PYTHONPATH: join(root, "server/modules/run/along"),
+          PYTHONPATH: join(root, "native/along"),
           OCSR_SHAPES: file,
           OCSR_SHAPES_OF: dir,
         },
@@ -365,7 +366,7 @@ def test_three():
     const list = data as Before[];
     assert.equal(list.length, 2);
     assert.match(list[0].change, /4\.5 → 3\.5/);
-    assert.equal(list[1].change, "");
+    assert.equal(list[1].change, null);
     const old = await d.api("GET", `/run/${w}/curves/${list[1].at}?path=train.py`);
     assert.match(old.data.program, /4\.5/);
     const shell = await run("count.sh", 'for i in 1 2 3 4 5 6; do echo "round $i score 0.$i"; done\n');

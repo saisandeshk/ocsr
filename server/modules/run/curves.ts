@@ -1,7 +1,7 @@
 // The numbers that a program prints again and again, picked out of its output as it comes, for the curves beside it. What an
 // earlier run of the same program printed is kept, with what was changed since, so that every run can be laid over the last.
 import { StringDecoder } from "node:string_decoder";
-import { changed, charts, named, read, type Before, type Table } from "../../../shared/curves.ts";
+import { changed, charts, Lines, type Before, type Table } from "../../../shared/curves.ts";
 import type { App } from "../../app.ts";
 
 /** The rows of a table from `from` on. Numbers that are none (nan, inf) travel as null. */
@@ -13,23 +13,20 @@ export type More = {
   from: number;
   rows: (number | null)[][];
 };
-const ROWS = 1200;
-const TABLES = 40;
 /** Of each second, so much may go into reading. A program that prints faster than this is not reading matter. */
 const SHARE = 60;
 
 export class Curves {
   tables: Table[] = [];
-  private byForm = new Map<string, { t: Table; n: number; every: number; told: number }>();
+  private read: Lines;
   private decoder = new StringDecoder("utf8");
   private rest = "";
   private second = 0;
   private spent = 0;
   private timer?: NodeJS.Timeout;
-  private program: string;
   private tell: (more: More[]) => void;
   constructor(program: string, tell: (more: More[]) => void) {
-    this.program = program;
+    this.read = new Lines(program);
     this.tell = tell;
   }
   push(b: Buffer) {
@@ -40,38 +37,16 @@ export class Curves {
     this.rest = lines.pop()!.slice(-600);
     for (const [i, line] of lines.entries()) {
       if (i % 64 === 63 && this.spent + performance.now() - now > SHARE) break;
-      this.line(line);
+      const f = this.read.line(line);
+      if (f && f.t.rows.length > 2) this.timer ??= setTimeout(() => this.look(), 250);
     }
     this.spent += performance.now() - now;
-  }
-  private line(line: string) {
-    const r = read(line);
-    if (!r) return;
-    let e = this.byForm.get(r.form);
-    if (!e) {
-      // Forms that came once and never again make room.
-      if (this.byForm.size >= TABLES)
-        for (const [form, x] of this.byForm) if (x.t.rows.length < 2) this.byForm.delete(form);
-      if (this.byForm.size >= TABLES) return;
-      const names = r.names.some(Boolean) ? r.names : (named(this.program, r.names.length) ?? r.names);
-      e = { t: { form: r.form, names, units: r.units, rows: [] }, n: 0, every: 1, told: 0 };
-      this.byForm.set(r.form, e);
-    }
-    if (e.n++ % e.every) return;
-    e.t.rows.push(r.values);
-    // A long run keeps its shape with half the points.
-    if (e.t.rows.length > ROWS) {
-      e.t.rows = e.t.rows.filter((_, i) => i % 2 === 0);
-      e.every *= 2;
-      e.told = 0;
-    }
-    if (e.t.rows.length > 2) this.timer ??= setTimeout(() => this.look(), 250);
   }
   look() {
     clearTimeout(this.timer);
     this.timer = undefined;
     const more: More[] = [];
-    for (const e of this.byForm.values()) {
+    for (const e of this.read.forms.values()) {
       if (e.t.rows.length < 3 || e.told === e.t.rows.length) continue;
       if (!this.tables.includes(e.t)) this.tables.push(e.t);
       more.push(this.part(e.t, e.told));
@@ -135,7 +110,7 @@ export class Runs {
       .map((r, i) => ({
         at: r.at,
         ok: !!r.ok,
-        change: i ? changed(rows[i - 1].program, r.program) : "",
+        change: i ? changed(rows[i - 1].program, r.program) : null,
         tables: JSON.parse(r.tables) as Table[],
       }))
       .reverse();

@@ -76,7 +76,7 @@
           >
             <i class="key"></i><span class="when">{ago(b.at)}</span>
           </button><button class="what cut" onclick={() => program(b.at)} {@attach tip("Its program beside yours")}>
-            {b.change || "the same program"}
+            {b.change ?? "the first run"}{b.change === "" ? "the same program" : ""}
           </button><b class="num">{last(b.lines)}</b>
         </div>{/each}
     </div>{/if}

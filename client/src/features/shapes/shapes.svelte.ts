@@ -28,6 +28,13 @@ export function said(s: Shape): string {
     : names.map((n, i) => `${n} ${values[i]}`).join(", ");
 }
 
+/** The text at the end of a line, as the editor draws it. */
+export const drawn = (s: Shape): M.editor.IModelDecorationOptions => ({
+  showIfCollapsed: true,
+  stickiness: 1,
+  after: { content: GAP + said(s).slice(0, 110), inlineClassName: "shape-says", cursorStops: 3 as any },
+});
+
 class Hints {
   private files = new Map<string, Hint[]>();
   private run = "";
@@ -92,17 +99,16 @@ class Hints {
       list.flatMap((h) => h.id ?? []),
       list.map((h) => {
         const line = Math.min(h.line, model.getLineCount());
-        const column = model.getLineMaxColumn(line);
+        // The whole line, not its end: a line break that is typed there would take a mark at the end along.
+        const range = {
+          startLineNumber: line,
+          startColumn: 1,
+          endLineNumber: line,
+          endColumn: model.getLineMaxColumn(line),
+        };
         return {
-          range: { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column },
-          options: {
-            description: "shape",
-            showIfCollapsed: true,
-            stickiness: 1,
-            after: h.shown
-              ? { content: GAP + said(h).slice(0, 110), inlineClassName: "shape-says", cursorStops: 3 as any }
-              : undefined,
-          },
+          range,
+          options: h.shown ? drawn(h) : { stickiness: 1 },
         };
       }),
     );

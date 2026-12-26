@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Plot } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
+import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
 
 export class Plots {
@@ -45,7 +46,7 @@ export class Plots {
       env: {
         ...(process.env.MPLBACKEND ? {} : { MPLBACKEND: "module://ocsr_plots" }),
         OCSR_PLOTS: dir,
-        PYTHONPATH: [join(import.meta.dirname, "along"), ...(own ? [own] : [])].join(delimiter),
+        PYTHONPATH: [join(root, "native/along"), ...(own ? [own] : [])].join(delimiter),
       },
       look,
       end() {
