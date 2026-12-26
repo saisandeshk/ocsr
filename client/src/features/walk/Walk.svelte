@@ -159,6 +159,7 @@
           ? ["Why is it written like this?", "What would go wrong without it?", "Show it with small numbers"]
           : ["What should I read first?"],
       scopes,
+      none: () => (walk?.making ? "The walk is still being made." : "There is nothing to read here yet."),
     });
   });
   const ask = (wish: string) => void walks.start(walk!.root, wish).catch(fail);

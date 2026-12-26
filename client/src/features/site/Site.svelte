@@ -238,7 +238,18 @@
     await again(r, await drawn());
   }
   $effect(() => {
-    if (!active || !live) return;
+    if (!active) return;
+    // In a browser a page stands here, but nobody else can read it.
+    if (!live && !bad && !helper.app)
+      return sight({
+        id: "reading",
+        kind: "page",
+        order: 10,
+        title: () => null,
+        get: () => null,
+        none: () => "What a website says can be read along only in the ocsr app.",
+      });
+    if (!live) return;
     return sight({
       id: "reading",
       kind: "page",

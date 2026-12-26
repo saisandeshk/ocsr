@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
 import { placeOf, sameOutput, type About, type Item, type Quiz } from "../shared/quiz.ts";
 import { question, thin, verdict } from "../server/modules/quiz/index.ts";
-import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, shown, startDesk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const bin = scratch("ocsr-quiz");
@@ -316,3 +316,48 @@ test(
     }
   },
 );
+test("asked for before there is anything to ask about, the keys say why", async () => {
+  const space = async (name: string, sources: object[] = []) =>
+    (await d.api("POST", "/workspaces", { name, sources })).data.id as string;
+  const video = { id: "v", kind: "video", title: "A talk", url: "https://www.youtube.com/watch?v=bbbbbbbbbbb" };
+  const site = { id: "s", kind: "site", title: "A page", url: "https://nowhere.invalid/" };
+  const [none, talk, page] = [await space("Empty"), await space("Talk", [video]), await space("Page", [site])];
+  const a = await openApp(d);
+  const p = a.page;
+  p.setDefaultTimeout(8000 * patience);
+  try {
+    const says = async (text: string) => {
+      for (const keys of ["Alt+Shift+Q", "Alt+p"]) {
+        await p.keyboard.press(keys);
+        await shown(p, p.locator(".toast", { hasText: text }));
+        await p.evaluate(() => document.querySelectorAll<HTMLElement>(".toast button").forEach((b) => b.click()));
+        await p.locator(".toast").waitFor({ state: "detached" });
+      }
+    };
+    await says("Open something to read or watch first.");
+    await a.go("/w/" + none);
+    await says("Open something to read or watch first.");
+    // What was said in a video takes a while to come, and some have nothing.
+    let come = () => {};
+    // Often it has come along with the workspace.
+    await p.route("**/api/workspaces/*along=*", async (r) => {
+      const { along: _, ...json } = await (await r.fetch()).json();
+      await r.fulfill({ json });
+    });
+    await p.route("**/api/web/lines/*", async (r) => {
+      await new Promise<void>((done) => (come = done));
+      await r.fulfill({ json: null });
+    });
+    await a.go("/w/" + talk);
+    await shown(p, p.getByRole("tab", { name: "A talk" }));
+    await says("The transcript is still on its way.");
+    come();
+    await p.waitForTimeout(300);
+    await says("The desk has no transcript of this video.");
+    await a.go("/w/" + page);
+    await shown(p, p.getByRole("tab", { name: "A page" }));
+    await says("What a website says can be read along only in the ocsr app.");
+  } finally {
+    await a.browser.close();
+  }
+});

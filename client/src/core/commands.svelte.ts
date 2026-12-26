@@ -1,7 +1,7 @@
 // Everything the app can do, by name. The palette lists them, keys call them, buttons share them.
 import { untrack, type Component } from "svelte";
 import type { Press } from "../../../shared/helper";
-import { fail } from "./toast.svelte";
+import { fail, toast } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
 export type Command = {
   id: string;
@@ -11,6 +11,7 @@ export type Command = {
   keys?: string;
   icon?: Component<any>;
   /** Hidden and off when this says no. */ when?: () => boolean;
+  /** Why it is off, in one sentence, for whoever presses its keys all the same. */ off?: () => string;
   /** Works while typing in an editor or a field too. Shortcuts with Ctrl, Alt or an F-key do by default. */ typing?: boolean;
   /** Its keys work only while the code has the focus, and there they win. */ where?: "code";
   /** Belongs to where the focus is (bold in the notes), so it wins over an app command on the same keys. Needs a `when`. */ here?: boolean;
@@ -71,18 +72,18 @@ export function chord(e: Press & Partial<KeyboardEvent>) {
 }
 /** Shortcuts that work while typing: with Ctrl or Alt, or a function key. */
 export const strong = (c: string) => /^(Mod|Alt)\+/.test(c) || /(^|\+)F\d+$/.test(c);
-/** Does what a shortcut stands for. Says whether there was anything to do. Where two commands share a key, the one made for where the focus is wins. */
-export function press(c: string, typing = false, code = false) {
-  const hits = Object.values(commands).filter(
-    (x) =>
-      (code || x.where !== "code") &&
-      (!typing || strong(c) || x.typing) &&
-      keysOf(x.id).split(" ").includes(c) &&
-      (x.when?.() ?? true),
+/** Does what a shortcut stands for. Says whether there was anything to do. Where two commands share a key, the one made for where the focus is wins.
+ *  A command that is off now may say why: but not in a terminal, where the same keys belong to the shell. */
+export function press(c: string, typing = false, code = false, shell = false) {
+  const all = Object.values(commands).filter(
+    (x) => (code || x.where !== "code") && (!typing || strong(c) || x.typing) && keysOf(x.id).split(" ").includes(c),
   );
+  const hits = all.filter((x) => x.when?.() ?? true);
   const hit = hits.find((x) => x.here || x.where === "code") ?? hits.find((x) => !x.last) ?? hits[0];
+  const off = hit || shell ? undefined : all.find((x) => x.off);
   if (hit) run(hit.id);
-  return !!hit;
+  else if (off) toast(off.off!());
+  return !!(hit || off);
 }
 /** Capture phase, so the app's own keys win over the editor's and the page's. */
 export function keyboard(e: KeyboardEvent) {
@@ -94,7 +95,7 @@ export function keyboard(e: KeyboardEvent) {
   const typing = !!at?.closest?.("input, textarea, select, [contenteditable], .monaco-editor, .xterm");
   // In a text field Ctrl+Enter finishes the writing, and only the field knows what that means.
   if (c === "Mod+Enter" && at?.tagName === "TEXTAREA" && !at.closest(".monaco-editor, .xterm")) return;
-  if (press(c, typing, code)) {
+  if (press(c, typing, code, !!at?.closest?.(".xterm"))) {
     e.preventDefault();
     e.stopPropagation();
   }
