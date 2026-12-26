@@ -3,6 +3,7 @@
   import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
+  import { onlyDefines } from "../../../../shared/python";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
@@ -18,6 +19,7 @@
   import { former } from "./former";
   import { hintFor } from "./hints";
   import { runner } from "./run.svelte";
+  import Uncalled from "./Uncalled.svelte";
   import { amount, code, took } from "./words";
   let { active }: { active: boolean } = $props();
   let host: HTMLElement;
@@ -36,6 +38,12 @@
     const p = done && s?.lang === "python" && s.problems?.find((p) => p.severity === "error");
     return p ? former(`${p.code}: ${p.message}`) : null;
   });
+  /** Why nothing was printed, when the program only says what its functions do. */
+  const uncalled = $derived(
+    done && s?.ok && s.lang === "python" && /printed nothing/.test(s.message ?? "")
+      ? onlyDefines(ide.model(s.path)?.getValue() ?? "")
+      : [],
+  );
   const native = $derived(s && ["c", "cpp"].includes(s.lang));
   const check = $derived(
     done &&
@@ -265,6 +273,7 @@
             Write the command
           </Button>{/if}
       </div>{/if}
+    {#if uncalled.length}<Uncalled path={s.path} list={uncalled} />{/if}
     {#if instead}<div class="offer"><p>{@render words(instead)}</p></div>{/if}
     {#if hint && !instead}<button
         class="hint"

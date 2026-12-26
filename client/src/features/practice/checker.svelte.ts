@@ -1,7 +1,9 @@
 // Checking the file in front: what there is to check it with, the last result for each file, and what comes after passing.
-import type { Checkable, Checked, OwnCase } from "../../../../shared/practice";
+import type { Checkable, Checked, OwnCase, Result } from "../../../../shared/practice";
 import { langOf } from "../../../../shared/syntax";
+import { traced } from "../../../../shared/trace/protocol";
 import { api } from "../../core/api";
+import { commands, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -34,6 +36,9 @@ class Checker {
   now = $derived(this.path ? this.results[this.path] : undefined);
   has = $derived(!!this.path && (!!this.what || this.own(this.path).length > 0));
 
+  /** Whether the time machine can follow a test of this file: it needs a program it can record, and tests that have a run of their own. */
+  traced = $derived(!!commands["trace.record"] && !this.what?.langs && traced.has(langOf(this.path ?? "")));
+
   own(path: string): OwnCase[] {
     return desk.ws?.ide.cases?.[path] ?? [];
   }
@@ -52,7 +57,20 @@ class Checker {
     }
   }
 
-  async check(path = this.path) {
+  /** Lets the time machine record a test: this one, or the first that fails now, or the first. */
+  async trace(t?: Result) {
+    const { path } = this;
+    if (!path) return;
+    if (!t) {
+      await this.check(path, false);
+      const all = this.results[path]?.results.filter((x) => x.id !== "end") ?? [];
+      t = all.find((x) => x.ok === false) ?? all[0];
+    }
+    if (!t) return ide.show("tests"); // it says why there is none
+    const { id, name, call, got, want } = t;
+    await run("trace.record", path, { id, name, call, got, want, error: t.ok ? undefined : (t.error ?? t.message) });
+  }
+  async check(path = this.path, show = true) {
     if (!desk.ws || !path) return;
     this.stop?.abort();
     const stop = (this.stop = new AbortController());
@@ -60,7 +78,7 @@ class Checker {
     this.busy = true;
     this.failed = "";
     this.began = performance.now();
-    if (ide.panel !== "tests") ide.show("tests");
+    if (show && ide.panel !== "tests") ide.show("tests");
     await ide.saveAll();
     try {
       const was = this.results[path];

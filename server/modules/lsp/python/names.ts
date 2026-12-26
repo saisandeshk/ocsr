@@ -452,6 +452,7 @@ export function bring(o: Offer, text: string, cell?: [from: number, to: number])
     break;
   }
   if (after >= 0) return put(Math.min(after + 1, all.length), 0, `${after + 1 >= all.length ? "\n" : ""}${line(o)}\n`);
-  const gap = (all[start] ?? "").trim() ? "\n" : "";
+  const next = all[start] ?? "";
+  const gap = /^(def|class|async|@)/.test(next) ? "\n\n" : next.trim() ? "\n" : "";
   return put(Math.min(start, all.length - 1), 0, `${line(o)}\n${cell ? "" : gap}`);
 }

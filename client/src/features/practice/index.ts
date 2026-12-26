@@ -46,6 +46,13 @@ command(
     },
   },
   {
+    id: "check.trace",
+    title: "Watch a test in the time machine",
+    group: "Practice",
+    when: () => checker.has && checker.traced,
+    run: () => checker.trace(),
+  },
+  {
     id: "check.solution",
     title: "Compare with the reference solution",
     group: "Practice",

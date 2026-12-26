@@ -266,6 +266,56 @@ test("a program that does not build says why", async () => {
   await page.keyboard.press("Control+Shift+Enter");
   await until(async () => /undeclared/.test(await m().locator(".wait pre").innerText()), "the compiler's words");
 });
+test("a file that only defines a function says so when it runs, and a test of it or a call shows it at work", async (t) => {
+  const id = (await d.api("POST", "/workspaces", { name: "Only a function" })).data.id;
+  const put = (f: string, text: string) => d.api("PUT", `/workspaces/${id}/file/${f}`, { text });
+  await put(
+    "solution.py",
+    'def add(a: int, b: int) -> int:\n    """Both together."""\n    total = a + b\n    return total\n',
+  );
+  await put("tests.py", "from solution import add\n\n\ndef test_small():\n    assert add(2, 3) == 5\n");
+  await d.api("PATCH", "/workspaces/" + id, { ide: { tabs: [], active: null, files: true } });
+  await app.go("/w/" + id);
+  await page.locator(".files >> text=solution.py").first().dblclick();
+  await until(
+    async () => /def\sadd/.test(await page.locator(".monaco-editor .view-lines").first().innerText()),
+    "the file is open",
+  );
+  await page.keyboard.press("Control+Enter");
+  const says = page.locator(".uncalled");
+  await says.first().waitFor({ timeout: 10_000 * patience });
+  assert.match(await says.first().innerText(), /add\s+is defined here, and nothing calls it\./);
+  // The time machine has nothing to show of it but a test.
+  await page.keyboard.press("Control+Shift+Enter");
+  const watch = m().getByRole("button", { name: "Watch a test" });
+  await until(async () => (await watch.count()) || (await m().locator(".count").count()), "it is recorded");
+  if (
+    !(await watch.waitFor({ timeout: 5_000 * patience }).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return t.skip("no pytest here");
+  await watch.click();
+  await until(async () => (await m().locator(".test").count()) === 1 && (await all()) > 1, "the test is recorded");
+  assert.match(await m().locator(".test").innerText(), /Small/);
+  await until(async () => {
+    await page.keyboard.press("ArrowRight");
+    return (await value("total").innerText()).includes("5");
+  }, "total is 5 in the test");
+  // And a call that one writes oneself: its arguments are there to be replaced.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Enter");
+  await says.first().getByRole("button", { name: "Write a call" }).click();
+  await page.keyboard.type("20");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("22");
+  const text = async () => (await d.api("GET", `/workspaces/${id}/file/solution.py`)).data.text;
+  await until(async () => (await text()).endsWith("return total\n\n\nprint(add(20, 22))\n"), "the call is written");
+  await page.keyboard.press("Control+Enter");
+  await until(async () => /42/.test((await d.api("GET", `/run/${id}/output`)).data.text), "it prints 42");
+  assert.equal(await says.count(), 0);
+});
 test("nothing went wrong on the page", () =>
   assert.deepEqual(
     app.errors.filter((e) => !/404|WebGL/.test(e)),

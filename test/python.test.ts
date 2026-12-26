@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { atEnds } from "../client/src/ide/ends.ts";
-import { imports } from "../shared/python.ts";
+import { imports, onlyDefines } from "../shared/python.ts";
 import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
 import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
@@ -122,6 +122,51 @@ test("the first names of what a program imports", () => {
   );
 });
 
+test("a file that only defines functions is known as one, with what each of them needs", () => {
+  const brief = (text: string) => onlyDefines(text).map((f) => `${f.gives ? "=" : ""}${f.name}(${f.needs.join(", ")})`);
+  assert.deepEqual(
+    brief(
+      `"""Says for i in x: print(i)."""
+from collections import Counter
+import numpy as np
+
+LIMIT: int = 5
+TABLE = {
+    "a": 1,
+}
+
+def _key(word: str = "x"):
+    # return word
+    pass
+
+
+@cache
+def top(s: str, k: int = 3, *, by, ways: dict[str, int] = {"a, b": 1}, **more) -> list[list]:
+    """Gives them.
+
+return this
+"""
+    return [s, k]
+
+def two(a: tuple[int, int], b, /,
+        *rest) -> None:
+    print(a, b)
+`,
+    ),
+    ["_key()", "=top(s, by=)", "two(a, b)"],
+  );
+  // As soon as it does anything, there is something to see, or a reason why not.
+  for (const does of [
+    "print(f(1))",
+    'if __name__ == "__main__":\n    f(1)',
+    "y = f(1)",
+    "for x in y:\n    pass",
+    "f(1)",
+  ])
+    assert.deepEqual(brief(`def f(x):\n    return x\n\n\n${does}\n`), [], does);
+  assert.deepEqual(brief("x = 1\n"), []);
+  assert.deepEqual(brief(""), []);
+});
 test("where one is in a text: in a string, or in a call", () => {
   const q = (text: string) =>
     quoted(text, { line: text.split("\n").length - 1, character: text.split("\n").at(-1)!.length });
@@ -178,6 +223,7 @@ test("the line that brings a name goes where one would write it", () => {
   const np = { name: "np", module: "", kind: "m", as: "numpy" } as const;
   assert.equal(line(np), "import numpy as np");
   assert.equal(with_(np, "x = 1\n"), "import numpy as np\n\nx = 1\n");
+  assert.equal(with_(np, "def f():\n    pass\n"), "import numpy as np\n\n\ndef f():\n    pass\n");
   assert.equal(with_(np, '"""About."""\n\nx = 1\n'), '"""About."""\nimport numpy as np\n\nx = 1\n');
   assert.equal(with_(np, "import os\nfrom a import (\n    b,\n)\n\nx = 1\n"), "import os\nfrom a import (\n    b,\n)\nimport numpy as np\n\nx = 1\n"); // prettier-ignore
   assert.equal(

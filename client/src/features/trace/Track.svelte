@@ -57,6 +57,13 @@
     return history && all.length === history.length && all.length ? [Math.min(...all), Math.max(...all)] : null;
   });
 
+  /** The first moment of a call. Nothing for one of which none was recorded, such as the loading of a file by its test. */
+  function start(c: { start: number; end: number }) {
+    const { stops } = facts!;
+    const i = machine.timeline!.stopAt(c.start);
+    const first = i + (stops[i] < c.start ? 1 : 0);
+    return stops[first] <= c.end ? first : undefined;
+  }
   const css = (name: string) =>
     getComputedStyle(over ?? document.documentElement)
       .getPropertyValue(name)
@@ -88,7 +95,9 @@
     g.font = '500 9.5px "JetBrains Mono Variable", monospace';
     g.textBaseline = "middle";
     for (const c of t.calls) {
-      const a = Math.max(PAD, x(t.stopAt(c.start) + (facts.stops[t.stopAt(c.start)] < c.start ? 1 : 0)));
+      const first = start(c);
+      if (first === undefined) continue;
+      const a = Math.max(PAD, x(first));
       const b = Math.min(right, x(t.stopAt(c.end) + 1));
       if (b < PAD || a > right) continue;
       const y = 4 + c.depth * row;
@@ -161,7 +170,9 @@
     g.clip();
     for (const f of machine.now?.frames ?? []) {
       const c = t.calls[f.call];
-      const a = Math.max(PAD, x(t.stopAt(c.start) + (facts.stops[t.stopAt(c.start)] < c.start ? 1 : 0)));
+      const first = start(c);
+      if (first === undefined) continue;
+      const a = Math.max(PAD, x(first));
       const b = Math.min(right, x(t.stopAt(c.end) + 1));
       const y = 4 + c.depth * row;
       if (y + 1 > calls || b < PAD || a > right) continue;

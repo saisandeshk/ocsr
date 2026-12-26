@@ -17,9 +17,8 @@
   } from "@lucide/svelte";
   import { differ, type OwnCase, type Result } from "../../../../shared/practice";
   import { langOf } from "../../../../shared/syntax";
-  import { traced } from "../../../../shared/trace/protocol";
   import type { Doc } from "../../../../shared/types";
-  import { can, commands, run } from "../../core/commands.svelte";
+  import { can, run } from "../../core/commands.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
@@ -84,9 +83,7 @@
                 ? `All ${r.total} ${r.total === 1 ? "passes" : "pass"}`
                 : `${r.passed} of ${r.total} pass`,
   );
-  /** Whether the time machine can follow this test: it needs a program it can record, and a test that has a run of its own. */
-  const watchable = (t: Result) =>
-    !!commands["trace.record"] && t.id !== "end" && !checker.what?.langs && traced.has(langOf(checker.path ?? ""));
+  const watchable = (t: Result) => checker.traced && t.id !== "end";
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
@@ -232,18 +229,7 @@
                   >
                     Hint
                   </Button>{/if}
-                {#if watchable(t)}<Button
-                    size="s"
-                    icon={History}
-                    onclick={() =>
-                      run("trace.record", checker.path, {
-                        id: t.id,
-                        name: t.name,
-                        got: t.got,
-                        want: t.want,
-                        error: t.ok === false ? (t.error ?? t.message) : undefined,
-                      })}
-                  >
+                {#if watchable(t)}<Button size="s" icon={History} onclick={() => checker.trace(t)}>
                     Watch it run
                   </Button>{/if}
                 {#if t.own}<button class="link" onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>

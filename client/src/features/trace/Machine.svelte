@@ -22,8 +22,10 @@
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { pretty, tip } from "../../ui/tip";
+  import { onlyDefines } from "../../../../shared/python";
   import { langOf } from "../../../../shared/syntax";
   import { runner } from "../run/run.svelte";
+  import Uncalled from "../run/Uncalled.svelte";
   import { amount } from "../run/words";
   import { machine, speeds } from "./machine.svelte";
   import { news } from "./news";
@@ -47,6 +49,13 @@
   // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.
   const leaks = $derived(
     (void machine.version, t && !machine.stale && /^c(pp)?$/.test(langOf(machine.path ?? "")) ? t.leaks() : []),
+  );
+  /** The functions of a program that calls none of them: then there is nothing to watch but a test. */
+  const uncalled = $derived(
+    (void machine.version, t && machine.phase === "ready" && !machine.test && t.calls.length < 2) &&
+      langOf(machine.path ?? "") === "python"
+      ? onlyDefines(ide.model(machine.path!)?.getValue() ?? "")
+      : [],
   );
   const address = (text: string) => text === "→" || text.startsWith("0x");
   /** In words: what went wrong, what a call gave back, what the last line changed. */
@@ -209,6 +218,7 @@
     {#if machine.stale}<p class="stale">
         The code has changed since this was recorded, so its lines are not marked any more.
       </p>{/if}
+    {#if uncalled.length}<Uncalled path={machine.path!} list={uncalled} trace />{/if}
     {#if machine.test}{const w = $derived(machine.test)}
       <p class="test">
         <span class="label">Test</span><b class="cut">{w.name}</b>{#if w.got !== undefined}<span class="cut">
