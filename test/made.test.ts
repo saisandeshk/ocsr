@@ -75,6 +75,11 @@ const said: Record<string, string[]> = {
     `=== TESTS\n${python().split("=== TESTS\n")[1]}`,
   ],
   stubborn: [python({ tests: "from solution import twice\n\n\ndef test_a():\n    assert twice(3) == 7" })],
+  // Three times wrong, which is when it is given up, and right when it is asked for again.
+  late: [
+    ...Array(3).fill(python({ tests: "from solution import twice\n\n\ndef test_a():\n    assert twice(3) == 7" })),
+    python({ title: "Twice, at last" }),
+  ],
   // Whatever a page has talked it into: none of this may run.
   thief: [
     python({
@@ -378,6 +383,16 @@ test(
       await p.getByText("All 3 pass").waitFor();
       await p.getByText("Made by Claude from").waitFor();
       assert.ok(ws.sources.length >= 1);
+      // One that did not work out can be tried again where it says so.
+      const failed = await done((await ask("late")).data.id);
+      assert.equal(failed.step, "failed");
+      const tab = { id: "m1", kind: "making", ref: failed.id, title: "Doubling" };
+      await a.go("#/w/" + (await d.api("POST", "/workspaces", { name: "Late", sources: [tab] })).data.id);
+      await p.getByText("did not agree").waitFor();
+      await p.getByRole("button", { name: "Try again" }).click();
+      await p.getByRole("heading", { name: "Twice, at last" }).waitFor();
+      await p.getByRole("button", { name: "Start" }).and(p.locator(":not(:disabled)")).waitFor();
+      assert.equal(await p.getByRole("button", { name: "Try again" }).count(), 0);
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();
