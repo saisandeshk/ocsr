@@ -15,8 +15,10 @@ class Goal {
   title = $derived(this.called(this.id));
   /** The stations that are left, in an order that can be followed. */
   left = $derived(this.to(this.id));
-  /** The same as the reader takes them: where they are comes first, whatever else is open. */
+  /** The same as the reader takes them: where they are comes first, whatever else is open. A route goes on by its steps, and not
+      from station to station. */
   next = $derived.by(() => {
+    if (this.route) return [];
     const here = latest();
     return this.left.includes(here) ? [here, ...this.left.filter((t) => t !== here)] : this.left;
   });
