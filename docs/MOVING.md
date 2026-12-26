@@ -89,7 +89,7 @@ With a `path`, ocsr reads your folder and changes nothing in it, and what you ed
 
 ## Someone else who answers
 
-**Ask** (`Alt+Q`) is off until you choose who answers, under **Settings, Asking**. The choices are the `claude` commands on the machine, each with the plan it is signed in to. Any other program can take their place, also one that runs on the machine itself. Name it in `~/ocsr/config.json` and choose it in the settings:
+**Ask**, the questions about what you read and the exercises that are made for you are off until you choose who does it: the desk asks the first time you want one of them, and **Settings, Asking** changes it. The choices are the `claude` commands on the machine, each with the plan it is signed in to. When there is none yet, `curl -fsSL https://claude.ai/install.sh | bash` brings it, and `claude` signs you in. Any other program can take their place, also one that runs on the machine itself. Name it in `~/ocsr/config.json` and choose it in the settings:
 
 ```json
 "ask": { "command": "ollama run qwen3" }
