@@ -33,7 +33,7 @@ Your numbers of slots and comparisons may differ a little from these. They depen
 
 1. **A hash function makes a number out of a word** <!-- use hash-function-for-text -->
 
-   Go through the letters, and with each one multiply what you have by a small odd number, such as 31, and add the letter. So every letter counts, and its place counts as well. The rest after dividing by the number of slots says which slot it is.\
+   Go through the letters, and with each one multiply what you have by a small odd number, such as 31, and add the number of the letter. It is the number you know from `letters.c`, and in Python `ord("a")` gives it: 97. So every letter counts, and its place counts as well. The rest after dividing by the number of slots says which slot it is.\
    **Also** — [Open Data Structures · Hash tables](https://opendatastructures.org/ods-python/5_Hash_Tables.html)
 
    <details><summary>Review questions</summary>
@@ -44,7 +44,7 @@ Your numbers of slots and comparisons may differ a little from these. They depen
 
 2. **Collisions are normal** <!-- use collisions-and-comparing-keys -->
 
-   There are more words than slots, so some words share one. That is no mistake as long as the word itself is kept with its number: whoever looks compares the words in the slot until it is the right one.
+   There are far more possible words than slots, so some words share one. That is no mistake as long as the word itself is kept with its number: whoever looks compares the words in the slot until it is the right one.
 
    <details><summary>Review questions</summary>
    <details><summary>Two words land in the same slot. How does the table keep them apart?</summary>It keeps the word beside the number, and compares.</details>

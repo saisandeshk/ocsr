@@ -32,7 +32,7 @@
           look="quiet"
           icon={ArrowRight}
           label="Go on without it, to: {next.at.title}"
-          onclick={() => (next.stage === p.stage ? openStep(next) : openRoute(r))}
+          onclick={() => goOn(p)}
         />{/if}
       <button
         class="fold"

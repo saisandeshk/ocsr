@@ -26,8 +26,9 @@ registerSlot({
 command(
   {
     id: "route.on",
-    title: "Done, go on with the route",
+    title: "Go on with the route",
     group: "Route",
+    also: "done next step",
     keys: "Alt+G",
     icon: Milestone,
     when: on,

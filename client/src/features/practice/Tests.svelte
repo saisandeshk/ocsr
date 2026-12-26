@@ -27,6 +27,7 @@
   import { pretty } from "../../ui/tip";
   import { fetchDoc } from "../lesson/docs";
   import { runner, runs } from "../run/run.svelte";
+  import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
   let { active }: { active: boolean } = $props();
@@ -37,6 +38,9 @@
   let open = $state<Record<string, boolean>>({});
   let from = $state.raw<unknown>();
   let next = $state.raw<Doc["next"]>();
+  // On a route its next step comes next, and not what follows in the set or the project that this one is from.
+  const place = $derived(here.route && r?.ref ? placesOf(here.route).find((p) => p.at.ref === r.ref) : undefined);
+  const ahead = $derived(place && after(place));
   let editing = $state(-1);
   let now = $state(0);
   // A new result opens its first failure and folds the rest.
@@ -172,7 +176,15 @@
             Show the problems
           </Button>{/if}
       </div>{/if}
-    {#if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
+    {#if done && place}<button class="next" onclick={() => void goOn(place)}>
+        <span class="label">Next</span><span class="cut">
+          {!ahead
+            ? "The end of your route"
+            : ahead.stage === place.stage
+              ? ahead.at.title
+              : ahead.route.stages[ahead.stage].title}
+        </span><ArrowRight size={14} />
+      </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
         <span class="label">Next</span><span class="cut">{next.title}</span><ArrowRight size={14} />
       </button>{/if}
     {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}

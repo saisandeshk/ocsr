@@ -10,11 +10,13 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    long count[26] = {0}; /* count[0] is for the letter a, count[25] for z */
+    /* count[0] is for the letter a, count[25] for z */
+    long count[26] = {0};
 
     int c;
     while ((c = getc(book)) != EOF) {
-        /* c is the number of one character. Is it a letter, and which box of count is its box? */
+        /* c is the number of one character.
+           Is it a letter, and which box of count is its box? */
     }
     fclose(book);
 

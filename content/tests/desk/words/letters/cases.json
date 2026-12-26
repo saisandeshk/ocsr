@@ -1,6 +1,6 @@
 [
   {
-    "name": "One word",
+    "name": "One word: abba",
     "files": {
       "book.txt": "abba\n"
     },
@@ -9,7 +9,7 @@
     "code": 0
   },
   {
-    "name": "Capitals and small letters together",
+    "name": "Capitals and small letters together: ABba Zz",
     "files": {
       "book.txt": "ABba Zz\n"
     },
@@ -18,7 +18,7 @@
     "code": 0
   },
   {
-    "name": "Bars in proportion",
+    "name": "Bars in proportion: aaaaaaa bbb c",
     "files": {
       "book.txt": "aaaaaaa bbb c\n"
     },
@@ -27,7 +27,7 @@
     "code": 0
   },
   {
-    "name": "What stands beside the letters in the table",
+    "name": "What stands beside the letters in the table: @A[ `z{ 0 9",
     "files": {
       "book.txt": "@A[ `z{ 0 9\n"
     },
@@ -36,7 +36,7 @@
     "code": 0
   },
   {
-    "name": "A text without letters",
+    "name": "A text without letters: 1865!",
     "files": {
       "book.txt": "1865!\n"
     },

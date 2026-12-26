@@ -57,7 +57,7 @@ def test_a_text_that_is_too_short_teaches_nothing(mine):
 def test_it_begins_with_the_start_and_stops_at_the_length(mine):
     text = mine.write(mine.learn(TEXT, 3), "the", 120, random.Random(1))
     assert text.startswith("the")
-    assert len(text) == 120
+    assert len(text) == 120, f"it should stop at 120 letters, and this text has {len(text)}"
 
 
 def test_whatever_it_writes_came_next_in_the_text(mine):

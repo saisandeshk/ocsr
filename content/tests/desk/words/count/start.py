@@ -1,12 +1,14 @@
 """The words that a book uses most."""
 
+import re
 import sys
 from pathlib import Path
 
 
 def words(text):
     """The words of a text, in their order and in small letters."""
-    # A beginning. It cuts at blanks and nowhere else, so Cat--and is one word to it.
+    # A beginning. It cuts at blanks and nowhere else:
+    # Cat--and is one word to it.
     return text.split()
 
 

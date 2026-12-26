@@ -1,5 +1,6 @@
 // On a route, as a reader goes along it: from the front page into its workspace, through a stretch of a lesson, from stage to stage.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import type { Atlas } from "../shared/types.ts";
 import { openApp, ours, startDesk, type Desk } from "./lib/desk.ts";
@@ -59,6 +60,11 @@ test("what the tests have passed is done, and between two stages stands what was
   await guide.getByRole("button", { name: /^Go on without it/ }).click();
   await p.getByRole("heading", { level: 1, name: "Count the words of a book" }).waitFor();
   assert.ok(!(await marks())["trentorch/sheet-top-characters"].done);
+  // The key does what the button does.
+  await p.keyboard.press("Alt+g");
+  await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
+  assert.ok(!(await marks())["desk/words/count"]?.done, "going on does not say that it was built");
+  await p.getByRole("treeitem", { name: /Count the words of a book/ }).click();
   await d.api("PATCH", "/progress", {
     "trentorch/sheet-top-characters": { passed: true },
     "desk/words/count": { passed: true },
@@ -127,6 +133,49 @@ test("an exercise of the desk's own begins with its files, and is checked like a
   const r = (await d.api("POST", `/check/${w.id}`, { path: "projects/words/letters.c" })).data;
   assert.equal(r.ref, "desk/words/letters");
   assert.ok(r.total >= 5 && r.passed < r.total, "what it begins with does not pass yet");
+  // Its page says: write line.txt under Arguments, and run it from there.
+  const sheet = p.getByRole("dialog", { name: "How this file is run" });
+  await p.getByRole("button", { name: "How this file is run" }).click();
+  await sheet.getByLabel("Arguments").fill("line.txt");
+  await p.keyboard.press("Control+Enter");
+  await sheet.waitFor({ state: "hidden" });
+});
+
+test("when all tests pass, the next step of the route comes next, and not the next of the project", async (t) => {
+  if (!here) return t.skip();
+  const p = a.page;
+  const [w] = await spaces();
+  const text = readFileSync(
+    new URL("../content/tests/desk/words/letters/reference/solution.c", import.meta.url),
+    "utf8",
+  );
+  const at = `/workspaces/${w.id}/file/projects/words/letters.c`;
+  assert.equal((await d.api("PUT", at, { text })).status, 200);
+  await p
+    .locator(".monaco-editor", { hasText: /\{0\};\s\/\*/ })
+    .first()
+    .waitFor();
+  await p.keyboard.press("Alt+t");
+  const step = atlas.routes.find((r) => r.id === "unsure")!.stages[1].steps[2];
+  await p.getByRole("button", { name: `Next ${step.title}`, exact: true }).click();
+  await p.getByRole("treeitem", { name: new RegExp(step.title), selected: true }).waitFor();
+});
+
+test("a tick can be taken back, also from a lesson that was read as a whole", async (t) => {
+  if (!here) return t.skip();
+  const p = a.page;
+  const step = atlas.routes.find((r) => r.id === "unsure")!.stages[1].steps[0];
+  await d.api("PATCH", "/progress", { [step.ref]: { read: true } });
+  await p.evaluate(() => (location.hash = "#/route/unsure"));
+  const stage = p.getByRole("button", { name: /^Look underneath/ });
+  await stage.waitFor();
+  if ((await stage.getAttribute("aria-expanded")) === "false") await stage.click();
+  await p.getByRole("button", { name: `Not done: ${step.title}` }).click();
+  await p.getByRole("button", { name: `Done: ${step.title}`, exact: true }).waitFor();
+  await until(async () => {
+    const m = await marks();
+    return !m[step.key]?.read && !m[step.ref]?.read;
+  }, "neither the stretch nor the lesson counts as read");
 });
 
 test("a route is offered where one chooses a goal, and found by its name", async (t) => {
@@ -139,5 +188,19 @@ test("a route is offered where one chooses a goal, and found by its name", async
   await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
   await p.getByRole("button", { name: /^CS\s*Route$/ }).click();
   await p.getByText("The stations that this route still passes through.").waitFor();
+});
+
+test("at its end the route begins with that, and asks where to go on", async (t) => {
+  if (!here) return t.skip();
+  const p = a.page;
+  const all = atlas.routes.find((r) => r.id === "unsure")!.stages.flatMap((g) => g.steps);
+  await p.evaluate(() => (location.hash = "#/route/unsure"));
+  await p.locator(".page h1", { hasText: "One book, six programs" }).waitFor();
+  await p.evaluate(() => document.querySelector(".page")!.scrollTo({ top: 1e5 }));
+  await d.api("PATCH", "/progress", Object.fromEntries(all.map((s) => [s.key, { done: true }])));
+  await p.getByText("You have been all the way.").waitFor();
+  await until(() => p.evaluate(() => document.querySelector(".page")!.scrollTop === 0), "its beginning is in view");
+  const onward = await p.locator(".onward button b").allInnerTexts();
+  assert.ok(onward.length && new Set(onward).size === onward.length, "each route is offered once");
   assert.deepEqual(wrong, []);
 });

@@ -2,7 +2,7 @@
 import { finished, made } from "../../../../shared/progress";
 import type { Route, RouteStep, Source, Workspace } from "../../../../shared/types";
 import { clipOf, clipUrl } from "../../../../shared/web";
-import { mark, progress, roadmap } from "../../core/atlas.svelte";
+import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify } from "../../core/desk.svelte";
 import { fail } from "../../core/toast.svelte";
 import { openSpace, same, type Thing } from "../topic/topic";
@@ -30,8 +30,12 @@ export const isThrough = (r: Route, stage: number) => r.stages[stage].steps.ever
 export const doneOn = (r: Route) => placesOf(r).filter((p) => isDone(p.at)).length;
 export const verb = (s: RouteStep) =>
   ({ lesson: "Read", exercise: "Build", problem: "Solve", link: /youtu/.test(s.url ?? "") ? "Watch" : "Read" })[s.kind];
-export const finish = (s: RouteStep, done = true) =>
-  mark(s.key, done ? { [reads(s) ? "read" : "done"]: true } : { read: false, done: false, passed: false });
+export function finish(s: RouteStep, done = true) {
+  if (done) return mark(s.key, { [reads(s) ? "read" : "done"]: true });
+  // A stretch is done also when the whole lesson is, so both are taken back.
+  const not = { read: false, done: false, passed: false };
+  markAll({ [s.key]: not, ...(finished(progress.marks[s.ref]) ? { [s.ref]: not } : {}) });
+}
 
 /** The step to go on with: the one that was opened last, or the first after it that is not done. Null when nothing is left. */
 export function current(r: Route): Place | null {
@@ -44,7 +48,7 @@ export function current(r: Route): Place | null {
 export function after(p: Place): Place | null {
   const l = placesOf(p.route);
   const i = l.indexOf(p);
-  return l.slice(i + 1).find((x) => !isDone(x.at)) ?? l.find((x) => !isDone(x.at)) ?? null;
+  return l.slice(i + 1).find((x) => !isDone(x.at)) ?? l.slice(0, i).find((x) => !isDone(x.at)) ?? null;
 }
 
 const host = (u?: string) => (u && URL.canParse(u) ? new URL(u).hostname.replace(/^www\./, "") : "");
@@ -91,9 +95,10 @@ export async function openStep({ route, at }: Place) {
     fail(e);
   }
 }
-/** Done with this step, and on to the next. Between two stages stands the page of the route: it says what was made, and what comes. */
+/** On to the next step. What was read is done with that. What is to be built or solved stays as it is, for its tests say when it is done.
+ *  Between two stages stands the page of the route: it says what was made, and what comes. */
 export function goOn(p: Place) {
-  if (!isDone(p.at)) finish(p.at);
+  if (reads(p.at) && !isDone(p.at)) finish(p.at);
   const next = after(p);
   return next?.stage === p.stage ? openStep(next) : openRoute(p.route);
 }

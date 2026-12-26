@@ -40,7 +40,8 @@ def test_a_step_says_how_wrong_it_was_before(mine):
     net, x, y = nn.Linear(3, 4), torch.randn(20, 3), torch.randint(4, (20,))
     before = F.cross_entropy(net(x), y).item()
     said = mine.step(net, torch.optim.SGD(net.parameters(), lr=0.1), x, y)
-    assert isinstance(said, float)
+    kind = type(said).__name__
+    assert isinstance(said, float), f"step gave a {kind} and not an ordinary number. Of a tensor, .item() makes one"
     assert said == pytest.approx(before, abs=1e-5)
 
 
