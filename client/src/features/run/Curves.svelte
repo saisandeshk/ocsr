@@ -32,7 +32,8 @@
   });
   const main = $derived(runner.charts[0]?.lines[0]);
   const last = (lines: Curve[]) => {
-    const l = lines.find((l) => l.name === main?.name);
+    // One that printed under other names has an end, too.
+    const l = lines.find((l) => l.name === main?.name) ?? lines[0];
     return l?.lost !== undefined ? "nan" : num(l?.points.at(-1)?.[1], l?.unit);
   };
   /** The program as it was then, beside the file: a change can be taken back there. */
