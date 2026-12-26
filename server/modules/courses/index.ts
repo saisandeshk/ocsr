@@ -1,0 +1,196 @@
+// Routes of one's own. A course on the web is read and becomes one, or one puts it together from what is open.
+//   GET    /api/routes             all of them, and the files that could not be read
+//   POST   /api/routes             keeps a new one
+//   POST   /api/routes/read        { url, html? }: the course on that page, before it is kept
+//   PUT    /api/routes/:id         as the reader has changed it. `changed` says which state they started from
+//   POST   /api/routes/:id/add     { link, title }: one more step at its end
+//   POST   /api/routes/:id/again   { html? }: reads its page anew, and adds what is new
+//   DELETE /api/routes/:id         puts it into the trash. Its workspace stays
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
+import { outline } from "../../../shared/outline.ts";
+import type { Atlas, Route, RouteDraft, Workspace } from "../../../shared/types.ts";
+import { addressOf, clipOf, clipUrl, type VideoFacts } from "../../../shared/web.ts";
+import type { App } from "../../app.ts";
+import { home } from "../../config.ts";
+import { Fail } from "../../http.ts";
+import type { Content } from "../content/index.ts";
+import { routeFiles, routeId } from "../content/routes.ts";
+import { get, text } from "../web.ts";
+import type { Workspaces } from "../workspaces.ts";
+import { asRoute, clean, renewed, slug, type Kept } from "./kept.ts";
+import { lineOf } from "./line.ts";
+
+const dir = join(home, "routes");
+const file = (id: string) => join(dir, id + ".json");
+const big = 8 << 20;
+
+export class Courses {
+  /** Counts every change, for whoever keeps something that was made from them. */
+  stamp = 0;
+  read(id: string): Kept {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || !existsSync(file(id))) throw new Fail(404, "This route is no longer here.");
+    return clean(JSON.parse(readFileSync(file(id), "utf8")), id);
+  }
+  /** The newest first. One file that somebody has damaged harms no other. */
+  all() {
+    const routes: { route: Route; made: number }[] = [];
+    const broken: { file: string; why: string }[] = [];
+    for (const f of existsSync(dir) ? readdirSync(dir) : []) {
+      const id = /^([a-z0-9][a-z0-9-]*)\.json$/.exec(f)?.[1];
+      if (!id) continue;
+      try {
+        const k = this.read(id);
+        routes.push({ route: asRoute(id, k), made: k.made });
+      } catch (e: any) {
+        broken.push({ file: "routes/" + f, why: e.message });
+      }
+    }
+    return { routes: routes.sort((a, b) => b.made - a.made).map((r) => r.route), broken };
+  }
+  keep(id: string, k: Kept): Route {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file(id) + ".new", JSON.stringify(k, null, 1) + "\n");
+    renameSync(file(id) + ".new", file(id));
+    this.stamp++;
+    return asRoute(id, k);
+  }
+}
+
+/** A page, and the others on which its course goes on. */
+async function pages(url: string, html?: string): Promise<Course> {
+  const page = async (at: string, sent = 0): Promise<{ url: string; html: string }> => {
+    const r = await get(at, { limit: 4 << 20, ms: 9000, want: /html|^$/ });
+    if (r.status >= 400)
+      throw new Fail(502, `${new URL(at).hostname} does not have this page, or shows it only to those who sign in.`);
+    const html = text(r);
+    // The address of a course often only sends on to this term's.
+    const on = /<meta[^>]+http-equiv=["']?refresh["']?[^>]*content=["']?\s*[0-5]\s*;\s*url=([^"'>\s]+)/i.exec(
+      html,
+    )?.[1];
+    return on && sent < 3 ? page(new URL(on, r.url).href, sent + 1) : { url: r.url, html };
+  };
+  const first = html ? { url, html } : await page(url);
+  const o = outline(first.html, first.url);
+  const alone = courseOf(o);
+  // A book made with mdBook has its contents in a page of their own.
+  const toc = /<iframe[^>]+src="(toc\.html)"/.exec(first.html)?.[1];
+  const only = alone.stages.flatMap((g) => g.steps.flatMap((s) => s.links.map((l) => l.kind)));
+  const thin = alone.sure < SURE || (new Set(only).size === 1 && only[0] !== "page");
+  const more = toc ? [new URL(toc, first.url).href] : thin ? elsewhere(o) : [];
+  if (!more.length) return { ...alone, url };
+  const others = await Promise.all(
+    more.map((at) =>
+      page(at).then(
+        (p) => outline(p.html, p.url),
+        () => null,
+      ),
+    ), // one that does not come is only less
+  );
+  const whole = courseOf(
+    o,
+    others.filter((x) => x !== null),
+  );
+  return { ...(whole.sure >= alone.sure ? whole : alone), url };
+}
+
+export default function (app: App) {
+  const courses = new Courses();
+  const spaces = app.use<Workspaces>("workspaces");
+  app.offer("courses", courses);
+  const atlas = (): Atlas => app.use<Content>("content").atlas;
+
+  async function read(url: unknown, html?: unknown): Promise<Course> {
+    if (typeof url !== "string" || !URL.canParse(url) || !/^https?:/.test(url))
+      throw new Fail(400, "That is not an address.");
+    const clip = clipOf(url);
+    if (clip?.list) {
+      const list = clipUrl({ on: "youtube", id: "", list: clip.list });
+      const facts = await app.use<(url: string) => Promise<VideoFacts | null>>("video")(list);
+      if (!facts?.items?.length) throw new Fail(502, "YouTube does not show this playlist. It may be private.");
+      return playlist(list, facts);
+    }
+    return pages(url, typeof html === "string" && html ? html : undefined);
+  }
+  /** A name that no other route has, the ones of the desk included. */
+  const free = (title: string) => {
+    const taken = new Set(routeFiles().map(routeId));
+    const stem = slug(title);
+    let id = stem;
+    for (let n = 2; taken.has(id) || existsSync(file(id)); n++) id = `${stem}-${n}`;
+    return id;
+  };
+  const said = (route: Route) => {
+    app.emit("routes");
+    return route;
+  };
+
+  app.route("GET", "/api/routes", () => courses.all());
+  app.route("POST", "/api/routes/read", async (c) => {
+    const { url, html } = await c.json<{ url: string; html?: string }>(big);
+    const course = await read(url, html);
+    return { course, path: lineOf(atlas(), course) };
+  });
+  app.route("POST", "/api/routes", async (c) => {
+    const o = await c.json<RouteDraft>(big);
+    const id = free(String(o?.title ?? ""));
+    return said(courses.keep(id, { ...clean(o, id), made: Date.now(), changed: Date.now() }));
+  });
+  app.route("PUT", "/api/routes/:id", async (c) => {
+    const { id } = c.params;
+    const old = courses.read(id);
+    const o = await c.json<RouteDraft & { changed?: number }>(big);
+    if (o.changed !== undefined && o.changed !== old.changed)
+      throw new Fail(409, "This route was changed in another window meanwhile. Open it again to go on from there.");
+    // What was left out earlier stays out as well.
+    const left = [...old.left, ...(Array.isArray(o.left) ? o.left : [])];
+    return said(courses.keep(id, { ...clean({ ...o, url: old.url, left }, id, old), changed: Date.now() }));
+  });
+  app.route("POST", "/api/routes/:id/add", async (c) => {
+    const { id } = c.params;
+    const k = courses.read(id);
+    const { link, title } = await c.json();
+    const [step] = clean({ stages: [{ steps: [{ title, links: [link] }] }] }, id).stages[0].steps;
+    if (!step?.links.length) throw new Fail(400, "Only what has an address can be added.");
+    const had = k.stages.flatMap((g) => g.steps).find((s) => s.links.some((l) => l.key === step.links[0].key));
+    if (had) return { route: asRoute(id, k), key: had.key, had: true };
+    if (!k.stages.length) k.stages.push({ title: "To do", steps: [] });
+    k.stages.at(-1)!.steps.push(step);
+    // Whoever adds something that they had left out wants it back.
+    const mine = step.links[0].url && addressOf(step.links[0].url);
+    const next = clean({ ...k, left: k.left.filter((x) => x !== mine) }, id, k);
+    const route = said(courses.keep(id, { ...next, changed: Date.now() }));
+    return { route, key: route.stages.at(-1)!.steps.at(-1)!.key };
+  });
+  app.route("POST", "/api/routes/:id/again", async (c) => {
+    const { id } = c.params;
+    const { url } = courses.read(id);
+    if (!url) throw new Fail(400, "This route was not made from a page.");
+    const { html } = await c.json<{ html?: string }>(big);
+    const course = await read(url, html);
+    if (!course.stages.length)
+      throw new Fail(502, "The page does not show a course at the moment. Nothing was changed.");
+    // It may have been changed while the page was on its way.
+    const { kept, more } = renewed(courses.read(id), course, id);
+    return { route: said(courses.keep(id, kept)), ...more };
+  });
+  app.route("DELETE", "/api/routes/:id", (c) => {
+    const { id } = c.params;
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || !existsSync(file(id))) throw new Fail(404, "This route is no longer here.");
+    mkdirSync(join(home, "trash"), { recursive: true });
+    renameSync(file(id), join(home, "trash", `route-${id}-${Date.now()}.json`));
+    courses.stamp++;
+    // The workspace stays, with everything in it but the page of the route.
+    for (const { id: w, route } of spaces.list())
+      if (route === id) {
+        const { route: _, ...space }: Workspace = spaces.get(w);
+        const sources = space.sources.filter((s) => s.kind !== "route");
+        const active = sources.some((s) => s.id === space.active) ? space.active : (sources[0]?.id ?? null);
+        spaces.save({ ...space, sources, active });
+      }
+    app.emit("workspaces");
+    app.emit("routes");
+    return {};
+  });
+}

@@ -32,7 +32,7 @@ class Goal {
       return [
         ...new Set(
           placesOf(r)
-            .filter((p) => !isDone(p.at))
+            .filter((p) => p.at.topic && !isDone(p.at))
             .map((p) => p.at.topic),
         ),
       ];

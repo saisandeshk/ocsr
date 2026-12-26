@@ -115,7 +115,7 @@ export function youtube(frame: HTMLIFrameElement, hear: (h: Heard) => void): Pla
 
 /** YouTube's own page, for a video that plays nowhere else: the helper shows its player and nothing around it. It takes the helper. */
 export function page(hole: HTMLElement, id: string, clip: Clip, start: number, hear: (h: Heard) => void): Player {
-  const tell = (what: "play" | "pause" | "seek" | "rate" | "words" | "bare", at?: number) =>
+  const tell = (what: "play" | "pause" | "seek" | "rate" | "words", at?: number) =>
     site.ask(id, { ask: "film", do: what, at });
   let met = false;
   const greet = () => site.ask(id, { ask: "film" });
@@ -145,7 +145,7 @@ export function page(hole: HTMLElement, id: string, clip: Clip, start: number, h
     pause: () => tell("pause"),
     seek: (at) => tell("seek", at),
     rate: (r) => tell("rate", r),
-    captions: (t) => tell(t === null ? "bare" : "words"),
+    captions: (t) => t === "load" && tell("words"),
     end: () => {
       clearInterval(again);
       shut();

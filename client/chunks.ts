@@ -18,7 +18,7 @@ const parts: [string, RegExp][] = [
   ["pdfjs", /\/node_modules\/pdfjs-dist\/build\/pdf\.mjs$/],
   [
     "front",
-    /\/features\/(home\/Home|days\/Week|review\/(Home|Make|Again)|notes\/Open|ask\/Open|video\/Away|app\/News|system\/News)\.svelte$/,
+    /\/features\/(home\/Home|days\/Week|review\/(Home|Make|Again)|(notes|ask|quiz)\/Open|ask\/Who|video\/Away|app\/News|system\/News)\.svelte$/,
   ],
   // What one reads does not wait for the editor beside it.
   [

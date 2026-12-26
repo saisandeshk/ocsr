@@ -4,6 +4,7 @@
   import type { State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
   import { go } from "../../core/router.svelte";
+  import { rankOf, inShort } from "../course/kinds";
   import Station from "../topic/Station.svelte";
   import { current, doneOn, isDone, isThrough, openStep, placesOf, verb } from "./route.svelte";
   import Said from "./Said.svelte";
@@ -28,23 +29,34 @@
   </section>
 {:else}<section aria-label="Your route" data-path={r.path}>
     <h2 class="label">
-      <span class="cut">On your route <button onclick={() => go("/route/" + r.id)}>{r.title}</button></span><small>
-        {done} of {placesOf(r).length}
-      </small>
+      <span class="on-it">
+        On your route <button class="cut" onclick={() => go("/route/" + r.id)}>{r.title}</button>
+      </span>{#if placesOf(r).length}<small>
+          {done} of {placesOf(r).length}
+        </small>{/if}
     </h2>
-    <ol class={{ more: from + WIDE < r.stages.length }}>
-      {#each r.stages.slice(from, from + WIDE) as g, k (g.title)}{const i = $derived(from + k)}
-        <li class={{ past: isThrough(r, i), on: i === now?.stage }}>
-          <button onclick={() => go("/route/" + r.id)}>
-            <Station state={stateOf(i)} size={16} ground="var(--bg)" /><span>{g.title}</span>
-          </button>
-        </li>{/each}
-    </ol>
+    {#if r.stages.length > 1}<ol class={{ more: from + WIDE < r.stages.length }}>
+        {#each r.stages.slice(from, from + WIDE) as g, k (from + k)}{const i = $derived(from + k)}
+          <li class={{ past: isThrough(r, i), on: i === now?.stage }}>
+            <button onclick={() => go("/route/" + r.id)}>
+              <Station state={stateOf(i)} size={16} ground="var(--bg)" /><span>{g.title}</span>
+            </button>
+          </li>{/each}
+      </ol>{/if}
     {#if now}<button class="step" onclick={() => openStep(now)}>
         <span class="mark"><ArrowRight size={16} strokeWidth={1.75} /></span><b>{verb(now.at)}: {now.at.title}</b>
-        <span class="do"><Said text={now.at.do} plain /></span>
-      </button>{:else}<p>
-        You have been all the way. <button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>
+        <span class="do">
+          {#if now.at.links}{[rankOf(now.at), inShort(now.at.links)].filter(Boolean).join(". ")}{:else}<Said
+              text={now.at.do}
+              plain
+            />{/if}
+        </span>
+      </button>{:else if !r.stages.some((g) => g.steps.length)}<p>
+        There is nothing in it yet. <button onclick={() => go("/follow/" + r.id)}>Put something in</button>
+      </p>{:else}<p>
+        You have been all the way. {#if r.own}<button onclick={() => go("/map?goal")}>
+            Choose the next goal
+          </button>{:else}<button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>{/if}
       </p>{/if}
   </section>{/if}
 
@@ -59,6 +71,12 @@
     flex: none;
     font: inherit;
     letter-spacing: inherit;
+  }
+  .on-it {
+    display: flex;
+    gap: 1ch;
+    min-width: 0;
+    white-space: nowrap;
   }
   h2 button {
     margin: -6px;
@@ -126,6 +144,14 @@
     color: var(--ink);
     font-weight: 550;
   }
+  li button span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
+  }
   li button:hover {
     color: var(--ink);
   }
@@ -152,6 +178,7 @@
     color: var(--path);
   }
   b {
+    overflow-wrap: anywhere;
     color: var(--ink);
     font: 550 14px/1.45 var(--sans);
   }
@@ -173,6 +200,9 @@
     ol {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       row-gap: 16px;
+    }
+    li:nth-child(3)::before {
+      left: 7px;
     }
     li:nth-child(2)::before {
       background: linear-gradient(90deg, var(--path) 30%, transparent);

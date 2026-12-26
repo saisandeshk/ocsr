@@ -72,7 +72,7 @@
     });
   });
   $effect(() => () => {
-    keepPlace();
+    keepPlace(false, true);
     r?.close();
   });
   async function fetchIt(url: string) {
@@ -155,11 +155,13 @@
   };
   let kept = "";
   let timer = 0;
-  function keepPlace(leaving = false) {
+  /** With `gone` its tab has been closed or turned to something else. While that happens this still sees the tabs of before, and
+   *  writing to them would bring them all back. */
+  function keepPlace(leaving = false, gone = false) {
     const at = spotNow();
     if (!r?.info || !r.h || !at || kept === at.join()) return;
     kept = at.join();
-    if (desk.sources.some((s) => s.id === source.id)) desk.patch(source.id, { at: { spot: at } });
+    if (!gone && desk.sources.some((s) => s.id === source.id)) desk.patch(source.id, { at: { spot: at } });
     void api
       .patch("/library/" + r.id, { at: { page: at[0], y: at[1], on: r.here.page } }, { keepalive: leaving })
       .catch(() => (kept = ""));
@@ -179,6 +181,14 @@
       keepPlace();
       if (r?.file) void r.ahead();
     }, 700);
+  });
+  /** Whoever comes to the last page from the one before has read up to there. Who leaps there has not. */
+  let before = 0;
+  $effect(() => {
+    const now = r?.info && active ? r.here.page : 0;
+    if (now === before) return;
+    if (now > 1 && now === info?.pages && before && before >= now - 2) emit("last-page", { id: source.id });
+    before = now;
   });
   $effect(() =>
     on("pdf-marks", (e) => {

@@ -1,5 +1,6 @@
 // The routes in content/routes: ways through the map that were put together by hand. A file names things by their refs alone; what
 // they are called comes from the material. A step whose material is not on this desk is left out, and so is a stage without steps.
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as yaml } from "yaml";
@@ -26,12 +27,16 @@ export const routeFiles = () =>
     .map((f) => join(dir, f));
 export const routeId = (file: string) => file.replace(/^.*\/(?:\d+-)?|\.yaml$/g, "");
 /** An address as a name that progress can be kept under. */
-const named = (url: string) =>
-  "link/" +
-  url
+export function named(url: string) {
+  const name = url
     .replace(/^https?:\/\/(www\.)?/, "")
     .replace(/[^\w.-]+/g, "-")
     .replace(/^-|-$/g, "");
+  return (
+    "link/" +
+    (name.length < 140 ? name : name.slice(0, 120) + "-" + createHash("sha1").update(url).digest("hex").slice(0, 10))
+  );
+}
 
 export function readRoutes(atlas: Atlas): { routes: Route[]; missing: string[] } {
   const missing: string[] = [];

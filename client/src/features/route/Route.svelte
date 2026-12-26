@@ -1,14 +1,18 @@
 <script lang="ts">
   // A route from its beginning to its end: the stages along one line, what to do in each, and what one has made then.
-  import { ArrowRight, Check, ChevronRight, Circle, Flag } from "@lucide/svelte";
+  import { ArrowRight, ArrowUpRight, Check, ChevronRight, Circle, Flag, Milestone } from "@lucide/svelte";
   import type { State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
   import { roadmap } from "../../core/atlas.svelte";
-  import { desk } from "../../core/desk.svelte";
+  import { desk, openLink } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
-  import { toast } from "../../core/toast.svelte";
+  import { fail, toast } from "../../core/toast.svelte";
+  import { siteOf } from "../course/course.svelte";
+  import Links from "../course/Links.svelte";
+  import Own from "../course/Own.svelte";
+  import { room, tells } from "../course/kinds";
   import { goal } from "../map/goal.svelte";
   import Station from "../topic/Station.svelte";
   import {
@@ -85,17 +89,31 @@
   <article>
     <header>
       <p class="eyebrow">
-        <button onclick={() => go(`/map?way=route/${r.id}`)} {@attach tip("Show it on the map")}>
-          <span class="sign small">{roadmap.path(r.path)?.code}</span>Route
-        </button><i></i><span>
-          {done ? `${done} of ${places.length} steps done` : `${r.stages.length} stages, ${places.length} steps`}
-        </span>
+        {#if r.own}<Milestone size={15} strokeWidth={1.75} />{#if r.own.url}<button
+              onclick={() => void openLink(r.own!.url!).catch(fail)}
+              {@attach tip("Open the page of the course")}
+            >
+              {siteOf(r.own.url)}<ArrowUpRight size={13} strokeWidth={1.75} />
+            </button>{:else}<span>Your own route</span>{/if}{:else}<button
+            onclick={() => go(`/map?way=route/${r.id}`)}
+            {@attach tip("Show it on the map")}
+          >
+            <span class="sign small">{roadmap.path(r.path)?.code}</span>Route
+          </button>{/if}{#if places.length && (done || r.stages.length > 1 || !r.own)}<i></i><span>
+            {done
+              ? `${done} of ${places.length} steps done`
+              : r.stages.length > 1
+                ? `${r.stages.length} stages, ${places.length} steps`
+                : `${places.length} steps`}
+          </span>{/if}
       </p>
       <h1>{r.title}</h1>
-      <p class="scope">{r.text}</p>
-      {#if !now}<div class="whole">
+      <p class="scope">
+        {places.length ? r.text : "There is nothing in it yet. Whatever you have open can be added to it, or a link."}
+      </p>
+      {#if !now && places.length}<div class="whole">
           <p><Check size={17} strokeWidth={2} />You have been all the way.</p>
-          <h2>{asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>
+          {#if !r.own}<h2>{asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>{/if}
           {@render onwards()}
         </div>{/if}
       <div class="do">
@@ -105,11 +123,17 @@
             </small><ArrowRight size={16} strokeWidth={2} />
           </Button>{#if goal.route === r}<Button look="quiet" size="l" onclick={() => go("/map?goal")}>
               Another goal
-            </Button>{/if}{/if}
+            </Button>{/if}{:else if r.own}<Button
+            look={places.length ? "line" : "path"}
+            size="l"
+            onclick={() => go(places.length ? "/map?goal" : "/follow/" + r.id)}
+          >
+            {places.length ? "Choose the next goal" : "Put something in"}
+          </Button>{/if}{#if r.own}<Own route={r} />{/if}
       </div>
     </header>
-    <ol class="line" bind:this={list}>
-      {#each r.stages as g, i (g.title)}{const open = $derived(isOpen(i)),
+    <ol class="line" bind:this={list} style:--no={r.own && room(places.map((p) => p.at))}>
+      {#each r.stages as g, i (i)}{const open = $derived(isOpen(i)),
           through = $derived(isThrough(r, i)),
           n = $derived(g.steps.filter(isDone).length)}
         <li class={["stage", { open, through }]}>
@@ -121,15 +145,17 @@
               strokeWidth={1.75}
             />
           </button>
-          {#if open || !through}<p class="about">{g.text}</p>{/if}
-          {#if open}<ol class="steps">
+          {#if g.text && (open || !through)}<p class="about">{g.text}</p>{/if}
+          {#if open}<ol class={["steps", { own: r.own }]}>
               {#each places.filter((p) => p.stage === i) as p (p.at.key)}{const did = $derived(isDone(p.at))}
                 <li class={{ did, now: p === now }}>
                   <button class="step" onclick={() => start(p)}>
-                    <small>{verb(p.at)}</small><b>{p.at.title}</b>
+                    <small>{r.own ? (p.at.no ?? "") : verb(p.at)}</small><b>{p.at.title}</b>
                   </button>
-                  <p><Said text={p.at.do} /></p>
-                  {#if p === now && begun}<Button look="path" onclick={() => start(p)}>
+                  {#if tells(p.at.links)}<div class="links"><Links place={p} most={6} /></div>{:else if !r.own}<p>
+                      <Said text={p.at.do} />
+                    </p>{:else if r.own.url && !p.at.links!.length}<p>Nothing is linked there yet</p>{/if}
+                  {#if p === now && begun && !r.own}<Button look="path" onclick={() => start(p)}>
                       {verb(p.at)} it<ArrowRight size={14} strokeWidth={1.75} />
                     </Button>{/if}
                   <button
@@ -142,9 +168,9 @@
                   </button>
                 </li>{/each}
             </ol>{/if}
-          <p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>
+          {#if g.gives}<p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>{/if}
         </li>{/each}
-      {#if now}<li class="stage end">
+      {#if now && !r.own}<li class="stage end">
           <span class="dot"><i></i></span>
           <h2>At the end</h2>
           <p class="about">{r.gives}</p>
@@ -166,12 +192,17 @@
     container-type: inline-size;
   }
   article {
+    overflow-wrap: anywhere;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
     max-width: 760px;
     margin: 0 auto;
     padding: 44px 36px 80px;
+  }
+  .eyebrow > :global(svg) {
+    flex: none;
+    color: var(--path);
   }
   .eyebrow button {
     display: flex;
@@ -200,6 +231,7 @@
   }
   .do {
     display: flex;
+    flex-wrap: wrap;
     margin-top: 22px;
   }
   .do :global(.next) {
@@ -352,6 +384,25 @@
     font: 400 13.5px/1.55 var(--sans);
     text-wrap: pretty;
   }
+  .links {
+    margin: 3px 0 0 -8px;
+  }
+  .own .step {
+    gap: 0;
+  }
+  .own .step small {
+    width: var(--no);
+    font: 400 12px/1.4 var(--mono);
+  }
+  .own li {
+    padding-block: 8px;
+  }
+  .own p {
+    margin-left: var(--no);
+  }
+  .own .links {
+    margin-left: calc(var(--no) - 8px);
+  }
   .steps p :global(a),
   .steps li > :global(.path) {
     position: relative;
@@ -436,11 +487,11 @@
       flex: 1 1 100%;
       margin-left: 28px;
     }
-    .step {
+    .steps:not(.own) .step {
       flex-wrap: wrap;
       gap: 0 10px;
     }
-    .step small {
+    .steps:not(.own) .step small {
       width: 100%;
     }
     .do :global(.next) {

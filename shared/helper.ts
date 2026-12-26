@@ -133,9 +133,11 @@ export type SiteAsk =
     }
   /** What its sections are called, and where they begin. */
   | { ask: "parts" }
+  /** How it is built, for the desk to find a course in it. */
+  | { ask: "page" }
   /** The page is only there for its video: nothing else of it is seen, and it says how the video is getting on. That is for those that
    *  YouTube plays on its own page and nowhere else. `do`: what to do with it. */
-  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words" | "bare"; at?: number };
+  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words"; at?: number };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -172,6 +174,8 @@ export type SiteSays =
     }
   /** `y`: how far down the page it begins, in pixels. */
   | { say: "parts"; list: { title: string; depth: number; y: number }[] }
+  /** Its headings, rows, items and links as they can be seen, in as little HTML as shared/outline.ts needs. */
+  | { say: "page"; html: string }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 }

@@ -1,5 +1,6 @@
 // Running from the desk: one run for each workspace, seen by every window that has it open. This holds the connection,
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
+import { charts, type Before, type Table } from "../../../../shared/curves";
 import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
 import { api } from "../../core/api";
@@ -111,6 +112,8 @@ class Runner {
         this.post.got(m.got);
         this.sink?.got(m.got);
       } else if (m.state) this.hear(m.state);
+      else if (m.shapes) emit("shapes", m.shapes);
+      else if (m.curves) this.draw(m.curves);
       else if (m.built) {
         if (!this.busy) this.report(m.built.problems);
       } else if (m.error) {
@@ -134,6 +137,8 @@ class Runner {
     this.problems = [];
     this.last = null;
     this.plots = null;
+    this.tables = [];
+    this.before = [];
     this.early = [];
     this.post = new Post();
     this.away = this.stopping = false;
@@ -277,6 +282,41 @@ class Runner {
   showPlots() {
     ide.openView("plots", { title: "Plots", beside: true, focus: false, load: () => import("./Plots.svelte") });
   }
+  /** What it prints again and again with other numbers, and what earlier runs of it printed, the latest first. */
+  tables = $state.raw<Table[]>([]);
+  before = $state.raw<Before[]>([]);
+  charts = $derived(charts(this.tables));
+  private asked = "";
+  private draw(more: (Table & { table: number; from: number; rows: (number | null)[][] })[]) {
+    const tables = [...this.tables];
+    for (const { table, from, rows, form, names, units } of more) {
+      const now = rows.map((r) => r.map((n) => n ?? NaN));
+      tables[table] = {
+        form,
+        names,
+        units,
+        rows: from ? [...(tables[table]?.rows.slice(0, from) ?? []), ...now] : now,
+      };
+    }
+    this.tables = tables.filter(Boolean);
+    if (this.charts.length) void this.recall();
+  }
+  /** Asks for the earlier runs once when the first curve appears, and again when this one is among them. */
+  private async recall() {
+    const s = this.state;
+    const ws = desk.ws?.id;
+    const turn = `${s?.id} ${s?.phase}`;
+    if (!s?.id || !ws || this.asked === turn) return;
+    this.asked = turn;
+    const list = await api
+      .get<Before[]>(`/run/${ws}/curves?path=${encodeURIComponent(s.path)}`)
+      .catch(() => [] as Before[]);
+    if (this.asked !== turn) return;
+    this.before = list.map((b) => ({
+      ...b,
+      tables: b.tables.map((t) => ({ ...t, rows: t.rows.map((r) => r.map((n) => n ?? NaN)) })),
+    }));
+  }
   /** Puts the example database in, or takes everything out. */
   database(what: "bookshop" | "empty") {
     if (ide.panel !== "output") ide.show("output");
@@ -295,6 +335,9 @@ class Runner {
     if (fresh) {
       ide.unmark("run");
       this.lent = false;
+      this.tables = [];
+      if (was?.path !== s.path) this.before = [];
+      emit("running", s);
     }
     if (s.phase !== "building" && (fresh || s.problems !== was?.problems || s.phase !== was?.phase))
       this.report(s.problems ?? [], s.phase === "done" ? s : undefined);
@@ -310,7 +353,10 @@ class Runner {
       if (this.typist) this.typist();
       else this.sink?.focus();
     }
-    if (s.phase === "done" && (fresh || was?.phase !== "done")) emit("ran", s);
+    if (s.phase === "done" && (fresh || was?.phase !== "done")) {
+      if (this.charts.length) void this.recall();
+      emit("ran", s);
+    }
     if (s.phase === "done" && this.lent) {
       this.lent = false;
       if (document.activeElement?.closest(".xterm, [data-typist]")) ide.editor?.focus();
