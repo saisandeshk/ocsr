@@ -105,6 +105,8 @@
     { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText },
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
+  /** Nothing says yet where they want to go: no goal, and no station of the map that they have been to. */
+  const lost = $derived(!!list && !goal.id && !list.some((w) => w.topic));
   /** The route for whoever does not know yet where to go. */
   const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");
@@ -158,6 +160,7 @@
             <p>You know everything on the way to <b>{goal.title}</b>.</p>
             <Button onclick={() => go("/map?goal")}>Choose the next goal</Button>
           </section>
+        {:else if lost && begin}<OnRoute route={begin} first />
         {:else if line && (goal.id || (!fresh && next.length > 1))}<section
             class="next"
             data-path={goal.id ? next[0].paths[0] : line.id}
@@ -184,7 +187,6 @@
                 </li>{/each}
             </ol>
           </section>{/if}
-        {#if fresh && !goal.id && begin}<OnRoute route={begin} first />{/if}
         {#if fresh}<section aria-label="Things to try">
             <h2 class="label">Or try one of these</h2>
             <ul>

@@ -33,7 +33,13 @@ const spaces = async () => (await d.api("GET", "/workspaces")).data as { id: str
 test("whoever does not know where to go begins with one click", async (t) => {
   if (!here) return t.skip("the material is not on this machine");
   const p = a.page;
-  await p.getByRole("region", { name: "Where to begin" }).getByRole("button").click();
+  const begin = p.getByRole("region", { name: "Where to begin" });
+  await begin.waitFor();
+  // Whoever has only opened a page so far has no direction either.
+  const page = { id: "s", kind: "site", title: "A page", url: "https://example.org/" };
+  await d.api("POST", "/workspaces", { name: "A page", sources: [page] });
+  await p.getByRole("button", { name: /^Continue/ }).waitFor();
+  await begin.getByRole("button").click();
   await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
   assert.match(p.url(), /#\/route\/unsure$/);
   await p.getByRole("button", { name: /^Start/ }).click();
