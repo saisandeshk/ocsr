@@ -34,6 +34,9 @@ import { langOf } from "../syntax.ts";
 
 const PAGE = 4096;
 const GRAIN = 8;
+/** What the C library gives its user to hold, and not to look into. Drawn, it would be the inside of somebody else's house. */
+const HELD: Record<string, string> = { _IO_FILE: "an open file", __dirstream: "an open folder" };
+const handle = (t: Type | undefined) => HELD[t?.name.replace(/^struct /, "") ?? ""];
 /** Registers look like memory where no program has any: the whole ones, and from 512 on the ones for floating numbers. */
 const register = (n: number) => (n < 17 ? 256 + 8 * n : 512 + 16 * (n - 17));
 /** The ones a function gives back the way it found them. */
@@ -909,6 +912,7 @@ export class NativeTimeline extends Timeline {
     const empty = target?.k === "struct" && target.cases && seen ? this.caseAt(target.cases, address) : undefined;
     const holds = empty && this.type(empty.member.type);
     if (to.state === "null") v.text = "NULL";
+    else if (to.state === "ok" && handle(target)) v.text = handle(target) + this.descriptor(target!, address, n);
     else if (empty && (!holds?.size || (holds.k === "struct" && !holds.members.length))) v.text = empty.member.name;
     else if (to.state === "function") v.text = "&" + this.functionAt(address);
     else if (
@@ -919,6 +923,12 @@ export class NativeTimeline extends Timeline {
       v.text = this.text(address, this.ownerAt(address, n), n);
     v.text ||= "0x" + BigInt(this.integer(at, 8, false)).toString(16);
     return v;
+  }
+  /** The number under which the kernel knows an open file, where that has been seen. */
+  private descriptor(t: Type, address: number, n: number) {
+    const m = t.k === "struct" && t.members.find((x) => x.name === "_fileno");
+    const o = m && this.ownerAt(address, n);
+    return o && this.isSet(address + m.at, 4, o, n) ? `, descriptor ${this.integer(address + m.at, 4, true)}` : "";
   }
   private member(t: Type & { k: "member" }, at: number): string {
     const what = this.integer(at, 8, true);
@@ -958,6 +968,7 @@ export class NativeTimeline extends Timeline {
       );
     };
     const here = find(address);
+    if (here && handle(this.type(type))) return { state: here.state };
     if (here && here.state === "ok") {
       const into = this.partAt(here.o, address, type, size);
       if (into !== null) return { state: "ok", id: here.o.id, into };

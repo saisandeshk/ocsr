@@ -119,6 +119,41 @@ int main(int argc, char **argv, char **envp) {
   assert.equal(t.ending?.code, 0);
 });
 
+test("C: an open file is an open file, and not what the library keeps in it", async () => {
+  const { t } = await record({
+    "a.c": `#include <dirent.h>
+#include <stdio.h>
+struct log { FILE *out; int lines; };
+int main(void) {
+  FILE *f = fopen("a.c", "r");
+  DIR *d = opendir(".");
+  FILE *say = stdout;
+  struct log l = { f, 2 };
+  int c = getc(f);
+  closedir(d);
+  fclose(f);
+  return c == '#' && say && l.lines;
+}
+`,
+  });
+  const values = (line: number) => {
+    let n = 0;
+    for (let i = 0; i < t.length; i++) if (t.state(i).line === line) n = i;
+    const s = t.state(n);
+    const all = Object.fromEntries(s.frames[0].vars.map((v) => [v.name, v]));
+    return { all, objects: s.objects };
+  };
+  const open = values(9);
+  assert.equal(open.all.f.text, "an open file, descriptor 3");
+  assert.equal(open.all.d.text, "an open folder");
+  assert.equal(open.all.say.text, "an open file");
+  assert.equal(open.all.l.text, "{out: an open file, descriptor 3, lines: 2}");
+  assert.deepEqual(open.objects, [], "nothing of its insides is drawn");
+  const shut = values(12);
+  assert.equal(shut.all.f.to?.state, "freed", "a file that was closed is gone, and the pointer is still there");
+  assert.deepEqual(shut.objects, []);
+});
+
 test("C: a text is shown as far as it is known", async () => {
   const { t } = await record({
     "a.c": `#include <stdlib.h>
