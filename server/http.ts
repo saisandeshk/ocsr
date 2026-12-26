@@ -241,6 +241,20 @@ export class Http {
     } catch {} // the window asks for it, and hears why
   }
 
+  /** What was done lately under a name, and what the answer was. */
+  private deeds = new Map<string, Promise<unknown>>();
+  /** A window that has heard no answer says it again (client/src/core/sure.ts). It is done once, and the answer is the same. */
+  private once(name: string, act: () => unknown) {
+    let deed = this.deeds.get(name);
+    if (!deed) {
+      deed = Promise.resolve().then(act);
+      this.deeds.set(name, deed);
+      deed.catch(() => this.deeds.delete(name));
+      if (this.deeds.size > 1000) this.deeds.delete(this.deeds.keys().next().value!);
+    }
+    return deed;
+  }
+
   private ctx(req: IncomingMessage, res: ServerResponse, url: URL): Ctx {
     const bytes = (limit = 64 << 20) =>
       new Promise<Buffer>((done, fail) => {
@@ -310,7 +324,8 @@ export class Http {
         const m = r.method === method && r.test.exec(url.pathname);
         if (!m) continue;
         r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
-        const out = await r.handle(c);
+        const name = method !== "GET" && String(req.headers["x-ocsr-once"] ?? "");
+        const out = await (name ? this.once(name, () => r.handle(c)) : r.handle(c));
         if (out !== undefined && !res.headersSent) sendJson(c, out);
         return;
       }

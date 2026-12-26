@@ -7,11 +7,13 @@ import App from "./App.svelte";
 import { listen } from "./core/atlas.svelte";
 import { connect } from "./core/events.svelte";
 import { loadPrefs } from "./core/prefs.svelte";
+import { listen as gather } from "./core/sure";
 import { ide } from "./ide/ide.svelte";
 import "./features";
 
 connect();
 ide.listen();
+gather();
 listen();
 await loadPrefs().catch(() => {});
 mount(App, { target: document.getElementById("app")! });

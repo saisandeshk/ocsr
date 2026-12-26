@@ -229,6 +229,7 @@ class Ide {
     if (this.ws === w.id) {
       await this.rescue();
       emit("ide", { id: w.id });
+      setTimeout(() => this.ws === w.id && void this.fetchOthers(w.id), 1000);
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
       if (w.view === "code" && document.activeElement === document.body) this.offer();
     }
@@ -252,6 +253,7 @@ class Ide {
     this.at = 0;
     this.tree = [];
     this.known.clear();
+    this.others.clear();
     this.names = null;
     this.naming = 0;
     this.loading.clear();
@@ -435,7 +437,13 @@ class Ide {
     if (known && !anyway) return known;
     const job = (async () => {
       const ws = this.ws;
-      const [f] = await Promise.all([api.get(this.docs.url(path) + (anyway ? "?text=1" : "")), this.lib()]);
+      const kept = this.others.get(path);
+      this.others.delete(path);
+      const now = !anyway && kept && kept.at === this.known.get(path)?.at;
+      const [f] = await Promise.all([
+        now ? kept : api.get(this.docs.url(path) + (anyway ? "?text=1" : "")),
+        this.lib(),
+      ]);
       if (ws !== this.ws) throw new DOMException("", "AbortError");
       if (typeof f.text !== "string") return null;
       const again = this.docs.all.get(path);
@@ -454,6 +462,17 @@ class Ide {
     });
     this.loading.set(path, job);
     return job;
+  }
+  /** Files in tabs that nobody has looked at yet, as they were on the disk. The tree says whether they still are. So they open at once,
+   *  and also when the line is gone. */
+  private others = new Map<string, any>();
+  private async fetchOthers(ws: string) {
+    for (const { path, virtual, doc } of this.tabs.slice(0, 16)) {
+      if (virtual || doc || this.others.has(path) || (this.known.get(path)?.size ?? Infinity) > 200_000) continue;
+      const f = await api.get(this.docs.url(path)).catch(() => null);
+      if (this.ws !== ws) return;
+      if (f) this.others.set(path, f);
+    }
   }
   /** The file reads as another kind of text now. */
   private anew(d: Doc) {

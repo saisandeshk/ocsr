@@ -75,7 +75,7 @@ export const api = {
   post: <T = any>(path: string, body: unknown = {}, init?: RequestInit) => call<T>("POST", path, body, init),
   put: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PUT", path, body, init),
   patch: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PATCH", path, body, init),
-  del: <T = any>(path: string) => call<T>("DELETE", path),
+  del: <T = any>(path: string, init?: RequestInit) => call<T>("DELETE", path, undefined, init),
 };
 export { enc } from "../../../shared/next";
 bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));

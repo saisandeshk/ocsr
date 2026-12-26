@@ -11,6 +11,7 @@ import {
 } from "../../../../shared/pdf";
 import { api } from "../../core/api";
 import { look, prefs } from "../../core/prefs.svelte";
+import { sure } from "../../core/sure";
 import { fail, toast } from "../../core/toast.svelte";
 import { openFile } from "./engine";
 import { Pieces } from "./pieces";
@@ -538,7 +539,7 @@ export class Reading {
     this.marks = [...was.filter((x) => x.id !== m.id), m].sort(
       (a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1],
     );
-    api.put(`/library/${this.id}/marks/${m.id}`, m, { keepalive: true }).catch((e) => {
+    sure("put", `/library/${this.id}/marks/${m.id}`, m).catch((e) => {
       this.marks = was;
       fail(e);
     });
@@ -546,16 +547,13 @@ export class Reading {
   unmark(m: Highlight) {
     this.marks = this.marks.filter((x) => x.id !== m.id);
     if (this.picked === m.id) this.picked = "";
-    api.del(`/library/${this.id}/marks/${m.id}`).then(
-      () =>
-        toast(m.note ? "Removed the highlight and its note" : "Removed the highlight", {
-          action: { label: "Undo", run: () => this.save(m) },
-        }),
-      (e) => {
-        this.marks = [...this.marks, m];
-        fail(e);
-      },
-    );
+    toast(m.note ? "Removed the highlight and its note" : "Removed the highlight", {
+      action: { label: "Undo", run: () => this.save(m) },
+    });
+    sure("del", `/library/${this.id}/marks/${m.id}`).catch((e) => {
+      this.marks = [...this.marks, m];
+      fail(e);
+    });
   }
   /** The mark under a point, the smallest when they overlap. */
   markAt(s: { page: number; at: number; on: boolean } | null) {
