@@ -239,6 +239,7 @@ test(
       await quiz.locator(".q .katex").waitFor(); // formulas are set
       // The cursor is in the field already.
       await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Your answer");
+      await quiz.getByText("What does the slope").click(); // and what is typed after a click beside it lands there too
       await p.keyboard.type("it changes");
       await p.keyboard.press("Enter");
       await quiz.getByText("How fast the output changes.").waitFor();

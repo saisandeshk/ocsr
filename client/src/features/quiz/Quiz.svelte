@@ -159,12 +159,14 @@
     if (e.key === "Enter" && !e.shiftKey) {
       if ((e.target as HTMLElement).closest("button")) return;
       e.preventDefault();
-      if (typing) words[at]?.trim() && void answer(words[at]);
+      if (field) words[at]?.trim() && void answer(words[at]);
       else if (given !== undefined) void go(next);
       else if (over) back();
       return;
     }
     if (typing) return;
+    // The page has one field. Letters typed after a click beside it are meant for that.
+    if (field && /^\S$/u.test(e.key)) return field.focus({ preventScroll: true });
     const n = Number(e.key) - 1;
     if (item?.kind === "pick" && given === undefined && n >= 0 && n < 4) {
       e.preventDefault();
