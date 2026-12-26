@@ -79,10 +79,8 @@ test("each line says what it made, until it is changed", async () => {
   const more = a.page.locator(".view-line", { hasText: /data.*#/ });
   await shown(a.page, more.filter({ hasText: "# more" }));
   await a.page.waitForFunction(() => document.querySelectorAll(".shape-says").length === 3);
-  while (await more.count()) {
-    await a.page.keyboard.press("Control+z");
-    await a.page.waitForTimeout(60);
-  }
+  // All that was written goes again, and the line has its shape back.
+  for (let i = 0; i < 9; i++) await a.page.keyboard.press("Control+z");
   await a.page.waitForFunction(() => document.querySelectorAll(".shape-says").length === 4);
 });
 test("the loss is a curve, the next run lies over the last one and says what was changed", async () => {
