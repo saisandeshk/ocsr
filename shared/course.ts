@@ -226,7 +226,7 @@ const handed = /^(\w+ )?(assignment|homework|hw|lab|project|pset|ps|problem set|
 const nothing =
   /^\W*(no (class|lecture|section|discussion|lab|recitation|school|meeting)|(\w+ ){0,3}(holiday|recess|vacation)\b|(spring|fall|autumn|winter|summer|thanksgiving|mid-?semester|term) break|thanksgiving|labor day|veteran'?s'? day|memorial day|juneteenth|presidents'? day|indigenous|martin luther|mlk|independence day|democracy day|reading (week|period|days?)\b|rrr|dead week|finals? (week|period)|tb[ad]\b|to be (announced|determined)|coming soon|hacking day|add date|drop date|last day|reg day|catch-?up|ongoing|n\/a|none$|(spring|fall|autumn|winter|summer) (quarter |semester |term )?20\d\d\W*$)|\bno (class|lecture|school|meeting)\b|\b(class|lecture)(es)? (cancelled|canceled)\b|\bposter session\b|\b(office hours?|participation|attendance)\b/i;
 const exam =
-  /^\W*((in-?class |take-?home |practice |the )?(mid-?terms?|finals?|final exam(ination)?s?|exams?|prelims?|quiz(zes)?|tests?)( exams?| \d+| [ivx]+| weeks?)*)\s*($|[^\w\s]|\d|in class|(?!projects?|reports?|review)\w+day)/i;
+  /^\W*((in-?class |take-?home |practice |the )?(mid-?terms?|finals?|final exam(ination)?s?|exams?|prelims?|quiz(zes)?|tests?)( exams?| mid-?terms?| finals?| \d+| [ivx]+| weeks?)*)\s*($|[^\w\s]|\d|in class|(?!projects?|reports?|review)\w+day)/i;
 
 type Said = { title: string; no?: string; what?: What; /** Nothing but a label and a number. */ only?: true };
 /** A title without its date, its number and its deadline, and what they told. */
@@ -256,11 +256,13 @@ export function titled(raw: string): Said {
       t,
     );
   const rest = n ? t.slice(n[0].length) : "";
+  // "6 modules" is no title, and "6. Modules" is one.
   if (
     n &&
-    !/^(st|nd|rd|th|x|d|hours?|minutes?|mins?|points?|days?|weeks?|modules?|percent|to|and|or|ways|steps?)\b/i.test(
-      rest,
-    )
+    (/^\w+[.:]/.test(n[0]) ||
+      !/^(st|nd|rd|th|x|d|hours?|minutes?|mins?|points?|days?|weeks?|modules?|percent|to|and|or|ways|steps?)\b/i.test(
+        rest,
+      ))
   )
     return { title: trim(rest), no: no(n[1]) };
   const what =
@@ -290,6 +292,9 @@ type As = {
 };
 type Got = { steps: Step[]; stage?: string; day?: number; monday?: number };
 
+/** "Videos [YouTube], [Panopto]": what the word before the links says that they are. */
+const nearOf = ([front, next]: Bit[]) =>
+  typeof front === "string" && typeof next === "object" && isBare(front) ? wordKind(front) : undefined;
 const linesOf = (bits: Bit[]) => {
   const all: Bit[][] = [[]];
   for (const b of bits)
@@ -553,7 +558,8 @@ function guess(rows: Row[]): Role[] {
   if (at < 0) return found;
   found[at] = "title";
   const titles = (i: number) =>
-    share(i, (t) => !isBare(t)) > 0.5 && share(i, (_, c) => linksOf(c.bits).length > 1) > 0.3;
+    share(i, (t, c) => !isBare(t) && (nearOf(linesOf(c.bits)[0]) ?? "assignment") === "assignment") > 0.5 &&
+    share(i, (_, c) => linksOf(c.bits).length > 1) > 0.3;
   return found.map((r, i) => (r === "links" && i > at && titles(i) ? "work" : r));
 }
 
@@ -569,7 +575,7 @@ function table(rows: Row[]): Plan {
   if (book) return book;
   const body = rows.slice(top + 1).filter((r) => !r.head || filled(r).length < 3);
   if (body.length < 3) return none;
-  const found = guess(body);
+  const found = guess(body.filter((r) => filled(r).length > 1));
   let is = found;
   let are: What | undefined;
   if (top >= 0) {
@@ -685,7 +691,7 @@ function table(rows: Row[]): Plan {
         const w = titled(textOf(line));
         if (r === "links" && isWork(w.what) && w.no && linksOf(line).length)
           own.push(...read(line, { work: true }).steps);
-        else for (const l of linksOf(line)) give(mine.links, l, near);
+        else for (const l of linksOf(line)) give(mine.links, l, nearOf(line) ?? near);
       }
     });
     if (mine && are && isWork(are) && mine.links.length) put(mine);
@@ -875,7 +881,14 @@ function fromItems(items: Item[], as: As, page: string): Step[] {
       for (const l of links) give(steps[steps.length - 1].links, l, near);
       continue;
     }
-    const kids = fromItems(i.kids, as, page).filter((k) => k.links.length);
+    // The sections of a chapter that are only places on its page are no steps of their own, but they tell that it is one.
+    const [places, kids] = [true, false].map((own) =>
+      fromItems(i.kids, as, page).filter((k) => k.links.length && (!!first?.main && k.main === first.main) === own),
+    );
+    if (first && places.length) {
+      first.proof++;
+      if (first.no) first.what ??= "chapter";
+    }
     if (!first && got.day !== undefined) {
       // A day, and below it what there is on it.
       steps.push(
@@ -951,9 +964,9 @@ function join(steps: Step[]): Step[] {
   return all;
 }
 
-/** "Overview (Percy)", "GPUs (Tatsu)": who it is by, where that stands behind several titles. */
+/** "Overview (Percy)", "GPUs [Tatsu]": who it is by, where that stands behind several titles. */
 function unnamed(steps: Step[]) {
-  const by = /\s*\((\p{Lu}[\p{L}.'-]+(?:\s\p{Lu}[\p{L}.'-]+){0,2})\)$/u;
+  const by = /\s*[([](\p{Lu}[\p{L}.'-]+(?:\s\p{Lu}[\p{L}.'-]+){0,2})[)\]]$/u;
   const name = (s: Step) => by.exec(s.title)?.[1] ?? "";
   const times = Map.groupBy(steps, name);
   for (const s of steps)
@@ -1051,7 +1064,8 @@ function nameOf(o: Outline) {
       t
         .replace(/\s*::\s*/g, ": ")
         .replace(/\s*\b(last )?updated\b.*$/i, "")
-        .replace(/:\s*(schedule|syllabus|calendar|lectures?)$/i, ""),
+        .replace(/:\s*(schedule|syllabus|calendar|lectures?)$/i, "")
+        .replace(/^welcome to (?:the )?(.{8,}?)!?$/i, "$1"),
     );
   const good = (t: string) => t.length > 3 && t.length < 100 && !section.test(t) && !nothing.test(t);
   const pieces = o.title
@@ -1089,12 +1103,31 @@ function nameOf(o: Outline) {
   return full || name;
 }
 
+/** The rows of each table. Where every week has one of its own, below its name, they are one, and the names are rows in it. */
+function tables(lines: Line[]): Row[][] {
+  const all: { of: number; name?: Bit[]; rows: Row[] }[] = [];
+  let name: Bit[] | undefined;
+  for (const l of lines) {
+    if (l.as === "head") name = l.bits;
+    if (l.as !== "row") continue;
+    if (all.at(-1)?.of !== l.table) all.push({ of: l.table, name, rows: [] });
+    all.at(-1)!.rows.push(l);
+    name = undefined;
+  }
+  const weeks = all.filter((t) => t.name && group.test(trim(textOf(t.name))));
+  const wide = new Set(weeks.map((t) => Math.max(...t.rows.map((r) => r.cells.length))));
+  if (weeks.length < 3 || wide.size > 1) return all.map((t) => t.rows);
+  const one = [
+    ...weeks[0].rows.filter((r) => r.head).slice(0, 1),
+    ...weeks.flatMap((t) => [{ cells: [{ bits: t.name!, wide: 2 }] }, ...t.rows.filter((r) => !r.head)]),
+  ];
+  return [one, ...all.filter((t) => !weeks.includes(t)).map((t) => t.rows)];
+}
+
 function stepsOf(lines: Line[], page: string): Plan {
-  const rows = Map.groupBy(
-    lines.filter((l) => l.as === "row"),
-    (l) => l.table,
-  );
-  const plans = [...rows.values()].map(table).filter((t) => t.steps.length > 2);
+  const plans = tables(lines)
+    .map(table)
+    .filter((t) => t.steps.length > 2);
   const good = plans.filter((t) => t.plan > 2 || t.steps.filter((s) => s.proof > 0.9).length > t.steps.length / 2);
   const planned = good.flatMap((t) => t.steps);
   const listed = nest(fromParts(parts(lines), page));
@@ -1214,7 +1247,7 @@ function beside(steps: Step[], more: Step[], page: Outline): Step[] {
     const same =
       steps.find((x) => x.title.toLowerCase() === title && kind(x) === kind(s)) ?? (trust ? byNo(s) : undefined);
     if (!same) {
-      if (s.links.length) rest.push(s.what ? { ...s, in: plural(s.what, true) } : s);
+      if (s.links.length) rest.push(s.what && s.what !== "chapter" ? { ...s, in: plural(s.what, true) } : s);
     } else
       for (const l of s.links) if (!same.links.some((x) => addressOf(x.url) === addressOf(l.url))) same.links.push(l);
   }
@@ -1243,7 +1276,7 @@ function sureOf(o: Outline, steps: Step[], plan: number) {
     (s) => s.no || group.test(s.in ?? "") || lesson.test(s.main ?? "") || (says && on && s.day !== undefined),
   );
   const material = share((s) => s.links.some((l) => !/^(page|code|reading)$/.test(l.kind)));
-  const chapters = share((s) => s.no?.includes("."));
+  const chapters = share((s) => s.no && (s.what === "chapter" || s.no.includes(".")));
   const sure =
     (says ? 0.3 : 0) + 0.35 * counted + 0.35 * material + 0.3 * chapters + (plan > 3 ? 0.3 : plan > 2 ? 0.15 : 0);
   return Math.round(Math.min(1, n < 5 ? sure / 2 : sure + Math.min(0.1, n / 100)) * 100) / 100;

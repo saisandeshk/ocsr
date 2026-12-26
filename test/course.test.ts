@@ -74,7 +74,7 @@ describe("real courses", () => {
     missing: ["The Missing Semester of Your CS Education", "19 lectures", 2, "Syllabus"],
     fastai: ["Practical Deep Learning", "37 lessons", 3, "Part 1"],
     lox: ["Crafting Interpreters", "32 chapters", 4, "I. Welcome", "4 Scanning: page"],
-    d2l: ["Dive into Deep Learning", "247 chapters", 31, "Preface"],
+    d2l: ["Dive into Deep Learning", "248 chapters", 31, "Preface"],
     ostep: ["Operating Systems: Three Easy Pieces", "66 chapters", 6, "Intro"],
     eloquent: ["Eloquent JavaScript", "21 chapters", 3, "Part 1: Language", "Higher-order Functions: page"],
     odin: ["Foundations Course", "43 lessons", 6, "Introduction"],
@@ -87,6 +87,15 @@ describe("real courses", () => {
       "Knowledge Distillation: video, slides",
     ],
     introdl: ["Introduction to Deep Learning", "10 lectures and 3 labs", 1, "Lectures", "2 Deep Sequence Modeling: "],
+    // Every week has a small table of its own below its name.
+    "cs61a-26": [
+      "CS 61A: Structure and Interpretation of Computer Programs",
+      "40 lectures, 26 assignments and 12 tutorials",
+      15,
+      "Week 1",
+      "1 Welcome: page, slides",
+      "5 Environments: page, video, slides",
+    ],
     // Its weeks stand in the middle of a long menu.
     cs50: ["CS50’s Introduction to Computer Science", "12 weeks", 1, "Weeks", "1 C: page", "10 Cybersecurity: page"],
     cs186: [
@@ -180,6 +189,16 @@ describe("real courses", () => {
       ),
     );
     assert.deepEqual(told(c).slice(0, 2), ["0 Topic A: slides", "Discussion: Joins A: slides, assignment, solutions"]);
+  });
+  it("a chapter whose sections are only places on its page is itself the step", () => {
+    const chapter = (n: number) =>
+      `<li><a href="ch${n}.html">${n}. ${["Modules", "Classes", "Errors", "Input", "Lists"][n - 1]}</a><ul>${[1, 2, 3].map((k) => `<li><a href="ch${n}.html#s${k}">${n}.${k}. Section ${"ABC"[k - 1]}</a></li>`).join("")}</ul></li>`;
+    const c = courseOf(
+      outline(`<h1>The Tutorial</h1><ul>${[1, 2, 3, 4, 5].map(chapter).join("")}</ul>`, "https://x.org/tutorial/"),
+    );
+    assert.deepEqual([c.stages.length, summary(c.stages)], [1, "5 chapters"]);
+    assert.deepEqual(told(c).slice(0, 2), ["1 Modules: page", "2 Classes: page"]);
+    assert.ok(c.sure >= SURE);
   });
   it("a number on a line of its own belongs to the title below it", () => {
     const rows = Array.from(

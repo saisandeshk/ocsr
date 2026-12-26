@@ -60,11 +60,16 @@ export class Courses {
 
 /** A page, and the others on which its course goes on. */
 async function pages(url: string, html?: string): Promise<Course> {
-  const page = async (at: string) => {
+  const page = async (at: string, sent = 0): Promise<{ url: string; html: string }> => {
     const r = await get(at, { limit: 4 << 20, ms: 9000, want: /html|^$/ });
     if (r.status >= 400)
       throw new Fail(502, `${new URL(at).hostname} does not have this page, or shows it only to those who sign in.`);
-    return { url: r.url, html: text(r) };
+    const html = text(r);
+    // The address of a course often only sends on to this term's.
+    const on = /<meta[^>]+http-equiv=["']?refresh["']?[^>]*content=["']?\s*[0-5]\s*;\s*url=([^"'>\s]+)/i.exec(
+      html,
+    )?.[1];
+    return on && sent < 3 ? page(new URL(on, r.url).href, sent + 1) : { url: r.url, html };
   };
   const first = html ? { url, html } : await page(url);
   const o = outline(first.html, first.url);
