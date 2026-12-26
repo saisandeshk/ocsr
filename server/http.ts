@@ -171,6 +171,8 @@ export class Http {
     // would first have to go to the machine and back to open another.
     this.server.keepAliveTimeout = 10 * 60_000;
     this.server.headersTimeout = 11 * 60_000;
+    // Nor is a book too slow that takes more than five minutes to come from the laptop.
+    this.server.requestTimeout = 0;
     this.server.on("upgrade", (req, socket, head) => this.upgrade(req, socket, head));
   }
 
