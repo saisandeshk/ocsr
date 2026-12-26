@@ -170,7 +170,7 @@ test("one from its page to its end: the help follows the reader's text, and the 
   assert.equal(wrong, read(`${own}/wrong-${name}.c`));
   const r = await post<Checked>(`/check/${w}`, { path });
   assert.deepEqual([r.hunt, r.ref, r.passed < r.total && r.passed > 0], [id, undefined, true]);
-  assert.match(clueOf(r)!.says!, /^`playlist_take\(p, "B"\)` gives `NULL` and not an address\.$/);
+  assert.match(clueOf(r)!.says!, /^`playlist_take\(p, "B"\)` gives `NULL` and not `b`\.$/);
   assert.equal((await mark(id)).passed, undefined);
 
   const at = lines(wrong).findIndex((l) => l.includes("t->title == title")) + 1;
@@ -250,6 +250,26 @@ test("one that was shown is not found, and comes back some weeks later as it was
   assert.equal((await get<HuntPage>(`/hunt/${id}?in=${w}`)).state, "begun");
 });
 
+test("on the first day the one of today follows the first language that somebody writes", async (t) => {
+  if (!here) return t.skip();
+  const e = await startDesk();
+  try {
+    const today = async () => (await e.api("GET", "/hunts/today")).data.hunt as Hunt;
+    assert.equal((await today()).lang, "python", "nobody has written a line");
+    const w = (await e.api("POST", "/workspaces", { name: "Pointers" })).data.id;
+    // A file counts as written once it has changed: what was unpacked and never touched does not.
+    const write = async (file: string, ...texts: string[]) => {
+      for (const text of texts) await e.api("PUT", `/workspaces/${w}/file/${file}`, { text });
+    };
+    await write("main.c", "int main(void)\n{\n}\n", "int main(void)\n{\n    return 0;\n}\n");
+    const second = await today();
+    assert.equal(second.lang, "c");
+    await write("main.py", "print(1)\n", "print(2)\n");
+    assert.equal((await today()).id, second.id, "and it stays for the day");
+  } finally {
+    await e.stop();
+  }
+});
 test("the one of today is the same all day, and what one is about to solve is not given away", async (t) => {
   if (!here) return t.skip();
   const today = () => get<{ hunt: Hunt; says?: string }>("/hunts/today");

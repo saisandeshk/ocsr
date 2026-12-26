@@ -4,9 +4,10 @@ import type { Checked } from "../../../../shared/practice";
 /** What does not hold, "Take finds a track by its title", and in a sentence what came back instead. */
 export type Clue = { name: string; says?: string };
 const LONG = 64;
-/** Where something lies in memory is another place each time, and says nothing. */
+/** Where something lies in memory is another place each time, and says nothing. Behind its name, `&row[2] (0x7ffc…)`, it is left out. */
 const plain = (s: string) =>
   s
+    .replace(/ \(0x[0-9a-f]{6,}\)$/, "")
     .replace(/<(function|class|bound method) [^>]*>/g, "a $1")
     .replace(/\b0x[0-9a-f]{6,}\b/g, "an address")
     .replace(/\s+\w+, shape \(.*\)$/, "");
