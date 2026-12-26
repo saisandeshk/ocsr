@@ -21,6 +21,7 @@ import { Fail } from "../../http.ts";
 import type { Mind } from "../../mind.ts";
 import { wipe } from "../../plain.ts";
 import type { Content } from "../content/index.ts";
+import type { Search } from "../search/index.ts";
 import { blocks, section } from "../content/problem.ts";
 import { fences } from "../content/lesson.ts";
 import { parse, parseInfo, plain } from "../content/markdown.ts";
@@ -33,7 +34,32 @@ const ENDS: Record<MadeLang, string> = { python: "py", c: "c" };
 /** How often it may be put right before we say that it did not work out. */
 const MENDINGS = 2;
 
-export type Parts = { title: string; task: string; hints: string[]; starter: string; solution: string; tests: string };
+export type Parts = {
+  title: string;
+  task: string;
+  hints: string[];
+  starter: string;
+  solution: string;
+  tests: string;
+  /** Numbers of exercises the desk has about the same (`near`). */ also?: number[];
+};
+type Near = { ref: string; title: string; part?: string };
+const COMMON = new Set(
+  "about above after again against because before being between could different doing during every example first follow given going might never other place really right second should something still their there these thing things think those three through under using value values where which while whole without would years".split(
+    " ",
+  ),
+);
+/** The words that a text is about: those it says most often, long ones before short ones. */
+export function topics(text: string, most = 6): string[] {
+  const n = new Map<string, number>();
+  for (const [w] of text.toLowerCase().matchAll(/\p{L}[\p{L}\p{N}-]{4,}/gu))
+    if (!COMMON.has(w)) n.set(w, (n.get(w) ?? 0) + 1);
+  return [...n]
+    .filter(([, k]) => k > 1)
+    .sort((a, b) => b[1] * Math.sqrt(b[0].length) - a[1] * Math.sqrt(a[0].length))
+    .slice(0, most)
+    .map(([w]) => w);
+}
 /** An answer by its parts. While it is still being written, the last one is not complete. */
 export function partsOf(text: string): Partial<Parts> & { nothing?: string; last: string } {
   const out: ReturnType<typeof partsOf> = { last: "" };
@@ -41,7 +67,7 @@ export function partsOf(text: string): Partial<Parts> & { nothing?: string; last
   if (nothing) return { nothing: nothing[1].trim(), last: "" };
   const title = /^TITLE:[ \t]*(.+)\n/m.exec(text);
   if (title) out.title = title[1].replace(/^[*#\s]+|[*\s.]+$/g, "").slice(0, 80);
-  const marks = [...text.matchAll(/^={3,}[ \t]*(TASK|HINT|STARTER|SOLUTION|TESTS)[ \t]*$/gm)];
+  const marks = [...text.matchAll(/^={3,}[ \t]*(TASK|HINT|STARTER|SOLUTION|TESTS|ALSO)[ \t]*$/gm)];
   marks.forEach((m, i) => {
     let body = text.slice(m.index + m[0].length, marks[i + 1]?.index);
     if (i === marks.length - 1) body = body.replace(/\n={1,3}[ \t]*\w*$/, ""); // the next line between two parts, as far as it is there
@@ -50,6 +76,7 @@ export function partsOf(text: string): Partial<Parts> & { nothing?: string; last
     if (code) body = body.replace(/^```\w*\n/, "").replace(/\n```$/, "") + "\n";
     const key = m[1].toLowerCase() as "task" | "starter" | "solution" | "tests";
     if (m[1] === "HINT") (out.hints ??= []).push(body);
+    else if (m[1] === "ALSO") return void (out.also = (body.match(/\d+/g) ?? []).map(Number).slice(0, 3));
     else out[key] = body;
     out.last = key;
   });
@@ -97,7 +124,13 @@ export class Maker {
     const name = ref.slice(5);
     const text = readFileSync(this.file(name, "exercise.md"), "utf8");
     const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
-    const meta = (head ? yaml(head[1]) : {}) as { title?: string; lang?: MadeLang; made?: string; about?: About };
+    const meta = (head ? yaml(head[1]) : {}) as {
+      title?: string;
+      lang?: MadeLang;
+      made?: string;
+      about?: About;
+      also?: Near[];
+    };
     const [task, ...hints] = text.slice(head?.[0].length ?? 0).split(/^## Hint[ \t]*$/m);
     const lang: MadeLang = meta.lang === "c" ? "c" : "python";
     const code = (f: string) => {
@@ -111,6 +144,7 @@ export class Maker {
       title: String(meta.title ?? name),
       made: Date.parse(String(meta.made)) || 0,
       about: (meta.about ?? { title: "", of: "", kind: "", scope: "" }) as About,
+      also: Array.isArray(meta.also) ? meta.also : [],
       task: task.trim(),
       hints: hints.map((h) => h.trim()),
       code,
@@ -170,14 +204,27 @@ export class Maker {
         { path: `solution.${end}`, text: x.code("starter"), role: "starter" },
         ...(x.lang === "python" ? [{ path: "tests.py", text: x.code("tests"), role: "tests" as const }] : []),
       ],
-      made: x.about,
+      made: { ...x.about, ...(x.also.length ? { also: x.also.map(({ ref, title }) => ({ ref, title })) } : {}) },
     };
   }
   solution(ref: string) {
     const x = this.read(ref);
     return { files: [{ path: `solution.${ENDS[x.lang]}`, text: x.code("solution") }], html: "" };
   }
-  private keep(p: Parts, m: Making, text: string): string {
+  /** Exercises and problems the desk has already that may be about the same. Which of them are, the one who thinks along says. */
+  private async near(title: string, text: string, lang: MadeLang): Promise<Near[]> {
+    const search = this.app.use<Search>("search");
+    const out = new Map<string, Near>();
+    for (const q of [title.replace(/^[\d.]+\s*/, ""), ...topics(text)]) {
+      await new Promise((r) => setTimeout(r, 5)); // each takes some thirty milliseconds, and others want an answer too
+      for (const h of search.query(q, { kind: "problem,exercise", limit: 12 }).hits.slice(0, 5))
+        // Those of TrenTorch are in Python; the others say themselves what they are for.
+        if (!(lang === "c" && h.ref.startsWith("trentorch/")) && !(lang === "python" && h.ref.startsWith("oser/")))
+          out.set(h.ref, { ref: h.ref, title: h.title, part: h.part });
+    }
+    return [...out.values()].slice(0, 18);
+  }
+  private keep(p: Parts, m: Making, text: string, near: Near[]): string {
     const stem =
       p.title
         .normalize("NFKD")
@@ -198,6 +245,9 @@ export class Maker {
       `lang: ${m.lang}`,
       `made: ${new Date().toISOString()}`,
       `about: ${JSON.stringify(m.about)}`,
+      ...(p.also?.some((n) => near[n - 1])
+        ? [`also: ${JSON.stringify(p.also.flatMap((n) => (near[n - 1] ? [near[n - 1]] : [])))}`]
+        : []),
     ];
     const files = {
       "exercise.md": `---\n${head.join("\n")}\n---\n\n${p.task.trim()}\n${p.hints.map((h) => `\n## Hint\n\n${h.trim()}\n`).join("")}`,
@@ -258,6 +308,7 @@ export class Maker {
     const system = MAKES(m.lang);
     const quote = (s: string) => s.replace(/["<>\n]/g, " ").slice(0, 200);
     const like = o.wish?.like && this.has(o.wish.like) ? this.read(o.wish.like) : null;
+    const near = await this.near(o.about.title, o.text, m.lang);
     const text = [
       `<material title="${quote(o.about.title)}" from="${quote(o.about.of)}">\n${o.text}\n</material>`,
       like &&
@@ -271,6 +322,8 @@ export class Maker {
           same: "Make another one that needs the same idea in quite another place.",
         }[o.wish?.level ?? "same"],
       o.wish?.words && `What they wish for, in their own words: ${o.wish.words.slice(0, 500)}`,
+      near.length &&
+        `The desk has these exercises already:\n${near.map((n, i) => `${i + 1}. ${n.title}${n.part ? ` (${n.part})` : ""}`).join("\n")}\nMake one of your own all the same, and not the same as one of these. At the very end, after the tests, add the line === ALSO and under it the numbers of up to three of them that let one practise the same idea, the best first. Most of them have nothing to do with it: then write 0.`,
       "Make the exercise.",
     ]
       .filter(Boolean)
@@ -299,7 +352,7 @@ export class Maker {
         if (signal.aborted) return;
         if (!wrong) {
           this.now.set(m.id, m);
-          return tell({ step: "ready", ref: this.keep(whole, m, o.text) });
+          return tell({ step: "ready", ref: this.keep(whole, m, o.text, near) });
         }
         if (process.env.OCSR_DEBUG) console.error(`made ${m.id}: ${wrong}`);
         if (round >= MENDINGS)

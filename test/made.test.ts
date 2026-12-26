@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { lookC, partsOf } from "../server/modules/made/index.ts";
+import { lookC, partsOf, topics } from "../server/modules/made/index.ts";
 import type { Making } from "../shared/made.ts";
 import type { Checked } from "../shared/practice.ts";
 import type { About } from "../shared/quiz.ts";
@@ -160,6 +160,14 @@ test("what comes is taken apart as it comes", () => {
   assert.equal(partsOf("TITLE: Tw").title, undefined, "a title that is not complete is none");
   assert.equal(partsOf("=== STARTER\n```python\nx = 1\n```\n").starter, "x = 1\n", "without the fence");
   assert.equal(partsOf("NOTHING: It is a poem.").nothing, "It is a poem.");
+});
+test("what a text is about, and what there is about it already", () => {
+  const text =
+    "The gradient of the loss is what the optimizer follows. A gradient is a slope, and the optimizer takes a step. Loss, loss, gradient.";
+  assert.deepEqual(topics(text).slice(0, 2), ["gradient", "optimizer"]);
+  assert.deepEqual(partsOf(`${python()}=== ALSO\n3, 1\n`).also, [3, 1]);
+  assert.match(partsOf(`${python()}=== ALSO\n3, 1\n`).tests!, /== -5\n$/, "it is no part of the tests");
+  assert.deepEqual(partsOf(`${python()}=== ALSO\nnone of them`).also, []);
 });
 test("C is looked at before it is compiled", () => {
   assert.equal(lookC('#include <stdio.h>\n#include "check.h"\nint f(void) { return printf("system"); }'), null);

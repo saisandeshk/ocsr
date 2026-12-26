@@ -5,6 +5,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { openAbout } from "../quiz/quiz.svelte";
+  import { openDoc } from "../search/open";
   import { makings } from "./made.svelte";
   let { doc }: { doc: Doc } = $props();
   const about = $derived(doc.made!);
@@ -18,6 +19,10 @@
     Easier
   </Button><Button look="quiet" onclick={more("harder")}>Harder</Button>
 </div>
+{#if about.also?.length}<p class="also">
+    About the same, from the collection:{#each about.also as x, i (x.ref)}{i ? "," : ""}
+      <button onclick={() => void openDoc(x.ref).catch(fail)}>{x.title}</button>{/each}.
+  </p>{/if}
 <p>
   Made by Claude from <button onclick={() => openAbout(about, about.at)}>{about.title}</button>, {about.of}. Its tests
   were tried on a solution before you saw it.
@@ -46,6 +51,13 @@
     text-underline-offset: 3px;
   }
   p button:hover {
+    color: var(--ink);
+  }
+  .also {
+    color: var(--ink-3);
+    font-size: 13.5px;
+  }
+  .also button {
     color: var(--ink);
   }
 </style>
