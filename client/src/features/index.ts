@@ -35,3 +35,4 @@ import "./quiz";
 import "./made";
 import "./app";
 import "./system";
+import "./news";
