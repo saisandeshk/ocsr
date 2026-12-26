@@ -125,8 +125,17 @@ export type SiteAsk =
   | { ask: "find"; text: string; step?: 1 | -1 }
   | { ask: "mute"; on: boolean }
   | { ask: "take"; what: "note" | "code" }
-  /** For a question about it: what is selected, or else what is on the screen. */
-  | { ask: "look" };
+  /** For a question about it: what is selected, or else what is on the screen, or all that the page says. */
+  | {
+      ask: "look";
+      all?: boolean;
+      /** Only what stands under this heading, by its number among the parts. */ part?: number;
+    }
+  /** What its sections are called, and where they begin. */
+  | { ask: "parts" }
+  /** The page is only there for its video: nothing else of it is seen, and it says how the video is getting on. That is for those that
+   *  YouTube plays on its own page and nowhere else. `do`: what to do with it. */
+  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words" | "bare"; at?: number };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -152,6 +161,16 @@ export type SiteSays =
   | { say: "take"; url: string; name?: string; self?: boolean }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
+  /** How the video of the page is getting on. `at` and `length` in seconds. */
+  | {
+      say: "film";
+      phase: "idle" | "playing" | "paused" | "waiting" | "ended";
+      at?: number;
+      length?: number;
+      item?: string;
+    }
+  /** `y`: how far down the page it begins, in pixels. */
+  | { say: "parts"; list: { title: string; depth: number; y: number }[] }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 }

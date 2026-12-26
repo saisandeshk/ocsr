@@ -1,6 +1,7 @@
 <script lang="ts">
   // Lessons, exercises and problems: one reader for all three. The server writes the text; this gives it a place to be read in.
-  import { sight } from "../../core/sights.svelte";
+  import { sight, type Scope } from "../../core/sights.svelte";
+  import From from "../made/From.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { mount, onMount, tick, unmount, untrack } from "svelte";
@@ -406,10 +407,10 @@
     });
   };
 
-  /** The section that is being read, as text. */
-  function reading() {
+  /** A section as text, or all of it. */
+  function reading(id = now) {
     const all = [...body!.querySelectorAll<HTMLElement>("h1, h2, h3")];
-    const from = all.find((h) => h.id === now);
+    const from = id ? all.find((h) => h.id === id) : undefined;
     const until = from && all.slice(all.indexOf(from) + 1).find((h) => h.tagName <= from.tagName);
     const r = document.createRange();
     r.selectNodeContents(body!);
@@ -432,8 +433,26 @@
       order: 10,
       title: () =>
         d && [`${d.no ?? ""} ${d.title}`.trim(), d.toc.find((t) => t.id === now)?.title].filter(Boolean).join(" › "),
-      get: reading,
-      offers: () => (d?.kind === "lesson" ? ["Explain this section", "Test me on this"] : ["Give me a hint"]),
+      get: () => reading(),
+      offers: () => (d?.kind === "lesson" ? ["Explain this section"] : ["Give me a hint"]),
+      scopes: () => {
+        if (!d || d.kind !== "lesson") return [];
+        const parts = d.toc.filter((t) => t.depth === 1);
+        const stretch = (t: { id: string; title: string }): Scope => ({
+          id: `${ref}#${t.id}`,
+          title: t.title,
+          text: () => reading(t.id),
+          at: { a: t.id, n: 0, f: 0, flash: true },
+        });
+        const all: Scope = {
+          id: ref,
+          title: d.title,
+          note: "all of it",
+          text: () => reading(""),
+          at: { a: "", n: 0, f: 0 },
+        };
+        return [...(section ? [stretch(section)] : []), all, ...parts.filter((t) => t !== section).map(stretch)];
+      },
     });
   });
 
@@ -625,10 +644,8 @@
                   {number}
                 </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
                   {d.level}
-                </span>{/if}{#if d.kind !== "problem"}{#if number}<i></i>{/if}{#if d.part && d.part !== d.ref}<button
-                    class="cut"
-                    onclick={() => go(d!.part!)}
-                  >
+                </span>{/if}{#if d.made}<span>Made for you</span>{/if}{#if d.kind !== "problem"}{#if number}<i
+                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
                     {d.partTitle}
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
@@ -732,6 +749,7 @@
                   <small>Before this</small><span>{title(d.prev)}</span>
                 </button>{/if}
             </nav>
+            {#if d.made}<From doc={d} />{/if}
             {#if d.credit}<p class="credit">
                 From <button onclick={() => void openLink(d!.credit!.url).catch(fail)}>{d.credit.text}</button>
               </p>{/if}

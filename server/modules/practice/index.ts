@@ -25,7 +25,9 @@ import { importsOf, looking, type Pythons } from "../../python.ts";
 import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
 import { dataOf, referencesOf } from "../content/library.ts";
+import type { MadeLang } from "../../../shared/made.ts";
 import type { Again } from "../learn/again.ts";
+import type { Maker } from "../made/index.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
 import { Files, fromPython } from "../run/problems.ts";
@@ -115,6 +117,7 @@ class Warm {
       own: string[];
       limit?: number;
       env?: Record<string, string>;
+      /** They may read Python and its libraries, and nothing else of this machine. */ boxed?: boolean;
       /** More folders with modules of the project, and the outermost that belongs to it. */ above: string[];
       top: string;
       /** How many kilobytes it may take, with all that it starts. */ most: number;
@@ -144,6 +147,7 @@ class Warm {
   }
 }
 
+const box = join(import.meta.dirname, "box.py");
 /** The files that an answer can be written in. */
 const CODE = /\.(c|cpp|rs|py|zig|go|js|ts|java|sh|sql)$/;
 const absent = (missing: string[]) =>
@@ -191,11 +195,17 @@ export default function (app: App) {
     for (const w of warm.values()) w.end();
   });
 
+  const made = () => app.use<Maker>("made");
+  /** Tests that nobody has read before they ran here, and the code they are for, stay in a box (box.py). */
+  const boxed = (ref?: string | null) => !!ref?.startsWith("made/");
   /** The exercise or problem a file is the answer to, by the folder it was started in. */
   function refOf(path: string): string | null {
     const [top, name, file] = path.split("/");
     if (top === "practice" && name)
-      return ["", "problem-"].map((p) => `trentorch/${p}${name}`).find((r) => lib.index.trentorch?.problems[r]) ?? null;
+      return (
+        ["", "problem-"].map((p) => `trentorch/${p}${name}`).find((r) => lib.index.trentorch?.problems[r]) ??
+        (made().has("made/" + name) ? "made/" + name : null)
+      );
     if (top !== "projects" || !file) return null;
     const step = file.replace(/\.\w+$/, "");
     const refs = Object.keys({ ...lib.index.oser?.refs, ...lib.index.own?.refs });
@@ -208,12 +218,14 @@ export default function (app: App) {
   /** The other way round: the folder of an answer in any workspace, and what its file is called there. */
   const placeOf = (ref: string) => {
     const [from, name, step = "main"] = ref.split("/");
-    const at =
-      from === "trentorch" ? ["practice", name.replace(/^problem-/, ""), "solution"] : ["projects", name, step];
+    const at = ["trentorch", "made"].includes(from)
+      ? ["practice", name.replace(/^problem-/, ""), "solution"]
+      : ["projects", name, step];
     return { folder: at.slice(0, 2).join("/"), file: (f: string) => f.replace(CODE, "") === at[2] && CODE.test(f) };
   };
   /** Tests we wrote for exercises that came without: content/tests/<exercise>/. */
   const ours = (ref: string) => {
+    if (boxed(ref)) return made().tests(ref);
     const d = join(root, "content/tests", ref);
     return existsSync(d) ? d : null;
   };
@@ -265,6 +277,7 @@ export default function (app: App) {
     base: Partial<Checked>,
     signal: AbortSignal,
     env?: Record<string, string>,
+    closed = false,
   ): Promise<Checked> {
     const folder = dirname(inside(dir, path));
     const here = readdirSync(folder);
@@ -292,9 +305,11 @@ export default function (app: App) {
         ),
         limit: 60,
         env,
-        above,
-        top: dir,
+        // In the box there is only this folder.
+        above: closed ? [] : above,
+        top: closed ? folder : dir,
         most: room(),
+        boxed: closed,
       },
       (m) => {
         if (m.count !== undefined) out.total = m.count;
@@ -504,6 +519,7 @@ export default function (app: App) {
               dir,
               path,
               base,
+              boxed: boxed(w.ref),
               runs,
               pythons,
               pytest: (d, p, files, env) =>
@@ -533,7 +549,7 @@ export default function (app: App) {
         };
       }
     } else if (w?.langs) r = await langs({ workspace, dir, path, runs, signal });
-    else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal);
+    else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal, undefined, boxed(w.ref));
     else {
       const list = [...(w?.doc?.cases ?? []), ...own];
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
@@ -544,6 +560,44 @@ export default function (app: App) {
       r.again = app.use<Again>("again").passed(r.ref, workspace, path);
     }
     return r;
+  }
+  /** Tries the tests of an exercise that has just been made on some code for it, in an empty folder. */
+  async function rehearse(dir: string, lang: MadeLang, code: string, tests: string, signal: AbortSignal) {
+    if (lang === "python") {
+      writeFileSync(join(dir, "solution.py"), code);
+      writeFileSync(join(dir, "tests.py"), tests);
+      const { python: py } = await pythons.pick(dir, ["pytest"]);
+      // What would be refused is said before anything of it runs.
+      for (const [f, text] of [
+        ["solution", code],
+        ["tests", tests],
+      ]) {
+        const why = await new Promise<string>((done) => {
+          const p = execFile(py, ["-I", box, "--look"], (e, _, err) =>
+            done(e ? err.trim() || "it cannot be read" : ""),
+          );
+          p.stdin!.on("error", () => {});
+          p.stdin!.end(text);
+        });
+        if (why)
+          return { broken: `Nothing was run, because of the ${f}: ${why}. That is not allowed here.` } as Checked;
+      }
+      return pytest(dir, "solution.py", ["tests.py"], {}, signal, undefined, true);
+    }
+    writeFileSync(join(dir, "solution.c"), code);
+    mkdirSync(join(dir, "tests"));
+    writeFileSync(join(dir, "tests/tests.c"), tests);
+    return unit(join(dir, "tests/tests.c"), {
+      workspace: "",
+      dir,
+      path: "solution.c",
+      base: {},
+      boxed: true,
+      runs,
+      pythons,
+      pytest: () => Promise.reject(new Error("There is no Python in it.")),
+      signal,
+    });
   }
   async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
     const dir = spaces.dir(workspace);
@@ -583,7 +637,7 @@ export default function (app: App) {
       end: () => wipe(at),
     };
   }
-  app.offer("practice", { check, what, trial });
+  app.offer("practice", { check, what, trial, rehearse });
   // What the programs of an exercise read, put beside them. What is there already stays as it is.
   app.route("POST", "/api/given/:workspace", async (c) => {
     const { ref } = await c.json();
@@ -597,7 +651,7 @@ export default function (app: App) {
   });
   // Every workspace in which an exercise or a problem was begun, the one where it was written in last first.
   app.route("GET", "/api/begun/*ref", (c) => {
-    if (!/^(oser|desk|trentorch)(\/[\w-]+){1,2}$/.test(c.params.ref)) return [];
+    if (!/^(oser|desk|trentorch|made)(\/[\w-]+){1,2}$/.test(c.params.ref)) return [];
     const { folder, file } = placeOf(c.params.ref);
     return spaces
       .list()

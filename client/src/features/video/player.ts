@@ -1,6 +1,7 @@
 // Three kinds of players, spoken to in one way. YouTube and Vimeo each answer to messages, described in their own
 // player scripts; those scripts are not loaded, because a few messages are all that is needed.
-import type { Chapter, Clip } from "../../../../shared/web";
+import { clipUrl, type Chapter, type Clip } from "../../../../shared/web";
+import { site } from "../site/helper.svelte";
 
 export type Subtitles = { languageCode: string; kind?: string };
 /** What a player reports, a few facts at a time. */
@@ -108,6 +109,45 @@ export function youtube(frame: HTMLIFrameElement, hear: (h: Heard) => void): Pla
     end: () => {
       clearInterval(again);
       off();
+    },
+  };
+}
+
+/** YouTube's own page, for a video that plays nowhere else: the helper shows its player and nothing around it. It takes the helper. */
+export function page(hole: HTMLElement, id: string, clip: Clip, start: number, hear: (h: Heard) => void): Player {
+  const tell = (what: "play" | "pause" | "seek" | "rate" | "words" | "bare", at?: number) =>
+    site.ask(id, { ask: "film", do: what, at });
+  let met = false;
+  const greet = () => site.ask(id, { ask: "film" });
+  // It is said again until it answers: the page has much to load before its player is there.
+  const again = setInterval(greet, 700);
+  const shut = site.open(id, clipUrl({ ...clip, list: undefined }, start), hole, (m) => {
+    if (m.say === "here") {
+      met = false;
+      greet();
+    } else if (m.say === "failed") hear({ error: "silent" });
+    else if (m.say === "film") {
+      if (!met) hear({ ready: true });
+      met = true;
+      clearInterval(again);
+      const { phase, at, length, item } = m;
+      hear({
+        phase,
+        ...(at !== undefined ? { at } : {}),
+        ...(length ? { length } : {}),
+        ...(item ? { item } : {}),
+      });
+    }
+  });
+  return {
+    play: () => tell("play"),
+    pause: () => tell("pause"),
+    seek: (at) => tell("seek", at),
+    rate: (r) => tell("rate", r),
+    captions: (t) => tell(t === null ? "bare" : "words"),
+    end: () => {
+      clearInterval(again);
+      shut();
     },
   };
 }

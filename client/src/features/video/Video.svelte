@@ -1,13 +1,15 @@
 <script lang="ts">
   // A video, made for studying: its length as a line with the chapters on it, what is said beside it, and a hand on it
   // from everywhere. The picture and its own controls are the player's; everything around them is ours.
-  import { sight } from "../../core/sights.svelte";
+  import { sight, type Scope } from "../../core/sights.svelte";
   import {
+    CircleQuestionMark,
     Copy,
     Ellipsis,
     ExternalLink,
     FastForward,
     Globe,
+    ListTree,
     Pause,
     Play,
     Rewind,
@@ -26,13 +28,18 @@
   import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import { arrows } from "../../ui/strip";
+  import { tip } from "../../ui/tip";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { helper } from "../site/helper.svelte";
+  import { helper, site } from "../site/helper.svelte";
   import Notice from "../site/Notice.svelte";
 
   import { clock, lineAt, passages } from "./lines";
-  import { file, frameUrl, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { file, frameUrl, page as own_, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { asking } from "../ask/ask.svelte";
+  import { quizzes } from "../quiz/quiz.svelte";
+  import About from "./About.svelte";
   import { add, mine, started, toggle, type Reel } from "./reels.svelte";
   import Track from "./Track.svelte";
   import Transcript from "./Transcript.svelte";
@@ -47,6 +54,9 @@
   let root: HTMLElement;
   let frame = $state<HTMLIFrameElement>();
   let movie = $state<HTMLVideoElement>();
+  /** Some lectures play on YouTube's own page and nowhere else. With the helper that page stands here, and only its player is seen. */
+  let hole = $state<HTMLElement>();
+  let apart = $state(false);
   let player: Player | null = null;
   let ready = $state(false);
   let phase = $state<Heard["phase"]>("idle");
@@ -75,7 +85,11 @@
     note,
   });
   const rate = $derived<number>(prefs.videoRate ?? 1);
-  const chapters = $derived(facts?.chapters.length ? facts.chapters : own);
+  /** Chapters that are being found in what is said. */
+  let found = $state.raw<Chapter[]>([]);
+  let finding = $state(false);
+  let lost = $state("");
+  const chapters = $derived(facts?.chapters.length ? facts.chapters : own.length ? own : found);
   const chapter = $derived(chapters[lineAt(chapters, reel.at)]);
   const shape = $derived(facts?.shape ?? (clip?.tall ? 9 / 16 : 16 / 9));
   const queue = $derived(
@@ -110,10 +124,15 @@
     if (h.chapters) own = h.chapters;
     // Right after a jump the player still tells the old time for a moment.
     if (h.at !== undefined && !(performance.now() < sent.until && Math.abs(h.at - sent.at) > 2)) {
+      if (reel.playing) went(reel.at, h.at);
       reel.at = h.at;
       if (Math.abs(h.at - marked) > 5) mark();
     }
     if (h.title) call(h.title);
+    if (h.error && /^1[05]\d$/.test(h.error) && helper.ready && facts && !apart) {
+      apart = true;
+      return;
+    }
     if (h.error) {
       error = h.error;
       phase = "idle";
@@ -123,7 +142,7 @@
     if (h.tracks) {
       const first = !tracks.length;
       tracks = h.tracks;
-      if (!asking) worn = !!h.track;
+      if (!loadingWords) worn = !!h.track;
       else if (first) choose();
     }
   }
@@ -151,7 +170,7 @@
     item = v;
     own = [];
     tracks = [];
-    asking = false;
+    loadingWords = false;
     if (was) {
       reel.at = 0;
       mark();
@@ -206,12 +225,54 @@
   function note() {
     emit("capture", { kind: "video", title: source.title, url: here(), at: Math.floor(reel.at) });
   }
+  /* ── What one can be asked about: a chapter, or as far as one has watched ── */
+  const until = (c: Chapter) => chapters[chapters.indexOf(c) + 1]?.at ?? (reel.length || facts?.seconds || Infinity);
+  /** What was said from one moment to another, with the time before each passage. */
+  const said = (from: number, to: number) =>
+    lines
+      .filter((l) => l.at > from - 2 && l.at < to - 1)
+      .map((l) => `[${clock(l.at)}] ${l.text}`)
+      .join("\n");
+  const span = (id: string, title: string, from: number, to: number): Scope => ({
+    id: `video/${item}/${id}`,
+    title,
+    note: to === Infinity ? `from ${clock(from)}` : `${clock(from)} to ${clock(to)}`,
+    text: () => said(from, to),
+    at: { seconds: Math.floor(from) },
+  });
+  const stretch = (c: Chapter) => span(String(Math.round(c.at)), c.title, c.at, until(c));
+  /** The chapter that has just been watched to its end. For a while there is an offer in the place of the next one's name. */
+  let passed = $state.raw<Scope | null>(null);
+  let fades = 0;
+  function went(from: number, to: number) {
+    if (!lines.length || to <= from || to - from > 5) return;
+    const c = chapters.find((c) => c.at > from && c.at <= to);
+    const old = c && chapters[chapters.indexOf(c) - 1];
+    if (!old || c.at - old.at < 90 || quizzes.about(stretch(old).id)) return;
+    passed = stretch(old);
+    clearTimeout(fades);
+    fades = window.setTimeout(() => (passed = null), 40_000);
+  }
+  function scopes(): Scope[] {
+    if (!lines.length) return [];
+    const minute = Math.floor(reel.at / 60);
+    const end = reel.length || facts?.seconds || Infinity;
+    const last = Math.max(0, minute - 10);
+    return [
+      ...(chapter ? [stretch(chapter)] : []),
+      ...(!chapter && minute > 12 ? [span(`${last}-${minute}`, "The last ten minutes", last * 60, reel.at)] : []),
+      ...(minute > 2 && chapter !== chapters[0] ? [span(`0-${minute}`, "What I have watched so far", 0, reel.at)] : []),
+      span("all", "The whole video", 0, end),
+      ...chapters.filter((c) => c !== chapter).map(stretch),
+    ];
+  }
   $effect(() => {
     if (!active) return;
     return sight({
       id: "reading",
       kind: "moment",
       order: 10,
+      scopes,
       title: () => `${source.title} at ${clock(reel.at)}`,
       get: () =>
         lines
@@ -227,9 +288,20 @@
   };
   $effect(() => {
     void again;
-    if (!clip || !(frame || movie)) return;
-    const p = (player =
-      clip.on === "file" ? file(movie!, hear) : clip.on === "vimeo" ? vimeo(frame!, hear) : youtube(frame!, hear));
+    if (!clip || !(frame || movie || hole)) return;
+    const p = (player = hole
+      ? own_(
+          hole,
+          id,
+          untrack(() => ({ ...clip, id: item })),
+          untrack(() => reel.at),
+          hear,
+        )
+      : clip.on === "file"
+        ? file(movie!, hear)
+        : clip.on === "vimeo"
+          ? vimeo(frame!, hear)
+          : youtube(frame!, hear));
     const quiet = setTimeout(() => {
       if (!untrack(() => ready)) error = "silent";
     }, 15000);
@@ -237,6 +309,9 @@
       clearTimeout(quiet);
       p.end();
     };
+  });
+  $effect(() => {
+    if (hole) site.show(id, active && desk.ws?.view !== "code");
   });
   function retry() {
     error = "";
@@ -256,6 +331,8 @@
     facts = null;
     asked = false;
     lines = [];
+    found = [];
+    lost = "";
     if (!clip || !v) return;
     const [f, t] = await Promise.all([
       look(clipUrl({ ...clip, id: v, list: undefined })),
@@ -264,6 +341,7 @@
     if (item !== v) return;
     facts = f;
     asked = true;
+    if (f?.apart && helper.ready) apart = true;
     if (f?.title) call(f.title, f.by);
     if (t?.lines.length && !lines.length) lines = passages(t.lines);
   }
@@ -272,19 +350,19 @@
   let tried = "";
   let tracks: Subtitles[] = [];
   let worn = false;
-  let asking = false;
+  let loadingWords = false;
   async function captions() {
     const v = item;
     if (tried === v || !helper.ready || clip?.on !== "youtube") return;
     tried = v;
     await new Promise((r) => setTimeout(r, 600));
     if (item !== v || lines.length || worn) return;
-    asking = true;
+    loadingWords = true;
     player!.captions!("load");
     choose();
   }
   function choose() {
-    if (!asking || !tracks.length) return;
+    if (!loadingWords || !tracks.length) return;
     const en = tracks.filter((t) => t.languageCode.startsWith("en"));
     player!.captions!(en.find((t) => t.kind !== "asr") ?? en[0] ?? tracks.find((t) => t.kind === "asr") ?? tracks[0]);
   }
@@ -295,13 +373,14 @@
         lines = passages(m.lines);
         void api.put("/web/lines/" + item, { lang: m.lang, lines: m.lines }).catch(() => {});
       }
-      if (asking) player?.captions?.(null);
-      asking = false;
+      if (loadingWords) player?.captions?.(null);
+      loadingWords = false;
     }),
   );
   onMount(() => {
     const off = add(reel);
     void learn(item);
+    void quizzes.load();
     if (clip?.list)
       void look(clipUrl({ on: "youtube", id: "", list: clip.list })).then((l) => {
         list = l;
@@ -310,11 +389,48 @@
     return off;
   });
 
+  $effect(() => {
+    if (!active) return;
+    desk.said = [source.title, facts?.about].filter(Boolean).join("\n");
+    return () => (desk.said = "");
+  });
+
+  /** Most lectures have no chapters: they are found in the transcript, once. */
+  async function divide() {
+    const v = item;
+    if (finding || !(await asking.helped())) return;
+    finding = true;
+    lost = "";
+    try {
+      const r = await fetch("/api/web/chapters/" + v, { method: "POST" });
+      if (!r.ok || !r.body)
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (let rest = ""; ;) {
+        const { value, done } = await reader.read();
+        if (done || item !== v) break;
+        const l = (rest + value).split("\n");
+        rest = l.pop()!;
+        for (const x of l.map((y) => JSON.parse(y) as Chapter | { error: string }))
+          if ("error" in x) throw new Error(x.error);
+          else found = [...found, x];
+      }
+    } catch (e: any) {
+      if (item === v) {
+        lost = e.message;
+        found = [];
+      }
+    } finally {
+      finding = false;
+    }
+  }
+
   /* ── Beside it ── */
   const parts = $derived([
     ...(lines.length ? [["said", "Transcript"]] : []),
-    ...(chapters.length ? [["chapters", "Chapters"]] : []),
+    ...(chapters.length || (lines.length && clip?.on === "youtube") ? [["chapters", "Chapters"]] : []),
     ...(queue.length ? [["list", "Playlist"]] : []),
+    ...(facts?.about ? [["about", "About"]] : []),
   ] as [string, string][]);
   // Nothing is left to do here but go elsewhere. While it may still play, or something else in the list does, the rest stays.
   const alone = $derived(!!trouble && !(trouble.retry ? parts.length : queue.length));
@@ -416,6 +532,7 @@
               playsinline
               controls
             ></video>
+          {:else if apart}<div class="hole" bind:this={hole}></div>
           {:else if clip}<iframe
               bind:this={frame}
               src={frameUrl(clip, begin)}
@@ -453,7 +570,15 @@
           <span class="time num">
             <b>{clock(reel.at)}</b><span class="of">/ {clock(reel.length || facts?.seconds || 0)}</span>
           </span>{/if}
-        <span class="where cut">{reel.held ? "Waits while you type" : (chapter?.title ?? "")}</span>
+        <span class="where cut">
+          {#if reel.held}Waits while you type{:else if passed}<button
+              class="cut"
+              onclick={() => void quizzes.start(passed!).catch(fail)}
+              {@attach tip("Four questions about it, answered in your own words")}
+            >
+              Quiz me on “{passed.title}”
+            </button>{:else}{chapter?.title ?? ""}{/if}
+        </span>
         <Menu items={speeds} align="end" width={132}>
           {#snippet button({ toggle: open })}<Button look="quiet" size="s" label="Speed" onclick={open}>
               {rate}×
@@ -499,14 +624,41 @@
         </div>
         <div class="part">
           {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={jump} />
+          {:else if part === "about"}<About about={facts!.about!} onseek={jump} />
+          {:else if part === "chapters" && !chapters.length}<Blank>
+              {lost ||
+                (finding
+                  ? "Looking for them in what is said."
+                  : "This video has no chapters. They can be found in what is said.")}{#snippet action()}{#if !finding}<Button
+                    icon={ListTree}
+                    onclick={() => void divide().catch(fail)}
+                  >
+                    {lost ? "Try again" : "Find the chapters"}
+                  </Button>{/if}{/snippet}
+            </Blank>
           {:else if part === "chapters"}<ol class="stops">
-              {#each chapters as c, n (c.at)}<li>
+              {#each chapters as c, n (c.at)}{const s = $derived(stretch(c))}{const had = $derived(quizzes.about(s.id))}
+                <li>
                   <button
                     class={{ on: c === chapter, past: c.at <= reel.at, end: n === chapters.length - 1 }}
                     onclick={() => jump(c.at)}
                   >
                     <i></i><span>{c.title}</span><span class="num">{clock(c.at)}</span>
-                  </button>
+                  </button>{#if lines.length}<Button
+                      look="quiet"
+                      size="s"
+                      class={had?.total ? "quiz had" : "quiz"}
+                      icon={had?.total ? undefined : CircleQuestionMark}
+                      label="Quiz me on this chapter"
+                      about={had?.total
+                        ? had.done < had.total
+                          ? `${had.done} of ${had.total} questions answered. Go on with them`
+                          : `${had.right} of ${had.total} understood. Ask me more`
+                        : "Quiz me on this chapter"}
+                      onclick={() => void quizzes.start(s).catch(fail)}
+                    >
+                      {#if had?.total}{had.right}/{had.total}{/if}
+                    </Button>{/if}
                 </li>{/each}
             </ol>
           {:else}<ol class="queue">
@@ -562,6 +714,7 @@
     min-height: 230px;
   }
   iframe,
+  .hole,
   video {
     position: absolute;
     inset: 0;
@@ -593,6 +746,16 @@
     padding: 0 6px;
     color: var(--ink-3);
     font-size: 12.5px;
+  }
+  .where button {
+    max-width: 100%;
+    color: var(--path);
+    font: inherit;
+    vertical-align: bottom;
+  }
+  .where button:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .row > .label {
     margin-left: 10px;
@@ -716,8 +879,33 @@
     font-weight: 550;
   }
   /* The same line as above, standing up. */
-  .stops button {
+  .stops li {
+    display: flex;
+    align-items: center;
+  }
+  .stops li:hover {
+    background: var(--hover);
+  }
+  .stops li > button {
+    flex: 1;
+    min-width: 0;
     padding-left: 38px;
+    padding-right: 8px;
+  }
+  /* What the questions about a chapter came to, or the way to them when the pointer is there. */
+  .stops :global(.quiz) {
+    width: 44px;
+    margin-right: 8px;
+    padding: 0;
+    opacity: 0;
+  }
+  .stops li:is(:hover, :focus-within) :global(.quiz),
+  .stops :global(.quiz.had),
+  .stops li:has(> .on) :global(.quiz) {
+    opacity: 1;
+  }
+  .stops :global(.quiz.had) {
+    color: var(--path);
   }
   .stops i {
     position: absolute;

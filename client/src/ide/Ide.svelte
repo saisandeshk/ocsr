@@ -10,6 +10,7 @@
   import { PanelBottom, PanelLeft, PanelRight, Plus, X } from "@lucide/svelte";
   import { onMount, tick } from "svelte";
   import { langName, langSign } from "../../../shared/syntax";
+  import { tongueOf } from "../../../shared/tongue";
   import { command, run } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { on } from "../core/events.svelte";
@@ -53,9 +54,18 @@
   });
   // Two columns need room. In a narrow window the second group is below.
   const down = $derived(ide.down || narrow);
-  // The lesson's own language first, then those most people come for.
+  // The language of what is open beside it first, then those most people come for. With Python comes the notebook.
+  const suits = $derived(
+    ide.suits || tongueOf(desk.said) || tongueOf(desk.sources.map((s) => `${s.title}\n${s.by ?? ""}`).join("\n")),
+  );
   const offered = $derived(
-    [...new Set([...(ide.suits in starters ? [ide.suits] : []), ...Object.keys(starters)])].slice(0, 6),
+    [
+      ...new Set([
+        ...(suits in starters ? [suits] : []),
+        ...(suits === "python" ? ["notebook"] : []),
+        ...Object.keys(starters),
+      ]),
+    ].slice(0, 6),
   );
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
@@ -391,7 +401,7 @@
       <p class="first">Start writing in</p>
       <div>
         {#each offered as l (l)}<button
-            class={[{ last: l === (ide.suits in starters ? ide.suits : prefs.lang) }]}
+            class={[{ last: l === (suits in starters ? suits : prefs.lang) }]}
             onclick={() => create(starters[l], l)}
           >
             <span class="sign lang">{langSign[l]}</span>{langName[l]}

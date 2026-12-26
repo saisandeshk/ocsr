@@ -5,6 +5,7 @@ import { on } from "../../core/events.svelte";
 import { registerSlot } from "../../core/registry";
 import { notes } from "../notes/notes.svelte";
 import { asking, type Wanted } from "./ask.svelte";
+import { beside } from "./beside.svelte";
 import { watch } from "./sights";
 
 registerSlot({
@@ -15,6 +16,7 @@ registerSlot({
   when: () => asking.open,
 });
 registerSlot({ place: "bar", id: "ask", order: 45, load: () => import("./Open.svelte") });
+registerSlot({ place: "bar", id: "who", order: 0, load: () => import("./Who.svelte") });
 registerSlot({ place: "settings", id: "ask", order: 45, title: "Asking", load: () => import("./Settings.svelte") });
 
 command({
@@ -23,7 +25,7 @@ command({
   group: "Ask",
   keys: "Alt+Q",
   icon: Hand,
-  when: () => !!asking.using && !!desk.ws,
+  when: () => !!desk.ws,
   run: () => {
     // Words selected in a lesson, or lines of code. Books and websites know their own selection and send it.
     const c = notes.selection();
@@ -35,3 +37,4 @@ command({
 /** "Ask" in the menu of a selection, "Hint" beside a test. */
 on("ask", (w: Wanted) => void asking.show(w));
 watch();
+beside.listen();

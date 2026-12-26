@@ -234,7 +234,7 @@ function parts(text: string): Parts {
 }
 const isLabel = (n: Node | undefined, re: RegExp) => n?.t === "text" && re.test(plain(n.kids));
 /** "Input:" and "Output:" with their blocks become one block with its output; a C++ twin of a Python block is folded away. */
-function blocks(show: Show, nodes: Node[]): string {
+export function blocks(show: Show, nodes: Node[]): string {
   let out = "";
   let run: Node[] = [];
   const flush = () => {
@@ -256,7 +256,7 @@ function blocks(show: Show, nodes: Node[]): string {
   flush();
   return out;
 }
-const section = (show: Show, sec: string, title: string, make: () => string) => {
+export const section = (show: Show, sec: string, title: string, make: () => string) => {
   show.toc.push({ id: sec, title, depth: 1 });
   return `<section class="sec" data-sec="${sec}">\n<h2 id="${sec}">${title}</h2>\n${make()}</section>\n`;
 };

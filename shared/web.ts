@@ -19,6 +19,8 @@ export type VideoFacts = {
   /** Width over height. */ shape?: number;
   seconds?: number;
   chapters: Chapter[];
+  /** What its maker wrote under it. */ about?: string;
+  /** Its owner lets it play on YouTube's own page and nowhere else. */ apart?: boolean;
   /** The videos of a playlist. */ items?: ListItem[];
 };
 export type Transcript = { lang: string; lines: Line[] };
@@ -96,4 +98,61 @@ export function clipUrl(c: Clip, at = 0) {
   return c.on === "vimeo"
     ? `https://vimeo.com/${c.id}${c.hash ? "/" + c.hash : ""}${t ? `#t=${t}s` : ""}`
     : c.id + (t ? "#t=" + t : "");
+}
+
+/** A place in a video where something is said. */
+export type SaidAt = { id: string; title: string; at: number; text: string };
+/** A link somebody wrote under a video, and what it is. */
+export type Linked = { url: string; title: string; kind: "code" | "notebook" | "paper" | "video" | "page" };
+/** What one could use, of the links in a description: with the words that stand before them, and without the maker's other pages. */
+export function linksIn(about: string): Linked[] {
+  const out: Linked[] = [];
+  let head = "";
+  for (const line of about.split("\n")) {
+    const urls = [...line.matchAll(/https?:\/\/[^\s<>"'\])]+/g)];
+    if (!urls.length) {
+      if (line.trim()) head = line.trim();
+      else head = "";
+      continue;
+    }
+    for (const [i, m] of urls.entries()) {
+      let u: URL;
+      try {
+        u = new URL(m[0].replace(/[.,;:!?]+$/, ""));
+      } catch {
+        continue;
+      }
+      const at = u.hostname.replace(/^www\./, "");
+      const path = u.pathname.replace(/\/+$/, "");
+      if (
+        /(^|\.)(twitter|x|facebook|instagram|linkedin|tiktok|patreon|discord|discordapp|twitch|reddit|t|paypal|ko-fi|buymeacoffee|threads|bsky|mastodon|amzn|amazon|spotify|teespring|nordvpn|brilliant|skillshare|snapchat|soundcloud|quora|gitter|slack|bandcamp|creativecommons|scrimba)\.\w+$/.test(
+          at,
+        ) ||
+        /discord\.gg|geni\.us|bit\.ly|goo\.gl|ow\.ly/.test(at) ||
+        /\/(slack|comments|terms|donate|support|subscribe)$/.test(path) ||
+        (/youtube\.com$/.test(at) && !/^\/(watch|playlist)/.test(path)) ||
+        out.some((x) => x.url === u.href)
+      )
+        // prettier-ignore
+        continue;
+      const kind = /\.ipynb$|colab\.research\.google|kaggle\.com\/code/.test(u.href)
+        ? "notebook"
+        : /^(gist\.)?(github\.com|gitlab\.com|codeberg\.org|huggingface\.co)$/.test(at)
+          ? "code"
+          : /arxiv\.org|openreview\.net|\.pdf$|aclanthology|doi\.org/.test(at + path)
+            ? "paper"
+            : /youtu\.be|youtube\.com|vimeo\.com/.test(at)
+              ? "video"
+              : "page";
+      const before = line.slice(i ? urls[i - 1].index + urls[i - 1][0].length : 0, m.index);
+      const words = (before.trim() ? before : i || line.slice(m.index + m[0].length).trim() ? "" : head)
+        .replace(/^[\s\-–—•*►▶→>()\[\]\d.]+|[\s:\-–—•→>([]+$/g, "")
+        .replace(/[\s,:]+(visit|see|at|here|on|is|via|go to)$/i, "")
+        .trim();
+      const name = at + (path.length > 1 ? path : "");
+      out.push({ url: u.href, title: words && words.length < 110 ? words : name.slice(0, 80), kind });
+    }
+  }
+  const order = ["notebook", "code", "paper", "page", "video"];
+  return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).slice(0, 24);
 }

@@ -6,7 +6,7 @@
   import { asking } from "./ask.svelte";
 </script>
 
-{#if asking.using && desk.ws}<Button
+{#if desk.ws}<Button
     look="quiet"
     icon={Hand}
     label="Ask"

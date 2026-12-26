@@ -22,6 +22,7 @@ import {
 import { decoded, lastOf } from "../../shared/pdf.ts";
 import type { App } from "../app.ts";
 import { cache } from "../config.ts";
+import { foundChapters } from "./chapters.ts";
 import { Fail } from "../http.ts";
 
 /* ── Reading from the web, safely ────────────────────────────────────────── */
@@ -303,6 +304,8 @@ export function readWatch(html: string) {
     title: (v?.title || "") as string,
     by: (v?.author || "") as string,
     seconds: Number(v?.lengthSeconds) || undefined,
+    about: String(v?.shortDescription || "").slice(0, 12_000),
+    apart: /"playableInEmbed":false/.test(html),
     chapters:
       marks.size > 1
         ? [...marks].map(([at, title]) => ({ at, title })).sort((a, b) => a.at - b.at)
@@ -357,6 +360,8 @@ async function facts(c: Clip): Promise<VideoFacts | null> {
         : undefined,
     seconds: w?.seconds || o?.duration,
     chapters: w?.chapters || [],
+    ...(w ? { about: w.about } : o?.description ? { about: String(o.description).slice(0, 12_000) } : {}),
+    ...(w?.apart ? { apart: true } : {}),
     items: l?.items,
   };
 }
@@ -392,10 +397,14 @@ export default function (app: App) {
     if (clip.id) delete clip.list;
     const file = join(dir, `${clip.on}-${clip.id || clip.list}.json`);
     const old = existsSync(file) ? (read(file) as VideoFacts | null) : null;
-    if (old && Date.now() - statSync(file).mtimeMs < 7 * day) return old;
+    // One that was kept before descriptions were is asked for again.
+    const whole = old && (clip.on !== "youtube" || !clip.id || old.about !== undefined);
+    const parted = (f: VideoFacts | null) =>
+      f && clip.on === "youtube" && clip.id && !f.chapters.length ? { ...f, chapters: foundChapters(clip.id) } : f;
+    if (whole && Date.now() - statSync(file).mtimeMs < 7 * day) return parted(old);
     const now = await facts(clip);
     if (now) writeFileSync(file, JSON.stringify(now));
-    return now ?? old;
+    return parted(now ?? old);
   });
   // A transcript is read once by the reader's own player (see helper/site.js), and is here the next time.
   const lines = (id: string) => {

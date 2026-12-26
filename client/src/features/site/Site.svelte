@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { sight } from "../../core/sights.svelte";
+  import { sight, type Scope } from "../../core/sights.svelte";
   import type { Trail } from "./trail";
   /** Every open site's history: a step back in one must not move another. */
   const trails = new Map<string, Trail>();
@@ -126,17 +126,71 @@
       if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
       trail.steps[trail.i].at = m.at;
       mark(m.at);
+      if (Math.abs(m.at.h - tall) > 200) {
+        tall = m.at.h;
+        survey();
+      }
     } else if (m.say === "open") void beside(m.url, m.quiet).catch(fail);
     else if (m.say === "take" && m.self) offered(m.url, m.name);
     else if (m.say === "take") void keepFile(m.url, m.name).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
     else if (m.say === "looks") looked?.(m.text);
+    else if (m.say === "parts") parts = m.list;
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
     else if (m.say === "fit") fit = m.scale;
   }
   let looked: ((text: string) => void) | null = null;
+  /** Its sections, for what one can be asked about. A page that grows is asked again. */
+  let parts = $state.raw<{ title: string; depth: number; y: number }[]>([]);
+  let tall = 0;
+  const survey = () => setTimeout(() => active && live && site.ask(id, { ask: "parts" }), 500);
+  /** Somebody wants to see where something is explained. */
+  $effect(() =>
+    on("place", (e: { id: string; at?: Place }) => {
+      if (e.id === id && e.at?.y !== undefined) site.ask(id, { ask: "scroll", at: { ...e.at, h: e.at.h ?? 0 } });
+    }),
+  );
+  $effect(() => {
+    if (active && live && !loading) untrack(survey);
+  });
+  function scopes(): Scope[] {
+    const page = `site/${url.replace(/#.*/, "")}`;
+    const all: Scope = { id: page, title: source.title, note: "the whole page", text: () => words({ all: true }) };
+    const y = source.at?.y ?? 0;
+    // The heading that stands at the top of the window, or has just gone out of it.
+    const now = parts.findLastIndex((p) => p.y <= y + 160);
+    const section = (n: number): Scope => ({
+      id: `${page}#${n}-${parts[n].title.slice(0, 40)}`,
+      title: parts[n].title,
+      note: "this section",
+      text: () => words({ part: n }),
+      at: { y: Math.max(0, parts[n].y - 12), h: source.at?.h },
+    });
+    const top = Math.min(...parts.map((p) => p.depth));
+    return [
+      ...(now > 0 ? [section(now)] : []),
+      all,
+      ...parts.flatMap((p, n) =>
+        n !== now && p.depth <= (parts.filter((x) => x.depth === top).length > 1 ? top : top + 1) && n > 0
+          ? [{ ...section(n), note: undefined }]
+          : [],
+      ),
+    ];
+  }
+  /** What the page says: what can be seen of it, all of it, or a section. An older helper does not know this question, and stays silent. */
+  const words = (what: { all?: boolean; part?: number } = {}) =>
+    new Promise<string>((done) => {
+      const end = (text: string) => {
+        clearTimeout(late);
+        looked = null;
+        done(text);
+      };
+      const late = setTimeout(() => end(""), 1200);
+      looked = end;
+      site.ask(id, { ask: "look", ...what });
+    });
   $effect(() => {
     if (!active || !live) return;
     return sight({
@@ -144,19 +198,9 @@
       kind: "page",
       order: 10,
       title: () => source.title,
-      // An older helper does not know this question. Then the address has to do.
-      get: () =>
-        new Promise((done) => {
-          const end = (text: string) => {
-            clearTimeout(late);
-            looked = null;
-            done(`${source.title}\n${url}\n\n${text}`);
-          };
-          const late = setTimeout(() => end(""), 1200);
-          looked = end;
-          site.ask(id, { ask: "look" });
-        }),
-      offers: () => ["Explain this", "Test me on this"],
+      get: async () => `${source.title}\n${url}\n\n${await words()}`,
+      offers: () => ["Explain this"],
+      scopes,
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {
@@ -170,6 +214,7 @@
     const was = trail.steps[asked]?.key;
     trail = arrive(trail, m, ++seq);
     trails.set(id, trail);
+    if (m.url.replace(/#.*/, "") !== url.replace(/#.*/, "")) parts = [];
     url = m.url;
     type = m.type;
     failed = null;
@@ -194,7 +239,7 @@
     // The same name for another page, in this tab or beside it, tells nobody which one this is.
     const taken =
       (titles.get(title) ?? here) !== here ||
-      desk.sources.some((s) => s.id !== id && s.title === title && path(s.url) !== here);
+      desk.sources.some((s) => s.id !== id && s.kind === "site" && s.title === title && path(s.url) !== here);
     if (!titles.has(title)) titles.set(title, here);
     patch({ title: taken && head ? head : title }, gate(url) ? undefined : named);
   }

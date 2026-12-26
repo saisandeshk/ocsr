@@ -38,6 +38,7 @@ type Row = {
   suspended: number;
   front: string | null;
   back: string | null;
+  /** For a question about something of the reader's own: what that was, and the way back. */ about: string | null;
 };
 const revive = (s: string): State => {
   const c = JSON.parse(s);
@@ -55,6 +56,8 @@ export class Learn {
       create index if not exists cards_due on cards (suspended, due); create index if not exists cards_ref on cards (ref);
       create table if not exists reviews (n integer primary key, card text not null, at integer not null, grade integer not null, ms integer, before text);
       create index if not exists reviews_at on reviews (at);`);
+    if (!app.store.db.prepare("select 1 from pragma_table_info('cards') where name='about'").get())
+      app.store.db.exec("alter table cards add column about text");
     this.engine = this.tuned();
   }
   private get db() {
@@ -104,11 +107,11 @@ export class Learn {
   }
 
   /** Puts a question in. Already there: nothing happens. */
-  add(id: string, ref = this.at(id), o: { due?: number; front?: string; back?: string } = {}) {
+  add(id: string, ref = this.at(id), o: { due?: number; front?: string; back?: string; about?: object } = {}) {
     const now = Date.now();
     this.db
       .prepare(
-        "insert or ignore into cards (id, ref, state, due, reps, lapses, added, front, back) values (?,?,?,?,0,0,?,?,?)",
+        "insert or ignore into cards (id, ref, state, due, reps, lapses, added, front, back, about) values (?,?,?,?,0,0,?,?,?,?)",
       )
       .run(
         id,
@@ -118,6 +121,7 @@ export class Learn {
         now,
         o.front ?? null,
         o.back ?? null,
+        o.about ? JSON.stringify(o.about) : null,
       );
   }
   /** A lesson has been read: its questions join from tomorrow. */
@@ -303,11 +307,14 @@ export class Learn {
     if (r.front !== null) {
       const at = this.at(r.ref);
       const d = at ? await this.lib.doc(at).catch(() => null) : null;
+      const about = r.about ? JSON.parse(r.about) : undefined;
       return {
         ...this.card(r),
         q: await this.html(r.front),
         a: await this.html(r.back ?? ""),
-        title: d?.title ?? "Your own card",
+        title:
+          d?.title ?? (about ? (about.title === about.of ? about.of : `${about.of}: ${about.title}`) : "Your own card"),
+        ...(about ? { about } : {}),
         course: d?.courseTitle,
         no: d?.no,
         anchor: r.ref.split("#")[1],
