@@ -28,6 +28,8 @@ export const openFile = (id: string, password?: string): PDFDocumentLoadingTask 
 /** One stretch of a page, in device pixels from its corner. */
 export type Area = { x: number; y: number; w: number; h: number };
 const pictures = new WeakMap<PDFPageProxy, { turn: number; images: number[] }>();
+/** What images there are is written down at the page itself, so only one drawing of it at a time looks for them. */
+const looking = new WeakMap<PDFPageProxy, Promise<void>>();
 export async function draw(
   page: PDFPageProxy,
   o: { scale: number; turn: number; dark: boolean; w: number; h: number; area?: Area },
@@ -41,21 +43,28 @@ export async function draw(
     offsetX: -a.x,
     offsetY: -a.y,
   });
+  while (pictures.get(page)?.turn !== o.turn && looking.has(page)) await looking.get(page);
+  signal.throwIfAborted();
   const known = pictures.get(page);
   const look = known?.turn !== o.turn;
-  if (look) page.imageCoordinates = null as any;
+  let looked = () => {};
+  if (look) {
+    looking.set(page, new Promise((go) => (looked = go)));
+    page.imageCoordinates = null as any;
+  }
   const task: RenderTask = page.render({
     canvas: canvas as unknown as HTMLCanvasElement,
     viewport,
     recordImages: look,
   });
   const stop = () => task.cancel();
-  signal.throwIfAborted();
   signal.addEventListener("abort", stop);
   try {
     await task.promise;
   } finally {
     signal.removeEventListener("abort", stop);
+    if (look) looking.delete(page);
+    looked();
   }
   signal.throwIfAborted();
   const seen: number[] | undefined = look ? Array.from(page.imageCoordinates || []) : undefined;
@@ -69,7 +78,7 @@ export async function draw(
 /** A piece of a page as it lies in the file, with a little room around it. */
 export function drawCut(page: PDFPageProxy, [x0, y0, x1, y1]: Box, scale: number, dark: boolean, signal: AbortSignal) {
   const v = page.getViewport({ scale });
-  const [a, b, c, d] = v.convertToViewportRectangle([x0, y0, x1, y1]);
+  const [[a, b], [c, d]] = [v.convertToViewportPoint(x0, y0), v.convertToViewportPoint(x1, y1)];
   const area = {
     x: Math.round(Math.min(a, c)),
     y: Math.round(Math.min(b, d)),

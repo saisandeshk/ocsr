@@ -464,10 +464,13 @@ function captions(bits: Bit[], page: number, said: string, size: number, font?: 
       page,
       at: b.at,
       end: Math.max(...lines.map((l) => l.end)),
+      // Its number is its name already.
       text: joined(
         lines.map((l) => l.text),
         said,
-      ),
+      )
+        .slice(all.length - after.length)
+        .replace(/^[\s:.|–—-]+/, ""),
       y: b.y,
       sure,
       own: lines,
@@ -757,9 +760,10 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
       if (lines.join(" ").length < 420 && !captioned.test(o.text)) lines.push(o.text);
       else break;
     const all = joined(lines, said);
-    if (all.length < 420) return all || undefined;
-    const end = all.slice(0, 420).search(/[.?!]\s(?!.*[.?!]\s)/u);
-    return end > 160 ? all.slice(0, end + 1) : all.slice(0, 400).replace(/\s\S*$/, "…");
+    if (all.length < 420 && /[.?!:]$/.test(all)) return all;
+    // Up to the last sentence that is whole.
+    const end = all.slice(0, 420).search(/[.?!](?=\s)(?!.*[.?!]\s)/u);
+    return end > 90 ? all.slice(0, end + 1) : all.slice(0, 400).replace(/\s\S*$/, "…") || undefined;
   };
   const sectionOf = (h: Heading) => {
     let f = sections.get(h);

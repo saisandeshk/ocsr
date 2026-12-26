@@ -88,8 +88,9 @@ const when =
 /** The largest words on the first pages, and the names under them, for a file that does not say what it is called. */
 async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string; by?: string }> {
   for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
-    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter((l) =>
-      /\p{L}{2}/u.test(l.text),
+    // What runs up the margin is the stamp of an archive.
+    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter(
+      (l) => /\p{L}{2}/u.test(l.text) && Math.abs(l.spans[0].turn) < 0.1,
     );
     if (!lines.length) continue;
     const big = Math.max(...lines.map((l) => l.size));
