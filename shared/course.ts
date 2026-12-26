@@ -883,9 +883,10 @@ function fromItems(items: Item[], as: As, page: string): Step[] {
       continue;
     }
     // The sections of a chapter that are only places on its page are no steps of their own, but they tell that it is one.
-    const [places, kids] = [true, false].map((own) =>
-      fromItems(i.kids, as, page).filter((k) => k.links.length && (!!first?.main && k.main === first.main) === own),
-    );
+    // They are read once: twice at each level would be a million times in a list twenty levels deep.
+    const below = fromItems(i.kids, as, page).filter((k) => k.links.length);
+    const here = (k: Step) => !!first?.main && k.main === first.main;
+    const [places, kids] = [below.filter(here), below.filter((k) => !here(k))];
     if (first && places.length) {
       first.proof++;
       if (first.no) first.what ??= "chapter";

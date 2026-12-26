@@ -313,6 +313,14 @@ describe("which line it is on", () => {
   });
 });
 
+it("a list in a list in a list is read in a moment, however deep it goes", () => {
+  // Below a thread of comments each answer is a list in the one before.
+  const html = `<ul>${Array.from({ length: 20 }, (_, i) => `<li><a href="/l${i}">Lecture ${i}: words</a><ul>`).join("")}`;
+  const t = performance.now();
+  courseOf(outline(html, "https://x.org/"));
+  assert.ok(performance.now() - t < 1000, "and not twice as long at each level");
+});
+
 describe("a video that is watched", () => {
   const play = (r: Run, from: number, to: number, length: number) => {
     let done = false;
@@ -411,6 +419,14 @@ describe("a route that is kept", () => {
     assert.deepEqual(names(k), ["First: ", "Week 2: Trees, Sorting, the hard one"]);
     assert.deepEqual(more, { steps: [], links: 0 });
     assert.equal(k.stages[1].steps[1].links.length, 1);
+  });
+  it("a long one is compared in a moment", () => {
+    const long = (from: number) =>
+      course(["A", Array.from({ length: 3000 }, (_, i) => [`Lecture about ${from + i}`, `l${from + i}`])]);
+    const mine = clean(long(0), "c");
+    const t = performance.now();
+    assert.equal(renewed(mine, long(1500), "c").more.steps.length, 1500);
+    assert.ok(performance.now() - t < 1000);
   });
   it("nothing goes away when the page has less", () => {
     assert.deepEqual(names(renewed(kept, course(["Week 2", [["Trees"]]]), "c").kept), names(kept));
@@ -537,6 +553,23 @@ describe("on the desk", () => {
     assert.deepEqual(stages[0].steps.map((s: any) => s.title).toSorted(), ["P1", "P2"]);
     const put = (title: string) => slowly("PUT", "/routes/" + r.id, { title, stages, changed: own.changed });
     assert.deepEqual((await Promise.all([put("One"), put("Other")])).toSorted(), [200, 409]);
+  });
+  test("a page that takes long to read holds up nobody else", async () => {
+    let over = false;
+    const t = performance.now();
+    const read = d
+      .api("POST", "/routes/read", { url: at + "/x", html: "<div>".repeat(280) + "<div>x</div>".repeat(60_000) })
+      .finally(() => (over = true));
+    let slowest = 0;
+    while (!over) {
+      const from = performance.now();
+      await fetch(d.base + "/health");
+      slowest = Math.max(slowest, performance.now() - from);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal((await read).status, 200);
+    const all = performance.now() - t;
+    assert.ok(slowest < all / 3, `${Math.round(slowest)} of ${Math.round(all)} ms`);
   });
   test("a broken file harms no other, and says why it is not there", async () => {
     mkdirSync(join(d.home, "routes"), { recursive: true });

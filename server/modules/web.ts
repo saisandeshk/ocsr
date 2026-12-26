@@ -208,16 +208,18 @@ const plain = (s: string) =>
     .trim();
 const attrs = (tag: string) =>
   Object.fromEntries(
-    [...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map((m) => [
+    [...tag.matchAll(/(?<![\w:-])([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)].map((m) => [
       m[1].toLowerCase(),
       plain(m[2] ?? m[3] ?? m[4]),
     ]),
   );
+/** What stands in the tags of this name. Behind the last ">" there is no whole one, and from every "<" there to look for its end takes
+ *  minutes in a page that is made of them. */
+export const tagsOf = (html: string, name: "link" | "meta") =>
+  [...html.slice(0, html.lastIndexOf(">") + 1).matchAll(new RegExp(`<${name}\\b[^>]*>`, "gi"))].map((m) => attrs(m[0]));
 /** The title and the icon a page gives itself. */
 export function readPage(html: string, base: string) {
-  const icons = [...html.matchAll(/<link\b[^>]*>/gi)]
-    .map((m) => attrs(m[0]))
-    .filter((a) => a.href && /(^|\s)icon(\s|$)/i.test(a.rel || ""));
+  const icons = tagsOf(html, "link").filter((a) => a.href && /(^|\s)icon(\s|$)/i.test(a.rel || ""));
   const best =
     icons.find((a) => /svg/.test((a.type || "") + a.href)) ||
     icons.find((a) => /32|48|64/.test(a.sizes || "")) ||
@@ -226,10 +228,10 @@ export function readPage(html: string, base: string) {
   try {
     icon = new URL(best?.href || "/favicon.ico", base).href;
   } catch {}
-  const og = [...html.matchAll(/<meta\b[^>]*>/gi)]
-    .map((m) => attrs(m[0]))
-    .find((a) => (a.property || a.name) === "og:title")?.content;
-  return { title: (plain(/<title\b[^>]*>([^<]*)/i.exec(html)?.[1] || "") || og || "").slice(0, 300), icon };
+  const og = tagsOf(html, "meta").find((a) => (a.property || a.name) === "og:title")?.content;
+  const at = html.search(/<title\b/i);
+  const title = at < 0 ? "" : /^[^>]*>([^<]*)/.exec(html.slice(at))?.[1];
+  return { title: (plain(title || "") || og || "").slice(0, 300), icon };
 }
 export const text = (r: Pick<Got, "headers" | "body">) => {
   const set =
