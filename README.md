@@ -23,6 +23,11 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **It knows every other way too.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/route-dark.png" />
+  <img alt="The second stage of the first route. On the left its stages along a line, in the middle what to do now and the page of the exercise, on the right a program in C that counts letters. The time machine below it stands where the letter d has just been counted." src="docs/images/route-light.png" />
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/torch-dark.png" />
   <img alt="A small network in PyTorch. Behind the last word, torch.optim.Ada, stands a list with Adam at the top, and beside it what Adam takes and its whole algorithm, set as in a paper." src="docs/images/torch-light.png" />
 </picture>
