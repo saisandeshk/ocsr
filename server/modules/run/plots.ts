@@ -41,10 +41,11 @@ export class Plots {
     w.on("error", () => {});
     const own = env.PYTHONPATH ?? process.env.PYTHONPATH;
     return {
+      /** A folder of this run alone. */ dir,
       env: {
         ...(process.env.MPLBACKEND ? {} : { MPLBACKEND: "module://ocsr_plots" }),
         OCSR_PLOTS: dir,
-        PYTHONPATH: [join(import.meta.dirname, "plots"), ...(own ? [own] : [])].join(delimiter),
+        PYTHONPATH: [join(import.meta.dirname, "along"), ...(own ? [own] : [])].join(delimiter),
       },
       look,
       end() {

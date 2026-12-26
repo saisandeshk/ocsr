@@ -374,6 +374,16 @@ export type Frame = {
   column?: number;
   values?: { name: string; text: string; null?: boolean }[];
 };
+/** What a line of a Python program made: names, with the shape of what they hold and its type where that is not the usual one.
+ *  `given`: what a function was called with; `back`: what it returned. `text`: how the line read when it did. */
+export type Shape = {
+  line: number;
+  text: string;
+  kind: "set" | "given" | "back";
+  of: [name: string, shape: string, type: string][];
+};
+/** By file. */
+export type Shapes = Record<string, Shape[]>;
 /** Why a program stopped: "Segmentation fault", "`n` is null.", and where, innermost call first. */
 export type Crash = { what: string; why?: string; path?: string; line?: number; frames: Frame[] };
 export type RunState = {

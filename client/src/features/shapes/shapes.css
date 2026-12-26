@@ -1,0 +1,6 @@
+/* What a line made, at its end: quieter than the code, and plainly not a part of it. */
+.monaco-editor .shape-says {
+  color: color-mix(in srgb, var(--path) 58%, var(--ink-4));
+  font-size: 0.86em;
+  font-style: normal;
+}

@@ -1,13 +1,22 @@
 <script lang="ts">
   // What a run prints, and above it how the run went: in words, where it stopped, and the lesson that explains it.
-  import { BookOpen, Bug, ChartSpline, Hand, ScanSearch, SquareTerminal, TextCursorInput } from "@lucide/svelte";
+  import {
+    BookOpen,
+    Bug,
+    ChartLine,
+    ChartSpline,
+    Hand,
+    ScanSearch,
+    SquareTerminal,
+    TextCursorInput,
+  } from "@lucide/svelte";
   import { onMount } from "svelte";
   import type { Frame } from "../../../../shared/types";
   import { onlyDefines } from "../../../../shared/python";
   import { can, run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
-  import { look, prefs } from "../../core/prefs.svelte";
+  import { look, prefs, setPref } from "../../core/prefs.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
@@ -16,6 +25,7 @@
   import Find from "../terminal/Find.svelte";
   import { fileAt, folder } from "../terminal/paths";
   import { Screen } from "../terminal/screen";
+  import Curves from "./Curves.svelte";
   import { former } from "./former";
   import { hintFor } from "./hints";
   import { runner } from "./run.svelte";
@@ -204,6 +214,14 @@
             label="Ask what went wrong"
             onclick={() => emit("ask", { question: "What went wrong?" })}
           />{/if}
+        {#if runner.charts.length}<Button
+            look="quiet"
+            size="s"
+            icon={ChartLine}
+            label="The numbers it prints, as curves"
+            pressed={prefs.curves}
+            onclick={() => setPref("curves", !prefs.curves)}
+          />{/if}
         {#if s.lang !== "sql"}<Button
             look="quiet"
             size="s"
@@ -300,7 +318,10 @@
         screen?.focus();
       }}
     />{/if}
-  <div class={["term", { blank: !s }]} bind:this={host}></div>
+  <div class={["both", { curves: prefs.curves && runner.charts.length }]}>
+    <div class={["term", { blank: !s }]} bind:this={host}></div>
+    {#if s && prefs.curves && runner.charts.length}<Curves />{/if}
+  </div>
   {#if !s}<Blank over>
       What your program prints appears here.{#if !runner.path}{" "}Open one, then press {pretty(
           "Mod+Enter",
@@ -490,8 +511,18 @@
   textarea:focus {
     border-color: var(--path-line);
   }
+  .both {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .both > :global(aside) {
+    flex: 0 0 46%;
+    border-left: 1px solid var(--line);
+  }
   .term {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     padding: 7px 0 2px 13px;
   }
@@ -499,6 +530,18 @@
     visibility: hidden;
   }
 
+  /* Where there is no room beside the text, the curves stand above it. */
+  @container (max-width: 560px) {
+    .both.curves {
+      flex-direction: column-reverse;
+    }
+    .both > :global(aside) {
+      flex: 0 1 auto;
+      max-height: 62%;
+      border-left: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
   @container (max-width: 420px) {
     .vals {
       display: none;

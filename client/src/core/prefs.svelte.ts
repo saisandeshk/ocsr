@@ -10,6 +10,9 @@ export type Prefs = {
   minimap: boolean;
   wrap: boolean;
   inlay: boolean;
+  /** After a run: what each line made, and the numbers it printed as curves. */
+  shapes: boolean;
+  curves: boolean;
   tabSize: number;
   ligatures: boolean;
   formatOnSave: boolean;
@@ -33,6 +36,8 @@ export const prefs = $state<Prefs>({
   minimap: false,
   wrap: false,
   inlay: true,
+  shapes: true,
+  curves: true,
   tabSize: 4,
   ligatures: false,
   formatOnSave: false,

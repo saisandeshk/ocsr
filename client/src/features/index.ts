@@ -15,6 +15,7 @@ import "./notes";
 import "./pdf";
 import "./languages";
 import "./run";
+import "./shapes";
 import "./cells";
 import "./page";
 import "./practice";

@@ -23,6 +23,7 @@
   const flags: [keyof Prefs, string, string][] = [
     ["vim", "Vim keys", "Modal editing, with a line for commands"],
     ["inlay", "Hints in the code", "Parameter names and inferred types"],
+    ["shapes", "Shapes of arrays", "After a run, what each line of a Python program made"],
     ["minimap", "Minimap", "A small view of the whole file"],
     ["wrap", "Wrap long lines", ""],
     ["ligatures", "Ligatures", "Draw != and -> as one sign"],
