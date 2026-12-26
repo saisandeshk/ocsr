@@ -239,6 +239,7 @@ test(
       await quiz.locator(".q .katex").waitFor(); // formulas are set
       // The cursor is in the field already.
       await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Your answer");
+      await quiz.getByText("What does the slope").click(); // and what is typed after a click beside it lands there too
       await p.keyboard.type("it changes");
       await p.keyboard.press("Enter");
       await quiz.getByText("How fast the output changes.").waitFor();
@@ -250,6 +251,7 @@ test(
       await quiz.getByText("Right.").waitFor();
       await p.keyboard.press("Enter");
       await quiz.getByText("Which one?").waitFor();
+      await quiz.getByText("2 of 3").click(); // beside everything
       await p.keyboard.press("1");
       await quiz.getByText("Not quite.").waitFor();
       await p.keyboard.press("Enter");
@@ -280,6 +282,14 @@ test(
       await p.getByRole("button", { name: "Show the answer" }).click();
       await p.getByRole("button", { name: "Open what explains it" }).click();
       await p.getByRole("tab", { name: "A lecture on slopes", selected: true }).waitFor();
+      // Ask is open there with its answers. It would leave the questions no room, and stand under them.
+      const ask = p.getByRole("region", { name: "Ask", exact: true });
+      await p.keyboard.press("Alt+q");
+      await ask.waitFor();
+      await p.getByRole("button", { name: "Check yourself" }).waitFor();
+      await p.keyboard.press("Alt+Shift+Q");
+      await p.getByRole("tab", { name: "A lecture on slopes", selected: false }).waitFor();
+      await ask.waitFor({ state: "hidden" });
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();

@@ -314,6 +314,7 @@ export default function (app: App) {
         sanitize,
         asked: l.stopped,
         drew,
+        built: b.problems,
       });
       if (end.crash) l.shapes?.explain(end.crash);
       if (l.curves) runs.keep(workspace, request.path, l.state.began ?? Date.now(), !!end.ok, program, l.curves.tables);

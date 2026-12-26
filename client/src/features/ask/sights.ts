@@ -12,6 +12,7 @@ import { hints } from "../shapes/shapes.svelte";
 import { machine } from "../trace/machine.svelte";
 import { said } from "../trace/say";
 import { charts, type Table } from "../../../../shared/curves";
+import { asks } from "../../../../shared/practice";
 import type { Problem } from "../../../../shared/types";
 
 const AROUND = 200;
@@ -113,7 +114,7 @@ export function watch() {
             r.args !== undefined && `Arguments: ${r.args}`,
             fence("Input", r.stdin),
             fence("Got", r.got),
-            fence("Expected", r.want),
+            fence(asks(r.op), r.want),
             r.error && `Error: ${r.error}`,
             r.message && r.message !== r.error && r.message.slice(0, 1500),
             r.own && `In their code: ${r.own.path}:${r.own.line}`,

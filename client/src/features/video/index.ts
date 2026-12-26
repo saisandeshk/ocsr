@@ -48,7 +48,7 @@ registerFinder({
           title: s.title,
           text: `${clock(s.at)}  ${marked(s.text, q)}`,
           icon: CirclePlay,
-          run: () => void openLink(clipUrl({ on: "youtube", id: s.id, start: Math.floor(s.at) })).catch(fail),
+          run: () => void openLink(clipUrl({ on: "youtube", id: s.id }, s.at)).catch(fail),
         })),
 });
 registerSlot({ place: "bar", id: "video", order: 10, when: () => !!away(), load: () => import("./Away.svelte") });

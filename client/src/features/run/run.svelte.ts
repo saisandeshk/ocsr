@@ -373,7 +373,11 @@ class Runner {
     if (!c?.path || !c.line) return;
     ide.mark("run", c.path, [
       { line: c.line, whole: true, class: "crash" },
-      { line: c.line, after: `${c.what}. ${c.why || ""}`.trim().slice(0, 180), afterClass: "crash-says" },
+      {
+        line: c.line,
+        after: `${c.what}. ${c.why || ""}`.replaceAll("`", "").trim().slice(0, 180),
+        afterClass: "crash-says",
+      },
     ]);
   }
   /** Squiggles for what the compiler said. When a language server says the same, it is left to say it. */

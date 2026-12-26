@@ -686,7 +686,7 @@ class Ide {
         if (v) e.restoreViewState(v);
         else if (at && at[0] <= m.getLineCount()) {
           e.setPosition({ lineNumber: at[0], column: at[1] });
-          e.setScrollTop(e.getTopForLineNumber(at[2]));
+          e.setScrollTop(at[2] > 1 ? e.getTopForLineNumber(at[2]) : 0); // over the first line is some air
         }
       }
     }

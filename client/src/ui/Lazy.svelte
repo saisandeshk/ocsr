@@ -3,6 +3,7 @@
   import { untrack, type Component } from "svelte";
   import { link, on } from "../core/events.svelte";
   import { prepare, prepared } from "../core/registry";
+  import Button from "./Button.svelte";
   let { load, props = {} }: { load: () => Promise<{ default: Component<any> }>; props?: Record<string, any> } =
     $props();
   let View = $state.raw<Component<any> | undefined>(untrack(() => prepared(load)));
@@ -26,6 +27,18 @@
   });
 </script>
 
-{#if View}<View {...props} />{:else if failed}<p class="faint" style="padding:16px">
-    This part did not load. {link.up ? "Reload the window to try again." : "It comes when the connection is back."}
+{#if View}<View {...props} />{:else if failed}<p class="faint" role="alert">
+    This part did not load. {#if link.up}<Button size="s" onclick={() => location.reload()}>
+        Reload the window
+      </Button>{:else}It comes when the connection is back.{/if}
   </p>{/if}
+
+<style>
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 16px;
+  }
+</style>

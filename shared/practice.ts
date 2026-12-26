@@ -51,13 +51,32 @@ export type Checkable = {
   solution?: boolean;
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
 } | null;
+const ASKED: Record<string, string> = {
+  "<": "Less than",
+  "<=": "At most",
+  ">": "More than",
+  ">=": "At least",
+  "!=": "Not",
+  "is not": "Not",
+  in: "In",
+  "not in": "Not in",
+  "is close to": "Close to",
+  "prints, in any order": "In any order",
+};
+/** What stands before the side a test asks for: `assert slope > 0.15` does not expect 0.15. */
+export const asks = (op?: string) => ASKED[op ?? ""] ?? "Expected";
 /** Two texts as runs of what is alike and what is not, by word: [text, where it stands: both, only the first, only the second]. */
 export function differ(a: string, b: string): { a: [string, boolean][]; b: [string, boolean][] } {
-  // Where a number only has to be about right, 2.9999999 is no difference: what is far off should be seen at once.
+  // Where a number only has to be about right, 2.9999999 is no difference, nor are the spaces with which numpy fills its
+  // columns: what is far off should be seen at once.
   if (b.startsWith("about ")) {
     const d = apart(a, b.slice(6), (x, y) => {
       const [m, n] = [Number(x), Number(y)];
-      return x === y || (/\d/.test(x) && /\d/.test(y) && Math.abs(m - n) <= 1e-3 * Math.max(1, Math.abs(n)));
+      return (
+        x === y ||
+        !(x.trim() || y.trim()) ||
+        (/\d/.test(x) && /\d/.test(y) && Math.abs(m - n) <= 1e-3 * Math.max(1, Math.abs(n)))
+      );
     });
     if (d.a.some((p) => p[1]) || d.b.some((p) => p[1])) return { a: d.a, b: [["about ", false], ...d.b] };
   }

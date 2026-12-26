@@ -309,7 +309,8 @@ function configure(lang: string) {
       ['"', '"'],
       ["'", "'"],
       ["`", "`"],
-      ["*", "*"],
+      // Around a word it is stress in a text. In C a star over what is selected is the beginning of *p.
+      ...(lang === "markdown" ? [["*", "*"]] : []),
     ].map(([open, close]) => ({ open, close })),
     ...indentation(lang),
     folding: lang === "python" ? { offSide: true } : undefined,
