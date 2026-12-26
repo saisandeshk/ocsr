@@ -140,7 +140,7 @@
         {r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s`}
       </span>{/if}
     <span class="end">
-      {#if (r || beside.on) && !checker.what?.hunt}<Button
+      {#if (r || (beside.on && checker.has)) && !checker.what?.hunt}<Button
           look="quiet"
           size="s"
           icon={HandHelping}
