@@ -11,7 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { whereIs, type Stop, type Walk, type WalkLine } from "../../../shared/walk.ts";
+import { whereIs, whereNow, type Stop, type Walk, type WalkLine } from "../../../shared/walk.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import type { Mind } from "../../mind.ts";
@@ -238,7 +238,7 @@ export default function (app: App) {
       let code = "";
       try {
         const lines = readFileSync(inside(dir, s.path), "utf8").split(/\r?\n/);
-        const at = whereIs(lines, s);
+        const at = whereNow(lines, s);
         if (at) code = lines.slice(at.from - 1, at.to).join("\n");
       } catch {}
       return `## ${s.title} (${s.path})\n${s.text}${code ? `\n\`\`\`\n${code}\n\`\`\`` : ""}`;

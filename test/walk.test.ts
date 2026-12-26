@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
-import { titleOf, whereIs, type Walk, type WalkLine } from "../shared/walk.ts";
+import { titleOf, whereIs, whereNow, type Walk, type WalkLine } from "../shared/walk.ts";
 import { gather, listed, outline, outlines, wordsOf } from "../server/modules/walks/gather.ts";
 import { chosen, heard } from "../server/modules/walks/index.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
@@ -65,6 +65,28 @@ test("a place is found again after lines have moved, by how its first line reads
   assert.equal(titleOf({ root: "a/nano", wish: "" }, "W"), "Around nano");
   assert.equal(titleOf({ root: "", wish: "" }, "W"), "Around W");
   assert.equal(titleOf({ root: "a", wish: "How it learns" }, "W"), "How it learns");
+});
+
+test("a first line that somebody has changed is still the same line, and another function is not", () => {
+  const was = [
+    "class V:",
+    "    def add(self, other):",
+    "        return 1",
+    "",
+    "    def mul(self, other):",
+    "        return 2",
+  ];
+  const add = { from: 2, to: 3, see: "def add(self, other):" };
+  const now = (line: string, s = add) => whereNow(["import x", ...was.with(1, line)], s);
+  assert.deepEqual(now(was[1]), { from: 3, to: 4 });
+  assert.deepEqual(now("    def add(self, other, scale=1):"), { from: 3, to: 4 }, "one more");
+  assert.deepEqual(now("    def add(self):"), { from: 3, to: 4 }, "one less");
+  assert.equal(now(""), null, "it is gone, and the next one is not it");
+  assert.equal(now("    def sub(self, other):"), null);
+  const x = { from: 2, to: 2, see: "x = Value(-4.0)" };
+  assert.deepEqual(now("x = Value(3.0)", x), { from: 3, to: 3 });
+  assert.equal(now("x = other(3.0)", x), null);
+  assert.equal(whereNow([...Array(200).fill(""), "x = Value(3.0)"], x), null, "not so far away");
 });
 
 test("a stop is taken when its place is in the code, and not otherwise", () => {
@@ -370,6 +392,92 @@ test(
       await p.keyboard.press("Alt+Shift+G");
       await p.getByRole("option", { name: "Around small seen" }).click();
       await walk.getByRole("button", { name: /It counts to four/ }).waitFor();
+      assert.deepEqual(a.errors, []);
+    } finally {
+      await a.browser.close();
+    }
+  },
+);
+
+test(
+  "in the window: whoever writes in the code of a stop keeps its lines marked, where they are by then",
+  { timeout: 60_000 * patience },
+  async () => {
+    await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+    const { id } = (await d.api("POST", "/workspaces", { name: "Written in" })).data;
+    const file = join(d.home, "workspaces", id, "small/model.py");
+    put(join(d.home, "workspaces", id, "small"));
+    await d.api("POST", "/walks/" + id, { root: "small" });
+    const { page: p, ...a } = await openApp(d, { theme: "dark" });
+    p.setDefaultTimeout(8000 * patience);
+    try {
+      await a.go("#/w/" + id);
+      await p.locator(".ide").first().waitFor();
+      await p.keyboard.press("Alt+Shift+G");
+      await p.getByRole("option", { name: /Around small/ }).click();
+      const walk = p.getByRole("region", { name: "A walk through the code" });
+      await walk.getByRole("button", { name: /One number comes out/ }).click();
+      const label = (at: string) => walk.getByRole("button", { name: "model.py " + at, exact: true }).waitFor();
+      /** The first marked line is the one that is meant, and so many are marked. */
+      const marked = (first: string, n: number) =>
+        p.waitForFunction(
+          ([first, n]) => {
+            const all = (of: string) => [...document.querySelectorAll(".monaco-editor " + of)];
+            const top = (e?: Element) => e?.getBoundingClientRect().top ?? NaN;
+            const line = all(".view-lines .view-line").find((l) =>
+              l.textContent!.replace(/\s+/g, " ").includes(first as string),
+            );
+            return all(".walk-edge").length === n && Math.abs(top(line) - top(all(".walk-lines")[0])) < 2;
+          },
+          [first, n] as const,
+        );
+      const saved = async (text: string) => {
+        for (let i = 0; !readFileSync(file, "utf8").includes(text); i++) {
+          assert.ok(i < 400, "it is written down");
+          await p.waitForTimeout(25);
+        }
+      };
+      await label("7–9");
+      await marked("def forward", 3);
+      // Above them, and what the editor draws for its own sake afterwards changes nothing about it.
+      await p.locator(".monaco-editor .view-lines").click();
+      await p.keyboard.press("Control+Home");
+      await p.keyboard.type("# one\n# two\n");
+      await saved("# two\nimport torch");
+      await label("9–11");
+      await marked("def forward", 3);
+      // In the first of them.
+      for (let i = 0; i < 6; i++) await p.keyboard.press("ArrowDown");
+      await p.keyboard.press("End");
+      await p.keyboard.press("ArrowLeft");
+      await p.keyboard.press("ArrowLeft");
+      await p.keyboard.type(", k=1");
+      await saved("def forward(self, x, k=1):");
+      await walk.getByRole("button", { name: "Back" }).click();
+      await walk.getByRole("heading", { name: "It counts to four" }).waitFor();
+      await walk.getByRole("button", { name: "Next" }).click();
+      await label("9–11");
+      await marked("def forward", 3);
+      assert.equal(await walk.getByRole("alert").count(), 0);
+      // Closed and opened again.
+      await p.locator(".monaco-editor .view-lines").click();
+      await p.keyboard.press("Alt+w");
+      await p.getByRole("tab", { name: "model.py" }).waitFor({ state: "detached" });
+      await p.keyboard.press("Control+p");
+      await p.keyboard.type("model.py");
+      await p.locator("[role=option]", { hasText: /model\.py\s*small$/ }).click();
+      await marked("def forward", 3);
+      // Thrown away, and taken back.
+      await p.locator(".monaco-editor .view-line", { hasText: "forward" }).first().click();
+      await p.keyboard.press("Home");
+      for (let i = 0; i < 3; i++) await p.keyboard.press("Shift+ArrowDown");
+      await p.keyboard.press("Shift+Home");
+      await p.keyboard.press("Delete");
+      await walk.getByRole("alert").getByText("These lines have changed since").waitFor();
+      await p.locator(".monaco-editor .walk-lines").first().waitFor({ state: "detached" });
+      await p.keyboard.press("Control+z");
+      await walk.getByRole("alert").waitFor({ state: "detached" });
+      await marked("def forward", 3);
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();

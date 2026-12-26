@@ -1,5 +1,5 @@
 // "Show me around": which code there is to be shown around in, and the lines of a stop, marked in the editor.
-import { lastName, titleOf, whereIs, type Stop, type Walk, type WalkLine } from "../../../../shared/walk";
+import { lastName, titleOf, whereNow, type Stop, type Walk, type WalkLine } from "../../../../shared/walk";
 import { repoAt } from "../../../../shared/take";
 import type { Source, WorkspaceCard } from "../../../../shared/types";
 import { api } from "../../core/api";
@@ -11,8 +11,11 @@ import { ide } from "../../ide/ide.svelte";
 import { asking } from "../ask/ask.svelte";
 import { take } from "../take/take.svelte";
 
+/** Said at a stop whose lines are gone. */
+export const CHANGED = "These lines have changed since, and are not to be found any more.";
 const OWNER = "walk";
 const WORD = "walk-word";
+const spot = (s: Stop) => `${s.path} ${s.from}`;
 class Walks {
   /** What was made in this workspace, the newest first. */
   lines = $state.raw<WalkLine[]>([]);
@@ -90,10 +93,10 @@ class Walks {
     if (follow) await ide.open(s.path, open);
     if (turn !== this.turn || !o.here()) return "";
     const lines = this.linesOf(s);
-    const at = lines && whereIs(lines, s);
+    const at = lines && whereNow(lines, s);
     this.leave();
-    if (!at) return lines ? "These lines have changed since, and are not to be found any more." : "";
-    ide.mark(OWNER, s.path, [{ line: at.from, endLine: at.to, whole: true, class: "walk-lines", margin: "walk-edge" }]);
+    if (!at) return lines ? CHANGED : "";
+    this.mark(s, at);
     if (!follow || ide.active !== s.path) return "";
     // Where they are now is known only from the text. When the editor itself is still on its way, it goes there as soon as it comes.
     await ide.open(s.path, { ...open, line: at.from });
@@ -115,8 +118,31 @@ class Walks {
       () => false,
     );
   }
+  /** The stop whose lines are marked. */
+  private marked = "";
+  private mark(s: Stop, at: { from: number; to: number }) {
+    this.marked = spot(s);
+    ide.mark(OWNER, s.path, [{ line: at.from, endLine: at.to, whole: true, class: "walk-lines", margin: "walk-edge" }]);
+  }
+  /** Where the lines of a stop are now, if its file is open. What is marked moves along while somebody writes. */
+  place(s: Stop): { from: number; to: number } | null {
+    const lines = this.linesOf(s);
+    if (!lines) return null;
+    if (this.marked !== spot(s)) return whereNow(lines, s);
+    const [r] = ide.marked(OWNER, s.path);
+    const left = r && !r.isEmpty() && lines.slice(r.startLineNumber - 1, r.endLineNumber).some((l) => l.trim());
+    return left ? { from: r.startLineNumber, to: r.endLineNumber } : null;
+  }
+  /** Somebody has written in the file of the stop in front. Lines that were thrown away are marked again when they come back. */
+  follow(s: Stop) {
+    const at = this.place(s);
+    if (!at) this.leave();
+    else if (this.marked !== spot(s)) this.mark(s, at);
+    return at;
+  }
   private linesOf = (s: Stop) => ide.docs.all.get(s.path)?.model.getLinesContent();
   leave = () => {
+    this.marked = "";
     ide.unmark(OWNER);
     ide.unmark(WORD);
   };
@@ -124,7 +150,7 @@ class Walks {
   word(s: Stop, said: string): { line: number; column: number; endColumn: number } | null {
     const w = said.split(/\s*(?:\.{3}|…)/)[0].trim();
     const lines = this.linesOf(s);
-    const at = lines && whereIs(lines, s);
+    const at = this.place(s);
     if (!at || !w) return null;
     // A name is not found inside of another. One that stands alone comes before one that belongs to something, as in `self.x`.
     const it = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (/\w$/.test(w) ? "(?!\\w)" : "");
