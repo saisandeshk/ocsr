@@ -69,6 +69,31 @@ test("without the key the desk is locked", async () => {
   assert.equal(r.status, 401);
 });
 
+test("nobody without the key can end the desk, whatever they send and however they leave", async () => {
+  const at = `127.0.0.1:${d.port}`;
+  const knock = (path: string, host: string, more = "", leave = false) =>
+    new Promise<string>((done) => {
+      let said = "";
+      const s = connect(d.port, "127.0.0.1", () =>
+        s.write(
+          `GET ${path} HTTP/1.1\r\nHost: ${host}\r\nOrigin: https://evil.example\r\n${more}Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`,
+          "latin1",
+          () => leave && s.resetAndDestroy(),
+        ),
+      );
+      s.on("data", (b) => (said += b));
+      s.on("error", () => {}).on("close", () => done(said));
+    });
+  const up = async () => assert.equal((await fetch(d.base + "/health")).status, 200);
+  await knock("//", at);
+  await up();
+  await knock("/", `p8080.localhost:${d.port}`, `X-Ocsr-Pass: ${"\u00e9".repeat(43)}\r\n`);
+  await up();
+  // A page that is closed in the very moment.
+  for (let i = 0; i < 40; i++) await knock("/ws/events", at, "", true);
+  await up();
+  assert.match(await knock("/ws/events", at), /^HTTP\/1\.1 401 /);
+});
 test("an address on the reader's own machine or network is not fetched for a page", async () => {
   // web.ts looks pages up and refuses private targets. The server does not import the test's DNS, so a numeric private
   // address is the honest probe.

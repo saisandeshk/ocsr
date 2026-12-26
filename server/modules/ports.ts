@@ -54,8 +54,10 @@ function holder(socket: string) {
 
 export default function (app: App) {
   const pass = createHmac("sha256", app.config.key).update("ports").digest("base64url");
-  const same = (v: unknown, what = pass) =>
-    typeof v === "string" && v.length === what.length && timingSafeEqual(Buffer.from(v), Buffer.from(what));
+  const same = (v: unknown, what = pass) => {
+    const [a, b] = [Buffer.from(typeof v === "string" ? v : ""), Buffer.from(what)];
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
   const cookie = /(?:^|;\s*)ocsr-port=([^;]+)/;
   // The helper brings the desk's key itself, where the browser would leave a cookie out.
   const may = (req: IncomingMessage) =>
