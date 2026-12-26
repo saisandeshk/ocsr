@@ -33,6 +33,13 @@ function start() {
     ":where(html) { scrollbar-width: thin } img[data-ocsr=ink] { filter: invert(1) hue-rotate(180deg); background: none !important } img:is([data-ocsr=paper], [data-ocsr=sheet]) { filter: invert(.94) hue-rotate(180deg) } img[data-ocsr=sheet] { background: #fff !important } img[data-ocsr=bright] { filter: brightness(.86) }",
   );
   document.adoptedStyleSheets.push(small);
+  // A page that is dark by itself seldom tells the browser, which then puts a white bar beside it.
+  const bar = new CSSStyleSheet();
+  bar.replaceSync(":where(html) { scrollbar-color: #6b6b6b transparent }");
+  const bars = (/** @type {boolean} */ dark) => {
+    const others = document.adoptedStyleSheets.filter((s) => s !== bar);
+    document.adoptedStyleSheets = dark ? [...others, bar] : others;
+  };
   const unveil = () => {
     if (!document.adoptedStyleSheets.includes(veil)) return;
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== veil);
@@ -499,6 +506,7 @@ function start() {
   async function darken() {
     const mine = ++turn;
     if (!now.dark) {
+      bars(false);
       if (worn) {
         worn = "";
         DarkReader.disable();
@@ -516,6 +524,7 @@ function start() {
     await new Promise((done) => (document.hidden ? done(0) : requestAnimationFrame(done)));
     if (mine !== turn) return;
     if (now.force || !isDark()) wear();
+    else bars(!dim());
     // A page that becomes smaller does so before it is seen.
     if (now.role === "site" && check())
       await new Promise((done) => {

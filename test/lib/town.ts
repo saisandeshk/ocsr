@@ -43,6 +43,10 @@ export const town = () =>
         return html(page("The second page", `<h1>Second</h1><a id="one" href="/">One</a>${long}`));
       case "/bare": // as a first web server answers
         return html("<title>Bare</title><h1>Bare</h1><p>Nothing here says what color it is.</p>");
+      case "/night": // dark by its own choice, without telling the browser
+        return html(
+          `<title>Night</title><style>html { background: #151515; color: #ddd }</style><h1>Night</h1><p style="height: 3000px">Words.</p>`,
+        );
       case "/pending": // its styles take longer than the veil over a page waits; and only its body has a color
         return html(`<title>Pending</title><link rel="stylesheet" href="/pending.css"><h1>Pending</h1><p>Words.</p>`);
       case "/pending.css":

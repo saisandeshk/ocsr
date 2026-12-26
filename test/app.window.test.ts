@@ -324,6 +324,16 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await h.until(async () => (await under()) === "", "dark again");
   });
 
+  test("a page that is dark by itself keeps its colors, and has no white bar beside it", async () => {
+    const night = t.url.replace("town.", "night.") + "/night"; // the other host has been told to be dark
+    await go(night);
+    const f = await h.site(night);
+    const of = (name: string) =>
+      f.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n), name);
+    await h.until(async () => (await of("scrollbar-color")) !== "auto", "a dark bar");
+    assert.equal(await of("background-color"), "rgb(21, 21, 21)");
+  });
+
   test("a page whose styles are late shows no white meanwhile, and the color of its body is that of the whole page", async () => {
     await go(t.url + "/pending");
     const f = await at("/pending");
