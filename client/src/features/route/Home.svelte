@@ -40,7 +40,7 @@
     </ol>
     {#if now}<button class="step" onclick={() => openStep(now)}>
         <span class="mark"><ArrowRight size={16} strokeWidth={1.75} /></span><b>{verb(now.at)}: {now.at.title}</b>
-        <span class="do"><Said text={now.at.do} /></span>
+        <span class="do"><Said text={now.at.do} plain /></span>
       </button>{:else}<p>
         You have been all the way. <button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>
       </p>{/if}
