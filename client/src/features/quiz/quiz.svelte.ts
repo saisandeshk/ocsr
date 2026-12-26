@@ -52,7 +52,11 @@ class Quizzes {
       return void toast("There is too little text here to ask about. Choose a longer stretch.");
     this.open(await api.post<Quiz>("/quiz/" + ws, { about: aboutOf(s, from), text }));
   }
-  open = (q: Pick<Quiz, "id" | "about">) => desk.add({ kind: "quiz", ref: q.id, title: q.about.title, by: q.about.of });
+  open(q: Pick<Quiz, "id" | "about">) {
+    // What was explained a moment ago would stand under the question, and leave it no room.
+    if (asking.open) asking.hide();
+    desk.add({ kind: "quiz", ref: q.id, title: q.about.title, by: q.about.of });
+  }
 }
 export const quizzes = new Quizzes();
 

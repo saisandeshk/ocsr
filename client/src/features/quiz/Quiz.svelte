@@ -353,7 +353,7 @@
     flex-direction: column;
     height: 100%;
     background: var(--surface);
-    container-type: inline-size;
+    container-type: size;
   }
   header {
     flex: none;
@@ -430,7 +430,7 @@
   article {
     width: min(652px, 100cqw - 48px);
     margin: 0 auto;
-    padding: max(26px, 7vh) 0 32px;
+    padding: clamp(12px, 7cqh, 64px) 0 32px;
   }
   .q {
     font-size: calc(var(--read) + 3px);

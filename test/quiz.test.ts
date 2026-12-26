@@ -280,6 +280,14 @@ test(
       await p.getByRole("button", { name: "Show the answer" }).click();
       await p.getByRole("button", { name: "Open what explains it" }).click();
       await p.getByRole("tab", { name: "A lecture on slopes", selected: true }).waitFor();
+      // Ask is open there with its answers. It would leave the questions no room, and stand under them.
+      const ask = p.getByRole("region", { name: "Ask", exact: true });
+      await p.keyboard.press("Alt+q");
+      await ask.waitFor();
+      await p.getByRole("button", { name: "Check yourself" }).waitFor();
+      await p.keyboard.press("Alt+Shift+Q");
+      await p.getByRole("tab", { name: "A lecture on slopes", selected: false }).waitFor();
+      await ask.waitFor({ state: "hidden" });
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();

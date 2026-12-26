@@ -35,6 +35,12 @@
 
   let log: HTMLElement;
   let version = $state(0);
+  let front = desk.ws?.active;
+  $effect(() => {
+    if (desk.ws?.active === front) return;
+    front = desk.ws?.active;
+    untrack(() => asking.room(false));
+  });
   const side = $derived(prefs.drawerSide === "right");
   const offers = $derived.by(() => {
     const own = asking.passage ? ["Explain this", "Draw it", "Give me an example", "Why is it so?"] : [];

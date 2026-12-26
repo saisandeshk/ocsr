@@ -134,9 +134,9 @@ class Asking {
     this.wanted = false;
     this.field.focus();
   }
-  /** A picture needs more room than words. It is given back with the next question, unless the reader has moved the edge. */
+  /** A picture needs more room than words. It is given back with the next question or another page, unless the reader has moved the edge. */
   private lent: { was: number; now: number } | null = null;
-  private room(draw: boolean) {
+  room(draw: boolean) {
     const at = desk.size("drawer", 0.62);
     if (draw && prefs.drawerSide !== "right" && at > 0.36) {
       this.lent = { was: at, now: 0.3 };
