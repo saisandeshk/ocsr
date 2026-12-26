@@ -22,7 +22,7 @@ registerSlot({
   id: "ask",
   order: 45,
   title: "Asking",
-  also: "helper claude codex",
+  also: "who helps help me answers helper assistant claude codex account",
   load: () => import("./Settings.svelte"),
 });
 

@@ -184,6 +184,19 @@ test("what can be set is found by the name it has in other editors, and is ready
       .waitFor();
     await keyboard.press("Escape");
   }
+  // Who helps is on a page of its own, and the arrow keys go on to the others.
+  await keyboard.press("Control+K");
+  await keyboard.type("who helps");
+  await a.page.locator("#found .label").first().filter({ hasText: "Settings" }).waitFor();
+  await keyboard.press("Enter");
+  const page = (name: string) => a.page.locator("dialog nav [aria-current=page]:focus", { hasText: name }).waitFor();
+  await page("Asking");
+  await keyboard.press("ArrowUp");
+  await page("Reviews");
+  await keyboard.press("Home");
+  await page("Look");
+  await a.page.getByText("Reading size").waitFor();
+  await keyboard.press("Escape");
   // What one learns about comes before it.
   await keyboard.press("Control+K");
   await keyboard.type("count");

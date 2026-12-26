@@ -4,6 +4,7 @@
   import { command } from "../core/commands.svelte";
   import { prefs, setPref, type Prefs } from "../core/prefs.svelte";
   import { registerFinder, slots } from "../core/registry";
+  import { arrows } from "../ui/arrows";
   import Choice from "../ui/Choice.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import Lazy from "../ui/Lazy.svelte";
@@ -107,7 +108,7 @@
   </div>{/snippet}
 <Dialog bind:open title="Settings" width={680}>
   <div class="cols">
-    <nav aria-label="Settings">
+    <nav aria-label="Settings" {@attach arrows(true)}>
       {#each pages as [id, label]}<!-- svelte-ignore a11y_autofocus --><button
           autofocus={page === id}
           aria-current={page === id ? "page" : undefined}

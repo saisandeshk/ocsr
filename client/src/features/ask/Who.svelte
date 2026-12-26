@@ -10,6 +10,7 @@
   import { run } from "../../core/commands.svelte";
   import { on } from "../../core/events.svelte";
   import { settled } from "../../core/prefs.svelte";
+  import { arrows } from "../../ui/arrows";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import { asking } from "./ask.svelte";
@@ -26,15 +27,6 @@
     looking = true;
     await asking.look();
     looking = false;
-  }
-  /** The first one has the keys, and the arrows go on from there. */
-  function key(e: KeyboardEvent & { currentTarget: HTMLElement }) {
-    const all = [...e.currentTarget.querySelectorAll("button")];
-    const at = all.indexOf(document.activeElement as HTMLButtonElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    all[Math.max(0, Math.min(to, all.length - 1))].focus();
   }
   $effect(() => on("reconnected", () => void (open && look())));
   async function pick(using: string) {
@@ -53,8 +45,7 @@
         Ask about what you read, be quizzed on it, get exercises made for it. Claude does this through a command on your
         machine, on the plan that it is signed in to.
       </p>
-      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-      <ul onkeydown={key}>
+      <ul {@attach arrows()}>
         {#each asking.people as p, i (p.value)}<li>
             <!-- svelte-ignore a11y_autofocus --><button autofocus={i === 0} onclick={() => pick(p.value)}>
               <code>{p.label}</code>{#if asking.spent[p.value]}<span>{asking.spent[p.value]}</span>{/if}<ArrowRight
