@@ -31,6 +31,7 @@ import days from "./modules/days.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 import said from "./modules/said.ts";
+import chapters from "./modules/chapters.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
 import mind from "./mind.ts";
@@ -76,5 +77,6 @@ export const modules: Record<string, Module> = {
   ask,
   quiz,
   made,
+  chapters,
   take,
 };

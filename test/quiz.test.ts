@@ -263,11 +263,13 @@ test(
       await quiz.getByRole("button", { name: "Explained at 1:05" }).click();
       await p.getByRole("tab", { name: "A lecture on slopes", selected: true }).waitFor();
       const kept = async () => (await d.api("GET", "/workspaces/" + v)).data;
-      for (let i = 0; (await kept()).active !== "v1"; i++) {
-        assert.ok(i < 100, "it is in front");
+      // A little before it was said.
+      for (let i = 0; ; i++) {
+        const { active, sources } = await kept();
+        if (active === "v1" && sources[0].at?.seconds === 62) break;
+        assert.ok(i < 100, `it is in front, at its place: ${JSON.stringify(sources[0].at)}`);
         await p.waitForTimeout(50);
       }
-      assert.equal((await kept()).sources[0].at.seconds, 62, "a little before it was said");
       const quizzed = (await kept()).sources[1].ref;
       // And from Review: what was missed is asked first, and leads there.
       await d.api("PATCH", "/workspaces/" + v, { active: (await kept()).sources[1].id });
