@@ -201,66 +201,42 @@
   /** What the page says: what can be seen of it, all of it, or a section. */
   const words = (what: { all?: boolean; part?: number } = {}) => answer("looks", { ask: "look", ...what });
 
-  /* ── Is it a course? ── */
+  /* ── What is it: a course, the page of a lecture? ── */
   const page = $derived(addressOf(url));
-  /** What there is to follow on a page, in a few words. */
-  let course = $state.raw({ page: "", says: "" });
+  /** What there is to follow on it, in a few words, and the film that it was made for. */
+  let holds = $state.raw({ page: "", course: "", film: "" });
   const known = $derived(followed(url));
   /** The other pages of a course that one follows are not another course. */
   const part = $derived(!!roadmap.own?.some((r) => within(url, r)));
   void roadmap.load();
-  let drawing: Promise<string | undefined> | null = null;
-  /** What the page shows, as HTML. Two that ask at once get the same. */
-  const drawn = () =>
-    (drawing ??= (live ? answer("page", { ask: "page" }) : Promise.resolve("")).then((html) => {
-      drawing = null;
-      return html || undefined;
-    }));
+  const drawn = async () => (live ? await answer("page", { ask: "page" }) : "") || undefined;
   $effect(() => {
     const to = page;
-    if (!active || loading || bad || mine || part || !roadmap.own || (live && trail.i < 0)) return;
-    if (untrack(() => course.page) === to) return;
+    if (!active || loading || bad || mine || !roadmap.own || (live && trail.i < 0)) return;
+    if (untrack(() => holds.page) === to) return;
     let t = 0;
-    // Some are drawn by scripts, and are not there yet when the page is.
+    // Some pages are drawn by scripts, and players are put there by them. Those are not there yet when the page is.
     const look = (wait: number, last: boolean) => {
       t = window.setTimeout(async () => {
         const html = await drawn();
         const { spot } = await import("../course/spot");
-        const says = await spot(url, html);
+        const [course, films] = await Promise.all([
+          part ? "" : spot(url, html),
+          html ? filmsIn(html, url) : ask(url).then((l) => l?.films ?? []),
+        ]);
         if (to !== page) return;
-        if (says || last) course = { page: to, says };
-        else look(3000, true);
+        const had = holds.page === to ? holds : { course: "", film: "" };
+        holds = { page: to, course: course || had.course, film: filmOf(films) || had.film };
+        if (!last && !(part ? holds.film : holds.course)) look(3000, true);
       }, wait);
     };
     look(500, !live);
     return () => clearTimeout(t);
   });
   const track = async () => follow(url, await drawn());
-
-  /* ── Is there a film on it? ── */
-  /** The one that a page was made for, such as that of a lecture. */
-  let film = $state.raw({ page: "", url: "" });
-  $effect(() => {
-    const to = page;
-    if (!active || loading || bad || mine || (live && trail.i < 0)) return;
-    if (untrack(() => film.page) === to) return;
-    let t = 0;
-    // Players are put into a page by its scripts, a moment later.
-    const look = (wait: number, last: boolean) => {
-      t = window.setTimeout(async () => {
-        const html = await drawn();
-        const films = html ? filmsIn(html, url) : ((await ask(url))?.films ?? []);
-        if (to !== page) return;
-        if (films.length || last) film = { page: to, url: filmOf(films) };
-        else look(2500, true);
-      }, wait);
-    };
-    look(700, !live);
-    return () => clearTimeout(t);
-  });
-  /** With its transcript, its chapters and questions. On a route it is the same step. */
+  /** The film itself: with its transcript, its chapters and questions. On a route it is the same step. */
   async function watch() {
-    const s = await identify(film.url);
+    const s = await identify(holds.film);
     if (!s) return;
     const { step } = source;
     desk.add({ ...s, ...(step ? { step, title: source.title } : {}) }, { after: id });
@@ -808,7 +784,7 @@
         >
           <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
         </Button>{/if}
-      {#if film.url && film.page === page}<Button
+      {#if holds.film && holds.page === page}<Button
           look="quiet"
           size="s"
           icon={CirclePlay}
@@ -834,11 +810,11 @@
           onclick={() => void renew(known!)}
         >
           Look again
-        </Button>{:else if course.page === page && course.says && !known && !part}<Button
+        </Button>{:else if holds.course && holds.page === page && !known && !part}<Button
           look="quiet"
           size="s"
           icon={Milestone}
-          about={course.says}
+          about={holds.course}
           onclick={() => void track()}
         >
           Follow
