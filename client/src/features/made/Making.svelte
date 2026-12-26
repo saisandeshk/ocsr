@@ -17,6 +17,7 @@
   import { html } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import Station from "../topic/Station.svelte";
+  import Another from "../ask/Another.svelte";
   import { makings } from "./made.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -96,7 +97,7 @@
       >
         {gone || m?.why}{#snippet action()}{#if m?.step === "failed"}<Button icon={RotateCw} {busy} onclick={again}>
               Try again
-            </Button>{/if}{/snippet}
+            </Button><Another error={m.why} {again} />{/if}{/snippet}
       </Blank>
     {:else}<div class="page">
         <p class="eyebrow">

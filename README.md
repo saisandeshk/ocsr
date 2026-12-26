@@ -29,7 +29,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 
 ## Know whether you have understood it
 
-What you bring along yourself is worked with like a lesson that was written for this desk. Whatever asks, answers or draws thinks with the `claude` command on your machine, or with a model of your own. It is off until you choose one, and all the rest works without it.
+What you bring along yourself is worked with like a lesson that was written for this desk. Whatever asks, answers or draws thinks with the `claude` command on your machine, or with a model of your own. It is off until you choose one, and all the rest works without it. Whoever has several accounts, `claude` and `claude-work`, goes on with the other in one press when the first has reached its limit.
 
 - **Quiz me** (`Alt+Shift+Q`). Three questions about the chapter you have just heard, the section you have just read, or all of it. You answer in your own words, and it says what was right, what is missing, and where that is explained: one click leads back to the second or the paragraph. What you missed comes back in your reviews.
 - **Give me an exercise** (`Alt+P`). A small task made from what is in front of you, in Python or C, with a starting point and tests. The tests have been tried on a solution before you see them, and on the empty start, where they have to fail. After it comes the same, one step harder.
