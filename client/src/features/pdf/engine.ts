@@ -73,7 +73,7 @@ export async function draw(
   if (!o.dark) return bitmap;
   // Seen in a part of the page, they are placed in that part already.
   const images = seen ?? known!.images.map((v, i) => (i % 2 ? (v * o.h - a.y) / a.h : (v * o.w - a.x) / a.w));
-  return darken(bitmap, images);
+  return darken(bitmap, images, Math.min(20, 14 * o.scale));
 }
 /** A piece of a page as it lies in the file, with a little room around it. */
 export function drawCut(page: PDFPageProxy, [x0, y0, x1, y1]: Box, scale: number, dark: boolean, signal: AbortSignal) {

@@ -145,19 +145,18 @@
     }
   }
   function why() {
-    const text = [
-      p.said(page, spot),
-      ...cites.map((i) => paper.entries[i]).map((e) => (e.label ? `[${e.label}] ` : "") + e.text),
-    ];
-    p.shut();
-    emit("ask", {
+    const list = cites.map((i) => paper.entries[i]).map((e) => (e.label ? `[${e.label}] ` : "") + e.text);
+    const one = list.length === 1;
+    const ask = {
       part: {
         kind: "passage",
-        title: cites.length > 1 ? "the sentence and the papers it cites" : "the sentence and the paper it cites",
-        text: text.join("\n\n"),
+        title: `the sentence and the ${one ? "paper" : "papers"} it cites`,
+        text: [p.said(page, spot), ...list].join("\n\n"),
       },
-      question: cites.length > 1 ? "Why are these cited here?" : "Why is this cited here?",
-    });
+      question: one ? "Why is this cited here?" : "Why are these cited here?",
+    };
+    p.shut(); // and with it goes all that this card knows
+    emit("ask", ask);
   }
   const others = (i: number) => (p.places.get(i) ?? []).filter((x) => x.page !== page || x.at !== spot.at);
   /** One for each page. */

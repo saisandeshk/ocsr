@@ -136,6 +136,15 @@ export class Pointing {
     const box = spot.thing === undefined ? null : await this.cutOf(spot.thing).catch(() => null);
     if (held || this.rest === rest) this.open = { page, spot, held, box };
   }
+  /** The words that it belongs to have left the window, and it goes with them. */
+  passed() {
+    const o = this.open;
+    if (!o) return;
+    const b = this.r.box(o.page);
+    const [q] = this.r.rects(o.page, [o.page, o.spot.at], [o.page, o.spot.end]);
+    const y = b && q ? b.y + (q.y + q.h / 2) * b.h - this.r.top : -1;
+    if (y < 0 || y > this.r.h) this.shut();
+  }
   shut() {
     clearTimeout(this.timer);
     // The keys do not go with the card.

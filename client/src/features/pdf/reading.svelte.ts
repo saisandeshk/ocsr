@@ -291,6 +291,7 @@ export class Reading {
     this.left = el.scrollLeft;
     if (this.held) this.held = false;
     else this.grip(0, 0);
+    this.pointing.passed();
     // Who reads on where they went does not want to go back any more.
     if (this.leapt !== null && Math.abs(this.top - this.leapt) > this.h * 2.5) this.leapt = null;
   }

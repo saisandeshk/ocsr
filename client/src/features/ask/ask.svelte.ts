@@ -119,11 +119,11 @@ class Asking {
     if (!desk.ws || !(await this.helped())) return;
     const from = document.activeElement as HTMLElement | null;
     if (from && from !== document.body && !from.closest(".ask")) this.back = from;
-    if (w.part) this.passage = w.part;
     if (desk.ws.sizes.notes) desk.resize("notes", 0);
     if (!desk.ws.sizes.ask) desk.resize("ask", 1);
     if (desk.ws.view === "code") desk.setView("both");
-    await this.load();
+    await this.load(); // which lets go of what another workspace had selected
+    if (w.part) this.passage = w.part;
     if (w.question) return void this.send(w.question);
     this.wanted = true;
     await tick();

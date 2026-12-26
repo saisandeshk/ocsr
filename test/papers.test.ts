@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { fits } from "../server/modules/library/finding.ts";
 import type { Box } from "../shared/cut.ts";
 import { entryOf, joined, sentenceAt, type Paper } from "../shared/papers.ts";
-import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
+import { type Desk, openApp, patience, shown, startDesk } from "./lib/desk.ts";
 import { makePdf, type Leaf } from "./lib/pdf.ts";
 import { scratch as folder } from "./lib/scratch.ts";
 
@@ -448,12 +448,14 @@ test(
   { timeout: 60_000 * patience },
   async () => {
     const id = await send(numbered);
+    await send(makePdf([{ lines: text(500) }], { title: "On memory that nobody asks for any more" }));
     const ws = (
       await d.api("POST", "/workspaces", {
         name: "Papers",
         sources: [{ id: "s", kind: "pdf", ref: id, title: "x", at: { page: 1 } }],
       })
     ).data.id;
+    await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
     const a = await openApp(d, { width: 1400, height: 860, theme: "dark" });
     const p = a.page;
     const card = p.locator(".card.there");
@@ -569,6 +571,30 @@ test(
       await pin.hover();
       await pin.getByRole("button", { name: "Close" }).click();
       await pin.waitFor({ state: "detached" });
+      // Whoever helps is told the sentence, and what it cites.
+      let told: any;
+      await p.route("**/api/ask/*", (q) => {
+        if (q.request().method() !== "POST") return q.fulfill({ json: [] });
+        told = q.request().postDataJSON();
+        return q.fulfill({ body: `{"text":"It was the first."}\n{"done":true}\n` });
+      });
+      await words("[1]").click();
+      await card.getByRole("button", { name: "Why is this cited here?" }).click();
+      await shown(p, p.getByText("It was the first."));
+      assert.equal(told.question, "Why is this cited here?");
+      assert.match(
+        told.parts.find((x: any) => x.kind === "passage").text,
+        /^The free blocks are kept in a list, as shown in \[1\]\.\n\n\[1\] A\. Example and B\. Sample\. Lists/,
+      );
+      await p.keyboard.press("Escape");
+      // One that is on the shelf stands beside this one, and is remembered with it.
+      await words("[4-6]").click();
+      await card.getByRole("button", { name: "Open" }).nth(2).click();
+      await p.getByRole("tab", { name: "On memory that nobody asks for any more", selected: true }).waitFor();
+      await p.getByRole("tab", { name: "A Small Paper on Blocks" }).click();
+      await p.getByRole("button", { name: "How it is shown" }).click();
+      await p.getByRole("menuitem", { name: "Cited" }).click();
+      await p.getByText("Opened from here").waitFor();
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();
