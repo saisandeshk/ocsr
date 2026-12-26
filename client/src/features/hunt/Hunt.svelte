@@ -205,8 +205,8 @@
             {#if end.more}<p class="small">
                 And {end.more} more {end.more === 1 ? "line" : "lines"}.
               </p>{/if}{:else if h.state === "found"}<p class="small">You mended it the way it was meant.</p>{/if}
-          {#if h.state === "shown"}<p class="small">
-              {end.due ? `It comes back on ${day(end.due)}, for you to find it yourself.` : ""}
+          {#if h.state === "shown" && end.due}<p class="small">
+              It comes back on {day(end.due)}, for you to find it yourself.
             </p>{/if}
           <div class="do">
             {#if h.next}<Button look="path" size="l" icon={ArrowRight} onclick={() => openHunt(h!.next!.id)}>
