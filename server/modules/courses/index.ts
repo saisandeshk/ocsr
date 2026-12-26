@@ -148,8 +148,9 @@ export default function (app: App) {
   });
   app.route("PUT", "/api/routes/:id", async (c) => {
     const { id } = c.params;
-    const old = courses.read(id);
     const o = await c.json<RouteDraft & { changed?: number }>(big);
+    // Read only now: while this was on its way another window may have changed it.
+    const old = courses.read(id);
     if (o.changed !== undefined && o.changed !== old.changed)
       throw new Fail(409, "This route was changed in another window meanwhile. Open it again to go on from there.");
     // What was left out earlier stays out as well.
@@ -158,8 +159,8 @@ export default function (app: App) {
   });
   app.route("POST", "/api/routes/:id/add", async (c) => {
     const { id } = c.params;
-    const k = courses.read(id);
     const { link, title } = await c.json();
+    const k = courses.read(id);
     const [step] = clean({ stages: [{ steps: [{ title, links: [link] }] }] }, id).stages[0].steps;
     if (!step?.links.length) throw new Fail(400, "Only what has an address can be added.");
     const had = k.stages.flatMap((g) => g.steps).find((s) => s.links.some((l) => l.key === step.links[0].key));

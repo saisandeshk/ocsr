@@ -2,7 +2,7 @@
 // the lines that shared/outline.ts read in them, without long texts.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, it, test } from "node:test";
@@ -518,6 +518,25 @@ describe("on the desk", () => {
       (await d.api("POST", `/routes/${r.id}/add`, { link: own })).data.route.stages[0].steps[1].links[0].key,
       own.ref,
     );
+  });
+  test("two windows at the same moment: both things are added, and of two changes one is refused", async () => {
+    const { data: r } = await d.api("POST", "/routes", { title: "Two windows", stages: [] });
+    /** Over a tunnel a request arrives in pieces: first who asks for what, and then with what. */
+    const slowly = (method: string, path: string, body: object) =>
+      new Promise<number>((done, fail) => {
+        const q = request(`${d.base}/api${path}`, { method, headers: { Authorization: "Bearer " + d.key } }, (a) =>
+          a.resume().on("end", () => done(a.statusCode!)),
+        );
+        q.on("error", fail).flushHeaders();
+        setTimeout(() => q.end(JSON.stringify(body)), 150);
+      });
+    const now = async () => (await d.api("GET", "/routes")).data.routes.find((x: any) => x.id === r.id);
+    const add = (n: number) => slowly("POST", `/routes/${r.id}/add`, { title: "P" + n, link: { url: `${at}/${n}` } });
+    assert.deepEqual(await Promise.all([add(1), add(2)]), [200, 200]);
+    const { own, stages } = await now();
+    assert.deepEqual(stages[0].steps.map((s: any) => s.title).toSorted(), ["P1", "P2"]);
+    const put = (title: string) => slowly("PUT", "/routes/" + r.id, { title, stages, changed: own.changed });
+    assert.deepEqual((await Promise.all([put("One"), put("Other")])).toSorted(), [200, 409]);
   });
   test("a broken file harms no other, and says why it is not there", async () => {
     mkdirSync(join(d.home, "routes"), { recursive: true });
