@@ -1,13 +1,14 @@
 // "Show me around": a way through code that somebody else has written, from place to place, or through one file, or to one thing in it.
 import { FileCode, Folder, Footprints } from "@lucide/svelte";
 import { fuzzy } from "../../../../shared/fuzzy";
+import { repoAt } from "../../../../shared/take";
 import { titleOf } from "../../../../shared/walk";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { registerLookup, registerSlot, registerSource, type Found } from "../../core/registry";
+import { registerFinder, registerLookup, registerSlot, registerSource, type Found } from "../../core/registry";
 import { fail } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
-import { walks } from "./walk.svelte";
+import { around, walks } from "./walk.svelte";
 
 registerSource({ kind: "walk", label: "A walk", icon: Footprints, load: () => import("./Walk.svelte") });
 
@@ -17,6 +18,25 @@ registerSlot({
   order: 10,
   load: () => import("./Offer.svelte"),
   when: () => walks.programs.length > 0,
+});
+
+// The address of a repository: its code comes, and one is shown around in it.
+registerFinder({
+  id: "walk",
+  heading: "Show me around",
+  order: 51,
+  find: () => [],
+  link: (url) => {
+    const r = repoAt(url);
+    return r?.kind === "repo"
+      ? {
+          title: `Show me around ${r.name}`,
+          note: "Gets the code, and walks through it",
+          icon: Footprints,
+          run: () => around(url),
+        }
+      : undefined;
+  },
 });
 
 const begin = (root: string, wish = "") => void walks.start(root, wish).catch(fail);

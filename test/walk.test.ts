@@ -8,6 +8,7 @@ import { titleOf, whereIs, type Walk, type WalkLine } from "../shared/walk.ts";
 import { gather, listed, outline, outlines, wordsOf } from "../server/modules/walks/gather.ts";
 import { chosen, heard } from "../server/modules/walks/index.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
+import { forge } from "./lib/forge.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const model = `import torch
@@ -208,7 +209,9 @@ let w = "";
 before(async () => {
   writeFileSync(join(bin, "claude"), stand);
   chmodSync(join(bin, "claude"), 0o755);
-  d = await startDesk({ env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter) } });
+  d = await startDesk({
+    env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter), OCSR_ALLOW_PRIVATE: "1" },
+  });
   w = (await d.api("POST", "/workspaces", { name: "Others" })).data.id;
   put(join(d.home, "workspaces", w, "small"));
 });
@@ -350,6 +353,48 @@ test(
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();
+    }
+  },
+);
+
+test(
+  "the address of a repository is enough: the code comes, and the walk begins",
+  { timeout: 60_000 * patience },
+  async () => {
+    await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+    const dir = scratch("ocsr-walk-forge");
+    const { ".env": _, ...open } = files;
+    put(join(dir, "src"), open);
+    const there = await forge(join(dir, "repos"));
+    there.host(join(dir, "src"), "o/tiny.git", "one");
+    const { page: p, ...a } = await openApp(d, { theme: "dark" });
+    p.setDefaultTimeout(8000 * patience);
+    try {
+      await a.go("#/");
+      await p.getByLabel("Paste a link, or name something new").fill(there.url + "/o/tiny.git");
+      await p.getByRole("option", { name: "Show me around tiny" }).click();
+      const walk = p.getByRole("region", { name: "A walk through the code" });
+      await walk.getByRole("heading", { name: "Around tiny" }).waitFor();
+      await walk.getByRole("button", { name: /It counts to four/ }).click();
+      await p.locator(".monaco-editor .walk-edge").first().waitFor();
+      const all = (await d.api("GET", "/workspaces")).data as { id: string; name: string }[];
+      const [tiny, ...more] = all.filter((x) => x.name === "tiny");
+      assert.ok(tiny && !more.length);
+      assert.equal(readFileSync(join(d.home, "workspaces", tiny.id, "tiny/train.py"), "utf8"), train);
+      // The same address once more leads to the same walk.
+      await a.go("#/");
+      await p.getByLabel("Paste a link, or name something new").fill(there.url + "/o/tiny.git");
+      await p.getByRole("option", { name: "Show me around tiny" }).click();
+      await walk.getByRole("heading", { name: "It counts to four" }).waitFor();
+      assert.equal((await d.api("GET", "/walks/" + tiny.id)).data.length, 1);
+      // There is no page at this address that could be a course.
+      assert.deepEqual(
+        a.errors.filter((e) => !/routes.read$/.test(e)),
+        [],
+      );
+    } finally {
+      await a.browser.close();
+      there.close();
     }
   },
 );

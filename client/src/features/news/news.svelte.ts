@@ -5,6 +5,7 @@ import { run } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go } from "../../core/router.svelte";
+import { around } from "../walk/walk.svelte";
 import { network } from "./network";
 
 export type Thing = {
@@ -27,7 +28,7 @@ async function example() {
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-27",
-    line: "courses as routes, a quiz, papers, curves",
+    line: "courses as routes, walks through code, a quiz, curves",
     note: "Quiz me, the exercises, Draw it and Stay beside me think with the claude command on your machine, or with a model of your own. The first time, the desk asks who should help. All the rest works without.",
     things: [
       {
@@ -53,6 +54,12 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         title: "Give me an exercise",
         keys: "Alt+P",
         text: "A small task made from what is in front of you, in Python or C. Its tests have been tried on a solution before you see them. When they pass, there is one that is a step harder.",
+      },
+      {
+        title: "Show me around",
+        keys: "Alt+Shift+G",
+        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works.",
+        try: { label: "Walk through micrograd", run: () => around("https://github.com/karpathy/micrograd") },
       },
       {
         title: "Draw it, and Stay beside me",

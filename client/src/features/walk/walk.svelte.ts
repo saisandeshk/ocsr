@@ -1,12 +1,15 @@
 // "Show me around": which code there is to be shown around in, and the lines of a stop, marked in the editor.
 import { lastName, titleOf, whereIs, type Stop, type Walk, type WalkLine } from "../../../../shared/walk";
-import type { Source } from "../../../../shared/types";
+import { repoAt } from "../../../../shared/take";
+import type { Source, WorkspaceCard } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
+import { go } from "../../core/router.svelte";
 import { git } from "../../ide/git.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { asking } from "../ask/ask.svelte";
+import { take } from "../take/take.svelte";
 
 const OWNER = "walk";
 const WORD = "walk-word";
@@ -138,3 +141,21 @@ class Walks {
   tab = (id: string): Source | undefined => desk.sources.find((s) => s.kind === "walk" && s.ref === id);
 }
 export const walks = new Walks();
+
+/** From the address of a repository: its code comes into the workspace that is open, or into one of its own, and the walk begins. */
+export async function around(url: string, wish = "") {
+  const what = repoAt(url);
+  // Whom to ask is settled before anything is fetched.
+  if (!what || !(await asking.helped())) return;
+  if (!desk.ws) {
+    const had = (await api.get<WorkspaceCard[]>("/workspaces")).find((w) => w.name === what.name);
+    const id = had?.id ?? (await api.post<{ id: string }>("/workspaces", { name: what.name })).id;
+    const there = new Promise<void>((done) => {
+      const off = on("ide", (e: { id: string }) => e.id === id && (off(), done()));
+    });
+    go("/w/" + id);
+    await there;
+  }
+  const path = await take(url, { known: true });
+  if (path) await walks.start(path, wish);
+}

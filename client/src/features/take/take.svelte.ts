@@ -56,8 +56,10 @@ export type How = {
   /** What the browser says it is. */ type?: string;
   /** What the page calls it. */ name?: string;
   sure?: boolean;
+  /** Whoever asked for it knows what to do with it, and needs no offers. */ known?: boolean;
 };
-export async function take(url: string, how: How = {}): Promise<void> {
+/** Says where it lies when it has come. */
+export async function take(url: string, how: How = {}): Promise<string | undefined> {
   const ws = desk.ws;
   if (!ws) return;
   const offer: Offer | undefined = offerOf(url, how.type);
@@ -75,7 +77,10 @@ export async function take(url: string, how: How = {}): Promise<void> {
       }
     }
     if (!r) return;
-    if (!("ask" in r)) return await show(r, ws.id, ws.name, offer?.kind === "repo");
+    if (!("ask" in r)) {
+      await show(r, ws.id, ws.name, offer?.kind === "repo" && !how.known);
+      return r.path;
+    }
     if (r.ask === "size")
       toast(`${name} is ${amount(r.size!)}`, {
         ms: 20_000,
