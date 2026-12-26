@@ -32,7 +32,9 @@
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { makings } from "../made/made.svelte";
+  import { first, problems } from "../run/problems.svelte";
   import { runner, runs } from "../run/run.svelte";
+  import { said } from "../run/words";
   import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
@@ -42,6 +44,8 @@
   const old = $derived(checker.stale && !checker.busy);
   const own = $derived(checker.path ? checker.own(checker.path) : []);
   const name = $derived(checker.path?.split("/").pop() ?? "");
+  /** What stands in the way of the tests. About another text, only the check itself still knows. */
+  const wrong = $derived(old ? r?.problems?.[0] : first(r?.problems));
   let open = $state<Record<string, boolean>>({});
   let from = $state.raw<unknown>();
   let next = $state.raw<Doc["next"]>();
@@ -211,12 +215,14 @@
         <p class="pre">
           {#each r.broken.split("`") as t, i}{#if i % 2}<code>{t}</code>{:else}{t}{/if}{/each}
         </p>
-        {#if r.problems?.length}{const p = $derived(r.problems[0])}<button
-            class="link"
+        {#if wrong}{const p = $derived(wrong)}{const message = $derived(p.message.split("\n")[0])}<button
+            class="wrong"
             onclick={() => void ide.open(p.path, { line: p.line, column: p.column })}
           >
-            {p.path.split("/").pop()}:{p.line}
-          </button>{/if}{#if (r.problems?.length ?? 0) > 1 && can("problems.next")}<Button
+            {#if !r.broken.includes(message)}<span>
+                {#each said(message) as [t, isCode]}{#if isCode}<code>{t}</code>{:else}{t}{/if}{/each}
+              </span>{/if}<i class="link">{p.path.split("/").pop()}:{p.line}</i>
+          </button>{/if}{#if (r.problems?.length ?? 0) > 1 && problems.list.length > 1}<Button
             size="s"
             onclick={() => ide.show("problems")}
           >
@@ -607,6 +613,20 @@
   .two i {
     color: var(--ink-4);
     font-style: normal;
+  }
+  /* The first thing the compiler says, and the line that it says it of. */
+  .wrong {
+    flex: 1 1 100%;
+    color: var(--ink);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .wrong .link {
+    font-style: normal;
+  }
+  .wrong:hover .link {
+    color: var(--ink);
+    text-decoration-color: var(--path);
   }
   .link {
     margin-left: 8px;

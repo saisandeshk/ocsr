@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSy
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative } from "node:path";
 import type { Checked, Result } from "../../../shared/practice.ts";
+import type { Problem } from "../../../shared/types.ts";
 import { root } from "../../config.ts";
 import { inside } from "../../http.ts";
 import { wipe } from "../../plain.ts";
@@ -134,11 +135,7 @@ async function buildCpp(
       { cwd: at, signal: w.signal, ms: 60_000 },
     ),
   ]);
-  if (mine.code)
-    return {
-      problems: fromText(mine.out, new Files(w.dir, folder)),
-      broken: "It does not compile yet. The Problems panel says where.",
-    };
+  if (mine.code) return uncompiled(fromText(mine.out, new Files(w.dir, folder)), mine.out);
   if (all.code) {
     const why = /error: (.+)/.exec(all.out)?.[1] ?? /undefined reference to `(.+?)'/.exec(all.out)?.[0];
     return {
@@ -149,6 +146,8 @@ async function buildCpp(
   }
   return { exe };
 }
+/** The compiler does not take the reader's file. */
+const uncompiled = (problems: Problem[], text: string) => ({ problems, broken: unbuilt({ problems, text }) });
 /** Tests in Rust are a module at the end of a copy of the reader's file, so that they see what is private and lines keep their
     numbers. The copy is a library, whose main nobody calls. */
 async function buildRust(
@@ -174,11 +173,10 @@ async function buildRust(
   if (both.code) {
     // By itself, the reader's file shows whether the mistake is in it or in what the tests find there.
     const mine = await compile(folder, "--crate-type=lib", "--emit=metadata", "--out-dir", at, basename(entry));
-    if (mine.code)
-      return {
-        problems: fromRust(mine.out, new Files(w.dir, folder)).problems,
-        broken: "It does not compile yet. The Problems panel says where.",
-      };
+    if (mine.code) {
+      const { problems, text } = fromRust(mine.out, new Files(w.dir, folder));
+      return uncompiled(problems, text);
+    }
     const { problems, text } = fromRust(both.out, new Files(at));
     return { broken: `The tests cannot use your file yet: ${problems[0]?.message ?? text.slice(0, 2000)}.` };
   }
@@ -252,8 +250,7 @@ async function build(
     { cwd: folder, signal: w.signal, ms: 30_000 },
   );
   const files = new Files(w.dir, folder);
-  if (mine.code)
-    return { problems: fromText(mine.out, files), broken: "It does not compile yet. The Problems panel says where." };
+  if (mine.code) return uncompiled(fromText(mine.out, files), mine.out);
   const more = readdirSync(at).filter((f) => f.endsWith(".c") && f !== "tests.c");
   const link = await compiling(
     cc,

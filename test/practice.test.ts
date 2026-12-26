@@ -440,7 +440,7 @@ mod tests {
   }
   await write({ "loose/bank.rs": bank.replace("a + b", "a + c") });
   const broken = await check("loose/bank.rs");
-  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.broken, "It does not compile yet.");
   assert.equal(broken.problems![0].line, 2);
 });
 test("tests in Go: a table, a panic, one that is skipped, and an error in the code", async () => {
@@ -484,7 +484,7 @@ func TestPanics(t *testing.T) {
   assert.equal(c.results[3].at!.line, 22);
   await write({ "go/sum.go": "package main\n\nfunc Sum(a, b int) int { return a + c }\n" });
   const broken = await check("go/sum_test.go");
-  assert.match(broken.broken!, /does not compile/);
+  assert.equal(broken.broken, "It does not compile yet.");
   assert.equal(broken.problems![0].path, "go/sum.go");
 });
 test("tests in Zig: values, texts, one that is skipped, and a panic that leaves the rest undone", async () => {
