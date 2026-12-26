@@ -62,11 +62,11 @@ def built(folder, code):
 
 
 def test_the_ring_in_C(tmp_path):
-    assert subprocess.run([built(tmp_path, ALONE)], capture_output=True, text=True, timeout=40).stdout == "0 1 1 0 1:1 1:2 1:4 5 6 "
+    assert subprocess.run([built(tmp_path, ALONE)], capture_output=True, text=True, timeout=10).stdout == "0 1 1 0 1:1 1:2 1:4 5 6 "
 
 
 def test_numbers_stay_consecutive_in_C(tmp_path):
-    assert subprocess.run([built(tmp_path, TOGETHER)], timeout=40).returncode == 0
+    assert subprocess.run([built(tmp_path, TOGETHER)], timeout=10).returncode == 0
 
 
 if HAS_TSAN:
