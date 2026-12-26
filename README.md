@@ -3,9 +3,11 @@
 A learning desk for one person. On the left is whatever you are learning from: a lesson, a video, any website, a PDF, an exercise. On the right is a real IDE, with real files, compilers and debuggers. It runs on a Linux machine of yours, and you open it from your laptop like an app.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png" />
-  <img alt="A lesson on linked structures beside a C program. Below the program, the time machine shows the list as boxes and arrows at step 40 of 62." src="docs/images/desk-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/paper-dark.png" />
+  <img alt="A paper about grouped-query attention on the left. The pointer rests on the words Figure 2, and a card shows that figure with its caption. On the right the same idea as a class in PyTorch: at the end of every line stands the shape of what it made, from (4, 16, 512) to (4, 8, 16, 64) and back." src="docs/images/paper-light.png" />
 </picture>
+
+<sub>The paper is <a href="https://arxiv.org/abs/2305.13245">GQA</a> by Ainslie et al. (CC BY 4.0).</sub>
 
 ## Learn from anything
 
@@ -52,8 +54,18 @@ What you bring along yourself is worked with like a lesson that was written for 
 - **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/train-dark.png" />
+  <img alt="An exercise about building a GPT, beside a program that trains a small one. Each of its lines says the shape of what it made. Under it the printed losses, and beside them their curves over 800 steps, the last run in gray behind them. A list says what was changed for each run: dim 64 to 128, lr 1e-3 to 3e-3." src="docs/images/train-light.png" />
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/torch-dark.png" />
   <img alt="A small network in PyTorch. Behind the last word, torch.optim.Ada, stands a list with Adam at the top, and beside it what Adam takes and its whole algorithm, set as in a paper." src="docs/images/torch-light.png" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png" />
+  <img alt="A lesson on linked structures beside a C program. Below the program, the time machine shows the list as boxes and arrows at step 40 of 62." src="docs/images/desk-light.png" />
 </picture>
 
 <picture>
