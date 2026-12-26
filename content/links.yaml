@@ -510,7 +510,7 @@ topics:
     lessons:
       building-ml-software: [8, 9, 13]
       mathematics-from-scratch: [a-neural-network-from-first-principles]
-    projects: [desk/words/learn]
+    projects: [desk/words/learn, desk/digits/read]
     problems:
       - deep-learning/core-mechanics
       - deep-learning/training-and-sequence-models
@@ -528,6 +528,7 @@ topics:
     lessons:
       building-ml-software: [13, 21, 23]
       llms-from-scratch: [7]
+    projects: [desk/digits/mend]
     problems:
       - deep-learning/core-mechanics/tensors
       - deep-learning/training-and-sequence-models/training-loop
@@ -720,7 +721,7 @@ topics:
   language-modeling:
     lessons:
       llms-from-scratch: [0, 1, 2, 3, 4, 7, 8, 14]
-    projects: [desk/words/write]
+    projects: [desk/words/write, desk/gpt/gpt]
     problems:
       - language-modelling-attention-llms/language-modeling-foundations
       - language-modelling-attention-llms/tokens-embeddings-and-attention/tokenization
@@ -795,6 +796,7 @@ topics:
   post-training:
     lessons:
       llms-from-scratch: [9, 10]
+    projects: [desk/gpt/answer]
     problems:
       - language-modelling-attention-llms/fine-tuning/fine-tuning: [rl-alignment-lora-low-rank-adapters, rl-alignment-full-finetune-vs-lora-comparison, rl-alignment-kl-divergence-distillation-rlhf-penalty]
       - language-modelling-attention-llms/fine-tuning/preference-alignment

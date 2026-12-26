@@ -1,8 +1,253 @@
 title: Build a language model
 text: >-
-  From letters to a small GPT that you have trained and that answers. Every part of it is code that you wrote and
-  tried by itself.
-gives: A small language model of your own, and an understanding of what the large ones do.
+  From a book as a row of numbers to a small GPT that you train on this machine, and that writes. Then you make it write
+  better, spare it work, and teach it to answer. You build every part once by itself, and then all of them in one program.
+gives: A small GPT of your own that writes and answers, built like the large ones.
 path: llm
-stages: []
+stages:
+  - title: Cut text into pieces
+    text: >-
+      A network reads numbers, so a text has to be cut up first. Single letters make it long, and whole words run out. The
+      large models cut somewhere in between, and leave it to a program to find out where.
+    gives: A program that finds good pieces in one text, and cuts another one with them
+    steps:
+      - ref: llms-from-scratch/why-tokenise
+        from: the-question-that-starts-it-all
+        until: step-7-the-published-picture
+        topic: language-modeling
+        do: >-
+          Take its sentence about the kittens and cut it up yourself before you read on. Then see what words make of it, and
+          what bytes do. The pet stories are a little text made of 27 different words. What does a longer
+          list of pieces cost, and what does a longer text?
+      - ref: llms-from-scratch/byte-pair-encoding-the-idea
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: language-modeling
+        do: >-
+          Count the pairs, join the one that occurs most often, begin again. Do the first two rounds with a pencil, and look
+          at which counts have changed after the first. What comes out is the list of joined pairs, and not the shorter text.
+      - ref: trentorch/seq-tokenization-bpe-single-merge
+        topic: language-modeling
+        do: >-
+          One round as code, with letters in place of bytes. After you have joined a pair, go on behind it. Of two pairs
+          that occur equally often take the one that is later in the alphabet. The page before took the smaller one. Any
+          rule will do, as long as it stays the same.
+      - ref: trentorch/seq-tokenization-bpe-full-training-loop
+        topic: language-modeling
+        do: >-
+          The round many times over. The first function learns the list from one text, the second uses it on another. Before
+          you press Check, find a short word that comes out differently when the list is used in another order.
+  - title: Let it look back
+    text: >-
+      What comes next may depend on a word far back. The network must be able to look there, and to find out by itself where
+      to look. That is attention, and it takes about ten lines.
+    gives: Attention, written by you, that sees everything up to a place and nothing after it
+    steps:
+      - ref: llms-from-scratch/the-problem-attention-solves
+        from: the-question-that-starts-it-all
+        until: step-7-the-road-through-the-part
+        topic: transformers
+        do: >-
+          What follows depends on the cat, four words back. Three ways to remember it, and what each of them loses. Every
+          word stands for two numbers here, its place on a map. Which shares would you want the words to have in the last
+          mixture, and who should choose them?
+      - url: https://www.youtube.com/watch?v=eMlx5fFNoYc
+        title: Attention in transformers, step-by-step
+        by: 3Blue1Brown
+        topic: transformers
+        do: >-
+          Queries, keys and values, in pictures. Stop it at the grid, and say who asks and who is asked. In the video the
+          askers stand along the top, and each column adds up to 1. In most programs they are the rows, also in the one that
+          you write next.
+      - ref: trentorch/seq-attention-scaled-dot-product
+        topic: transformers
+        do: >-
+          The whole of attention in five lines. The softmax goes along the last axis, so that everyone who asks has shares
+          of its own. `np.swapaxes(key, -2, -1)` turns the table on its side and leaves the other axes alone. Write the
+          shape beside every line.
+      - ref: llms-from-scratch/causal-masking
+        from: the-question-that-starts-it-all
+        until: step-6-the-future-change-test-and-training-on-all-positions-at-once
+        topic: transformers
+        do: >-
+          While it learns, the answer stands one place further on, and it must not look there. The pet head is a small
+          attention with numbers made up for the lesson. Follow the second row through both methods. Why do they come to the
+          same?
+      - ref: trentorch/seq-attention-causal-mask
+        topic: transformers
+        do: >-
+          A small table of zeros and minus infinity that is added to the scores. What would softmax make of a row in which
+          everything is minus infinity? Say why no row of yours can look like that.
+  - title: Build one floor
+    text: >-
+      A single look back is not enough. A GPT has several at once, lets every place think about what they found, and does so
+      again and again, on floors that are all built alike. The lessons call them blocks. You build one.
+    gives: One complete floor of a GPT, which takes a table of numbers and gives back one of the same shape
+    steps:
+      - ref: llms-from-scratch/multi-head-attention
+        from: the-question-that-starts-it-all
+        until: step-7-each-head-is-low-rank-a-preview-of-bi-8
+        topic: transformers
+        do: >-
+          One look gives each place a single set of shares, so it can follow a single thing. Several narrow looks side by
+          side can follow several, and cost nothing more. Do the sum for GPT-2 yourself before you open the answer.
+      - ref: trentorch/seq-attention-mha-split-heads
+        topic: transformers
+        do: >-
+          It is all done by cutting and turning: one axis becomes two, and then two axes change places. Write the shape
+          after each of the two. What would be mixed up if you went to the last shape with a single `reshape`?
+      - ref: llms-from-scratch/residual-connections
+        from: the-question-that-starts-it-all
+        until: step-6-the-stream-is-a-sum
+        topic: transformers
+        do: >-
+          Why every part adds to what came in and never replaces it. Compare 0.25 multiplied by itself twelve times with
+          1.25. GELU is a ReLU with a round corner. Keep one picture from it: a single row of numbers for each place,
+          running through all floors.
+      - ref: trentorch/txf-block-layer-norm-forward
+        topic: transformers
+        do: >-
+          Before a part reads the numbers of a place, they are brought to the mean 0 and the spread 1. Every place does that
+          for itself, along the last axis. `gamma` and `beta` are learned, and may stretch and move the result again.
+      - ref: llms-from-scratch/assembling-a-transformer-block
+        from: the-question-that-starts-it-all
+        until: step-6-test-against-a-slow-reference
+        topic: transformers
+        do: >-
+          The plan of a floor in two lines, and one word followed through it with all its numbers. The feed-forward part is
+          a network of two layers with a bend, used at every place by itself. Which of the parts lets one place learn
+          something from another?
+      - ref: trentorch/txf-block-assemble-full-block
+        topic: transformers
+        do: >-
+          The other parts are loaded for you, so only the wiring is yours. Add to the numbers as they came in, and not to
+          the normed copy: that mistake runs without an error, and learns badly. The third hint has a good test for it.
+  - title: Let it learn
+    text: >-
+      Two things are missing: where each piece stands, and a book cut into questions. Then you put the floors on top of each
+      other, train the whole on this machine, and watch how it learns to write.
+    gives: A GPT of your own, trained on a whole book, that goes on from your words
+    steps:
+      - ref: llms-from-scratch/learned-absolute-positions
+        from: the-question-that-starts-it-all
+        until: step-4-a-surprise-the-sum-is-still-order-blind
+        topic: language-modeling
+        do: >-
+          Attention by itself does not know the order of the words. The cure is a second table, with a row for each place,
+          that is added to the first. The numbers in the example are made up. What becomes of a text that has more places
+          than the table has rows?
+      - ref: llms-from-scratch/batching-text-into-training-examples
+        from: the-question-that-starts-it-all
+        until: step-4-the-special-case-that-links-back-to-part-0
+        topic: language-modeling
+        do: >-
+          One window of four words asks four questions at once. Write the four answers below `. the cat sat` before the page
+          does. Then do the formula for the number of windows once by hand, and see where the minus 1 in it comes from.
+      - ref: trentorch/lm-next-token-batches
+        topic: language-modeling
+        do: >-
+          The same cut as code: two tables from one long row, and the second begins one piece further on. The usual mistake
+          is one window too many at the end, whose last question has no answer.
+      - ref: llms-from-scratch/stacking-blocks-into-a-gpt
+        from: step-1-the-configuration
+        until: step-6-causality-of-the-whole-model
+        topic: transformers
+        do: >-
+          The whole GPT from the bottom to the top, with its shapes. At the top it uses the table of pieces a second time,
+          to give every piece its score. Yours will have a table of its own there. This one has learned nothing yet, and
+          says so.
+      - ref: desk/gpt/gpt
+        topic: language-modeling
+        do: >-
+          Three parts are yours. Run the program after each of them, and compare how many pieces it wavers between. When all
+          three are there, read aloud what it writes at the beginning and at the end. Then let it go on from words of your
+          own.
+  - title: Choose the next word
+    text: >-
+      Your GPT gives every piece a chance to come next, and somebody has to choose. Whether it repeats itself, writes well or
+      talks nonsense is decided here. It need not learn anything new for that.
+    gives: Two dials for your GPT, one for how daring it is, and one that cuts off what is unlikely
+    steps:
+      - ref: llms-from-scratch/temperature
+        from: the-question-that-starts-it-all
+        until: step-6-what-temperature-does-to-whole-sentences
+        topic: language-modeling
+        do: >-
+          One number between dull and mad. Greedy means always to take the likeliest. Afterwards ask your own GPT, in
+          its folder: `python3 gpt.py write "The Queen " 0.3`, then with 0.7 and with 1.2. Which of them would you read to
+          somebody?
+      - ref: trentorch/problem-190-top-k-sampling
+        topic: language-modeling
+        do: >-
+          The first cure for nonsense: only the k likeliest may take part in the draw. The others get a score so low that
+          the softmax leaves them nothing. What would you have to repair if you took them out after the softmax?
+      - ref: llms-from-scratch/top-k-and-top-p-sampling
+        from: the-question-that-starts-it-all
+        until: step-6-whole-sentences
+        topic: language-modeling
+        do: >-
+          What you wrote keeps the same number of pieces everywhere. Find the place where two are one too many. Then come
+          two rules that look at how sure the model is. Which of the three would have kept the nonsense out everywhere?
+      - ref: trentorch/lm-top-p-nucleus-sampling
+        topic: language-modeling
+        do: >-
+          When it passes, take it over into your `gpt.py`: in `write`, send the chances through it before the draw, with
+          `.numpy()` on the way in and `torch.from_numpy` on the way out. Then ask again with 1.2, and with a p of 0.9 and of
+          0.5. What do you win, and what do you lose?
+  - title: Work nothing out twice
+    text: >-
+      For every new piece your GPT reads all earlier ones again, on every floor, though nearly all of that is as it was. The
+      large models keep it. Without that you would wait long for every word of theirs.
+    gives: Attention that keeps what it has worked out, so that a new piece costs a single row of work
+    steps:
+      - ref: llms-from-scratch/the-key-value-cache
+        from: the-question-that-starts-it-all
+        until: step-7-the-size-formula
+        topic: llm-architectures
+        do: >-
+          Count on paper what `write` does for eight new pieces after two. Pass over what is said about rotating, your GPT
+          has no such thing. Step 6 is about yours: why can it no longer use what it kept, once the text is longer than its
+          window?
+      - ref: trentorch/systems-distributed-benchmark-with-vs-without-cache
+        topic: llm-inference-and-serving
+        do: >-
+          What the waste adds up to. The new piece is counted in every step here, so each number is one higher than in the
+          lesson. When it passes, ask for a start of 10 pieces and 1,000 new ones. How many times less work is it?
+      - ref: trentorch/inf-kv-autoregressive-cache
+        topic: llm-inference-and-serving
+        do: >-
+          First all pieces of the start at once, with the mask. Then one row at a time: its key and its value join the kept
+          ones, and its query looks at all of them. Why does this second part need no mask?
+  - title: Teach it to answer
+    text: >-
+      Ask your GPT something, and it goes on with more of the book. That is no fault, for nobody ever showed it that an
+      answer follows a question. About a hundred examples change that.
+    gives: Your GPT, which now answers a question in one sentence and then stops
+    steps:
+      - ref: llms-from-scratch/why-a-pretrained-model-is-not-an-assistant
+        from: the-question-that-starts-it-all
+        until: step-7-why-it-is-cheap-and-why-that-is-surprising
+        topic: post-training
+        do: >-
+          A model that knows the answer, and asks back. First ask your own: `python3 gpt.py write "Who are you? "`. Then
+          read why this is what it has learned to do. The model in the lesson is tiny and knows 14 words, so its numbers can
+          be followed.
+      - ref: llms-from-scratch/chat-templates-and-loss-masking
+        from: the-question-that-starts-it-all
+        until: step-9-multi-turn-masking
+        topic: post-training
+        do: >-
+          Signs that no text has mark who speaks, and the answer -100 marks what does not count. Go through step 3 with a
+          pencil: at which sign does the model learn to begin the answer? Your own signs will have shorter names.
+      - ref: trentorch/lm-sft-loss-mask
+        topic: post-training
+        do: >-
+          The mask and the loss, for rows of different lengths that were filled up at the end. Move by one first, then mask.
+          Divide by the number of pieces that count, and not by all of them. For the softmax, take the largest score away first.
+      - ref: desk/gpt/answer
+        topic: post-training
+        do: >-
+          The same network, the same loss, the same steps, and now it answers. It needs your `gpt.py` and the `gpt.pt` that
+          it has saved. Look at what it says after 0 and after 200 steps. Which sentences are from the book, and which did
+          it make up?
 then: [fast, train]

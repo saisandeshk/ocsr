@@ -1,8 +1,213 @@
 title: Train models and know why they work
 text: >-
-  From a program that works out its own slopes to networks in PyTorch that learn what you want them to. You build each
-  part once by hand, and use the ready one afterwards.
-gives: You can train a network, see from its curves what goes wrong, and mend it.
+  You build each part once by hand: the slope, the engine that finds all slopes, the network, the loop. Then you use the
+  ready ones, and learn what counts most: to find out why a training does not work, and to mend it.
+gives: A network that reads handwriting, and a way to find out what is wrong with one that does not learn.
 path: ml-foundations
-stages: []
+stages:
+  - title: Follow the slope
+    text: >-
+      A model is a formula with numbers in it that nobody knows yet. Training asks of each number whether the error grows or
+      shrinks when it becomes a little larger, and then moves it a little. You do that once with a pencil.
+    gives: A program that begins with nothing and finds the line through a cloud of points
+    steps:
+      - ref: mathematics-from-scratch/the-chain-rule-rates-multiply
+        from: step-7-backpropagation-previewed
+        until: picture-it
+        topic: calculus-single-variable
+        do: >-
+          One weight, one example and a pencil. Slopes along a chain are multiplied, that is all you need to know before.
+          When you are through, do both passes again with w = 1, and say which way the weight should move now.
+      - ref: mathematics-from-scratch/gradient-descent
+        from: the-question-that-starts-it-all
+        until: step-7-the-threshold
+        topic: optimization-for-ml
+        do: >-
+          The same step again and again, and with many numbers at once. Cover the table in step 6, and work out from the two
+          factors what happens at a rate of 0.5 and at 0.55. The names in the text are links to other lessons, and you need
+          none of them.
+      - ref: llms-from-scratch/tensors-and-automatic-gradients-in-practice
+        from: step-2-tensors-and-shapes
+        until: step-5-what-a-gradient-tells-us
+        topic: language-modeling
+        do: >-
+          A program takes all points at once, as a table. Learn to read shapes here, and stay with the trap at the end: a
+          wrong shape gives wrong numbers and no error. NumPy has the same rules. Where the words in the tables come from
+          does not matter.
+      - ref: trentorch/linear-regression-mse-gradient
+        topic: ml-fundamentals
+        do: >-
+          The slopes for all weights of a line, in a few lines of NumPy. Write the shape of every result beside it: the
+          slopes of the weights must have the shape of the weights. N counts all numbers in the table, and not only its rows.
+      - ref: trentorch/linear-regression-training-loop
+        topic: ml-fundamentals
+        do: >-
+          Now let it run. The file does not load the two functions that it speaks of: copy your `mse_gradient` into it, and
+          write the step yourself, weight minus `lr` times slope. First the flat list of targets has to become a column.
+          What would happen if it did not?
+  - title: Let it find its own slopes
+    text: >-
+      Nobody works out the slopes of a large network by hand. Let every number remember what it was made of, and one walk
+      backwards gives all slopes at once. This is what PyTorch does, and it fits on a page.
+    gives: An engine that finds the slope of whatever you compute with it
+    steps:
+      - ref: trentorch/dl-core-backward-multiplication
+        topic: deep-learning-fundamentals
+        do: >-
+          If z is a times b, how much does z change when a grows a little? Answer that before you read on. What comes from
+          behind is multiplied with it. A warm-up, and the rule that you will meet most often from now on.
+      - ref: trentorch/dl-core-graph-node
+        topic: deep-learning-fundamentals
+        do: >-
+          A number that remembers what it was made of, and knows how to pass a slope on. Plus passes it to both sides as it
+          is, times you have already. Look out for `+=`: a number that is used twice gets a share from each use.
+      - ref: building-ml-software/reverse-mode-on-scalars-a-tiny-autograd
+        from: step-3-why-gradients-accumulate
+        until: picture-it
+        topic: deep-learning-fundamentals
+        do: >-
+          Such numbers at work, with the two parts that you build next already inside. Before you run the block with the
+          planted mistake, say which of its four sums will go wrong. The last block trains a neuron: find the lines of your
+          own loop in it.
+      - ref: trentorch/dl-core-topological-sort
+        topic: deep-learning-fundamentals
+        do: >-
+          A number may pass its slope on only when everything that is coming to it has arrived. So the walk needs an order.
+          Draw c = a * b + a with arrows, and write down the order by hand before you write the function.
+      - ref: trentorch/dl-core-minimal-autograd-engine
+        topic: deep-learning-fundamentals
+        do: >-
+          Four lines join the parts. When it passes, go back to the first page of this route: `w = Value(0.5)`, then
+          `e = w * 3 + -2`, then `backward(e * e)`. Which number must `w.grad` be? You worked it out with a pencil.
+  - title: Put a bend in it
+    text: >-
+      A line fits only what is straight. Two layers with a bend between them can take almost any shape, and their slopes are
+      found as before. That is a neural network, and here you write one with nothing but NumPy.
+    gives: A network of two layers in plain NumPy, with the slope of each of its numbers
+    steps:
+      - ref: mathematics-from-scratch/a-neural-network-from-first-principles
+        from: the-question-that-starts-it-all
+        until: step-8-backpropagation-through-the-layers
+        topic: deep-learning-fundamentals
+        do: >-
+          Why two layers without a bend are only one, and how the error of an answer is measured. The heart is step 7: the
+          slope at the end is what the network said, minus what is true. Its second half has the formula for more than two
+          answers. You need it two steps from here.
+      - ref: trentorch/problem-118-two-layer-mlp-forward
+        topic: deep-learning-fundamentals
+        do: >-
+          The page wrote W times x for one example. Here every row of X is an example, and so it is X times W. Give back
+          `z1` and `h` as well. Say why the way back will need them.
+      - ref: trentorch/problem-114-cross-entropy-from-logits
+        topic: deep-learning-fundamentals
+        do: >-
+          The error when there are more than two answers. A computer cannot hold e to the power of 1000. Take the largest
+          score away from all of them, and add it again after the logarithm. Show on paper that nothing has changed.
+      - url: https://www.youtube.com/watch?v=Ilg3gGewQ5U
+        title: Backpropagation, intuitively
+        by: 3Blue1Brown
+        topic: deep-learning-fundamentals
+        do: >-
+          The way back through a network, in pictures. It names three ways to make a neuron answer louder. Which two can be
+          changed directly, and which one has to be asked of the layer before?
+      - ref: trentorch/problem-119-two-layer-mlp-backward
+        topic: deep-learning-fundamentals
+        do: >-
+          Five slopes, from the end to the beginning, and each line uses the one before. Write down the shapes first. Where
+          the bend was flat on the way there, nothing goes back. If you are stuck, step 8 of the first page of this stage
+          has the rules.
+  - title: Hand it to PyTorch
+    text: >-
+      You have built the slopes, the network and the step. PyTorch has all three ready, and you know now what each of its
+      lines does for you. So you can give your attention to the data, and to what the network has really learned.
+    gives: A network that reads digits written by hand, and a fair test of how well it does
+    steps:
+      - ref: trentorch/dl-training-assemble-training-loop
+        topic: deep-learning-fundamentals
+        do: >-
+          Your first loop looked at all points before each step. This one takes a step after every handful, as all networks
+          are trained. The two functions for the layer are given. At the end of the page stands the same loop in PyTorch:
+          match its lines with yours.
+      - url: https://docs.pytorch.org/tutorials/beginner/nn_tutorial.html
+        title: What is torch.nn really?
+        by: PyTorch
+        topic: dl-engineering
+        do: >-
+          It begins with a network as you would write it, and replaces your lines by ready ones, section by section. Read it
+          for what disappears each time, and stop where it goes over to a CNN. You need not run it, it would first download
+          its pictures.
+      - ref: trentorch/linear-regression-generalization-train-val-split
+        topic: ml-fundamentals
+        do: >-
+          Put some examples away before the training, and never let it learn from them. What you do to the order of the
+          examples you must do to the order of the answers as well. What would a network learn if you mixed each list by
+          itself?
+      - ref: trentorch/dl-training-train-eval-mode
+        topic: dl-engineering
+        do: >-
+          Dropout leaves out some numbers at random while a network learns, and none while it is tested. So a network needs
+          a switch, and everything inside it must hear of it. The class `Module` is given. It keeps its parts in `_modules`.
+      - ref: desk/digits/read
+        topic: deep-learning-fundamentals
+        do: >-
+          Everything comes together, and three functions are yours. Write `split` first, and run the program after each of
+          them. The column that counts is the last one. At the end it draws two digits that it got wrong. Would you have
+          read them right?
+  - title: Read the curves
+    text: >-
+      Many mistakes in a program stop it with an error. A training that goes wrong goes on, and only the curve of its loss tells
+      you. There are few shapes to know, and you write the guards that watch for them.
+    gives: Three guards for a training, one that sees trouble, one that softens it, and one that stops in time
+    steps:
+      - ref: building-ml-software/reading-training-curves-and-fixing-instability
+        from: the-question-that-starts-it-all
+        until: step-4-hooks-looking-inside-each-layer
+        topic: dl-engineering
+        do: >-
+          What four shapes of a curve say. Warmup means that the steps begin small and grow. Clipping shortens a step that
+          is too long. How the networks in it are built does not matter here. Run the last block, and find the run that goes
+          on to the end and learns nothing.
+      - ref: trentorch/txf-llmeng-reading-loss-curves
+        topic: dl-engineering
+        do: >-
+          What your eye did on the last page, as code. A spike is measured against the few steps before it, and not against
+          the beginning. Draw a loss that falls fast, with a spike near its end, and you see why.
+      - ref: trentorch/dl-training-gradient-clipping
+        topic: deep-learning-fundamentals
+        do: >-
+          The cut that helped a run to live, two pages ago. Measure all slopes together, as if they were one long list, and
+          shorten them by the same factor. What would become of the direction if you cut each list for itself? Both functions
+          are yours to write.
+      - ref: trentorch/dl-training-early-stopping
+        topic: deep-learning-fundamentals
+        do: >-
+          The loss on new examples falls, turns, and rises again. Stop then, and go back to the best round. Decide before
+          you write it: what happens in the very first round, and what does one good round do to the count of the bad ones?
+  - title: Mend it
+    text: >-
+      Now you get a training that does not work, and nobody says why. The way out is to ask questions whose answers you know
+      beforehand, the smallest first, and to change one thing at a time.
+    gives: A broken program that learns again, and five checks for every program that you will write
+    steps:
+      - ref: building-ml-software/overfit-one-batch-first-a-recipe-for-training
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: dl-engineering
+        do: >-
+          A program with four planted mistakes, and a check for each. Pass over the two long listings, `broken.py` and
+          `checks.py`, and run the short blocks. After each check ask which of the four mistakes it would not have noticed.
+      - url: https://karpathy.github.io/2019/04/25/recipe/
+        title: A Recipe for Training Neural Networks
+        by: Andrej Karpathy
+        topic: dl-engineering
+        do: >-
+          The same way of working, from somebody who has trained very large networks. Read the beginning, and the steps 1
+          and 2 of the recipe. Write down the five checks that you want in every program of yours, and keep the list for the
+          last step.
+      - ref: desk/digits/mend
+        topic: dl-engineering
+        do: >-
+          Somebody else wrote this program, and it reads one digit of ten right. There are six mistakes in it. Run it, and
+          say for each of its checks what it should have printed. Mend one thing at a time. If a number gets worse, ask what
+          was hidden before.
 then: [language-model, fast]
