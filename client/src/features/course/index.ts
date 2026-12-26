@@ -6,14 +6,14 @@ import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerLookup, registerScreen, type Found } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
 import { here, routeOf } from "../route/route.svelte";
-import { add, again, canAdd, follow, listOf } from "./course.svelte";
+import { add, again, canAdd, follow, followBook, listOf, through } from "./course.svelte";
 import { listen } from "./done.svelte";
 
 registerScreen({
   view: "follow",
   title: () =>
     route.view !== "follow" || !route.id
-      ? route.query.has("url")
+      ? route.query.has("url") || route.query.has("book")
         ? "Follow a course"
         : "A new route"
       : "Change a route",
@@ -32,6 +32,15 @@ command(
     icon: Milestone,
     when: () => !!list(),
     run: () => follow(list()),
+  },
+  {
+    id: "course.book",
+    title: "Follow this book, chapter by chapter",
+    group: "Route",
+    also: "track progress read sections plan pdf",
+    icon: Milestone,
+    when: () => desk.source?.kind === "pdf" && !!desk.source.ref && !through(desk.source.ref),
+    run: () => followBook(desk.source!.ref!),
   },
   {
     id: "course.begin",

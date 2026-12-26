@@ -1,13 +1,14 @@
 // Routes of one's own. A course on the web is read and becomes one, or one puts it together from what is open.
 //   GET    /api/routes             all of them, and the files that could not be read
 //   POST   /api/routes             keeps a new one
-//   POST   /api/routes/read        { url, html? }: the course on that page, before it is kept
+//   POST   /api/routes/read        { url, html? } or { book }: the course on that page or in that book, before it is kept
 //   PUT    /api/routes/:id         as the reader has changed it. `changed` says which state they started from
 //   POST   /api/routes/:id/add     { link, title }: one more step at its end
 //   POST   /api/routes/:id/again   { html? }: reads its page anew, and adds what is new
 //   DELETE /api/routes/:id         puts it into the trash. Its workspace stays
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { bookOf } from "../../../shared/chapters.ts";
 import { courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
 import { outline } from "../../../shared/outline.ts";
 import type { Atlas, Route, RouteDraft, Workspace } from "../../../shared/types.ts";
@@ -16,6 +17,7 @@ import type { App } from "../../app.ts";
 import { home } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import type { Content } from "../content/index.ts";
+import type { Library } from "../library.ts";
 import { routeFiles, routeId } from "../content/routes.ts";
 import { get, text } from "../web.ts";
 import type { Workspaces } from "../workspaces.ts";
@@ -128,7 +130,11 @@ export default function (app: App) {
 
   app.route("GET", "/api/routes", () => courses.all());
   app.route("POST", "/api/routes/read", async (c) => {
-    const { url, html } = await c.json<{ url: string; html?: string }>(big);
+    const { url, html, book } = await c.json<{ url: string; html?: string; book?: string }>(big);
+    if (book !== undefined) {
+      const course = bookOf(await app.use<Library>("library").info(String(book)));
+      return { course, path: lineOf(atlas(), course) };
+    }
     const course = await read(url, html);
     return { course, path: lineOf(atlas(), course) };
   });

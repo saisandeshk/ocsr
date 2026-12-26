@@ -1,7 +1,9 @@
 // A route, and where the reader is on it. Nothing of its own is kept: what is done says where to go on.
 import { finished, made } from "../../../../shared/progress";
+import type { Book, Place as Spot } from "../../../../shared/pdf";
 import type { Route, RouteLink, RouteStep, Source, Workspace } from "../../../../shared/types";
 import { addressOf, clipOf, clipUrl } from "../../../../shared/web";
+import { api } from "../../core/api";
 import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify, nameOf } from "../../core/desk.svelte";
 import { sourceViews } from "../../core/registry";
@@ -93,7 +95,22 @@ const canon = (u: string) => {
   const c = clipOf(new URL(u));
   return c ? clipUrl(c) : u;
 };
-type Tab = Pick<Source, "kind" | "ref" | "url" | "step">;
+type Tab = Pick<Source, "kind" | "ref" | "url" | "step" | "at">;
+/** Where somebody is in a book: on their way to a place, or where they last stood. What is a little below the top edge is being read. */
+export function reading(s: Tab | null): { page: number; y: number } | undefined {
+  if (s?.kind !== "pdf" || !s.at) return;
+  const [page, y] = s.at.page !== undefined ? [s.at.page, s.at.y ?? 0] : (s.at.spot ?? []);
+  return page ? { page, y: y + 0.12 } : undefined;
+}
+/** Later in the book, or at the same place. */
+export const reached = (a: Spot, b: Spot) => a.page > b.page || (a.page === b.page && (a.y ?? 0) >= (b.y ?? 0));
+/** Of the stretches of one book, the one that is being read. */
+function stretch<T extends { link: RouteLink }>(hits: T[], s: Tab): T | undefined {
+  const now = reading(s);
+  if (!now) return;
+  const begun = hits.filter((x) => x.link.at && reached(now, x.link.at));
+  return begun.reduce<T | undefined>((a, b) => (a && reached(a.link.at!, b.link.at!) ? a : b), undefined);
+}
 /** On a route of one's own: the step and the link that this tab is. Where many steps are on one site, only the address tells, and
  *  whoever reads on from a page is still at the step that they opened it for. */
 function linkIn(r: Route, s: Tab) {
@@ -102,6 +119,7 @@ function linkIn(r: Route, s: Tab) {
   const hits = (s.ref && at.get(target(s))) || (s.url && at.get(target({ url: s.url }))) || [];
   const place = places.find((p) => p.at.key === s.step?.key);
   return (
+    stretch(hits, s) ??
     hits.find((x) => x.place === place) ??
     hits[0] ??
     (place && { place, link: place.at.links?.find((l) => l.key === s.step!.link) })
@@ -159,9 +177,20 @@ async function openOwn({ route, at }: Place, l?: RouteLink) {
   if (!l?.ref && !url) return openRoute(route);
   const what = l?.ref ? { kind: l.as!, ref: l.ref } : ((await identify(url!)) ?? { kind: "site" as const, url });
   const thing: Thing = { ...what, title: l?.title || at.title, step: { key: at.key, link: l?.key ?? "" } };
+  if (l?.at && l.ref) return openStretch(route, thing, l);
   // What is no tab but goes among the files is all that there is to open of it.
   if (sourceViews.get(thing.kind)?.take) markAll({ [`route/${route.id}@${at.key}`]: { opened: true } });
   await openSpace(space(route), thing);
+}
+/** A section of a book opens where it begins, and one that was begun where the reader left it. The tab is called like the book. */
+async function openStretch(route: Route, thing: Thing, { at, to, ref }: RouteLink) {
+  const book = await api.get<Book>("/library/" + ref);
+  const within = (w: Workspace) => {
+    const now = reading(w.sources.find((s) => s.kind === "pdf" && s.ref === ref) ?? null);
+    return !!now && reached(now, at!) && !(to && reached(now, to));
+  };
+  const it = { ...thing, title: book.title, by: book.by };
+  await openSpace(space(route), (w) => (within(w) ? it : { ...it, at: { page: at!.page, y: at!.y } }));
 }
 /** On to the next step. What was read is done with that. What is to be built or solved stays as it is, for its tests say when it is done.
  *  Between two stages stands the page of the route: it says what was made, and what comes. */
