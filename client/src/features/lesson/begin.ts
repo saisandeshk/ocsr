@@ -38,6 +38,8 @@ export function langsOf(d: Doc): Lang[] {
   for (const [re, l] of all) if (re.test(said)) own.push(l);
   const mine = prefs.lang as Lang;
   const ready = (Object.keys(ENDS) as Lang[]).filter((l) => startOf(d, l));
+  // The desk's own exercises are made for the languages they begin in: their tests call the functions of the starter.
+  if (d.course === "desk" && ready.length) return ready;
   return [
     ...new Set<Lang>([...ready, ...own, ...(ENDS[mine] ? [mine] : []), "c", "cpp", "rust", "python", "zig", "go"]),
   ];

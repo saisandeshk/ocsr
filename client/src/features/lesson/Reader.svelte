@@ -640,16 +640,16 @@
                     onclick={() => begin(d!).catch(fail)}
                   >
                     Start in {langName[langs[0]]}
-                  </Button><Menu
-                    items={langs
-                      .slice(1)
-                      .map((l) => ({ label: langName[l], run: () => void begin(d!, l).catch(fail) }))}
-                    width={180}
-                  >
-                    {#snippet button({ toggle })}<Button look="quiet" size="l" onclick={toggle}>
-                        Another language
-                      </Button>{/snippet}
-                  </Menu>{/if}
+                  </Button>{#if langs.length > 1}<Menu
+                      items={langs
+                        .slice(1)
+                        .map((l) => ({ label: langName[l], run: () => void begin(d!, l).catch(fail) }))}
+                      width={180}
+                    >
+                      {#snippet button({ toggle })}<Button look="quiet" size="l" onclick={toggle}>
+                          Another language
+                        </Button>{/snippet}
+                    </Menu>{/if}{/if}
                 {#if own && can("check")}<Button
                     size="l"
                     icon={Check}
