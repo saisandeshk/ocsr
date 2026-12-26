@@ -75,6 +75,11 @@ const said: Record<string, string[]> = {
     `=== TESTS\n${python().split("=== TESTS\n")[1]}`,
   ],
   stubborn: [python({ tests: "from solution import twice\n\n\ndef test_a():\n    assert twice(3) == 7" })],
+  // Three times wrong, which is when it is given up, and right when it is asked for again.
+  late: [
+    ...Array(3).fill(python({ tests: "from solution import twice\n\n\ndef test_a():\n    assert twice(3) == 7" })),
+    python({ title: "Twice, at last" }),
+  ],
   // Whatever a page has talked it into: none of this may run.
   thief: [
     python({
@@ -259,6 +264,17 @@ test("one is made, tried, kept, and is an exercise like any other", { timeout: 6
   await d.api("DELETE", "/made/kept/twice-as-much-2");
   assert.equal((await d.api("GET", "/doc/made/twice-as-much-2")).status, 404);
 });
+test("asked for again while it is being made, it is the same one", async () => {
+  const [a, b, c] = await Promise.all([ask("good"), ask("good"), ask("good", { wish: { level: "harder" } })]);
+  assert.equal(a.data.id, b.data.id);
+  assert.notEqual(a.data.id, c.data.id, "a harder one is another one");
+  // Given up, it does not come back by asking.
+  await d.api("DELETE", "/made/making/" + c.data.id);
+  const again = await ask("good", { wish: { level: "harder" } });
+  assert.notEqual(again.data.id, c.data.id);
+  await Promise.all([done(a.data.id), done(again.data.id)]);
+  assert.notEqual((await ask("good")).data.id, a.data.id, "once it is there, the next one is new");
+});
 test("a slip in a test is found and mended before anybody sees it", { timeout: 60_000 * patience }, async () => {
   const m = await done((await ask("slip")).data.id);
   assert.equal(m.step, "ready", m.why);
@@ -367,6 +383,16 @@ test(
       await p.getByText("All 3 pass").waitFor();
       await p.getByText("Made by Claude from").waitFor();
       assert.ok(ws.sources.length >= 1);
+      // One that did not work out can be tried again where it says so.
+      const failed = await done((await ask("late")).data.id);
+      assert.equal(failed.step, "failed");
+      const tab = { id: "m1", kind: "making", ref: failed.id, title: "Doubling" };
+      await a.go("#/w/" + (await d.api("POST", "/workspaces", { name: "Late", sources: [tab] })).data.id);
+      await p.getByText("did not agree").waitFor();
+      await p.getByRole("button", { name: "Try again" }).click();
+      await p.getByRole("heading", { name: "Twice, at last" }).waitFor();
+      await p.getByRole("button", { name: "Start" }).and(p.locator(":not(:disabled)")).waitFor();
+      assert.equal(await p.getByRole("button", { name: "Try again" }).count(), 0);
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();

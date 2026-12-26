@@ -97,8 +97,13 @@ test("a page that is a course offers to be followed, and shows what it is", asyn
   await p.locator("textarea[aria-label='Name of the step']").first().fill("Linked lists");
   await p.getByText("4 lectures and 1 assignment").waitFor();
   await picture("2-preview");
-  await button(/^Follow it/).click();
+  // Somebody in a hurry stays on the keys until something happens. It is one route all the same.
+  await h.page.keyboard.down("Control");
+  for (let i = 0; i < 80 && (await button(/^Follow it/).count()); i++) await h.page.keyboard.down("Enter");
+  await h.page.keyboard.up("Enter");
+  await h.page.keyboard.up("Control");
   await p.locator("article").getByRole("heading", { level: 1, name: "CS900: Tests" }).waitFor();
+  assert.equal((await d.api("GET", "/routes")).data.routes.length, 1);
   const r = await own();
   assert.deepEqual(
     r.stages.flatMap((g) => g.steps.map((s) => `${s.no ?? ""} ${s.title}: ${s.links!.map((l) => l.kind)}`)),
@@ -247,6 +252,12 @@ test("a route that one begins oneself takes what is open, and goes away when one
   assert.equal(plan.stages[0].steps[0].links[0].url, `${t.url}/slides1.pdf`);
   await button("Show the route").click();
   await p.locator("article").getByRole("heading", { level: 1, name: "My plan for the exam" }).waitFor();
+  // The front page says what it is, and not that nothing is open in it.
+  assert.equal(plan.text, "1 step");
+  const here = await p.evaluate(() => location.hash);
+  await p.evaluate(() => (location.hash = "/"));
+  await p.locator(".home li").getByText("1 step", { exact: true }).waitFor();
+  await p.evaluate((x) => (location.hash = x), here);
   await button("More").last().click();
   await p.getByRole("menuitem", { name: "Delete the route" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Delete the route" }).click();

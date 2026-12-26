@@ -10,6 +10,7 @@
   import { run } from "../../core/commands.svelte";
   import { on } from "../../core/events.svelte";
   import { settled } from "../../core/prefs.svelte";
+  import { arrows } from "../../ui/arrows";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import { asking } from "./ask.svelte";
@@ -44,7 +45,7 @@
         Ask about what you read, be quizzed on it, get exercises made for it. Claude does this through a command on your
         machine, on the plan that it is signed in to.
       </p>
-      <ul>
+      <ul {@attach arrows()}>
         {#each asking.people as p, i (p.value)}<li>
             <!-- svelte-ignore a11y_autofocus --><button autofocus={i === 0} onclick={() => pick(p.value)}>
               <code>{p.label}</code>{#if asking.spent[p.value]}<span>{asking.spent[p.value]}</span>{/if}<ArrowRight

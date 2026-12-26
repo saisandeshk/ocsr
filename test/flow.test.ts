@@ -184,6 +184,19 @@ test("what can be set is found by the name it has in other editors, and is ready
       .waitFor();
     await keyboard.press("Escape");
   }
+  // Who helps is on a page of its own, and the arrow keys go on to the others.
+  await keyboard.press("Control+K");
+  await keyboard.type("who helps");
+  await a.page.locator("#found .label").first().filter({ hasText: "Settings" }).waitFor();
+  await keyboard.press("Enter");
+  const page = (name: string) => a.page.locator("dialog nav [aria-current=page]:focus", { hasText: name }).waitFor();
+  await page("Asking");
+  await keyboard.press("ArrowUp");
+  await page("Reviews");
+  await keyboard.press("Home");
+  await page("Look");
+  await a.page.getByText("Reading size").waitFor();
+  await keyboard.press("Escape");
   // What one learns about comes before it.
   await keyboard.press("Control+K");
   await keyboard.type("count");
@@ -231,6 +244,18 @@ test("the name of a program, typed on the front page, begins that program", asyn
   await a.page.locator(".home .start input").fill("node.js basics");
   await a.page.getByRole("option", { name: /node\.js basics.*Start a new workspace/ }).waitFor();
   await a.page.keyboard.press("Escape");
+});
+
+test("a name that is entered twice in a hurry begins one workspace", async () => {
+  await front();
+  const box = a.page.locator(".home .start input");
+  await box.fill("An evening with graphs");
+  await a.page.getByRole("option", { name: /Start a new workspace/ }).waitFor();
+  for (let i = 0; i < 80 && (await box.count()); i++) await a.page.keyboard.down("Enter");
+  await a.page.keyboard.up("Enter");
+  await a.page.waitForFunction(() => document.title === "An evening with graphs");
+  const all: { name: string }[] = (await d.api("GET", "/workspaces")).data;
+  assert.equal(all.filter((w) => w.name === "An evening with graphs").length, 1);
 });
 
 test("the keys of a page leave with it", async () => {

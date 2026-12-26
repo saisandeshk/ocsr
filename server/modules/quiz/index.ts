@@ -222,6 +222,10 @@ export default function (app: App) {
     if (typeof text !== "string" || text.trim().length < 200)
       throw new Fail(422, "There is too little text here to ask about. Choose a longer stretch.");
     mind.ready();
+    // Whoever presses twice before the first question is there gets one quiz, and pays for one.
+    const all = db.prepare("select * from quizzes where workspace=?").all(w.id) as any[];
+    const same = all.find((r) => making.has(r.id) && JSON.parse(r.about).scope === about.scope);
+    if (same) return read(same);
     const id = randomUUID().slice(0, 12);
     db.prepare("insert into quizzes values (?,?,?,?,?,?,?)").run(
       id,

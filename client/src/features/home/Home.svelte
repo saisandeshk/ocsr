@@ -16,6 +16,7 @@
   import { onward } from "../map/graph";
   import Lines from "../map/Lines.svelte";
   import OnRoute from "../route/Home.svelte";
+  import { routeOf } from "../route/route.svelte";
   import Station from "../topic/Station.svelte";
   import { nextStep } from "../topic/topic";
   import Recent from "./Recent.svelte";
@@ -146,8 +147,11 @@
                 </li>{/if}{#if last.file}<li>
                   <FileCode size={16} strokeWidth={1.75} /><code class="cut">{last.file}</code>
                 </li>{/if}{#if !was && !last.file}<li>
-                  {#if ahead}<span class="cut">{ahead.verb} {ahead.title}</span>{:else}{inside(last).join(" · ") ||
-                      "Nothing open in it yet"}{/if}
+                  <span class="cut">
+                    {ahead
+                      ? `${ahead.verb} ${ahead.title}`
+                      : inside(last).join(" · ") || routeOf(last.route)?.text || "Nothing open in it yet"}
+                  </span>
                 </li>{/if}
             </ul>
             <!-- Off every line there is no color to take, and grey would say that it is switched off. -->

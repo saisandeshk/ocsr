@@ -241,6 +241,23 @@ export async function identify(text: string): Promise<Omit<Source, "id"> | null>
   }
   return { kind: "site", title: url.hostname.replace(/^www\./, ""), url: url.href };
 }
+/** Those that were made a moment ago. */
+const made = new Map<string, Promise<Workspace>>();
+on("desk", () => made.clear());
+/** A new workspace. Until its page has been fetched the one before still stands, and a second press on the same thing gets the workspace
+ *  of the first. `again`: then whatever else belongs to its beginning is being done already. */
+export async function make(o: { name: string; sources?: Omit<Source, "id">[] }) {
+  const key = JSON.stringify(o);
+  const had = made.get(key);
+  const sources = o.sources?.map((s) => ({ ...s, id: crypto.randomUUID().slice(0, 8) }));
+  const now = had ?? api.post<Workspace>("/workspaces", { ...o, sources });
+  if (!had) {
+    made.set(key, now);
+    const forget = () => void (made.get(key) === now && made.delete(key));
+    now.then(() => setTimeout(forget, 3000), forget);
+  }
+  return { id: (await now).id, again: !!had };
+}
 /** Opens an address in the current workspace, or starts a workspace around it. */
 export async function openLink(text: string, name?: string) {
   const s = await identify(text);
@@ -250,11 +267,8 @@ export async function openLink(text: string, name?: string) {
     return true;
   }
   const take = sourceViews.get(s.kind)?.take;
-  const w = await api.post<Workspace>("/workspaces", {
-    name: name || s.title,
-    sources: take ? [] : [{ ...s, id: crypto.randomUUID().slice(0, 8) }],
-  });
-  if (take) {
+  const w = await make({ name: name || s.title, sources: take ? [] : [s] });
+  if (take && !w.again) {
     const off = on("desk", ({ id }) => {
       off();
       if (id === w.id) take(s);

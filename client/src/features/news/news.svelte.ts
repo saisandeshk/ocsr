@@ -2,7 +2,7 @@
 import type { WorkspaceCard } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { run } from "../../core/commands.svelte";
-import { openLink } from "../../core/desk.svelte";
+import { make, openLink } from "../../core/desk.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go } from "../../core/router.svelte";
 import { around } from "../walk/walk.svelte";
@@ -19,7 +19,8 @@ async function example() {
   const name = "A small network";
   const had = (await api.get<WorkspaceCard[]>("/workspaces")).find((w) => w.name === name);
   if (had) return go("/w/" + had.id);
-  const { id } = await api.post<{ id: string }>("/workspaces", { name });
+  const { id, again } = await make({ name });
+  if (again) return go("/w/" + id);
   await api.put(`/workspaces/${id}/file/train.py`, { text: network });
   await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
   go("/w/" + id);

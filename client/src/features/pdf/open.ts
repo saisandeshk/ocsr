@@ -1,8 +1,8 @@
 // Opening a book from anywhere in the app, by its id or by the title a lesson cites.
 import { cited, type Book } from "../../../../shared/pdf";
-import type { Source, Workspace } from "../../../../shared/types";
+import type { Source } from "../../../../shared/types";
 import { api } from "../../core/api";
-import { desk } from "../../core/desk.svelte";
+import { desk, make } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { go } from "../../core/router.svelte";
 import { toast } from "../../core/toast.svelte";
@@ -21,11 +21,7 @@ export async function openPdf(b: Pick<Book, "id" | "title" | "by" | "url">, at?:
     });
     return go("/w/" + where);
   }
-  const w = await api.post<Workspace>("/workspaces", {
-    name: b.title.replace(/[:,(].*$/, "").trim() || b.title,
-    sources: [{ ...s, id: crypto.randomUUID().slice(0, 8) }],
-  });
-  go("/w/" + w.id);
+  go("/w/" + (await make({ name: b.title.replace(/[:,(].*$/, "").trim() || b.title, sources: [s] })).id);
 }
 
 /** For citations: openBook("Computer Systems: A Programmer's Perspective", { section: "9.8" }), or the place as the citation has it:

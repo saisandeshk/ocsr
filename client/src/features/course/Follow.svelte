@@ -13,7 +13,7 @@
   import type { Course } from "../../../../shared/course";
   import { roadmap } from "../../core/atlas.svelte";
   import { openLink } from "../../core/desk.svelte";
-  import { go, route } from "../../core/router.svelte";
+  import { coming, go, route } from "../../core/router.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
@@ -76,7 +76,8 @@
 
   /** With `over` it takes the place of what another window has made of the route meanwhile. */
   async function done(over = false) {
-    if (!draft || busy) return;
+    // Until the next screen has been fetched this one still stands: a second press would make a second route.
+    if (!draft || busy || coming.path) return;
     busy = true;
     try {
       if (known) await openRoute(await save(known.id, draft.out(), over ? undefined : draft.changed));
