@@ -135,7 +135,7 @@ export type SiteAsk =
   | { ask: "parts" }
   /** The page is only there for its video: nothing else of it is seen, and it says how the video is getting on. That is for those that
    *  YouTube plays on its own page and nowhere else. `do`: what to do with it. */
-  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words" | "bare"; at?: number };
+  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words"; at?: number };
 
 export type SiteSays =
   | { say: "loading"; url: string }

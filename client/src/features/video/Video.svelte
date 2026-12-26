@@ -111,6 +111,7 @@
   function hear(h: Heard) {
     if (h.ready && !ready) {
       ready = true;
+      if (apart) void captions(); // its page has them in a list, also before it plays
       if (rate !== 1) player!.rate(rate);
       if (later !== null) {
         player!.seek(later);
@@ -311,7 +312,8 @@
     };
   });
   $effect(() => {
-    if (hole) site.show(id, active && desk.ws?.view !== "code");
+    // What there is to say about it stands where the picture was.
+    if (hole) site.show(id, active && !trouble && desk.ws?.view !== "code");
   });
   function retry() {
     error = "";

@@ -619,7 +619,37 @@ function start() {
       #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483000 !important; border-radius: 0 !important }
       #movie_player video { inset: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: contain !important }`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, only];
-    captions();
+    /** What is said, from the list that YouTube shows beside its videos: the captions themselves are handed out only once. */
+    const words = async () => {
+      const id = new URL(location.href).searchParams.get("v"),
+        rows = () => [...document.querySelectorAll("transcript-segment-view-model, ytd-transcript-segment-renderer")],
+        wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+      for (let i = 0; i < 40 && !rows().length; i++) {
+        // The button is in the description, which comes after the video. Once is enough, and twice does no harm.
+        if (i % 12 === 0)
+          /** @type {HTMLElement | null} */ (
+            document.querySelector("ytd-video-description-transcript-section-renderer button")
+          )?.click();
+        await wait(350);
+      }
+      await wait(300); // the last of them
+      const seconds = (/** @type {string} */ t) => t.split(":").reduce((s, n) => s * 60 + Number(n), 0),
+        said = (/** @type {Element} */ r, /** @type {string} */ what) =>
+          (r.querySelector(what)?.textContent ?? "").replace(/\s+/g, " ").trim(),
+        lines = rows()
+          .map((r) => ({
+            at: seconds(said(r, "[class$=Timestamp], .segment-timestamp")),
+            text: said(r, "span[role=text], .segment-text"),
+          }))
+          .filter((l) => l.text && Number.isFinite(l.at));
+      if (!lines.length || new URL(location.href).searchParams.get("v") !== id) return;
+      say({
+        say: "captions",
+        video: id,
+        lang: "en",
+        lines: lines.map((l, i) => ({ ...l, for: Math.max(1, (lines[i + 1]?.at ?? l.at + 5) - l.at) })),
+      });
+    };
     /** The page plays by itself as soon as it can. Here somebody says when. It has to have begun, though: a player that is stopped
      *  before that never loads the rest of its film. So it begins without a sound, and then it waits. */
     let wanted = false,
@@ -629,7 +659,6 @@ function start() {
       told = 0;
     const video = () => /** @type {HTMLVideoElement | null} */ (document.querySelector("#movie_player video")),
       advert = () => !!document.querySelector("#movie_player.ad-showing"),
-      button = () => /** @type {HTMLElement | null} */ (document.querySelector("#movie_player .ytp-subtitles-button")),
       tell = () => {
         const v = video();
         if (!v) return;
@@ -717,10 +746,7 @@ function start() {
         } else if (what === "pause") v.pause();
         else if (what === "seek") v.currentTime = at;
         else if (what === "rate") v.playbackRate = at;
-        else if (what === "words" || what === "bare") {
-          const b = button();
-          if (b && (b.getAttribute("aria-pressed") === "true") !== (what === "words")) b.click();
-        }
+        else if (what === "words") void words();
       },
     };
   }
