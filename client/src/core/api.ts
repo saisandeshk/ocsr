@@ -85,6 +85,8 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
+    // The browser breaks off what is under way when the page goes. If it stays after all, it hears of it a little later.
+    if (leaving) await new Promise((r) => setTimeout(r, 3000));
     throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");
   }
   if (r.ok) return (r.headers.get("content-type")?.includes("json") ? r.json() : r.text()) as Promise<T>;

@@ -14,7 +14,7 @@ before(async () => {
   a = await openApp(d);
   a.page.setDefaultTimeout(slow);
   // What a player does inside its frame is not what is tested here.
-  await a.context.route(/youtube/, (r) => r.abort());
+  await a.context.route(/^https?:\/\/[^/]*youtube/, (r) => r.abort());
 });
 after(async () => {
   await a.browser.close();
