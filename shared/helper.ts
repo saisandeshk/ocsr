@@ -108,6 +108,8 @@ export type FromHelper =
   | { on: "run"; id: string; site?: string }
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
+  /** In the app: a key that could be a shortcut was pressed in a site, and no page there could hear it. */
+  | { on: "press"; key: Press; id: string }
   | { on: "site"; id: string; say: SiteSays }
   | { on: "captions"; video: string; lang: string; lines: Line[] }
   /** Without `data`: the site gave no file. */
@@ -181,8 +183,11 @@ export type Move = {
   name?: string;
   self?: boolean;
 };
+/** What of a KeyboardEvent tells which key it was. */
+export type Press = Record<"key" | "code", string> & Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>;
 export type Ears = {
   page: (p: Page) => void;
   move: (view: any, m: Move) => void;
+  /** The page of this view cannot hear it: it is not there yet, or hangs. */ key?: (view: any, key: Press) => void;
   asked: (m: any, url: string) => Promise<any> | null;
 };

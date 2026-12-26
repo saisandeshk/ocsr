@@ -61,6 +61,7 @@ if (location.origin === "ocsr://window" && window === window.top) {
     say = (m) => ipcRenderer.send("page", id, m);
   ipcRenderer.on("page", async (_, to, m) => {
     if (to !== id) return;
+    if (m.ask === "hear") return say({ say: "hears" });
     // The recoloring is large and comes only into pages that will use it. 999 is the world this script runs in.
     if (m.ask === "dye") {
       await webFrame.executeJavaScriptInIsolatedWorld(999, [{ code: m.code }]);

@@ -53,20 +53,31 @@ describe(
       [300, 500],
       [100, 205],
     ];
+    const now = () => readFileSync(join(d.home, "workspaces", ws, "a.txt"), "utf8");
     const text = async (want: string) => {
-      const read = () => readFileSync(join(d.home, "workspaces", ws, "a.txt"), "utf8");
-      for (let n = 0; n < 40 && read() !== want; n++) await wait(100);
-      return read();
+      for (let n = 0; n < 40 && now() !== want; n++) await wait(100);
+      return now();
+    };
+    /** As a link from another program does it: beside the code, in front. */
+    const open = async (path: string, port = (s.address() as any).port) => {
+      const url = `http://town.test:${port}${path}`;
+      await a.again(`ocsr://open?url=${encodeURIComponent(url)}`);
+      const there = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources.some((x: any) => x.url === url);
+      for (let n = 0; n < 100 && !(await there()); n++) await wait(100);
+      await wait(800);
     };
     before(async () => {
       s = createServer((q, r) => {
+        if (q.url === "/silent") return;
         r.setHeader("content-type", "text/html");
         // It wants the keyboard: when it opens, and all the time when it is asked for so.
         r.end(
           `<!doctype html><title>Page</title><h1>Page</h1><input id="i" autofocus>` +
             (q.url === "/greedy"
               ? `<meta http-equiv="refresh" content="1"><script>setInterval(()=>{i.focus();window.focus()},40)</script>`
-              : ""),
+              : q.url === "/loop"
+                ? `<script>if (!sessionStorage.x) { sessionStorage.x = 1; setTimeout(() => { for (;;); }, 300) }</script>`
+                : ""),
         );
       }).listen(0, "127.0.0.1");
       await new Promise((r) => s.once("listening", r));
@@ -100,31 +111,31 @@ describe(
 
     test("what is typed lands where the last click or key went", async () => {
       let want = "";
-      const now = async (word: string, how: string) => {
+      const write = async (word: string, how: string) => {
         type(word + " ");
         want += word + " ";
         assert.equal(await text(want), want, how);
       };
       click(code);
       await wait(200);
-      await now("one", "a click into the code");
+      await write("one", "a click into the code");
       click(page);
       await wait(200);
       type("abc");
       click(code);
       await wait(120);
-      await now("two", "from the page back into the code");
+      await write("two", "from the page back into the code");
       click(page);
       await wait(200);
       x("key", "Escape");
       await wait(250);
-      await now("three", "Esc in the page");
+      await write("three", "Esc in the page");
       click(field);
       await wait(200);
       type("in a field");
       click(code);
       await wait(120);
-      await now("four", "from a field of the page");
+      await write("four", "from a field of the page");
       click(page);
       await wait(200);
       x("key", "ctrl+k");
@@ -134,7 +145,7 @@ describe(
       type("the page's again");
       click(code);
       await wait(120);
-      await now("five", "after the palette, opened in the page");
+      await write("five", "after the palette, opened in the page");
     });
 
     test("the right button: copy in the page, paste in its field, and a word that goes to the notes", async () => {
@@ -169,13 +180,8 @@ describe(
     });
 
     test("a page that wants the keyboard all the time does not get it", async () => {
-      const [, , at] = [0, 0, (s.address() as any).port];
-      await d.api("PATCH", "/workspaces/" + ws, {
-        sources: [{ id: "g", kind: "site", title: "Greedy", url: `http://town.test:${at}/greedy` }],
-        active: "g",
-      });
-      await wait(1500);
-      const had = await text("");
+      await open("/greedy");
+      const had = now();
       click(code);
       await wait(200);
       x("key", "ctrl+End");
@@ -187,6 +193,57 @@ describe(
         await wait(60);
       }
       assert.equal(await text(want), want);
+    });
+
+    test("the desk hears its keys also where no page can: one that is silent, one that hangs, one that did not come", async () => {
+      const view = async () => (await d.api("GET", "/workspaces/" + ws)).data.view;
+      const shows = async (want: string, how: string) => {
+        for (let n = 0; n < 40 && (await view()) !== want; n++) await wait(100);
+        assert.equal(await view(), want, how);
+      };
+      for (const [how, path, port] of [
+        ["silent", "/silent"],
+        ["hangs", "/loop"],
+        ["did not come", "/", 9],
+      ] as [string, string, number?][]) {
+        await open(path, port);
+        click(page);
+        await wait(300);
+        x("key", "alt+1");
+        await shows("read", `${how}: Alt+1`);
+        x("key", "alt+2");
+        await shows("both", `${how}: Alt+2`);
+        x("key", "ctrl+k");
+        await wait(900);
+        type("show only the code");
+        await wait(300);
+        x("key", "Return");
+        await shows("code", `${how}: Ctrl+K, and what is typed then`);
+        x("key", "alt+2");
+        await shows("both", `${how}: and back`);
+        if (port) continue; // there one stands in the desk already
+        click(page);
+        await wait(300);
+        x("key", "Escape");
+        await wait(700);
+        const had = now();
+        type("k");
+        assert.equal((await text(had + "k")).length, had.length + 1, `${how}: Esc leads to the code`);
+        if (path !== "/loop") continue;
+        click(page);
+        await wait(200);
+        x("key", "ctrl+r");
+        await wait(3600);
+        const before = now();
+        click(field);
+        await wait(200);
+        type("ab");
+        x("key", "ctrl+a", "ctrl+x");
+        click(code);
+        await wait(200);
+        x("key", "ctrl+End", "ctrl+v");
+        assert.equal(await text(before + "ab"), before + "ab", "loaded again it lives: its field takes what is typed");
+      }
     });
   },
 );

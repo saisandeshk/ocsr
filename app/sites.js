@@ -54,6 +54,75 @@ function feel(/** @type {Electron.WebContents} */ c) {
   });
 }
 
+/* ── Keys that no page hears ─────────────────────────────────────────────── */
+
+/** Every page that has begun, by the name it gave itself. @type {Map<string, Electron.WebFrameMain>} */
+const lines = new Map();
+/** What to do when the page of a view says that it hears. @type {WeakMap<Electron.WebContents, () => void>} */
+const heard = new WeakMap();
+/** Views whose page did not say so: the desk has their keys. @type {WeakSet<Electron.WebContents>} */
+const deaf = new WeakSet();
+/** Whether the page that has the keyboard answers. One that hangs in a loop of its own does not. Undefined: there is no page, or
+ *  it went away meanwhile. @returns {Promise<boolean | undefined> | undefined} */
+function hears(/** @type {Electron.WebContents} */ view, /** @type {number} */ ms) {
+  const at = view.focusedFrame ?? view.mainFrame,
+    line = [...lines].find(([, frame]) => frame === at)?.[0];
+  if (!line) return;
+  const before = heard.get(view);
+  return new Promise((done) => {
+    const late = setTimeout(() => done(lines.get(line) === at ? false : undefined), ms);
+    heard.set(view, () => {
+      clearTimeout(late);
+      before?.();
+      done(true);
+    });
+    at.send("page", line, { ask: "hear" });
+  });
+}
+/** While a site has the keyboard, its page tells the desk of the shortcuts pressed there (helper/site.js). But there may be no page
+ *  yet, or never one, or it hangs, and then the whole desk would seem dead. So with each key that could be a shortcut the page is
+ *  asked whether it hears, and where nobody answers the desk gets the key. */
+function heed(/** @type {Electron.WebContents} */ view, /** @type {(m: any) => void} */ tell) {
+  /** @type {any[]} */
+  let late = [];
+  view.on("before-input-event", (e, k) => {
+    if (k.type !== "keyDown" || k.isComposing || /^(Control|Shift|Alt|AltGraph|Meta)$/.test(k.key)) return;
+    if (!(k.control || k.meta || k.alt || /^(F\d+|Escape)$/.test(k.key))) return;
+    const key = {
+      ...{ key: k.key, code: k.code },
+      ...{ ctrlKey: k.control, metaKey: k.meta, altKey: k.alt, shiftKey: k.shift },
+    };
+    if (deaf.has(view)) {
+      e.preventDefault();
+      return tell({ at: "key", key });
+    }
+    if (late.length) return void late.push(key); // it is being asked
+    const answer = hears(view, 400);
+    if (!answer) return tell({ at: "key", key });
+    late.push(key);
+    void answer.then((yes) => {
+      const all = late;
+      late = [];
+      if (yes) return;
+      if (yes === false) deaf.add(view);
+      all.forEach((key) => tell({ at: "key", key }));
+    });
+  });
+  view.on("render-process-gone", () => {
+    deaf.delete(view);
+    for (const [id, frame] of lines) if (frame.isDestroyed() || webContents.fromFrame(frame) === view) lines.delete(id);
+  });
+}
+/** Before a page is sent elsewhere, or asked to load again. One that hangs could not even leave, so its process is ended. */
+async function free(/** @type {Electron.WebContents} */ view) {
+  for (let n = 0; n < 2; n++) if (view.isDestroyed() || (await hears(view, 1000)) !== false) return true;
+  if (view.isDestroyed()) return true;
+  const gone = new Promise((done) => view.once("render-process-gone", () => setTimeout(done, 50)));
+  view.forcefullyCrashRenderer();
+  await gone; // what is asked for before that goes down with it
+  return false;
+}
+
 /**
  * @param {{ window: () => BrowserWindow | null, ours: (e: any) => boolean, tell: (name: string, ...what: any[]) => void, link: import("./link.js").Link, helper: string, quiet: import("./quiet.js").Quiet }} o
  */
@@ -172,8 +241,6 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
   });
 
   /* ── The line between a page and the window ────────────────────────────── */
-  /** @type {Map<string, Electron.WebFrameMain>} */
-  const lines = new Map();
   /** @type {Map<string, (v?: any) => void>} */
   const waiting = new Map();
   const later = (/** @type {string} */ key, /** @type {number} */ ms) =>
@@ -200,17 +267,29 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     const known = lines.get(id);
     // A name belongs to the page that came with it.
     if (known ? known !== frame : m.say !== "begun") return;
+    if (m.say === "hears") {
+      heard.get(e.sender)?.();
+      heard.delete(e.sender);
+      // One that wakes up finds the keys that it had not heard. The desk has done what they say.
+      return void setTimeout(() => deaf.delete(e.sender), 200);
+    }
+    if (m.say === "key" && deaf.has(e.sender)) return;
     // These act for the reader. The helper's scripts send them only after a touch; here it is certain that there was one.
     if (/^(key|code|take|open|note)$/.test(m.say) && !lately(e.sender)) return;
     if (m.say === "gone") lines.delete(id);
-    else lines.set(id, frame);
+    else if (!known) {
+      for (const [old, its] of lines) if (its === frame) lines.delete(old); // it went without a word
+      lines.set(id, frame);
+    }
     tell("page", { view, top: !!view && frame === e.sender.mainFrame, url: frame.url }, id, m);
   });
   const post = (/** @type {string} */ id, /** @type {any} */ m) => {
     try {
       const frame = lines.get(id);
-      if (frame && /^(take|reload|traverse)$/.test(m.ask)) sentBy(webContents.fromFrame(frame)); // chosen in the desk
-      frame?.send("page", id, m);
+      const view = frame && webContents.fromFrame(frame);
+      if (view && /^(take|reload|traverse)$/.test(m.ask)) sentBy(view); // chosen in the desk
+      if (view && m.ask === "reload") void free(view).then((is) => (is ? frame.send("page", id, m) : view.reload()));
+      else frame?.send("page", id, m);
     } catch {
       lines.delete(id); // it is gone, and could not say so
     }
@@ -241,9 +320,12 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     const view = n && webContents.fromId(n);
     if (!view || view.hostWebContents !== window()?.webContents) return;
     sentBy(view);
-    if (replace)
-      view.executeJavaScript(`location.replace(${JSON.stringify(url)})`, true).catch(() => view.loadURL(url));
-    else view.loadURL(url).catch(() => {}); // the view says what went wrong
+    void free(view).then((is) => {
+      if (view.isDestroyed()) return;
+      if (is && replace)
+        view.executeJavaScript(`location.replace(${JSON.stringify(url)})`, true).catch(() => view.loadURL(url));
+      else view.loadURL(url).catch(() => {}); // the view says what went wrong
+    });
   });
   ipcMain.handle("get", async (e, url, signed, ms) => {
     if (!ours(e) || !web(url)) throw new Error("Not an address");
@@ -310,6 +392,7 @@ export function guard(/** @type {BrowserWindow} */ win, /** @type {import("./lin
       if (view.isDevToolsOpened()) view.closeDevTools();
       else view.openDevTools({ mode: "detach" });
     });
+    heed(view, tell);
     sentBy(view);
     hold(view, win, tell, save);
   });
