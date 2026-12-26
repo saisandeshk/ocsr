@@ -327,8 +327,8 @@ test(
       await walk.getByText("Six.").waitFor();
       // Somebody writes above: the lines are the same ones, further down.
       const file = join(d.home, "workspaces", w, "small/model.py");
-      writeFileSync(file, "# one\n# two\n" + model);
-      await p.locator(".view-line", { hasText: "# two" }).waitFor({ state: "attached" });
+      writeFileSync(file, "# more\n".repeat(120) + model);
+      await p.locator(".view-line", { hasText: "# more" }).first().waitFor({ state: "attached" });
       await p.reload();
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await marked.first().waitFor();
@@ -340,6 +340,14 @@ test(
         const def = lines.find((l) => /def\sforward/.test(l.textContent!));
         return def && mark && Math.abs(top(def) - top(mark)) < 2;
       });
+      // All of them are in view, far down in a text that has only just come.
+      const [frame, first, last] = await Promise.all([
+        p.locator(".monaco-editor").first().boundingBox(),
+        p.locator(".monaco-editor .walk-edge").first().boundingBox(),
+        p.locator(".monaco-editor .walk-edge").last().boundingBox(),
+      ]);
+      assert.equal(await p.locator(".monaco-editor .walk-edge").count(), 3);
+      assert.ok(first!.y > frame!.y + 40 && last!.y + last!.height < frame!.y + frame!.height - 40, "in the middle");
       writeFileSync(file, model);
 
       await walk.getByRole("button", { name: "Done" }).click();

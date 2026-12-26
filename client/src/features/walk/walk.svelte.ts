@@ -80,6 +80,8 @@ class Walks {
     if (!ide.known.has(s.path) && !(await this.there(s.path))) return `${s.path} is not here any more.`;
     // Who comes back to it finds the lines again, unless they have gone on to another file since.
     const follow = !o.still || ide.active === s.path;
+    // In a text that is in front already it glides there. One that has only just come is still being laid out, and would stop half way.
+    const how = !o.still && ide.active === s.path && this.linesOf(s) ? 0 : 1;
     if (follow) await ide.open(s.path, { preview: !o.still, focus: false, line: s.from, still: o.still });
     if (turn !== this.turn || !o.here()) return "";
     const lines = this.linesOf(s);
@@ -91,8 +93,8 @@ class Walks {
     if (!e || !follow || ide.active !== s.path) return "";
     // All of them are to be seen, if there is room; else they begin near the top.
     const room = e.getLayoutInfo().height / (e.getTopForLineNumber(2) - e.getTopForLineNumber(1) || 20);
-    if (at.to - at.from + 3 < room) e.revealLinesInCenter(at.from, at.to, 0);
-    else e.revealRangeNearTop({ startLineNumber: at.from, startColumn: 1, endLineNumber: at.to, endColumn: 1 }, 0);
+    if (at.to - at.from + 3 < room) e.revealLinesInCenter(at.from, at.to, how);
+    else e.revealRangeNearTop({ startLineNumber: at.from, startColumn: 1, endLineNumber: at.to, endColumn: 1 }, how);
     if (at.from !== s.from) e.setPosition({ lineNumber: at.from, column: 1 });
     return "";
   }
