@@ -257,7 +257,8 @@ test("keys pressed faster than a page turns end where the last one points", asyn
 
 test("a screen that nobody touches is quiet", async () => {
   const asked: string[] = [];
-  a.page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  // The files of other screens are fetched ahead one by one (client/src/core/later.ts), and that ends.
+  a.page.on("request", (r) => r.url().includes("/assets/") || asked.push(new URL(r.url()).pathname));
   for (const to of ["/", "/map", "/library", "/notes", "/review", "/w/" + id]) {
     await a.go(to);
     await a.page.waitForTimeout(to.startsWith("/w/") ? 2000 : 500); // what lies in the other tabs is fetched a moment later
