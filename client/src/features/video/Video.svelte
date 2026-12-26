@@ -505,8 +505,16 @@
 <svelte:window onblur={back} />
 
 {#snippet notice(name?: string)}{#if trouble}<Notice {name} title={trouble.title} text={trouble.text}>
-      {#if trouble.retry}<Button onclick={retry}>
-          Try again
+      {#if trouble.retry}<Button onclick={retry}>Try again</Button>{/if}{#if trouble.enter}<Button
+          look="quiet"
+          onclick={() =>
+            desk.add({
+              kind: "site",
+              title: "YouTube",
+              url: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F",
+            })}
+        >
+          Sign in to YouTube
         </Button>{/if}{#if clip && clip.on !== "file" && helper.ready && !trouble.retry}<Button
           icon={Globe}
           onclick={page}

@@ -220,10 +220,19 @@ function retake(e: PointerEvent) {
   const inner = at?.querySelector<HTMLElement>(".native-edit-context, textarea.inputarea, .xterm-helper-textarea");
   const take = (n: number) => {
     if (document.hasFocus() || !n) return;
-    const el = inner ?? (at as HTMLElement | null) ?? document.body;
+    // What the click has opened comes first: behind a palette or a dialog nothing can be written.
+    const over = [...document.querySelectorAll<HTMLElement>("dialog[open], :popover-open")].at(-1);
+    const had = over?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const el =
+      had ??
+      over?.querySelector<HTMLElement>("input, textarea, button") ??
+      inner ??
+      (at as HTMLElement | null) ??
+      document.body;
     if (el === document.activeElement) el.blur(); // else it would do nothing
     el.focus();
-    if (!document.hasFocus() && el === document.body) site.focus();
+    // The window thinks that the desk has the keyboard, and has to give it anew.
+    if (!document.hasFocus() && (over || el === document.body || n < 7)) site.focus();
     setTimeout(take, 30, n - 1);
   };
   setTimeout(take, 30, 10);

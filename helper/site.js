@@ -633,6 +633,8 @@ function start() {
       tell = () => {
         const v = video();
         if (!v) return;
+        const sorry = /** @type {HTMLElement | null} */ (document.querySelector("#movie_player .ytp-error"))?.innerText;
+        if (sorry) return stopped(sorry);
         const ad = advert(),
           phase =
             v.ended && !ad
@@ -652,6 +654,14 @@ function start() {
         const time = ad ? {} : { at: v.currentTime, ...(Number.isFinite(v.duration) ? { length: v.duration } : {}) };
         say({ say: "film", phase, ...time, item: new URL(location.href).searchParams.get("v") ?? undefined });
       };
+    /** It has given up. That is said once: the desk loads the page anew when somebody wants it to go on. */
+    let over = false;
+    const stopped = (/** @type {string} */ error) => {
+      if (over) return;
+      over = true;
+      say({ say: "film", phase: "idle", error: error.replace(/\s+/g, " ").slice(0, 200) });
+    };
+    setInterval(() => document.querySelector("#movie_player .ytp-error") && tell(), 1000);
     for (const e of [
       "timeupdate",
       "play",
