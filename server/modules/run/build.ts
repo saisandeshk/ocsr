@@ -24,7 +24,7 @@ import { hasMain, isAsm, isCpp, program, starter } from "./belong.ts";
 import { comesWith } from "../../headers.ts";
 import type { Libs } from "../../libs.ts";
 import { goSum, goWork, type Packages } from "../../packages.ts";
-import { tool, which, words } from "./guard.ts";
+import { CALM, tool, which, words } from "./guard.ts";
 import { Files, fromGo, fromRust, fromSarif, fromTemplates, fromText, plain as bare } from "./problems.ts";
 
 export type Build = {
@@ -754,7 +754,7 @@ export class Builder {
     if (j.lang === "python") {
       const p = await this.python(j.o.lesson, j.entry, j.dir);
       const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
-      return go(p.python, [...flags, ...what], { ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
+      return go(p.python, [...flags, ...what], { ...CALM, ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
     }
     // A package.json that only lists packages does not say how its files are to be read. Node finds out, and need not tell.
     const quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";

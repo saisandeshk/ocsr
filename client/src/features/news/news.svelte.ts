@@ -23,10 +23,11 @@ async function example() {
   await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
   go("/w/" + id);
 }
-/** `day` is its name, too. */
-export const editions: { day: string; note?: string; things: Thing[] }[] = [
+/** `day` is its name, too. `line`: some of it, for the front page. */
+export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-27",
+    line: "courses as routes, a quiz, papers, curves",
     note: "Quiz me, the exercises, Draw it and Stay beside me think with the claude command on your machine, or with a model of your own. The first time, the desk asks who should help. All the rest works without.",
     things: [
       {
