@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import type { SearchAnswer } from "../shared/search.ts";
+import { meant, type SearchAnswer } from "../shared/search.ts";
 import { readable } from "../shared/tex.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -20,6 +20,24 @@ before(async () => {
 });
 after(() => d.stop());
 
+test("a meaning is shown for the word that was asked for, and not for one that only speaks of it", () => {
+  for (const [name, asked] of [
+    ["Pointer", "pointers"],
+    ["Hash table", "hash tab"],
+    ["Backpropagation", "backprop"],
+    ["Cache line", "what is a cache line"],
+    ["Bit", "bits"],
+    ["Rasterization", "rasterize"],
+  ])
+    assert.ok(meant(name, asked), `${asked} asks for ${name}`);
+  for (const [name, asked] of [
+    ["Modular monolith", "six programs"],
+    ["Race condition", "two threads"],
+    ["Hash table", "language model"],
+    ["Stack", "start"],
+  ])
+    assert.ok(!meant(name, asked), `${asked} does not ask for ${name}`);
+});
 test("formulas read as text", () => {
   assert.equal(readable("\\dfrac{\\partial f}{\\partial x}"), "∂f/∂x");
   assert.equal(readable("x^2 + \\sqrt{b^2 - 4ac}"), "x² + √(b² - 4ac)");

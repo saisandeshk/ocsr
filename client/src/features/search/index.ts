@@ -1,6 +1,6 @@
 // Search across everything there is to learn from: in the palette, and on a screen of its own.
 import { Search } from "@lucide/svelte";
-import type { Found } from "../../../../shared/search";
+import { meant, type Found } from "../../../../shared/search";
 import { command, run } from "../../core/commands.svelte";
 import { registerFinder, registerScreen, type Found as Row } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
@@ -33,8 +33,8 @@ const some = (id: string, heading: string, order: number, kinds: string[], most:
       const best = a.hits[0]?.score ?? 1;
       const list = a.hits
         .filter((h) => kinds.includes(h.kind) && h.score > best * (id === "words" ? 0.5 : 0.22))
-        // "git bisect run" is not what "git" means.
-        .filter((h) => h.kind !== "word" || many(h.title) <= many(q))
+        // "git bisect run" is not what "git" means, and "Modular monolith" not what "six programs" are.
+        .filter((h) => h.kind !== "word" || (many(h.title) <= many(q) && meant(h.title, a.instead ?? q)))
         .slice(0, most);
       return list.map(row);
     },

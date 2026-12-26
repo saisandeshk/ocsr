@@ -32,3 +32,15 @@ export const pieces = (text: string): [string, boolean][] =>
       ] as [string, boolean][];
     })
     .filter(([t]) => t);
+
+const parts = (s: string) => s.toLowerCase().match(/[\p{L}\d]+/gu) ?? [];
+/** The same word in another form, or its beginning: pointers and pointer, rasterize and rasterization, tab and table. */
+function alike(a: string, b: string) {
+  if (a.startsWith(b) || b.startsWith(a)) return true;
+  let same = 0;
+  while (same < a.length && a[same] === b[same]) same++;
+  return same >= Math.max(4, Math.min(a.length, b.length) - 2);
+}
+/** Whether a word is what was asked for: each part of its name is in the question. One that only has the asked words in its
+ *  explanation is not. */
+export const meant = (name: string, asked: string) => parts(name).every((w) => parts(asked).some((a) => alike(a, w)));
