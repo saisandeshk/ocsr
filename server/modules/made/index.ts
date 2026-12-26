@@ -105,6 +105,8 @@ export class Maker {
   private app: App;
   private now = new Map<string, Making>();
   private stops = new Map<string, AbortController>();
+  /** What is being made at this moment, by what was asked for: whoever presses twice gets one, and pays for one. */
+  private going = new Map<string, Making>();
   readonly dir: string;
   constructor(app: App) {
     this.app = app;
@@ -277,12 +279,17 @@ export class Maker {
   stop(id: string) {
     this.stops.get(id)?.abort();
     this.now.delete(id);
+    for (const [key, m] of this.going) if (m.id === id) this.going.delete(key);
   }
   start(o: { about: About; text: string; lang: MadeLang; wish?: Wish }): Making {
     this.app.use<Mind>("mind").ready();
+    const key = JSON.stringify([o.about.scope, o.lang, o.wish, o.text]);
+    const same = this.going.get(key);
+    if (same) return same;
     const id = randomUUID().slice(0, 12);
     const m: Making = { id, about: o.about, lang: o.lang, step: "writing" };
     this.now.set(id, m);
+    this.going.set(key, m);
     while (this.now.size > 40) this.now.delete(this.now.keys().next().value!);
     const stop = new AbortController();
     this.stops.set(id, stop);
@@ -295,7 +302,10 @@ export class Maker {
     };
     void this.make(m, o, tell, stop.signal)
       .catch((e: Error) => tell({ step: "failed", why: e.message }))
-      .finally(() => this.stops.delete(id));
+      .finally(() => {
+        this.stops.delete(id);
+        if (this.going.get(key) === m) this.going.delete(key);
+      });
     return m;
   }
   private async make(

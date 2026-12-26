@@ -69,6 +69,7 @@ if (asks) {
 before(async () => {
   writeFileSync(join(bin, "claude"), stand);
   chmodSync(join(bin, "claude"), 0o755);
+  writeFileSync(join(bin, "claude-other"), "#!/bin/sh\n", { mode: 0o755 });
   d = await startDesk({ env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter) } });
   w = (await d.api("POST", "/workspaces", { name: "Lectures" })).data.id;
 });
@@ -150,6 +151,8 @@ test("questions come one after the other, those that are none are left out, and 
   assert.equal(r.status, 200);
   id = r.data.id;
   assert.ok(r.data.making && !r.data.items.length, "it answers before the first is there");
+  // Somebody presses once more before anything has come.
+  assert.equal((await d.api("POST", "/quiz/" + w, { about, text: long })).data.id, id);
   const q = await whole(id);
   assert.deepEqual(
     q.items.map((i) => i.kind),
@@ -239,7 +242,15 @@ test(
       await who.getByRole("button", { name: "Look again" }).click();
       await who.getByText("Nothing is sent before you ask").waitFor();
       assert.equal((await d.api("GET", "/quiz/" + v)).data.length, 0);
-      await who.getByRole("button", { name: "claude" }).click();
+      // The arrow keys go through the list, and stay in it.
+      const at = () => p.evaluate(() => document.activeElement?.textContent?.trim());
+      assert.equal(await at(), "claude");
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await at(), "claude-other");
+      await p.keyboard.press("ArrowDown");
+      await p.keyboard.press("Home");
+      assert.equal(await at(), "claude");
+      await p.keyboard.press("Enter");
       const quiz = p.getByRole("region", { name: "Questions" });
       await quiz.getByText("What does the slope").waitFor();
       await quiz.locator(".q .katex").waitFor(); // formulas are set

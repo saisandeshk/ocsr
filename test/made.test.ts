@@ -259,6 +259,17 @@ test("one is made, tried, kept, and is an exercise like any other", { timeout: 6
   await d.api("DELETE", "/made/kept/twice-as-much-2");
   assert.equal((await d.api("GET", "/doc/made/twice-as-much-2")).status, 404);
 });
+test("asked for again while it is being made, it is the same one", async () => {
+  const [a, b, c] = await Promise.all([ask("good"), ask("good"), ask("good", { wish: { level: "harder" } })]);
+  assert.equal(a.data.id, b.data.id);
+  assert.notEqual(a.data.id, c.data.id, "a harder one is another one");
+  // Given up, it does not come back by asking.
+  await d.api("DELETE", "/made/making/" + c.data.id);
+  const again = await ask("good", { wish: { level: "harder" } });
+  assert.notEqual(again.data.id, c.data.id);
+  await Promise.all([done(a.data.id), done(again.data.id)]);
+  assert.notEqual((await ask("good")).data.id, a.data.id, "once it is there, the next one is new");
+});
 test("a slip in a test is found and mended before anybody sees it", { timeout: 60_000 * patience }, async () => {
   const m = await done((await ask("slip")).data.id);
   assert.equal(m.step, "ready", m.why);
