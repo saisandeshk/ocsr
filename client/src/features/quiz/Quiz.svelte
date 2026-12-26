@@ -204,8 +204,16 @@
   const goOn = $derived(about?.kind === "video" ? "Go on watching" : "Go on reading");
 </script>
 
+<!-- It can hold the focus itself: a click on its margin does not take the keys away. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="quiz" aria-label="Questions" bind:this={root} onkeydown={key} style:--read="{prefs.readSize}px">
+<section
+  class="quiz"
+  aria-label="Questions"
+  tabindex="-1"
+  bind:this={root}
+  onkeydown={key}
+  style:--read="{prefs.readSize}px"
+>
   {#if gone}<Blank title="These questions are gone" alert>{gone}</Blank>
   {:else if quiz && !items.length && quiz.error}<Blank title="No questions came" alert>
       {quiz.error}{#snippet action()}<Button icon={RotateCw} onclick={more}>Try again</Button>{/snippet}
@@ -355,6 +363,7 @@
     flex-direction: column;
     height: 100%;
     background: var(--surface);
+    outline: none;
     container-type: size;
   }
   header {

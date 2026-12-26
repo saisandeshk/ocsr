@@ -251,6 +251,7 @@ test(
       await quiz.getByText("Right.").waitFor();
       await p.keyboard.press("Enter");
       await quiz.getByText("Which one?").waitFor();
+      await quiz.getByText("2 of 3").click(); // beside everything
       await p.keyboard.press("1");
       await quiz.getByText("Not quite.").waitFor();
       await p.keyboard.press("Enter");
