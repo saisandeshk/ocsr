@@ -1,8 +1,252 @@
+# From C down to the bytes and up again to a web server. Its own two programs are in content/exercises/machine.
 title: Understand the whole machine
 text: >-
-  From one line of C to a shell, a memory allocator and a web server that you wrote yourself. In the end there is no
-  layer left that you only believe in.
+  From one line of C down to a processor that you write yourself, and up again to a shell, a memory allocator and a web
+  server. In the end there is no layer left that you only believe in.
 gives: You know what happens in a computer when a program runs, down to the single step.
 path: os-perf
-stages: []
+stages:
+  - title: Count what comes in
+    text: >-
+      In C a letter is a number, and so is everything else. Two small programs that read and count are enough to begin
+      with, and you watch one of them at work in memory.
+    gives: Two programs in C, one that counts lines, words and bytes, and one that draws how often each letter occurs
+    steps:
+      - ref: computer-systems/your-first-c-program
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: c-programming
+        do: >-
+          The smallest program in C, and how it becomes something that runs. Run the blocks right in the page. Take a
+          semicolon out of one and read what gcc says: you will see that message again.
+      - ref: computer-systems/reading-input-one-character-at-a-time
+        from: the-question-that-starts-it-all
+        until: step-5-counting-words-with-two-states
+        topic: c-programming
+        do: >-
+          getchar gives you one character, or EOF when there are no more. Before the page tells you: why is c an int and
+          not a char? It stops for you where the words begin, because they are your next program.
+      - ref: oser/unix/wc
+        topic: c-programming
+        do: >-
+          Now count words as well. Draw two boxes, inside a word and outside, and ask what each character does to you in
+          either of them. You will need this picture once more, in your shell.
+      - ref: desk/words/letters
+        topic: c-programming
+        do: >-
+          26 counters side by side: your first array. If you know this one from another route, open your file again. Record
+          it with line.txt, and drag the slider until you can say which box changes next.
+  - title: Take your own memory
+    text: >-
+      The compiler gives a program its variables. For anything that grows, the program has to ask, and what it gets is a
+      number that says where the memory lies. A pointer is such a number, and nothing more.
+    gives: An array that grows by itself, and a program that turns a text around with it
+    steps:
+      - ref: computer-systems/memory-as-numbered-bytes
+        from: the-question-that-starts-it-all
+        until: step-7-addresses-are-not-arbitrary
+        topic: c-programming
+        do: >-
+          Memory is one long row of bytes, each with a number. Find out in the blocks how far apart two neighbours in an
+          array lie. That distance depends on their type, and it comes back in every program from here on.
+      - ref: computer-systems/pointer-variables-address-of-and-indirection
+        from: the-question-that-starts-it-all
+        until: step-7-reading-a-chain-of-expressions
+        topic: c-programming
+        do: >-
+          The sign & asks where something lies, and * goes there. Draw a box for each variable and an arrow for each
+          pointer. Go twice through the part in which two arrows end at the same box.
+      - ref: computer-systems/dynamic-memory-malloc-and-free
+        from: the-question-that-starts-it-all
+        until: step-4-when-malloc-fails-and-when-the-size-is-wrong
+        topic: c-programming
+        do: >-
+          malloc gives you bytes that are yours until you say free. Behind each malloc write down who frees it, and when.
+          argc and argv are the number of words on the command line, and the words. A text ends with a zero byte. wf is a
+          word counter that the lessons go on building.
+      - ref: computer-systems/growable-arrays
+        from: the-question-that-starts-it-all
+        until: step-3-append-and-grow-by-doubling
+        topic: c-programming
+        do: >-
+          A struct is a record with named fields, and p->size is the field size of the one that p points to. Look out for
+          what realloc may do to your old address. The function that appends is left for you.
+      - ref: oser/buffers/resizable-array
+        topic: c-programming
+        do: >-
+          Some tests refuse you memory in the middle, and nothing may be lost then. When all pass, run it with a line of
+          five letters or more, and record it: with the fifth byte the block has to grow. Did it move?
+  - title: Be the processor
+    text: >-
+      gcc turns your C into bytes, and a processor does what they say, one instruction after the other. First you take a few
+      apart by hand. Then you write the machine that carries them out.
+    gives: A processor in C that runs the bytes gcc has made, loops and all
+    steps:
+      - ref: computer-systems/what-machine-code-is
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: computer-systems
+        do: >-
+          Take the byte f7 apart with a pencil, together with the page: your program has to do the same soon. A register is
+          a place for one number inside the processor.
+      - ref: computer-systems/jumps-branches-and-conditional-moves
+        from: the-question-that-starts-it-all
+        until: step-5-a-conditional-move-picks-a-value-without-jumping
+        topic: computer-systems
+        do: >-
+          cmp subtracts, throws the result away and keeps flags: ZF says it was zero, SF negative, and OF that it did not
+          fit. The jump behind it asks them, and that is all there is to an if. A loop has a jump that goes back. Why does
+          it take two flags to say less?
+      - ref: desk/machine/processor
+        topic: computer-systems
+        do: >-
+          Fetch an instruction, find out what it is, do it. The processor of your machine runs the same bytes beside yours,
+          so you see at once who is right. Then record it, and watch next: when it falls, that is a loop.
+  - title: Start other programs
+    text: >-
+      A program can make a copy of itself, and the copy can turn into another program. Whatever you start in a terminal
+      comes about with these two calls.
+    gives: A program that starts others, and one that connects two of them with a pipe
+    steps:
+      - ref: computer-systems/creating-processes-with-fork
+        from: the-question-that-starts-it-all
+        until: step-4-deriving-what-a-program-can-print
+        topic: operating-systems
+        do: >-
+          fork is called once and returns twice. Draw the two processes side by side, and write down every order in which
+          their lines may come before you run the blocks.
+      - ref: computer-systems/reaping-children-with-wait
+        from: step-3-decoding-the-wait-status
+        until: step-4-sleep-and-pause
+        topic: operating-systems
+        do: >-
+          With waitpid(pid, &s, 0) the parent waits until this child has ended, and finds in s how. Only a part of s is the
+          status of exit. Look at the row for the null store: what would you believe if you asked for the status alone?
+      - ref: computer-systems/running-programs-with-exec
+        from: the-question-that-starts-it-all
+        until: step-3-what-the-new-program-finds-on-its-stack
+        topic: operating-systems
+        do: >-
+          exec puts another program into the same process. The line behind it in your code runs only when it has failed.
+          Look out for the NULL that ends the list of arguments.
+      - ref: oser/shell/fork-exec
+        topic: operating-systems
+        do: >-
+          The three calls together. One question is left for you: exec fails in the child, so how does the parent learn of
+          it? No program in the tests ends with 127, so that number is free to mean something.
+      - ref: computer-systems/pipes-and-redirection
+        from: the-question-that-starts-it-all
+        until: step-4-a-two-stage-pipeline
+        topic: operating-systems
+        do: >-
+          A descriptor is a small number for something open. dup2 makes one of them mean what another means. A pipe has two,
+          and it ends for the reader when nobody holds the other end. You can pass over how large it is.
+      - ref: oser/shell/pipes
+        topic: operating-systems
+        do: >-
+          Two children at the same time, with a pipe between them. If yours hangs, press Alt+Shift+Enter to watch what it
+          asks of the kernel. A reader that waits for ever is told there who still holds the other end.
+  - title: Write your shell
+    text: >-
+      A shell reads a line, finds out what it means and starts what you want. The starting you have already. What is missing
+      is the reading, and the few commands that no child can do for you.
+    gives: A shell of your own, with pipes, files and commands of its own
+    steps:
+      - ref: computer-systems/strings-are-arrays-of-characters
+        from: the-question-that-starts-it-all
+        until: step-4-why-you-may-not-modify-a-literal
+        topic: c-programming
+        do: >-
+          A text in C is its characters and a zero behind them. Nobody writes down how long it is. For each of the three
+          ways to hold the same word, say where its letters lie and who may change them.
+      - ref: oser/shell/parsing
+        topic: operating-systems
+        do: >-
+          Turn a line into commands, without running any. Go through it as in your word counter: one character at a time,
+          and always knowing whether you are inside a word. Mind lines without blanks, such as ls|wc>n.
+      - ref: oser/shell/builtins
+        topic: operating-systems
+        do: >-
+          Why can cd not be a program of its own? Answer that first. chdir, getcwd, setenv and getenv do the work, and
+          strcmp gives 0 for two equal texts. A few ifs will do: the table of functions in the text is not tested.
+      - ref: oser/shell/pipelines
+        topic: operating-systems
+        do: >-
+          Put everything together, from your last four programs. Begin with a single command, then a file, then two commands,
+          then many, and press Check after each. Leave job control aside: the tests do not ask for it.
+  - title: Hand out memory
+    text: >-
+      malloc is a function in C like yours. It gets one large block, and has to remember which parts of it are taken, inside
+      the same block. Two of these you write yourself.
+    gives: Two allocators, one that only moves a mark, and one that takes memory back and closes the holes
+    steps:
+      - ref: computer-systems/physical-and-virtual-addresses
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: operating-systems
+        do: >-
+          After a fork, parent and child print the same address and find different numbers there. Say how that can be before
+          you read on. This is why your children could never damage your shell.
+      - ref: computer-systems/what-an-allocator-must-do
+        from: the-question-that-starts-it-all
+        until: step-3-why-the-two-goals-conflict
+        topic: computer-systems
+        do: >-
+          What malloc promises, and how to tell a good one from a bad one. The simplest allocator, in the question at the
+          top, is the one you write next. Skim the long programs and keep the rules.
+      - ref: oser/allocators/arena
+        topic: computer-systems
+        do: >-
+          One block, and a mark that moves. The work is in the rounding: from the mark to the next address that is a multiple
+          of 8. Do it on paper for 5, 8 and 9 first, and mind that a very large size can wrap around.
+      - ref: computer-systems/implicit-free-lists
+        from: the-question-that-starts-it-all
+        until: step-4-a-real-heap-in-raw-words
+        topic: computer-systems
+        do: >-
+          free gets an address and no length. So the length has to stand in front of the block. With it you can walk from
+          block to block through all the memory. What tells you that you have reached the end?
+      - ref: computer-systems/coalescing-with-boundary-tags
+        from: the-question-that-starts-it-all
+        until: step-4-the-four-cases
+        topic: computer-systems
+        do: >-
+          Two holes side by side that know nothing of each other are of little use. The block behind yours is found by
+          adding. How would you find the one before it? Think about that before you open the answer.
+      - ref: oser/allocators/first-fit
+        topic: computer-systems
+        do: >-
+          Your own malloc and free. Draw a block that comes back, with its two neighbours. Each is taken or free, and that
+          makes four cases. Write down what becomes of the lengths in each, and the code follows from the drawing.
+  - title: Answer the network
+    text: >-
+      A connection is one more descriptor. You read from it and write to it as you do with a pipe. What you need besides is
+      an address, a port, and an agreement about what to say.
+    gives: A web server in C that sends your pages to a browser, with a child for every visitor
+    steps:
+      - ref: computer-systems/sockets-the-server-side
+        from: the-question-that-starts-it-all
+        until: step-6-why-standard-io-is-a-poor-fit-for-sockets
+        topic: computer-networking
+        do: >-
+          One descriptor waits for visitors, and each visitor is another one. Keep them apart from the beginning. In the
+          code, getaddrinfo turns a name and a port into an address, rio_readlineb reads one line and rio_writen writes all
+          it is given. The last program is the plainest.
+      - ref: oser/tcp/loopback
+        topic: computer-networking
+        do: >-
+          Two programs of yours talk to each other. The greeting may come in pieces, so the client reads until nothing more
+          comes. Start the server twice in a row: does it get its port again?
+      - ref: computer-systems/http-and-web-content
+        from: the-question-that-starts-it-all
+        until: step-4-watching-a-real-exchange-with-curl--v
+        topic: computer-networking
+        do: >-
+          What a browser says and what it expects, byte for byte. Keep four things: the first line, the headers, the empty
+          line and Content-Length. wfd is the server of this course, and the answer it speaks of at the top stands in part 3.
+      - ref: desk/machine/web
+        topic: computer-networking
+        do: >-
+          Files, descriptors, fork, and strangers who ask. Go by the five pieces in its description. When it works, press
+          Alt+Shift+Enter and load the page: every call that you see there is one that you wrote.
 then: [fast, services]

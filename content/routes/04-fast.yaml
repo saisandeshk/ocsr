@@ -1,8 +1,256 @@
+# Where the time of a model goes, and how to win it back, without a GPU. Its own two kernels are in content/exercises/fast.
 title: Make models fast
 text: >-
-  Where the time of a model goes, and how to get it back: memory, vector units, GPUs, attention that does not repeat
-  itself, and numbers with fewer bits.
-gives: You can say why a model is as slow as it is, and make it faster.
+  You have trained a model in PyTorch, you know what attention computes, and you have seen some C. Now you find out where
+  the time goes, and win it back: on one core of your machine, in every word of an answer, on a GPU, and across several of
+  them.
+gives: You can say why a model is as slow as it is, and you have written the two kernels that most of its time goes into.
 path: mlsys
-stages: []
+stages:
+  - title: Find what holds it up
+    text: >-
+      A chip moves numbers, and it computes with them. One of the two is always waiting for the other. Before you make
+      anything faster you should know which, and for that a pencil and two numbers of the chip will do.
+    gives: A program that says for each layer of a model whether memory or arithmetic holds it up
+    steps:
+      - url: https://horace.io/brrr_intro.html
+        title: Making Deep Learning Go Brrrr From First Principles
+        by: Horace He
+        topic: ml-performance-modeling
+        do: >-
+          Three things can hold a model up: arithmetic, moving data, and Python itself. Each has a sign by which you know
+          it. Look out for the experiment that doubles a number again and again. Why does it cost nothing for so long?
+      - ref: mathematics-for-llms/counting-operations-and-bytes
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: ml-performance-modeling
+        do: >-
+          For every operation, count what is computed and what is moved, and divide the one by the other. The weights are the
+          same for one token and for a whole text. Why do you get about 1 for the first, and over 1,000 for the second?
+      - ref: trentorch/inf-arithmetic-intensity-bottleneck
+        topic: ml-performance-modeling
+        do: >-
+          What you did with a pencil, as three functions. When they pass, ask yours how many rows a batch needs with a
+          weight of 4096 by 4096 until a chip with a ridge of 156 has enough to compute.
+      - ref: mathematics-for-llms/the-roofline-model
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: ml-performance-modeling
+        do: >-
+          One picture for all of it: a slope, where memory sets the speed, and a flat roof, where arithmetic does. Draw it
+          yourself, and put in a sum of two matrices, one token, and a whole text.
+      - ref: trentorch/inf-roofline-model-analysis
+        topic: ml-performance-modeling
+        do: >-
+          Give it the layers, and it says what holds each one up and how long it takes at least. Compare the two times and
+          not the ratios: then a layer that moves nothing at all is no special case.
+  - title: Keep the data near
+    text: >-
+      The same additions in another order can take many times as long. A processor fetches memory in pieces of 64 bytes and
+      keeps the last ones. Whoever uses a piece well, and soon again, does not wait.
+    gives: A walk over a matrix, tile by tile, in whichever order you ask for
+    steps:
+      - ref: computer-systems/locality
+        from: the-question-that-starts-it-all
+        until: step-6-stride-against-speed-measured
+        topic: performance-engineering
+        do: >-
+          Two loops, the same sum, and one takes ten times as long. Count for each how many pieces of 64 bytes it fetches.
+          Change the size of a line in the toy cache to 128, and say what comes out before you run it.
+      - ref: computer-systems/rearranging-and-blocking-loops
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: performance-engineering
+        do: >-
+          Six orders for one matrix product. Judge each by its innermost loop, then look at the times. The program is long
+          and its functions are alike, so read only ikj and blocked. The table of the processor's own counters can be skipped.
+      - ref: trentorch/mlc-loop-tiling-interchange
+        topic: performance-engineering
+        do: >-
+          The four loops by themselves, without any arithmetic: two that go from tile to tile, and two inside a tile. Get the
+          short tiles at the edges right here. In your own kernel they come back, and there a mistake writes into memory.
+  - title: Keep a core busy
+    text: >-
+      A core can begin two multiply-and-adds in every cycle, each on eight numbers at once. The best order of the loops
+      still leaves most of that unused. Here you write the kernel that libraries keep for themselves.
+    gives: A matrix product in C that is several times as fast as three good loops on the same core
+    steps:
+      - ref: computer-systems/parallelism-inside-one-core
+        from: the-question-that-starts-it-all
+        until: step-4-reassociation-one-accumulator-a-shorter-chain
+        topic: performance-engineering
+        do: >-
+          Latency is how many cycles a result takes. Throughput is how often a new one can begin. L is the first, and T the
+          cycles for each element that remain when everything is in use. How many sums does a multiplication need?
+      - url: https://en.algorithmica.org/hpc/algorithms/matmul/
+        title: Matrix multiplication
+        by: Sergey Slotin
+        topic: performance-engineering
+        do: >-
+          From three loops to nearly the speed of a library. Read as far as the section on blocking, and keep one drawing:
+          a tile of 6 by 16 that never leaves the registers. A vec there is eight floats, and restrict promises no overlap.
+      - ref: desk/fast/gemm
+        topic: gemm-and-tensor-cores
+        do: >-
+          Your own, without a single vector instruction by hand. Press Check after each of its three functions. When it is
+          fast, open the assembly of kernel, and find the loop in which nothing is written to memory any more.
+  - title: Answer word by word
+    text: >-
+      A chat gives its answer one token at a time, and for each of them the chip reads all the weights again. So two things
+      help: never compute the same keys twice, and make the weights smaller.
+    gives: Attention that keeps what it has computed, and weights in four bits with a scale for every group
+    steps:
+      - ref: llms-from-scratch/generating-with-a-key-value-cache
+        from: the-question-that-starts-it-all
+        until: step-7-memory-sequences-beams-and-shared-prompts
+        topic: llm-inference-and-serving
+        do: >-
+          Without a cache every new token makes the model read the whole text again. The pet is a model small enough for a
+          pencil. Work out the 44 and the 9 yourself, and then both numbers for a prompt of 100 and an answer of 50.
+      - ref: trentorch/inf-kv-autoregressive-cache
+        topic: llm-inference-and-serving
+        do: >-
+          The prompt goes through at once, with a mask. After that one row at a time, and no mask. Why does the single row
+          not need one? Write yours before you read the theory, because the finished code stands there.
+      - ref: scaling-llms/prefill-and-decode
+        from: the-question-that-starts-it-all
+        until: step-6-context-length-slows-decode-and-barely-moves-its-intensity
+        topic: llm-inference-and-serving
+        do: >-
+          Your roofline again, for 70 billion weights on eight GPUs that together read 26.8 TB a second. Reading the prompt
+          waits for arithmetic, and writing the answer waits for memory. Follow the bytes, and skim the part that counts
+          heads and layers.
+      - ref: mathematics-for-llms/quantisation-as-rounding-to-a-grid
+        from: the-question-that-starts-it-all
+        until: step-5-asymmetric-quantisation-and-the-zero-point
+        topic: model-compression
+        do: >-
+          If reading the weights is what takes so long, make them smaller. Each becomes a whole number, and all share one
+          scale. Round a few of the 16 entries yourself. How far off can one be, and which entry decides that for all?
+      - ref: scaling-llms/weight-quantisation-for-inference
+        from: step-3-granularity-or-how-many-weights-share-a-scale
+        until: step-6-the-honest-speed-up-because-the-cache-is-not-quantised
+        topic: model-compression
+        do: >-
+          One large weight makes the grid coarse for all that share its scale. So let fewer share one. Look in the table for
+          what that wins at eight bits and at four, and then at what it costs: bits for the scales.
+      - ref: trentorch/inf-quant-int4-groupwise
+        topic: model-compression
+        do: >-
+          A scale for each group in a row. Turn the matrix into groups with one reshape, and no loop is needed. Watch for a
+          group that is all zeros. Then compare the error for groups of 128, of 32, and of a whole row.
+  - title: Think like a GPU
+    text: >-
+      A GPU has a hundred processors, and each works on thousands of threads. You write what one thread does, or one block
+      of them. The rest is a question of which numbers belong to whom, and it can be answered on paper.
+    gives: The plan of a launch, which says how many blocks there are and which element each thread takes
+    steps:
+      - ref: scaling-llms/the-cuda-programming-model
+        from: the-question-that-starts-it-all
+        until: step-6-what-blocks-may-and-may-not-assume
+        topic: gpu-programming
+        do: >-
+          A kernel is the inside of a loop, and the loop itself is gone. Every thread works out from its two numbers which
+          element is its own. Find the thread for row 1,000 and column 5,000 before the page does.
+      - ref: scaling-llms/shared-memory-and-tiling
+        from: the-question-that-starts-it-all
+        until: step-7-why-not-bigger-tiles
+        topic: gemm-and-tensor-cores
+        do: >-
+          The tile that you kept in twelve registers, now in the shared memory of a block. All threads of a block wait for
+          each other at a barrier. What would go wrong without the first one, and what without the second?
+      - ref: scaling-llms/triton-kernels-in-python
+        from: the-question-that-starts-it-all
+        until: step-6-block-size-warps-and-autotuning
+        topic: kernel-dsls
+        do: >-
+          Triton lets you write for a whole block, and its compiler hands out the threads. A block is called a program here,
+          and a warp is 32 threads in step. Find the line of your CUDA kernel in it that asked whether i is less than n.
+      - url: https://tilelang.com/deeplearning_operators/matmul.html
+        title: General Matrix-Matrix Multiplication with Tile Library
+        by: TileLang
+        topic: kernel-dsls
+        do: >-
+          The same product in a language between the two. You say what lies in shared memory and what in registers, and it
+          loads the next tile while this one is used. There is no barrier in the first program. Which of its lines sees to
+          it that a tile is there in time?
+      - ref: trentorch/mlc-map-cuda-grid-dimensions
+        topic: gpu-programming
+        do: >-
+          How many blocks, which element for which thread, and who has nothing to do. When it passes, plan the product that
+          you read about: 28,672 columns by 4,096 rows, in blocks of 32 by 32. Then take a column away and plan again.
+  - title: Forget the matrix
+    text: >-
+      Attention needs a score for every pair of tokens, and for a long text these no longer fit anywhere near the
+      processor. FlashAttention computes them, uses them and forgets them, and its answer is still exact.
+    gives: FlashAttention, written as a kernel for a small GPU that counts every byte you move
+    steps:
+      - ref: scaling-llms/online-softmax-revisited
+        from: the-question-that-starts-it-all
+        until: step-6-it-is-safe
+        topic: kernel-dsls
+        do: >-
+          A softmax wants the largest score of its row first. Here it does without: it goes by the largest so far, and mends
+          its sum whenever a larger one turns up. Do the row of eight numbers by hand as far as the 4.0.
+      - ref: trentorch/research-flash-online-softmax-merge
+        topic: kernel-dsls
+        do: >-
+          Two pieces of a row, and each has its largest score and its sum. Make one out of them. It takes only a few lines, and
+          they are the heart of the kernel. Try it with an empty piece as well: minus infinity, and 0.
+      - ref: scaling-llms/flashattention-the-forward-pass
+        from: the-question-that-starts-it-all
+        until: step-7-the-tile-intensity-rule
+        topic: kernel-dsls
+        do: >-
+          The queries stay, and the keys and values pass by. Write down the six things that happen to a tile, in your own
+          words. The usual way, with which it is compared, writes all scores to the large memory and reads them back.
+      - ref: desk/fast/flash
+        topic: kernel-dsls
+        do: >-
+          Now yours, on a GPU that is a page of Python. Get it right without a mask first, then for a length that is no
+          multiple of the tile, then causal. Run it after each of them and watch how much a program holds.
+      - ref: scaling-llms/writing-flashattention-in-triton
+        from: the-question-that-starts-it-all
+        until: step-9-benchmarking-and-the-imbalance-of-causal-work
+        topic: kernel-dsls
+        do: >-
+          Your kernel, as it would run on a real GPU. Keep your file open beside it and find each of your lines again. What
+          does it have that yours has not? Here the queries have more heads than the keys, so several share one.
+  - title: Share it among several
+    text: >-
+      When one GPU is not enough, a single matrix product is cut into pieces for many. Then the numbers travel between
+      machines, and the old question comes back: is it the arithmetic that waits, or the moving?
+    gives: One layer cut into pieces for any number of machines, in both ways, with the same answer as the whole
+    steps:
+      - ref: scaling-llms/collective-operations
+        from: the-question-that-starts-it-all
+        until: step-6-every-rank-sends-something-to-every-rank-all-to-all
+        topic: distributed-training-fundamentals
+        do: >-
+          Machines talk in a handful of patterns, and each is told by what everybody holds before and after. Draw the four
+          GPUs with their eight numbers, and carry out a reduce-scatter and an all-gather with a pencil.
+      - ref: trentorch/systems-distributed-collective-communication-primitives
+        topic: parallel-programming
+        do: >-
+          The three patterns that you will need, for machines that are arrays in a list. Everybody has to get a copy of
+          their own. Change the result of one, and look whether another has changed with it.
+      - ref: scaling-llms/splitting-a-matrix-multiply
+        from: the-question-that-starts-it-all
+        until: step-7-the-anchor-our-up-projection-on-one-node
+        topic: model-parallelism
+        do: >-
+          Cut the weight by its columns, and each machine has a finished part of the answer. Cut it by its rows, and each has
+          a sum that is not complete. Which pattern puts each of them together again?
+      - ref: scaling-llms/tensor-parallelism-for-the-feed-forward-network
+        from: the-question-that-starts-it-all
+        until: step-5-the-backward-pass-mirrors-the-forward-pass
+        topic: model-parallelism
+        do: >-
+          One cut after the other, and three products need to talk only once. Before you read on: why may the first two not be
+          cut by rows? Try it with two numbers and a ReLU.
+      - ref: trentorch/systems-distributed-tensor-parallel-matmul
+        topic: model-parallelism
+        do: >-
+          Both cuts, for any number of machines. Mind that the weight lies as in PyTorch, one row for each output. So a cut
+          that went between columns on the page goes between rows here. And how often is the bias added?
 then: [machine, language-model]
