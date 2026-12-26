@@ -162,6 +162,7 @@ export class Learn {
   undo(): string | null {
     const last = this.db.prepare("select * from reviews order by n desc limit 1").get() as any;
     if (!last || Date.now() - last.at > DAY) return null;
+    const ref = this.row(last.card)?.ref ?? this.at(last.card);
     const s = revive(last.before);
     // A question that came in with this very answer goes out with it.
     this.db.prepare("delete from reviews where n=?").run(last.n);
@@ -169,22 +170,24 @@ export class Learn {
       this.db.prepare("delete from cards where id=? and added>=? and front is null").run(last.card, last.at - 1000)
         .changes
     ) {
-      this.mark(this.at(last.card));
+      this.mark(ref);
       return last.card;
     }
     this.db
       .prepare("update cards set state=?, due=?, reps=?, lapses=? where id=?")
       .run(last.before, s.due.getTime(), s.reps, s.lapses, last.card);
-    this.mark(this.at(last.card));
+    this.mark(ref);
     return last.card;
   }
   /** A topic fades when its reviews are late, so its lessons know when their first one is due. */
   private mark(ref: string) {
-    if (ref.startsWith("atlas/") || !ref) return;
-    const d = (
-      this.db.prepare("select min(due) as d from cards where ref=? and suspended=0 and reps>0").get(ref) as any
-    )?.d;
-    this.progress.mark(ref, { due: d ?? null });
+    // What a quiz asked, or one's own card, belongs to no lesson. It counts all the same.
+    if (ref && !ref.startsWith("atlas/")) {
+      const d = (
+        this.db.prepare("select min(due) as d from cards where ref=? and suspended=0 and reps>0").get(ref) as any
+      )?.d;
+      this.progress.mark(ref, { due: d ?? null });
+    }
     this.app.emit("reviews", this.summary());
   }
 
@@ -399,14 +402,12 @@ export class Learn {
     if (r.front !== null && (o.front !== undefined || o.back !== undefined))
       this.db.prepare("update cards set front=?, back=? where id=?").run(o.front ?? r.front, o.back ?? r.back, id);
     this.mark(r.ref);
-    this.app.emit("reviews", this.summary());
   }
   drop(id: string) {
     const r = this.row(id);
     if (!r) return;
     this.db.prepare("delete from cards where id=?").run(id);
     this.mark(r.ref);
-    this.app.emit("reviews", this.summary());
   }
   /** Every card with its text, as a file that Anki reads: formulas in its own notation, the lesson as a tag. */
   async export(): Promise<string> {

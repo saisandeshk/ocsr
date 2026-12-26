@@ -64,6 +64,15 @@ test("a card of your own is asked with its formulas, and leaves with a file Anki
   assert.match(file, /^#separator:Tab\n#html:true/);
   assert.match(file, /\\\(e\^\{i\\pi\}\\\)/);
   assert.ok(!file.includes("katex"));
+  // Its lesson knows when it is due, and that it is not once the answer was taken back.
+  const ref = "computer-systems/structures";
+  const mine = (await d.api("POST", "/review/cards", { front: "Six by seven?", back: "42", ref })).data.id;
+  const due = async () => (await d.api("GET", "/progress")).data.marks[ref].due ?? null;
+  await grade(mine, 3);
+  assert.ok((await due()) > Date.now());
+  await d.api("POST", "/review/undo");
+  assert.equal(await due(), null);
+  await d.api("DELETE", "/review/cards?id=" + encodeURIComponent(mine));
 });
 test("a topic is tested in a few questions from its different corners", async (t) => {
   if (!here) return t.skip();
@@ -161,6 +170,8 @@ test("an answer is written by beginning to type it, and Enter shows the right on
     await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, first);
     await page.keyboard.type("such");
     assert.equal(await field.inputValue(), "such");
+    // Cards of one's own, too, are counted down in the bar.
+    await page.waitForFunction(() => /Review\s*2/.test(document.querySelector("header nav")!.textContent!));
     // Outside the field a letter can be a key. What it does can be taken back.
     await page.keyboard.press("Escape");
     const second = await q.innerText(),
