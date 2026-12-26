@@ -24,6 +24,7 @@ export function place(s: Source): string {
   const at = s.at ?? {};
   const page = at.spot?.[2] ?? at.spot?.[0] ?? at.page;
   if (page) return `Page ${page}`;
+  if (at.stop >= 0) return `Stop ${at.stop + 1}`;
   const t = Math.floor(at.seconds ?? 0);
   if (!(t > 0)) return "";
   const two = (n: number) => String(n).padStart(2, "0");
