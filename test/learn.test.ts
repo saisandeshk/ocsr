@@ -134,3 +134,60 @@ test("a session with one hand: Space, a number, and what was missed comes once m
     await browser.close();
   }
 });
+test("an answer is written by beginning to type it, and Enter shows the right one", async (t) => {
+  if (!here) return t.skip();
+  for (const { id } of (await get("/session")).cards) await d.api("PATCH", "/review/cards", { id, suspended: true });
+  for (const front of ["How far?", "How long?", "How deep?"])
+    await d.api("POST", "/review/cards", { front, back: "So much." });
+  const was = (await get("")).total;
+  const { browser, page, errors, go } = await openApp(d, { width: 1300, height: 850 });
+  const q = page.locator(".review .q"),
+    field = page.getByRole("textbox", { name: "Your answer" }),
+    show = page.getByRole("button", { name: "Show the answer" });
+  try {
+    await go("/review");
+    await q.waitFor();
+    assert.match(await show.innerText(), /Space/);
+    await page.keyboard.type("how well a key fits");
+    assert.equal(await field.inputValue(), "how well a key fits");
+    assert.doesNotMatch(await show.innerText(), /Space/, "Space writes a space here");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("2");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator(".review .mine").innerText(), "how well a key fits\n2");
+    // Who has written writes on: the next question has the cursor.
+    const first = await q.innerText();
+    await page.keyboard.press("3");
+    await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, first);
+    await page.keyboard.type("such");
+    assert.equal(await field.inputValue(), "such");
+    // Outside the field a letter can be a key. What it does can be taken back.
+    await page.keyboard.press("Escape");
+    const second = await q.innerText(),
+      of = await page.locator("footer .num").innerText();
+    await page.keyboard.press("s");
+    await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, second);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText === x, second);
+    assert.equal(await page.locator("footer .num").innerText(), of);
+    for (let i = 0; i < 100 && (await get("")).total !== was; i++) await page.waitForTimeout(20);
+    assert.equal((await get("")).total, was, "and it is asked again");
+    // Clicked, the button does not keep Space for itself; reached with Tab, it does.
+    const never = page.getByRole("button", { name: "Do not ask this again" });
+    const next = (x: string) =>
+      page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText !== x, x);
+    await never.click();
+    await next(second);
+    await page.keyboard.press("Space");
+    await page.locator(".grades").waitFor();
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).last().click();
+    await page.waitForFunction((x) => (document.querySelector(".review .q") as HTMLElement)?.innerText === x, second);
+    await field.focus();
+    while (!(await never.evaluate((b) => b === document.activeElement))) await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await next(second);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

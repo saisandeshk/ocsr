@@ -4,7 +4,7 @@ import type { Asked, Card, Grade, Rebuild, Session, Summary } from "../../../../
 import { api } from "../../core/api";
 import { on } from "../../core/events.svelte";
 import { sure } from "../../core/sure";
-import { fail } from "../../core/toast.svelte";
+import { fail, toast } from "../../core/toast.svelte";
 
 export const solvedOn = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
@@ -67,6 +67,8 @@ class Sitting {
   said = $state("");
   /** The answer you wrote to this one. */
   words = $state("");
+  /** The last answer was written, not only thought: the next question takes the cursor. */
+  writes = false;
   /** Trying what is known of a topic, without putting anything on the calendar. */
   check: string;
   topic: string;
@@ -143,7 +145,9 @@ class Sitting {
     }
   }
   turnOver() {
-    if (this.now) this.open = true;
+    if (!this.now) return;
+    this.writes = !!this.words.trim();
+    this.open = true;
   }
   async grade(g: Grade) {
     const c = this.now;
@@ -184,11 +188,23 @@ class Sitting {
     await this.show();
     this.open = true;
   }
+  /** Never again, unless it is taken back at once. */
   async later_() {
     const c = this.now;
     if (!c || this.check) return;
-    await api.patch("/review/cards", { id: c.id, suspended: true }).catch(fail);
-    this.cards = this.cards.filter((x) => x.id !== c.id);
+    const rest = (suspended: boolean) => sure("patch", "/review/cards", { id: c.id, suspended });
+    rest(true).catch(fail);
+    this.cards = this.cards.filter((x, k) => k < this.at || x.id !== c.id);
+    toast("It will not be asked again", {
+      action: {
+        label: "Undo",
+        run: () => {
+          rest(false).catch(fail);
+          this.cards = this.cards.toSpliced(this.at, 0, c);
+          void this.show();
+        },
+      },
+    });
     await this.show();
   }
 }

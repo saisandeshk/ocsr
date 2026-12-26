@@ -399,12 +399,14 @@ export class Learn {
     if (r.front !== null && (o.front !== undefined || o.back !== undefined))
       this.db.prepare("update cards set front=?, back=? where id=?").run(o.front ?? r.front, o.back ?? r.back, id);
     this.mark(r.ref);
+    this.app.emit("reviews", this.summary());
   }
   drop(id: string) {
     const r = this.row(id);
     if (!r) return;
     this.db.prepare("delete from cards where id=?").run(id);
     this.mark(r.ref);
+    this.app.emit("reviews", this.summary());
   }
   /** Every card with its text, as a file that Anki reads: formulas in its own notation, the lesson as a tag. */
   async export(): Promise<string> {

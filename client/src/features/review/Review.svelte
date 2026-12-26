@@ -1,5 +1,6 @@
 <script lang="ts">
   // One question at a time, large and quiet. Space turns it over, 1 to 4 say how it went, and it comes back when it is about to fade.
+  // Who would rather write begins to type; then Enter turns it over.
   import Again from "./Again.svelte";
   import "katex/dist/katex.min.css";
   import "../lesson/lesson.css";
@@ -14,7 +15,7 @@
   import { due } from "../../ui/ago";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
-  import { tip } from "../../ui/tip";
+  import { pretty, tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
   import { review, sitting } from "./review.svelte";
   /** Whether there is a lesson behind it to go back to, or something of the reader's own that explains it. */
@@ -49,6 +50,7 @@
     ).values(),
   ]);
   let field = $state<HTMLTextAreaElement>();
+  let writing = $state(false);
   let box = $state<HTMLElement>();
   let end = $state<HTMLElement>();
   const grow = (t: HTMLTextAreaElement) => {
@@ -62,21 +64,18 @@
   const dark = (h: string) => (look.dark ? h.replace(/(<img src="\/api\/figure\/[^"?]+)"/g, '$1?theme=dark"') : h);
   function key(e: KeyboardEvent) {
     const typing = (e.target as HTMLElement).closest?.("textarea, input, dialog, [popover]");
-    if (e.ctrlKey || e.metaKey || e.altKey) {
-      if (e.key === "Enter" && typing === field && !s.open) {
+    if (typing && typing === field && !e.isComposing) {
+      if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         s.turnOver();
-        field?.blur();
-      }
-      return;
-    }
-    if (typing) {
-      if (e.key === "Escape") {
-        field?.blur();
+      } else if (e.key === "Escape") {
         e.preventDefault();
+        field.blur();
       }
-      return;
     }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Reached with Tab, a button is what Enter and Space are meant for.
+    if (/^( |Enter)$/.test(e.key) && (e.target as HTMLElement).closest?.(".review :is(button, a)")) return;
     const act = (f: () => unknown) => {
       e.preventDefault();
       void f();
@@ -88,10 +87,11 @@
     }
     if (e.key === " " || e.key === "Enter") act(() => (s.open ? s.grade(3) : s.turnOver()));
     else if (/^[1-4]$/.test(e.key) && s.open) act(() => s.grade(+e.key as Grade));
-    else if (e.key === "u" || e.key === "z") act(() => s.undo().catch(fail));
+    else if (e.key === "u") act(() => s.undo().catch(fail));
     else if (e.key === "e") act(lesson);
     else if (e.key === "s") act(() => s.later_());
-    else if (e.key === "w") act(() => field?.focus());
+    // Any other letter begins the answer.
+    else if (/^\S$/u.test(e.key)) field?.focus({ preventScroll: true });
   }
   const lesson = () => {
     const c = s.now;
@@ -103,7 +103,7 @@
       title: "Take the last answer back",
       group: "Review",
       keys: "Mod+Z",
-      when: () => s.done.length > 0 && document.activeElement !== field,
+      when: () => s.done.length > 0 && (document.activeElement !== field || !s.words),
       run: () => s.undo(),
     }),
   );
@@ -155,6 +155,12 @@
             placeholder="Think of the answer, or write it"
             aria-label="Your answer"
             spellcheck="false"
+            onfocus={() => (writing = true)}
+            onblur={() => (writing = false)}
+            {@attach (t: HTMLTextAreaElement) => {
+              if (s.writes) t.focus({ preventScroll: true });
+              return () => (writing = false);
+            }}
             {@attach (t: HTMLTextAreaElement) => {
               void s.words;
               grow(t);
@@ -174,9 +180,18 @@
               </kbd>
             </button>{/each}
         </div>{:else}<div class="turn">
-          <Button look="path" size="l" onclick={() => s.turnOver()}>Show the answer<kbd>Space</kbd></Button>
+          <Button look="path" size="l" onclick={() => s.turnOver()}>
+            Show the answer<kbd>{writing ? pretty("Enter") : "Space"}</kbd>
+          </Button>
         </div>{/if}
-      <div class="aside">
+      <!-- Clicked, a button here leaves the keys where they were: Space goes on with the review. -->
+      <div
+        class="aside"
+        role="toolbar"
+        tabindex="-1"
+        aria-label="This question"
+        onmousedown={(e) => e.preventDefault()}
+      >
         <span class="num">{s.at + 1} of {total}</span>{#if s.said}<span class="back">
             The last one {s.said}
           </span>{/if}<span class="push"></span>{#if s.done.length}<Button
@@ -184,21 +199,21 @@
             size="s"
             icon={Undo2}
             label="Take the last answer back"
-            keys="U"
+            keys={writing ? "Mod+Z" : "U"}
             onclick={() => s.undo().catch(fail)}
           />{/if}{#if placed(c)}<Button
             look="quiet"
             size="s"
             icon={BookOpenText}
             label={c.about ? "Open what explains it" : "Open its lesson"}
-            keys="E"
+            keys={writing ? undefined : "E"}
             onclick={lesson}
           />{/if}{#if !check}<Button
             look="quiet"
             size="s"
             icon={EyeOff}
             label="Do not ask this again"
-            keys="S"
+            keys={writing ? undefined : "S"}
             onclick={() => s.later_()}
           />{/if}
       </div>
