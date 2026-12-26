@@ -296,7 +296,7 @@
             </section>{/if}
           {@render task(h)}
         {/if}
-      {:else if failed}<Blank page alert title="This page did not load">
+      {:else if failed}<Blank page alert title={gone ? "This program is gone" : "This page did not load"}>
           {failed}{#snippet action()}{#if gone}<Button onclick={() => run("hunt.open")}>
                 Find another one
               </Button>{:else}<Button onclick={load}>Try again</Button>{/if}{/snippet}
