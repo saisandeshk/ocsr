@@ -63,6 +63,25 @@ export function verdict(text: string): { verdict: Verdict; have: string; missing
     return null;
   }
 }
+/** A long text made shorter: stretches of it, spread evenly from its beginning to its end. A whole lecture is asked about as a whole. */
+export function thin(text: string, most = MOST) {
+  if (text.length <= most) return text;
+  const lines = text.split("\n");
+  // Some eight passages of a page each say more than every fourth sentence.
+  const parts = Math.max(4, Math.min(12, Math.round(most / 5000)));
+  const each = Math.floor(most / parts) - 8;
+  const out: string[] = [];
+  for (let k = 0; k < parts; k++) {
+    const size = (l: string[]) => l.reduce((s, x) => s + x.length + 1, 0);
+    // The last one is taken from its end, so that the end is there.
+    const from = Math.floor((lines.length * k) / parts);
+    const to = Math.floor((lines.length * (k + 1)) / parts);
+    const block = lines.slice(from, to);
+    while (block.length > 1 && size(block) > each) k === parts - 1 ? block.shift() : block.pop();
+    out.push(block.join("\n").slice(0, each));
+  }
+  return out.join("\n[…]\n");
+}
 const quote = (s: string) => s.replace(/["<>\n]/g, " ").slice(0, 200);
 
 export default function (app: App) {
@@ -206,7 +225,7 @@ export default function (app: App) {
       Date.now(),
       JSON.stringify(about),
       "[]",
-      text.slice(0, MOST),
+      thin(text),
       null,
     );
     write(w.id, id);

@@ -1,6 +1,6 @@
 <script lang="ts">
   // A book on the reading side: brings the file here if it is on the web, opens it where you left it, and holds the tools around the pages.
-  import { sight } from "../../core/sights.svelte";
+  import { sight, type Scope } from "../../core/sights.svelte";
   import {
     ArrowLeft,
     ArrowRight,
@@ -16,7 +16,7 @@
     X,
   } from "@lucide/svelte";
   import { tick, untrack } from "svelte";
-  import { lastOf, type Book, type Highlight, type Place } from "../../../../shared/pdf";
+  import { lastOf, type Book, type Heading, type Highlight, type Place } from "../../../../shared/pdf";
   import type { Source } from "../../../../shared/types";
   import { api } from "../../core/api";
   import { command, run } from "../../core/commands.svelte";
@@ -507,6 +507,61 @@
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
     ];
   };
+  /** Some pages as text, each under its printed number. From the heading they begin with, up to the one that ends them. */
+  async function pages(book: Reading, from: number, to: number, first?: Heading, next?: Heading) {
+    const out: string[] = [];
+    const find = (text: string, h?: Heading) => (h ? text.toLowerCase().indexOf(h.title.toLowerCase()) : -1);
+    for (let n = from; n <= Math.min(to, from + 79, book.sizes.length); n++) {
+      let { text } = await book.words(n);
+      const end = n === next?.page ? find(text, next) : -1;
+      if (end > 0) text = text.slice(0, end);
+      const start = n === first?.page ? find(text, first) : -1;
+      if (start > 0) text = text.slice(start);
+      out.push(`[page ${book.label(n)}]\n${text.trim()}`);
+    }
+    return out.join("\n\n");
+  }
+  /** What one can be asked about: the section at hand and those around it, the page, the last few pages. */
+  function scopes(book: Reading): Scope[] {
+    const o = info!.outline;
+    const n = book.here.page;
+    const all = book.sizes.length;
+    const leaf = (a: number, b: number) =>
+      a === b ? `page ${book.label(a)}` : `pages ${book.label(a)} to ${book.label(b)}`;
+    const section = (i: number): Scope => {
+      const h = o[i];
+      const next = o.slice(i + 1).find((x) => x.depth <= h.depth);
+      const last = Math.max(h.page, next ? (next.y > 0.12 ? next.page : next.page - 1) : all);
+      return {
+        id: `pdf/${book.id}/${h.no ?? ""}${h.title}`,
+        title: `${h.no ? h.no + " " : ""}${h.title}`,
+        note: leaf(h.page, last),
+        text: () => pages(book, h.page, last, h, next),
+        at: { page: h.page, y: h.y },
+      };
+    };
+    const run = (id: string, title: string, a: number, b: number): Scope => ({
+      id: `pdf/${book.id}/${id}`,
+      title,
+      note: leaf(a, b),
+      text: () => pages(book, a, b),
+      at: { page: a, y: 0 },
+    });
+    // The section at hand, and what it is a part of.
+    const around: number[] = [];
+    for (let i = book.heading, d = Infinity; i >= 0; i--)
+      if (o[i].depth < d) {
+        around.push(i);
+        d = o[i].depth;
+      }
+    return [
+      ...around.map(section),
+      run(String(n), "This page", n, n),
+      ...(n > 4 ? [run(`${n - 4}-${n}`, "The last five pages", n - 4, n)] : []),
+      ...(all <= 40 ? [run("all", info!.title || source.title, 1, all)] : []),
+      ...o.flatMap((h, i) => (h.depth === (o[0]?.depth ?? 0) && !around.includes(i) ? [section(i)] : [])),
+    ];
+  }
   $effect(() => {
     if (!active || !r?.info || r.info.bad) return;
     const book = r;
@@ -514,9 +569,10 @@
       id: "reading",
       kind: "page",
       order: 10,
+      scopes: () => scopes(book),
       title: () => `${info?.title || source.title}, page ${book.label(book.here.page)}`,
       get: async () => (await book.words(book.here.page)).text,
-      offers: () => ["Explain this page", "Test me on this"],
+      offers: () => ["Explain this page"],
     });
   });
   const here = () => active && !!r?.info && !r.info.bad;

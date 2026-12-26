@@ -123,8 +123,8 @@ export type SiteAsk =
   | { ask: "find"; text: string; step?: 1 | -1 }
   | { ask: "mute"; on: boolean }
   | { ask: "take"; what: "note" | "code" }
-  /** For a question about it: what is selected, or else what is on the screen. */
-  | { ask: "look" };
+  /** For a question about it: what is selected, or else what is on the screen, or all that the page says. */
+  | { ask: "look"; all?: boolean };
 
 export type SiteSays =
   | { say: "loading"; url: string }

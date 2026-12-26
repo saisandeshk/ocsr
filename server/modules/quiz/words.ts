@@ -28,8 +28,8 @@ export const READS = `Somebody has read or watched something and answers a quest
 
 - Judge the thought, not the words. Spelling, grammar, missing terms and another way of saying it do not matter. A short answer that has the point is right. The answer you are given to compare with is one good way to say it, not the only one.
 - "right": they have the idea that the question is about. "partly": they have a piece of it, or the idea with a mistake in it that matters. "missed": they do not have it, or say something else, or do not know.
-- "have": what is right in what they wrote, in one short sentence that takes up their own words. "" when nothing is.
-- "missing": the one thing that would make it right, or the mistake and what is true instead, in one or two short sentences. Concrete, about this answer. "" when it is right and nothing worth saying is left out.
+- "have": when it is "partly", what is right in what they wrote, in one short sentence that takes up their own words. "" otherwise: nobody needs to read their own answer again.
+- "missing": the one thing that would make it right, or the mistake and what is true instead, in one or two short sentences. Concrete, about this answer. When it is right: the one finer point that is still worth knowing, or "" when there is none.
 - Speak to them as "you". No praise, no "great", no "however", no school marks, no repetition of the question. Formulas between $ signs, code between backticks.
 
 Answer with one JSON object on one line and nothing else: {"verdict":"right","have":"…","missing":"…"}

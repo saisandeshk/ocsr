@@ -14,6 +14,8 @@ export type SourceKind =
   | "route"
   | "code"
   | "notes"
+  /** Questions about something else that is open (features/quiz). `ref` is which. */
+  | "quiz"
   /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
   | "files";
 export type Source = {
