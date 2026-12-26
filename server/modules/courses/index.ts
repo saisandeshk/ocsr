@@ -132,7 +132,10 @@ export default function (app: App) {
   app.route("POST", "/api/routes/read", async (c) => {
     const { url, html, book } = await c.json<{ url: string; html?: string; book?: string }>(big);
     if (book !== undefined) {
-      const course = bookOf(await app.use<Library>("library").info(String(book)));
+      const library = app.use<Library>("library");
+      // Its pages know more headings than its file says, and their numbers. The first time, that takes a moment.
+      await library.words(String(book)).catch(() => {});
+      const course = bookOf(await library.info(String(book)));
       return { course, path: lineOf(atlas(), course) };
     }
     const course = await read(url, html);

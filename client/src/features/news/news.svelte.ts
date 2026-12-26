@@ -36,6 +36,11 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         try: { label: "Open a course", run: () => openLink("https://cs336.stanford.edu/spring2025/", "CS336") },
       },
       {
+        title: "And so does a book",
+        text: "Choose Follow in the contents of a PDF, or with the right button in the library. Its chapters become the stages and its sections the steps. The desk sees which section you are reading, ticks off what you have read, and knows tomorrow where you go on.",
+        try: { label: "Open the library", run: () => go("/library") },
+      },
+      {
         title: "Quiz me",
         keys: "Alt+Shift+Q",
         text: "A few questions about what you have just read or heard: a chapter of a lecture, a section of a paper, a page. You answer in your own words and hear what was right and what was missing. What you missed comes back in your reviews.",

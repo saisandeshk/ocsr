@@ -107,19 +107,25 @@ Exercises @30`),
   });
 });
 
-test("a section is read when somebody has gone through it, and not when they leaped to its end", () => {
-  const go = (...at: [number, number][]) => {
+test("a section is read when somebody has gone through it, and not when they leaped to its end or only turned the pages", () => {
+  /** Goes from place to place, and stays so long at each. */
+  const go = (seconds: number, ...at: [number, number][]) => {
     const p = new Pages();
-    for (const [page, y] of at) p.to({ page, y });
+    at.forEach(([page, y], i) => p.to({ page, y }, i * seconds * 1000));
     return p;
   };
   const [at, to] = [
     { page: 10, y: 0.5 },
     { page: 14, y: 0.2 },
   ];
-  assert.ok(go([10, 0.5], [11, 0], [12, 0], [13, 0], [14, 0]).has(at, to));
-  assert.ok(go([12, 0], [13, 0], [14, 0]).has(at, to), "whoever goes on in the middle");
-  assert.ok(!go([10, 0.5], [14, 0]).has(at, to), "a leap");
-  assert.ok(!go([13, 0.8], [14, 0]).has(at, to), "only its end");
-  assert.ok(go([2, 0], [10, 0.5], [11, 0.5], [12, 0.5], [13, 0.5], [14, 0.1]).has(at, to), "a leap to its beginning");
+  assert.ok(go(40, [10, 0.5], [11, 0], [12, 0], [13, 0], [14, 0]).has(at, to));
+  assert.ok(!go(1, [10, 0.5], [11, 0], [12, 0], [13, 0], [14, 0]).has(at, to), "a second for each page");
+  assert.ok(go(40, [12, 0], [13, 0], [14, 0]).has(at, to), "whoever goes on in the middle");
+  assert.ok(!go(40, [10, 0.5], [14, 0]).has(at, to), "a leap");
+  assert.ok(!go(40, [13, 0.8], [14, 0]).has(at, to), "only its end");
+  assert.ok(
+    go(40, [2, 0], [10, 0.5], [11, 0.5], [12, 0.5], [13, 0.5], [14, 0.1]).has(at, to),
+    "a leap to its beginning",
+  );
+  assert.ok(!go(40, [10, 0.5], [11, 0]).has({ page: 12 }, { page: 13 }), "what comes later");
 });

@@ -280,7 +280,7 @@ export class Library {
     return card;
   }
   /** The words of a book, read once. */
-  private words(id: string, quiet = false): Promise<Words> {
+  words(id: string, quiet = false): Promise<Words> {
     const have = this.full.get(id);
     if (have) return Promise.resolve(have);
     const busy = this.reading.get(id);

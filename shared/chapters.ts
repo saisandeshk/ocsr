@@ -75,7 +75,8 @@ export function bookOf({ id, title, pages, outline, labels }: Book): BookCourse 
   for (let i = 0; i < outline.length; i++) {
     const h = outline[i];
     // What a preface has inside is no chapter either. But some put the whole book under "Contents".
-    if (h.depth <= level && (outside(h) || same(h.title, title)) && under(i) - i < outline.length / 2) i = under(i) - 1;
+    const inside = under(i) - i - 1;
+    if (h.depth <= level && (outside(h) || same(h.title, title)) && inside * 2 < outline.length) i += inside;
     // Above the chapters are parts. A chapter can stand there too, before the first part begins: it has sections, and no chapters.
     else if (
       h.depth === level ||
