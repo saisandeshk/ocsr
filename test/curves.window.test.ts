@@ -83,6 +83,11 @@ test("each line says what it made, until it is changed", async () => {
   for (let i = 0; i < 9; i++) await a.page.keyboard.press("Control+z");
   await a.page.waitForFunction(() => document.querySelectorAll(".shape-says").length === 4);
 });
+test("the pointer on a name says what it held", async () => {
+  await a.page.locator(".view-line", { hasText: "out = double" }).getByText("data", { exact: true }).hover();
+  await shown(a.page, a.page.locator(".monaco-hover", { hasText: "(8, 4) when it ran last" }));
+  await a.page.mouse.move(5, 5);
+});
 test("the loss is a curve, the next run lies over the last one and says what was changed", async () => {
   const curves = a.page.locator("aside", { has: a.page.locator("figure") });
   await shown(a.page, curves.locator("figure path.now"));

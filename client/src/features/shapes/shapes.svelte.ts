@@ -134,12 +134,12 @@ class Hints {
       if (model) this.draw(path, model);
     }
   }
-  /** What a name held the last time, at this line or before it in the same function. */
-  about(path: string, name: string, line: number): Shape["of"][number] | null {
-    const near = (this.files.get(path) ?? []).filter(
-      (h) => h.shown && h.line <= line && h.of.some((o) => o[0] === name),
-    );
-    return near.sort((a, b) => b.line - a.line)[0]?.of.find((o) => o[0] === name) ?? null;
+  /** What a name held the last time: as the nearest line above says that made it, or the next one below. */
+  private about(path: string, name: string, line: number): string {
+    const all = (this.files.get(path) ?? []).filter((h) => h.shown && h.of.some((o) => o[0] === name));
+    const above = all.filter((h) => h.line <= line).sort((a, b) => b.line - a.line)[0];
+    const near = above ?? all.sort((a, b) => a.line - b.line)[0];
+    return near ? value(near.of.find((o) => o[0] === name)!) : "";
   }
   listen() {
     on("running", (s: RunState) => this.begin(s.id));
@@ -158,6 +158,19 @@ class Hints {
     on("ide", () => {
       if (ready || !ide.monaco) return;
       ready = true;
+      ide.monaco.languages.registerHoverProvider("python", {
+        provideHover: (model, at) => {
+          const path = ide.pathOf(model.uri);
+          const word = path && this.files.has(path) ? model.getWordAtPosition(at) : null;
+          if (!word) return null;
+          // `self.head` is another name than `head`.
+          const before = /(?:[A-Za-z_]\w*\.)*$/.exec(
+            model.getLineContent(at.lineNumber).slice(0, word.startColumn - 1),
+          )![0];
+          const held = this.about(path!, before + word.word, at.lineNumber);
+          return held ? { contents: [{ value: `\`${held}\` when it ran last` }] } : null;
+        },
+      });
       // A file that is opened after the run.
       ide.monaco.editor.onDidCreateModel((model) => {
         const path = ide.pathOf(model.uri);
