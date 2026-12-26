@@ -127,6 +127,14 @@ test("in the file of an exercise one writes where it is empty, and not at the to
   assert.equal(over("struct bytes {\n    int todo;\n};\n"), "int todo;");
   assert.deepEqual(over("-- TODO: Return every row.\n\n"), [2, 1]);
   assert.deepEqual(over('def f(x):\n    """Says x."""\n'), [2, 18]);
+  // In C the lines that keep the compiler quiet go with it. What the function returns until then stays.
+  const c = (body: string) => over(`int *top(int *a, int n)\n{\n${body}    return NULL;\n}\n`);
+  assert.equal(c("    /* your code */\n    (void)a;\n    (void)n;\n"), "/* your code */\n    (void)a;\n    (void)n;");
+  assert.equal(c("    // Your code here.\n"), "// Your code here.");
+  assert.equal(c("    (void)a, (void)n;\n"), "(void)a, (void)n;");
+  assert.equal(c("    /* Walk from the end. */\n    (void)a;\n"), "(void)a;");
+  assert.equal(c("    (void)printf;\n    int b = 1; /* your code */\n"), "(void)printf;");
+  assert.equal(c("    int b = (void)a, 1;\n"), null);
   // A program that runs already is read from its top.
   assert.equal(over("def f(x):\n    # Right, but too slow.\n    return sorted(x)[0]\n"), null);
   assert.equal(over(""), null);
