@@ -12,6 +12,7 @@
     Minus,
     Plus,
     Repeat2,
+    RotateCcw,
     SquareTerminal,
     Trash2,
     X,
@@ -24,6 +25,7 @@
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
+  import { when } from "../../ui/ago";
   import { pretty } from "../../ui/tip";
   import Nudge from "../ask/Nudge.svelte";
   import { beside } from "../ask/beside.svelte";
@@ -37,6 +39,7 @@
   let { active }: { active: boolean } = $props();
   const r = $derived(checker.now);
   const done = $derived(!!r && r.total > 0 && r.passed === r.total && !r.broken);
+  const old = $derived(checker.stale && !checker.busy);
   const own = $derived(checker.path ? checker.own(checker.path) : []);
   const name = $derived(checker.path?.split("/").pop() ?? "");
   let open = $state<Record<string, boolean>>({});
@@ -93,6 +96,8 @@
   });
   const long = $derived(checker.busy && now - checker.began > 1500);
   const sorted = $derived(r ? [...r.results].sort((a, b) => Number(a.ok !== false) - Number(b.ok !== false)) : []);
+  /** What was said about another text, or on another day, says so. */
+  const past = $derived(checker.stale ? "before your last change" : checker.at ? when(checker.at) : "");
   const says = $derived(
     checker.busy && (!r || long)
       ? "Checking"
@@ -103,10 +108,11 @@
           : r.missing?.length
             ? r.broken
             : r.broken && !r.results.length
-              ? "Cannot be tested yet"
-              : done
-                ? `All ${r.total} ${r.total === 1 ? "passes" : "pass"}`
-                : `${r.passed} of ${r.total} pass`,
+              ? past
+                ? `Could not be tested ${past}`
+                : "Cannot be tested yet"
+              : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
+                (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
   );
   const watchable = (t: Result) => checker.traced && t.id !== "end";
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
@@ -129,14 +135,16 @@
       {@render text(t.want ?? "", d.b, "want")}
     </div>
   </div>{/snippet}
-<div class="tests">
+<div class={["tests", { old }]}>
   <div class="row">
-    <i class={["lamp", { on: checker.busy, ok: !checker.busy && done, bad: !checker.busy && !!r && !done }]}></i><b
-      class="cut"
-      role="status"
-    >
+    <i
+      class={[
+        "lamp",
+        { on: checker.busy, ok: !checker.busy && !old && done, bad: !checker.busy && !old && !!r && !done },
+      ]}
+    ></i><b class="cut" role="status">
       {says || (checker.has ? "Not checked yet" : "No tests for this file")}
-    </b>{#if r && !checker.busy && r.ms}<span class="num">
+    </b>{#if r && !checker.busy && r.ms && !past}<span class="num">
         {r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s`}
       </span>{/if}
     <span class="end">
@@ -157,6 +165,14 @@
           onclick={() => checker.solution()}
         >
           {done ? "Compare with the reference" : "Show the reference"}
+        </Button>{/if}{#if old}<Button
+          look="path"
+          size="s"
+          icon={RotateCcw}
+          keys="Alt+T"
+          onclick={() => checker.check()}
+        >
+          Check again
         </Button>{/if}<Button
         look="quiet"
         size="s"
@@ -486,6 +502,16 @@
   }
   .bad .head {
     color: var(--ink);
+  }
+  /* What was said about another text steps back: it has no color any more. */
+  .old .test .head {
+    color: var(--ink-3);
+  }
+  .old .test .head > :global(svg:first-child) {
+    color: var(--ink-4);
+  }
+  .old .why b {
+    color: var(--ink-2);
   }
   .head .num,
   .head small {

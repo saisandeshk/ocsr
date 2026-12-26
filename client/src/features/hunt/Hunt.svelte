@@ -112,7 +112,7 @@
       const to = next;
       if (to === 1) {
         const path = await open();
-        if (!checker.results[path]) await checker.check(path, false);
+        if (!checker.holds(path)) await checker.check(path, false);
         // Nothing can be said about a program that was mended in the meantime: the page has turned already.
         if (over) return;
       } else await ask();

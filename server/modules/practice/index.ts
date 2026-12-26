@@ -17,7 +17,7 @@ import { basename, dirname, isAbsolute, join, posix } from "node:path";
 import type { Case, Doc } from "../../../shared/types.ts";
 import type { Checkable, Checked, OwnCase, Result } from "../../../shared/practice.ts";
 import type { App } from "../../app.ts";
-import { root } from "../../config.ts";
+import { home, root } from "../../config.ts";
 import { Fail, inside } from "../../http.ts";
 import { odd, wipe } from "../../plain.ts";
 import { imports } from "../../../shared/python.ts";
@@ -36,6 +36,7 @@ import { CALM, EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
+import { Results } from "./kept.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
 
@@ -184,6 +185,8 @@ export default function (app: App) {
   const lib = app.use<Content>("content");
   const runs = app.use<Run>("run");
   const pythons = app.use<Pythons>("pythons");
+  const results = new Results(app.store);
+  results.clean((id) => existsSync(join(home, "workspaces", id)));
   const warm = new Map<string, Warm>();
   const of = (python: string) => {
     let w = warm.get(python);
@@ -511,6 +514,8 @@ export default function (app: App) {
   async function check(workspace: string, path: string, own: OwnCase[] = [], signal: AbortSignal): Promise<Checked> {
     const dir = spaces.dir(workspace);
     const w = await what(dir, path);
+    // What is checked, as it is now. It may be written on while the tests run.
+    const code = w && existsSync(inside(dir, path)) ? readFileSync(inside(dir, path), "utf8") : null;
     const base = w ? { ref: w.ref, hunt: w.hunt, title: w.title } : {};
     let r: Checked;
     if (w?.unit) {
@@ -559,6 +564,7 @@ export default function (app: App) {
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
     }
+    if (code !== null && !signal.aborted) results.keep(workspace, path, r, code);
     const good = !r.broken && r.passed === r.total && r.total > 0;
     if (good && r.hunt) app.use<Hunts>("hunts").passed(r.hunt, workspace);
     if (good && r.ref) {
@@ -681,7 +687,9 @@ export default function (app: App) {
         .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
-    return w ? { kind: w.kind, ref: w.ref, hunt: w.hunt, title: w.title, solution: w.solution, langs: w.langs } : null;
+    if (!w) return null;
+    const { kind, ref, hunt, title, solution, langs } = w;
+    return { kind, ref, hunt, title, solution, langs, last: results.last(c.params.workspace, p, w) };
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));

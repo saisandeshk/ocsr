@@ -105,6 +105,7 @@ export function watch() {
       return n > 0 && `${n} failing ${n === 1 ? "test" : "tests"}`;
     },
     get: () =>
+      (checker.stale ? "They have changed the program since these tests ran.\n\n" : "") +
       failing()
         .slice(0, 5)
         .map((r) =>

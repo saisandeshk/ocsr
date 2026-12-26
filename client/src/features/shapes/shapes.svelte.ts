@@ -154,12 +154,15 @@ class Hints {
     on("shapes", (more: Shapes) => this.hear(more));
     on("ran", (s: RunState) => this.end(s.id, s.path));
     let checks = 0;
-    on("checked", ({ path, result }: { path: string; result: Checked }) => {
+    const check = ({ path, result }: { path: string; result: Checked }) => {
       if (!result.shapes) return;
       this.begin(`check ${++checks}`);
       this.hear(result.shapes);
       this.end(this.run, path);
-    });
+    };
+    on("checked", check);
+    // A check from before says nothing about a program that has run since.
+    on("recalled", (e) => !this.files.has(e.path) && check(e));
     on("desk", () => this.files.size && this.files.clear());
     ide.onChange((path) => this.changed(path));
     let ready = false;
