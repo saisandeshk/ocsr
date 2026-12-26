@@ -9,7 +9,7 @@
   import { pieces } from "../../../shared/search";
   import { fail } from "../core/toast.svelte";
   import { pretty } from "../ui/tip";
-  type Row = Omit<Found, "run"> & { also?: string[]; run: (beside?: boolean) => unknown };
+  type Row = Omit<Found, "run"> & { run: (beside?: boolean) => unknown };
   type Group = { id: string; heading: string; rows: Row[] };
   let open = $state(false);
   let q = $state("");
