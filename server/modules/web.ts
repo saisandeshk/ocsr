@@ -230,7 +230,7 @@ export function readPage(html: string, base: string) {
     .find((a) => (a.property || a.name) === "og:title")?.content;
   return { title: (plain(/<title\b[^>]*>([^<]*)/i.exec(html)?.[1] || "") || og || "").slice(0, 300), icon };
 }
-const text = (r: Got) => {
+export const text = (r: Pick<Got, "headers" | "body">) => {
   const set =
     /charset=["']?([\w-]+)/i.exec(r.headers["content-type"] || "")?.[1] ||
     /<meta[^>]+charset=["']?([\w-]+)/i.exec(r.body.subarray(0, 2048).toString("latin1"))?.[1];
@@ -390,8 +390,9 @@ export default function (app: App) {
       return null;
     }
   };
-  app.route("GET", "/api/web/video", async (c) => {
-    const clip = clipOf(c.query("url"));
+  /** What is known of a video or a playlist. A week later it is asked again. */
+  const about = async (url: string): Promise<VideoFacts | null> => {
+    const clip = clipOf(url);
     if (!clip) throw new Fail(400, "That is not a video.");
     if (clip.on === "file") return facts(clip);
     if (clip.id) delete clip.list;
@@ -405,7 +406,9 @@ export default function (app: App) {
     const now = await facts(clip);
     if (now) writeFileSync(file, JSON.stringify(now));
     return parted(now ?? old);
-  });
+  };
+  app.offer("video", about);
+  app.route("GET", "/api/web/video", (c) => about(c.query("url")));
   // A transcript is read once by the reader's own player (see helper/site.js), and is here the next time.
   const lines = (id: string) => {
     if (!/^[\w-]{11}$/.test(id)) throw new Fail(400, "That is not a video.");

@@ -57,12 +57,12 @@ registerFinder({
   find: async (q) => {
     await roadmap.load();
     const words = q.toLowerCase().split(/\s+/);
-    return (roadmap.atlas?.routes ?? [])
+    return roadmap.routes
       .filter((r) => words.every((w) => `${r.title} ${r.asked ?? ""} route`.toLowerCase().includes(w)))
       .slice(0, 4)
       .map((r) => ({
         title: r.title,
-        note: r.asked,
+        note: r.asked ?? (r.own ? r.text : undefined),
         icon: Milestone,
         path: r.path,
         run: () => go("/route/" + r.id),

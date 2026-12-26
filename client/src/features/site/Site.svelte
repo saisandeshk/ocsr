@@ -20,6 +20,8 @@
     ExternalLink,
     FileCode,
     FolderDown,
+    ListPlus,
+    Milestone,
     Moon,
     PanelRight,
     RotateCw,
@@ -30,11 +32,12 @@
     ZoomOut,
   } from "@lucide/svelte";
   import { onMount, untrack } from "svelte";
-  import type { Place, SiteSays } from "../../../../shared/helper";
+  import type { Place, SiteAsk, SiteSays } from "../../../../shared/helper";
   import { enter, portOf, through } from "../../../../shared/ports";
-  import type { Source } from "../../../../shared/types";
-  import type { Look } from "../../../../shared/web";
+  import type { Route, Source } from "../../../../shared/types";
+  import { addressOf, type Look } from "../../../../shared/web";
   import { api } from "../../core/api";
+  import { roadmap } from "../../core/atlas.svelte";
   import { command, run } from "../../core/commands.svelte";
   import { desk, identify } from "../../core/desk.svelte";
   import { emit, on } from "../../core/events.svelte";
@@ -45,6 +48,8 @@
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
+  import { again, follow, followed, within } from "../course/course.svelte";
+  import { here as trip, openRoute } from "../route/route.svelte";
   import {
     archived,
     gate,
@@ -135,13 +140,13 @@
     else if (m.say === "take") void keepFile(m.url, m.name).catch(fail);
     else if (m.say === "note") emit("capture", { kind: "site", text: m.text, url: m.url, title: source.title });
     else if (m.say === "code") void keep(m.text, m.hints).catch(fail);
-    else if (m.say === "looks") looked?.(m.text);
+    else if (m.say === "looks") waits.looks?.(m.text);
+    else if (m.say === "page") waits.page?.(m.html);
     else if (m.say === "parts") parts = m.list;
     else if (m.say === "found") found = { n: m.n, i: m.i };
     else if (m.say === "zoom") scale(m.by);
     else if (m.say === "fit") fit = m.scale;
   }
-  let looked: ((text: string) => void) | null = null;
   /** Its sections, for what one can be asked about. A page that grows is asked again. */
   let parts = $state.raw<{ title: string; depth: number; y: number }[]>([]);
   let tall = 0;
@@ -179,18 +184,59 @@
       ),
     ];
   }
-  /** What the page says: what can be seen of it, all of it, or a section. An older helper does not know this question, and stays silent. */
-  const words = (what: { all?: boolean; part?: number } = {}) =>
+  /** Who waits for an answer of the page. An older helper does not know the question, and stays silent. */
+  const waits: { looks?: (text: string) => void; page?: (html: string) => void } = {};
+  const answer = (say: "looks" | "page", ask: SiteAsk) =>
     new Promise<string>((done) => {
       const end = (text: string) => {
         clearTimeout(late);
-        looked = null;
+        delete waits[say];
         done(text);
       };
       const late = setTimeout(() => end(""), 1200);
-      looked = end;
-      site.ask(id, { ask: "look", ...what });
+      waits[say] = end;
+      site.ask(id, ask);
     });
+  /** What the page says: what can be seen of it, all of it, or a section. */
+  const words = (what: { all?: boolean; part?: number } = {}) => answer("looks", { ask: "look", ...what });
+
+  /* ── Is it a course? ── */
+  const page = $derived(addressOf(url));
+  /** What there is to follow on a page, in a few words. */
+  let course = $state.raw({ page: "", says: "" });
+  const known = $derived(followed(url));
+  /** The other pages of a course that one follows are not another course. */
+  const part = $derived(!!roadmap.own?.some((r) => within(url, r)));
+  void roadmap.load();
+  const drawn = async () => (live ? await answer("page", { ask: "page" }) : "") || undefined;
+  $effect(() => {
+    const to = page;
+    if (!active || loading || bad || mine || part || !roadmap.own || (live && trail.i < 0)) return;
+    if (untrack(() => course.page) === to) return;
+    let t = 0;
+    // Some are drawn by scripts, and are not there yet when the page is.
+    const look = (wait: number, last: boolean) => {
+      t = window.setTimeout(async () => {
+        const html = await drawn();
+        const { spot } = await import("../course/spot");
+        const says = await spot(url, html);
+        if (to !== page) return;
+        if (says || last) course = { page: to, says };
+        else look(3000, true);
+      }, wait);
+    };
+    look(500, !live);
+    return () => clearTimeout(t);
+  });
+  const track = async () => follow(url, await drawn());
+  /** For what is new it has to come anew: it may have been open since last week. */
+  async function renew(r: Route) {
+    const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    reload();
+    for (let i = 0; loading && i < 60; i++) await pause(200);
+    await pause(800); // for what scripts put into it
+    await again(r, await drawn());
+  }
   $effect(() => {
     if (!active || !live) return;
     return sight({
@@ -546,6 +592,15 @@
       },
       { id: "site.tab", title: "Open this page in your browser", group: "Page", icon: ExternalLink, run: tab },
       {
+        id: "course.follow",
+        title: "Follow this course",
+        also: "route track progress lectures schedule",
+        group: "Route",
+        icon: Milestone,
+        when: () => !mine && !bad && !known,
+        run: track,
+      },
+      {
         id: "source.focus",
         title: "Go between the page and the code",
         group: "View",
@@ -594,6 +649,13 @@
           "line",
         ] as Item[])
       : []),
+    ...(mine || bad
+      ? []
+      : ([
+          ...(known ? [] : [{ label: "Follow as a course", icon: Milestone, run: track }]),
+          { label: "Add to a route", icon: ListPlus, run: () => run("course.add") },
+          "line",
+        ] as Item[])),
     { label: "Copy address", icon: Copy, run: copy },
     ...(mine ? [] : [{ label: "Archived copy", icon: Archive, run: () => visit(archived(url)) }]),
     { label: "Open in your browser", icon: ExternalLink, run: tab },
@@ -709,6 +771,32 @@
           onclick={() => void take(url, { type })}
         >
           <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
+        </Button>{/if}
+      {#if known && known !== trip.route}<Button
+          look="quiet"
+          size="s"
+          icon={Milestone}
+          about="You follow this course"
+          onclick={() => void openRoute(known)}
+        >
+          Your route
+        </Button>{:else if known && live && trail.i >= 0}<Button
+          look="quiet"
+          size="s"
+          icon={Milestone}
+          about="Adds to your route what is new on this page"
+          disabled={loading}
+          onclick={() => void renew(known!)}
+        >
+          Look again
+        </Button>{:else if course.page === page && course.says && !known && !part}<Button
+          look="quiet"
+          size="s"
+          icon={Milestone}
+          about={course.says}
+          onclick={() => void track()}
+        >
+          Follow
         </Button>{/if}
       {#if chosen && live}<Button
           look="quiet"

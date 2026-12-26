@@ -91,7 +91,8 @@ async function send() {
     timer = window.setTimeout(send, 3000);
   }
 }
-addEventListener("pagehide", () => void send());
+// Before the next page is asked for, since that brings the preferences along; and where nothing says that this one goes, when it is gone.
+for (const gone of ["beforeunload", "pagehide"]) addEventListener(gone, () => void send());
 /** For whoever needs the server to know it before they go on. */
 export const settled = () => send();
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {

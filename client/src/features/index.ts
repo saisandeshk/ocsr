@@ -6,6 +6,7 @@ import "./home";
 import "./map";
 import "./topic";
 import "./route";
+import "./course";
 import "./days";
 import "./lesson";
 import "./search";
