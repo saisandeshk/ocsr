@@ -119,6 +119,12 @@ after(async () => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+test("a file that is called like the stamp of an archive has the title of its first page", async () => {
+  const pdf = makePdf([{ lines: [[72, 560, 20, "Blocks Are All You Need"], [72, 520, 11, "Ada Example"], [72, 480, 10, "Words."]] }]); // prettier-ignore
+  const { data } = await send("arXiv 1706.03762v7 [cs.CL] 2 Aug 2023.pdf", pdf);
+  assert.equal(data.title, "Blocks Are All You Need");
+  await d.api("DELETE", "/library/" + data.id);
+});
 test("a dropped PDF stands on the shelf once, whatever its file is called", async () => {
   const pdf = book("The Little Allocator");
   const a = await send("alloc-final (3).pdf", pdf);

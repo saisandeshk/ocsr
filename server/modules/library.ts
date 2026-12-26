@@ -224,8 +224,10 @@ export class Library {
     if (!news.length) return;
     for (const id of news) {
       const row = this.db.prepare("select card, words from books where id=? and version=?").get(id, VERSION) as any;
-      if (row) {
-        this.cards.set(id, JSON.parse(row.card));
+      const card: Card | undefined = row && JSON.parse(row.card);
+      // Papers were once called what an archive stamps on their margin, "arXiv:1706.03762v7 …". Those are read anew.
+      if (card && !/^arXiv:\d/i.test(card.title ?? "")) {
+        this.cards.set(id, card);
         if (row.words) this.full.set(id, JSON.parse(row.words));
       }
     }
