@@ -129,6 +129,26 @@ test("another question in the palette shows its answers from the first one on", 
   await keyboard.press("Escape");
 });
 
+test("a sentence somebody remembers is found first where it was said word for word", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  const at = [
+    { id: "abcdefghijk", title: "A lecture on sorting", at: 61, text: "so the pivot is an element that we pick" },
+  ];
+  await a.page.route("**/api/said?*", (r) => r.fulfill({ json: at }));
+  await keyboard.press("Control+K");
+  const labels = a.page.locator("#found .label");
+  await keyboard.type("pivot element");
+  await a.page.locator("#found [role=option]", { hasText: "Quicksort" }).first().waitFor();
+  await labels.filter({ hasText: "Said in a video" }).waitFor();
+  assert.doesNotMatch(await labels.first().innerText(), /said in a video/i, "two words are said in many places");
+  await keyboard.press("Control+a");
+  await keyboard.type("pivot is an element");
+  await labels.first().filter({ hasText: "Said in a video" }).waitFor();
+  await keyboard.press("Escape");
+  await a.page.unroute("**/api/said?*");
+});
+
 test("a workspace without a name takes that of the first thing opened in it", async () => {
   await front();
   await a.page.keyboard.press("Alt+N");

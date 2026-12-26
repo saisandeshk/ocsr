@@ -193,8 +193,14 @@
           return title === plain(text) ? 2 : title.startsWith(plain(text)) || r?.also?.includes(plain(text)) ? 1 : 0;
         };
         const named = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
+        // A sentence somebody remembers stands where it is found word for word, before what only has its words.
+        const literal = (r: Row) => words.length > 2 && ` ${plain(r.text ?? "")}`.includes(" " + plain(text));
         const best = (l: List) =>
-          l.first && l.rows.some(named) ? 3 : l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]);
+          l.first && l.rows.some(named)
+            ? 3
+            : l.rows.some((r) => near(r) === 2)
+              ? 2
+              : near(l.rows[0]) || Number(l.rows.some(literal));
         const place = (id: string) => finders.findIndex((f) => f.id === id) >>> 0;
         const ranked = (lists: List[]) => {
           for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
