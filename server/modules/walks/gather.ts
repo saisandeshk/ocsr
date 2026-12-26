@@ -8,7 +8,7 @@ export const MUCH = 150_000;
 /** What is longer was written by a program, or is data. */
 const LARGE = 400_000;
 const FILES = 800;
-const OUTLINE = 60_000;
+const OUTLINE = 90_000;
 
 const code =
   /\.(py|pyx|pxd|c|h|cc|cpp|cxx|hpp|hh|cu|cuh|cl|metal|wgsl|glsl|rs|go|m?js|cjs|jsx|tsx?|svelte|vue|java|kt|scala|swift|zig|jl|lua|rb|php|cs|sh|asm|s|sql|mli?|hs|exs?|erl|clj|dart|r|mm?|proto|thrift|sv|vhd|td|mlir)$|(^|\/)(Makefile|Dockerfile|CMakeLists\.txt|package\.json|pyproject\.toml|setup\.py|Cargo\.toml|go\.mod)$/i;
@@ -21,6 +21,9 @@ const beside =
 /** Where programs begin, and what their heart is usually called. */
 const heart =
   /(^|\/)(main|__main__|train|run|app|cli|serve|server|engine|core|model|sample|generate|infer\w*|index|lib|mod)\.\w+$/i;
+/** Used everywhere, and nothing happens in it. */
+const helper =
+  /(^|\/)(utils?|helpers?|common|logger|logging|types?|constants?|config|version|exceptions?|errors?|envs?|__init__)(\.\w+$|\/)|\.(h|hh|hpp|cuh)$/i;
 const cLike = /\.(c|h|cc|cpp|cxx|hpp|hh|cu|cuh|cl|metal|java|cs|kt|mm)$/i;
 
 export type Text = {
@@ -48,6 +51,16 @@ const calledBy = (name: string) => {
 };
 const imports = /^\s*(?:from|import|use|mod|#\s*include|export\b.*\bfrom|(?:const|let|var)\b.*\brequire)\b.*$/gm;
 
+/** One file as a text, if it is one that somebody has written. */
+export async function read(dir: string, name: string, score = 0, large = false): Promise<Text | null> {
+  const at = join(dir, name);
+  const s = await stat(at).catch(() => null);
+  if (!s?.isFile() || !s.size || (s.size > LARGE && !large)) return null;
+  const text = await readFile(at, "utf8").catch(() => "");
+  // A few very long lines are data, or what a program has made shorter.
+  if (!text.trim() || text.includes("\0") || text.length / text.split("\n").length > 400) return null;
+  return { name, score, size: text.length, lines: text.split(/\r?\n/) };
+}
 /** The program that is in `dir`, or the one file. The most telling comes first. */
 export async function gather(dir: string, one: string, wish: string): Promise<Material> {
   const every = one ? [one] : names(dir, 60_000);
@@ -60,9 +73,9 @@ export async function gather(dir: string, one: string, wish: string): Promise<Ma
     return (
       (heart.test(n) ? 2 : 0) +
       (readme.includes(basename(n)) ? 3 : 0) -
-      (beside.test(n) ? 6 : 0) -
       1.2 * (n.split("/").length - 1) +
-      6 * wanted.filter((w) => low.includes(w)).length
+      6 * wanted.filter((w) => low.includes(w)).length -
+      (beside.test(n) ? 8 : 0)
     );
   };
   const near = all
@@ -72,32 +85,33 @@ export async function gather(dir: string, one: string, wish: string): Promise<Ma
   const texts: Text[] = [];
   for (let i = 0; i < near.length; i += 32)
     texts.push(
-      ...(
-        await Promise.all(
-          near.slice(i, i + 32).map(async ({ name, score }): Promise<Text | null> => {
-            const at = join(dir, name);
-            const s = await stat(at).catch(() => null);
-            if (!s?.isFile() || !s.size || (s.size > LARGE && !one)) return null;
-            const text = await readFile(at, "utf8").catch(() => "");
-            // A few very long lines are data, or what a program has made shorter.
-            if (!text.trim() || text.includes("\0") || text.length / text.split("\n").length > 400) return null;
-            return { name, score, size: text.length, lines: text.split(/\r?\n/) };
-          }),
-        )
-      ).filter((x) => x !== null),
+      ...(await Promise.all(near.slice(i, i + 32).map(({ name, score }) => read(dir, name, score, !!one)))).filter(
+        (x) => x !== null,
+      ),
     );
-  // What many others use is what the program stands on, and what has the words of the question in it is what is asked for.
+  // What brings many others together is where things happen, and what many others use is what they stand on. What has the words of the
+  // question in it is what is asked for.
+  const said = texts.map(
+    (t) => new Set((t.lines.join("\n").match(imports) ?? []).flatMap((l) => l.match(/\w+/g) ?? [])),
+  );
   const used = new Map<string, number>();
-  for (const t of texts) {
-    const said = new Set((t.lines.join("\n").match(imports) ?? []).flatMap((l) => l.match(/\w+/g) ?? []));
-    for (const w of said) used.set(w, (used.get(w) ?? 0) + 1);
-  }
-  for (const t of texts) {
-    t.score += 1.6 * Math.log2(1 + (used.get(calledBy(t.name)) ?? 0));
-    if (!wanted.length) continue;
-    const low = t.lines.join("\n").toLowerCase();
-    for (const w of wanted) t.score += 1.5 * Math.log2(low.split(w).length);
-  }
+  const alike = new Map<string, number>();
+  for (const words of said) for (const w of words) used.set(w, (used.get(w) ?? 0) + 1);
+  for (const t of texts) alike.set(calledBy(t.name), (alike.get(calledBy(t.name)) ?? 0) + 1);
+  texts.forEach((t, i) => {
+    // Of twenty files that are all called "utils", nobody can tell which one is meant.
+    const own = calledBy(t.name);
+    t.score +=
+      1.6 * Math.log2(1 + [...said[i]].filter((w) => w !== own && alike.has(w)).length) +
+      Math.log2(1 + (used.get(own) ?? 0) / (alike.get(own) ?? 1) ** 2) +
+      0.8 * Math.log2(1 + t.lines.length / 50) -
+      (helper.test(t.name) ? 3 : 0);
+    if (wanted.length) {
+      const low = t.lines.join("\n").toLowerCase();
+      for (const w of wanted) t.score += 1.5 * Math.log2(low.split(w).length);
+    }
+    if (beside.test(t.name) && t.score > 0) t.score *= 0.4;
+  });
   texts.sort((a, b) => b.score - a.score);
   return { all, texts, readme };
 }
@@ -114,24 +128,46 @@ export const piece = (t: Text, from = 1, to = t.lines.length) =>
 const defines =
   /^\s{0,4}(?:(?:export|default|pub(?:\([\w:]+\))?|static|inline|async|unsafe|extern|virtual|constexpr|abstract|public|private|protected|final)\s+)*(?:def|class|function|fn|func|struct|enum|union|trait|impl|interface|type|module|namespace|typedef)\b|^(?:export\s+)?const \w+ = .*(?:=>|\bfunction\b)|^if __name__\b/;
 const definesC = /^(?!\s|else\b|if\b|for\b|while\b|return\b|#|\/\/|\*)[\w:<>*&,[\]~\s]+\([^;]*$/;
-/** Where something is defined in it. */
-export function outline(t: Text): string {
+/** Where something is defined in it. When there is no room for all of it, what stands at the top level comes first. */
+export function outline(t: Text, most = 160): string {
   const c = cLike.test(t.name);
-  return t.lines
-    .flatMap((l, i) => (defines.test(l) || (c && definesC.test(l)) ? [`${i + 1}\t${l.trimEnd().slice(0, 160)}`] : []))
-    .slice(0, 220)
-    .join("\n");
+  let all = t.lines.flatMap((l, i) => (defines.test(l) || (c && definesC.test(l)) ? [{ l, n: i + 1 }] : []));
+  if (all.length > most) {
+    const top = all.filter((x) => !/^\s/.test(x.l)).slice(0, most);
+    const inner = all.filter((x) => /^\s/.test(x.l)).slice(0, most - top.length);
+    all = [...top, ...inner].sort((a, b) => a.n - b.n);
+  }
+  return all.map(({ l, n }) => `${n}\t${l.trimEnd().slice(0, 140)}`).join("\n");
 }
-/** The outlines of what is most telling, as many as there is room for. */
+/** The outlines of what is most telling: of the first ones all of it, of many others the main lines. */
 export function outlines(texts: Text[]) {
   let left = OUTLINE;
-  return texts.flatMap((t) => {
-    const o = left > 0 && `<outline name="${t.name}" lines="${t.lines.length}">\n${outline(t)}\n</outline>`;
+  return texts.flatMap((t, i) => {
+    const o =
+      left > 500 && `<outline name="${t.name}" lines="${t.lines.length}">\n${outline(t, i < 6 ? 120 : 20)}\n</outline>`;
     if (!o || o.length > left) return [];
     left -= o.length;
     return [o];
   });
 }
-/** The names of its files, the top ones first; of a very large program not all of them. */
-export const listed = (all: string[], most = 700) =>
-  `<names>\n${all.slice(0, most).join("\n")}${all.length > most ? `\n[… and ${all.length - most} more]` : ""}\n</names>`;
+/** The names of its files, the top ones first. Of a very large program the folders, and how much is in each. */
+export function listed(all: string[], most = 700) {
+  let names = all;
+  if (all.length > most) {
+    const program = all.filter((n) => !beside.test(n));
+    const folders = new Map<string, number>();
+    for (const n of program) {
+      const at = dirname(n);
+      folders.set(at, (folders.get(at) ?? 0) + 1);
+    }
+    names = [
+      ...program.filter((n) => n.split("/").length < 3).slice(0, most / 2),
+      ...[...folders]
+        .filter(([at]) => at !== ".")
+        .slice(0, most / 2)
+        .map(([at, n]) => `${at}/ (${n} ${n === 1 ? "file" : "files"})`),
+      `[… ${all.length} files in all]`,
+    ];
+  }
+  return `<names>\n${names.join("\n")}\n</names>`;
+}

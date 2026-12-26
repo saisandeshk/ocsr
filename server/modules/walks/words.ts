@@ -4,7 +4,8 @@
 export const PICKS = `Somebody will be shown around a program that is too large to be read in one go. Before you write the way through it, you choose what you have to read for that. You see the names of its files, what its README says, and for many files an outline: the lines where something is defined, each with its number.
 
 - Choose what one has to see to understand how the program works from its start to its result or, when they ask for something particular, how exactly that works: where it begins, the heart of it, and what the heart cannot be understood without. No tests, no examples and no configuration, unless it is about those.
-- At most 14 pieces and at most 2400 lines altogether. From a long file only the stretches that matter, whole functions and classes, from the line where one begins to the line before the next begins.
+- For the whole of a program 8 to 14 pieces, so that every part of the way from its start to its result is there; for one thing in it as many as that needs. At most 2400 lines altogether. From a long file only the stretches that matter, whole functions and classes, from the line where one begins to the line before the next begins.
+- When the outline of something that must be there is missing, name its file without "from" and "to". Only files that you know to be there.
 - The most important first.
 
 You answer with nothing but JSON objects, one to a line, no list around them, no code fence, no other word:

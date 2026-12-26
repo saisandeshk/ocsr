@@ -15,12 +15,13 @@ import { whereIs, type Stop, type Walk, type WalkLine } from "../../../shared/wa
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import type { Mind } from "../../mind.ts";
-import { gather, listed, MUCH, outlines, piece, type Text } from "./gather.ts";
+import { gather, listed, MUCH, outlines, piece, read as readText, type Text } from "./gather.ts";
 import { PICKS, WALKS } from "./words.ts";
 
 /** What stands in the database beside the address of a walk. */
 type Body = Pick<Walk, "what" | "stops" | "tries" | "next" | "reads" | "of">;
 const LONGEST = 80; // lines of one stop
+const WHOLE = 700; // of a file of which nobody said what matters in it
 
 const words = (x: unknown, most: number) => (typeof x === "string" && x.trim() ? x.trim().slice(0, most) : undefined);
 const json = (line: string): any => {
@@ -50,17 +51,20 @@ export function heard(line: string, files: Map<string, string[]>): Partial<Body>
     stop: { title, path, ...at, see: lines[at.from - 1].trim(), text, ...(ask && answer ? { ask, answer } : {}) },
   };
 }
-/** What is to be read of a large program: the pieces that were asked for, as far as there is room. */
-export function chosen(answer: string, texts: Text[]) {
+/** What is to be read of a large program: the pieces that were asked for, as far as there is room. `more` reads a file that was not
+ *  looked at before: whoever knows the program knows it by its name. */
+export async function chosen(answer: string, texts: Text[], more?: (name: string) => Promise<Text | null>) {
   const by = new Map(texts.map((t) => [t.name, t]));
   const out: { t: Text; from: number; to: number }[] = [];
   let left = MUCH;
   for (const l of answer.split("\n")) {
     const m = json(l);
-    const t = by.get(String(m?.file ?? "").replace(/^\.\//, ""));
-    if (!t || left < 1000) continue;
+    const name = String(m?.file ?? "").replace(/^\.\//, "");
+    const t = name && left > 1000 ? (by.get(name) ?? (await more?.(name))) : null;
+    if (!t || out.length > 20) continue;
     const from = Number.isInteger(m.from) ? Math.min(Math.max(1, m.from - 2), t.lines.length) : 1;
-    let to = Number.isInteger(m.to) ? Math.min(t.lines.length, Math.max(from, m.to + 2)) : t.lines.length;
+    let to = Number.isInteger(m.to) ? Math.min(t.lines.length, Math.max(from, m.to + 2)) : from + WHOLE - 1;
+    to = Math.min(to, t.lines.length);
     let size = 0;
     for (let i = from; i <= to; i++) {
       size += t.lines[i - 1].length + 5;
@@ -131,9 +135,10 @@ export default function (app: App) {
         signal,
       });
       if (wrong || signal.aborted) return wrong;
-      some = chosen(answer, texts);
+      const there = new Set(all);
+      some = await chosen(answer, texts, async (name) => (there.has(name) ? readText(dir, name) : null));
       // Whoever did not say what to read is given what is most telling.
-      if (!some.length) some = chosen(texts.map((t) => JSON.stringify({ file: t.name })).join("\n"), texts.slice(0, 14)); // prettier-ignore
+      if (!some.length) some = await chosen(texts.map((t) => JSON.stringify({ file: t.name })).join("\n"), texts);
     }
     const names = [...new Set(some.map((x) => x.t.name))];
     change(w, (b) => Object.assign(b, { reads: names, of: all.length }));
