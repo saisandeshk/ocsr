@@ -1,5 +1,5 @@
 // Checking the file in front: what there is to check it with, the last result for each file, and what comes after passing.
-import type { Checkable, Checked, OwnCase, Result } from "../../../../shared/practice";
+import type { Checkable, Checked, Kept, OwnCase, Result } from "../../../../shared/practice";
 import { langOf } from "../../../../shared/syntax";
 import { traced } from "../../../../shared/trace/protocol";
 import { api } from "../../core/api";
@@ -11,10 +11,17 @@ import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
 import { runner } from "../run/run.svelte";
 
+/** The editor keeps the ends of lines and the mark at the start of a file to itself. */
+const plain = (text: string) => text.replace(/^\ufeff/, "").replace(/\r\n/g, "\n");
+
 class Checker {
   /** What each file can be checked with. undefined: not asked yet. */
   known = $state<Record<string, Checkable | undefined>>({});
   results = $state.raw<Record<string, Checked>>({});
+  /** The text that each result is about, and when it was checked if that was before this window. */
+  private about = $state.raw<Record<string, { code?: string; at?: number }>>({});
+  /** Files that were written on since their check. */
+  private changed = $state.raw<ReadonlySet<string>>(new Set());
   busy = $state(false);
   failed = $state("");
   watch = $state(false);
@@ -34,11 +41,17 @@ class Checker {
   });
   what = $derived(this.path ? this.known[this.path] : null);
   now = $derived(this.path ? this.results[this.path] : undefined);
+  /** The code has changed since: what the tests said was about another text. */
+  stale = $derived(!!this.now && this.changed.has(this.path));
+  /** When it was checked, if that is not from just now. */
+  at = $derived(this.now && this.about[this.path]?.at);
   has = $derived(!!this.path && (!!this.what || this.own(this.path).length > 0));
 
   /** Whether the time machine can follow a test of this file: it needs a program it can record, and tests that have a run of their own. */
   traced = $derived(!!commands["trace.record"] && !this.what?.langs && traced.has(langOf(this.path ?? "")));
 
+  /** Whether there is a result for the text as it is now. */
+  holds = (path: string) => !!this.results[path] && !this.changed.has(path);
   own(path: string): OwnCase[] {
     return desk.ws?.ide.cases?.[path] ?? [];
   }
@@ -49,12 +62,37 @@ class Checker {
     if (!desk.ws || path in this.known) return;
     this.known[path] = undefined;
     try {
-      this.known[path] = await api.get<Checkable>(`/check/${desk.ws.id}?path=${encodeURIComponent(path)}`);
+      const ws = desk.ws.id;
+      const c = await api.get<Checkable>(`/check/${ws}?path=${encodeURIComponent(path)}`);
+      if (desk.ws?.id !== ws) return;
+      this.known[path] = c;
+      if (c?.last && !this.results[path]) await this.recall(ws, path, c.last);
     } catch {
       // Nothing to check it with, or no answer. Asked again later, and not at once: this is asked whenever a file is in front.
       const { known } = this;
       setTimeout(() => delete known[path], 10_000);
     }
+  }
+
+  /** What a check said before the desk or the window was started again. */
+  private async recall(ws: string, path: string, { at, code, result }: Kept) {
+    const now = await ide.text(path);
+    if (desk.ws?.id !== ws || this.results[path]) return;
+    this.results = { ...this.results, [path]: result };
+    this.about = { ...this.about, [path]: { code, at } };
+    this.compare(path, now);
+    emit("recalled", { path, result });
+    if (!runner.state && !this.changed.has(path) && result.problems?.length) runner.report(result.problems);
+  }
+  /** Whether a file still reads as it did when it was checked. Taken back, a change is none. */
+  private compare(path: string, now = ide.model(path)?.getValue()) {
+    const was = this.about[path]?.code;
+    const other = was !== undefined && now !== undefined && plain(now) !== plain(was);
+    if (other === this.changed.has(path)) return;
+    const next = new Set(this.changed);
+    if (other) next.add(path);
+    else next.delete(path);
+    this.changed = next;
   }
 
   /** Lets the time machine record a test: this one, or the first that fails now, or the first. */
@@ -80,6 +118,7 @@ class Checker {
     this.began = performance.now();
     if (show && ide.panel !== "tests") ide.show("tests");
     await ide.saveAll();
+    const code = ide.model(path)?.getValue();
     try {
       const was = this.results[path];
       const r = await api.post<Checked>(
@@ -89,6 +128,8 @@ class Checker {
       );
       if (this.stop !== stop) return;
       this.results = { ...this.results, [path]: r };
+      this.about = { ...this.about, [path]: { code } };
+      this.compare(path);
       emit("checked", { path, result: r });
       runner.report(r.problems ?? []);
       ide.unmark("check");
@@ -182,6 +223,8 @@ class Checker {
     on("desk", () => {
       this.known = {};
       this.results = {};
+      this.about = {};
+      this.changed = new Set();
       this.last = "";
       this.failed = "";
     });
@@ -201,7 +244,9 @@ class Checker {
       this.timer = window.setTimeout(() => void this.check(), 150);
     });
     ide.onChange((path) => {
-      if (this.results[path]) ide.unmark("check");
+      if (!this.results[path]) return;
+      ide.unmark("check");
+      this.compare(path);
     });
     $effect.root(() => {
       $effect(() => {

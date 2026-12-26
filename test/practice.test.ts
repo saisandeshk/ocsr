@@ -3,7 +3,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { asks, differ, type Checked } from "../shared/practice.ts";
+import { Results } from "../server/modules/practice/kept.ts";
+import { Store } from "../server/store.ts";
+import { asks, differ, type Checked, type Kept } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -150,6 +152,57 @@ test("a mistake in your own code is shown in your own code, and an endless loop 
   assert.equal(stops.problems![0].line, 3);
   await write({ "mine/broken.py": "def g(): pass\n", "mine/test_broken.py": "from broken import f\n" });
   assert.equal((await check("mine/broken.py")).broken, "The tests ask for `f`, and `broken.py` has no such name.");
+});
+test("what a check said is kept with the text it was about", async () => {
+  const kept = async (path: string) => (await d.api("GET", `/check/${w}?path=${path}`)).data.last as Kept | undefined;
+  const code = "def half(x):\n    return x // 2\n";
+  await write({
+    "kept/half.py": code,
+    "kept/test_half.py": "from half import half\n\ndef test_of_three():\n    assert half(3) == 1.5\n",
+  });
+  assert.equal(await kept("kept/half.py"), undefined, "it was never checked");
+  const said = await check("kept/half.py");
+  assert.equal(said.passed, 0);
+  const last = (await kept("kept/half.py"))!;
+  assert.equal(last.code, code);
+  assert.ok(Date.now() - last.at < 120_000);
+  assert.deepEqual([last.result.passed, last.result.total], [0, 1]);
+  assert.deepEqual(
+    last.result.results.map((r) => [r.name, r.got, r.want]),
+    said.results.map((r) => [r.name, r.got, r.want]),
+  );
+  await write({ "kept/half.py": code.replace("//", "/") });
+  assert.equal((await kept("kept/half.py"))!.code, code, "it says which text it was about, not what stands there now");
+  await check("kept/half.py");
+  const now = (await kept("kept/half.py"))!;
+  assert.deepEqual([now.result.passed, now.code], [1, code.replace("//", "/")]);
+});
+test("little is kept of a check that said much, and only of so many exercises", () => {
+  const store = new Store(":memory:");
+  const results = new Results(store);
+  const r = (n: number, text: string): Checked => ({
+    path: "a.py",
+    kind: "tests",
+    ms: 1,
+    passed: 0,
+    total: n,
+    results: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `t${i}`, ok: false, got: text })),
+  });
+  results.keep("w", "a.py", r(3, "x".repeat(1e6)), "a");
+  const a = results.last("w", "a.py", {})!;
+  assert.equal(a.result.results.length, 3);
+  assert.equal(a.result.results[0].got!.length, 4001, "a long text is cut, and shows that it was");
+  results.keep("w", "a.py", r(5000, "x".repeat(1000)), "b");
+  assert.equal(
+    results.last("w", "a.py", {}),
+    undefined,
+    "what is far too large is not kept, and what was known is not true any more",
+  );
+  assert.equal(results.last("w", "a.py", { ref: "another/exercise" }), undefined);
+  for (let i = 0; i < 1000; i++) results.keep("w", `f${i}.py`, r(1, "no"), "c");
+  const { n } = store.db.prepare("select count(*) n from checks").get() as { n: number };
+  assert.ok(n >= 400 && n < 700, `${n} are kept`);
+  assert.ok(results.last("w", "f999.py", {}), "the newest is one of them");
 });
 test("a program is held against its cases: output, status, files", async (t) => {
   await write({

@@ -30,6 +30,11 @@ export function due(t: number, now = Date.now()) {
     "on " + new Date(t).toLocaleDateString("en-GB", n < 7 ? { weekday: "long" } : { day: "numeric", month: "long" })
   );
 }
+/** "at 14:05", "yesterday", "on Monday", "on 3 March": for what stands there for hours, and stays true. */
+export function when(t: number, now = Date.now()) {
+  const d = day(t, now);
+  return d === "Today" ? `at ${clock(t)}` : d === "Yesterday" ? "yesterday" : `on ${d}`;
+}
 /** "just now", "12 min ago", "14:05", "yesterday", "3 March". */
 export function ago(t: number, now = Date.now()) {
   const s = (now - t) / 1000;

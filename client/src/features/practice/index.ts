@@ -14,7 +14,7 @@ registerPanel({
   load: () => import("./Tests.svelte"),
   when: () => !!checker.path && (checker.has || ide.panel === "tests"),
   badge: () => {
-    const r = checker.now;
+    const r = checker.stale ? undefined : checker.now;
     return r?.results.filter((x) => x.ok === false).length || null;
   },
 });

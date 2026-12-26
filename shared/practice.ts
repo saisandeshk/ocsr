@@ -43,6 +43,8 @@ export type Checked = {
 };
 /** A case someone wrote for a program of their own. What is left out is not checked. */
 export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };
+/** A check from before: when it was, and the text it was about. */
+export type Kept = { at: number; code: string; result: Checked };
 export type Checkable = {
   kind: Checked["kind"];
   ref?: string;
@@ -50,6 +52,7 @@ export type Checkable = {
   title?: string;
   solution?: boolean;
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
+  /** What the last check of it said. */ last?: Kept;
 } | null;
 const ASKED: Record<string, string> = {
   "<": "Less than",
