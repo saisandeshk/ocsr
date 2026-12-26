@@ -161,10 +161,10 @@
     {#if !h.end}<h2>What it should do</h2>{/if}
     {@html dress(h.text)}
   </article>
-  {#if h.expects}<details>
-      <summary><ChevronRight size={14} />What its tests ask for</summary>
-      <article class="lesson">{@html dress(h.expects)}</article>
-    </details>{/if}{/snippet}
+  {#each h.more as m (m.title)}<details>
+      <summary><ChevronRight size={14} />{m.title}</summary>
+      <article class="lesson">{@html dress(m.html)}</article>
+    </details>{/each}{/snippet}
 <div class="hunt">
   <div class="tools">
     <span class="cut">Find the mistake</span><span class="over cut">{h?.title ?? source.title}</span>
@@ -252,7 +252,12 @@
                   <span class="label">What goes wrong</span>
                   {#if result?.broken}<p>The tests cannot run now. The panel below the code says why.</p>
                   {:else if clue}<p>
-                      <b>{clue.name}</b>{#if clue.says}<Said text={clue.says} />{/if}
+                      <b>{clue.name}</b>{#if clue.says}<Said text={clue.says} />{" "}{/if}{#if result}<button
+                          class="link"
+                          onclick={() => ide.show("tests")}
+                        >
+                          See the test
+                        </button>{/if}
                     </p>{:else}<p>Check says which test fails first.</p>{/if}
                 </div>{/if}
               {#if steps >= 2 && help?.inside}<div class="step">
@@ -440,7 +445,7 @@
     color: var(--ink);
   }
   .link {
-    color: var(--ink);
+    color: inherit;
     text-decoration: underline;
     text-decoration-color: var(--path);
     text-underline-offset: 3px;

@@ -27,6 +27,7 @@ const PROCESSES = 4;
 const LIMIT = 10;
 const MOST = 1500;
 const TRIES = 18;
+const MOST_OF_A_KIND = 90;
 
 export type Change = { kind: string; at: number; old: string; new: string; says: string; worth: number };
 type Tried = {
@@ -202,30 +203,39 @@ async function main() {
     await Promise.all(Array.from({ length: PROCESSES }, work));
     tests.end();
   }
-  const lines: string[] = [];
-  for (const p of all) {
-    const good = worthTrying(p.ref, made.get(p.ref) ?? [])
-      .flatMap((c) => {
+  // The best first. Whoever finds one a day should not find missing brackets twice a week.
+  const good = all
+    .flatMap((p) =>
+      worthTrying(p.ref, made.get(p.ref) ?? []).flatMap((c) => {
         const t = known.get(keyOf(p.text, c));
         const w = t ? worth(c, t) : 0;
-        return w > 1.6 ? [{ c, t: t!, w: w + dice(p.ref + c.new) * 0.8 }] : [];
-      })
-      .sort((a, b) => b.w - a.w);
-    const second = code(p.text).length > 20 ? good.find((x) => x.c.kind !== good[0].c.kind) : undefined;
-    for (const { c, t } of [good[0], second].filter((x) => !!x))
-      lines.push(
-        JSON.stringify({
-          ref: p.ref,
-          of: sha(p.text).slice(0, 12),
-          at: c.at,
-          old: c.old,
-          new: c.new,
-          level: level(p.text, t),
-          kind: c.kind,
-          says: c.says,
-        }),
-      );
+        return w > 1.6 ? [{ p, c, t: t!, w: w + dice(p.ref + c.new) * 0.8 }] : [];
+      }),
+    )
+    .sort((a, b) => b.w - a.w);
+  const taken = new Map<string, Change[]>();
+  const kinds = new Map<string, number>();
+  const lines: string[] = [];
+  for (const { p, c, t } of good) {
+    const had = taken.get(p.ref) ?? [];
+    const n = kinds.get(c.kind) ?? 0;
+    if (n >= MOST_OF_A_KIND || had.length > 1 || (had.length && (code(p.text).length <= 20 || had[0].kind === c.kind))) continue;
+    taken.set(p.ref, [...had, c]);
+    kinds.set(c.kind, n + 1);
+    lines.push(
+      JSON.stringify({
+        ref: p.ref,
+        of: sha(p.text).slice(0, 12),
+        at: c.at,
+        old: c.old,
+        new: c.new,
+        level: level(p.text, t),
+        kind: c.kind,
+        says: c.says,
+      }),
+    );
   }
+  lines.sort();
   writeFileSync(join(import.meta.dirname, "made.jsonl"), lines.join("\n") + "\n");
   console.log(`${lines.length} programs with a mistake, from ${all.length} problems.`);
 }

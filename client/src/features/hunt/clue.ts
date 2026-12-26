@@ -3,9 +3,13 @@ import type { Checked } from "../../../../shared/practice";
 
 /** What does not hold, "Take finds a track by its title", and in a sentence what came back instead. */
 export type Clue = { name: string; says?: string };
-const LONG = 90;
+const LONG = 64;
 /** Where something lies in memory is another place each time, and says nothing. */
-const plain = (s: string) => s.replace(/\b0x[0-9a-f]{6,}\b/g, "an address");
+const plain = (s: string) =>
+  s
+    .replace(/<(function|class|bound method) [^>]*>/g, "a $1")
+    .replace(/\b0x[0-9a-f]{6,}\b/g, "an address")
+    .replace(/\s+\w+, shape \(.*\)$/, "");
 /** As code in a sentence. Nothing where it is too long for one. */
 const code = (s?: string | null) => {
   const t = plain(s ?? "").trim();
@@ -21,6 +25,6 @@ export function clueOf(r?: Checked): Clue | undefined {
     ? `${call ?? "It"} stops with ${error}.`
     : got && want && got !== want
       ? `${call ?? "It"} gives ${got} and not ${want}.`
-      : call && `It goes wrong with ${call}.`;
+      : call && (t.returned && code(t.returned) ? `${call} gives ${code(t.returned)}.` : `It goes wrong with ${call}.`);
   return { name: plain(t.name).slice(0, 160), says };
 }

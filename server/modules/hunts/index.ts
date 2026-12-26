@@ -272,6 +272,18 @@ export default function (app: App) {
       .filter((s) => ids.includes(/^<section class="sec" data-sec="([\w-]+)"/.exec(s)?.[1] ?? ""))
       .map((s) => s.replace(/<h2 id="(?:task|expect)">.*?<\/h2>\n?/, "").replace(/<p class="platform">.*?<\/p>\n?/, ""))
       .join("");
+  function told(d: Doc): Pick<HuntPage, "text" | "more"> {
+    const expects = parts(d, "expect");
+    const more = expects ? [{ title: "What its tests ask for", html: expects }] : [];
+    // TrenTorch begins with a long way to the problem, and says what to build after it.
+    const all = parts(d, "task", "behavior").split(/(?=<h3 id=")/);
+    const of = (id: string) => all.findIndex((x) => x.startsWith(`<h3 id="${id}"`));
+    const [way, build] = [of("the-problem-from-first-principles"), Math.max(of("from-theory-to-code"), of("the-task"))];
+    if (way < 0 || build < way) return { text: all.join(""), more };
+    const under = (s: string) => s.replace(/^<h3 .*?<\/h3>\n?/, "");
+    more.push({ title: "The problem, from first principles", html: under(all[way]) });
+    return { text: all.flatMap((x, i) => (i === way ? [] : i === build ? under(x) : x)).join(""), more };
+  }
   async function page(h: HuntAt, workspace?: string): Promise<HuntPage> {
     const marks = progress.all();
     const c = card(h, marks);
@@ -282,8 +294,7 @@ export default function (app: App) {
     const explained = d.toc.find((t) => t.id === "theory" || t.id === "concepts");
     return {
       ...c,
-      text: parts(d, "task", "behavior"),
-      expects: parts(d, "expect") || undefined,
+      ...told(d),
       lines: linesOf(h.texts().wrong).filter((l) => l.trim()).length,
       ...(workspace && here(h, workspace)
         ? { path: pathOf(h) }

@@ -26,7 +26,7 @@ desk/fast/flash:
   loads-the-future: "It loads tiles that a causal model may not see: with `causal` the loop has to end at the tile of the word itself."
   shrinks-the-sum-only: "Only one of two sums is shrunk: `answer` needs the factor `shrink` as much as `total` does."
   stores-after-each-tile: "It stores the answer after every tile: `program.store` belongs behind the loop, where the sum is whole."
-  tiles-count-from-zero: "Every tile believes to be the first: its rows begin at `first`, not at 0, so the mask lies in the wrong place."
+  tiles-count-from-zero: "Every tile takes itself for the first: its rows begin at `first`, not at 0, so the mask lies in the wrong place."
   no-mask-on-the-diagonal: "The tile on the diagonal is not masked: inside it, too, a word must not see those behind it."
 
 desk/fast/gemm:
@@ -359,9 +359,6 @@ oser/filesystem/hard-links:
   gives-up-at-a-folder-that-it-cannot-read: "One folder that cannot be read ends everything: the others can still be counted."
   skips-every-name-that-begins-with-a-dot: "Hidden files are left out: only `.` and `..` are special, and not every name with a dot in front."
   takes-the-link-count-for-the-names-in-the-tree: "It names files that have only one name in this tree: the count of links also counts names outside of it."
-
-oser/filesystem/inodes:
-  frees-the-blocks-with-the-first-name: "The blocks are given back with the first name: they are free only when the last one is gone."
 
 oser/http/deadlines:
   forgets-who-was-set-first: "At the same tick the order is chance: the one that was set first has to come first."

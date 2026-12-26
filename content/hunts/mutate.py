@@ -35,6 +35,16 @@ def alike(a, b):
     return len(a) == len(b) > 1 and len(a) <= 6 and a[0] == b[0] and a[:-2] == b[:-2] and not a.isupper()
 
 
+def twins(tree):
+    """How often something stands beside itself: `n * n`, `f(a, a)`, `x == x`."""
+    count = 0
+    for n in ast.walk(tree):
+        parts = [n.left, n.right] if isinstance(n, ast.BinOp) else [n.left, *n.comparators] if isinstance(n, ast.Compare) else n.elts if isinstance(n, ast.Tuple) else n.args if isinstance(n, ast.Call) else []
+        said = [ast.dump(p) for p in parts if not isinstance(p, ast.Constant)]
+        count += len(said) - len(set(said))
+    return count
+
+
 class Changes(ast.NodeVisitor):
     def __init__(self, text):
         self.text, self.made, self.above = text, [], []
@@ -105,7 +115,11 @@ class Changes(ast.NodeVisitor):
             return
         after = self.text[:a] + new + self.text[b:]
         try:
-            if ast.dump(ast.parse(after)) == ast.dump(self.tree):
+            tree = ast.parse(after)
+            if ast.dump(tree) == ast.dump(self.tree):
+                return
+            # `n01 * n01` is seen at once, and the editor marks it besides.
+            if kind in ("wrong-name", "neighbour") and twins(tree) > twins(self.tree):
                 return
         except SyntaxError:
             return
@@ -172,7 +186,7 @@ class Changes(ast.NodeVisitor):
             if loop and s is body[-1] and len(body) > 1 and isinstance(s, (ast.Assign, ast.AugAssign, ast.Expr)) and s.lineno == s.end_lineno and isinstance(around, ast.For) and not around.orelse:
                 a = self.starts[s.lineno - 1]
                 deep = s.col_offset - around.col_offset
-                self.put("outside", a, a + deep, "", f"It is done once and not in every round: `{code}` stands behind the loop.", 4)
+                self.put("outside", a, a + deep, "", f"It is done once and not in every round: `{code}` stands after the loop.", 4)
             if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Attribute):
                 f = s.value.func.attr
                 on = self.short(self.src(s.value.func.value), 24)
@@ -288,6 +302,8 @@ class Changes(ast.NodeVisitor):
             return
         if re.fullmatch(r"-(float\(.inf.\)|(math|np)\.inf)|float\(.-inf.\)", s):
             self.put("begins-wrong", a, b, "0", f"`{name}` begins at 0 instead of minus infinity: when everything is below 0, nothing can beat it.", 5)
+        elif re.fullmatch(r"float\(.inf.\)|(math|np)\.inf", s) and "[" in name:
+            self.put("begins-wrong", a, b, "0", f"`{name}` is 0 where infinity is meant: the smallest is looked for, and this one must never be it.", 4)
         elif re.fullmatch(r"float\(.inf.\)|(math|np)\.inf", s):
             self.put("begins-wrong", a, b, "0", f"`{name}` begins at 0 instead of infinity: nothing above 0 is ever smaller.", 4)
         elif s in ("0", "0.0") and ast.Add in grows:
@@ -345,7 +361,7 @@ class Changes(ast.NodeVisitor):
             first = self.src(args[0].left)
             new = f"range({first}, {self.src(stop)})"
             if now(new):
-                self.put("starts-early", *self.span(args[0]), first, f"The loop begins one too early: `{now(new)}` starts with `{first}` itself, and it has to start behind it.", 5)
+                self.put("starts-early", *self.span(args[0]), first, f"The loop begins one too early: `{now(new)}` starts with `{first}` itself, and it has to start after it.", 5)
 
     def last(self, e):
         """What the last round of range(e) has."""
@@ -431,7 +447,7 @@ class Changes(ast.NodeVisitor):
                     elif n is top.lower and op == "+":
                         self.put("slice", a, b, left, f"The slice begins one too early and takes in what stands at `{self.short(left)}`" + self.instead(a, b, left), 5)
                 else:
-                    side = "the one before it" if op == "-" else "the one behind it"
+                    side = "the one before it" if op == "-" else "the one after it"
                     self.put("neighbour", a, b, left, f"It looks at `{self.short(left)}` itself where {side} is meant" + self.instead(a, b, left), 5)
             else:
                 self.put("one-off", a, b, left, f"The result is one too {'small' if op == '+' else 'large'}" + self.instead(a, b, left), 4)
@@ -451,7 +467,7 @@ class Changes(ast.NodeVisitor):
             if not isinstance(n.left, ast.Constant) and not isinstance(n.right, ast.Constant):
                 new = f"{r}{between}{l}"
                 self.put("upside-down", a, b, new, f"The division is upside down{self.instead_of(new, self.src(n))}", 3)
-            self.put("throws-away", x[1], y[0], swap("//"), f"It throws away what stands behind the point{self.instead_of(l + ' // ' + r, self.src(n))}", 3)
+            self.put("throws-away", x[1], y[0], swap("//"), f"It throws away the fraction{self.instead_of(l + ' // ' + r, self.src(n))}", 3)
         if op == "//":
             self.put("keeps-the-fraction", x[1], y[0], swap("/"), f"It gives a fraction where a whole number is wanted{self.instead_of(l + ' / ' + r, self.src(n))}", 3)
         if op == "**" and self.src(n.right) == "2":
@@ -482,7 +498,7 @@ class Changes(ast.NodeVisitor):
             if s == ":":
                 return
             if s == "::-1":
-                self.put("not-turned", *self.span(n), self.src(n.value), f"It is never turned around: `[::-1]` is missing behind `{on}`." if on else "It is never turned around: `[::-1]` is missing.", 3)
+                self.put("not-turned", *self.span(n), self.src(n.value), f"It is never turned around: `[::-1]` is missing after `{on}`." if on else "It is never turned around: `[::-1]` is missing.", 3)
             elif i.upper and not i.lower and not i.step and isinstance(i.upper, ast.Name):
                 u = i.upper.id
                 self.put("slice", *self.span(i.upper), u + " + 1", f"It takes one too many{self.instead(*self.span(i.upper), u + ' + 1')}", 3)
@@ -589,7 +605,7 @@ class Changes(ast.NodeVisitor):
         if name in ("lower", "strip", "upper", "copy") and method and not n.args and name != "copy":
             on = self.src(n.func.value)
             words = {"lower": "Capitals count as other letters", "upper": "Small letters count as others", "strip": "Blanks at the ends are left in place"}[name]
-            self.put("unwrapped", a, b, on, f"{words}: `.{name}()` is missing" + (f" behind `{self.short(on)}`." if self.short(on) else "."), 4)
+            self.put("unwrapped", a, b, on, f"{words}: `.{name}()` is missing" + (f" after `{self.short(on)}`." if self.short(on) else "."), 4)
         # what is said by name
         for i, k in enumerate(n.keywords):
             ka, kb = self.spot(k.lineno, k.col_offset), self.spot(k.end_lineno, k.end_col_offset)
@@ -599,8 +615,9 @@ class Changes(ast.NodeVisitor):
             if k.arg == "axis" and v in ("0", "1", "-1", "2"):
                 new = {"0": "1", "1": "0", "-1": "0", "2": "1"}[v]
                 what = NOUN.get(name)
+                gone = ", and the axis that is named is the one that goes away" if what and name != "cumsum" and not any(x.arg == "keepdims" for x in n.keywords) else ""
                 says = f"The {what} is taken along the wrong axis" if what else "The pieces are put together along the wrong axis" if name in ("concatenate", "stack") else "It works along the wrong axis"
-                self.put("wrong-axis", ka, kb, f"axis={new}", f"{says}: `axis={new}` has to be `axis={v}`.", 4)
+                self.put("wrong-axis", ka, kb, f"axis={new}", f"{says}: `axis={new}` has to be `axis={v}`{gone}.", 4)
             if k.arg == "keepdims" and v == "True":
                 self.put("loses-an-axis", cut, end, "", f"The result loses an axis and is lined up with the wrong one: `keepdims=True` is missing in `{self.short(f)}`.", 5)
             if k.arg == "ddof" and v == "1":

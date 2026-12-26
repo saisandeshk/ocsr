@@ -27,8 +27,9 @@ export type HuntEnd = {
   /** When it comes back, for one that was shown. */ due?: number;
 };
 export type HuntPage = Hunt & {
-  /** What the program should do, in the words of the exercise: HTML. `expects`: what its tests ask for besides. */ text: string;
-  expects?: string;
+  /** What the program should do, in the words of the exercise: HTML. `more`: what else it says about that, for whoever wants it. */
+  text: string;
+  more: { title: string; html: string }[];
   lines: number;
   /** Where its explanation stands: in the exercise itself, or in a lesson. */ read?: { ref: string; title: string };
   /** The file, once it was begun: here, or in another workspace. */ path?: string;
