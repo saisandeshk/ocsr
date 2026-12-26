@@ -69,6 +69,7 @@
   const own = $derived(d ? begun(d) : null);
   // On a route, the next step follows, and not the next lesson of the course.
   const place = $derived(placeOn(route.route, source));
+  const step = $derived(place?.at);
   const ahead = $derived(place && after(place));
   // Figures arrive in the colors of the page they will stand on.
   const html = $derived(
@@ -133,7 +134,7 @@
   });
   $effect(() => {
     // Where the stretch of the route ends, the page says so.
-    const until = place?.at.until;
+    const until = step?.until;
     if (!until || !d || !body) return;
     const head = body.querySelector(`[id="${CSS.escape(until)}"]`);
     const at = head?.closest(".step") ?? (head?.matches(".sec > :first-child") ? head.parentElement : head);
@@ -177,8 +178,11 @@
     queued = requestAnimationFrame(() => {
       if (!view) return;
       const y = view.scrollTop;
-      const room = view.scrollHeight - view.clientHeight;
-      share = room > 40 ? Math.min(1, y / room) : 1;
+      // How far one is: in the whole page, or in the stretch of it that belongs to the route.
+      const place = (id?: string) => heads.find((h) => h.id === id)?.y;
+      const from = Math.max(0, (place(step?.from) ?? 0) - 200);
+      const room = (place(step?.until) ?? view.scrollHeight) - view.clientHeight - from;
+      share = room > 40 ? Math.max(0, Math.min(1, (y - from) / room)) : 1;
       past = y > top;
       let at = "";
       for (const h of heads) if (h.y <= y + 200) at = h.id;
