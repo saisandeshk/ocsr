@@ -8,6 +8,7 @@
   // "#/follow?url=…": the course that was found on a page, to choose from and to follow. "#/follow/<id>": a route of one's own, to
   // change it. "#/follow": a new one, with nothing in it yet.
   import { ArrowUpRight, ChevronDown, Milestone } from "@lucide/svelte";
+  import { untrack } from "svelte";
   import { roadmap } from "../../core/atlas.svelte";
   import { openLink } from "../../core/desk.svelte";
   import { go, route } from "../../core/router.svelte";
@@ -35,8 +36,11 @@
     void again;
     const at = place;
     failed = "";
-    draft = begun.get(at);
-    if (draft) return;
+    const mine = begun.get(at);
+    draft = mine;
+    // Another window has changed it, and here nothing was touched: then it begins from there.
+    const late = mine && known?.own && known.own.changed !== mine.changed && !untrack(() => mine.touched);
+    if (mine && !late) return;
     if (url) {
       let live = true;
       read(url).then(
@@ -65,22 +69,21 @@
   let anyway = $state("");
   const empty = $derived(!!draft && !!url && !draft.steps.length);
 
-  async function done() {
+  /** With `over` it takes the place of what another window has made of the route meanwhile. */
+  async function done(over = false) {
     if (!draft || busy) return;
     busy = true;
     try {
-      if (known) await openRoute(await save(known, draft.out()));
+      if (known) await openRoute(await save(known.id, draft.out(), over ? undefined : draft.changed));
       else await keep(draft.out());
       begun.delete(place);
       forget(url);
     } catch (e: any) {
-      fail(e);
-      // What the other window has made of it is shown, and what was begun here is let go.
-      if (e.status === 409) {
-        await roadmap.mine();
-        begun.delete(place);
-        again++;
-      }
+      if (e.status === 409)
+        toast("Another window has changed this route meanwhile. Saving yours would undo that", {
+          action: { label: "Save mine", run: () => void done(true) },
+        });
+      else fail(e);
     } finally {
       busy = false;
     }
@@ -191,7 +194,13 @@
           </p>{/if}
       </header>
       {#if draft}<div class="bar">
-          <Button look="path" size="l" {busy} disabled={!draft.title.trim() || (!!url && !draft.wanted)} onclick={done}>
+          <Button
+            look="path"
+            size="l"
+            {busy}
+            disabled={!draft.title.trim() || (!!url && !draft.wanted)}
+            onclick={() => done()}
+          >
             {url ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
           </Button><Button look="quiet" size="l" onclick={leave}>{known ? "Leave it as it was" : "Not now"}</Button>
         </div>

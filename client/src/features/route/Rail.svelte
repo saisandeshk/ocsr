@@ -226,6 +226,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;
+    overflow-wrap: anywhere;
     text-align: left;
     text-wrap: pretty;
   }

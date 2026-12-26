@@ -31,9 +31,9 @@
     <h2 class="label">
       <span class="on-it">
         On your route <button class="cut" onclick={() => go("/route/" + r.id)}>{r.title}</button>
-      </span><small>
-        {done} of {placesOf(r).length}
-      </small>
+      </span>{#if placesOf(r).length}<small>
+          {done} of {placesOf(r).length}
+        </small>{/if}
     </h2>
     {#if r.stages.length > 1}<ol class={{ more: from + WIDE < r.stages.length }}>
         {#each r.stages.slice(from, from + WIDE) as g, k (from + k)}{const i = $derived(from + k)}
@@ -54,7 +54,9 @@
       </button>{:else if !r.stages.some((g) => g.steps.length)}<p>
         There is nothing in it yet. <button onclick={() => go("/follow/" + r.id)}>Put something in</button>
       </p>{:else}<p>
-        You have been all the way. <button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>
+        You have been all the way. {#if r.own}<button onclick={() => go("/map?goal")}>
+            Choose the next goal
+          </button>{:else}<button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>{/if}
       </p>{/if}
   </section>{/if}
 
@@ -142,6 +144,14 @@
     color: var(--ink);
     font-weight: 550;
   }
+  li button span {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow-wrap: anywhere;
+  }
   li button:hover {
     color: var(--ink);
   }
@@ -168,6 +178,7 @@
     color: var(--path);
   }
   b {
+    overflow-wrap: anywhere;
     color: var(--ink);
     font: 550 14px/1.45 var(--sans);
   }
@@ -189,6 +200,9 @@
     ol {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       row-gap: 16px;
+    }
+    li:nth-child(3)::before {
+      left: 7px;
     }
     li:nth-child(2)::before {
       background: linear-gradient(90deg, var(--path) 30%, transparent);

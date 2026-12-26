@@ -27,6 +27,9 @@ export class Draft {
   title = $state("");
   path = $state<string>();
   url?: string;
+  /** Which state of a route it was made from, and how that was written. */
+  changed?: number;
+  private was = "";
   stages = $state<Stage[]>([]);
   /** Kinds that were left out when it was made: nothing of them is here, and they can be asked for again. */
   private without = $state<LinkKind[]>([]);
@@ -84,7 +87,14 @@ export class Draft {
         links: links.map(({ key: _, ...l }) => ({ ...l, on: true })),
       })),
     }));
+    if (!d.stages.length) d.stage("To do");
+    d.changed = r.own!.changed;
+    d.was = JSON.stringify(d.out());
     return d;
+  }
+  /** Whether the reader has changed anything in it. */
+  get touched() {
+    return JSON.stringify(this.out()) !== this.was;
   }
 
   /** A whole kind of links, everywhere. */

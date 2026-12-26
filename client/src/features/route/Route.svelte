@@ -192,6 +192,7 @@
     container-type: inline-size;
   }
   article {
+    overflow-wrap: anywhere;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;

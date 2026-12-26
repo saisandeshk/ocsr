@@ -468,7 +468,7 @@
     gap: 12px;
     padding-left: 12px;
   }
-  .links span {
+  .links > span {
     display: flex;
     align-items: center;
     gap: 5px;
@@ -546,8 +546,10 @@
     .links:has(span + span) {
       grid-column: 3 / -1;
       grid-row: 2;
+      flex-wrap: wrap;
       justify-self: start;
-      height: 24px;
+      height: auto;
+      min-height: 24px;
       margin-top: -4px;
       padding: 0 0 4px;
     }

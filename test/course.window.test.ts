@@ -210,6 +210,24 @@ test("one's own route is changed by hand, and another window sees it", async () 
   // Somebody changes it elsewhere: this window has it at once.
   await d.api("PUT", "/routes/" + r.id, { ...now, title: "Algorithms, again", changed: now.own!.changed });
   await p.locator("article").getByRole("heading", { level: 1, name: "Algorithms, again" }).waitFor();
+
+  // While it is open to be changed here, too. What was begun is kept, and writes over nothing without a word.
+  const elsewhere = async (title: string) => {
+    const r = await own();
+    await d.api("PUT", "/routes/" + r.id, { ...r, title, changed: r.own!.changed });
+  };
+  await p.evaluate((id) => (location.hash = "/follow/" + id), r.id);
+  await until(async () => (await title.inputValue()) === "Algorithms, again", "the route once more");
+  await elsewhere("Named elsewhere");
+  await until(async () => (await title.inputValue()) === "Named elsewhere", "nothing was begun, so it follows");
+  await title.fill("Named here");
+  await elsewhere("Named elsewhere, twice");
+  await h.page.waitForTimeout(300);
+  await button(/^Save/).click();
+  await button("Save mine").waitFor();
+  assert.deepEqual([(await own()).title, await title.inputValue()], ["Named elsewhere, twice", "Named here"]);
+  await button("Save mine").click();
+  await p.locator("article").getByRole("heading", { level: 1, name: "Named here" }).waitFor();
 });
 
 test("a route that one begins oneself takes what is open, and goes away when one says so", async () => {
@@ -234,10 +252,10 @@ test("a route that one begins oneself takes what is open, and goes away when one
   await p.getByRole("dialog").getByRole("button", { name: "Delete the route" }).click();
   await p.getByText(/^Deleted My plan for the exam/).waitFor();
   assert.equal((await d.api("GET", "/routes")).data.routes.length, 1);
-  // The machine found nothing on the page that a script fills, and said so.
+  // The machine found nothing on the page that a script fills, and refused to write over the other window's route, and said so.
   assert.deepEqual(
-    h.errors.filter((e) => !/\b502\b/.test(e)),
+    h.errors.filter((e) => !/\b(409|502)\b/.test(e)),
     [],
   );
-  assert.ok(readFileSync(join(d.home, "routes/cs900-tests.json"), "utf8").includes("Algorithms, again"));
+  assert.ok(readFileSync(join(d.home, "routes/cs900-tests.json"), "utf8").includes("Named here"));
 });

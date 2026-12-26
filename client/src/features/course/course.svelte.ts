@@ -66,15 +66,14 @@ export async function keep(draft: RouteDraft) {
   goal.choose("route/" + r.id);
   await openRoute(r);
   toast(
-    was
-      ? `You follow ${r.title}. Your goal was ${title}`
-      : `You follow ${r.title}. Your next step is on the front page`,
+    was ? `You follow it now. Your goal was ${title}` : "You follow it now. Your next step is on the front page",
     was ? { action: { label: "Keep that goal", run: () => goal.choose(was) } } : {},
   );
   return r;
 }
-export async function save(r: Route, draft: RouteDraft) {
-  const now = await api.put<Route>("/routes/" + r.id, { ...draft, changed: r.own!.changed });
+/** `changed` says which state of it the draft was made from: what another window has done since is not written over. */
+export async function save(id: string, draft: RouteDraft, changed?: number) {
+  const now = await api.put<Route>("/routes/" + id, { ...draft, changed });
   roadmap.put(now.id, now);
   return now;
 }
