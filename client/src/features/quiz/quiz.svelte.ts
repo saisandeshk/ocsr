@@ -17,6 +17,16 @@ class Quizzes {
   private coming = Promise.resolve();
   /** The stretches of what is in front, the one at hand first. */
   scopes = $derived.by<Scope[]>(() => sights.get("reading")?.scopes?.() ?? []);
+  /** Why there are none, for whoever asks to be asked. */
+  none = () => {
+    const kind = desk.ws && desk.source?.kind;
+    if (!kind) return "Open something to read or watch first.";
+    const said = sights.get("reading")?.none?.();
+    if (said) return said;
+    return ["site", "pdf", "lesson", "video", "walk"].includes(kind)
+      ? "There is nothing to read here yet."
+      : "This is about what you read or watch: open a page, a PDF or a video first.";
+  };
 
   listen() {
     on("quiz", () => {

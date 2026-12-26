@@ -57,6 +57,12 @@ export const dismiss = (id: number) => {
   const i = toasts.findIndex((t) => t.id === id);
   if (i >= 0) toasts.splice(i, 1);
 };
+/** The reader goes on to something else: what was said about the thing before has been read, and would only cover the next. What went
+ *  wrong and what can be taken back stay as long as ever. */
+export function passed() {
+  for (const t of [...toasts])
+    if (!t.stay && !t.field && t.kind !== "bad" && !/^(Undo|Take it back)$/.test(t.action?.label ?? "")) dismiss(t.id);
+}
 /** For promises nobody awaits: shows the error instead of losing it. */
 export const fail = (e: any) => {
   if (e?.name === "AbortError") return;

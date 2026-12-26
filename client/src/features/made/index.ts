@@ -69,6 +69,7 @@ command(
     keys: "Alt+P",
     icon: Hammer,
     when: here,
+    off: quizzes.none,
     run: () => makings.start(quizzes.scopes[0]),
   },
   {

@@ -14,6 +14,7 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty, tip } from "../../ui/tip";
+  import Another from "../ask/Another.svelte";
   import { makings } from "../made/made.svelte";
   import { onColor, paint } from "../notes/color";
   import { html } from "../notes/markdown";
@@ -63,8 +64,10 @@
   /** Somebody goes from stop to stop. A tab that has only come back with the desk leaves the editor as it is. */
   let moved = false;
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
+  /** The editor has its texts again. After a start its tabs are there first, and which of them is in front a little later. */
+  const there = $derived(ide.ready && (!!ide.active || !ide.group.tabs.length));
   $effect(() => {
-    if (!active || !spot || !ide.ready) return;
+    if (!active || !spot || !there) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {
@@ -159,6 +162,7 @@
           ? ["Why is it written like this?", "What would go wrong without it?", "Show it with small numbers"]
           : ["What should I read first?"],
       scopes,
+      none: () => (walk?.making ? "The walk is still being made." : "There is nothing to read here yet."),
     });
   });
   const ask = (wish: string) => void walks.start(walk!.root, wish).catch(fail);
@@ -176,7 +180,10 @@
 >
   {#if gone}<Blank title="This walk is gone" alert>{gone}</Blank>
   {:else if walk && !stops.length && !walk.making}<Blank title="This walk is not written yet" alert>
-      {walk.error}{#snippet action()}<Button icon={RotateCw} onclick={again}>Try again</Button>{/snippet}
+      {walk.error}{#snippet action()}<Button icon={RotateCw} onclick={again}>Try again</Button><Another
+          error={walk!.error}
+          {again}
+        />{/snippet}
     </Blank>
   {:else if walk}
     <!-- The first page has all of this in it. -->
@@ -265,7 +272,9 @@
             </ol>{/if}
           {#if walk.making && walk.what}<p class="wait" role="status">Writing the way through it</p>
           {:else if walk.error}<p class="bad" role="alert">{walk.error}</p>
-            <Button icon={RotateCw} onclick={again}>Write it again</Button>
+            <div class="more">
+              <Button icon={RotateCw} onclick={again}>Write it again</Button><Another error={walk.error} {again} />
+            </div>
           {:else if walk.of > walk.reads.length && stops.length}<p class="read">
               {walk.reads.length} of its {walk.of} files were read for this.
             </p>{/if}

@@ -35,14 +35,21 @@ export function ready() {
   return worker;
 }
 /** Takes the picture over. `images`: six numbers for each image on the page, three of its corners as fractions. */
-export async function darken(page: ImageBitmap, images: ArrayLike<number>): Promise<ImageBitmap> {
+export async function darken(page: ImageBitmap, images: ArrayLike<number>, least = 20): Promise<ImageBitmap> {
   // Ink a little softer than the interface's own: a page is a great deal of text.
   const n = next++;
   const ink = hex("--ink");
   const soft = hex("--ink-2");
   const done = new Promise<ImageBitmap | null>((f) => waiting.set(n, f));
   ready().postMessage(
-    { n, page, images: Array.from(images), surface: hex("--surface"), ink: ink.map((v, i) => (v + soft[i]) / 2) },
+    {
+      n,
+      page,
+      images: Array.from(images),
+      least,
+      surface: hex("--surface"),
+      ink: ink.map((v, i) => (v + soft[i]) / 2),
+    },
     [page],
   );
   const out = await done;

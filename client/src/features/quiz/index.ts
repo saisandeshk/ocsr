@@ -49,6 +49,7 @@ command(
     keys: "Alt+Shift+Q",
     icon: CircleQuestionMark,
     when: here,
+    off: quizzes.none,
     run: () => quizzes.start(quizzes.scopes[0]),
   },
   {

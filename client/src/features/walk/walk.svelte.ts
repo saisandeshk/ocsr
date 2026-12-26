@@ -77,32 +77,40 @@ class Walks {
    *  another file that is in front stays there; `here`: whether it is still wanted when the file has come. */
   async show(s: Stop, o: { still: boolean; here: () => boolean }): Promise<string> {
     const turn = ++this.turn;
-    if (!ide.known.has(s.path) && !(await this.there(s.path))) return `${s.path} is not here any more.`;
+    if (!ide.known.has(s.path)) {
+      const there = await this.there(s.path);
+      if (!o.here()) return "";
+      if (!there) return `${s.path} is not here any more.`;
+    }
     // Who comes back to it finds the lines again, unless they have gone on to another file since.
     const follow = !o.still || ide.active === s.path;
     // In a text that is in front already it glides there. One that has only just come is still being laid out, and would stop half way.
     const how = !o.still && ide.active === s.path && this.linesOf(s) ? 0 : 1;
-    if (follow) await ide.open(s.path, { preview: !o.still, focus: false, line: s.from, still: o.still });
+    const open = { preview: !o.still, focus: false, still: o.still };
+    if (follow) await ide.open(s.path, open);
     if (turn !== this.turn || !o.here()) return "";
     const lines = this.linesOf(s);
     const at = lines && whereIs(lines, s);
     this.leave();
     if (!at) return lines ? "These lines have changed since, and are not to be found any more." : "";
     ide.mark(OWNER, s.path, [{ line: at.from, endLine: at.to, whole: true, class: "walk-lines", margin: "walk-edge" }]);
+    if (!follow || ide.active !== s.path) return "";
+    // Where they are now is known only from the text. When the editor itself is still on its way, it goes there as soon as it comes.
+    await ide.open(s.path, { ...open, line: at.from });
     const e = ide.editor;
-    if (!e || !follow || ide.active !== s.path) return "";
+    if (!e || turn !== this.turn || !o.here() || ide.active !== s.path) return "";
     // All of them are to be seen, if there is room; else they begin near the top.
     const room = e.getLayoutInfo().height / (e.getTopForLineNumber(2) - e.getTopForLineNumber(1) || 20);
     if (at.to - at.from + 3 < room) e.revealLinesInCenter(at.from, at.to, how);
     else e.revealRangeNearTop({ startLineNumber: at.from, startColumn: 1, endLineNumber: at.to, endColumn: 1 }, how);
-    if (at.from !== s.from) e.setPosition({ lineNumber: at.from, column: 1 });
     return "";
   }
   private async there(path: string) {
+    const ws = desk.ws?.id;
     await ide.refresh().catch(() => {});
-    if (ide.known.has(path)) return true;
+    if (!ws || ide.known.has(path)) return !!ws;
     // A folder that has never been opened is not known yet.
-    return api.get(`/workspaces/${desk.ws!.id}/names`).then(
+    return api.get(`/workspaces/${ws}/names`).then(
       (all: string[]) => all.includes(path),
       () => false,
     );

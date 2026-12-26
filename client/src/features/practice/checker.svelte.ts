@@ -220,8 +220,12 @@ class Checker {
     }
   }
   listen() {
-    on("desk", () => {
+    // Whoever was on the front page only and comes back finds what was said.
+    let ws = "";
+    on("desk", ({ id }: { id: string }) => {
       this.known = {};
+      if (id === ws) return;
+      ws = id;
       this.results = {};
       this.about = {};
       this.changed = new Set();

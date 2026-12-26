@@ -8,7 +8,7 @@ import { api } from "../../core/api";
 import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify, nameOf } from "../../core/desk.svelte";
 import { sourceViews } from "../../core/registry";
-import { fail } from "../../core/toast.svelte";
+import { fail, passed } from "../../core/toast.svelte";
 import { openSpace, same, type Thing } from "../topic/topic";
 
 /** A step where it stands: which stage of which route it is in, and the how manieth there. */
@@ -162,6 +162,7 @@ const space = (r: Route) => ({ name: r.title, route: r.id, path: r.path, front: 
 export const openRoute = (r: Route) => openSpace(space(r), pageOf(r));
 export async function openStep(p: Place, link = nextLink(p.at)) {
   const { route, at } = p;
+  passed();
   try {
     if (at.links) return await openOwn(p, link);
     const thing: Thing =

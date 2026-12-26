@@ -21,6 +21,7 @@
     ExternalLink,
     FileCode,
     FolderDown,
+    Footprints,
     ListPlus,
     Milestone,
     Moon,
@@ -69,6 +70,7 @@
   import { helper, hostPrefs, pressedIn, setHost, site, toEditor, writing } from "./helper.svelte";
   import Notice from "./Notice.svelte";
   import { take } from "../take/take.svelte";
+  import { around } from "../walk/walk.svelte";
   import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
@@ -250,7 +252,18 @@
     await again(r, await drawn());
   }
   $effect(() => {
-    if (!active || !live) return;
+    if (!active) return;
+    // In a browser a page stands here, but nobody else can read it.
+    if (!live && !bad && !helper.app)
+      return sight({
+        id: "reading",
+        kind: "page",
+        order: 10,
+        title: () => null,
+        get: () => null,
+        none: () => "What a website says can be read along only in the ocsr app.",
+      });
+    if (!live) return;
     return sight({
       id: "reading",
       kind: "page",
@@ -783,6 +796,15 @@
           onclick={() => void take(url, { type })}
         >
           <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
+        </Button>{/if}
+      {#if offer?.kind === "repo"}<Button
+          look="quiet"
+          size="s"
+          icon={Footprints}
+          label="Get the code, and be led through it"
+          onclick={() => void around(url).catch(fail)}
+        >
+          <span class="get">Show me around</span>
         </Button>{/if}
       {#if holds.film && holds.page === page}<Button
           look="quiet"

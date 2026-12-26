@@ -14,6 +14,7 @@ import { parse as yaml } from "yaml";
 import type { Made, MadeLang, Making, Wish } from "../../../shared/made.ts";
 import type { Checked } from "../../../shared/practice.ts";
 import type { About } from "../../../shared/quiz.ts";
+import { titled } from "../../../shared/tex.ts";
 import type { Doc } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { home } from "../../config.ts";
@@ -66,7 +67,7 @@ export function partsOf(text: string): Partial<Parts> & { nothing?: string; last
   const nothing = /^\s*NOTHING:\s*(.*)/.exec(text);
   if (nothing) return { nothing: nothing[1].trim(), last: "" };
   const title = /^TITLE:[ \t]*(.+)\n/m.exec(text);
-  if (title) out.title = title[1].replace(/^[*#\s]+|[*\s.]+$/g, "").slice(0, 80);
+  if (title) out.title = titled(title[1].replace(/^[*#\s]+|[*\s.]+$/g, "")).slice(0, 80);
   const marks = [...text.matchAll(/^={3,}[ \t]*(TASK|HINT|STARTER|SOLUTION|TESTS|ALSO)[ \t]*$/gm)];
   marks.forEach((m, i) => {
     let body = text.slice(m.index + m[0].length, marks[i + 1]?.index);

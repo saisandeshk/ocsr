@@ -10,10 +10,17 @@ const RAISED: Record<string, string> = Object.fromEntries(
 const LOWERED: Record<string, string> = Object.fromEntries(
   [..."0123456789+-=()"].map((c, i) => [c, "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"[i]]),
 );
+/** The letters that there are below the line. In a text that is searched they stay what one types: `d_k`. */
+const LETTERS: Record<string, string> = Object.fromEntries(
+  [..."aehijklmnoprstuvx"].map((c, i) => [c, "ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ"[i]]),
+);
 const all = (s: string, map: Record<string, string>) =>
   [...s].every((c) => map[c]) ? [...s].map((c) => map[c]).join("") : null;
-const tight = (s: string) => (/^[\w∂∇α-ωΑ-Ω′]+$|^[\w∂]+\([^()]*\)$/u.test(s) ? s : `(${s})`);
-export function readable(tex: string): string {
+const tight = (s: string) => (/^[\w∂∇α-ωΑ-Ω′₀-₉ₐ-ₜᵢᵣᵤᵥⱼ]+$|^[\w∂]+\([^()]*\)$/u.test(s) ? s : `(${s})`);
+/** A title with formulas between dollar signs, as one reads it: "Divide by $\\sqrt{d_k}$" → "Divide by √dₖ". */
+export const titled = (text: string) => text.replace(/\$([^$\n]+)\$/g, (_, tex) => readable(tex, true));
+export function readable(tex: string, letters = false): string {
+  const low = letters ? { ...LOWERED, ...LETTERS } : LOWERED;
   let t = tex
     .replace(/\\(?:left|right|big|Big|bigg|Bigg|displaystyle|textstyle|limits|nolimits)\b/g, "")
     .replace(
@@ -30,21 +37,22 @@ export function readable(tex: string): string {
     )
     .replace(/\\[,;:! ]|~|&/g, " ")
     .replace(/\\\\/g, "; ")
-    .replace(/\\([{}%#$_|])/g, (_, c) => (c === "{" ? "⦃" : c === "}" ? "⦄" : c));
+    .replace(/\\([{}%#$_|])/g, (_, c) => (c === "{" ? "⦃" : c === "}" ? "⦄" : c === "_" ? "⦁" : c));
   for (let k = 0; k < 6; k++)
     t = t
       .replace(/\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a, b) => `${tight(a.trim())}/${tight(b.trim())}`)
       .replace(/\\sqrt\s*\{([^{}]*)\}/g, (_, a) => `√${tight(a.trim())}`)
       .replace(/\^\{([^{}]*)\}/g, (_, a) => all(a, RAISED) ?? `^${tight(a)}`)
-      .replace(/_\{([^{}]*)\}/g, (_, a) => all(a, LOWERED) ?? `_${tight(a)}`)
+      .replace(/_\{([^{}]*)\}/g, (_, a) => all(a, low) ?? `⦁${tight(a)}`)
       .replace(/(?<![\^_\\\w])\{([^{}]*)\}/g, "$1");
   return t
     .replace(/\^([0-9n])/g, (_, a) => RAISED[a])
-    .replace(/_([0-9])/g, (_, a) => LOWERED[a])
+    .replace(/_(\w)/g, (m, a) => low[a] ?? m)
     .replace(/\\([a-z]+)/gi, "$1")
     .replace(/[{}]/g, "")
     .replace(/⦃/g, "{")
     .replace(/⦄/g, "}")
+    .replace(/⦁/g, "_")
     .replace(/\s+/g, " ")
     .trim();
 }

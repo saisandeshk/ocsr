@@ -33,7 +33,7 @@ Only the C library. No files, no input, no network, no threads, no clock, no ran
 export const MAKES = (lang: "python" | "c") => `${lang === "c" ? C : PYTHON}
 
 Answer in exactly this form, with these lines between the parts, no code fences around the starter, the solution and the tests, and no other word:
-TITLE: a short name for what they build, three to six words, no colon
+TITLE: a short name for what they build, three to six words, no colon. Where it needs a formula, that stands between $ signs with its indices: $\\sqrt{d_k}$
 === TASK
 === HINT
 === HINT

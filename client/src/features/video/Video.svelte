@@ -294,6 +294,13 @@
       ...chapters.filter((c) => c !== chapter).map(stretch),
     ];
   }
+  /** Why nobody can be asked about it. */
+  function none() {
+    if (!asked || (loadingWords && performance.now() - loadingSince < 20_000))
+      return "The transcript is still on its way.";
+    if (helper.ready && clip?.on === "youtube" && tried !== item) return "The transcript comes once the video plays.";
+    return "The desk has no transcript of this video.";
+  }
   $effect(() => {
     if (!active) return;
     return sight({
@@ -301,6 +308,7 @@
       kind: "moment",
       order: 10,
       scopes,
+      none,
       title: () => `${source.title} at ${clock(reel.at)}`,
       get: () =>
         lines
@@ -380,6 +388,7 @@
   let tracks: Subtitles[] = [];
   let worn = false;
   let loadingWords = false;
+  let loadingSince = 0;
   async function captions() {
     const v = item;
     if (tried === v || !helper.ready || clip?.on !== "youtube") return;
@@ -388,6 +397,7 @@
     if (item !== v || lines.length || worn) return;
     if (!apart && phase !== "playing") return void (tried = "");
     loadingWords = true;
+    loadingSince = performance.now();
     player!.captions!("load");
     choose();
   }

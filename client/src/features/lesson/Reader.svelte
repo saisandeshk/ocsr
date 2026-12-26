@@ -435,6 +435,7 @@
         d && [`${d.no ?? ""} ${d.title}`.trim(), d.toc.find((t) => t.id === now)?.title].filter(Boolean).join(" › "),
       get: () => reading(),
       offers: () => (d?.kind === "lesson" ? ["Explain this section"] : ["Give me a hint"]),
+      none: () => "This is an exercise already.",
       scopes: () => {
         if (!d || d.kind !== "lesson") return [];
         const parts = d.toc.filter((t) => t.depth === 1);

@@ -17,6 +17,7 @@
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { fail } from "../../core/toast.svelte";
+  import Another from "../ask/Another.svelte";
   import { makings } from "../made/made.svelte";
   import { openAbout, sourceOf } from "./quiz.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
@@ -216,7 +217,10 @@
 >
   {#if gone}<Blank title="These questions are gone" alert>{gone}</Blank>
   {:else if quiz && !items.length && quiz.error}<Blank title="No questions came" alert>
-      {quiz.error}{#snippet action()}<Button icon={RotateCw} onclick={more}>Try again</Button>{/snippet}
+      {quiz.error}{#snippet action()}<Button icon={RotateCw} onclick={more}>Try again</Button><Another
+          error={quiz!.error}
+          again={more}
+        />{/snippet}
     </Blank>
   {:else if quiz}
     <header>
@@ -321,7 +325,8 @@
               An exercise for this
             </Button>
           </div>
-          {#if quiz.error}<p class="bad" role="alert">{quiz.error}</p>{/if}
+          {#if quiz.error}<p class="bad" role="alert">{quiz.error}</p>
+            <div class="more"><Another error={quiz.error} again={more} /></div>{/if}
         </article>
       {:else}<article>
           <p class="wait" role="status">

@@ -79,8 +79,8 @@
     const [bw, bh] = b ? [b[2] - b[0], b[3] - b[1]] : [0, 0];
     const need = Math.min(el!.scrollHeight, 420);
     /** What stands around the picture: the head, its edge, and up to three lines of its caption. */
-    const extra = (w: number) =>
-      50 + (thing?.text ? 20 + 19 * Math.min(3, Math.ceil((thing.text.length * 6.4) / (w - 26))) : 0);
+    const letters = thing?.text?.length ?? (thing?.ends ? 50 : 0);
+    const extra = (w: number) => 50 + (letters ? 20 + 19 * Math.min(3, Math.ceil((letters * 6.4) / (w - 26))) : 0);
     const fit = (o: Room) =>
       b
         ? Math.min(
@@ -145,19 +145,18 @@
     }
   }
   function why() {
-    const text = [
-      p.said(page, spot),
-      ...cites.map((i) => paper.entries[i]).map((e) => (e.label ? `[${e.label}] ` : "") + e.text),
-    ];
-    p.shut();
-    emit("ask", {
+    const list = cites.map((i) => paper.entries[i]).map((e) => (e.label ? `[${e.label}] ` : "") + e.text);
+    const one = list.length === 1;
+    const ask = {
       part: {
         kind: "passage",
-        title: cites.length > 1 ? "the sentence and the papers it cites" : "the sentence and the paper it cites",
-        text: text.join("\n\n"),
+        title: `the sentence and the ${one ? "paper" : "papers"} it cites`,
+        text: [p.said(page, spot), ...list].join("\n\n"),
       },
-      question: cites.length > 1 ? "Why are these cited here?" : "Why is this cited here?",
-    });
+      question: one ? "Why is this cited here?" : "Why are these cited here?",
+    };
+    p.shut(); // and with it goes all that this card knows
+    emit("ask", ask);
   }
   const others = (i: number) => (p.places.get(i) ?? []).filter((x) => x.page !== page || x.at !== spot.at);
   /** One for each page. */
@@ -241,7 +240,9 @@
     </header>
     <div class="more">
       {#if box}<div class="frame"><Cut {r} page={thing.page} {box} w={at.cut} name={thing.name} /></div>{/if}
-      {#if thing.text}<p class={["said", { small: box }]}>{thing.text}</p>{/if}
+      {#if thing.text || thing.ends}<p class={["said", { small: box }]}>
+          {thing.text ?? "Its page ends here, and it may go on on the next."}
+        </p>{/if}
     </div>
   {:else if spot.entry !== undefined}
     {const list = $derived(others(spot.entry))}

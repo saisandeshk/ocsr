@@ -212,6 +212,7 @@ class Runner {
     this.last = path;
     this.typed.delete(path);
     this.state = { id: "", path, lang, phase: "building" };
+    this.away = this.tries > 0;
     ide.unmark("run");
     const panel = more?.watch ? "kernel" : "output";
     if (ide.panel !== panel) ide.show(panel);

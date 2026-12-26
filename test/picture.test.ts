@@ -52,6 +52,21 @@ test("a list being reversed: the nodes stay, the arrows turn", async () => {
     for (const a of f.s.arrows) assert.match(wire(a, f.s, f.l), /^M[-\d. ]+C[-\d. ]+$/);
   }
 });
+test("a variable that has no value yet is in the picture, and says so", async () => {
+  const { t } = await record({
+    "plain.c": "int main(void)\n{\n    int total;\n    int n = 3;\n    total = n;\n    return total - n;\n}\n",
+  });
+  const plain = [...film(t)].map((f) => words(f.s, "f0"));
+  assert.ok(plain.includes("not set yet 3"), plain.join(" / "));
+  assert.equal(plain.at(-1), "3 3");
+  const { t: shaped } = await record({
+    "shaped.c":
+      "int main(void)\n{\n    int a[3] = {1, 2, 3};\n    int *p;\n    a[0] = 2;\n    p = a;\n    return *p - 2;\n}\n",
+  });
+  const beside = [...film(shaped)].map((f) => f.s.loose.map((x) => `${x.name} ${x.text}`).join());
+  assert.ok(beside.includes("p not set yet"), beside.join(" / "));
+  assert.equal(beside.at(-1), "", "it leads to the array then, and is drawn there");
+});
 test("Rust: a tree of cases is drawn as a tree, a list of cases as a list, and what is empty takes no room", async (t_) => {
   if (spawnSync("rustc", ["--version"]).status) return t_.skip("Rust is not here");
   const { t } = await record({

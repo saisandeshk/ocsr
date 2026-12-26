@@ -25,11 +25,11 @@ async function example() {
   await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
   go("/w/" + id);
 }
-/** `day` is its name, too. `line`: some of it, for the front page. */
+/** `day` is its name, too. `line`: some of it, for the front page, where there is room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-27",
-    line: "courses as routes, walks through code, a quiz, curves",
+    line: "courses as routes, walks through code",
     note: "Quiz me, the exercises, Draw it and Stay beside me think with the claude command on your machine, or with a model of your own. The first time, the desk asks who should help. All the rest works without.",
     things: [
       {
@@ -59,7 +59,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "Show me around",
         keys: "Alt+Shift+G",
-        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works.",
+        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works. At the end you can be quizzed, or get an exercise made of what you have seen.",
         try: { label: "Walk through micrograd", run: () => around("https://github.com/karpathy/micrograd") },
       },
       {

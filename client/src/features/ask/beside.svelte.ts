@@ -60,7 +60,9 @@ class Beside {
       {
         kind: "tests" as const,
         title: `${r.passed} of ${r.total} pass`,
-        text: r.broken ?? ((await sights.get("tests")?.get()) || "All of them pass."),
+        text: r.broken
+          ? [r.broken, ...(r.problems ?? []).slice(0, 5).map((p) => `${p.path}:${p.line} ${p.message}`)].join("\n")
+          : (await sights.get("tests")?.get()) || "All of them pass.",
       },
     ].filter((p) => p.text);
     try {
