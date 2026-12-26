@@ -5,7 +5,7 @@
   import "../lesson/lesson.css";
   import { untrack } from "svelte";
   import { ArrowRight, BookOpenText, Check, EyeOff, Undo2 } from "@lucide/svelte";
-  import { grades, type Grade } from "../../../../shared/review";
+  import { grades, type Asked, type Card, type Grade } from "../../../../shared/review";
   import { mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { command } from "../../core/commands.svelte";
   import { look } from "../../core/prefs.svelte";
@@ -17,8 +17,13 @@
   import { tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
   import { review, sitting } from "./review.svelte";
-  /** Whether there is a lesson behind it to go back to. */
-  const placed = (c: { ref: string }) => !!c.ref && !c.ref.startsWith("atlas/");
+  /** Whether there is a lesson behind it to go back to, or something of the reader's own that explains it. */
+  const placed = (c: Pick<Card, "ref"> & Partial<Asked>) => !!c.about || (!!c.ref && !c.ref.startsWith("atlas/"));
+  const back = (c: Pick<Card, "ref"> & Partial<Asked>) =>
+    (c.about
+      ? import("../quiz/quiz.svelte").then((q) => q.openFrom(c.about!))
+      : openDoc(c.ref.split("#")[0], c.anchor)
+    ).catch(fail);
   const check = $derived(route.query.get("check") ?? "");
   const topic = $derived(route.query.get("topic") ?? "");
   /** Where a check leads back to: the workspace it was asked from, or the topic's page. */
@@ -39,7 +44,9 @@
   const asked = $derived(s.done.filter((d, i) => s.done.findIndex((x) => x.card.id === d.card.id) === i));
   const right = $derived(asked.filter((d) => d.grade >= 3).length);
   const hard = $derived([
-    ...new Map(s.done.filter((d) => d.grade <= 2 && placed(d.card)).map((d) => [d.card.ref, d.card])).values(),
+    ...new Map(
+      s.done.filter((d) => d.grade <= 2 && placed(d.card)).map((d) => [d.card.ref || d.card.about!.scope, d.card]),
+    ).values(),
   ]);
   let field = $state<HTMLTextAreaElement>();
   let box = $state<HTMLElement>();
@@ -88,7 +95,7 @@
   }
   const lesson = () => {
     const c = s.now;
-    if (c && placed(c)) void openDoc(c.ref.split("#")[0], c.anchor).catch(fail);
+    if (c && placed(c)) void back(c);
   };
   $effect(() =>
     command({
@@ -125,7 +132,11 @@
       <article>
         <h1 class="sr">Review</h1>
         <p class="eyebrow">
-          {#if placed(c)}<button class="cut" onclick={lesson} {@attach tip("Open it in its lesson", "E")}>
+          {#if placed(c)}<button
+              class="cut"
+              onclick={lesson}
+              {@attach tip(c.about ? "Open what explains it" : "Open it in its lesson", "E")}
+            >
               {c.no ? `${c.no} ` : ""}{c.title}
             </button>{:else}<span class="cut">{c.title}</span>{/if}{#if s.second}<i></i><span class="said">
               Once more
@@ -179,7 +190,7 @@
             look="quiet"
             size="s"
             icon={BookOpenText}
-            label="Open its lesson"
+            label={c.about ? "Open what explains it" : "Open its lesson"}
             keys="E"
             onclick={lesson}
           />{/if}{#if !check}<Button
@@ -238,9 +249,7 @@
         <div class="acts"><Button look="solid" size="l" onclick={() => go("/")}>Back to the desk</Button></div>{/if}
       {#if hard.length}<div class="hard">
           <p class="label">Worth another look</p>
-          {#each hard.slice(0, 6) as c (c.ref)}<button
-              onclick={() => openDoc(c.ref.split("#")[0], c.anchor).catch(fail)}
-            >
+          {#each hard.slice(0, 6) as c (c.ref || c.about!.scope)}<button onclick={() => back(c)}>
               <span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} />
             </button>{/each}
         </div>{/if}

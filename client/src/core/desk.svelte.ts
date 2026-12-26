@@ -12,6 +12,8 @@ class Desk {
   loading = $state("");
   sources = $derived(this.ws?.sources ?? []);
   source = $derived(this.sources.find((s) => s.id === this.ws?.active) ?? null);
+  /** What is written about the thing in front, such as a video's description: the editor guesses the language by it. */
+  said = $state("");
   private queue: Partial<Workspace> = {};
   private timer = 0;
   private away = 0;

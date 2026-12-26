@@ -87,8 +87,12 @@ class Asking {
     const last = list.at(-1);
     if (last && Date.now() - last.at < 3600e3) this.thread = last.thread;
   }
+  /** Whether there is somebody to help. The first time it asks who that should be. */
+  async helped(): Promise<boolean> {
+    return !!this.using || (await import("./Who.svelte")).choose();
+  }
   async show(w: Wanted = {}) {
-    if (!this.using || !desk.ws) return;
+    if (!desk.ws || !(await this.helped())) return;
     const from = document.activeElement as HTMLElement | null;
     if (from && from !== document.body && !from.closest(".ask")) this.back = from;
     if (w.part) this.passage = w.part;

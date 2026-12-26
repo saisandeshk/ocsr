@@ -15,6 +15,7 @@ registerSlot({
   when: () => asking.open,
 });
 registerSlot({ place: "bar", id: "ask", order: 45, load: () => import("./Open.svelte") });
+registerSlot({ place: "bar", id: "who", order: 0, load: () => import("./Who.svelte") });
 registerSlot({ place: "settings", id: "ask", order: 45, title: "Asking", load: () => import("./Settings.svelte") });
 
 command({
@@ -23,7 +24,7 @@ command({
   group: "Ask",
   keys: "Alt+Q",
   icon: Hand,
-  when: () => !!asking.using && !!desk.ws,
+  when: () => !!desk.ws,
   run: () => {
     // Words selected in a lesson, or lines of code. Books and websites know their own selection and send it.
     const c = notes.selection();

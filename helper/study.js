@@ -211,21 +211,28 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }
     hideBar();
   };
-  on("look", () => {
+  on("look", (/** @type {{ all?: boolean }} */ { all }) => {
     const s = selected();
-    if (s) return say({ say: "looks", text: "They selected:\n" + s.text });
-    // The blocks of text that can be seen now, and a little above and below.
+    if (s && !all) return say({ say: "looks", text: "They selected:\n" + s.text });
+    // The blocks of text that can be seen now, and a little above and below; or those of the whole page, without what surrounds
+    // what one came for.
     const kinds = "p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, figcaption";
+    const main = document.querySelectorAll("main, article, [role=main]");
+    const root =
+      all && main.length === 1 && /** @type {HTMLElement} */ (main[0]).innerText.length > 600 ? main[0] : document;
+    const most = all ? 120_000 : 9000;
     const out = [];
     let size = 0;
-    for (const el of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(kinds))) {
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(kinds))) {
       const b = el.getBoundingClientRect();
-      if (!b.height || b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3 || el.querySelector(kinds)) continue;
+      if (!b.height || el.querySelector(kinds)) continue;
+      if (all ? el.closest("nav, header, footer, aside") : b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3)
+        continue;
       const text = el.innerText.trim();
-      if (text) out.push(text);
-      if ((size += text.length) > 9000) break;
+      if (text) out.push(all && /^H[1-4]$/.test(el.tagName) ? "\n## " + text : text);
+      if ((size += text.length) > most) break;
     }
-    say({ say: "looks", text: out.join("\n") || document.body.innerText.slice(0, 9000) });
+    say({ say: "looks", text: out.join("\n").trim() || document.body.innerText.slice(0, most) });
   });
   on("take", (/** @type {{ what: string }} */ { what }) => {
     const s = selected();

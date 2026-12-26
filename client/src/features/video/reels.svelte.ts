@@ -2,6 +2,7 @@
 import { FastForward, Play, Rewind, StickyNote } from "@lucide/svelte";
 import { command } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
+import { on } from "../../core/events.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { hands, key, rest } from "./typing";
 
@@ -54,6 +55,10 @@ export function mine(r: Reel) {
   clearTimeout(timer);
   r.play();
 }
+
+/* Something else wants the reader's whole attention, or sends them back to it. */
+on("hush", () => reels.list.filter(busy).forEach((r) => ((r.held = false), r.pause())));
+on("resume", (id?: string) => reels.list.find((r) => r.id === id)?.play());
 
 const h = hands();
 let timer = 0;
