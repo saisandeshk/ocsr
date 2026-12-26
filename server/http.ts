@@ -174,7 +174,16 @@ export class Http {
     this.server.headersTimeout = 11 * 60_000;
     // Nor is a book too slow that takes more than five minutes to come from the laptop.
     this.server.requestTimeout = 0;
-    this.server.on("upgrade", (req, socket, head) => this.upgrade(req, socket, head));
+    // Any website and everybody on this machine can knock here. Nothing that they send may end the desk, nor a connection that breaks.
+    this.server.on("upgrade", (req, socket, head) => {
+      socket.on("error", () => socket.destroy());
+      try {
+        this.upgrade(req, socket, head);
+      } catch (e) {
+        console.error("A connection was refused:", e);
+        socket.destroy();
+      }
+    });
     voices(this);
   }
 
@@ -294,8 +303,9 @@ export class Http {
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
+    const url = URL.parse(req.url || "/", "http://x");
+    if (!url) return void res.writeHead(400).end();
     if (this.aside?.request(req, res)) return;
-    const url = new URL(req.url || "/", "http://x");
     const c = this.ctx(req, res, url);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");

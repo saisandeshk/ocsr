@@ -2,6 +2,7 @@
 // does on a disk without room.
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { StatementSync } from "node:sqlite";
 
 const full = () => fs.existsSync(process.env.OCSR_FULL ?? "");
 const none = (path) =>
@@ -24,5 +25,10 @@ const open = fs.promises.open;
 fs.promises.open = async (path, flags = "r", ...rest) => {
   if (full() && /[wa]/.test(String(flags))) throw none(path);
   return open(path, flags, ...rest);
+};
+const run = StatementSync.prototype.run;
+StatementSync.prototype.run = function (...args) {
+  if (full()) throw Object.assign(new Error("database or disk is full"), { errcode: 13 });
+  return run.apply(this, args);
 };
 syncBuiltinESMExports();
