@@ -146,7 +146,7 @@ test("a sentence somebody remembers is found first where it was said word for wo
   await keyboard.type("pivot is an element");
   await labels.first().filter({ hasText: "Said in a video" }).waitFor();
   await keyboard.press("Enter");
-  await a.page.getByText("1:01", { exact: true }).first().waitFor(); // and it opens at that moment
+  await a.page.locator(".video").getByText("1:01", { exact: true }).first().waitFor(); // and it opens at that moment
   await a.page.unroute("**/api/said?*");
 });
 
