@@ -22,6 +22,8 @@ export type SourceKind =
   | "quiz"
   /** An exercise that is being made (features/made). It becomes a problem when it is done. */
   | "making"
+  /** A way through the code of the workspace (features/walk). `ref` is which. */
+  | "walk"
   /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
   | "files";
 export type Source = {

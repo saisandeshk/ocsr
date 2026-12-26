@@ -21,6 +21,7 @@
   // A drawer (the notes) takes its room from the sources, which stay mounted: a video plays on, a page keeps its scroll.
   const drawer = $derived(slots.find((s) => s.place === "reading" && (s.when?.() ?? true)));
   const guides = $derived(slots.filter((s) => s.place === "guide" && (s.when?.() ?? true)));
+  const offers = $derived(slots.filter((s) => s.place === "empty" && (s.when?.() ?? true)));
   const beside = $derived(prefs.drawerSide === "right");
   const size = $derived(beside ? "drawerx" : "drawer");
   const start = $derived(beside ? 0.56 : 0.62);
@@ -139,7 +140,9 @@
             A YouTube video, a course page, an article, a paper, a PDF or a GitHub file. It opens here, beside your
             code.
           </p>
-          {#if ideas.length}<section aria-label="From your lessons">
+          {#each offers as s (s.id)}<Lazy load={s.load} />{/each}{#if ideas.length}<section
+              aria-label="From your lessons"
+            >
               <h2 class="label">Or from your lessons</h2>
               <ul>
                 {#each ideas as x (x.title + x.note)}<li data-path={x.path}>

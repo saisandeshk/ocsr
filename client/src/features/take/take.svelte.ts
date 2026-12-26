@@ -2,6 +2,7 @@
 import type { Offer, Taken, Taking } from "../../../../shared/take";
 import { offerOf } from "../../../../shared/take";
 import { api, ApiError } from "../../core/api";
+import { run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
 import { signed } from "../../core/signed";
@@ -74,7 +75,7 @@ export async function take(url: string, how: How = {}): Promise<void> {
       }
     }
     if (!r) return;
-    if (!("ask" in r)) return await show(r, ws.id, ws.name);
+    if (!("ask" in r)) return await show(r, ws.id, ws.name, offer?.kind === "repo");
     if (r.ask === "size")
       toast(`${name} is ${amount(r.size!)}`, {
         ms: 20_000,
@@ -105,7 +106,7 @@ export async function unpack(path: string) {
   }
 }
 
-async function show(r: Taken, id: string, workspace: string) {
+async function show(r: Taken, id: string, workspace: string, program = false) {
   if ("ask" in r) return;
   const name = r.path.split("/").at(-1)!;
   if (desk.ws?.id !== id) return void toast(`${name} is in ${workspace}`);
@@ -133,6 +134,8 @@ async function show(r: Taken, id: string, workspace: string) {
             run: () => void terminals.put("git submodule update --init --recursive", r.path).catch(fail),
           },
         }
-      : {},
+      : program
+        ? { ms: 15_000, action: { label: "Show me around", run: () => run("walk.open", r.path) } }
+        : {},
   );
 }

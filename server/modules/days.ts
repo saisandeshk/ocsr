@@ -31,7 +31,8 @@ export default function (app: App) {
   spaces.onShow = (w: Workspace) => {
     const s = w.sources.find((x) => x.id === w.active);
     // Questions are counted by their answers, a mistake when it is found, and an exercise once it is one.
-    if (!s || ["topic", "route", "notes", "quiz", "making", "hunt"].includes(s.kind) || w.view === "code") return;
+    if (!s || ["topic", "route", "notes", "quiz", "making", "hunt", "walk"].includes(s.kind) || w.view === "code")
+      return;
     const now = Date.now();
     const { icon: _, trail: __, id, ...what } = s;
     note.run(morning(now), Math.round(w.created), id, JSON.stringify(what), now, now);

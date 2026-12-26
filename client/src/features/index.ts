@@ -33,6 +33,7 @@ import "./video";
 import "./ask";
 import "./quiz";
 import "./made";
+import "./walk";
 import "./app";
 import "./system";
 import "./news";

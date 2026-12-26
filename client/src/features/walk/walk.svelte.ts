@@ -1,0 +1,140 @@
+// "Show me around": which code there is to be shown around in, and the lines of a stop, marked in the editor.
+import { lastName, titleOf, whereIs, type Stop, type Walk, type WalkLine } from "../../../../shared/walk";
+import type { Source } from "../../../../shared/types";
+import { api } from "../../core/api";
+import { desk } from "../../core/desk.svelte";
+import { emit, on } from "../../core/events.svelte";
+import { git } from "../../ide/git.svelte";
+import { ide } from "../../ide/ide.svelte";
+import { asking } from "../ask/ask.svelte";
+
+const OWNER = "walk";
+const WORD = "walk-word";
+class Walks {
+  /** What was made in this workspace, the newest first. */
+  lines = $state.raw<WalkLine[]>([]);
+  private of = "";
+  private timer = 0;
+
+  listen() {
+    on("walk", (e: { workspace: string }) => {
+      clearTimeout(this.timer);
+      if (this.of === e.workspace) this.timer = window.setTimeout(() => void this.load(true), 250);
+    });
+  }
+  async load(again = false) {
+    const ws = desk.ws?.id;
+    if (!ws || (this.of === ws && !again)) return;
+    if (this.of !== ws) this.lines = [];
+    this.of = ws;
+    const lines = await api.get<WalkLine[]>("/walks/" + ws).catch(() => []);
+    if (this.of === ws) this.lines = lines;
+  }
+
+  /** The repositories that lie in this workspace. */
+  get programs(): string[] {
+    return git.repos.map((r) => r.root).filter(Boolean);
+  }
+  /** The folders one can be shown around in, the one at hand first; "" is all that is here. */
+  get roots(): string[] {
+    const repos = this.programs;
+    const dirs = ide.tree.filter((e) => e.dir && !e.name.startsWith(".")).map((e) => e.path);
+    const all = [...new Set([...repos, ...dirs])];
+    // One folder and nothing beside it: that is the program. Otherwise what lies on top may belong together.
+    const files = ide.tree.some((e) => !e.dir && !e.name.startsWith("."));
+    const here = all.find((r) => ide.active?.startsWith(r + "/"));
+    const roots = !all.length || git.repos.some((r) => !r.root) ? ["", ...all] : files ? [...all, ""] : all;
+    return here ? [here, ...roots.filter((r) => r !== here)] : roots;
+  }
+  /** Whether there is anything to be shown. */
+  get some() {
+    return !!desk.ws && ide.known.size > 0;
+  }
+  name = (root: string) => lastName(root) || desk.ws?.name || "";
+
+  /** A walk through a folder or a file. One that was made before is gone on with. */
+  async start(root: string, wish = "") {
+    const ws = desk.ws;
+    if (!ws || !(await asking.helped())) return;
+    emit("hush"); // a video that plays waits
+    await this.load();
+    const had = this.lines.find((l) => l.root === root && l.wish.toLowerCase() === wish.toLowerCase());
+    this.open(had?.total || had?.making ? had : await api.post<Walk>("/walks/" + ws.id, { root, wish }));
+  }
+  open(w: Pick<Walk, "id" | "root" | "wish">) {
+    if (asking.open) asking.hide();
+    desk.add({
+      kind: "walk",
+      ref: w.id,
+      title: titleOf(w, desk.ws!.name),
+      ...(w.wish ? { by: this.name(w.root) } : {}),
+    });
+  }
+
+  private turn = 0;
+  /** Opens the place of a stop and marks its lines. Says why when that is not possible. `still`: for somebody who has not moved, so
+   *  another file that is in front stays there; `here`: whether it is still wanted when the file has come. */
+  async show(s: Stop, o: { still: boolean; here: () => boolean }): Promise<string> {
+    const turn = ++this.turn;
+    if (!ide.known.has(s.path) && !(await this.there(s.path))) return `${s.path} is not here any more.`;
+    // Who comes back to it finds the lines again, unless they have gone on to another file since.
+    const follow = !o.still || ide.active === s.path;
+    if (follow) await ide.open(s.path, { preview: !o.still, focus: false, line: s.from, still: o.still });
+    if (turn !== this.turn || !o.here()) return "";
+    const lines = this.linesOf(s);
+    const at = lines && whereIs(lines, s);
+    this.leave();
+    if (!at) return lines ? "These lines have changed since, and are not to be found any more." : "";
+    ide.mark(OWNER, s.path, [{ line: at.from, endLine: at.to, whole: true, class: "walk-lines", margin: "walk-edge" }]);
+    const e = ide.editor;
+    if (!e || !follow || ide.active !== s.path) return "";
+    // All of them are to be seen, if there is room; else they begin near the top.
+    const room = e.getLayoutInfo().height / (e.getTopForLineNumber(2) - e.getTopForLineNumber(1) || 20);
+    if (at.to - at.from + 3 < room) e.revealLinesInCenter(at.from, at.to, 0);
+    else e.revealRangeNearTop({ startLineNumber: at.from, startColumn: 1, endLineNumber: at.to, endColumn: 1 }, 0);
+    if (at.from !== s.from) e.setPosition({ lineNumber: at.from, column: 1 });
+    return "";
+  }
+  private async there(path: string) {
+    await ide.refresh().catch(() => {});
+    if (ide.known.has(path)) return true;
+    // A folder that has never been opened is not known yet.
+    return api.get(`/workspaces/${desk.ws!.id}/names`).then(
+      (all: string[]) => all.includes(path),
+      () => false,
+    );
+  }
+  private linesOf = (s: Stop) => ide.docs.all.get(s.path)?.model.getLinesContent();
+  leave = () => {
+    ide.unmark(OWNER);
+    ide.unmark(WORD);
+  };
+  /** Where words of the text stand in the lines of a stop. "x = f(...)" is found by what comes before the dots. */
+  word(s: Stop, said: string): { line: number; column: number; endColumn: number } | null {
+    const w = said.split(/\s*(?:\.{3}|…)/)[0].trim();
+    const lines = this.linesOf(s);
+    const at = lines && whereIs(lines, s);
+    if (!at || !w) return null;
+    // A name is not found inside of another. One that stands alone comes before one that belongs to something, as in `self.x`.
+    const it = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (/\w$/.test(w) ? "(?!\\w)" : "");
+    for (const before of ["(?<![\\w.])", "(?<!\\w)"]) {
+      const whole = new RegExp((/^\w/.test(w) ? before : "") + it);
+      for (let n = at.from; n <= at.to; n++) {
+        // What is said in a comment is not the thing itself.
+        const m = whole.exec(lines![n - 1].replace(/(^|\s)(#(?!include|define)|\/\/).*$/, ""));
+        if (m) return { line: n, column: m.index + 1, endColumn: m.index + 1 + w.length };
+      }
+    }
+    return null;
+  }
+  /** Shows them there while the pointer rests on them, and with a click brings them into view. */
+  point(s: Stop | undefined, said: string, go = false) {
+    const at = s && said ? this.word(s, said) : null;
+    if (!at) return ide.unmark(WORD);
+    ide.mark(WORD, s!.path, [{ ...at, endLine: at.line, whole: false, class: "walk-word" }]);
+    if (go && ide.active === s!.path) ide.editor?.revealLineInCenterIfOutsideViewport(at.line, 0);
+  }
+  /** The tab a walk has now, after it was written anew or while it is open. */
+  tab = (id: string): Source | undefined => desk.sources.find((s) => s.kind === "walk" && s.ref === id);
+}
+export const walks = new Walks();
