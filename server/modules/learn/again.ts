@@ -6,6 +6,7 @@ import { span, type Rebuild } from "../../../shared/review.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
 import type { Content } from "../content/index.ts";
+import type { Maker } from "../made/index.ts";
 
 const DAY = 86_400_000;
 /** Days until it comes back, after it was built once, twice, three times and more. */
@@ -47,10 +48,14 @@ export default function (app: App, morning: () => number) {
     if (!list.length) return null;
     const today = (db.prepare("select count(*) as n from builds where times>1 and last>=?").get(morning()) as any).n;
     const known = new Map(
-      app
-        .use<Content>("content")
-        .known()
-        .map((k) => [k.ref, k]),
+      [
+        ...app.use<Content>("content").known(),
+        // One that was made for the reader is as good as those of the library.
+        ...app
+          .use<Maker>("made")
+          .list()
+          .map(({ ref, title }) => ({ ref, title, kind: "problem" })),
+      ].map((k) => [k.ref, k]),
     );
     const b = list.find((x) => known.has(x.ref) && (x.begun || !today));
     if (!b) return null;

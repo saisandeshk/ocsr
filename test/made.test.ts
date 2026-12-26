@@ -8,6 +8,7 @@ import type { Making } from "../shared/made.ts";
 import type { Checked } from "../shared/practice.ts";
 import type { About } from "../shared/quiz.ts";
 import type { Doc } from "../shared/types.ts";
+import { DatabaseSync } from "node:sqlite";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -223,6 +224,12 @@ test("one is made, tried, kept, and is an exercise like any other", { timeout: 6
     ),
     JSON.stringify(today),
   );
+  // Weeks later it is offered to be built once more, as those of the library are.
+  const db = new DatabaseSync(join(d.home, "desk.db"));
+  db.prepare("update builds set due=0 where ref=?").run(m.ref!);
+  db.close();
+  const { build } = (await d.api("GET", "/again")).data;
+  assert.deepEqual([build?.ref, build?.title, build?.kind], [m.ref, "Twice as much", "problem"]);
   // Plain files, in the reader's own folder.
   assert.deepEqual(readdirSync(join(d.home, "made/twice-as-much")).sort(), [
     "exercise.md",
