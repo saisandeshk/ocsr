@@ -196,6 +196,21 @@ test("a page can be left over a slow line, also while an answer for it is still 
   await a.page.unroute("**/api/search?*");
 });
 
+test("a part that did not load, as after an update under an open window, has a button that brings it", async () => {
+  const id = await space("Older than its desk", {}, [video]);
+  const page = await a.context.newPage();
+  await page.route(/\/assets\/Video-/, (r) => r.fulfill({ status: 404, body: "" }));
+  await page.goto(`${d.base}/#/w/${id}`);
+  const says = page.getByRole("alert").filter({ hasText: "This part did not load." });
+  const again = says.getByRole("button", { name: "Reload the window" });
+  await again.waitFor({ timeout: slow });
+  await page.unroute(/\/assets\/Video-/);
+  await again.click();
+  await page.locator(".video").first().waitFor({ timeout: slow });
+  assert.equal(await says.count(), 0);
+  await page.close();
+});
+
 test("a workspace can be left while its language server is still answering", async () => {
   const code = await space("Half read", { "main.c": "struct p { int x; };\nint main(void) {\n  return 0;\n}\n" });
   const other = await space("Elsewhere", { "a.txt": "x\n" });
