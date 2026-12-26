@@ -87,6 +87,15 @@ describe("real courses", () => {
       "Knowledge Distillation: video, slides",
     ],
     introdl: ["Introduction to Deep Learning", "10 lectures and 3 labs", 1, "Lectures", "2 Deep Sequence Modeling: "],
+    // Its weeks stand in the middle of a long menu.
+    cs50: ["CS50’s Introduction to Computer Science", "12 weeks", 1, "Weeks", "1 C: page", "10 Cybersecurity: page"],
+    cs186: [
+      "CS 186",
+      "26 lectures, 13 tutorials and 7 projects",
+      15,
+      "To begin with",
+      "Discussion: B+ Trees: slides, assignment, solutions",
+    ],
     "ocw6006-videos": ["Introduction to Algorithms", "21 lectures and 8 tutorials", 1, "Lectures", "4 Hashing: video"],
   };
   for (const [name, [title, what, stages, first, ...steps]] of Object.entries(all))
@@ -139,6 +148,38 @@ describe("real courses", () => {
       outline(`<title>A manual</title><h1>Table of contents</h1><ul>${list}</ul>`, "https://x.org/m.html"),
     );
     assert.equal(stepsOf(c).length, 0);
+  });
+  it("the first column says what the rows are, and two schedules become one by their days", () => {
+    const table = (head: string[], rows: string[][]) =>
+      `<table><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+    const five = [1, 2, 3, 4, 5];
+    const day = (n: number) => `Monday, Sep ${2 + 7 * n - 7}`;
+    const c = courseOf(
+      outline(
+        `<title>CS901: Tests</title><h1>CS901: Tests</h1>` +
+          table(["Lecture", "Date", "Topics", "Slides"], five.map((n) => [`${n}`, day(n), `Topic ${"ABCDE"[n - 1]}`, `<a href="/lec${n}.pdf">pdf</a>`])) + // prettier-ignore
+          table(["Recitation", "Date", "Topics", "Materials"], five.map((n) => [`R${n}`, day(n), `Practice ${"ABCDE"[n - 1]}`, `<a href="/r${n}.pdf">sheet</a>`])) + // prettier-ignore
+          table(["Assignment", "Due", "Description", "Links"], [["HW1", "Oct 1", "Sorting", `<a href="/hw1.pdf">writeup</a>`], ["HW2", "Oct 2", "Graphs", ""], ["HW3", "Oct 3", "Flows", `<a href="/hw3.pdf">writeup</a>`], ["HW4", "Oct 4", "Cuts", `<a href="/hw4.pdf">writeup</a>`]]), // prettier-ignore
+        "https://x.edu/cs901/",
+      ),
+    );
+    assert.equal(summary(c.stages), "5 lectures, 5 tutorials and 3 assignments");
+    assert.deepEqual(
+      c.stages[1].steps.map((s) => s.title),
+      ["Topic B", "Practice B"],
+    );
+    assert.ok(stepsOf(c).some((s) => s.title === "HW1: Sorting" && s.what === "assignment"));
+  });
+  it("a worksheet and its solution belong to the section above them", () => {
+    const row = (n: number) =>
+      `<tr><td>${n}</td><td><a href="/lec${n}.pdf">${n}. Topic ${"ABCD"[n]}</a></td><td>Joins ${"ABCD"[n]}<br>(<a href="/s${n}">Slides</a>)<br>(<a href="/w${n}">WS</a>) (<a href="/a${n}">Sol</a>)</td></tr>`;
+    const c = courseOf(
+      outline(
+        `<title>CS902</title><table><tr><th>Week</th><th>Lecture</th><th>Discussion</th></tr>${[0, 1, 2, 3].map(row).join("")}</table>`,
+        "https://x.edu/cs902/",
+      ),
+    );
+    assert.deepEqual(told(c).slice(0, 2), ["0 Topic A: slides", "Discussion: Joins A: slides, assignment, solutions"]);
   });
   it("a number on a line of its own belongs to the title below it", () => {
     const rows = Array.from(

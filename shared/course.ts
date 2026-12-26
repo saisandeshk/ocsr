@@ -60,14 +60,14 @@ const locked = /(^|\.)(canvas|bcourses|courseworks|blackboard|moodle)\.|instruct
 /** The name of a file says the kind of a file, and "lecture_01.py" and "lecture 3.pdf" are lectures all the same. */
 const lecture = /^lec(ture)?[\s_-]*\d+\.\w+$/i;
 const words: [LinkKind, RegExp][] = [
-  ["solutions", /\b(solutions?|solns?|answers?|answer key)\b/i],
+  ["solutions", /\b(solutions?|soln?s?|answers?|answer key)\b/i],
   ["notebook", /\b(colab|notebooks?|ipynb|jupyter|kaggle)\b/i],
   ["video", /\b(videos?|recordings?|recorded|watch|screencasts?|youtube|webcast)\b|🎥|▶/i],
   ["slides", /\b(slides?|deck|pptx?|powerpoint|\d ?pp|[146]-?up)\b/i],
   ["notes", /\b(notes?|scribe|transcript)\b/i],
   [
     "assignment",
-    /\b(assignments?|homeworks?|hw|labs?|projects?|psets?|problem sets?|problems|exercises?|worksheets?|preview|handouts?|activity|write-?ups?|quiz|spec)\b/i,
+    /\b(assignments?|homeworks?|hw|labs?|projects?|psets?|problem sets?|problems|exercises?|worksheets?|ws|preview|handouts?|activity|write-?ups?|quiz|spec)\b/i,
   ],
   [
     "code",
@@ -122,7 +122,7 @@ const isPerson = (u: URL, text: string) =>
 
 /** A link that says only what it is ("slides", "pdf", "part 2"), and not what about. */
 const bare =
-  /^[\W\d_]*((full|annotated|blank|alternative|alt|mirror|mediaservices|panopto|lecture|lec|class|section|recitation|regular|exam ?prep|web|here|this|links?|download|open|view|read|online|more|part|optional|original|new|old|and|the|html|pdf|txt|key|pp|up|png|la?tex|slides?|deck|pptx?|powerpoint|videos?|recordings?|watch|youtube|zoom|notes?|scribe|transcript|handouts?|outline|summary|code|repo|github|demos?|examples?|starter|templates?|rubric|faq|errata|tips|guides?|guidelines|files?|data|tar|zip|colab|notebooks?|jupyter|ipynb|readings?|papers?|book|textbook|chapters?|ch|solutions?|soln?s?|answers?|preview|leaderboard|activity|worksheets?|assignment|homework|hw|lab|project|spec|instructions|write-?up|quiz|questions?|exercises?|problems?|getting started|details|website|page|py|[ivx]+|[a-d])\b[\W\d_]*)*$/i;
+  /^[\W\d_]*((full|annotated|blank|alternative|alt|mirror|mediaservices|panopto|lecture|lec|class|section|recitation|regular|exam ?prep|web|here|this|links?|download|open|view|read|online|more|part|optional|original|new|old|and|the|html|pdf|txt|key|pp|up|png|la?tex|slides?|deck|pptx?|powerpoint|videos?|recordings?|watch|youtube|zoom|notes?|scribe|transcript|handouts?|outline|summary|code|repo|github|demos?|examples?|starter|templates?|rubric|faq|errata|tips|guides?|guidelines|files?|data|tar|zip|colab|notebooks?|jupyter|ipynb|readings?|papers?|book|textbook|chapters?|ch|solutions?|soln?s?|answers?|preview|leaderboard|activity|worksheets?|ws|assignment|homework|hw|lab|project|spec|instructions|write-?up|quiz|questions?|exercises?|problems?|getting started|details|website|page|py|[ivx]+|[a-d])\b[\W\d_]*)*$/i;
 /** Of these, what is the title of a chapter as well. */
 const weak =
   /^\W*(summary|outline|data|files?|projects?|book|class(es)?|questions?|exercises?|problems?|getting started|examples?)\W*$/i;
@@ -342,7 +342,13 @@ function read(bits: Bit[], as: As = {}): Got {
   };
   const begin = (raw: string, main?: Link, what?: What) => {
     const said = ahead ? { ...titled(raw), title: trim(raw), no: ahead } : titled(raw);
-    if (letters(said.title) < 2 || nothing.test(trim(raw)) || (main && chores.test(trim(raw)))) return false;
+    // "Week 1: C" has a title.
+    if (
+      letters(said.title) < (said.no && said.what ? 1 : 2) ||
+      nothing.test(trim(raw)) ||
+      (main && chores.test(trim(raw)))
+    )
+      return false;
     const at = main && as.work && !said.what && !what ? workAt(main.url) : undefined;
     const is = said.what ?? what ?? at?.[0];
     // What is called only "Hog" or only "2. Lists" needs to be said what it is.
@@ -565,6 +571,7 @@ function table(rows: Row[]): Plan {
   if (body.length < 3) return none;
   const found = guess(body);
   let is = found;
+  let are: What | undefined;
   if (top >= 0) {
     // One heading over three columns: all of them hold a part of it. Where there is none it is found out.
     let over: { role: Role; left: number } | undefined;
@@ -574,6 +581,15 @@ function table(rows: Row[]): Plan {
       if (over && over.left-- > 0) return over.role;
       return role === "week" && found[i] === "date" ? "date" : role;
     });
+    // "Assignment | Released | Due": the first column says what the rows are, and how each is called.
+    const column = body.flatMap((r) => (r.cells[0]?.bits.length && !r.cells[0].again ? [r.cells[0].bits] : []));
+    const plain = column.filter((b) => !linksOf(b).length && !isBare(firstOf(b))).length > column.length * 0.7;
+    if (is[0] === "work" && column.length > body.length * 0.7) {
+      are = titled(textOf(rows[top].cells[0].bits).replace(/s$/, "") + " 1").what;
+      if (are && !is.includes("title")) is[0] = "title";
+      else if (are && plain) is[0] = "what";
+      else are = undefined;
+    }
     if (!is.includes("title")) {
       const at = found.findIndex((r, i) => r === "title" && is[i] !== "date");
       if (at >= 0) is[at] = "title";
@@ -642,10 +658,12 @@ function table(rows: Row[]): Plan {
       if (!first || mine || (exam.test(first.title) && !first.links.some((l) => /\.pdf$/i.test(l.url)))) return;
       // What a row is called in its own column goes before what its title seems to be.
       const said = kind ? titled(/\d/.test(kind) ? kind : kind + " 1") : undefined;
-      if (said?.what) first.what = said.what;
+      if (are || said?.what) first.what = are ?? said!.what;
       if (/\d/.test(kind) ? said?.no : no) first.no ??= /\d/.test(kind) ? said?.no : no;
+      if (are && kind && isWork(are) && !first.title.includes(kind)) first.title = `${kind}: ${first.title}`;
       mine = first;
-      put(first);
+      // Of work that nobody else can open, only the lecture remains.
+      if (!are || !isWork(are)) put(first);
     });
     is.forEach((r, i) => {
       const c = cells[i];
@@ -670,6 +688,7 @@ function table(rows: Row[]): Plan {
         else for (const l of linksOf(line)) give(mine.links, l, near);
       }
     });
+    if (mine && are && isWork(are) && mine.links.length) put(mine);
     own.forEach(put);
     last = mine ?? last;
   }
@@ -942,9 +961,33 @@ function unnamed(steps: Step[]) {
       s.title = s.title.replace(by, "");
 }
 
+/** Two schedules below each other, the lectures and the recitations: they become one, by their days. */
+function woven(free: Step[]): Step[] {
+  const since = (a: number, b: number) => ((b - a + 366 + 183) % 366) - 183;
+  const runs: Step[][] = [[]];
+  let last: number | undefined;
+  for (const s of free) {
+    if (last !== undefined && s.day !== undefined && since(last, s.day) < -14) runs.push([]);
+    last = s.day ?? last;
+    runs.at(-1)!.push(s);
+  }
+  if (runs.length < 2 || runs.length > 3 || runs.some((r) => r.length < 5)) return free;
+  const first = (r: Step[]) => r.find((s) => s.day !== undefined)!.day!;
+  const all = runs.flatMap((r) => {
+    let at = since(first(runs[0]), first(r));
+    return r.map((s) => {
+      if (s.day !== undefined) at = Math.max(at, since(first(runs[0]), first(r)) + ((s.day - first(r) + 366) % 366));
+      return { s, at };
+    });
+  });
+  return all.sort((a, b) => a.at - b.at).map((x) => x.s);
+}
+
 /** The stages that the page names, or else the weeks of its days, or else one. */
 function staged(steps: Step[]): CourseStage[] {
-  const free = steps.filter((s) => !s.in);
+  const free = woven(steps.filter((s) => !s.in));
+  let i = 0;
+  steps = steps.map((s) => (s.in ? s : free[i++]));
   const days = free.filter((s) => s.day !== undefined);
   if (free.length > steps.length / 2 && days.length > free.length * 0.6 && days.length > 5) {
     // From the Monday before the first day. A year may end between two of them.
@@ -1033,15 +1076,16 @@ function nameOf(o: Outline) {
     texts.find((t) => teaches.test(t)) ??
     (trim(o.title) || URL.parse(o.url)?.hostname || o.url);
   // "6.1810 / Fall 2022" is said better by the link to its front: "6.1810: Operating System Engineering".
-  const short = /^([A-Z]{2,5}[ -]?\d{2,4}\w?|\d{1,2}\.\w{3,5})(?=\W+(spring|fall|autumn|winter|summer|20\d\d)|$)/i.exec(
-    name,
-  )?.[1];
+  const short =
+    /^(?:this is )?([A-Z]{2,5}[ -]?\d{2,4}\w?|\d{1,2}\.\w{3,5})(?=\W+(spring|fall|autumn|winter|summer|20\d\d)|$)/i.exec(
+      name,
+    )?.[1];
   const full =
     short &&
     o.lines
       .slice(0, 20)
       .map((l) => (l.as === "row" ? "" : trim(textOf(l.bits))))
-      .find((t) => t.startsWith(short + ":") && t.length < 90);
+      .find((t) => (t.startsWith(short + ":") || t.startsWith(short + "’s ")) && t.length < 90);
   return full || name;
 }
 
@@ -1063,7 +1107,10 @@ function stepsOf(lines: Line[], page: string): Plan {
       return own;
     }
     const stage = group.test(name ?? "") || /^\d+\. /.test(name ?? "");
-    return stage || share((s) => s.proof >= 1) > 0.5 || (own.length > 2 && share((s) => s.proof > 0) > 0.7) ? own : [];
+    if (stage || share((s) => s.proof >= 1) > 0.5 || (own.length > 2 && share((s) => s.proof > 0) > 0.7)) return own;
+    // The weeks can stand in the middle of a long menu.
+    const told = own.filter((s) => s.no && counts(s.what));
+    return told.length > 5 && told.every((s) => s.what === told[0].what) ? told : [];
   });
   // Some pages set a list in two columns, and the numbers say how it goes on.
   for (const own of Map.groupBy(kept, (s) => s.in).values())
