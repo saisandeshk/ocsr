@@ -18,6 +18,8 @@ const letter = /^[\x20-\x7e\xa1-\u024f]$/;
 const NEAR = 40;
 /** The machine has the letter, and the program had so long to draw it. */
 export const SLOW = 250;
+/** What is drawn comes right after the word that a key is there. */
+export const SOON = 30;
 /** After such a pause it may be another program that listens. */
 const PAUSE = 1000;
 
@@ -25,22 +27,20 @@ export class Echo {
   /** Typed, and not drawn by the program yet. */
   private keys: Key[] = [];
   private from: Line & { y: number } = { x: 0, y: 0, cells: [] };
+  /** A key of which nobody knows what it does (an arrow, Enter), and what was typed after it: it counts again once that is seen. */
+  private odd: Key | null = null;
+  private rest: Key[] = [];
+  private newest?: Key;
   /** The program has drawn a letter of this line. */
   private sure = false;
   /** Letters of this line that were typed here, and can be taken back. */
   private own = 0;
-  /** Another key was pressed after them: what that does nobody knows. */
-  private shut = false;
   /** How long an answer takes. */
   private away = 0;
-  /** When a letter was typed or drawn here last. */
+  /** When a letter was typed or drawn here last, and when the machine said last that it has a key. */
   private last = 0;
+  private got = 0;
 
-  private forget() {
-    this.keys = [];
-    this.sure = this.shut = false;
-    this.own = 0;
-  }
   /** The line as it will be after the first `n` keys. */
   private after(n: number): Line {
     const cells = [...this.from.cells];
@@ -50,63 +50,99 @@ export class Echo {
       else cells[x++] = key;
     return { x, cells };
   }
-  typed(data: string, now: Now, at: number) {
-    this.seen(now, at);
-    if (this.shut) return;
-    if (at - this.last > PAUSE && !this.keys.length) this.sure = false;
-    this.last = at;
+  /** The line after each of the keys, and between which cells they change it. */
+  private course() {
+    const all = Array.from({ length: this.keys.length + 1 }, (_, n) => this.after(n));
+    const xs = all.map((l) => l.x);
+    return { all, first: Math.min(...xs), last: Math.max(...xs) };
+  }
+  /** Adds a key, if it is known what the program does with it. */
+  private add(k: Key, now: Now) {
     if (!this.keys.length)
       this.from = { x: now.x, y: now.y, cells: Array.from({ length: now.cols }, (_, i) => now.at(i)) };
     const { x, cells } = this.after(this.keys.length);
     // In the middle of a line the rest of it would have to move, and at the end nobody knows how it goes on.
     const free = x < now.cols - 1 && cells.slice(x, x + 4).every((c) => c === " ");
-    const known = data === ERASE ? this.own > 0 && x > 0 && free : letter.test(data) && free;
-    if (!known) {
-      if (this.keys.length) this.shut = true;
-      else this.forget();
-      return;
-    }
-    this.own += data === ERASE ? -1 : 1;
-    this.keys.push({ key: data, at });
+    if (!free || !(k.key === ERASE ? this.own > 0 && x > 0 : letter.test(k.key))) return false;
+    this.own += k.key === ERASE ? -1 : 1;
+    this.keys.push(k);
+    return true;
+  }
+  private forget() {
+    this.keys = [];
+    this.sure = false;
+    this.own = 0;
+  }
+  typed(data: string, now: Now, at: number) {
+    this.seen(now, at);
+    const k: Key = (this.newest = { key: data, at });
+    if (this.odd && (letter.test(data) || data === ERASE)) return void this.rest.push(k);
+    if (at - this.last > PAUSE && !this.keys.length) this.sure = false;
+    this.last = at;
+    if (!this.odd && this.add(k, now)) return;
+    this.odd = k;
+    this.rest = [];
   }
   /** The key pressed last goes out under this number. */
   sent(n: number | void) {
-    const last = this.keys.at(-1);
-    if (last) last.n ??= n ?? undefined;
+    if (this.newest) this.newest.n = n ?? undefined;
   }
   /** The machine has all keys up to this one. */
   arrived(n: number, at: number) {
-    for (const k of this.keys) if (k.n && k.n <= n) k.there ??= at;
+    this.got = at;
+    for (const k of [...this.keys, ...this.rest, this.odd]) if (k?.n && k.n <= n) k.there ??= at;
   }
-  /** The screen has been drawn. */
+  /** The screen has been drawn, or has not been for a while. */
   seen(now: Now, at: number) {
+    this.compare(now, at);
+    if (!this.odd?.there || at - this.got < SOON) return;
+    // What the odd key did is on the screen by now, and so is what was typed since and has arrived.
+    const { rest } = this;
+    this.odd = null;
+    this.rest = [];
+    this.forget();
+    this.from = { x: now.x, y: now.y, cells: [] };
+    for (const k of rest)
+      if (k.there) continue;
+      else if (this.odd) this.rest.push(k);
+      else if (!this.add(k, now)) this.odd = k;
+  }
+  private compare(now: Now, at: number) {
     if (!this.keys.length) {
       // It has moved by itself: this is another line, or another program.
       if (now.x !== this.from.x || now.y !== this.from.y) this.forget();
       this.from = { ...this.from, x: now.x, y: now.y };
       return;
     }
-    const all = Array.from({ length: this.keys.length + 1 }, (_, n) => this.after(n));
-    const xs = all.map((l) => l.x);
-    const [first, last] = [Math.min(...xs), Math.max(...xs)];
+    const { all, first, last } = this.course();
     const like = (l: Line) =>
       now.y === this.from.y && now.x === l.x && l.cells.slice(first, last).every((c, i) => c === now.at(first + i));
-    const n = all.findLastIndex(like);
-    if (n < 0) return this.forget();
+    // Two letters that are taken back leave the line as it was before them. What the machine does not have yet cannot be drawn, and what
+    // it has only just got may not be.
+    const most = this.keys.filter((k) => k.there).length;
+    const could = all.slice(0, most + 1);
+    const n = at - this.got < SOON ? could.findIndex(like) : could.findLastIndex(like);
     const { there } = this.keys[0];
-    if (!n) return void (there && at - there >= SLOW && this.forget());
+    if (n < 0 || (!n && there && at - there >= SLOW)) {
+      // It is not as it was thought. What is on its way still comes.
+      if (!this.odd) {
+        this.rest = this.keys;
+        this.odd = { key: "", at, there: at };
+      }
+      return this.forget();
+    }
+    if (!n) return;
     this.away = this.away ? this.away * 0.7 + (at - this.keys[n - 1].at) * 0.3 : at - this.keys[n - 1].at;
     this.sure = true;
     this.last = at;
     this.from = { ...all[n], y: now.y };
     this.keys = this.keys.slice(n);
-    if (this.shut && !this.keys.length) this.forget();
   }
   /** What to draw above the line, from the cell `x` on, and where the cursor is then. */
   get shown(): { x: number; text: string; cursor: number } | null {
     if (!this.keys.length || !this.sure || this.away < NEAR) return null;
-    const { x, cells } = this.after(this.keys.length);
-    const first = Math.min(x, this.from.x);
-    return { x: first, text: cells.slice(first, Math.max(x, this.from.x)).join(""), cursor: x };
+    const { all, first, last } = this.course();
+    const { x, cells } = all.at(-1)!;
+    return { x: first, text: cells.slice(first, last).join(""), cursor: x };
   }
 }

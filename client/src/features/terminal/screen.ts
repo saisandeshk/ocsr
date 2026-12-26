@@ -13,7 +13,7 @@ import { chord } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { fail } from "../../core/toast.svelte";
-import { Echo, type Now, SLOW } from "./echo";
+import { Echo, type Now, SLOW, SOON } from "./echo";
 import { cleanPaste, cleanText } from "./paste";
 
 export type Place = { path: string; line?: number; column?: number };
@@ -246,7 +246,7 @@ export class Screen {
   /** The machine has what was typed up to this number. */
   got(n: number) {
     this.echo.arrived(n, performance.now());
-    setTimeout(() => this.done || this.compare(), SLOW);
+    for (const ms of [SOON, SLOW]) setTimeout(() => this.done || this.compare(), ms);
   }
   private compare() {
     this.echo.seen(this.now(), performance.now());
