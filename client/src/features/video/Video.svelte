@@ -79,8 +79,8 @@
     held: false,
     at: begin,
     length: 0,
-    play: () => player?.play(),
-    pause: () => player?.pause(),
+    play,
+    pause,
     seek,
     note,
   });
@@ -137,9 +137,10 @@
     if (h.error) {
       error = h.error;
       phase = "idle";
-      reel.playing = reel.held = false;
+      reel.playing = reel.held = halt = false;
     }
     if (h.phase && h.phase !== phase) turn(h.phase);
+    else if (!shown && phase === "playing" && h.at !== undefined) moves(h.at);
     if (h.tracks) {
       const first = !tracks.length;
       tracks = h.tracks;
@@ -147,11 +148,38 @@
       else if (first) choose();
     }
   }
+  // Until its time moves, which in the middle of a lecture can take seconds, YouTube's player takes neither a pause nor a
+  // request for captions: it stops for good (error 5). So both wait for that.
+  let shown = false;
+  let halt = false;
+  let begun = 0;
+  function pause() {
+    if (clip?.on !== "youtube" || apart || shown) return player?.pause();
+    halt = true;
+    reel.playing = false;
+  }
+  function play() {
+    const comes = halt && (phase === "waiting" || phase === "playing");
+    halt = false;
+    if (comes) reel.playing = true;
+    else player?.play();
+  }
+  function moves(at: number) {
+    if (begun && at > begun) {
+      shown = true;
+      if (halt) player!.pause();
+      else void captions();
+      halt = false;
+    }
+    begun = at;
+  }
   function turn(to: NonNullable<Heard["phase"]>) {
     phase = to;
+    begun = 0;
+    if (halt) return;
     const plays = to === "playing" || to === "waiting";
     if (plays) error = "";
-    if (to === "playing") void captions();
+    if (to === "playing" && (shown || apart)) void captions();
     if (plays === reel.playing) return;
     reel.playing = plays;
     // Started in the picture itself, while it was waiting for the typing to end: the reader's word counts.
@@ -167,6 +195,7 @@
   function moved(v: string) {
     const was = item;
     item = v;
+    shown = halt = false;
     own = [];
     tracks = [];
     loadingWords = false;
@@ -315,7 +344,7 @@
   });
   function retry() {
     error = "";
-    ready = false;
+    ready = shown = halt = false;
     later = reel.at || null;
     again++;
   }
@@ -357,7 +386,6 @@
     tried = v;
     await new Promise((r) => setTimeout(r, 600));
     if (item !== v || lines.length || worn) return;
-    // Asked for captions while it still fetches the picture, as after a jump into its middle, YouTube's player stops for good.
     if (!apart && phase !== "playing") return void (tried = "");
     loadingWords = true;
     player!.captions!("load");

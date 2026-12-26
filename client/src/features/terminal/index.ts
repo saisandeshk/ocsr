@@ -20,6 +20,7 @@ registerSlot({
   id: "terminal",
   order: 30,
   title: "Terminal",
+  also: "font size shell",
   load: () => import("./Settings.svelte"),
 });
 const here = () => !!desk.ws;

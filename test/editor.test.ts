@@ -586,6 +586,13 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
   await code();
   await type("ggOint first;");
   await key("Escape");
+  await type("2");
+  await until(
+    async () => /NORMAL\s*2/.test(await status()),
+    "a number that waits for its command, and no Esc before it",
+  );
+  await key("Escape");
+  assert.doesNotMatch(await status(), /Esc/);
   await type(":w");
   await key("Enter");
   await until(() => disk("src/list.h")!.startsWith("int first;\n"), ":w");

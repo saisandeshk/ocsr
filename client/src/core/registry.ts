@@ -60,6 +60,7 @@ export type Slot = {
   id: string;
   order: number;
   title?: string;
+  /** Other words a page of the settings is looked for with. */ also?: string;
   load: Lazy<any>;
   when?: () => boolean;
 };
@@ -74,6 +75,8 @@ export type Found = {
   title: string;
   note?: string;
   /** A passage under the title, up to two lines. What matched stands between \\x02 and \\x03. */ text?: string;
+  /** The title is one itself: a line that somebody wrote. */ passage?: boolean;
+  /** Other words it is looked for with. */ also?: string[];
   icon?: Component<any>;
   path?: string;
   score?: number;

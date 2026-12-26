@@ -46,6 +46,8 @@ export async function* answers(
 
 class Asking {
   who = $state.raw<Answerers | null>(null);
+  /** Why it is not known who is here: the machine did not answer. */
+  unheard = $state("");
   /** Everyone who could answer here, and what they are called. */
   people = $derived<{ value: string; label: string }[]>([
     ...(this.who?.found ?? []).map((n) => ({ value: n, label: n })),
@@ -91,7 +93,12 @@ class Asking {
   }
   name = (value: string) => this.people.find((p) => p.value === value)?.label ?? value;
   async look() {
-    this.who = await api.get<Answerers>("/ask").catch(() => ({ found: [] }));
+    try {
+      this.who = await api.get<Answerers>("/ask");
+      this.unheard = "";
+    } catch (e) {
+      this.unheard = (e as Error).message;
+    }
   }
   /** Reads what was asked in this workspace before. */
   async load() {
