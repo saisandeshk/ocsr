@@ -130,7 +130,10 @@ export type SiteAsk =
       /** Only what stands under this heading, by its number among the parts. */ part?: number;
     }
   /** What its sections are called, and where they begin. */
-  | { ask: "parts" };
+  | { ask: "parts" }
+  /** The page is only there for its video: nothing else of it is seen, and it says how the video is getting on. That is for those that
+   *  YouTube plays on its own page and nowhere else. `do`: what to do with it. */
+  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words" | "bare"; at?: number };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -156,6 +159,14 @@ export type SiteSays =
   | { say: "take"; url: string; name?: string; self?: boolean }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
+  /** How the video of the page is getting on. `at` and `length` in seconds. */
+  | {
+      say: "film";
+      phase: "idle" | "playing" | "paused" | "waiting" | "ended";
+      at?: number;
+      length?: number;
+      item?: string;
+    }
   /** `y`: how far down the page it begins, in pixels. */
   | { say: "parts"; list: { title: string; depth: number; y: number }[] }
   | { say: "code"; text: string; hints: CodeHints }

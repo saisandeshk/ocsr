@@ -601,6 +601,120 @@ function start() {
     );
   }
 
+  /* ── A page that is only there for its video ── */
+  /** @type {{ do: (what: string, at: number) => void } | null} */
+  let film = null;
+  on("film", (/** @type {{ do?: string, at?: number }} */ m) => {
+    if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
+    film ??= project();
+    if (m.do) film.do(m.do, m.at ?? 0);
+  });
+  function project() {
+    const only = new CSSStyleSheet();
+    // Its player fills the window. What YouTube has to ask first (its cookies) stays to be seen.
+    only.replaceSync(`html { overflow: hidden !important; background: #000 !important }
+      body, body * { visibility: hidden !important }
+      #movie_player, ytd-consent-bump-v2-lightbox { visibility: visible !important }
+      #movie_player *, ytd-consent-bump-v2-lightbox * { visibility: inherit !important }
+      #movie_player { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 2147483000 !important; border-radius: 0 !important }
+      #movie_player video { inset: 0 !important; width: 100vw !important; height: 100vh !important; object-fit: contain !important }`);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, only];
+    captions();
+    /** The page plays by itself as soon as it can. Here somebody says when. It has to have begun, though: a player that is stopped
+     *  before that never loads the rest of its film. So it begins without a sound, and then it waits. */
+    let wanted = false,
+      begun = false,
+      loud = true,
+      last = "",
+      told = 0;
+    const video = () => /** @type {HTMLVideoElement | null} */ (document.querySelector("#movie_player video")),
+      advert = () => !!document.querySelector("#movie_player.ad-showing"),
+      button = () => /** @type {HTMLElement | null} */ (document.querySelector("#movie_player .ytp-subtitles-button")),
+      tell = () => {
+        const v = video();
+        if (!v) return;
+        const ad = advert(),
+          phase =
+            v.ended && !ad
+              ? "ended"
+              : v.paused
+                ? wanted
+                  ? "paused"
+                  : "idle"
+                : ad || v.readyState < 3
+                  ? "waiting"
+                  : "playing",
+          now = Date.now();
+        if (phase === last && now - told < 200) return;
+        last = phase;
+        told = now;
+        // While an advertisement runs, its time is not the lecture's.
+        const time = ad ? {} : { at: v.currentTime, ...(Number.isFinite(v.duration) ? { length: v.duration } : {}) };
+        say({ say: "film", phase, ...time, item: new URL(location.href).searchParams.get("v") ?? undefined });
+      };
+    for (const e of [
+      "timeupdate",
+      "play",
+      "playing",
+      "pause",
+      "ended",
+      "waiting",
+      "seeked",
+      "durationchange",
+      "loadedmetadata",
+    ])
+      document.addEventListener(
+        e,
+        (m) => {
+          const v = video();
+          if (!v || m.target !== v) return;
+          if (!wanted && !begun && !advert()) {
+            if (e === "play" && !v.muted) {
+              loud = false;
+              v.muted = true;
+            }
+            if (e !== "timeupdate" || v.paused || !v.currentTime) return;
+            begun = true;
+            v.pause();
+            if (!loud) v.muted = false;
+          }
+          tell();
+        },
+        true,
+      );
+    /** From now on it plays when somebody says so, here or in the picture itself. */
+    const go = () => {
+      wanted = true;
+      const v = video();
+      if (v && !loud && !begun) v.muted = false;
+      begun = true;
+    };
+    for (const e of ["pointerdown", "keydown"]) addEventListener(e, (m) => m.isTrusted && go(), true);
+    // The player may still be on its way.
+    const until = Date.now() + 15_000,
+      look = setInterval(() => {
+        if (video()?.readyState) tell();
+        if (video()?.readyState || Date.now() > until) clearInterval(look);
+      }, 250);
+    dispatchEvent(new Event("resize"));
+    return {
+      do(what, at) {
+        const v = video();
+        if (!v) return;
+        if (what === "play") {
+          go();
+          void v.play().catch(() => {});
+        } else if (what === "pause") v.pause();
+        else if (what === "seek") v.currentTime = at;
+        else if (what === "rate") v.playbackRate = at;
+        else if (what === "words" || what === "bare") {
+          const b = button();
+          if (b && (b.getAttribute("aria-pressed") === "true") !== (what === "words")) b.click();
+        }
+      },
+    };
+  }
+
   /* ── A video player inside the app: the captions it has loaded, for the transcript ── */
   function captions() {
     if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) return;

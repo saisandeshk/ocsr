@@ -32,11 +32,11 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { helper } from "../site/helper.svelte";
+  import { helper, site } from "../site/helper.svelte";
   import Notice from "../site/Notice.svelte";
 
   import { clock, lineAt, passages } from "./lines";
-  import { file, frameUrl, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { file, frameUrl, page as own_, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
   import { asking } from "../ask/ask.svelte";
   import { quizzes } from "../quiz/quiz.svelte";
   import About from "./About.svelte";
@@ -54,6 +54,9 @@
   let root: HTMLElement;
   let frame = $state<HTMLIFrameElement>();
   let movie = $state<HTMLVideoElement>();
+  /** Some lectures play on YouTube's own page and nowhere else. With the helper that page stands here, and only its player is seen. */
+  let hole = $state<HTMLElement>();
+  let apart = $state(false);
   let player: Player | null = null;
   let ready = $state(false);
   let phase = $state<Heard["phase"]>("idle");
@@ -126,6 +129,10 @@
       if (Math.abs(h.at - marked) > 5) mark();
     }
     if (h.title) call(h.title);
+    if (h.error && /^1[05]\d$/.test(h.error) && helper.ready && facts && !apart) {
+      apart = true;
+      return;
+    }
     if (h.error) {
       error = h.error;
       phase = "idle";
@@ -281,9 +288,20 @@
   };
   $effect(() => {
     void again;
-    if (!clip || !(frame || movie)) return;
-    const p = (player =
-      clip.on === "file" ? file(movie!, hear) : clip.on === "vimeo" ? vimeo(frame!, hear) : youtube(frame!, hear));
+    if (!clip || !(frame || movie || hole)) return;
+    const p = (player = hole
+      ? own_(
+          hole,
+          id,
+          untrack(() => ({ ...clip, id: item })),
+          untrack(() => reel.at),
+          hear,
+        )
+      : clip.on === "file"
+        ? file(movie!, hear)
+        : clip.on === "vimeo"
+          ? vimeo(frame!, hear)
+          : youtube(frame!, hear));
     const quiet = setTimeout(() => {
       if (!untrack(() => ready)) error = "silent";
     }, 15000);
@@ -291,6 +309,9 @@
       clearTimeout(quiet);
       p.end();
     };
+  });
+  $effect(() => {
+    if (hole) site.show(id, active && desk.ws?.view !== "code");
   });
   function retry() {
     error = "";
@@ -320,6 +341,7 @@
     if (item !== v) return;
     facts = f;
     asked = true;
+    if (f?.apart && helper.ready) apart = true;
     if (f?.title) call(f.title, f.by);
     if (t?.lines.length && !lines.length) lines = passages(t.lines);
   }
@@ -510,6 +532,7 @@
               playsinline
               controls
             ></video>
+          {:else if apart}<div class="hole" bind:this={hole}></div>
           {:else if clip}<iframe
               bind:this={frame}
               src={frameUrl(clip, begin)}
@@ -691,6 +714,7 @@
     min-height: 230px;
   }
   iframe,
+  .hole,
   video {
     position: absolute;
     inset: 0;
