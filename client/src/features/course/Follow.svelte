@@ -169,17 +169,10 @@
             onkeydown={(e) =>
               e.key === "Enter" && !e.ctrlKey && !e.metaKey && (e.preventDefault(), e.currentTarget.blur())}></textarea>
           <p class="sum">
-            {draft.wanted ? draft.says : "Nothing in it yet"}{draft.wanted && draft.stages.length > 1
-              ? `, in ${draft.stages.length} stages`
-              : ""}
-          </p>{:else}<p class="wait">
-            Reading {listOf(url) ? "the playlist" : site}<span></span>
-          </p>{/if}
-      </header>
-      {#if draft}<div class="bar">
-          <Button look="path" size="l" {busy} disabled={!draft.title.trim() || (!!url && !draft.wanted)} onclick={done}>
-            {url ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
-          </Button><Button look="quiet" size="l" onclick={leave}>{known ? "Leave it as it was" : "Not now"}</Button>
+            {#if draft.wanted}{draft.says}{draft.stages.length > 1 ? `, in ${draft.stages.length} stages` : ""}
+            {:else if url}Nothing of it is chosen
+            {:else}Paste links below, or open something and choose “Add what is open here to a route” in the palette{/if}
+          </p>
           {#if draft.kinds.length > 1 || draft.kinds.some((k) => !k.on)}<div
               class="kinds"
               role="group"
@@ -189,9 +182,18 @@
                   aria-pressed={k.on}
                   onclick={() => draft!.turn(k.kind)}
                 >
-                  <K.icon size={13} strokeWidth={1.75} aria-hidden="true" />{K.many}{#if k.n}<small>{k.n}</small>{/if}
+                  <K.icon size={13} strokeWidth={1.75} aria-hidden="true" /><span>{K.many}</span>{#if k.n}<small>
+                      {k.n}
+                    </small>{/if}
                 </button>{/each}
-            </div>{/if}
+            </div>{/if}{:else}<p class="wait">
+            Reading {listOf(url) ? "the playlist" : site}<span></span>
+          </p>{/if}
+      </header>
+      {#if draft}<div class="bar">
+          <Button look="path" size="l" {busy} disabled={!draft.title.trim() || (!!url && !draft.wanted)} onclick={done}>
+            {url ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
+          </Button><Button look="quiet" size="l" onclick={leave}>{known ? "Leave it as it was" : "Not now"}</Button>
         </div>
         <Edit {draft} full={!url} />{/if}
     </article>
@@ -307,45 +309,42 @@
     padding: 10px 12px;
     background: var(--surface);
   }
-  /* On wide pages what is wanted of each step is chosen in the same line. */
   .kinds {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 2px;
-    margin-left: auto;
+    gap: 6px;
+    margin-top: 16px;
   }
   .kinds button {
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 9px;
+    gap: 7px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
     border-radius: var(--r-2);
     color: var(--ink-4);
     font: 450 12.5px/1 var(--sans);
-    text-decoration: line-through;
-    text-decoration-color: var(--ink-4);
   }
-  .kinds button[aria-pressed="true"] {
+  .kinds [aria-pressed="false"] span {
+    text-decoration: line-through;
+  }
+  .kinds [aria-pressed="true"] {
+    border-color: var(--line-2);
     color: var(--ink-2);
-    text-decoration: none;
+  }
+  .kinds [aria-pressed="true"] > :global(svg) {
+    color: var(--path);
   }
   .kinds button:hover {
-    background: var(--hover);
+    border-color: var(--line-3);
     color: var(--ink);
   }
   .kinds small {
     color: var(--ink-4);
     font: 400 11px/1 var(--mono);
   }
-  @container (width < 720px) {
-    .kinds {
-      flex: 1 1 100%;
-      justify-content: flex-start;
-      margin: 0 -9px;
-    }
-  }
+
   @container (width < 560px) {
     article {
       padding: 24px 18px 90px;

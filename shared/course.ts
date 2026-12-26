@@ -1197,14 +1197,14 @@ function sureOf(o: Outline, steps: Step[], plan: number) {
 }
 
 /** "19 lectures and 5 assignments": what there is, in the words of the course. */
-export function summary(stages: CourseStage[]) {
+export function summary(stages: { steps: Pick<CourseStep, "what">[] }[]) {
   const all = stages.flatMap((g) => g.steps);
   const few = new Set(all.map((s) => s.what)).size < 4;
   // More than three kinds make a list that nobody reads. Labs and projects are assignments too.
   const count = Map.groupBy(all, (s) => (!few && isWork(s.what) ? "assignment" : (s.what ?? "step")));
   const each = [...count]
-    .sort((a, b) => b[1].length - a[1].length)
-    .map(([w, l]) => `${l.length} ${l.length === 1 ? w : plural(w)}`);
+    .sort(([v, a], [w, b]) => Number(v === "step") - Number(w === "step") || b.length - a.length)
+    .map(([w, l]) => `${l.length} ${w === "step" && count.size > 1 ? "more " : ""}${l.length === 1 ? w : plural(w)}`);
   return each.length < 2 ? (each[0] ?? "nothing yet") : `${each.slice(0, -1).join(", ")} and ${each.at(-1)}`;
 }
 

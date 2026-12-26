@@ -1,6 +1,6 @@
 <script lang="ts">
   // One box: a pasted link or a name starts a workspace, and what you already have, or a station, is found on the way.
-  import { ArrowUpRight, Plus, Search } from "@lucide/svelte";
+  import { ArrowUpRight, Milestone, Plus, Search } from "@lucide/svelte";
   import type { Source, WorkspaceCard } from "../../../../shared/types";
   import { langName, langOf, langSign } from "../../../../shared/syntax";
   import { api } from "../../core/api";
@@ -8,6 +8,7 @@
   import { identify, openLink } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
+  import { follow, listOf, read } from "../course/course.svelte";
   import { search } from "../map/search";
   import Station from "../topic/Station.svelte";
   import { inside, match } from "./words";
@@ -37,6 +38,8 @@
   let open = $state(false);
   let busy = $state(false);
   let link = $state.raw<{ q: string; s: Omit<Source, "id"> } | null>(null);
+  /** The course that is on the pasted page. */
+  let course = $state.raw<{ q: string; title: string; says: string } | null>(null);
   let box: HTMLInputElement;
   const id = $props.id();
   const text = $derived(q.trim());
@@ -45,11 +48,24 @@
     if (t)
       void identify(t).then(
         (s) => {
-          if (t === text) link = s && { q: t, s };
+          if (t !== text) return;
+          link = s && { q: t, s };
+          if (s?.kind === "site" || listOf(s?.url ?? "")) void look(t, s!.url!);
         },
         () => {},
       );
   });
+  /** Whether it is a course is known when the machine has read it. */
+  async function look(t: string, url: string) {
+    await new Promise((f) => setTimeout(f, 400)); // somebody may be typing the address
+    if (t !== text) return;
+    const [{ summary, SURE }, got] = await Promise.all([
+      import("../../../../shared/course"),
+      read(listOf(url) ?? url).catch(() => null),
+    ]);
+    if (t === text && got && got.course.sure >= SURE)
+      course = { q: t, title: got.course.title, says: summary(got.course.stages) };
+  }
   /** The name of a program: whoever types "list.c" wants to write it. */
   const file = $derived(/^\w[\w.+-]*\.\w+$/.test(text) && langOf(text) !== "text" ? text : "");
   /** Enter can come before a pasted link has been recognised as one. */
@@ -73,16 +89,27 @@
   }
   const rows = $derived.by((): Row[] => {
     if (!text) return [];
-    if (link?.q === text)
-      return [
-        {
-          id: "link",
-          title: link.s.title,
-          note: "Open in a new workspace",
-          icon: ArrowUpRight,
-          run: () => openLink(text),
-        },
-      ];
+    if (link?.q === text) {
+      const { url = "", title } = link.s;
+      const list = listOf(url);
+      const open: Row = {
+        id: "link",
+        title,
+        note: list ? "Open the video" : "Open in a new workspace",
+        icon: ArrowUpRight,
+        run: () => openLink(text),
+      };
+      const found = course?.q === text ? course : null;
+      const all: Row = {
+        id: "course",
+        title: `Follow ${found?.title ?? "the whole playlist"}`,
+        note: found?.says ?? "",
+        icon: Milestone,
+        run: () => follow(list ?? url),
+      };
+      // An address of nothing but a list can only mean the list.
+      return !list ? (found ? [open, all] : [open]) : new URL(url).searchParams.has("v") ? [open, all] : [all, open];
+    }
     const { named, other } = match(list, text);
     const card = (w: WorkspaceCard): Row => ({
       id: w.id,

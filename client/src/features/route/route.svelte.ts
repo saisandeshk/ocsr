@@ -34,10 +34,13 @@ export const placesOf = (r: Route) => all.get(r.id)?.places ?? [];
 const reads = (s: RouteStep) => s.kind === "lesson" || s.kind === "link";
 export const isSeen = ({ as, key }: RouteLink) =>
   (as === "exercise" || as === "problem" ? made : finished)(progress.marks[key]);
+/** What there is to go through in a step of one's own. Whoever has watched the video has seen the slides, and what was written along. */
+const needed = (links: RouteLink[]) =>
+  links.some((l) => l.kind === "video") ? links.filter((l) => !along.includes(l.kind)) : links;
+const along = ["slides", "notes", "code", "solutions"];
 export const isDone = (s: RouteStep) => {
   const m = progress.marks;
-  // With all that is linked in it a step is done as well.
-  if (s.links) return finished(m[s.key]) || (s.links.length > 0 && s.links.every(isSeen));
+  if (s.links) return finished(m[s.key]) || (s.links.length > 0 && needed(s.links).every(isSeen));
   return reads(s) ? finished(m[s.key]) || finished(m[s.ref]) : made(m[s.ref]);
 };
 export const isThrough = (r: Route, stage: number) =>
@@ -56,13 +59,13 @@ export const verb = (s: RouteStep) =>
         s.kind
       ];
 /** Of a step of one's own, what is opened next. */
-export const nextLink = (s: RouteStep) => s.links?.find((l) => !isSeen(l)) ?? s.links?.[0];
+export const nextLink = (s: RouteStep) => (s.links && needed(s.links).find((l) => !isSeen(l))) ?? s.links?.[0];
 export function finish(s: RouteStep, done = true) {
   if (done) return mark(s.key, { [reads(s) ? "read" : "done"]: true });
   // A stretch is done also when the whole lesson is, so both are taken back.
   const not = { read: false, done: false, passed: false };
   if (s.links) {
-    const links = s.links.every(isSeen) ? s.links : [];
+    const links = needed(s.links).every(isSeen) ? needed(s.links) : [];
     return markAll(Object.fromEntries([s.key, ...links.map((l) => l.key)].map((key) => [key, not])));
   }
   markAll({ [s.key]: not, ...(finished(progress.marks[s.ref]) ? { [s.ref]: not } : {}) });

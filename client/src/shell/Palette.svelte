@@ -168,6 +168,7 @@
                 icon: sourceViews.get(link.kind)?.icon || Globe,
                 run: () => openLink(text),
               },
+              ...finders.flatMap((f) => f.link?.(link.url ?? "") ?? []),
             ],
           });
         if (mode === "link") {

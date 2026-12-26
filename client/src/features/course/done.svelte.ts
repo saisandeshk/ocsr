@@ -7,6 +7,7 @@ import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { here } from "../route/route.svelte";
 import { reels } from "../video/reels.svelte";
+import { Run } from "./run";
 
 /** What the thing in front is kept under, if it is on the route that this workspace has. */
 const keyOf = (s: Source | null) => {
@@ -17,18 +18,6 @@ const keyOf = (s: Source | null) => {
 const done = (key?: string) => {
   if (key && !finished(progress.marks[key])) mark(key, { read: true });
 };
-
-/** Since when a video runs without a leap: whoever jumps to the end has not watched it. */
-export class Run {
-  private from = 0;
-  private last = 0;
-  /** Whether it has come to its end by playing. The last words of a video are thanks and a wave, so a little less is enough. */
-  to(at: number, length: number) {
-    if (at < this.last || at > this.last + 20) this.from = at;
-    this.last = at;
-    return length > 0 && at >= length * 0.96 && at - this.from >= Math.min(120, length * 0.1);
-  }
-}
 
 export function listen() {
   const runs = new Map<string, Run>();

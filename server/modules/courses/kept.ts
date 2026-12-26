@@ -1,6 +1,6 @@
 // A route of one's own as a file, ~/ocsr/routes/<id>.json: one can read it, change it by hand and take it elsewhere. What comes from
 // there, or from a window, is looked through once, here. What cannot be used is left out, and nothing else.
-import { inOrder, kindOf, kinds, plain, tokenOf, type Course, type What } from "../../../shared/course.ts";
+import { inOrder, kindOf, kinds, plain, summary, tokenOf, type Course, type What } from "../../../shared/course.ts";
 import type { Route, RouteDraft, RouteLink, SourceKind } from "../../../shared/types.ts";
 import { addressOf } from "../../../shared/web.ts";
 import { Fail } from "../../http.ts";
@@ -121,7 +121,7 @@ export const slug = (s: string) =>
 export const asRoute = (id: string, k: Kept): Route => ({
   id,
   title: k.title,
-  text: "",
+  text: summary(k.stages),
   gives: "",
   path: k.path ?? "core",
   own: { ...(k.url ? { url: k.url } : {}), changed: k.changed, without: k.without },

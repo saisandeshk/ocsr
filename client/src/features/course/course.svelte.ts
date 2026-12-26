@@ -9,6 +9,7 @@ import { go } from "../../core/router.svelte";
 import { dismiss, fail, toast } from "../../core/toast.svelte";
 import { goal } from "../map/goal.svelte";
 import { openRoute } from "../route/route.svelte";
+import { openSpace } from "../topic/topic";
 
 export const siteOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./, "") ?? url;
 /** The address of the playlist that a video address names, if it does. */
@@ -21,6 +22,12 @@ export const followed = (url: string) => {
   const at = addressOf(url);
   return roadmap.own?.find((r) => r.own!.url && addressOf(r.own!.url) === at);
 };
+
+/** Whether a page is one of the site of a course that one follows. */
+export function within(url: string, { own }: Route) {
+  const [a, b] = [URL.parse(own?.url ?? ""), URL.parse(url)];
+  return !!a && a.host === b?.host && b.pathname.startsWith(a.pathname.replace(/[^/]*$/, ""));
+}
 
 export type Found = { course: Course; path?: string };
 const found = new Map<string, Promise<Found>>();
@@ -73,12 +80,12 @@ export async function save(r: Route, draft: RouteDraft) {
 }
 
 const many = (n: number, one: string) => `${n} new ${one}${n === 1 ? "" : "s"}`;
-/** Reads the page of a course that is still going on, and says what has come. */
-export async function again(r: Route) {
+/** Reads the page of a course that is still going on, and says what has come. `html` as above: some show nothing to a machine. */
+export async function again(r: Route, html?: string) {
   const url = r.own!.url!;
   const wait = toast(`Looking again at ${siteOf(url)}`, { stay: true });
   try {
-    const now = await api.post<{ route: Route; steps: string[]; links: number }>(`/routes/${r.id}/again`, {});
+    const now = await api.post<{ route: Route; steps: string[]; links: number }>(`/routes/${r.id}/again`, { html });
     roadmap.put(r.id, now.route);
     forget(url);
     const { steps, links } = now;
@@ -90,8 +97,11 @@ export async function again(r: Route) {
         ? `Nothing new on ${siteOf(url)}`
         : `${news}${steps.length ? `: ${steps.slice(0, 2).join(", ")}${steps.length > 2 ? " and more" : ""}` : ""}`,
     );
-  } catch (e) {
-    fail(e);
+  } catch (e: any) {
+    if (e.status !== 502 || html) return fail(e);
+    const open = () => void openSpace({ name: r.title, route: r.id, path: r.path, front: page }, page);
+    const page = { kind: "site" as const, url, title: r.title };
+    toast(e.message, { kind: "bad", action: { label: "Open its page and look from there", run: open } });
   } finally {
     dismiss(wait);
   }

@@ -12,7 +12,7 @@ import {
 } from "@lucide/svelte";
 import type { Component } from "svelte";
 import type { LinkKind } from "../../../../shared/course";
-import type { RouteLink } from "../../../../shared/types";
+import type { RouteLink, RouteStep } from "../../../../shared/types";
 
 export const looks: Record<LinkKind, { icon: Component<any>; one: string; many: string }> = {
   page: { icon: FileText, one: "Page", many: "Pages" },
@@ -31,8 +31,19 @@ export const long = (s: number) => {
   const [h, m] = [Math.floor(s / 3600), Math.floor(s / 60) % 60];
   return (h ? `${h}:${two(m)}` : `${m}`) + ":" + two(Math.floor(s % 60));
 };
+/** "Lecture 4", where the page has numbered it. */
+export const rankOf = (s: RouteStep) => (s.no && s.what ? `${s.what[0].toUpperCase()}${s.what.slice(1)} ${s.no}` : "");
+/** Whether there is more to say of a step than its name: one page behind it says nothing new. */
+export const tells = (links: Pick<RouteLink, "kind">[] = []) =>
+  links.length > 1 || (!!links[0] && links[0].kind !== "page");
+/** As wide as the longest number of the steps, or nothing where none has one. */
+export const room = (steps: { no?: string }[]) => {
+  const most = Math.max(0, ...steps.map((s) => s.no?.length ?? 0));
+  return most ? `calc(${most}ch + 14px)` : "0px";
+};
 /** What there is for a step, in a few words: "Video, slides and 3 readings". */
 export function inShort(links: Pick<RouteLink, "kind">[]) {
+  if (!tells(links)) return "";
   const all = [...Map.groupBy(links, (l) => l.kind)].map(([k, l]) =>
     l.length === 1 || looks[k].one === looks[k].many
       ? looks[k].one.toLowerCase()

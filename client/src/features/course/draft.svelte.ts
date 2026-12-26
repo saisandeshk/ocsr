@@ -44,7 +44,7 @@ export class Draft {
       return [{ kind, n: all.length, on: all.some((l) => l.on) }];
     });
   });
-  says = $derived(summary(this.stages.map((g) => ({ title: g.title, steps: g.steps.filter(isOn) as any }))));
+  says = $derived(summary(this.stages.map((g) => ({ steps: g.steps.filter(isOn) }))));
 
   static of(c: Course, path?: string) {
     const d = new Draft();

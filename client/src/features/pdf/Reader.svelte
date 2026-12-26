@@ -180,6 +180,14 @@
       if (r?.file) void r.ahead();
     }, 700);
   });
+  /** Whoever comes to the last page from the one before has read up to there. Who leaps there has not. */
+  let before = 0;
+  $effect(() => {
+    const now = r?.info && active ? r.here.page : 0;
+    if (now === before) return;
+    if (now > 1 && now === info?.pages && before && before >= now - 2) emit("last-page", { id: source.id });
+    before = now;
+  });
   $effect(() =>
     on("pdf-marks", (e) => {
       if (r && e.id === r.id) r.marks = e.marks;

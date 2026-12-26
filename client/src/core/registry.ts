@@ -91,6 +91,9 @@ export type Finder = {
   order: number;
   /** Has something to offer before anything is typed too. `q` is empty then. */ first?: boolean;
   find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]>;
+  /** What can be done with an address that was pasted, besides opening it. */ link?: (
+    url: string,
+  ) => Found | undefined;
 };
 export const finders: Finder[] = [];
 export const registerFinder = (f: Finder) => {

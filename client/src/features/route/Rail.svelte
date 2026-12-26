@@ -1,7 +1,7 @@
 <script lang="ts">
   // The route you are on, stage by stage, with the steps of the stage you are in. The dot on the line marks what is in front of you.
   import { tick } from "svelte";
-  import { Check, ChevronRight } from "@lucide/svelte";
+  import { Check, ChevronRight, Milestone } from "@lucide/svelte";
   import type { State } from "../../../../shared/progress";
   import { loadProgress, roadmap } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
@@ -58,10 +58,12 @@
 
 {#if r}<div class="rail" bind:this={nav} data-path={r.path}>
     <button class="line" onclick={() => openRoute(r)} {@attach tip("Show the whole route")}>
-      <span class="sign small">{roadmap.path(r.path)?.code}</span><span class="cut">{r.title}</span>
+      {#if r.own}<Milestone size={16} strokeWidth={1.75} />{:else}<span class="sign small">
+          {roadmap.path(r.path)?.code}
+        </span>{/if}<span class="cut">{r.title}</span>
     </button>
     <ol role="tree" tabindex="-1" aria-label={r.title} onkeydown={key}>
-      {#each r.stages as g, i (g.title)}{const wide = $derived(isOpen(i)),
+      {#each r.stages as g, i (i)}{const wide = $derived(isOpen(i)),
           n = $derived(g.steps.filter(isDone).length)}
         <li role="none">
           <button
@@ -92,7 +94,7 @@
                   tabindex="-1"
                   onclick={() => open(p)}
                 >
-                  <span class="two"><i>{verb(p.at)}</i> {p.at.title}</span>{#if did}<Check
+                  <span class="two"><i>{r.own ? p.at.no : verb(p.at)}</i> {p.at.title}</span>{#if did}<Check
                       size={12}
                       strokeWidth={2.25}
                       aria-label="Done"
@@ -131,6 +133,10 @@
   }
   .line:hover {
     color: var(--ink);
+  }
+  .line > :global(svg) {
+    flex: none;
+    color: var(--path);
   }
   ol {
     outline: none;

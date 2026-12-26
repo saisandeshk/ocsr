@@ -4,6 +4,7 @@
   import { desk } from "../../core/desk.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import Links from "../course/Links.svelte";
   import Station from "../topic/Station.svelte";
   import { after, current, goOn, here, isDone, isThrough, openRoute, openStep, verb } from "./route.svelte";
   import Said from "./Said.svelte";
@@ -14,15 +15,17 @@
   const reads = $derived(p?.at.kind === "lesson" || p?.at.kind === "link");
   const stage = $derived(p && p.route.stages[p.stage]);
   const through = $derived(!!p && isThrough(p.route, p.stage));
-  const folded = $derived(desk.ws?.folds?.guide === false);
+  /** On a route of one's own there is nothing to say about a step with one link but its name. */
+  const bare = $derived(!!r?.own && (p?.at.links?.length ?? 0) < 2);
+  const folded = $derived(bare || desk.ws?.folds?.guide === false);
   const fold = () => desk.set({ folds: { ...desk.ws?.folds, guide: folded } });
 </script>
 
 {#if r && p && stage}<section class={["guide", { folded }]} data-path={r.path} aria-label="Your route">
     <button class="where" onclick={() => openRoute(r)} {@attach tip("Show the whole route")}>
       <Station state={did ? "known" : "underway"} size={14} ground="var(--bg)" /><span class="cut">
-        {stage.title}
-      </span><small>{p.step + 1} of {stage.steps.length}</small>
+        {r.own ? p.at.title : stage.title}
+      </span><small class="cut">{r.own ? `${stage.title}, ` : ""}{p.step + 1} of {stage.steps.length}</small>
     </button>
     <div class="go">
       {#if did || reads}<Button size="s" look={did ? "path" : "line"} onclick={(e) => e.detail < 2 && goOn(p)}>
@@ -34,16 +37,16 @@
           label="Go on without it, to: {next.at.title}"
           onclick={() => goOn(p)}
         />{/if}
-      <button
-        class="fold"
-        aria-expanded={!folded}
-        aria-label={folded ? "Show what to do" : "Fold away what to do"}
-        onclick={fold}
-      >
-        <ChevronDown size={14} strokeWidth={1.75} />
-      </button>
+      {#if !bare}<button
+          class="fold"
+          aria-expanded={!folded}
+          aria-label={folded ? "Show what to do" : "Fold away what to do"}
+          onclick={fold}
+        >
+          <ChevronDown size={14} strokeWidth={1.75} />
+        </button>{/if}
     </div>
-    {#if !folded}<p>
+    {#if folded}{:else if r.own}<div class="links"><Links place={p} front={here.link} most={7} /></div>{:else}<p>
         {#if through}<b>You have made: {stage.gives[0].toLowerCase() + stage.gives.slice(1)}.</b>{:else}<Said
             text={p.at.do}
           />{/if}
@@ -100,7 +103,8 @@
     flex: none;
   }
   .where small {
-    flex: none;
+    flex: 0 1 auto;
+    line-height: 1.5;
     color: var(--ink-4);
     font: var(--t-label);
   }
@@ -115,6 +119,10 @@
   b {
     color: var(--ink);
     font-weight: 500;
+  }
+  .links {
+    grid-column: 1 / -1;
+    margin: 4px 26px 0 15px;
   }
   /* In a narrow pane the name of the stage needs the room. */
   @container (width < 300px) {

@@ -3,7 +3,7 @@ import { ListPlus, Milestone, PenLine, Plus, RotateCw } from "@lucide/svelte";
 import { roadmap } from "../../core/atlas.svelte";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { registerLookup, registerScreen, type Found } from "../../core/registry";
+import { registerFinder, registerLookup, registerScreen, type Found } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
 import { here, routeOf } from "../route/route.svelte";
 import { add, again, canAdd, follow, listOf } from "./course.svelte";
@@ -72,6 +72,17 @@ command(
     run: () => again(here.route!),
   },
 );
+// A playlist that is pasted is followed at once, if one wants to.
+registerFinder({
+  id: "course",
+  heading: "Course",
+  order: 50,
+  find: () => [],
+  link: (url) =>
+    listOf(url)
+      ? { title: "Follow the whole playlist as a course", icon: Milestone, run: () => follow(listOf(url)!) }
+      : undefined,
+});
 registerLookup({
   id: "course.add",
   placeholder: "Which route? Or a name for a new one",

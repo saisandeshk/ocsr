@@ -4,6 +4,7 @@
   import type { State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
   import { go } from "../../core/router.svelte";
+  import { rankOf, inShort } from "../course/kinds";
   import Station from "../topic/Station.svelte";
   import { current, doneOn, isDone, isThrough, openStep, placesOf, verb } from "./route.svelte";
   import Said from "./Said.svelte";
@@ -32,18 +33,25 @@
         {done} of {placesOf(r).length}
       </small>
     </h2>
-    <ol class={{ more: from + WIDE < r.stages.length }}>
-      {#each r.stages.slice(from, from + WIDE) as g, k (g.title)}{const i = $derived(from + k)}
-        <li class={{ past: isThrough(r, i), on: i === now?.stage }}>
-          <button onclick={() => go("/route/" + r.id)}>
-            <Station state={stateOf(i)} size={16} ground="var(--bg)" /><span>{g.title}</span>
-          </button>
-        </li>{/each}
-    </ol>
+    {#if r.stages.length > 1}<ol class={{ more: from + WIDE < r.stages.length }}>
+        {#each r.stages.slice(from, from + WIDE) as g, k (from + k)}{const i = $derived(from + k)}
+          <li class={{ past: isThrough(r, i), on: i === now?.stage }}>
+            <button onclick={() => go("/route/" + r.id)}>
+              <Station state={stateOf(i)} size={16} ground="var(--bg)" /><span>{g.title}</span>
+            </button>
+          </li>{/each}
+      </ol>{/if}
     {#if now}<button class="step" onclick={() => openStep(now)}>
         <span class="mark"><ArrowRight size={16} strokeWidth={1.75} /></span><b>{verb(now.at)}: {now.at.title}</b>
-        <span class="do"><Said text={now.at.do} plain /></span>
-      </button>{:else}<p>
+        <span class="do">
+          {#if now.at.links}{[rankOf(now.at), inShort(now.at.links)].filter(Boolean).join(". ")}{:else}<Said
+              text={now.at.do}
+              plain
+            />{/if}
+        </span>
+      </button>{:else if !r.stages.some((g) => g.steps.length)}<p>
+        There is nothing in it yet. <button onclick={() => go("/follow/" + r.id)}>Put something in</button>
+      </p>{:else}<p>
         You have been all the way. <button onclick={() => go("/route/" + r.id)}>See where it goes from here</button>
       </p>{/if}
   </section>{/if}

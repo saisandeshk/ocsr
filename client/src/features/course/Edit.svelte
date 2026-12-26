@@ -13,6 +13,7 @@
     Plus,
     X,
   } from "@lucide/svelte";
+  import { flushSync } from "svelte";
   import type { LinkKind } from "../../../../shared/course";
   import Button from "../../ui/Button.svelte";
   import { grab } from "../../ui/grab";
@@ -20,13 +21,13 @@
   import { tip } from "../../ui/tip";
   import { siteOf } from "./course.svelte";
   import { isOn, type Draft, type Link, type Stage, type Step } from "./draft.svelte";
-  import { long, looks } from "./kinds";
+  import { long, looks, room } from "./kinds";
   let { draft, full = false }: { draft: Draft; full?: boolean } = $props();
-  // So many that nobody reads them one below the other: the stages are enough at first.
+  // So many that nobody reads them one below the other: the first stage shows how it is, and a line of each what is in it.
   // svelte-ignore state_referenced_locally
-  const many = draft.steps.length > 80;
+  const many = draft.steps.length > 90 && draft.stages.length > 3;
   let folds = $state<Record<number, boolean>>({});
-  const isOpen = (g: Stage) => folds[g.id] ?? !many;
+  const isOpen = (g: Stage) => folds[g.id] ?? (!many || g === draft.stages[0]);
   /** The step whose links are shown, and the one that gets another. */
   let wide = $state(0);
   let more = $state(0);
@@ -99,13 +100,12 @@
     const by = { ArrowUp: -1, ArrowDown: 1 }[e.key] as 1 | -1 | undefined;
     if (!by) return;
     e.preventDefault();
-    const grip = e.currentTarget as HTMLElement;
     draft.move(s.id, by);
-    requestAnimationFrame(() => {
-      const now = grip.isConnected ? grip : list.querySelector<HTMLElement>(`[data-step="${s.id}"] .grip`);
-      now?.focus({ preventScroll: true });
-      now?.scrollIntoView({ block: "nearest" });
-    });
+    flushSync();
+    // Whoever moves loses the keys, and in another stage it is another row.
+    const grip = list.querySelector<HTMLElement>(`[data-step="${s.id}"] .grip`);
+    grip?.focus({ preventScroll: true });
+    grip?.scrollIntoView({ block: "nearest" });
   }
 
   const menu = (s: Step, g: Stage): Item[] => [
@@ -148,7 +148,7 @@
   </button>
 {/snippet}
 
-<ol class={["stages", { full, held }]} bind:this={list}>
+<ol class={["stages", { full, held, many }]} style:--no={room(draft.steps)} bind:this={list}>
   {#each draft.stages as g (g.id)}{const on = $derived(g.steps.filter(isOn).length),
       open = $derived(isOpen(g))}
     <li class={["stage", { off: g.steps.length > 0 && !on }]}>
@@ -158,7 +158,7 @@
             `All of ${g.title}`,
             () => draft.tick(g.steps, on < g.steps.length),
             on > 0 && on < g.steps.length,
-          )}{:else}<button
+          )}{:else if draft.stages.length < 2}<i></i>{:else}<button
             class="tick"
             aria-label="Remove this stage"
             onclick={() => draft.stages.splice(draft.stages.indexOf(g), 1)}
@@ -186,12 +186,18 @@
             </Menu>
           </span>{/if}
         <button class="fold" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
-          <span class="num">{on === g.steps.length ? on : `${on} of ${g.steps.length}`}</span><ChevronRight
+          <span class="num">{on < g.steps.length ? `${on} of ${g.steps.length}` : on || ""}</span><ChevronRight
             size={14}
             strokeWidth={1.75}
             aria-label={open ? "Fold" : "Unfold"}
           />
         </button>
+        {#if !open}<button class="inside cut" tabindex="-1" onclick={() => (folds[g.id] = true)}>
+            {g.steps
+              .filter(isOn)
+              .map((s) => s.title)
+              .join(", ")}
+          </button>{/if}
       </div>
       {#if open}<ol class="steps">
           {#each g.steps as s (s.id)}{const wanted = $derived(isOn(s))}
@@ -205,7 +211,7 @@
                   <GripVertical size={14} strokeWidth={1.75} />
                 </button>{/if}
               {@render tick(wanted, s.title, () => draft.tick([s], !wanted))}
-              <span class="no num">{s.no ?? ""}</span>
+              <span class="no">{s.no ?? ""}</span>
               <textarea
                 class="name"
                 rows="1"
@@ -274,7 +280,7 @@
                     </li>{/if}
                 </ul>{/if}
             </li>{/each}
-          {#if full}<li class="add">
+          {#if full}<li class={["add", { always: !g.steps.length || g === draft.stages.at(-1) }]}>
               <Plus size={14} strokeWidth={1.75} /><input
                 placeholder="Paste a link, or name something to do"
                 aria-label="One more step in {g.title || 'this stage'}"
@@ -300,6 +306,13 @@
   .stages {
     display: grid;
     gap: 18px;
+    margin-left: -7px; /* The boxes stand below the title, not the room around them. */
+  }
+  .many {
+    gap: 8px;
+  }
+  .many .steps {
+    margin-bottom: 14px;
   }
   .stages.held {
     cursor: grabbing;
@@ -347,17 +360,17 @@
     place-items: center;
     width: 16px;
     height: 16px;
-    border: 1.5px solid var(--line-3);
+    border: 1px solid var(--line-3);
     border-radius: 5px;
-    color: var(--on-path);
-    transition: background var(--fast);
+    color: var(--path);
+  }
+  /* All of them are ticked at first, so a tick is quiet, and what was left out is what one sees. */
+  .tick:is([aria-checked="true"], [aria-checked="mixed"]) i {
+    border-color: transparent;
+    background: var(--path-soft);
   }
   .tick:hover i {
-    border-color: var(--ink-4);
-  }
-  .tick:is([aria-checked="true"], [aria-checked="mixed"]) i {
     border-color: var(--path);
-    background: var(--path);
   }
   .grip {
     display: grid;
@@ -376,13 +389,12 @@
     opacity: 1;
   }
   .no {
+    width: var(--no);
+    overflow: hidden;
     padding-top: 6px;
     color: var(--ink-4);
-    font-size: 12px;
-    line-height: 18px;
-  }
-  .no:not(:empty) {
-    min-width: 28px;
+    font: 400 12px/18px var(--mono);
+    font-feature-settings: "tnum";
   }
   .name {
     width: 100%;
@@ -412,6 +424,17 @@
   .off > .no,
   .off > .head .name {
     color: var(--ink-4);
+  }
+  .inside {
+    grid-column: 2 / 3;
+    margin-top: -3px;
+    padding-bottom: 6px;
+    color: var(--ink-4);
+    font: 400 13px/1.45 var(--sans);
+    text-align: left;
+  }
+  .inside:hover {
+    color: var(--ink-2);
   }
   .fold,
   .links {
@@ -456,8 +479,7 @@
     padding: 2px 0 2px 6px;
     opacity: 0;
   }
-  :is(.row, .head):is(:hover, :focus-within) > .side,
-  .side:has([aria-expanded="true"]) {
+  :is(.row, .head):is(:hover, :focus-within) > .side {
     opacity: 1;
   }
   .all {
@@ -497,6 +519,10 @@
   .add > :global(svg),
   .another > :global(svg) {
     justify-self: center;
+  }
+  /* Between the stages a plus is enough, until somebody comes near. */
+  .stage:not(:hover, :focus-within) .add:not(.always) ::placeholder {
+    color: transparent;
   }
   .add input,
   .another input {

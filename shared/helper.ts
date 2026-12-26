@@ -130,7 +130,9 @@ export type SiteAsk =
       /** Only what stands under this heading, by its number among the parts. */ part?: number;
     }
   /** What its sections are called, and where they begin. */
-  | { ask: "parts" };
+  | { ask: "parts" }
+  /** How it is built, for the desk to find a course in it. */
+  | { ask: "page" };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -158,6 +160,8 @@ export type SiteSays =
   | { say: "looks"; text: string }
   /** `y`: how far down the page it begins, in pixels. */
   | { say: "parts"; list: { title: string; depth: number; y: number }[] }
+  /** Its headings, rows, items and links as they can be seen, in as little HTML as shared/outline.ts needs. */
+  | { say: "page"; html: string }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 }
