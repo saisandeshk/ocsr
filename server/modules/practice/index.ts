@@ -29,7 +29,7 @@ import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
 import { Files, fromPython } from "../run/problems.ts";
-import { EVERYBODY, held, launch, words } from "../run/guard.ts";
+import { EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasTests, langs } from "./langs.ts";
@@ -68,7 +68,16 @@ class Warm {
     const p = (this.p = spawn(...held(this.python, ["-u", join(import.meta.dirname, "pytester.py")]), {
       stdio: ["pipe", "pipe", "ignore"],
       detached: true,
-      env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1", MPLBACKEND: "Agg", OMP_NUM_THREADS: "2" },
+      env: {
+        ...process.env,
+        PYTHONDONTWRITEBYTECODE: "1",
+        MPLBACKEND: "Agg",
+        OMP_NUM_THREADS: "2",
+        // The threads of PyTorch and numpy wait for each other by turning in circles. On a machine that has other work the one that is
+        // waited for gets no turn then: a network that trains in two seconds took nine minutes beside eleven others, and twelve seconds
+        // when they sleep.
+        OMP_WAIT_POLICY: "PASSIVE",
+      },
     }));
     p.stdout!.on("data", (d) => {
       const l = (this.rest + d).split("\n");
@@ -108,6 +117,7 @@ class Warm {
       env?: Record<string, string>;
       /** More folders with modules of the project, and the outermost that belongs to it. */ above: string[];
       top: string;
+      /** How many kilobytes it may take, with all that it starts. */ most: number;
     },
     on: (m: any) => void,
     signal?: AbortSignal,
@@ -284,6 +294,7 @@ export default function (app: App) {
         env,
         above,
         top: dir,
+        most: room(),
       },
       (m) => {
         if (m.count !== undefined) out.total = m.count;
@@ -301,11 +312,13 @@ export default function (app: App) {
         name: n < out.total ? "The next test" : "Your code",
         id: "end",
         ok: false,
-        message: end.late
-          ? "It did not come to an end within a minute."
-          : end.signal
-            ? `Python itself was stopped by signal ${end.signal}.`
-            : "Python stopped before the tests were done.",
+        message: end.full
+          ? FULL
+          : end.late
+            ? "It did not come to an end within a minute."
+            : end.signal
+              ? `Python itself was stopped by signal ${end.signal}.`
+              : "Python stopped before the tests were done.",
       });
     }
     return out;

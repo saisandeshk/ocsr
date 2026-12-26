@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
-import { basename, delimiter, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { cache } from "../../config.ts";
 import { bins } from "../../libs.ts";
 
@@ -216,15 +216,13 @@ export async function launch(
         return null;
       },
     };
-  // Room for everything but the machine itself.
-  const limit = Math.max(512 << 10, Math.round((available() * 0.6) / 1024));
   return {
     file: g,
     args: [
       "-o",
       report,
       "-m",
-      String(limit),
+      String(room()),
       ...(o.name ? ["-n", o.name] : []),
       ...(alias ? ["-l", alias] : []),
       ...(o.fixed ? ["-s"] : []),
@@ -242,12 +240,30 @@ export async function launch(
     },
   };
 }
+/** The most that a program may take, in kilobytes: room for everything but the machine itself. Without it a list that grows without end
+ *  takes all there is, and the system then ends whatever it likes: the desk, and what else its owner has running for days. */
+export const room = () => Number(process.env.OCSR_ROOM) || Math.max(512 << 10, Math.round((available() * 0.6) / 1024));
+/** What is free: on the machine, and of what the desk may take of it, where it is a service or in a container. */
 function available() {
+  let free: number;
   try {
-    return Number(/MemAvailable:\s+(\d+)/.exec(readFileSync("/proc/meminfo", "utf8"))![1]) * 1024;
+    free = Number(/MemAvailable:\s+(\d+)/.exec(readFileSync("/proc/meminfo", "utf8"))![1]) * 1024;
   } catch {
     return freemem();
   }
+  try {
+    for (let at = /^0::(.*)$/m.exec(readFileSync("/proc/self/cgroup", "utf8"))![1]; ; at = dirname(at)) {
+      const read = (f: string) => readFileSync(join("/sys/fs/cgroup", at, f), "utf8");
+      const most = existsSync(join("/sys/fs/cgroup", at, "memory.max")) ? Number(read("memory.max")) : NaN; // or "max"
+      if (most > 0) {
+        // What it keeps of files counts as well, and is given back when somebody needs it.
+        const files = [...read("memory.stat").matchAll(/^(?:in)?active_file (\d+)$/gm)];
+        free = Math.min(free, most - Number(read("memory.current")) + files.reduce((n, m) => n + Number(m[1]), 0));
+      }
+      if (at === "/" || at === ".") break;
+    }
+  } catch {} // no such groups here
+  return free;
 }
 
 /** The same without a terminal, for tests and checks: standard output and standard error apart, or `joined` in one pipe, in the order they were written. */

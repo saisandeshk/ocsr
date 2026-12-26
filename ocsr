@@ -110,6 +110,8 @@ Restart=always
 RestartSec=2
 KillMode=mixed
 TimeoutStopSec=10
+MemoryMax=$(awk '/^MemTotal/ { print int($2 * 0.8) }' /proc/meminfo)K
+OOMPolicy=continue
 
 [Install]
 WantedBy=default.target"

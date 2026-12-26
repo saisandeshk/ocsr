@@ -214,6 +214,49 @@ async function until(what: string, f: () => boolean, ms = 15_000) {
   for (const end = Date.now() + ms * patience; !f(); await new Promise((r) => setTimeout(r, 100)))
     assert.ok(Date.now() < end, "waited in vain: " + what);
 }
+test("a solution that takes more and more memory is stopped, and so is what it starts; the next one is checked as ever", async () => {
+  const d = await startDesk({ env: { OCSR_ROOM: "500000" } }); // kilobytes
+  try {
+    const { id } = (await d.api("POST", "/workspaces", { name: "Room" })).data;
+    const put = (file: string, text: string) => d.api("PUT", `/workspaces/${id}/file/${file}`, { text });
+    const check = async (text: string) => {
+      await put("many.py", text);
+      return (await d.api("POST", "/check/" + id, { path: "many.py" })).data as Checked;
+    };
+    await put(
+      "test_many.py",
+      "from many import many\n\n\ndef test_first():\n    assert True\n\n\ndef test_many():\n    assert many(3) == 3\n",
+    );
+    const grow = `import time
+
+rows = []
+
+
+def many(n):
+    while True:
+        rows.append("x" * (1 << 20) + str(len(rows)))
+        time.sleep(0.001)
+`;
+    await put("grow.py", grow + "\n\nmany(1)\n");
+    const starts = `import pathlib
+import subprocess
+import sys
+
+
+def many(n):
+    return subprocess.run([sys.executable, pathlib.Path(__file__).with_name("grow.py")]).returncode
+`;
+    for (const text of [grow, starts]) {
+      const r = await check(text);
+      assert.deepEqual([r.passed, r.total], [1, 2]);
+      assert.match(r.results.at(-1)!.message!, /more memory than there is.*grows without end/);
+    }
+    const fine = await check("def many(n):\n    return n\n");
+    assert.deepEqual([fine.passed, fine.total], [2, 2]);
+  } finally {
+    await d.stop();
+  }
+});
 test("whoever runs a test may be killed: the test does not run on by itself", async (t) => {
   const own = await startDesk();
   t.after(own.stop);

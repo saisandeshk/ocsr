@@ -2,7 +2,7 @@
 // calls it here: the guard is built with a process in its place that does not exist, and what it does then is the same.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { before, test } from "node:test";
 import { which } from "../server/modules/run/guard.ts";
@@ -58,6 +58,34 @@ test("the desk and what watches over a program cannot be signalled by it", { ski
   const r = spawnSync("sh", ["-c", `"${guard}" -k "${ask}" p 15; echo " and lives"`], { encoding: "utf8" });
   assert.equal(r.stdout, `${EPERM} and lives\n`);
   assert.deepEqual(run(ask, "p", "9"), [EPERM, 0, null]);
+});
+test("a program that takes more and more memory is ended with all that it has started", { skip }, () => {
+  const grow = join(dir, "grow");
+  writeFileSync(
+    grow + ".c",
+    `#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+int main(void)
+{
+    if (!fork()) for (;;) pause();
+    for (;;) memset(malloc(1 << 20), 1, 1 << 20), usleep(500);
+}
+`,
+  );
+  execFileSync("gcc", ["-o", grow, grow + ".c"]);
+  run("-o", "grow.json", "-m", "200000", grow);
+  const r = JSON.parse(readFileSync(join(dir, "grow.json"), "utf8"));
+  assert.equal(r.why, "memory");
+  assert.ok(r.peakKb > 200_000 && r.peakKb < 1_500_000, `it had ${r.peakKb} kB`);
+  const left = readdirSync("/proc").filter((p) => {
+    try {
+      return /^\d+$/.test(p) && readFileSync(`/proc/${p}/cmdline`, "utf8").split("\0")[0] === grow;
+    } catch {
+      return false;
+    }
+  });
+  assert.deepEqual(left, []);
 });
 test("whoever is stopped there is told why", { skip }, async () => {
   const report = { code: -1, signal: 31, why: "", errno: 0, ms: 1, cpuMs: 1, peakKb: 1, sicode: 1, addr: "0" } as const;

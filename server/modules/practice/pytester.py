@@ -166,6 +166,28 @@ def work(q, w):
 
 
 running = {}
+PAGE = os.sysconf("SC_PAGE_SIZE")
+
+
+def memory(pid, exactly=False):
+    """The kilobytes that a process holds with all that it has started. What they share is counted once if it has to be exact."""
+    every, kb = [pid], 0
+    for p in every:
+        try:
+            if exactly:
+                with open(f"/proc/{p}/smaps_rollup") as f: kb += sum(int(l.split()[1]) for l in f if l.startswith("Pss:"))
+            else:
+                with open(f"/proc/{p}/statm") as f: kb += int(f.read().split()[1]) * PAGE >> 10
+            for t in os.listdir(f"/proc/{p}/task"):
+                with open(f"/proc/{p}/task/{t}/children") as f: every += map(int, f.read().split())
+        except (OSError, ValueError): pass  # it has just ended, or this is no Linux
+    return kb
+
+
+def full(x):
+    """Whether it takes more than it may. Looked at four times a second: the fastest fill a few gigabytes in that time."""
+    if not x["most"] or time.time() < x["look"]: return False
+    x["look"] = time.time() + 0.25; return memory(x["pid"]) > x["most"] and memory(x["pid"], True) > x["most"]
 
 
 def main():
@@ -198,7 +220,7 @@ def main():
                         except BaseException as e:  # noqa: BLE001
                             try: os.write(w, (json.dumps({"id": q["id"], "broken": f"{type(e).__name__}: {e}"}) + "\n").encode())
                             finally: os._exit(1)
-                    os.close(w); running[r] = {"id": q["id"], "pid": pid, "until": time.time() + q.get("limit", 60), "said": False, "late": False}
+                    os.close(w); running[r] = {"id": q["id"], "pid": pid, "until": time.time() + q.get("limit", 60), "said": False, "late": False, "most": q.get("most"), "full": False, "look": 0}
             else:
                 x = running[fd]; d = os.read(fd, 1 << 16)
                 if d:
@@ -208,9 +230,10 @@ def main():
                         out.write(l.decode() + "\n")
                 else:
                     os.close(fd); del running[fd]; _, st = os.waitpid(x["pid"], 0)
-                    if not x["said"]: out.write(json.dumps({"id": x["id"], "done": -1, "signal": os.WTERMSIG(st) if os.WIFSIGNALED(st) else 0, "late": x["late"]}) + "\n")
+                    if not x["said"]: out.write(json.dumps({"id": x["id"], "done": -1, "signal": os.WTERMSIG(st) if os.WIFSIGNALED(st) else 0, "late": x["late"], "full": x["full"]}) + "\n")
         for x in running.values():
             if time.time() > x["until"] and not x["late"]: x["late"] = True; kill(x)
+            elif not x["full"] and full(x): x["full"] = True; kill(x)
 
 
 def kill(x):
