@@ -1,5 +1,6 @@
 // A stand-in for YouTube's player: it answers the same messages in the same order as the real one was heard to, and its
-// "video" is a clock. Ids say what happens: "gone…" is refused, "breaks…" stops with an error after a second, once.
+// "video" is a clock. Ids say what happens: "gone…" is refused, "breaks…" stops with an error after a second, once, "slow…" needs
+// a second and a half before there is a picture, and until then it takes a request for captions as badly as the real one.
 import type { BrowserContext } from "playwright-core";
 
 export async function fakeYouTube(
@@ -33,6 +34,7 @@ function play(o: { ids: string[]; id: string; start: number; length: number; wor
   let rate = 1;
   let met = false;
   let timer: any = 0;
+  let starts: any = 0;
   let last = 0;
   const say = (m: object) => parent.postMessage(JSON.stringify({ ...m, id: 1, channel: "widget" }), "*");
   const all = () => ({
@@ -73,10 +75,13 @@ function play(o: { ids: string[]; id: string; start: number; length: number; wor
       });
       if (o.on) words();
     }
-    setTimeout(() => {
-      turn(1);
-      timer = setInterval(tick, 100);
-    }, 60);
+    starts = setTimeout(
+      () => {
+        turn(1);
+        timer = setInterval(tick, 100);
+      },
+      id.startsWith("slow") ? 1500 : 60,
+    );
   };
   const tick = () => {
     const now = performance.now();
@@ -124,7 +129,12 @@ function play(o: { ids: string[]; id: string; start: number; length: number; wor
       if (m === "captions" && k === "track" && v?.languageCode) words();
     },
     addEventListener: () => {},
-    loadModule: () => {},
+    loadModule: () => {
+      if (state !== 3 || !id.startsWith("slow")) return;
+      clearTimeout(starts);
+      stop(-1);
+      say({ event: "onError", info: 5 });
+    },
   };
   addEventListener("message", (e) => {
     const m = JSON.parse(e.data);
