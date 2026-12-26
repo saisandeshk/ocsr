@@ -8,6 +8,7 @@ The tests ask your function `answer`, and then start the program and ask it as a
 | `/words/dragon` | 404 | `application/json` | `{"word": "dragon", "count": 0}` |
 | anything else | 404 | `text/plain` | whatever you like |
 
+- On the page the number stands behind its word, as in `alice 386` or `alice occurs 386 times`.
 - Capitals make no difference, in either place.
 - In the list the largest count comes first, and among equal ones the alphabet.
 - An address can have signs written with `%`: `/words/don%27t` asks for `don't`.

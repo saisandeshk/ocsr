@@ -31,7 +31,10 @@ def place(page, word, count):
     """Where the page says how often this word occurs: the word, and its number as the next one."""
     found = re.search(rf"(?<!\w){re.escape(word)}(?!\w)\D*?(?<!\d){count}(?!\d)", seen(page), re.I)
     if not found:
-        pytest.fail(f"The page does not say that {word} occurs {count} times.", pytrace=False)
+        pytest.fail(
+            f"The page does not say that {word} occurs {count} times. The number has to stand behind the word.",
+            pytrace=False,
+        )
     return found.start()
 
 

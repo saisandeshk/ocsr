@@ -8,7 +8,7 @@ Until now only you could ask your programs something. Write `serve.py`, a websit
 
 The part that speaks to the browser is there already. Yours is `answer`: an address goes in, and out come a status, the kind of text, and the text.
 
-Start it, and look at `http://localhost:8000/` beside your code. The desk offers to open it as soon as the program listens.
+Start it, and look at `http://localhost:8000/` beside your code. The desk offers to open it as soon as the program listens. When the offer is gone, press Ctrl+K, type `localhost:8000`, and press Enter.
 
 ## Example
 
@@ -23,9 +23,11 @@ Content-Length: 31
 {"word": "alice", "count": 386}
 ```
 
-**Try first** — Start what is there, open the page, and type `<b>alice</b>` into the box. Look at the address that the browser asks for now. What would happen if your program put those letters into the page just as they came?
+You will see two lines more, `Server` and `Date`. Python writes them by itself.
 
-**Go on** — Put `HTTPServer` in the place of `ThreadingHTTPServer`. In a terminal, open a connection and say nothing: `nc localhost 8000`. Now ask for the page in the browser. Who is waiting for whom? Do the same with the server that was there before.
+**Try first** — Start what is there, open the page, and type `<b>alice</b>` into the box. Look at the address that the browser asks for now: your program writes a line for it under Output. What would happen if your program put those letters into the page just as they came?
+
+**Go on** — Put `HTTPServer` in the place of `ThreadingHTTPServer`, where it is imported and in the last line. In a terminal, open a connection and say nothing: `nc localhost 8000`. Now ask for the page in the browser. Who is waiting for whom? Do the same with the server that was there before.
 
 ## Concepts to learn
 
@@ -39,7 +41,17 @@ Content-Length: 31
    <details><summary>What stands between the lines about an answer and its text?</summary>An empty line.</details>
    </details>
 
-2. **The status is meant for programs** <!-- use http-status-codes -->
+2. **An address has parts** <!-- use url-path-query-and-percent-encoding -->
+
+   In `/?word=Alice`, the path is `/` and what stands behind the question mark is the query, `word=Alice`. `parse_qs` makes a dictionary of a query. Each name has a list, because it can come more than once: `{"word": ["Alice"]}`. An address has no room for blanks and most other signs, so they are written as `%` and their number: `%27` is an apostrophe. `parse_qs` turns them back by itself. For a path you call `unquote`, and `don%27t` becomes `don't` again.\
+   **Also** — [Python · urllib.parse](https://docs.python.org/3/library/urllib.parse.html)
+
+   <details><summary>Review questions</summary>
+   <details><summary>What does <code>parse_qs("word=")</code> give?</summary>An empty dictionary: names without a value are left out. So ask it with <code>get</code>.</details>
+   <details><summary>Somebody types <code>a&amp;b</code> into the box. Why does the browser not send it as it is?</summary><code>&amp;</code> stands between two parts of a query. So it is sent as <code>%26</code>.</details>
+   </details>
+
+3. **The status is meant for programs** <!-- use http-status-codes -->
 
    200 says that all went well, 404 that there is nothing at this address, and 500 that the server failed. A person sees the page. A program looks at the status first, and has to be able to rely on it.
 
@@ -48,7 +60,7 @@ Content-Length: 31
    <details><summary>Which status has an answer when the server itself made a mistake?</summary>One that begins with 5, such as 500.</details>
    </details>
 
-3. **What a stranger types is text, not a part of your page** <!-- use html-escaping-and-xss -->
+4. **What a stranger types is text, not a part of your page** <!-- use html-escaping-and-xss -->
 
    Somebody can type a tag into your box, or send others a link that has one in it. If you put it into the page as it came, their script runs in the browser of whoever opens it, with everything that person may do on your site. `html.escape` turns `<` into `&lt;`, and the browser shows it as a sign.\
    **Also** — [MDN · Cross-site scripting](https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/XSS)
@@ -59,7 +71,7 @@ Content-Length: 31
    <p><strong>Common misconception</strong> “Only bad people type strange signs.” Names have apostrophes, and people paste whatever they have copied.</p>
    </details>
 
-4. **One server, many visitors** <!-- use one-thread-per-connection -->
+5. **One server, many visitors** <!-- use one-thread-per-connection -->
 
    A server that serves one visitor after the other stands still while the first one says nothing. `ThreadingHTTPServer` gives each connection a thread of its own. That works for hundreds. For tens of thousands it takes other ways, and those are where the study of systems begins.
 

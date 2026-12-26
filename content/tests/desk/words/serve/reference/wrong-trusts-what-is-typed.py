@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 PAGE = """<!doctype html>
 <meta charset="utf-8">
 <title>The words of a book</title>
-<style>body { font: 18px/1.6 system-ui; max-width: 34em; margin: 4em auto }</style>
+<style>body { font: 18px/1.6 system-ui; max-width: 34em; margin: 4em auto; padding: 0 1em }</style>
 <h1>The words of a book</h1>
 <form>
   <input name="word" placeholder="a word" autofocus> <button>How often?</button>
