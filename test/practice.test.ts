@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { differ, type Checked } from "../shared/practice.ts";
+import { asks, differ, type Checked } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -34,6 +34,18 @@ test("where a number has to be about right, only what is far off is a difference
   );
   assert.equal(d.b.map((p) => p[0]).join(""), "about [-3.0, 2.0, 1.0]");
   assert.deepEqual(marked(differ("2.0001", "about 2.0").a), ["2.0001"], "when that is all there is, it is told");
+  const n = differ("[nan,  0.]", "about [1.0, 0.0]");
+  assert.deepEqual([marked(n.a), marked(n.b)], [["nan"], ["1.0"]], "numpy fills its columns with spaces");
+});
+test("a test that asks for more than 0.15 does not say that it expects 0.15", () => {
+  assert.deepEqual(["==", undefined, ">", "<=", "!=", "in"].map(asks), [
+    "Expected",
+    "Expected",
+    "More than",
+    "At most",
+    "Not",
+    "In",
+  ]);
 });
 test("differences are told word by word", () => {
   const x = differ("the 3 cats", "the 4 cats");

@@ -16,7 +16,7 @@
     Trash2,
     X,
   } from "@lucide/svelte";
-  import { differ, type OwnCase, type Result } from "../../../../shared/practice";
+  import { asks, differ, type OwnCase, type Result } from "../../../../shared/practice";
   import { langOf } from "../../../../shared/syntax";
   import type { Doc } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
@@ -125,9 +125,7 @@
       {@render text(t.got ?? "", d.a, "got")}
     </div>
     <div>
-      <span class="label">
-        {t.op === "is close to" ? "Close to" : t.op === "prints, in any order" ? "In any order" : "Expected"}
-      </span>
+      <span class="label">{asks(t.op)}</span>
       {@render text(t.want ?? "", d.b, "want")}
     </div>
   </div>{/snippet}
@@ -546,11 +544,13 @@
   }
   .two {
     display: grid;
-    gap: 2px 16px;
+    grid-template-columns: minmax(62px, max-content) minmax(0, 1fr);
+    gap: 2px 12px;
   }
   .two > div {
     display: grid;
-    grid-template-columns: 74px minmax(0, 1fr);
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: baseline;
   }
   .two .label {
@@ -562,6 +562,7 @@
   }
   .big > div {
     display: block;
+    grid-column: auto;
   }
   .big pre {
     max-height: 320px;
