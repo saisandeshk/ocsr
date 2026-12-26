@@ -1,0 +1,175 @@
+// What each line of a Python program made when it ran last, written at its end: `h = self.emb(x)` made (32, 16, 32). It stays with
+// its line while the file is written on, and goes when the line itself is changed.
+import type * as M from "monaco-editor";
+import type { Checked } from "../../../../shared/practice";
+import type { RunState, Shape, Shapes } from "../../../../shared/types";
+import { on } from "../../core/events.svelte";
+import { prefs } from "../../core/prefs.svelte";
+import { ide } from "../../ide/ide.svelte";
+import "./shapes.css";
+
+type Hint = Shape & { id?: string; shown?: boolean; run: string };
+const GAP = "\u00a0\u00a0\u00a0";
+
+/** One value: "(32, 16) int64". */
+const value = ([, shape, type]: Shape["of"][number]) =>
+  `${shape === "()" ? "one number" : shape}${type ? ` ${type}` : ""}`;
+export function said(s: Shape): string {
+  const values = s.of.map(value);
+  const same = values.length > 1 && values.every((v) => v === values[0]);
+  const names = s.of.map(([n]) => n);
+  if (s.kind === "back") return `→ ${values[0]}`;
+  if (s.kind === "given")
+    return same ? `${names.join(", ")} ${values[0]}` : names.map((n, i) => `${n} ${values[i]}`).join(", ");
+  // The names stand on the left of the line already, in the same order.
+  if (same && values[0][0] === "(") return `each ${values[0]}`;
+  return values.length === 1 || values.every((v) => /^\d+$/.test(v))
+    ? values.join(", ")
+    : names.map((n, i) => `${n} ${values[i]}`).join(", ");
+}
+
+class Hints {
+  private files = new Map<string, Hint[]>();
+  private run = "";
+
+  /** A run of a program begins: what it says replaces what the last one said, line by line. */
+  private begin(id: string) {
+    this.run = id;
+  }
+  private hear(more: Shapes) {
+    for (const [path, list] of Object.entries(more)) {
+      const old = this.files.get(path) ?? [];
+      const model = ide.model(path);
+      const next = new Map(old.map((h) => [`${h.text}\n${h.line}\n${h.kind}`, h]));
+      const taken = new Set<Hint>();
+      for (const s of list) {
+        const line = model ? this.find(model, s) : s.line;
+        const there = old.find((h) => h.kind === s.kind && h.line === (line || s.line) && !taken.has(h));
+        const hint: Hint = { ...s, line: line || s.line, id: there?.id, run: this.run };
+        if (there) {
+          next.delete(`${there.text}\n${there.line}\n${there.kind}`);
+          taken.add(there);
+        }
+        next.set(`${hint.text}\n${hint.line}\n${hint.kind}`, hint);
+      }
+      this.files.set(path, [...next.values()]);
+      if (model) this.draw(path, model);
+    }
+  }
+  /** What the program did not come to this time is not known any more. */
+  private end(id: string, main: string) {
+    if (id !== this.run) return;
+    for (const [path, list] of this.files) {
+      const model = ide.model(path);
+      const gone = list.filter((h) => h.run !== id);
+      if (!gone.length || (path !== main && gone.length === list.length)) continue;
+      if (model)
+        model.deltaDecorations(
+          gone.flatMap((h) => h.id ?? []),
+          [],
+        );
+      this.files.set(
+        path,
+        list.filter((h) => h.run === id),
+      );
+    }
+  }
+  /** Where the line stands by now: the file may have been written on since the program began. */
+  private find(model: M.editor.ITextModel, s: Shape): number {
+    const has = (n: number) => n >= 1 && n <= model.getLineCount() && model.getLineContent(n).trim() === s.text;
+    for (let d = 0; d < 300; d++) {
+      if (has(s.line + d)) return s.line + d;
+      if (has(s.line - d)) return s.line - d;
+    }
+    return 0;
+  }
+  draw(path: string, model: M.editor.ITextModel) {
+    const list = this.files.get(path);
+    if (!list) return;
+    for (const h of list)
+      h.shown = !!prefs.shapes && h.line <= model.getLineCount() && model.getLineContent(h.line).trim() === h.text;
+    const ids = model.deltaDecorations(
+      list.flatMap((h) => h.id ?? []),
+      list.map((h) => {
+        const line = Math.min(h.line, model.getLineCount());
+        const column = model.getLineMaxColumn(line);
+        return {
+          range: { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column },
+          options: {
+            description: "shape",
+            showIfCollapsed: true,
+            stickiness: 1,
+            after: h.shown
+              ? { content: GAP + said(h).slice(0, 110), inlineClassName: "shape-says", cursorStops: 3 as any }
+              : undefined,
+          },
+        };
+      }),
+    );
+    list.forEach((h, i) => (h.id = ids[i]));
+  }
+  /** Somebody writes. A line that reads otherwise now may make something else. */
+  private changed(path: string) {
+    const model = ide.model(path);
+    const list = this.files.get(path);
+    if (!model || !list?.length) return;
+    let turned = false;
+    for (const h of list) {
+      const at = h.id && model.getDecorationRange(h.id);
+      if (at) h.line = at.startLineNumber;
+      turned ||=
+        h.shown !== (!!prefs.shapes && model.getLineContent(Math.min(h.line, model.getLineCount())).trim() === h.text);
+    }
+    if (turned) this.draw(path, model);
+  }
+  redraw() {
+    for (const path of this.files.keys()) {
+      const model = ide.model(path);
+      if (model) this.draw(path, model);
+    }
+  }
+  /** What a name held the last time, at this line or before it in the same function. */
+  about(path: string, name: string, line: number): Shape["of"][number] | null {
+    const near = (this.files.get(path) ?? []).filter(
+      (h) => h.shown && h.line <= line && h.of.some((o) => o[0] === name),
+    );
+    return near.sort((a, b) => b.line - a.line)[0]?.of.find((o) => o[0] === name) ?? null;
+  }
+  listen() {
+    on("running", (s: RunState) => this.begin(s.id));
+    on("shapes", (more: Shapes) => this.hear(more));
+    on("ran", (s: RunState) => this.end(s.id, s.path));
+    let checks = 0;
+    on("checked", ({ path, result }: { path: string; result: Checked }) => {
+      if (!result.shapes) return;
+      this.begin(`check ${++checks}`);
+      this.hear(result.shapes);
+      this.end(this.run, path);
+    });
+    on("desk", () => this.files.size && this.files.clear());
+    ide.onChange((path) => this.changed(path));
+    let ready = false;
+    on("ide", () => {
+      if (ready || !ide.monaco) return;
+      ready = true;
+      // A file that is opened after the run.
+      ide.monaco.editor.onDidCreateModel((model) => {
+        const path = ide.pathOf(model.uri);
+        const list = path && this.files.get(path);
+        if (!list) return;
+        for (const h of list) h.id = undefined;
+        queueMicrotask(() => {
+          for (const h of list) h.line = this.find(model, h) || h.line;
+          this.draw(path, model);
+        });
+      });
+    });
+    $effect.root(() => {
+      $effect(() => {
+        prefs.shapes;
+        this.redraw();
+      });
+    });
+  }
+}
+export const hints = new Hints();

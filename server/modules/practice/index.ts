@@ -34,6 +34,7 @@ import { unbuilt } from "../run/build.ts";
 import { Files, fromPython } from "../run/problems.ts";
 import { EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
+import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
@@ -320,6 +321,7 @@ export default function (app: App) {
         if (m.count !== undefined) out.total = m.count;
         if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
         if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
+        if (m.shapes?.length) out.shapes = gather(m.shapes, new Files(dir, folder));
       },
       signal,
     );

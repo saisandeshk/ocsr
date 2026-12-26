@@ -69,6 +69,10 @@
   --s-constant: #ff9f80;
   --s-meta: #ee86e0;
   --s-punct: #a3a3b0;
+  /* lines of a chart: apart from each other for everybody, also for who sees no red or green */
+  --c-1: #4a8df0;
+  --c-2: #d9733a;
+  --c-3: #1c9c70;
   --p-core: #6aa5ff;
   --p-ml-foundations: #ab8dff;
   --p-llm: #f475aa;
@@ -122,6 +126,9 @@
   --s-constant: #9a3c12;
   --s-meta: #a2229c;
   --s-punct: #62626d;
+  --c-1: #1f63e0;
+  --c-2: #c2410c;
+  --c-3: #047a55;
   --p-core: #1f63e0;
   --p-ml-foundations: #7a3ae6;
   --p-llm: #c2185b;

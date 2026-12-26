@@ -6,7 +6,7 @@ import { basename, dirname, join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { WebSocket } from "ws";
 import { langOf } from "../../../shared/syntax.ts";
-import type { Problem, RunRequest, RunState } from "../../../shared/types.ts";
+import type { Problem, RunRequest, RunState, Shapes as Told } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { cache, home } from "../../config.ts";
 import { Fail, full, inside } from "../../http.ts";
@@ -25,13 +25,20 @@ import { guard, launch, PATH, pipes, which, words } from "./guard.ts";
 import { misnamed } from "../lsp/headers.ts";
 import { lacks } from "./lacks.ts";
 import { bookshop, Postgres } from "./sql.ts";
+import { Curves, Runs, type More } from "./curves.ts";
 import { Plots } from "./plots.ts";
 import { Files, fromText } from "./problems.ts";
+import { Shapes } from "./shapes.ts";
 import { sweep } from "./sweep.ts";
 import { Show, Tty } from "./tty.ts";
 import { verdict } from "./verdict.ts";
 
-export type RunEvent = { state: RunState } | { out: Buffer; err?: boolean };
+export type RunEvent =
+  | { state: RunState }
+  | { out: Buffer; err?: boolean }
+  /** What came in addition: the shapes that its lines made, the rows of its curves. */
+  | { shapes: Told }
+  | { curves: More[] };
 type Live = {
   id: string;
   workspace: string;
@@ -42,6 +49,8 @@ type Live = {
   stopped: boolean;
   done: Promise<RunState>;
   lesson?: string;
+  shapes?: Shapes;
+  curves?: Curves;
 };
 export type StartOptions = {
   cols?: number;
@@ -73,6 +82,7 @@ export default function (app: App) {
   const builder = new Builder(app);
   const pg = new Postgres(app);
   const plots = new Plots(app);
+  const runs = new Runs(app);
   const live = new Map<string, Live>();
   void guard();
   // Once a day, and a while after the start.
@@ -114,7 +124,12 @@ export default function (app: App) {
       lesson: request.options?.lesson,
       stop: () => {},
       done: undefined!,
-      show: new Show({ skip: true, onFlood: (flood) => set({ flood }), onBehind: (b) => l.tty?.hold(b) }),
+      show: new Show({
+        skip: true,
+        onFlood: (flood) => set({ flood }),
+        onBehind: (b) => l.tty?.hold(b),
+        onData: (b) => l.curves?.push(b),
+      }),
     };
     const set = (change: Partial<RunState>) => {
       l.state = { ...l.state, ...change };
@@ -180,8 +195,12 @@ export default function (app: App) {
         ));
       const files = new Files(dir, b.cwd);
       if (request.options?.warnings && b.text) out(says(b.text));
-      if (lang === "python" && !lesson && !o.plain)
+      if (lang === "python" && !lesson && !o.plain) {
         drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
+        if (!counts && !watches) l.shapes = new Shapes(drawing.dir, dir, files, (shapes) => on({ shapes }));
+      }
+      const program = `${request.args ?? ""}\n${readFileSync(entry, "utf8")}`;
+      if (!lesson && !o.plain) l.curves = new Curves(program, (curves) => on({ curves }));
       const name = b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, "");
       const watching =
         watches &&
@@ -207,6 +226,7 @@ export default function (app: App) {
         env: {
           ...b.env,
           ...drawing?.env,
+          ...l.shapes?.env,
           ...(lesson
             ? await recorded(lesson, b.cwd, lang === "python" ? b.file : "", lang)
             : { OCSR_WORKSPACE: workspace }),
@@ -279,6 +299,8 @@ export default function (app: App) {
       if (watching) await watching.done();
       const text = l.show.tape.text().toString();
       drawing?.look();
+      l.shapes?.look();
+      l.curves?.look();
       const drew = !!l.state.plots?.length;
       const report = how.report();
       const end = verdict(watching ? watching.report(report) : report, exit, text, files, {
@@ -287,6 +309,8 @@ export default function (app: App) {
         asked: l.stopped,
         drew,
       });
+      if (end.crash) l.shapes?.explain(end.crash);
+      if (l.curves) runs.keep(workspace, request.path, l.state.began ?? Date.now(), !!end.ok, program, l.curves.tables);
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
       const module =
@@ -318,6 +342,7 @@ export default function (app: App) {
         return { ok: false, code: null, message: "Could not run" };
       })
       .then((end) => {
+        l.shapes?.end();
         drawing?.end();
         l.show.end();
         set({ ...end, phase: "done", flood: undefined, waiting: undefined });
@@ -480,6 +505,8 @@ export default function (app: App) {
     };
     if (r.now) {
       ws.send(JSON.stringify({ state: r.now.state }));
+      if (r.now.shapes) ws.send(JSON.stringify({ shapes: r.now.shapes.all }));
+      if (r.now.curves) ws.send(JSON.stringify({ curves: r.now.curves.all }));
       sit(seat);
     }
     ws.on("close", () => {
@@ -513,7 +540,7 @@ export default function (app: App) {
       else if (m.do === "run") {
         ranHere(spaces.dir(id));
         void begin(() =>
-          start(id, m.request, (e) => "state" in e && all({ state: e.state }), {
+          start(id, m.request, (e) => !("out" in e) && all(e), {
             cols: m.cols,
             rows: m.rows,
             only: m.only,

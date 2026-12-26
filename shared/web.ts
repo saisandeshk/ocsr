@@ -100,6 +100,24 @@ export function clipUrl(c: Clip, at = 0) {
     : c.id + (t ? "#t=" + t : "");
 }
 
+/** One address for the same thing: whatever list is around a video, and whatever place on a page it leads to. */
+export function addressOf(url: string) {
+  const u = URL.parse(url);
+  if (!u) return url;
+  const clip = clipOf(u);
+  if (clip?.id) return clipUrl({ on: clip.on, id: clip.id, ...(clip.hash ? { hash: clip.hash } : {}) });
+  // A paper on arXiv is one, whether as its page or as its PDF.
+  const paper =
+    /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/(?:abs|pdf|html)\/(.+?)(?:v\d+)?(?:\.pdf)?\/?$/.exec(u.pathname)?.[1];
+  if (paper) return "https://arxiv.org/abs/" + paper;
+  // Some pages say behind the # what they show (#/lecture/2). That is no place on them.
+  if (!/^#[!/]/.test(u.hash)) u.hash = "";
+  return u.href
+    .replace(/^http:/, "https:")
+    .replace(/^https:\/\/www\./, "https://")
+    .replace(/\/(index\.html?)?$/, "");
+}
+
 /** A place in a video where something is said. */
 export type SaidAt = { id: string; title: string; at: number; text: string };
 /** A link somebody wrote under a video, and what it is. */

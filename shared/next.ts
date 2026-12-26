@@ -17,7 +17,7 @@ export const treeOf = (id: string, folders: string[]) =>
   `/workspaces/${id}/tree${folders.length ? "?open=" + encodeURIComponent(JSON.stringify(folders)) : ""}`;
 
 /** What the front page shows. */
-export const front = ["/workspaces", "/progress", "/review", "/again", "/days"];
+export const front = ["/workspaces", "/progress", "/review", "/again", "/days", "/routes"];
 
 /** What a workspace shows when it opens. `known`: this window has had it open before, and still has what was read in it. */
 export function nextOf(w: Workspace, known = false): string[] {
@@ -36,6 +36,7 @@ export function nextOf(w: Workspace, known = false): string[] {
     if (clip.on === "youtube") read.push("/web/lines/" + clip.id);
   }
   return [
+    ...(w.route ? ["/routes"] : []),
     ...["/workspaces", "/terminals/" + w.id, treeOf(w.id, foldersOf(ide).slice(-400)), `/workspaces/${w.id}/git`],
     ...files.map((f) => `/workspaces/${w.id}/file/${enc(f)}`),
     ...files.map((f) => `/check/${w.id}?path=${encodeURIComponent(f)}`),

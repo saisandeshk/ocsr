@@ -259,6 +259,48 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }
     say({ say: "looks", text: out.join("\n").trim() || document.body.innerText.slice(0, most) });
   });
+  // What is folded together, or lies behind a tab, is there for the reader. All else that a page hides is not, nor what it has
+  // struck through.
+  on("page", () => {
+    const keep =
+      /^(h[1-6]|p|br|a|table|thead|tbody|tfoot|tr|td|th|[uod]l|li|d[td]|details|summary|div|section|article|aside|nav|header|footer|main|iframe)$/;
+    const folds = /(^|[\s_-])(collapse|collapsible|accordion|panel|tab|tabs|toggle|expand\w*)([\s_-]|$)/i;
+    const names = ["class", "id", "role", "colspan", "rowspan", "title", "aria-label", "aria-hidden"];
+    const plain = (/** @type {string} */ s) =>
+      s.replace(/[&<"]/g, (c) => (c === "&" ? "&amp;" : c === "<" ? "&lt;" : "&quot;"));
+    const opened = new Set(
+      [...document.querySelectorAll("[aria-controls]")].map((b) => b.getAttribute("aria-controls")),
+    );
+    let out = `<title>${plain(document.title)}</title>`;
+    let left = 40_000;
+    (function read(/** @type {Node} */ n) {
+      if (n instanceof Text) return void (out += plain(n.data.replace(/\s+/g, " ")));
+      if (!(n instanceof Element) || out.length > 3e6 || !left--) return;
+      const tag = n.localName;
+      if (/^(script|style|noscript|template|svg|select|textarea|video|audio|canvas|math|object)$/.test(tag)) return;
+      if (tag === "img") return void (out += `<img alt="${plain(n.getAttribute("alt") ?? "")}">`);
+      const c = getComputedStyle(n);
+      if (c.visibility === "hidden" && !folds.test(n.className + "")) return;
+      if (c.display === "none" && !folds.test(`${n.className} ${n.id}`) && !(n.id && opened.has(n.id))) return;
+      if (c.textDecorationLine.includes("line-through")) return;
+      const own = keep.test(tag);
+      if (own) {
+        out += "<" + tag;
+        for (const name of names) {
+          const v = n.getAttribute(name);
+          if (v) out += ` ${name}="${plain(v.slice(0, 300))}"`;
+        }
+        if (n instanceof HTMLAnchorElement && n.href) out += ` href="${plain(n.href)}"`;
+        if (n instanceof HTMLIFrameElement) out += ` src="${plain(n.src || n.dataset.src || "")}"`;
+        out += ">";
+      }
+      const kids =
+        n instanceof HTMLSlotElement && n.assignedNodes().length ? n.assignedNodes() : (n.shadowRoot ?? n).childNodes;
+      for (const k of kids) read(k);
+      if (own && tag !== "br") out += `</${tag}>`;
+    })(document.body);
+    say({ say: "page", html: out });
+  });
   on("take", (/** @type {{ what: string }} */ { what }) => {
     const s = selected();
     if (what === "note") note();

@@ -1,5 +1,5 @@
 // What a check of someone's work says.
-import type { Problem } from "./types.ts";
+import type { Problem, Shapes } from "./types.ts";
 type Place = { path: string; line: number };
 export type Result = {
   /** In words: "Mean of two", "Example 1". */
@@ -37,6 +37,7 @@ export type Checked = {
   /** Those of them that the desk does not know as packages, and what to type to install them all by hand. */
   unknown?: { names: string[]; command: string };
   problems?: Problem[];
+  /** What the lines of the solution made, in the first test that fails, or in the last. */ shapes?: Shapes;
   /** It was built once more, and passes: when it comes back, and when it was built before. */
   again?: { in: string; last: number };
 };

@@ -99,7 +99,7 @@ test("whoever is stuck in an exercise can see a solution, in the language it was
   // One that is checked by its output alone, and for which we have written none.
   assert.equal((await d.api("GET", "/doc/oser/unix/cat/solution")).status, 404);
 });
-test("the rows of an array stand under each other", async (t) => {
+test("a small array stands in the call as one would type it, and the rows of a larger one under each other", async (t) => {
   if (!here) return t.skip();
   const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(
     (f: any) => f.path === "_load.py",
@@ -109,10 +109,14 @@ test("the rows of an array stand under each other", async (t) => {
     "rows/_load.py": loader.text,
     "rows/solution.py": "def twice(k, a):\n    return a\n",
     "rows/tests.py":
-      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_it():\n    assert twice(7, np.eye(2)).sum() == 4\n",
+      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_small():\n    assert twice(7, np.eye(2)).sum() == 4\n\ndef test_large():\n    assert twice(7, a=np.arange(70.).reshape(7, 10)).sum() == 4\n",
   });
-  const call = (await check("rows/solution.py")).results[0].call!.split("\n");
-  assert.equal(call[0].indexOf("[1."), call[1].indexOf("[0."));
+  const [small, large] = (await check("rows/solution.py")).results.map((r) => r.call!);
+  assert.equal(small, "twice(7, [[1., 0.], [0., 1.]])");
+  const lines = large.split("\n");
+  assert.deepEqual([lines[0], lines[1], lines.at(-1)], ["twice(", "  k=7,", ")"]);
+  assert.match(lines[2], /^  a=\[\[ ?0\.,/);
+  assert.equal(lines[3].indexOf("["), lines[2].indexOf("[") + 1);
 });
 test("a mistake in your own code is shown in your own code, and an endless loop ends", async () => {
   await write({

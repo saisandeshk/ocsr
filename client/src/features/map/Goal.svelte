@@ -2,8 +2,9 @@
   // "Where do you want to get?" A route that was put together by hand, a whole line, told by what one is able to do at its end, or a
   // single station found by its name.
   import { untrack } from "svelte";
-  import { Flag, Search } from "@lucide/svelte";
+  import { Flag, Milestone, Plus, Search } from "@lucide/svelte";
   import { roadmap } from "../../core/atlas.svelte";
+  import { go } from "../../core/router.svelte";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import { doneOn, placesOf } from "../route/route.svelte";
@@ -14,15 +15,25 @@
   let { onchoose, onclose }: { onchoose: (id: string) => void; onclose: () => void } = $props();
   let open = $state(true);
   let q = $state("");
-  type Row = { id: string; path: string; title: string; text: string; sign?: string; far: string; head?: string };
+  type Row = {
+    id: string;
+    path: string;
+    title: string;
+    text: string;
+    sign?: string;
+    own?: boolean;
+    far: string;
+    head?: string;
+  };
   const togo = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : "You are there");
   const byHand = (r: Route): Row => ({
     id: "route/" + r.id,
     path: r.path,
     title: r.asked ?? r.title,
-    text: r.asked ? `${r.title}. ${r.text}` : r.gives,
+    text: r.asked ? `${r.title}. ${r.text}` : r.gives || r.text,
     sign: roadmap.path(r.path)?.code,
-    far: togo(placesOf(r).length - doneOn(r), "step"),
+    own: !!r.own,
+    far: placesOf(r).length ? togo(placesOf(r).length - doneOn(r), "step") : "Nothing in it yet",
   });
   const row = (id: string): Row => {
     const line = roadmap.path(id);
@@ -40,14 +51,24 @@
     const a = roadmap.atlas;
     if (!a) return [];
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const routes = a.routes
+    const routes = roadmap.routes
       .map(byHand)
       .filter((r) => words.every((w) => `${r.title} ${r.text}`.toLowerCase().includes(w)));
     const rest = (words.length ? search(a, q, 9) : a.paths).map((m: { id: string }) => row(m.id));
     const head = (l: Row[], head: string) => l.map((r, i) => (i ? r : { ...r, head }));
     return words.length
       ? [...routes, ...rest]
-      : [...head(routes, "Routes with few steps, and something made in each stage"), ...head(rest, "Or a whole line")];
+      : [
+          ...head(
+            routes.filter((r) => r.own),
+            "Your own routes",
+          ),
+          ...head(
+            routes.filter((r) => !r.own),
+            "Routes with few steps, and something made in each stage",
+          ),
+          ...head(rest, "Or a whole line"),
+        ];
   });
   let at = $state(
     untrack(() =>
@@ -77,16 +98,16 @@
   $effect(() => void show());
 </script>
 
-{#snippet none()}<Button
-    look="quiet"
-    onclick={() => {
-      goal.choose("");
-      open = false;
-    }}
-  >
-    Go on without a goal
-  </Button>{/snippet}
-<Dialog bind:open title="Where do you want to get?" width={680} {onclose} footer={goal.id ? none : undefined}>
+{#snippet others()}{#if goal.id}<Button
+      look="quiet"
+      onclick={() => {
+        goal.choose("");
+        open = false;
+      }}
+    >
+      Go on without a goal
+    </Button>{/if}<Button look="quiet" icon={Plus} onclick={() => go("/follow")}>A route of your own</Button>{/snippet}
+<Dialog bind:open title="Where do you want to get?" width={680} {onclose} footer={others}>
   <p class="about">
     The front page shows you the next step on the way, every day. You can choose another at any time, and what you have
     done stays done.
@@ -121,7 +142,11 @@
         onpointermove={() => (at = i)}
         onclick={() => choose(r)}
       >
-        {#if r.sign}<span class="sign">{r.sign}</span>{:else}<span class="stop">
+        {#if r.own}<span class="stop own"><Milestone size={17} strokeWidth={1.75} /></span>{:else if r.sign}<span
+            class="sign"
+          >
+            {r.sign}
+          </span>{:else}<span class="stop">
             <Station state={isKnown(r.id) ? "known" : "new"} size={14} ground="var(--raised)" />
           </span>{/if}<span class="text"><b>{r.title}</b><span>{r.text}</span></span><small class="num">
           {#if r.id === goal.id}<Flag size={13} strokeWidth={2} aria-label="Your goal" />{/if}{r.far}
@@ -192,6 +217,10 @@
     place-items: center;
     width: 24px;
     height: 20px;
+    color: var(--path);
+  }
+  .own {
+    width: 20px;
   }
   .text {
     flex: 1;

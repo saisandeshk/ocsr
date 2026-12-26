@@ -91,7 +91,13 @@ export class Show {
   tape: Tape;
   flooding = false;
   behind = false;
-  private o: { tape?: Tape; skip?: boolean; onFlood?: (now?: Printed) => void; onBehind?: (behind: boolean) => void };
+  private o: {
+    tape?: Tape;
+    skip?: boolean;
+    onFlood?: (now?: Printed) => void;
+    onBehind?: (behind: boolean) => void;
+    /** Hears all of it. */ onData?: (b: Buffer) => void;
+  };
   private watchers = new Set<Watcher>();
   private queue: Buffer[] = [];
   private timer?: NodeJS.Timeout;
@@ -105,6 +111,7 @@ export class Show {
     this.tape = o.tape ?? new Tape();
   }
   push(b: Buffer) {
+    this.o.onData?.(b);
     this.queue.push(b);
     if (performance.now() - this.flushed > 8) this.flush();
     else this.timer ??= setTimeout(() => this.flush(), 6);

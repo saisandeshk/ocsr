@@ -10,6 +10,9 @@ export type Prefs = {
   minimap: boolean;
   wrap: boolean;
   inlay: boolean;
+  /** After a run: what each line made, and the numbers it printed as curves. */
+  shapes: boolean;
+  curves: boolean;
   tabSize: number;
   ligatures: boolean;
   formatOnSave: boolean;
@@ -33,6 +36,8 @@ export const prefs = $state<Prefs>({
   minimap: false,
   wrap: false,
   inlay: true,
+  shapes: true,
+  curves: true,
   tabSize: 4,
   ligatures: false,
   formatOnSave: false,
@@ -86,7 +91,8 @@ async function send() {
     timer = window.setTimeout(send, 3000);
   }
 }
-addEventListener("pagehide", () => void send());
+// Before the next page is asked for, since that brings the preferences along; and where nothing says that this one goes, when it is gone.
+for (const gone of ["beforeunload", "pagehide"]) addEventListener(gone, () => void send());
 /** For whoever needs the server to know it before they go on. */
 export const settled = () => send();
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {

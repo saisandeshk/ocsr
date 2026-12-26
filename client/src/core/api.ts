@@ -28,6 +28,15 @@ function brought(path: string) {
   it.until = Math.min(it.until, performance.now() + 1000);
   return structuredClone(it.answer);
 }
+/* What has been changed right before the page goes may arrive after the next one was asked for, and that one brings along how it was
+   before. Then it asks anew. */
+const LATE = "ocsr:late";
+let changing = 0;
+let leaving = false;
+addEventListener("beforeunload", () => {
+  leaving = true;
+  if (changing) sessionStorage.setItem(LATE, "1");
+});
 async function call<T>(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<T> {
   if (method === "GET") {
     const had = brought(path);
@@ -60,7 +69,13 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
             : JSON.stringify(body),
       ...(off ? rest : init),
     });
-    answer.catch(() => {});
+    if (method === "GET") answer.catch(() => {});
+    else {
+      const over = () => void changing--;
+      changing++;
+      answer.then(over, over);
+      if (leaving) sessionStorage.setItem(LATE, "1");
+    }
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
@@ -78,4 +93,5 @@ export const api = {
   del: <T = any>(path: string) => call<T>("DELETE", path),
 };
 export { enc } from "../../../shared/next";
-bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));
+if (!sessionStorage.getItem(LATE)) bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));
+sessionStorage.removeItem(LATE);
