@@ -79,8 +79,8 @@
     held: false,
     at: begin,
     length: 0,
-    play: () => player?.play(),
-    pause: () => player?.pause(),
+    play,
+    pause,
     seek,
     note,
   });
@@ -147,8 +147,29 @@
       else if (first) choose();
     }
   }
+  // Until its first picture is there, which in the middle of a lecture can take seconds, YouTube's player takes neither a
+  // pause nor a request for captions: it stops for good (error 5). So a pause waits for that picture.
+  let shown = false;
+  let halt = false;
+  function pause() {
+    if (clip?.on !== "youtube" || apart || shown || phase !== "waiting") return player?.pause();
+    halt = true;
+    reel.playing = false;
+  }
+  function play() {
+    if (!halt) return player?.play();
+    halt = false;
+    reel.playing = true;
+  }
   function turn(to: NonNullable<Heard["phase"]>) {
     phase = to;
+    if (to === "playing") {
+      shown = true;
+      if (halt) {
+        halt = false;
+        return player!.pause();
+      }
+    }
     const plays = to === "playing" || to === "waiting";
     if (plays) error = "";
     if (to === "playing") void captions();
@@ -167,6 +188,7 @@
   function moved(v: string) {
     const was = item;
     item = v;
+    shown = halt = false;
     own = [];
     tracks = [];
     loadingWords = false;
@@ -315,7 +337,7 @@
   });
   function retry() {
     error = "";
-    ready = false;
+    ready = shown = halt = false;
     later = reel.at || null;
     again++;
   }
@@ -357,7 +379,6 @@
     tried = v;
     await new Promise((r) => setTimeout(r, 600));
     if (item !== v || lines.length || worn) return;
-    // Asked for captions while it still fetches the picture, as after a jump into its middle, YouTube's player stops for good.
     if (!apart && phase !== "playing") return void (tried = "");
     loadingWords = true;
     player!.captions!("load");
