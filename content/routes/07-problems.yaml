@@ -1,8 +1,260 @@
 title: Solve problems
 text: >-
   The ways of thinking behind most programming problems, in an order in which each one helps with the next, up to the
-  kind that interviews ask for.
-gives: You look at a new problem and know what to try first.
+  kind that interviews ask for. You need Python with its lists, dictionaries and functions, and no mathematics beyond
+  school.
+gives: You look at a new problem and know what to try first, and you have 23 solved ones to look back at.
 path: theory
-stages: []
+stages:
+  - title: Count, then look up
+    text: >-
+      Most slow programs are slow because they look at the same things again. First you learn to count that work without
+      running anything. Then you take most of it away with a set or a dictionary.
+    gives: Three programs that go through 200,000 numbers once, where a plain one compares all pairs
+    steps:
+      - ref: data-structures-and-algorithms/growth-rates-and-the-shapes-of-functions
+        from: the-question-that-starts-it-all
+        until: step-5-the-doubling-test
+        topic: algorithms
+        do: >-
+          How much work is too much? Keep the last table: how large an input may be for each shape of growth. With it you
+          can tell from the limits in a problem which ideas are fast enough, before you write a line.
+      - ref: trentorch/sheet-has-duplicate
+        topic: algorithms
+        do: >-
+          The program you are given is right and too slow. How many comparisons does it make for 200,000 numbers? What
+          could it remember instead? The part called Theory holds the answer, here and in all problems of this route. Read
+          it when yours has passed.
+      - ref: data-structures-and-algorithms/hash-maps-and-hash-sets-in-problem-solving-counting-grouping-complements
+        from: the-question-that-starts-it-all
+        until: a-last-seen-map-in-a-sliding-window-the-longest-substring-without-repeated-characters
+        topic: data-structures
+        do: >-
+          The same memory, used for counting, for finding partners and for sums. Take the part about running totals with a
+          pencil, you need it two steps from here. Pass over the sentence about windows. They come in the next stage.
+      - ref: trentorch/sheet-two-sum-first-pair
+        topic: algorithms
+        do: >-
+          You have read how to find a pair. Here several pairs may fit, and it matters which one you return. Go through
+          the first example by hand: which pair does your way find first, and is it the one they want?
+      - ref: trentorch/sheet-longest-zero-sum-subarray
+        topic: data-structures
+        do: >-
+          Write the running totals of the first example under its numbers. What do you see at the two ends of the stretch
+          that adds up to nothing? Then decide which places are worth remembering, and which are not.
+  - title: Move two fingers
+    text: >-
+      A dictionary costs memory, and it knows nothing about order. If the numbers are sorted, or if the answer is one
+      stretch of a list, two places that move are enough.
+    gives: Three programs that find the best pairs or the longest stretch in one pass
+    steps:
+      - ref: data-structures-and-algorithms/the-two-pointer-technique
+        from: the-question-that-starts-it-all
+        until: same-direction-pointers-the-reader-and-the-writer
+        topic: data-structures
+        do: >-
+          One finger at each end of a sorted list. Look for the reason why no pair is missed when one of them moves. It is
+          worth more than the code, because it tells you when two fingers are allowed.
+      - ref: trentorch/sheet-boats-to-save-people
+        topic: algorithms
+        do: >-
+          The people do not stand in any order. What do you do first? Then ask who is the hardest to find a place for, and
+          who is the best company for them. Say why that choice loses nothing before you write it.
+      - ref: data-structures-and-algorithms/the-sliding-window-technique
+        from: the-question-that-starts-it-all
+        until: why-it-works
+        topic: data-structures
+        do: >-
+          Now both fingers move to the right, and what lies between them is the stretch you look at. Do one slide by hand.
+          The last part shows where this breaks. You know already what helps there: the running totals.
+      - ref: trentorch/sheet-max-consecutive-ones-iii
+        topic: algorithms
+        do: >-
+          You do not have to flip anything. Say the question again as a question about a window: what may be in it, and
+          how much of that? When the sentence is right, you have read the program already.
+      - ref: trentorch/sheet-longest-repeating-character-replacement
+        topic: algorithms
+        do: >-
+          The same kind of window with a harder rule. Which letters of a window would you keep, and how many would you have
+          to change? When it passes, record it on the first example and watch the two edges move.
+  - title: Cut it in half
+    text: >-
+      Twenty questions are enough to find one place among a million. The surprise of this stage is that it also works where
+      no list is sorted, as long as the answers are.
+    gives: A search of your own that halves, and two programs that find an answer by trying answers
+    steps:
+      - ref: data-structures-and-algorithms/linear-search-and-binary-search
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: data-structures
+        do: >-
+          You know this from guessing a number. What is worth your attention is what stays true about the two edges at every
+          turn. The last two parts look for the first place where something fits, and all that follows is made of them.
+      - ref: trentorch/sheet-lower-bound
+        topic: algorithms
+        do: >-
+          Write it without looking back. The large tests count how often you look into the list, so a walk from left to
+          right fails. Try an empty list, and a target greater than every number. Python has this built in, as `bisect`.
+          Leave that for later.
+      - ref: data-structures-and-algorithms/binary-search-variants-and-binary-search-on-the-answer
+        from: the-question-that-starts-it-all
+        until: why-it-works
+        topic: data-structures
+        do: >-
+          Read the four numbered steps, skip from there to the picture, and go on with the truck. The question to take with
+          you: is it quicker to check an answer than to find one?
+      - ref: trentorch/sheet-min-days-bouquets
+        topic: algorithms
+        do: >-
+          Suppose somebody tells you the day. Are there enough bouquets by then? Make that a function, and then search for
+          the day. The explanation of the second example is wrong: one of its two bouquets has to contain the 12.
+      - ref: trentorch/sheet-aggressive-cows
+        topic: algorithms
+        do: >-
+          Here you want the largest distance that still works, so yes comes first and no comes after it. Write the check.
+          Then find a question whose answers go from no to yes, and the search you have fits again.
+  - title: Leave it waiting
+    text: >-
+      Some work cannot be finished when you meet it. A stack keeps it until its turn comes. A function that calls itself
+      does the same without showing it, and trees are where that pays.
+    gives: Four short programs for brackets, temperatures and trees, two of which call themselves
+    steps:
+      - ref: trentorch/sheet-valid-parentheses
+        topic: data-structures
+        do: >-
+          Which opening bracket does a closing one belong to? A Python list with `append` and `pop` is all you need, and
+          used like this it is called a stack. Before you press Check, think of all the ways in which a text can be wrong.
+      - ref: data-structures-and-algorithms/stack-applications-matching-brackets-evaluating-expressions-monotonic-stacks
+        from: step-8-the-problem
+        until: picture-it
+        topic: data-structures
+        do: >-
+          Numbers can wait on a stack too. Go through the full trace with a pencil and say before every line who leaves and
+          who stays. Why is this quick, although there is a loop inside a loop?
+      - ref: trentorch/sheet-daily-temperatures
+        topic: data-structures
+        do: >-
+          Close the page you have read and build it from the idea. Who is still waiting when the next temperature comes, and
+          who gets an answer from it? Decide also what to keep of those who wait: the temperature, or the place.
+      - ref: data-structures-and-algorithms/thinking-recursively
+        from: the-question-that-starts-it-all
+        until: the-tower-of-hanoi
+        topic: algorithms
+        do: >-
+          A function that asks itself for something smaller. The heart of it is the part about trust: take the smaller
+          answer as right, and say only what you do with it. Meanwhile your half-done call waits, on a stack that Python
+          keeps.
+      - ref: trentorch/sheet-maximum-depth
+        topic: data-structures
+        do: >-
+          A tree is either nothing, or a node with two smaller trees below it. If somebody told you how deep these two are,
+          how deep is the whole? And how deep is nothing? With both answers you have the program.
+      - ref: trentorch/sheet-diameter-of-binary-tree
+        topic: data-structures
+        do: >-
+          The longest way may turn at any node, and does not have to pass the root. What does a node have to tell the one
+          above it, and what does the problem want from you? These are two different numbers.
+  - title: Go ring by ring
+    text: >-
+      People and friendships, squares and steps, words and changed letters: all of these are points with lines between them.
+      Whoever sees that can use one and the same search for all of them.
+    gives: One search that counts islands, follows rotting oranges and turns one word into another
+    steps:
+      - ref: data-structures-and-algorithms/breadth-first-search-and-shortest-unweighted-paths
+        from: the-question-that-starts-it-all
+        until: why-it-works
+        topic: algorithms
+        do: >-
+          A graph is a set of points, called vertices, and of lines between them, called edges. You look for the way with
+          the fewest edges. Write down what the queue holds after every step, and how far away each of them is.
+      - ref: trentorch/sheet-number-of-islands
+        topic: algorithms
+        do: >-
+          Nobody gives you the lines here. Which squares is a piece of land joined to? Start at one and mark all you can
+          reach. How often do you have to start again? Mark a square when it enters the queue, or it will enter twice.
+      - ref: data-structures-and-algorithms/implicit-graphs-grids-multi-source-bfs-0-1-bfs-and-bidirectional-search
+        from: the-question-that-starts-it-all
+        until: part-d-0-1-bfs
+        topic: algorithms
+        do: >-
+          You have searched a graph that was never written down. This is the general form of it, and one thing is new at the
+          end: what has to change when you begin at several places at once?
+      - ref: trentorch/sheet-rotting-oranges
+        topic: algorithms
+        do: >-
+          Take your islands and change them. Who is in the queue before the first step? How do you know when the last orange
+          has turned, and how do you notice one that nothing can reach?
+      - ref: trentorch/sheet-word-ladder
+        topic: algorithms
+        do: >-
+          What are the points here, and what are the lines? With 5,000 words you cannot compare each with each. How else do
+          you get at the neighbours of one word? The last word has to be in the list, even if it is also the first.
+  - title: Solve it once
+    text: >-
+      Some functions ask themselves the same small question millions of times. Write each answer down, and it is worked
+      out once. The hard part is to say what the question is.
+    gives: Three programs that fill a table where the plain way would never come to an end
+    steps:
+      - ref: data-structures-and-algorithms/from-plain-recursion-to-memoization
+        from: the-question-that-starts-it-all
+        until: thinking-it-through-how-you-would-discover-memoization-on-your-own
+        topic: algorithm-design
+        do: >-
+          Find two numbers in it: how many calls there are, and how many different ones. The distance between the two is all
+          that there is to gain. If the exact count of the calls gets long, read its result and go on.
+      - ref: data-structures-and-algorithms/the-dynamic-programming-recipe-states-transitions-base-cases-and-order
+        from: the-question-that-starts-it-all
+        until: worked-example-1-decoding-a-secret-message-a-counting-problem
+        topic: algorithm-design
+        do: >-
+          What to write down before any code. The first point decides about all the others: say in one whole sentence what
+          one entry of your table means. Stop where the examples begin. The next three problems are yours.
+      - ref: trentorch/sheet-house-robber
+        topic: algorithm-design
+        do: >-
+          First your sentence, then the two things you can do with the last house. There may be a million houses, and Python
+          gives up on calls that go so deep. So fill a list from the front, in a loop.
+      - ref: trentorch/sheet-coin-change
+        topic: algorithm-design
+        do: >-
+          Always taking the largest coin looks right. Try it for 6 with the coins 1, 3 and 4. What can the last coin be, and
+          what was left to pay before it? Think about how your table says that an amount cannot be paid.
+      - ref: trentorch/sheet-longest-increasing-subsequence
+        topic: algorithm-design
+        do: >-
+          Work out the slow way first: the longest row that ends at each place. Then ask about all rows of the same length:
+          which one would you rather go on with? Look at what you keep. One of your older programs can search it.
+  - title: Work without a hint
+    text: >-
+      So far each stage told you where to look. Outside of a course nobody does. You read once how to get from a problem to
+      an idea, and then come four problems that do not say which kind they are.
+    gives: Four solved problems for which you found the way yourself
+    steps:
+      - ref: data-structures-and-algorithms/a-method-for-approaching-any-problem
+        from: the-question-that-starts-it-all
+        until: minutes-until-a-higher-load
+        topic: algorithms
+        do: >-
+          Begin with the slow way, find out what it does again and again, and look for the tool that makes this quick. Write
+          the seven steps on a sheet of paper and keep it beside you for the next four problems.
+      - ref: trentorch/sheet-maximum-points-from-cards
+        topic: algorithms
+        do: >-
+          Do the example by hand, then name the slow way and what it costs. Which of your tools fits: a set, two fingers,
+          halving, a stack, rings, a table? If the first one fails, write down why. That is worth as much as the solution.
+      - ref: trentorch/sheet-word-break
+        topic: algorithm-design
+        do: >-
+          Read the limits before the story, and say what they rule out. If your program is right and one test still finds it
+          too slow, look for work that can never lead to anything. The limits help with that too.
+      - ref: trentorch/sheet-time-to-burn-a-tree
+        topic: data-structures
+        do: >-
+          Draw the tree of the first example and burn it with a pencil. What can the fire do that none of your programs for
+          trees could? Find a form for the tree in which this is no trouble any more.
+      - ref: trentorch/sheet-path-with-minimum-effort
+        topic: algorithms
+        do: >-
+          The last one wants two of your tools at the same time. The hints name a method that this route has not shown. You
+          can do without it, so leave them closed. Afterwards read the theory, and compare the two ways.
 then: [services, train]

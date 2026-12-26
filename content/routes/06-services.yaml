@@ -1,8 +1,248 @@
 title: Build services for many people
 text: >-
-  From one program on one machine to several that agree with each other: the web, a database that survives a crash,
-  copies, queues, and what to do when a part of it fails.
-gives: You can design a service that stays up, and say what it does when something breaks.
+  From one program on one machine to several that agree with each other. You need Python, and it helps if you have seen a
+  web server answer. On the way you build a chat, a small database, an index, a second copy, and an election.
+gives: You can build a service that stays up, and say what it does when a part of it breaks.
 path: distributed
-stages: []
+stages:
+  - title: Serve many at once
+    text: >-
+      A program that looks after one visitor at a time is only as quick as the slowest of them. Here you let many in, and
+      then ask how many are too many.
+    gives: A chat that no sleeping guest can stop, and a gate that turns away what is too much
+    steps:
+      - ref: system-design/processes-threads-and-concurrency-models
+        from: threads
+        until: concurrency-model-4-asyncawait-coroutines-and-lightweight-threads
+        topic: computer-networking
+        do: >-
+          A process is a program that runs, and a thread is one of several lines of work in it. Lumen, which comes up in all
+          these lessons, is an invented app for photos. Ask of each way to serve: what does it do while somebody is silent?
+      - ref: desk/service/chat
+        topic: computer-networking
+        do: >-
+          People hear each other here, so one of them can hold up all the rest. Give each a thread first, and see how far
+          that gets you. Then put one terminal to sleep with Ctrl+Z, as the page says, and find out who stands still.
+      - ref: system-design/queueing-intuition-utilization-littles-law-why-latency-explodes-near-full-load
+        from: the-vocabulary-of-queues
+        until: two-refinements-that-matter-in-practice
+        topic: large-scale-system-design
+        do: >-
+          How full may a machine be? Do the eight requests with a pencil, and then look for one thing in the big table: what
+          happens to the waiting between 80 and 90 percent. You can take the formula as given.
+      - ref: trentorch/dsa-rate-limiter
+        topic: large-scale-system-design
+        do: >-
+          When more comes than you can serve, a queue makes everybody late. So turn some away at the door. Before you write:
+          which two numbers does the program have to remember between two requests? It needs no clock of its own.
+  - title: Survive a crash
+    text: >-
+      What a program knows is gone when it stops. What it has written may be gone too, if the power goes out at the wrong
+      moment. You build a small database that keeps every promise it makes.
+    gives: A key-value store on disk that can be killed at any moment and forgets nothing
+    steps:
+      - ref: databases/build-your-first-database-part-1-an-append-only-log-file
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: databases-intro
+        do: >-
+          The accident before this one: a bookshop rewrote its whole file, and the program died halfway. Now nothing that is
+          written is ever changed. Ask at each step what is in the file if everything stops right there.
+      - ref: databases/files-the-operating-system-and-fsync
+        from: the-question-that-starts-it-all
+        until: bypassing-the-page-cache-o_direct
+        topic: db-storage-and-indexing
+        do: >-
+          `write` has returned, and the disk may still know nothing of it. Look for the two things that have to be saved when
+          a new file takes the place of an old one: what is in it, and its name. The next three programs need both.
+      - ref: oser/journal/journal-records
+        topic: db-storage-and-indexing
+        do: >-
+          The page speaks of C++, but the tests take every language: choose Python under Another language. `struct` turns
+          numbers into bytes, and `zlib.crc32` gives a checksum. Which damage would you never notice without one?
+      - ref: oser/journal/compaction
+        topic: db-storage-and-indexing
+        do: >-
+          In Python again. The old file has to stay whole until the new one is safe. Write the steps on paper, in order, and
+          say for each gap between two of them what somebody finds there after a crash.
+      - ref: oser/journal/key-value-store
+        topic: db-storage-and-indexing
+        do: >-
+          Put the last two together. Leave out the skip list and the Bloom filter. If a test about a killed run fails, ask
+          yourself: who saves the name of the journal when the run that made it did not get that far?
+  - title: Find one among millions
+    text: >-
+      Your store reads its whole file for every question. With twenty million orders nobody would wait for that. A second,
+      smaller structure beside the data brings it down to a few reads.
+    gives: An index that finds one key among a million by reading three pages
+    steps:
+      - ref: databases/why-indexes-exist
+        from: finding-one-order-without-help
+        until: picture-it
+        topic: db-storage-and-indexing
+        do: >-
+          A heap file has its rows in the order in which they came, and a page is the piece that is read at once. Two ideas
+          are tried against reading everything. What does each of them make quick, and what does it make slow?
+      - ref: trentorch/db-sql-perf-indexing-basics
+        topic: db-storage-and-indexing
+        do: >-
+          One line of SQL makes the index and one asks. Press Check with the question alone first. It shows the plan of the
+          database, and SCAN means that it reads every row. Leave Run alone: it asks another database, without these orders.
+      - ref: databases/the-btree-and-searching-it
+        from: two-changes-keys-in-the-leaves-leaves-in-a-chain
+        until: picture-it
+        topic: db-storage-and-indexing
+        do: >-
+          The pages of an index form a tree: the one on top says which to open next. It begins with two changes to an older
+          kind of tree. Take them as the rules of this one. Follow both searches with a finger, and skip the Try it yourself.
+      - ref: trentorch/data-storage-btree-index
+        topic: db-storage-and-indexing
+        do: >-
+          Build the tree from the bottom, one level after the other. The lesson kept separators, and here a page holds the
+          smallest key of each of its children. What should a search do with a key that is smaller than all of them?
+  - title: Let two change it at once
+    text: >-
+      Each of two programs does everything right, and together they sell the last book twice. Databases have a promise
+      against that, and a test that tells the safe mixtures from the others.
+    gives: A store that can take back what it has begun, and a program that finds dangerous mixtures
+    steps:
+      - ref: databases/what-a-transaction-is
+        from: the-question-that-starts-it-all
+        until: acid-letter-by-letter
+        topic: transactions-and-recovery
+        do: >-
+          Money leaves one wallet and has to arrive in another, and the program dies in between. You need three words of SQL:
+          BEGIN, COMMIT and ROLLBACK. Say for each of the four endings how much money there is afterwards.
+      - ref: trentorch/data-storage-transactions
+        topic: transactions-and-recovery
+        do: >-
+          Teach these three words to a store in memory. Where do changes live until somebody says commit? Call the list of
+          open changes `layers`: one of the tests looks for this name, and the page does not tell you.
+      - ref: databases/what-goes-wrong-when-transactions-overlap
+        from: the-question-that-starts-it-all
+        until: anomaly-2-the-dirty-read
+        topic: transactions-and-recovery
+        do: >-
+          Learn to read `r1(x) w2(x)`: the letter says read or write, the number says who. Then go through the table of the
+          last copy line by line. In which line is it too late, although nobody has written anything yet?
+      - ref: databases/serializability
+        from: the-question-that-starts-it-all
+        until: a-wider-notion-view-serializability
+        topic: transactions-and-recovery
+        do: >-
+          When is a mixture as good as one after the other? The answer is a drawing with arrows. Watch how the first two are
+          made, and draw the other four yourself before you read on. Write skew is only the name of the third.
+      - ref: oser/transactions/conflicts
+        topic: transactions-and-recovery
+        do: >-
+          Let a program draw the arrows, in Python if you like. Compare them with your drawings. For the circle: if every
+          transaction that is left has an arrow pointing at it, where do you get to when you walk back and back again?
+  - title: Hand work over
+    text: >-
+      Not everything has to be done before you answer. What can wait goes into a queue, and somebody else takes it from
+      there. Then things begin to happen twice.
+    gives: A counter that adds each request once, however often it comes and whenever it is killed
+    steps:
+      - ref: system-design/why-asynchronous-decoupling-buffering-rate-mismatch
+        from: synchronous-versus-asynchronous-in-plain-words
+        until: what-asynchrony-costs
+        topic: batch-and-stream-processing
+        do: >-
+          Alice posts a photo. It is stored, made smaller three times, and 200 people hear of it. What does she have to wait
+          for? Do the sums of New Year's Eve with a pencil: they show what a queue can do, and what it cannot.
+      - ref: system-design/traditional-brokers-acknowledgments-redelivery-dead-letter-queues
+        from: the-question-that-starts-it-all
+        until: redelivery-also-reorders-messages
+        topic: batch-and-stream-processing
+        do: >-
+          Who says that a piece of work is done, and at which moment? Move that moment to the front and to the back, and see
+          what is lost and what comes twice. A broker is the program that keeps the queue.
+      - ref: system-design/idempotency-and-idempotency-keys
+        from: the-question-that-starts-it-all
+        until: the-server-algorithm-step-by-step
+        topic: distributed-transactions
+        do: >-
+          No answer has come. Was it done or not? You cannot know, so you ask again. Find out what the one who asks has to
+          send along, and what the other has to store in the same moment as the work. Pass over the table in SQL.
+      - ref: oser/replication/deduplication
+        topic: replication-and-consistency
+        do: >-
+          In Python, with a file like your journal. Suppose the program is killed after it has stored the new sum, and before
+          it has stored whose request that was. Find a form for the file in which this cannot happen.
+  - title: Use several machines
+    text: >-
+      When one machine is too small, you divide the data. When one machine is too unsafe, you keep it twice. Both have a
+      price, and you can work it out before you pay it.
+    gives: A ring that knows which machine has a key, and a journal that lives in two places
+    steps:
+      - ref: system-design/hash-partitioning-and-why-hash-modulo-n-fails
+        from: the-question-that-starts-it-all
+        until: what-moving-costs-in-real-life
+        topic: sharding-and-distributed-kv
+        do: >-
+          The first rule that everybody thinks of is the remainder of a division. Work out four rows of the last table
+          yourself. How many keys move when a fourth machine comes, and how many of them go to the new one?
+      - ref: system-design/consistent-hashing-step-by-step-ring-virtual-nodes-keys-moved
+        from: the-question-that-starts-it-all
+        until: virtual-nodes
+        topic: sharding-and-distributed-kv
+        do: >-
+          Machines and keys stand on one circle, and the number of machines is in no formula any more. Two things are still
+          bad at the end. Name them before you go on: look at the shares, and at who inherits from a machine that is gone.
+      - ref: trentorch/dsa-kv-store
+        topic: sharding-and-distributed-kv
+        do: >-
+          One trick helps against both: each server stands at 100 places of the circle. When it passes, take 10,000 keys and
+          add a fifth server. How many move here, and how many would have moved with the remainder?
+      - ref: system-design/leader-follower-replication-synchronous-asynchronous-semi-synchronous
+        from: the-question-that-starts-it-all
+        until: adding-a-new-follower-snapshot-plus-log-position
+        topic: replication-and-consistency
+        do: >-
+          Now keep the data twice. Put the two timelines side by side: when does Alice hear that all is well, and what is
+          lost if the first machine burns right after that? The settings of PostgreSQL and MySQL are not for now.
+      - ref: system-design/replication-lag-and-its-anomalies
+        from: the-question-that-starts-it-all
+        until: anomaly-2-monotonic-reads
+        topic: replication-and-consistency
+        do: >-
+          The price of a copy that is a little late: you save something, look again, and it is gone. Three ways out are
+          shown. The third asks for one number, and your next program sends exactly that number around.
+      - ref: oser/replication/journal-replication
+        topic: replication-and-consistency
+        do: >-
+          The longest program of this route, some 150 lines of Python. Begin with the follower, because the tests play the
+          other side. Threads as in your chat will do. Your journal is a text file this time, with one record in each line.
+  - title: Agree on a leader
+    text: >-
+      One of the copies has to be in charge. When it falls silent, the others must choose, with nothing but letters that may
+      get lost. Many databases and clusters do this whenever a machine fails.
+    gives: Five machines that choose a leader, also after a crash and with a broken cable between them
+    steps:
+      - ref: system-design/consensus-the-problem-and-why-it-is-hard
+        from: the-question-that-starts-it-all
+        until: the-flp-impossibility-result
+        topic: consensus-protocols
+        do: >-
+          Three rules that look right are tried here, and each fails. Find for each the moment in which two machines know
+          different things. The way out is in the answer at the beginning: more than half of all, and not of those you see.
+      - ref: system-design/raft-step-by-step-leader-election
+        from: the-big-picture-a-replicated-log-with-one-leader
+        until: picture-it
+        topic: consensus-protocols
+        do: >-
+          Write the rules into two lists while you read: what a machine does when its timer runs out, and what it does when a
+          message comes. The part that compares logs is only for reading, because your program will not have one.
+      - url: https://raft.github.io/
+        title: The Raft consensus algorithm
+        by: Diego Ongaro and others
+        topic: consensus-protocols
+        do: >-
+          Five servers run in the middle of this page. Click on the leader and stop it, and watch whose timer runs out first.
+          Then stop two more. What do the last two try, and why does it never work? The lists further down are not needed.
+      - ref: desk/service/leader
+        topic: consensus-protocols
+        do: >-
+          Your two lists become two functions. When the tests pass, press Run and find the two seconds in which two machines
+          believe that they lead. Why does that do no harm? Then let all of them wait equally long, and see who wins.
 then: [machine, problems]
