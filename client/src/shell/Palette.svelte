@@ -97,6 +97,7 @@
     if (asked !== `${mode}\n${q}`) {
       at = 0;
       waiting = null;
+      el.querySelector("#found")?.scrollTo(0, 0);
     }
     asked = `${mode}\n${q}`;
     ready = "\0";

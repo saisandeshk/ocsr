@@ -113,6 +113,22 @@ test("the palette goes back to the last workspace, and puts what is named so fir
   await keyboard.press("Escape");
 });
 
+test("another question in the palette shows its answers from the first one on", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  await keyboard.press("F1");
+  const list = a.page.locator("#found");
+  await list.getByRole("option").nth(20).waitFor();
+  await keyboard.press("ArrowUp"); // round to the last one
+  const top = () => list.evaluate((e) => e.scrollTop);
+  await a.page.waitForFunction(() => document.getElementById("found")!.scrollTop > 100);
+  await keyboard.type("o");
+  await a.page.waitForFunction(() => document.querySelector("#found [aria-selected=true]")?.id === "f0");
+  await list.getByRole("option").nth(12).waitFor();
+  assert.equal(await top(), 0);
+  await keyboard.press("Escape");
+});
+
 test("a workspace without a name takes that of the first thing opened in it", async () => {
   await front();
   await a.page.keyboard.press("Alt+N");
