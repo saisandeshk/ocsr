@@ -33,27 +33,29 @@ describe(
       until(`the tunnel to be ${word}, it is: ${w.laptop.state()}`, () => w.laptop.state().startsWith(word));
     /** The app as the person at the laptop has it: inside the helper's page, which may put in a new frame at any time. */
     const inApp = async (f: (app: FrameLocator, page: Page) => Promise<unknown>) => {
-      const b = await until("the window", () =>
-        chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null),
-      );
+      // On a slow machine the window opens before its page is there, and shows it a moment later. Whoever was connected before
+      // that still sees the old one, so each look has a connection of its own.
+      let b: Awaited<ReturnType<typeof chromium.connectOverCDP>> | null = null;
       try {
-        const page = await until("the helper's page", () =>
-          b
-            .contexts()[0]
+        const page = await until("the helper's page", async () => {
+          await b?.close();
+          b = await chromium.connectOverCDP(`http://127.0.0.1:${w.laptop.debug}`).catch(() => null);
+          return b
+            ?.contexts()[0]
             ?.pages()
-            .find((p) => p.url().startsWith("chrome-extension://")),
-        );
+            .find((p) => p.url().startsWith("chrome-extension://"));
+        });
         await f(page.frameLocator("iframe#app"), page);
       } finally {
-        await b.close();
+        await b?.close();
       }
     };
     const seen = () =>
-      inApp((app) =>
-        app
-          .locator("header")
-          .first()
-          .waitFor({ timeout: 12_000 * patience }),
+      until("the desk in the window", () =>
+        inApp((app) => app.locator("header").first().waitFor({ timeout: 4_000 })).then(
+          () => true,
+          () => false,
+        ),
       );
     /** Closes the desk's window, and with it the browser. */
     const quit = async () => {
