@@ -53,6 +53,7 @@
     };
     const t = new Screen(host, {
       label: `Terminal ${name}`,
+      shell: true,
       onInput: (text) => {
         if (text.includes("\r")) entered = Date.now();
         return post.send({ in: text });
@@ -79,7 +80,7 @@
           const m = JSON.parse(e.data);
           if (m.got) {
             post.got(m.got);
-            t.got(m.got);
+            t.got(m.got, !!m.prompt);
           } else gone = !!m.ended;
           return;
         }

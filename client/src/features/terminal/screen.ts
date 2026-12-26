@@ -26,6 +26,7 @@ type Options = {
   onSearch?: () => void;
   /** Keys that are never the program's, even while they have nothing to do. */ keep?: (chord: string) => boolean;
   label: string;
+  /** Here is a shell, and not the output of one program. */ shell?: boolean;
 };
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -101,6 +102,8 @@ export class Screen {
   private done = false;
   private last = "";
   private echo = new Echo();
+  /** What is typed while a paste waits for the prompt. */
+  private held: string[] | null = null;
   private above: HTMLElement | null = null;
   constructor(host: HTMLElement, o: Options) {
     this.host = host;
@@ -151,6 +154,7 @@ export class Screen {
     // While old output is drawn again the terminal must not answer the questions in it.
     t.onData((d) => {
       if (this.old) return;
+      if (this.held) return void this.held.push(d);
       this.echo.typed(d, this.now(), performance.now());
       this.guess();
       this.echo.sent(o.onInput(d));
@@ -230,7 +234,26 @@ export class Screen {
   }
   /** Text that comes in one piece. The shell shows it, and runs nothing. */
   paste(text: string) {
-    if (!this.old) this.term.paste(cleanPaste(text));
+    if (this.old || this.held) return;
+    const t = this.term;
+    const clean = cleanPaste(text);
+    const go = () => {
+      const keys = this.held;
+      this.held = null;
+      t.paste(clean);
+      for (const k of keys ?? []) t.input(k);
+    };
+    // Only at its prompt a shell takes several lines for text. Right after Enter it is not there yet, and far away that lasts: each line
+    // would run. A program that is still at work after this wait gets them as it always would.
+    if (t.modes.bracketedPasteMode || !this.o.shell || !/[\r\n]/.test(clean)) return go();
+    this.held = [];
+    const end = performance.now() + 1500;
+    const look = () => {
+      if (this.done) return;
+      if (t.modes.bracketedPasteMode || performance.now() > end) go();
+      else setTimeout(look, 20);
+    };
+    look();
   }
   focus() {
     this.term.focus();
@@ -243,9 +266,9 @@ export class Screen {
     return this.term.buffer.active.type === "alternate";
   }
 
-  /** The machine has what was typed up to this number. */
-  got(n: number) {
-    this.echo.arrived(n, performance.now());
+  /** The machine has what was typed up to this number. `prompt`: the shell was at its prompt then. */
+  got(n: number, prompt: boolean) {
+    this.echo.arrived(n, performance.now(), prompt);
     for (const ms of [SOON, SLOW]) setTimeout(() => this.done || this.compare(), ms);
   }
   private compare() {

@@ -1,14 +1,16 @@
 // Letters that are typed into a terminal far away, shown before it has answered. Every letter goes to the machine and comes back drawn
 // by the shell, and at 200 milliseconds that is like writing with mittens. So what the shell will most likely do is worked out here.
 //
-// It must never show what is not so. Nothing is shown before the program has drawn a letter of this very line by itself, a moment ago:
-// one that asks for a password never does. What is shown is fainter until it is confirmed, and lies above the screen, which stays as the
-// program has left it. As soon as the program does anything else, or nothing though it has the letter, all of it goes.
+// It must never show what is not so, and a password least of all. So nothing is shown before the shell has drawn a letter of this very
+// line, one that it got while it stood at its prompt (`prompt` in server/modules/run/tty.ts). From there no program can begin without
+// another key, such as Enter, and with that it starts from the beginning. What is typed to a program is never shown ahead. What is shown
+// is fainter until it is confirmed, and lies above the screen, which stays as the shell has left it. As soon as the shell does anything
+// else, or nothing though it has the letter, all of it goes.
 
 /** The line with the cursor, as it is drawn: `y` counts from the first line there ever was. */
 export type Now = { x: number; y: number; cols: number; at: (x: number) => string };
-/** `n`: under which number it was sent. `there`: when the machine said that it has it. */
-type Key = { key: string; at: number; n?: number; there?: number };
+/** `n`: under which number it was sent. `there`: when the machine said that it has it. `prompt`: the shell was at its prompt then. */
+type Key = { key: string; at: number; n?: number; there?: number; prompt?: boolean };
 type Line = { x: number; cells: string[] };
 
 const ERASE = "\x7f";
@@ -20,8 +22,6 @@ const NEAR = 40;
 export const SLOW = 250;
 /** What is drawn comes right after the word that a key is there. */
 export const SOON = 30;
-/** After such a pause it may be another program that listens. */
-const PAUSE = 1000;
 
 export class Echo {
   /** Typed, and not drawn by the program yet. */
@@ -31,14 +31,13 @@ export class Echo {
   private odd: Key | null = null;
   private rest: Key[] = [];
   private newest?: Key;
-  /** The program has drawn a letter of this line. */
+  /** The shell has drawn a letter of this line, at its prompt. */
   private sure = false;
   /** Letters of this line that were typed here, and can be taken back. */
   private own = 0;
   /** How long an answer takes. */
   private away = 0;
-  /** When a letter was typed or drawn here last, and when the machine said last that it has a key. */
-  private last = 0;
+  /** When the machine said last that it has a key. */
   private got = 0;
 
   /** The line as it will be after the first `n` keys. */
@@ -77,8 +76,6 @@ export class Echo {
     this.seen(now, at);
     const k: Key = (this.newest = { key: data, at });
     if (this.odd && (letter.test(data) || data === ERASE)) return void this.rest.push(k);
-    if (at - this.last > PAUSE && !this.keys.length) this.sure = false;
-    this.last = at;
     if (!this.odd && this.add(k, now)) return;
     this.odd = k;
     this.rest = [];
@@ -88,9 +85,10 @@ export class Echo {
     if (this.newest) this.newest.n = n ?? undefined;
   }
   /** The machine has all keys up to this one. */
-  arrived(n: number, at: number) {
+  arrived(n: number, at: number, prompt: boolean) {
     this.got = at;
-    for (const k of [...this.keys, ...this.rest, this.odd]) if (k?.n && k.n <= n) k.there ??= at;
+    for (const k of [...this.keys, ...this.rest, this.odd])
+      if (k?.n && k.n <= n && !k.there) Object.assign(k, { there: at, prompt });
   }
   /** The screen has been drawn, or has not been for a while. */
   seen(now: Now, at: number) {
@@ -133,8 +131,7 @@ export class Echo {
     }
     if (!n) return;
     this.away = this.away ? this.away * 0.7 + (at - this.keys[n - 1].at) * 0.3 : at - this.keys[n - 1].at;
-    this.sure = true;
-    this.last = at;
+    this.sure ||= this.keys.slice(0, n).some((k) => k.prompt);
     this.from = { ...all[n], y: now.y };
     this.keys = this.keys.slice(n);
   }

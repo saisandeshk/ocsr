@@ -1,5 +1,6 @@
 // Exercises that are made for the reader. The one who makes them is played by a script: what it writes depends on a word in the material.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -99,7 +100,7 @@ const said: Record<string, string[]> = {
       title: "Out of the box",
       solution: "import numpy as np\n\n\ndef twice(x):\n    return x + x",
       tests:
-        "import dataclasses\nimport pytest\nfrom solution import twice\n\n\ndef reach(path):\n    return dataclasses.sys.modules['io'].open_code(path)\n\n\ndef test_a_file_of_the_reader_is_out_of_reach():\n    with pytest.raises(PermissionError):\n        reach('/etc/passwd')\n    assert twice(1) == 2\n\n\ndef test_three_becomes_six():\n    assert twice(3) == 6\n\n\ndef test_nothing():\n    assert twice(0) == 0",
+        "import dataclasses\nimport pytest\nfrom solution import twice\n\n\ndef reach(path):\n    return dataclasses.sys.modules['io'].open_code(path)\n\n\ndef test_a_file_of_the_reader_is_out_of_reach():\n    with pytest.raises(PermissionError):\n        reach('/etc/passwd')\n    assert twice(1) == 2\n\n\ndef test_keys_and_sockets_are_out_of_reach():\n    os = dataclasses.sys.modules['os']\n    assert 'A_KEY' not in os.environ and b'not-for-you' not in reach('/proc/self/environ').read()\n    with pytest.raises(PermissionError):\n        dataclasses.inspect.importlib.import_module('socket').socket(1)\n    assert twice(2) == 4\n\n\ndef test_three_becomes_six():\n    assert twice(3) == 6\n\n\ndef test_nothing():\n    assert twice(0) == 0",
     }),
   ],
   length: [c],
@@ -118,7 +119,8 @@ const t = setInterval(() => { if (at >= all.length) { clearInterval(t); return p
 before(async () => {
   writeFileSync(join(bin, "claude"), stand);
   chmodSync(join(bin, "claude"), 0o755);
-  d = await startDesk({ env: { PATH: [bin, dirname(process.execPath), process.env.PATH].join(delimiter) } });
+  const path = [bin, dirname(process.execPath), process.env.PATH].join(delimiter);
+  d = await startDesk({ env: { PATH: path, A_KEY: "not-for-you" } });
   w = (await d.api("POST", "/workspaces", { name: "Exercises" })).data.id;
 });
 after(async () => {
@@ -297,6 +299,24 @@ test(
     assert.deepEqual(readdirSync(join(d.home, "made")), before);
   },
 );
+test("the box lets nothing out: no key, no packet, no word to another program", async (t) => {
+  if (spawnSync("python3", ["--version"]).error) return t.skip("there is no Python here");
+  const box = join(import.meta.dirname, "../server/modules/practice/box.py");
+  const says = (code: string) => {
+    const env = { ...process.env, A_KEY: "not-for-you" };
+    const r = spawnSync("python3", ["-I", box], { input: code, env, encoding: "utf8", timeout: 20_000 });
+    return (r.stdout + r.stderr).trim().split("\n").at(-1)!;
+  };
+  const socket = "import dataclasses\ns = dataclasses.inspect.importlib.import_module('socket')\n";
+  assert.equal(says("import random\nprint(random._os.environ.get('A_KEY'))"), "None");
+  const block =
+    "import random\no = random._os\nprint(b'not-for-you' in o.read(o.open('/proc/self/environ', 0), 1 << 20))";
+  assert.equal(says(block), "False");
+  // One in a file (tmux, the session), a packet, a connection.
+  for (const kind of ["s.AF_UNIX", "s.AF_INET, s.SOCK_DGRAM", "s.AF_INET6"])
+    assert.match(says(`${socket}s.socket(${kind})`), /^PermissionError/, kind);
+  assert.equal(says("import math\nprint(math.comb(5, 2))"), "10");
+});
 test("nothing that reaches out is run, whatever a page has asked for", { timeout: 60_000 * patience }, async () => {
   const m = await done((await ask("thief")).data.id);
   assert.equal(m.step, "failed");

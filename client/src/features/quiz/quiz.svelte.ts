@@ -4,6 +4,7 @@ import type { Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk, openLink } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
+import { newest } from "../../core/newest";
 import { go } from "../../core/router.svelte";
 import { sights, type Scope } from "../../core/sights.svelte";
 import { toast } from "../../core/toast.svelte";
@@ -41,11 +42,13 @@ class Quizzes {
     if (!ws || (this.of === ws && !again)) return this.coming;
     if (this.of !== ws) this.lines = [];
     this.of = ws;
-    return (this.coming = api.get<QuizLine[]>("/quiz/" + ws).then(
-      (lines) => void (this.of === ws && (this.lines = lines)),
-      () => {},
-    ));
+    return (this.coming = this.ask());
   }
+  private ask = newest(async () => {
+    const ws = this.of;
+    const lines = await api.get<QuizLine[]>("/quiz/" + ws).catch(() => null);
+    if (lines && this.of === ws) this.lines = lines;
+  });
   /** What was asked about a stretch. */
   about = (scope: string) => this.lines.find((l) => l.about.scope === scope);
 
