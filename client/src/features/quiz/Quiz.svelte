@@ -302,6 +302,15 @@
               </li>{/each}
           </ul>
           {#if reading}<p class="wait">Reading your last answer</p>{/if}
+          <div class="more">
+            {#if short.length}<Button size="l" onclick={() => again(short)}>
+                {short.length === 1 ? "Try that one again" : `Try those ${short.length} again`}
+              </Button>{/if}<Button look={short.length ? "quiet" : "line"} size="l" onclick={more}>
+              More questions
+            </Button><Button look="quiet" size="l" icon={Hammer} onclick={() => makings.after(id, about!).catch(fail)}>
+              An exercise for this
+            </Button>
+          </div>
           {#if quiz.error}<p class="bad" role="alert">{quiz.error}</p>{/if}
         </article>
       {:else}<article>
@@ -331,20 +340,7 @@
             >
               Answer<kbd>{pretty("Enter")}</kbd>
             </Button>{/if}{/if}
-      {:else if over}<Button look="quiet" size="l" onclick={more}>More questions</Button>{#if short.length}<Button
-            look="quiet"
-            size="l"
-            onclick={() => again(short)}
-          >
-            {short.length === 1 ? "Try that one again" : `Try those ${short.length} again`}
-          </Button>{/if}<Button
-          look="quiet"
-          size="l"
-          icon={Hammer}
-          onclick={() => makings.after(id, about!).catch(fail)}
-        >
-          An exercise for this
-        </Button><span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
+      {:else if over}<span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
           {goOn}
         </Button>{/if}
     </footer>
@@ -432,7 +428,7 @@
     outline: none;
   }
   article {
-    width: min(652px, 100% - 48px);
+    width: min(652px, 100cqw - 48px);
     margin: 0 auto;
     padding: max(26px, 7vh) 0 32px;
   }
@@ -598,6 +594,11 @@
   .end ul {
     margin: 22px -10px 18px;
   }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
   .end li {
     display: flex;
     align-items: center;
@@ -654,7 +655,7 @@
       padding-right: 16px;
     }
     article {
-      width: calc(100% - 32px);
+      width: calc(100cqw - 32px);
       padding-top: 22px;
     }
   }

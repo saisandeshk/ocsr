@@ -9,6 +9,7 @@
     ExternalLink,
     FastForward,
     Globe,
+    ListTree,
     Pause,
     Play,
     Rewind,
@@ -28,6 +29,7 @@
   import { ide } from "../../ide/ide.svelte";
   import { arrows } from "../../ui/strip";
   import { tip } from "../../ui/tip";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { helper } from "../site/helper.svelte";
@@ -35,6 +37,7 @@
 
   import { clock, lineAt, passages } from "./lines";
   import { file, frameUrl, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { asking } from "../ask/ask.svelte";
   import { quizzes } from "../quiz/quiz.svelte";
   import About from "./About.svelte";
   import { add, mine, started, toggle, type Reel } from "./reels.svelte";
@@ -79,7 +82,11 @@
     note,
   });
   const rate = $derived<number>(prefs.videoRate ?? 1);
-  const chapters = $derived(facts?.chapters.length ? facts.chapters : own);
+  /** Chapters that are being found in what is said. */
+  let found = $state.raw<Chapter[]>([]);
+  let finding = $state(false);
+  let lost = $state("");
+  const chapters = $derived(facts?.chapters.length ? facts.chapters : own.length ? own : found);
   const chapter = $derived(chapters[lineAt(chapters, reel.at)]);
   const shape = $derived(facts?.shape ?? (clip?.tall ? 9 / 16 : 16 / 9));
   const queue = $derived(
@@ -128,7 +135,7 @@
     if (h.tracks) {
       const first = !tracks.length;
       tracks = h.tracks;
-      if (!asking) worn = !!h.track;
+      if (!loadingWords) worn = !!h.track;
       else if (first) choose();
     }
   }
@@ -156,7 +163,7 @@
     item = v;
     own = [];
     tracks = [];
-    asking = false;
+    loadingWords = false;
     if (was) {
       reel.at = 0;
       mark();
@@ -303,6 +310,8 @@
     facts = null;
     asked = false;
     lines = [];
+    found = [];
+    lost = "";
     if (!clip || !v) return;
     const [f, t] = await Promise.all([
       look(clipUrl({ ...clip, id: v, list: undefined })),
@@ -319,19 +328,19 @@
   let tried = "";
   let tracks: Subtitles[] = [];
   let worn = false;
-  let asking = false;
+  let loadingWords = false;
   async function captions() {
     const v = item;
     if (tried === v || !helper.ready || clip?.on !== "youtube") return;
     tried = v;
     await new Promise((r) => setTimeout(r, 600));
     if (item !== v || lines.length || worn) return;
-    asking = true;
+    loadingWords = true;
     player!.captions!("load");
     choose();
   }
   function choose() {
-    if (!asking || !tracks.length) return;
+    if (!loadingWords || !tracks.length) return;
     const en = tracks.filter((t) => t.languageCode.startsWith("en"));
     player!.captions!(en.find((t) => t.kind !== "asr") ?? en[0] ?? tracks.find((t) => t.kind === "asr") ?? tracks[0]);
   }
@@ -342,8 +351,8 @@
         lines = passages(m.lines);
         void api.put("/web/lines/" + item, { lang: m.lang, lines: m.lines }).catch(() => {});
       }
-      if (asking) player?.captions?.(null);
-      asking = false;
+      if (loadingWords) player?.captions?.(null);
+      loadingWords = false;
     }),
   );
   onMount(() => {
@@ -364,10 +373,40 @@
     return () => (desk.said = "");
   });
 
+  /** Most lectures have no chapters: they are found in the transcript, once. */
+  async function divide() {
+    const v = item;
+    if (finding || !(await asking.helped())) return;
+    finding = true;
+    lost = "";
+    try {
+      const r = await fetch("/api/web/chapters/" + v, { method: "POST" });
+      if (!r.ok || !r.body)
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (let rest = ""; ;) {
+        const { value, done } = await reader.read();
+        if (done || item !== v) break;
+        const l = (rest + value).split("\n");
+        rest = l.pop()!;
+        for (const x of l.map((y) => JSON.parse(y) as Chapter | { error: string }))
+          if ("error" in x) throw new Error(x.error);
+          else found = [...found, x];
+      }
+    } catch (e: any) {
+      if (item === v) {
+        lost = e.message;
+        found = [];
+      }
+    } finally {
+      finding = false;
+    }
+  }
+
   /* ── Beside it ── */
   const parts = $derived([
     ...(lines.length ? [["said", "Transcript"]] : []),
-    ...(chapters.length ? [["chapters", "Chapters"]] : []),
+    ...(chapters.length || (lines.length && clip?.on === "youtube") ? [["chapters", "Chapters"]] : []),
     ...(queue.length ? [["list", "Playlist"]] : []),
     ...(facts?.about ? [["about", "About"]] : []),
   ] as [string, string][]);
@@ -563,6 +602,17 @@
         <div class="part">
           {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={jump} />
           {:else if part === "about"}<About about={facts!.about!} onseek={jump} />
+          {:else if part === "chapters" && !chapters.length}<Blank>
+              {lost ||
+                (finding
+                  ? "Looking for them in what is said."
+                  : "This video has no chapters. They can be found in what is said.")}{#snippet action()}{#if !finding}<Button
+                    icon={ListTree}
+                    onclick={() => void divide().catch(fail)}
+                  >
+                    {lost ? "Try again" : "Find the chapters"}
+                  </Button>{/if}{/snippet}
+            </Blank>
           {:else if part === "chapters"}<ol class="stops">
               {#each chapters as c, n (c.at)}{const s = $derived(stretch(c))}{const had = $derived(quizzes.about(s.id))}
                 <li>

@@ -22,6 +22,7 @@ import {
 import { decoded, lastOf } from "../../shared/pdf.ts";
 import type { App } from "../app.ts";
 import { cache } from "../config.ts";
+import { foundChapters } from "./chapters.ts";
 import { Fail } from "../http.ts";
 
 /* ── Reading from the web, safely ────────────────────────────────────────── */
@@ -396,10 +397,12 @@ export default function (app: App) {
     const old = existsSync(file) ? (read(file) as VideoFacts | null) : null;
     // One that was kept before descriptions were is asked for again.
     const whole = old && (clip.on !== "youtube" || !clip.id || old.about !== undefined);
-    if (whole && Date.now() - statSync(file).mtimeMs < 7 * day) return old;
+    const parted = (f: VideoFacts | null) =>
+      f && clip.on === "youtube" && clip.id && !f.chapters.length ? { ...f, chapters: foundChapters(clip.id) } : f;
+    if (whole && Date.now() - statSync(file).mtimeMs < 7 * day) return parted(old);
     const now = await facts(clip);
     if (now) writeFileSync(file, JSON.stringify(now));
-    return now ?? old;
+    return parted(now ?? old);
   });
   // A transcript is read once by the reader's own player (see helper/site.js), and is here the next time.
   const lines = (id: string) => {
