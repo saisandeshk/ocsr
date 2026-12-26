@@ -59,7 +59,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "Show me around",
         keys: "Alt+Shift+G",
-        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works.",
+        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works. At the end you can be quizzed, or get an exercise made of what you have seen.",
         try: { label: "Walk through micrograd", run: () => around("https://github.com/karpathy/micrograd") },
       },
       {
