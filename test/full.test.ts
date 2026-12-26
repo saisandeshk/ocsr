@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { full } from "../server/http.ts";
@@ -11,13 +11,30 @@ import { scratch as folder } from "./lib/scratch.ts";
 
 const scratch = folder("ocsr-full");
 const flag = join(scratch, "full");
+const pid = join(scratch, "pid");
 const text = '#include <stdio.h>\nint main(void)\n{\n    puts("old");\n}\n';
 let d: Desk;
 let w = "";
 const disk = () => readFileSync(join(d.home, "workspaces", w, "a.c"), "utf8");
 before(async () => {
   const load = "--import " + pathToFileURL(join(import.meta.dirname, "lib/full.mjs"));
-  d = await startDesk({ env: { NODE_OPTIONS: load, OCSR_FULL: flag } });
+  // One who thinks along: a stop of a walk now and then, and no end to them.
+  const says = JSON.stringify({
+    title: "Here",
+    file: "a.c",
+    from: 2,
+    to: 4,
+    see: "int main(void)",
+    text: "It begins.",
+  });
+  const event = { type: "stream_event", event: { delta: { type: "text_delta", text: says + "\n" } } };
+  writeFileSync(
+    join(scratch, "claude-endless"),
+    `#!${process.execPath}\nrequire("fs").writeFileSync(${JSON.stringify(pid)}, String(process.pid));\nsetInterval(() => console.log(${JSON.stringify(JSON.stringify(event))}), 60);\n`,
+    { mode: 0o755 },
+  );
+  const PATH = [scratch, process.env.PATH].join(delimiter);
+  d = await startDesk({ env: { NODE_OPTIONS: load, OCSR_FULL: flag, PATH } });
   w = (await d.api("POST", "/workspaces", { name: "Full" })).data.id;
   await d.api("PUT", `/workspaces/${w}/file/a.c`, { text });
   await d.api("PATCH", "/workspaces/" + w, { view: "code", ide: { tabs: ["a.c"], active: "a.c" } });
@@ -53,6 +70,46 @@ test("what cannot be kept is refused with the reason, and what was there stays w
     rmSync(flag);
   }
   assert.equal((await d.api("GET", "/workspaces")).data.length, 1, "nothing half made is left");
+});
+
+test("an answer that is on its way ends, and the desk does not", async () => {
+  await d.api("PATCH", "/prefs", { ask: { using: "claude-endless", how: "quick" } });
+  const { id } = (await d.api("POST", "/walks/" + w, { root: "a.c" })).data;
+  const walk = async () => (await d.api("GET", `/walks/${w}/${id}`)).data;
+  const until = async (what: () => Promise<boolean>) => {
+    for (let i = 0; !(await what()); i++) {
+      assert.ok(i < 200, "it comes");
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  };
+  await until(async () => (await walk()).stops.length > 0);
+  writeFileSync(flag, "");
+  try {
+    await until(async () => !(await walk()).making);
+  } finally {
+    rmSync(flag);
+  }
+  assert.throws(() => process.kill(Number(readFileSync(pid, "utf8")), 0), "nobody goes on writing it");
+  assert.ok((await walk()).stops.length, "what had come is still there");
+  assert.doesNotMatch(d.log(), /Nobody caught/);
+});
+test("a mistake that nobody caught is written down, and the desk goes on", async () => {
+  const slip = join(scratch, "slip.mjs");
+  // As soon as the desk is there.
+  writeFileSync(
+    slip,
+    'const t = setInterval(() => { if (!process.listenerCount("uncaughtException")) return; clearInterval(t); throw new Error("a slip"); }, 50);\n',
+  );
+  const other = await startDesk({ env: { NODE_OPTIONS: "--import " + pathToFileURL(slip) } });
+  try {
+    for (let i = 0; !/Nobody caught this: Error: a slip/.test(other.log()); i++) {
+      assert.ok(i < 200, "it is written down");
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.equal((await other.api("GET", "/workspaces")).status, 200);
+  } finally {
+    await other.stop();
+  }
 });
 
 test(

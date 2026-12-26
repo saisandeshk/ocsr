@@ -78,3 +78,5 @@ for (const s of ["SIGINT", "SIGTERM"] as const)
     process.exit(0);
   });
 process.on("unhandledRejection", (e) => console.error("Unhandled:", e));
+// A mistake in one timer or stream is no reason to take all terminals, runs and windows along.
+process.on("uncaughtException", (e) => console.error("Nobody caught this:", e));
