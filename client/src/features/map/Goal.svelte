@@ -1,16 +1,29 @@
 <script lang="ts">
-  // "Where do you want to get?" A line, told by what one is able to do at its end, or a single station found by its name.
+  // "Where do you want to get?" A route that was put together by hand, a whole line, told by what one is able to do at its end, or a
+  // single station found by its name.
+  import { untrack } from "svelte";
   import { Flag, Search } from "@lucide/svelte";
   import { roadmap } from "../../core/atlas.svelte";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
+  import { doneOn, placesOf } from "../route/route.svelte";
   import Station from "../topic/Station.svelte";
+  import type { Route } from "../../../../shared/types";
   import { goal, isKnown } from "./goal.svelte";
   import { search } from "./search";
   let { onchoose, onclose }: { onchoose: (id: string) => void; onclose: () => void } = $props();
   let open = $state(true);
   let q = $state("");
-  type Row = { id: string; path: string; title: string; text: string; line: boolean; far: number };
+  type Row = { id: string; path: string; title: string; text: string; sign?: string; far: string; head?: string };
+  const togo = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"}` : "You are there");
+  const byHand = (r: Route): Row => ({
+    id: "route/" + r.id,
+    path: r.path,
+    title: r.asked ?? r.title,
+    text: r.asked ? `${r.title}. ${r.text}` : r.gives,
+    sign: roadmap.path(r.path)?.code,
+    far: togo(placesOf(r).length - doneOn(r), "step"),
+  });
   const row = (id: string): Row => {
     const line = roadmap.path(id);
     const t = roadmap.topic(id);
@@ -19,16 +32,31 @@
       path: line ? id : roadmap.home(id),
       title: line?.name ?? t!.title,
       text: line?.destination ?? t!.scope,
-      line: !!line,
-      far: goal.to(id).filter((x) => !isKnown(x)).length,
+      sign: line?.code,
+      far: togo(goal.to(id).filter((x) => !isKnown(x)).length, "station"),
     };
   };
-  const rows = $derived(
-    roadmap.atlas
-      ? (q.trim() ? search(roadmap.atlas, q, 9) : roadmap.atlas.paths).map((m: { id: string }) => row(m.id))
-      : [],
+  const rows = $derived.by((): Row[] => {
+    const a = roadmap.atlas;
+    if (!a) return [];
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const routes = a.routes
+      .map(byHand)
+      .filter((r) => words.every((w) => `${r.title} ${r.text}`.toLowerCase().includes(w)));
+    const rest = (words.length ? search(a, q, 9) : a.paths).map((m: { id: string }) => row(m.id));
+    const head = (l: Row[], head: string) => l.map((r, i) => (i ? r : { ...r, head }));
+    return words.length
+      ? [...routes, ...rest]
+      : [...head(routes, "Routes with few steps, and something made in each stage"), ...head(rest, "Or a whole line")];
+  });
+  let at = $state(
+    untrack(() =>
+      Math.max(
+        0,
+        rows.findIndex((r) => r.id === goal.id),
+      ),
+    ),
   );
-  let at = $state(Math.max(0, roadmap.atlas?.paths.findIndex((p) => p.id === goal.id) ?? 0));
   const id = $props.id();
   let list = $state<HTMLElement>();
   const show = () =>
@@ -60,8 +88,8 @@
   </Button>{/snippet}
 <Dialog bind:open title="Where do you want to get?" width={680} {onclose} footer={goal.id ? none : undefined}>
   <p class="about">
-    The desk plans the way there, station by station, and shows you the next one each day. You can choose another at any
-    time.
+    The front page shows you the next step on the way, every day. You can choose another at any time, and what you have
+    done stays done.
   </p>
   <label>
     <Search size={15} strokeWidth={1.75} />
@@ -71,8 +99,8 @@
       bind:value={q}
       oninput={() => (at = 0)}
       onkeydown={key}
-      placeholder="Choose a line, or find a single station"
-      aria-label="A line or a station"
+      placeholder="Choose a route or a line, or find a single station"
+      aria-label="A route, a line or a station"
       spellcheck="false"
       autocomplete="off"
       role="combobox"
@@ -83,7 +111,8 @@
   </label>
   <!-- svelte-ignore a11y_interactive_supports_focus -->
   <ul bind:this={list} id="{id}-list" role="listbox" aria-label="Goals">
-    {#each rows as r, i (r.id)}<!-- svelte-ignore a11y_click_events_have_key_events -->
+    {#each rows as r, i (r.id)}{#if r.head}<li class="label" role="presentation">{r.head}</li>{/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li
         id="{id}-{i}"
         role="option"
@@ -92,14 +121,12 @@
         onpointermove={() => (at = i)}
         onclick={() => choose(r)}
       >
-        {#if r.line}<span class="sign">{roadmap.path(r.id)?.code}</span>{:else}<span class="stop">
+        {#if r.sign}<span class="sign">{r.sign}</span>{:else}<span class="stop">
             <Station state={isKnown(r.id) ? "known" : "new"} size={14} ground="var(--raised)" />
           </span>{/if}<span class="text"><b>{r.title}</b><span>{r.text}</span></span><small class="num">
-          {#if r.id === goal.id}<Flag size={13} strokeWidth={2} aria-label="Your goal" />{/if}{r.far
-            ? `${r.far} station${r.far === 1 ? "" : "s"}`
-            : "You are there"}
+          {#if r.id === goal.id}<Flag size={13} strokeWidth={2} aria-label="Your goal" />{/if}{r.far}
         </small>
-      </li>{:else}<li class="none">There is no line or station of that name.</li>{/each}
+      </li>{:else}<li class="none">There is no route, line or station of that name.</li>{/each}
   </ul>
 </Dialog>
 
@@ -147,6 +174,12 @@
   }
   li[aria-selected="true"] {
     background: var(--hover);
+  }
+  li.label {
+    padding: 14px 10px 6px;
+  }
+  li.label:first-child {
+    padding-top: 6px;
   }
   .sign,
   .stop {

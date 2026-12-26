@@ -20,6 +20,7 @@ export type Did = {
   what: "read" | "solved" | "again" | "known";
   kind: SourceKind;
   ref: string;
+  /** For a page of the web. */ url?: string;
   title: string;
   /** "Lesson 4.9", or where an exercise is from. */ by?: string;
   topic?: string;

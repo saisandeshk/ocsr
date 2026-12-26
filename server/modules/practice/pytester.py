@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, ctypes, functools, inspect, io, json, os, re, resource, select, signal, sys, time, traceback, types
+import ast, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:
@@ -152,7 +152,9 @@ def work(q, w):
         def load(ref):
             m = plain(ref); return watch.watched(m) if m.__name__ == "solution" else m
         _load.load_solution = load
-    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", "python_files=*.py", *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    # Only what lies here is prepared by pytest. With a plain *.py that would be every module of every library, and torch has thousands.
+    ours = f"python_files={shlex.quote(folder)}/*.py"
+    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *q["files"]], plugins=[watch]); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
 
 
 running = {}

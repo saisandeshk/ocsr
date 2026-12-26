@@ -19,12 +19,13 @@ def count(words):
 
 
 def most(counts, n):
-    """The n words that occur most often, as pairs: [("the", 2), ("cat", 1)]"""
+    """The n most frequent words, as pairs: [("the", 2), ("cat", 1)]"""
     return sorted(counts.items(), key=lambda pair: (pair[1], pair[0]), reverse=True)[:n]
 
 
 if __name__ == "__main__":
-    file = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("book.txt")
+    here = Path(__file__).parent
+    file = sys.argv[1] if len(sys.argv) > 1 else here / "book.txt"
     text = Path(file).read_text(encoding="utf-8")
     for word, n in most(count(words(text)), 10):
         print(f"{n:6} {word}")

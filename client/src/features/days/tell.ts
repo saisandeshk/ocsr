@@ -24,14 +24,17 @@ export function sum(days: Day[]): string {
         .filter((s) => kinds.includes(s.kind))
         .map((s) => s.ref ?? s.url),
     ).size;
+  // On a route, videos and pages are finished as lessons are.
+  const ended = (kind: string) => days.flatMap((d) => d.did).filter((x) => x.what === "read" && x.kind === kind).length;
+  const reads = did("read") - ended("video") - ended("site");
   const files = new Set(days.flatMap((d) => d.wrote.flatMap((w) => w.files.map((f) => w.workspace + "/" + f)))).size;
   const parts = [
-    [did("read"), (n: number) => `read ${many(n, "lesson")}`],
+    [reads, (n: number) => `read ${many(n, "lesson")}`],
     [did("solved", "again"), (n: number) => `solved ${many(n, "exercise")}`],
     [days.reduce((n, d) => n + d.asked, 0), (n: number) => `answered ${many(n, "question")}`],
-    [seen("video"), (n: number) => `watched ${many(n, "video")}`],
+    [seen("video") + ended("video"), (n: number) => `watched ${many(n, "video")}`],
     [seen("pdf"), (n: number) => `read in ${many(n, "book or paper", "books and papers")}`],
-    [seen("site", "notebook"), (n: number) => `studied ${many(n, "page")}`],
+    [seen("site", "notebook") + ended("site"), (n: number) => `studied ${many(n, "page")}`],
     [files, (n: number) => `wrote in ${many(n, "file")}`],
   ] as const;
   const s = list(parts.filter(([n]) => n).map(([n, say]) => say(n)));
@@ -67,10 +70,11 @@ const did = (x: Did): Entry => ({
   key: x.what + x.ref,
   done: true,
   path: x.path,
-  verb: verbs[x.what],
+  verb: x.kind === "video" ? "Watched" : verbs[x.what],
   title: x.title,
   note: x.by,
   open: () => {
+    if (x.url) return openLink(x.url, x.title);
     const t = roadmap.topic(x.topic);
     if (x.what === "known" || !t) return go("/topic/" + (x.topic ?? x.ref));
     return openTopic(t, { thing: { kind: x.kind, ref: x.ref, title: x.title, by: x.by } });

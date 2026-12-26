@@ -9,28 +9,31 @@ from pathlib import Path
 
 
 def learn(text, n):
-    """For every n letters that stand together in the text: the letters that came after them, as often
+    """For every n letters that stand together: the letters that came after them, as often
     as they came. learn("banana", 2) is {"ba": ["n"], "an": ["a", "a"], "na": ["n"]}."""
     return {}
 
 
 def write(after, start, length, dice=random):
-    """Goes on from start until there are length letters, or until nothing ever came next."""
+    """Goes on from start until there are length letters, or nothing ever came next."""
     return start
 
 
 def unknown(after, text, n):
-    """How much of a text is impossible for it: the share of letters that never came next at such a
-    place in the book."""
+    """How much of a text is impossible for it: the share of letters that never came next
+    at such a place in the book."""
     places = range(len(text) - n)
     return sum(text[i + n] not in after.get(text[i : i + n], []) for i in places) / len(places)
 
 
 if __name__ == "__main__":
-    file = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("book.txt")
+    here = Path(__file__).parent
+    file = sys.argv[1] if len(sys.argv) > 1 else here / "book.txt"
     book = Path(file).read_text(encoding="utf-8")
-    known, new = book[: len(book) * 9 // 10], book[len(book) * 9 // 10 :]
+    cut = len(book) * 9 // 10
+    known, new = book[:cut], book[cut:]
     for n in 1, 2, 4, 6:
         after = learn(known, n)
-        print(f"=== It looks back {n}. Impossible for it on new pages: {unknown(after, new, n):.0%}")
+        lost = unknown(after, new, n)
+        print(f"=== It looks back {n}. Impossible for it on new pages: {lost:.0%}")
         print(write(after, known[:n], 300), "\n")

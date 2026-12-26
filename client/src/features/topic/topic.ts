@@ -49,29 +49,33 @@ export function nextStep(t: Topic, marks: Marks): Next | null {
   return p ? { verb: "Solve", title: p.title, open: () => problem(p) } : null;
 }
 
-const same = (a: Thing, b: Thing) => a.kind === b.kind && (a.ref ? a.ref === b.ref : a.url === b.url);
+export const same = (a: Thing, b: Thing) => a.kind === b.kind && (a.ref ? a.ref === b.ref : a.url === b.url);
 const id = () => crypto.randomUUID().slice(0, 8);
-/** Opens a topic's workspace, making it the first time, with something in front if you say what. */
-export async function openTopic(topic: Topic, o: { path?: string; thing?: Thing } = {}) {
+/** A workspace that belongs to a topic or to a route, and what stands in it at first. */
+type Space = { name: string; topic?: string; route?: string; path?: string; front: Thing };
+/** Opens it, making it the first time, with something in front if you say what. */
+export async function openSpace({ front: first, ...o }: Space, what?: Thing | ((w: Workspace) => Thing)) {
+  const of = (w: Workspace) => (typeof what === "function" ? what(w) : what);
   try {
-    if (desk.ws?.topic === topic.id) {
-      if (o.thing) openThing(o.thing);
+    if (desk.ws && (o.topic ? desk.ws.topic === o.topic : !desk.ws.topic && desk.ws.route === o.route)) {
+      const t = of(desk.ws);
+      if (t) openThing(t);
       return;
     }
-    const w = await api.post<Workspace>("/workspaces", {
-      name: topic.title,
-      topic: topic.id,
-      path: o.path ?? roadmap.home(topic.id),
-      sources: [{ id: id(), kind: "topic", ref: topic.id, title: topic.title }],
-    });
-    if (o.thing) {
-      const s = w.sources.find((x) => same(x, o.thing!));
-      const front = s ? { ...s, at: { ...s.at, ...o.thing.at } } : { ...o.thing, id: id() };
+    const w = await api.post<Workspace>("/workspaces", { ...o, sources: [{ id: id(), ...first }] });
+    const thing = of(w);
+    if (thing) {
+      const s = w.sources.find((x) => same(x, thing));
+      const from = s ?? before(w.sources, w.active, thing);
+      const left = { ...w.left, ...(from && !s && from.ref && from.at ? { [from.ref]: from.at } : {}) };
+      const front = s
+        ? { ...s, at: { ...s.at, ...thing.at } }
+        : { ...thing, id: id(), at: thing.at ?? left[thing.ref ?? ""] };
       await api.patch(`/workspaces/${w.id}`, {
         active: front.id,
-        ...(s && !o.thing.at
+        ...(s && !thing.at
           ? {}
-          : { sources: s ? w.sources.map((x) => (x === s ? front : x)) : [...w.sources, front] }),
+          : { left, sources: from ? w.sources.map((x) => (x === from ? front : x)) : [...w.sources, front] }),
         ...(w.view === "code" ? { view: "both" } : {}),
       });
     }
@@ -80,6 +84,17 @@ export async function openTopic(topic: Topic, o: { path?: string; thing?: Thing 
     fail(e);
   }
 }
+/** Opens a topic's workspace. */
+export const openTopic = (topic: Topic, o: { path?: string; thing?: Thing } = {}) =>
+  openSpace(
+    {
+      name: topic.title,
+      topic: topic.id,
+      path: o.path ?? roadmap.home(topic.id),
+      front: { kind: "topic", ref: topic.id, title: topic.title },
+    },
+    o.thing,
+  );
 const family = (s: { kind: string; ref?: string }) =>
   s.kind +
   ":" +
@@ -87,11 +102,12 @@ const family = (s: { kind: string; ref?: string }) =>
     .split("/")
     .slice(0, s.kind === "lesson" ? 1 : -1)
     .join("/");
+/** What gives its tab to it: the lesson of the same course that was open before, or the exercise in front. */
+const before = (sources: Source[], active: string | null | undefined, s: Thing) =>
+  sources.find((x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson"));
 /** Opens something in this workspace. The next lesson of a course takes the tab of the one before; with Ctrl or the middle button it gets its own. */
 export function openThing(s: Thing, apart = false) {
-  const from = desk.sources.find(
-    (x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === desk.ws?.active || x.kind === "lesson"),
-  );
+  const from = before(desk.sources, desk.ws?.active, s);
   if (!apart && from && !desk.sources.some((x) => same(x, s))) desk.turn(from.id, s);
   else desk.add(s);
 }

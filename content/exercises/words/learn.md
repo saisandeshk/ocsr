@@ -10,15 +10,15 @@ The network itself is there already. Yours are the three parts that make it lear
 
 ## Example
 
-At the beginning it knows nothing, and every letter is as likely as any other. A little later it has found out what a word looks like, and that a quotation mark is closed again:
+At the beginning it knows nothing, and every letter is as likely as any other. A little later it has found out what a word looks like, and that a quotation mark is closed again. How many letters it wavers between is measured on the last tenth of the book, which it never gets to see:
 
 ```console
 $ python3 learn.py
-=== After 0 steps it wavers between 73.0 letters, on pages it has not seen
+=== After 0 steps it wavers between 73.0 letters
 CHAPTER LRI'rmjQhVbRE[JJLBu
 PxlmhwvS!ErX'WTguPfk;KRD-;h;F;mllUnJ*Vb[HNKAkP
 …
-=== After 4000 steps it wavers between 5.4 letters, on pages it has not seen
+=== After 4000 steps it wavers between 5.4 letters
 CHAPTER IIm wa!"
 
 "--an then muchming hale of the rastance--als
@@ -28,7 +28,7 @@ wor, however. So pey protlle! Whengever but it? Whan.
 
 **Try first** — Before you write `step`, say in one sentence each what these four lines do: `net(asked)`, `F.cross_entropy(…)`, `loss.backward()`, `optimizer.step()`. Which of them changes the network?
 
-**Go on** — Give it 20,000 steps, and print next to the new pages how much it wavers on pages it has seen. At some point the first number goes up again while the second goes on falling. What is the network doing then?
+**Go on** — Give it 20,000 steps with `python3 learn.py book.txt 20000`, and print next to the new pages how much it wavers on pages it has seen. At some point the first number goes up again while the second goes on falling. What is the network doing then?
 
 ## Concepts to learn
 

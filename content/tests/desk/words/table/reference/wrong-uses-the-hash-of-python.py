@@ -1,4 +1,4 @@
-"""A dictionary made by hand: it finds a word among thousands without looking through them."""
+"""A dictionary made by hand: it finds a word among thousands without searching."""
 
 import re
 import sys
@@ -11,7 +11,7 @@ class Table:
         self.size = 0  # how many words it holds
 
     def slot(self, word):
-        """The number of the slot in which this word belongs, worked out from its letters."""
+        """The number of the slot this word belongs in, made out of its letters."""
         return hash(word) % len(self.slots)
 
     def get(self, word):
@@ -46,17 +46,21 @@ def looked_at(table, word):
 
 
 if __name__ == "__main__":
-    file = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("book.txt")
-    words = re.findall(r"[a-z]+(?:'[a-z]+)*", Path(file).read_text(encoding="utf-8").lower())
+    here = Path(__file__).parent
+    file = sys.argv[1] if len(sys.argv) > 1 else here / "book.txt"
+    text = Path(file).read_text(encoding="utf-8").lower()
+    words = re.findall(r"[a-z]+(?:'[a-z]+)*", text)
     counts = Table()
     for w in words:
         counts.put(w, counts.get(w) + 1)
     if not counts.size:
         sys.exit("The table is still empty.")
     print(f"{len(words)} words, {counts.size} of them different")
-    print(f"{len(counts.slots)} slots, with at most {max(map(len, counts.slots))} words in one")
-    row = {w: i + 1 for i, w in enumerate(dict.fromkeys(words))}  # where each would stand in a list
-    print(f"{sum(looked_at(counts, w) for w in words) / len(words):.1f} comparisons to find a word")
+    fullest = max(map(len, counts.slots))
+    print(f"{len(counts.slots)} slots, with at most {fullest} words in one")
+    looks = sum(looked_at(counts, w) for w in words) / len(words)
+    print(f"{looks:.1f} comparisons to find a word")
+    row = {w: i + 1 for i, w in enumerate(dict.fromkeys(words))}  # its place in a list
     print(f"{sum(row[w] for w in words) / len(words):.1f} if they all stood in one list")
     for w in "alice", "rabbit", "dragon":
         print(f"{w}: {counts.get(w)}")

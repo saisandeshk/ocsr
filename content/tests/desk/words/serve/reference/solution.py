@@ -12,16 +12,18 @@ from urllib.parse import parse_qs, unquote, urlsplit
 PAGE = """<!doctype html>
 <meta charset="utf-8">
 <title>The words of a book</title>
-<style>body { font: 18px/1.6 system-ui; max-width: 34em; margin: 4em auto; padding: 0 1em }</style>
+<style>body { font: 18px/1.6 system-ui; max-width: 34em; margin: 4em auto }</style>
 <h1>The words of a book</h1>
-<form><input name="word" placeholder="a word" autofocus> <button>How often?</button></form>
+<form>
+  <input name="word" placeholder="a word" autofocus> <button>How often?</button>
+</form>
 """
 
 
 def answer(address, counts):
     """What the browser gets for an address: the status, the kind of text, and the text.
     counts says how often each word occurs: {"alice": 386, …}"""
-    parts = urlsplit(address)  # for /?word=Alice this has the path "/" and the query "word=Alice"
+    parts = urlsplit(address)  # of /?word=Alice the path is "/", the query "word=Alice"
     if parts.path == "/":
         page = PAGE
         asked = parse_qs(parts.query).get("word", [""])[0].strip()
@@ -54,7 +56,8 @@ class Site(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    file = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name("book.txt")
+    here = Path(__file__).parent
+    file = sys.argv[1] if len(sys.argv) > 1 else here / "book.txt"
     port = int(sys.argv[2]) if len(sys.argv) > 2 else 8000
     text = Path(file).read_text(encoding="utf-8").lower()
     Site.counts = Counter(re.findall(r"[a-z]+(?:'[a-z]+)*", text))

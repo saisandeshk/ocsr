@@ -58,12 +58,16 @@ export function readRoutes(atlas: Atlas): { routes: Route[]; missing: string[] }
       if (!atlas.topics[s.topic]) return lost(`station ${s.topic}`);
       const { topic, from, until } = s;
       const rest = { topic, do: s.do };
-      if (s.url) return [{ kind: "link", ref: named(s.url), url: s.url, title: s.title ?? s.url, by: s.by, ...rest }];
+      if (s.url) {
+        const ref = named(s.url);
+        return [{ kind: "link", ref, key: ref, url: s.url, title: s.title ?? s.url, by: s.by, ...rest }];
+      }
       const ref = s.ref ?? "";
       const what = kinds.get(ref);
       if (!what) return lost(ref || `a step without ref or url at ${topic}`);
       if (!what.at.has(topic)) lost(`${ref} is not at ${topic}`);
-      return [{ kind: what.kind, ref, title: what.title, no: what.no, from, until, ...rest }];
+      const key = [ref, until ?? from].filter(Boolean).join("@");
+      return [{ kind: what.kind, ref, key, title: what.title, no: what.no, from, until, ...rest }];
     };
     for (const to of [...(w.then ?? []), ...w.stages.flatMap((g) => g.onto ?? [])])
       if (!ids.has(to)) lost(`route ${to}`);

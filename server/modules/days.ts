@@ -2,7 +2,7 @@
 // a review, every version of a file. Only what was open in front of the reader leaves no trace of its own, so that is noted here.
 //   GET /api/days?from=&to=   the days in between, by default the last seven
 import { days, morning, type Day, type Days, type Did, type Seen, type Wrote } from "../../shared/days.ts";
-import type { Source, Workspace } from "../../shared/types.ts";
+import type { Source, SourceKind, Workspace } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import type { Content } from "./content/index.ts";
 import type { Known } from "./content/library.ts";
@@ -26,16 +26,34 @@ export default function (app: App) {
   // A workspace is known by when it was made, as in the history: that survives a new name and the trash.
   spaces.onShow = (w: Workspace) => {
     const s = w.sources.find((x) => x.id === w.active);
-    if (!s || s.kind === "topic" || s.kind === "notes" || w.view === "code") return;
+    if (!s || ["topic", "route", "notes"].includes(s.kind) || w.view === "code") return;
     const now = Date.now();
     const { icon: _, trail: __, id, ...what } = s;
     note.run(morning(now), Math.round(w.created), id, JSON.stringify(what), now, now);
   };
 
   /** What the library calls things. Asked anew when the library has changed. */
-  let names = { of: null as unknown, by: new Map<string, Known>() };
+  type Named = Omit<Known, "kind"> & { kind: SourceKind; url?: string };
+  let names = { of: null as unknown, by: new Map<string, Named>() };
   const named = (ref: string) => {
-    if (names.of !== lib.index) names = { of: lib.index, by: new Map(lib.known().map((k) => [k.ref, k])) };
+    if (names.of !== lib.index) {
+      names = { of: lib.index, by: new Map(lib.known().map((k) => [k.ref, k])) };
+      // What a route has besides: a stretch of a lesson, a page of the web.
+      for (const s of lib.atlas.routes.flatMap((r) => r.stages.flatMap((g) => g.steps))) {
+        const under = s.by ?? "";
+        const topics = [s.topic];
+        if (s.kind === "link")
+          names.by.set(s.key, {
+            ref: s.ref,
+            kind: /^https:\/\/(www\.)?youtu/.test(s.url!) ? "video" : "site",
+            title: s.title,
+            under,
+            topics,
+            url: s.url,
+          });
+        else if (s.key !== s.ref) names.by.set(s.key, { ...names.by.get(s.ref)!, ref: s.ref });
+      }
+    }
     return names.by.get(ref);
   };
   const line = (topic?: string) => (topic ? lib.atlas.topics[topic]?.paths[0] : undefined);
@@ -56,7 +74,8 @@ export default function (app: App) {
       const topic = k?.topics[0] ?? ref;
       day(at).did.push({
         what,
-        ref,
+        ref: k?.ref ?? ref,
+        ...(k?.url ? { url: k.url } : {}),
         at,
         topic,
         path: line(topic),
@@ -74,11 +93,11 @@ export default function (app: App) {
         if (within(r.done)) did(r.ref, "known", r.done);
         continue;
       }
-      // Proven by tests or said by the reader: the first of both. A lesson is read and nothing more.
+      // Proven by tests or said by the reader: the first of both. A lesson or a page is read and nothing more.
       const solved = Math.min(r.passed ?? Infinity, r.done ?? Infinity);
-      const lesson = named(r.ref)?.kind === "lesson";
-      const at = lesson ? Math.min(r.read ?? Infinity, solved) : solved;
-      if (within(at)) did(r.ref, lesson ? "read" : "solved", at);
+      const read = ["lesson", "site", "video"].includes(named(r.ref)?.kind ?? "");
+      const at = read ? Math.min(r.read ?? Infinity, solved) : solved;
+      if (within(at)) did(r.ref, read ? "read" : "solved", at);
     }
     for (const r of db
       .prepare("select ref, last from builds where times > 1 and last >= ? and last < ?")

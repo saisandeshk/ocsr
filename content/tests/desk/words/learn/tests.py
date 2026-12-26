@@ -101,8 +101,8 @@ def test_each_letter_is_drawn_by_its_chance(mine):
 
 def test_the_program_learns_a_small_text(tmp_path):
     (tmp_path / "small.txt").write_text("the cat sat on the mat and the rat ran at the cat. " * 40)
-    r = subprocess.run([*PROGRAM, "small.txt"], cwd=tmp_path, capture_output=True, text=True, timeout=50)
+    r = subprocess.run([*PROGRAM, "small.txt", "600"], cwd=tmp_path, capture_output=True, text=True, timeout=50)
     assert r.returncode == 0, r.stderr[-600:]
     wavers = [float(l.split(" between ")[1].split()[0]) for l in r.stdout.splitlines() if l.startswith("===")]
-    assert len(wavers) == 5
+    assert len(wavers) == 5, "it says five times how far it is"
     assert wavers[-1] < 1.5 < wavers[0], "it should have learned these ten words by the end"

@@ -86,6 +86,7 @@ export class Workspaces {
           created: w.created,
           opened: w.opened,
           topic: w.topic,
+          route: w.route,
           path: w.path,
           active: w.active,
           file: w.ide.active,
@@ -95,7 +96,7 @@ export class Workspaces {
       })
       .sort((a, b) => b.opened - a.opened);
   }
-  create(o: { name: string; topic?: string; path?: string; sources?: Source[] }) {
+  create(o: { name: string; topic?: string; route?: string; path?: string; sources?: Source[] }) {
     const name =
       String(o.name || "")
         .trim()
@@ -115,6 +116,7 @@ export class Workspaces {
       created: now,
       opened: now,
       topic: o.topic,
+      route: o.route,
       path: o.path,
       sources,
       active: sources[0]?.id ?? null,
@@ -129,10 +131,11 @@ export default function (app: App) {
   const all = new Workspaces();
   app.offer("workspaces", all);
   app.route("GET", "/api/workspaces", () => all.list());
-  // A topic has one workspace: asking for it again gives back the one you have.
+  // A topic has one workspace, and so has a route: asking for it again gives back the one you have.
   app.route("POST", "/api/workspaces", async (c) => {
     const o = await c.json();
-    const had = o.topic && all.list().find((w) => w.topic === o.topic);
+    const had =
+      (o.topic || o.route) && all.list().find((w) => (o.topic ? w.topic === o.topic : !w.topic && w.route === o.route));
     if (had) return all.get(had.id);
     const w = all.create(o);
     app.emit("workspaces");

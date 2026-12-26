@@ -3,7 +3,7 @@
   import { sight } from "../../core/sights.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
-  import { onMount, tick, untrack } from "svelte";
+  import { mount, onMount, tick, unmount, untrack } from "svelte";
   import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ListTree, PencilLine, Play } from "@lucide/svelte";
   import { langName } from "../../../../shared/syntax";
   import { finished, made } from "../../../../shared/progress";
@@ -19,6 +19,8 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
+  import End from "../route/End.svelte";
+  import { after, goOn, here as route, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
   import { begin, begun, langsOf, tongue } from "./begin";
@@ -65,6 +67,9 @@
   const gutter = $derived(width >= 620);
   const section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now)));
   const own = $derived(d ? begun(d) : null);
+  // On a route, the next step follows, and not the next lesson of the course.
+  const place = $derived(placeOn(route.route, source));
+  const ahead = $derived(place && after(place));
   // Figures arrive in the colors of the page they will stand on.
   const html = $derived(
     d
@@ -125,6 +130,22 @@
   $effect(() => {
     void marks.list;
     if (body && marks.letters) untrack(() => marks.paint(body!));
+  });
+  $effect(() => {
+    // Where the stretch of the route ends, the page says so.
+    const until = place?.at.until;
+    if (!until || !d || !body) return;
+    const head = body.querySelector(`[id="${CSS.escape(until)}"]`);
+    const at = head?.closest(".step") ?? (head?.matches(".sec > :first-child") ? head.parentElement : head);
+    if (!at) return;
+    const target = document.createElement("div");
+    target.dataset.ours = "";
+    at.before(target);
+    const end = mount(End, { target, props: { place: untrack(() => place!) } });
+    return () => {
+      void unmount(end);
+      target.remove();
+    };
   });
   $effect(() => {
     void marks.picked;
@@ -247,7 +268,8 @@
   };
   const on_ = () => {
     if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true });
-    if (d?.next) go(d.next.ref);
+    if (place) void goOn(place);
+    else if (d?.next) go(d.next.ref);
   };
   let zoom = $state<{ src: string; alt: string; caption: string }>();
   async function clicked(e: MouseEvent) {
@@ -655,7 +677,7 @@
           <footer>
             {#if d.kind === "lesson"}<div class="end">
                 <Button look={done ? "line" : "path"} size="l" icon={done ? undefined : Check} onclick={on_}>
-                  {d.next ? (done ? "Go on" : "Done, go on") : done ? "Read" : "Done"}
+                  {place || d.next ? (done ? "Go on" : "Done, go on") : done ? "Read" : "Done"}
                 </Button><Button look="quiet" size="l" onclick={() => mark(ref, { read: !done })}>
                   {done ? "Mark as not read" : "Only mark as read"}
                 </Button>
@@ -670,7 +692,9 @@
                 </Button>
               </div>{/if}
             <nav aria-label="Before and after">
-              {#if d.next}<button class="next" onclick={() => go(d!.next!.ref)}>
+              {#if place}<button class="next" onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}>
+                  <small>Next on your route</small><span>{ahead?.at.title ?? "You have been all the way"}</span>
+                </button>{:else if d.next}<button class="next" onclick={() => go(d!.next!.ref)}>
                   <small>Next</small><span>{title(d.next)}</span>
                 </button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}>
                   <small>Before this</small><span>{title(d.prev)}</span>

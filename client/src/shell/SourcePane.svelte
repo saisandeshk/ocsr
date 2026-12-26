@@ -20,6 +20,7 @@
   let seen = $state.raw<Slot>();
   // A drawer (the notes) takes its room from the sources, which stay mounted: a video plays on, a page keeps its scroll.
   const drawer = $derived(slots.find((s) => s.place === "reading" && (s.when?.() ?? true)));
+  const guides = $derived(slots.filter((s) => s.place === "guide" && (s.when?.() ?? true)));
   const beside = $derived(prefs.drawerSide === "right");
   const size = $derived(beside ? "drawerx" : "drawer");
   const start = $derived(beside ? 0.56 : 0.62);
@@ -114,6 +115,7 @@
             onclick={() => run("link.open")}
           />{/snippet}
       </Tabs>
+      {#each guides as s (s.id)}<Lazy load={s.load} />{/each}
       <div class="views">
         {#each desk.sources.filter((s) => live[s.id]) as s (s.id)}{const v = $derived(sourceViews.get(s.kind))}
           <div class={["view", { on: s.id === desk.ws!.active }]} inert={s.id !== desk.ws!.active}>

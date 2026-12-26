@@ -11,6 +11,7 @@ export type SourceKind =
   | "exercise"
   | "problem"
   | "topic"
+  | "route"
   | "code"
   | "notes"
   /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
@@ -41,8 +42,9 @@ export type Workspace = {
   name: string;
   created: number;
   opened: number;
-  /** Set when this workspace belongs to a topic of the roadmap. */
+  /** Set when this workspace belongs to a topic of the roadmap, or to a route through it. */
   topic?: string;
+  route?: string;
   /** The roadmap path that gives the workspace its color. */
   path?: string;
   sources: Source[];
@@ -62,7 +64,10 @@ export type Workspace = {
   sizes: Record<string, number>;
 };
 /** A workspace in a list: enough to show what is in it, what was being read and which file was open. */
-export type WorkspaceCard = Pick<Workspace, "id" | "name" | "created" | "opened" | "topic" | "path" | "active"> & {
+export type WorkspaceCard = Pick<
+  Workspace,
+  "id" | "name" | "created" | "opened" | "topic" | "route" | "path" | "active"
+> & {
   sources: Source[];
   files: string[];
   file: string | null;
@@ -195,10 +200,11 @@ export type Topic = {
   resources: Resource[];
   questions: number;
 };
-/** One thing to do on a route. `ref` is unique, also for an address of the web, and is what progress is kept under. */
+/** One thing to do on a route. */
 export type RouteStep = {
   kind: "lesson" | "exercise" | "problem" | "link";
   ref: string;
+  /** What its progress is kept under: whoever has read a stretch of a lesson has not read the lesson. */ key: string;
   /** The headings between which the route takes the reader through it. Without them it is the whole. */ from?: string;
   until?: string;
   url?: string;

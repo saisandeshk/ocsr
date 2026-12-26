@@ -47,7 +47,7 @@ def test_a_question_is_answered_on_the_page(ask):
     status, kind, page = ask("/?word=tea")
     assert (status, kind) == (200, "text/html")
     assert place(page, "tea", 4) < place(page, "the", 9), "the answer stands above the list"
-    assert "<form>" in page, "the form is still there, for the next question"
+    assert "<form" in page, "the form is still there, for the next question"
 
 
 def test_capitals_make_no_difference(ask):

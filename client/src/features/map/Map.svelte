@@ -27,6 +27,7 @@
   const topic = $derived(here ? roadmap.topic(route.rest[0]) : undefined);
   const goal = $derived(here ? route.query.get("way") || "" : "");
   const end = $derived(mine.called(goal));
+  const byHand = $derived(goal.startsWith("route/"));
   const asking = $derived(here && route.query.has("goal"));
   /** While you mark what you know, the way stays as it is: stations that left it at once would move all the others. */
   let marking = $state.raw<string[] | null>(null);
@@ -128,6 +129,10 @@
         <div class="title">
           {#if marking}<h1 class="cut">What do you know already?</h1>
             <p class="cut">Click every station that you could explain to somebody else. The way gets shorter.</p>
+          {:else if byHand}<h1 class="cut">{end}</h1>
+            <p class="cut">
+              {left.length ? "The stations that this route still passes through." : "You have been all the way."}
+            </p>
           {:else}<h1 class="cut">The way to {end}</h1>
             <p class="cut">
               {mine.id === goal ? "Your goal. " : ""}{left.length > 1
@@ -162,6 +167,7 @@
     </header>
     <div class="tools">
       {#if marking}<Button look="solid" icon={Check} onclick={() => (marking = null)}>Done</Button>
+      {:else if byHand && end}<Button look="line" icon={Route} onclick={() => go("/" + goal)}>Its steps</Button>
       {:else if end}{#if left.length && (!topic || w >= 1200)}<Button look="line" icon={ListChecks} onclick={begin}>
             Mark what I know
           </Button>{/if}{#if mine.id === goal}<Button look="line" icon={Flag} onclick={() => ask()}>

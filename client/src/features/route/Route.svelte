@@ -1,0 +1,419 @@
+<script lang="ts">
+  // A route from its beginning to its end: the stages along one line, what to do in each, and what one has made then.
+  import { ArrowRight, Check, ChevronRight, Circle } from "@lucide/svelte";
+  import type { State } from "../../../../shared/progress";
+  import type { Route } from "../../../../shared/types";
+  import { progress, roadmap } from "../../core/atlas.svelte";
+  import { desk } from "../../core/desk.svelte";
+  import { go } from "../../core/router.svelte";
+  import Button from "../../ui/Button.svelte";
+  import { tip } from "../../ui/tip";
+  import { goal } from "../map/goal.svelte";
+  import Station from "../topic/Station.svelte";
+  import {
+    current,
+    doneOn,
+    finish,
+    isDone,
+    isThrough,
+    openStep,
+    placesOf,
+    routeOf,
+    verb,
+    type Place,
+  } from "./route.svelte";
+  import Said from "./Said.svelte";
+  let { route: r, page = $bindable() }: { route: Route; page?: HTMLElement } = $props();
+  const places = $derived(placesOf(r));
+  const now = $derived(current(r));
+  const done = $derived(doneOn(r));
+  const begun = $derived(done > 0 || !!(now && progress.marks[now.at.key]?.opened));
+  // The stage to go on in lies open. The reader decides about the others.
+  let folds = $state<Record<number, boolean>>({});
+  const isOpen = (i: number) => folds[i] ?? i === now?.stage;
+  const stateOf = (i: number): State =>
+    isThrough(r, i)
+      ? "known"
+      : i === now?.stage && begun
+        ? "underway"
+        : r.stages[i].steps.some(isDone)
+          ? "underway"
+          : "new";
+  const start = (p: Place) => {
+    goal.choose("route/" + r.id);
+    void openStep(p);
+  };
+  // Where one can go from its end. The first route asks which of its stages was the best.
+  const asks = $derived(r.stages.some((g) => g.onto));
+  const onward = $derived(
+    (asks ? r.stages.flatMap((g) => (g.onto ?? []).map((id) => [g.title, id])) : r.then.map((id) => ["", id])).flatMap(
+      ([from, id]) => {
+        const to = routeOf(id);
+        return to ? [{ from, to }] : [];
+      },
+    ),
+  );
+  const see = (id: string) => go("/route/" + id);
+  // Behind a stage the next one comes into view, with what was made just above it.
+  let list = $state<HTMLElement>();
+  $effect(() => {
+    const at = now?.stage;
+    if (!at || !desk.ws) return;
+    requestAnimationFrame(() => list?.children[at - 1]?.scrollIntoView({ block: "start" }));
+  });
+</script>
+
+<div bind:this={page} class="page" data-path={r.path} tabindex="-1">
+  <article>
+    <header>
+      <p class="eyebrow">
+        <button onclick={() => go(`/map?way=route/${r.id}`)} {@attach tip("Show it on the map")}>
+          <span class="sign small">{roadmap.path(r.path)?.code}</span>Route
+        </button><i></i><span>
+          {done ? `${done} of ${places.length} steps done` : `${r.stages.length} stages, ${places.length} steps`}
+        </span>
+      </p>
+      <h1>{r.title}</h1>
+      <p class="scope">{r.text}</p>
+      <div class="do">
+        {#if now}<Button look="path" size="l" class="next" onclick={() => start(now)}>
+            <span>{begun ? "Go on" : "Start"}</span><small class="cut">
+              {verb(now.at)}: {now.at.title}
+            </small><ArrowRight size={16} strokeWidth={2} />
+          </Button>{:else}<p class="whole"><Check size={17} strokeWidth={2} />You have been all the way.</p>{/if}
+      </div>
+    </header>
+    <ol class="line" bind:this={list}>
+      {#each r.stages as g, i (g.title)}{const open = $derived(isOpen(i)),
+          through = $derived(isThrough(r, i)),
+          n = $derived(g.steps.filter(isDone).length)}
+        <li class={["stage", { open, through }]}>
+          <span class="dot"><Station state={stateOf(i)} size={18} ground="var(--surface)" /></span>
+          <button class="head" aria-expanded={open} onclick={() => (folds[i] = !open)}>
+            <h2>{g.title}</h2>
+            <span class="num">{n && !through ? `${n} of ` : ""}{g.steps.length}</span><ChevronRight
+              size={14}
+              strokeWidth={1.75}
+            />
+          </button>
+          {#if open || !through}<p class="about">{g.text}</p>{/if}
+          {#if open}<ol class="steps">
+              {#each places.filter((p) => p.stage === i) as p (p.at.key)}{const did = $derived(isDone(p.at))}
+                <li class={{ did, now: p === now }}>
+                  <button class="step" onclick={() => start(p)}>
+                    <small>{verb(p.at)}</small><b>{p.at.title}</b>
+                  </button>
+                  <p><Said text={p.at.do} /></p>
+                  {#if p === now && begun}<Button look="path" onclick={() => start(p)}>
+                      {verb(p.at)} it<ArrowRight size={14} strokeWidth={1.75} />
+                    </Button>{/if}
+                  <button
+                    class="tick"
+                    aria-pressed={did}
+                    aria-label={did ? `Not done: ${p.at.title}` : `Done: ${p.at.title}`}
+                    onclick={() => finish(p.at, !did)}
+                  >
+                    {#if did}<Check size={14} strokeWidth={2.25} />{:else}<Circle size={13} strokeWidth={1.75} />{/if}
+                  </button>
+                </li>{/each}
+            </ol>{/if}
+          <p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>
+        </li>{/each}
+      <li class="stage end">
+        <span class="dot"><i></i></span>
+        <h2>{now ? "At the end" : asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>
+        {#if now}<p class="about">{r.gives}</p>{/if}
+        {#if onward.length}<ul class="onward">
+            {#each onward as o (o.from + o.to.id)}<li data-path={o.to.path}>
+                <button class="entry" onclick={() => see(o.to.id)}>
+                  <span class="sign small">{roadmap.path(o.to.path)?.code}</span><b class="cut">{o.to.title}</b>
+                  {#if o.from}<small>{now ? "after" : "if it was"} {o.from}</small>{/if}
+                </button>
+              </li>{/each}
+          </ul>{/if}
+      </li>
+    </ol>
+  </article>
+</div>
+
+<style>
+  .page {
+    height: 100%;
+    overflow: auto;
+    outline: none;
+    background: var(--surface);
+    container-type: inline-size;
+  }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 44px 36px 80px;
+  }
+  .eyebrow button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 26px;
+    margin: 0 -8px 0 -5px;
+    padding: 0 8px 0 5px;
+    border-radius: var(--r-2);
+  }
+  .eyebrow button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  h1 {
+    margin-top: 10px;
+    font: var(--t-title);
+    letter-spacing: -0.026em;
+  }
+  .scope {
+    max-width: 62ch;
+    margin-top: 12px;
+    font: var(--t-read);
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .do {
+    display: flex;
+    margin-top: 22px;
+  }
+  .do :global(.next) {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .do :global(.next > svg) {
+    flex: none;
+  }
+  .do small {
+    min-width: 0;
+    font: 450 12.5px/1.3 var(--sans);
+    letter-spacing: 0;
+  }
+  .whole {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--ink);
+    font: 550 14px/1.5 var(--sans);
+  }
+  .whole :global(svg) {
+    color: var(--path);
+  }
+  .stage {
+    position: relative;
+    scroll-margin-top: 28px;
+    padding: 0 0 38px 36px;
+  }
+  .stage::before {
+    content: "";
+    position: absolute;
+    left: 8px;
+    top: 12px;
+    bottom: -12px;
+    width: 2px;
+    background: var(--path);
+  }
+  .end::before {
+    display: none;
+  }
+  .end {
+    padding-bottom: 0;
+  }
+  .dot {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+  }
+  .dot i {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--path);
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+  }
+  .head :global(svg) {
+    flex: none;
+    align-self: center;
+    color: var(--ink-4);
+    transition: rotate var(--fast);
+  }
+  .open > .head :global(svg) {
+    rotate: 90deg;
+  }
+  .head:hover :global(svg) {
+    color: var(--ink);
+  }
+  .head .num {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+  h2 {
+    font: 600 17px/1.4 var(--sans);
+    letter-spacing: -0.015em;
+  }
+  .about {
+    max-width: 62ch;
+    margin-top: 4px;
+    color: var(--ink-2);
+    font: 400 14px/1.6 var(--sans);
+    text-wrap: pretty;
+  }
+  .steps {
+    margin: 14px 0 4px -12px;
+  }
+  .steps li {
+    position: relative;
+    padding: 9px 44px 11px 12px;
+    border-radius: var(--r-3);
+  }
+  .steps li:hover {
+    background: var(--hover);
+  }
+  .steps .now {
+    background: var(--path-soft);
+  }
+  /* The whole step opens it, and the text of it can still be selected. */
+  .step {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    max-width: 100%;
+    text-align: left;
+  }
+  .step::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .steps small,
+  .gives small {
+    flex: none;
+    color: var(--ink-4);
+    font: var(--t-label);
+  }
+  .step small {
+    width: 40px;
+  }
+  .step b {
+    color: var(--ink);
+    font: 550 14px/1.45 var(--sans);
+    letter-spacing: -0.005em;
+  }
+  .step:hover b {
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+  }
+  .steps p {
+    margin: 2px 0 0 50px;
+    max-width: 62ch;
+    color: var(--ink-3);
+    font: 400 13.5px/1.55 var(--sans);
+    text-wrap: pretty;
+  }
+  .steps p :global(a),
+  .steps li > :global(.path) {
+    position: relative;
+  }
+  .steps li > :global(.path) {
+    margin: 10px 0 4px 50px;
+  }
+  .did b {
+    color: var(--ink-3);
+    font-weight: 450;
+  }
+  .did p {
+    color: var(--ink-4);
+  }
+  .tick {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-2);
+    color: var(--ink-4);
+  }
+  .tick:hover {
+    color: var(--ink);
+  }
+  .did .tick {
+    color: var(--path);
+  }
+  .gives {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 12px;
+    color: var(--ink-3);
+    font: 400 13.5px/1.5 var(--sans);
+  }
+  .through > .gives {
+    margin-top: 4px;
+    color: var(--ink);
+  }
+  .through.open > .gives {
+    margin-top: 12px;
+  }
+  .through > .gives small {
+    color: var(--path-strong);
+  }
+  .onward {
+    margin: 12px 0 0 -10px;
+  }
+  .onward small {
+    margin-left: auto;
+  }
+  @container (width < 560px) {
+    article {
+      gap: 30px;
+      padding: 24px 18px 60px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    .stage {
+      padding-left: 30px;
+    }
+    .steps p,
+    .steps li > :global(.path) {
+      margin-left: 0;
+    }
+    .step {
+      flex-wrap: wrap;
+      gap: 0 10px;
+    }
+    .step small {
+      width: 100%;
+    }
+    .do :global(.next) {
+      width: 100%;
+      justify-content: flex-start;
+    }
+    .do :global(.next > svg) {
+      margin-left: auto;
+    }
+    .gives {
+      flex-direction: column;
+      gap: 0;
+    }
+  }
+</style>

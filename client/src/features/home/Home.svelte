@@ -15,8 +15,9 @@
   import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import Lines from "../map/Lines.svelte";
+  import OnRoute from "../route/Home.svelte";
   import Station from "../topic/Station.svelte";
-  import { nextStep, openTopic } from "../topic/topic";
+  import { nextStep } from "../topic/topic";
   import Recent from "./Recent.svelte";
   import Start from "./Start.svelte";
   import { ago, front, inside, named, place } from "./words";
@@ -104,6 +105,8 @@
     { url: "https://arxiv.org/pdf/1706.03762", title: "Attention Is All You Need", note: "Paper", icon: FileText },
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
+  /** The route for whoever does not know yet where to go. */
+  const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");
   /** What waits for you today: lines that belong together. */
   const waiting = $derived(slots.filter((s) => s.place === "home" && (s.when?.() ?? true)));
@@ -150,7 +153,8 @@
             <h2 class="label">Today</h2>
             {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
           </section>{/if}
-        {#if goal.id && !next.length}<section class="there" aria-label="Your goal">
+        {#if goal.route}<OnRoute route={goal.route} />
+        {:else if goal.id && !next.length}<section class="there" aria-label="Your goal">
             <p>You know everything on the way to <b>{goal.title}</b>.</p>
             <Button onclick={() => go("/map?goal")}>Choose the next goal</Button>
           </section>
@@ -180,6 +184,7 @@
                 </li>{/each}
             </ol>
           </section>{/if}
+        {#if fresh && !goal.id && begin}<OnRoute route={begin} first />{/if}
         {#if fresh}<section aria-label="Things to try">
             <h2 class="label">Or try one of these</h2>
             <ul>
@@ -191,14 +196,7 @@
               {#if !goal.id}<li>
                   <button class="entry" onclick={() => go("/map?goal")}>
                     <Flag size={16} strokeWidth={1.75} /><b class="cut">Choose where you want to get</b><small>
-                      The desk plans the way
-                    </small>
-                  </button>
-                </li>{/if}
-              {#if first && !goal.id}<li data-path={first.paths[0]}>
-                  <button class="entry" onclick={() => void openTopic(first)}>
-                    <Station state="new" size={16} /><b class="cut">{first.title}</b><small>
-                      First station, {roadmap.path(first.paths[0])?.name}
+                      {roadmap.atlas?.routes.length} routes, {roadmap.atlas?.paths.length} lines
                     </small>
                   </button>
                 </li>{/if}
