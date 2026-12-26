@@ -66,17 +66,7 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
       .then((l) => l.map((x) => x.trim()));
   const address = () => a().locator('.on input[aria-label="Address"]').inputValue();
   const at = (path: string) => h.site(t.url + path);
-  const go = async (url: string) => {
-    const field = a().locator('.on input[aria-label="Address"]');
-    // Quicker than any hand: the keyboard may still be on its way to the page that was clicked last, and leaves the field again.
-    await h.until(async () => {
-      await field.fill(url);
-      await h.page.waitForTimeout(40);
-      return (await field.inputValue()) === url;
-    }, "the address to stand there");
-    // The page takes the focus. Now and then the browser never tells that the key was let go; whoever calls looks at what came of it.
-    await field.press("Enter", { timeout: 3000 }).catch(() => {});
-  };
+  const go = (url: string) => h.go(url);
 
   /** By its name, as with F1. */
   const choose = async (name: string) => {

@@ -152,6 +152,18 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
     log,
     app,
     until,
+    /** To another address, in the site that is in front. */
+    go: async (url: string) => {
+      const field = app().locator('.on input[aria-label="Address"]');
+      // Quicker than any hand: the keyboard may still be on its way to the page that was clicked last, and leaves the field again.
+      await until(async () => {
+        await field.fill(url);
+        await page.waitForTimeout(40);
+        return (await field.inputValue()) === url;
+      }, "the address to stand there");
+      // The page takes the focus. Now and then the browser never tells that the key was let go; whoever calls looks at what came of it.
+      await field.press("Enter", { timeout: 3000 }).catch(() => {});
+    },
     /** The page of a site whose address contains `part`. */
     site: (part: string) =>
       until(async () => {

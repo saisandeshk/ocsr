@@ -127,9 +127,7 @@ describe("a website in the app", { skip: noApp, timeout: 90_000 * patience }, ()
   const files = () => readdirSync(folder).filter((f) => f !== ".ocsr");
   /** To a page of the hostile site that has not been touched. */
   const go = async (path: string) => {
-    const field = h.app().locator('.on input[aria-label="Address"]');
-    await field.fill(evil.url + path);
-    await field.press("Enter");
+    await h.go(evil.url + path);
     const page = await h.site(evil.url + path);
     // The desk has to know as well: else what is typed next is taken for an old address.
     await h.app().locator("[role=tab]", { hasText: path }).first().waitFor();
