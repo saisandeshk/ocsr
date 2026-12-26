@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromRustc } from "../server/modules/lsp/rustc.ts";
 import { applied, moved } from "../server/modules/lsp/session.ts";
-import { c, closest, go, python, shell, typescript, zig } from "../server/modules/lsp/slips.ts";
+import { c, closest, go, python, shell, typescript, unwritten, zig } from "../server/modules/lsp/slips.ts";
 import { rust } from "../server/modules/lsp/wording.ts";
 
 const at = (line: number, from: number, to: number, message: string, code?: string, severity = 1) => ({
@@ -302,4 +302,31 @@ test("what the compiler found stays while one types elsewhere, and goes with the
   assert.equal(edit([4, 6], [4, 7], "x"), undefined);
   assert.equal(edit([5, 6], [5, 7], "x"), undefined, "its fix would write into the wrong place");
   assert.equal(moved(d, [{ text: "all" }]), undefined);
+});
+test("a function that nobody has written yet is not wrong because it returns nothing", () => {
+  const text = [
+    "def slope(f, x: float) -> float:",
+    '    """The slope of f',
+    '    at x."""',
+    "    pass",
+    "",
+    "def two(",
+    "    a: int,",
+    ") -> int:  # to do",
+    "    # here",
+    "    ...",
+    "class A:",
+    "    def three(self) -> int:",
+    '        "Three."',
+    "        raise NotImplementedError()",
+    "    def four(self) -> int:",
+    "        x = 4",
+    "        pass",
+    "def five() -> int:",
+    "    print(5)",
+  ].join("\n");
+  assert.deepEqual(
+    [0, 7, 11, 14, 17].map((l) => unwritten(text, l)),
+    [true, true, true, false, false],
+  );
 });
