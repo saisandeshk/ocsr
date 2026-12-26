@@ -59,11 +59,11 @@ export function pageOf(http: Http, dist: string) {
         .filter((f) => FONTS.test(f))
         .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/${f}">`),
       ...(v && !work ? [`<link rel="preload" as="fetch" crossorigin href="/api/atlas?v=${v}">`] : []),
-      // Fetched when all is done, while the reader looks around: the first workspace opens as fast as the tenth.
-      ...later.flatMap((f) => (f && !now?.includes(f) ? [`<link rel="prefetch" crossorigin href="/${f}">`] : [])),
     ];
     const answers = JSON.stringify(has).replaceAll("<", "\\u003c");
-    const more = `${links.join("")}<script type="application/json" id="along">${answers}</script></head>`;
+    const rest = JSON.stringify(later.filter((f) => f && !now?.includes(f))); // for client/src/core/later.ts
+    const data = (id: string, json: string) => `<script type="application/json" id="${id}">${json}</script>`;
+    const more = `${links.join("")}${data("along", answers)}${data("later", rest)}</head>`;
     sendText(
       c,
       html.replace("</head>", () => more),

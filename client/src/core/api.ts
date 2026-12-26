@@ -28,6 +28,9 @@ function brought(path: string) {
   it.until = Math.min(it.until, performance.now() + 1000);
   return structuredClone(it.answer);
 }
+/** How many questions are out just now. */
+let out = 0;
+export const asking = () => out;
 async function call<T>(method: string, path: string, body?: unknown, init: RequestInit = {}): Promise<T> {
   if (method === "GET") {
     const had = brought(path);
@@ -60,7 +63,8 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
             : JSON.stringify(body),
       ...(off ? rest : init),
     });
-    answer.catch(() => {});
+    out++;
+    answer.catch(() => {}).finally(() => out--);
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
