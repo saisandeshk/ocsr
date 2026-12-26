@@ -44,7 +44,7 @@ $ python3 count.py
 
 2. **A pattern says what a word looks like** <!-- use regular-expression-for-a-word -->
 
-   A regular expression describes text. `[a-z]` is one small letter and `[a-z]+` one or more of them. `re.findall(pattern, text)` gives every place that fits, from left to right. A part in `(?:…)*` may come any number of times, also not at all.\
+   A regular expression describes text. `[a-z]` is one small letter and `[a-z]+` one or more of them. `re.findall(pattern, text)` gives every place that fits, from left to right. `re` is a module of Python, and `import re` at the top of the file makes it ready. A part in `(?:…)*` may come any number of times, also not at all. The pattern `[a-z]` does not fit a capital, and `text.lower()` gives the same text in small letters.\
    **Also** — [Python · Regular expressions, a first look](https://docs.python.org/3/howto/regex.html)
 
    <details><summary>Review questions</summary>

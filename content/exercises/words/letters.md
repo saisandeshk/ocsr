@@ -30,7 +30,29 @@ e  13571 |##################################################
 
 ## Concepts to learn
 
-1. **A character is a small number** <!-- use characters-are-small-integers -->
+1. **A loop and a question in C** <!-- use c-loops-conditions-and-printf -->
+
+   C has the same loops and questions as Python and writes them differently. What is asked stands in round brackets, and what belongs together stands in curly ones. `&&` is "and", `||` is "or", and `n++` adds one to `n`. This prints 5, 7 and 9, each with its square:
+
+   ```c
+   for (int i = 0; i < 10; i++) {
+       if (i > 4 && i % 2 == 1) {
+           printf("%d %4d\n", i, i * i);
+       }
+   }
+   ```
+
+   The first line of the loop has three parts: where to begin, how long to go on, and what to do after each round. In `printf`, each `%` holds the place of a value that follows behind the text. `%d` is for an `int`, `%ld` for a `long`, and `%c` shows a number as its character. A 4 in between makes the value four places wide.\
+   **Book** — _The C Programming Language_ · §1.3, p. 13\
+   **Also** — [printf(3)](https://man7.org/linux/man-pages/man3/printf.3.html)
+
+   <details><summary>Review questions</summary>
+   <details><summary>How often does <code>for (int i = 0; i &lt; 26; i++)</code> go round, and what is <code>i</code> the last time?</summary>26 times, and the last time i is 25.</details>
+   <details><summary>What does <code>printf("%c", 98)</code> print?</summary>b. The same number with %d prints 98.</details>
+   <details><summary>How do you print a sign without going to a new line?</summary><code>printf("#")</code>, or <code>putchar('#')</code>. A new line comes only where you write <code>\n</code>.</details>
+   </details>
+
+2. **A character is a small number** <!-- use characters-are-small-integers -->
 
    In memory there are no letters, only numbers. `'a'` is another way to write 97, `'b'` is 98, and so on without a gap up to `'z'`. So `c - 'a'` says how far a letter is from the a: 0 for a itself, 25 for z.\
    **Book** — _The C Programming Language_ · §1.5, p. 15\
@@ -42,7 +64,7 @@ e  13571 |##################################################
    <details><summary>Is <code>'7'</code> the number 7?</summary>No, it is 55. <code>'7' - '0'</code> is 7.</details>
    </details>
 
-2. **An array is a row of boxes with numbers** <!-- use array-index-and-bounds -->
+3. **An array is a row of boxes with numbers** <!-- use array-index-and-bounds -->
 
    `long count[26]` is 26 numbers side by side, and `count[3]` is the fourth. The machine works out where it lies and goes there at once, however long the row is. Nobody checks whether that box exists: `count[26]` is whatever lies behind the array, and writing there damages something else.\
    **Book** — _The C Programming Language_ · §1.6, p. 22
@@ -54,7 +76,7 @@ e  13571 |##################################################
    <p><strong>Common misconception</strong> “The program stops when an index is too large.” It may, or it goes on with wrong numbers.</p>
    </details>
 
-3. **The end of a file is no character** <!-- use getc-int-and-eof -->
+4. **The end of a file is no character** <!-- use getc-int-and-eof -->
 
    `getc` gives each character as a number from 0 to 255, and at the end it gives `EOF`, which is negative. That is one value more than fits into a `char`. So its result goes into an `int`.\
    **Book** — _The C Programming Language_ · §1.5.1, p. 16\
@@ -65,7 +87,7 @@ e  13571 |##################################################
    <details><summary>What is the order of things in <code>while ((c = getc(book)) != EOF)</code>?</summary>Read, keep what was read in c, then compare it with EOF.</details>
    </details>
 
-4. **Whole numbers divide without a rest** <!-- use integer-division-order-and-zero -->
+5. **Whole numbers divide without a rest** <!-- use integer-division-order-and-zero -->
 
    In C, `7 / 2` is 3: what is left over is dropped. So the order matters. `count * 50 / most` is a length, while `count / most * 50` is 0 for all but the largest. And dividing a whole number by zero stops the program.\
    **Book** — _The C Programming Language_ · §2.5, p. 41
