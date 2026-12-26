@@ -1,4 +1,5 @@
 // What reviews are made of, for the server and the client.
+import type { About } from "./quiz.ts";
 export type Grade = 1 | 2 | 3 | 4;
 export const grades = ["Missed", "Hard", "Good", "Easy"] as const;
 /** A question that comes back. `ref` is where it was asked; an own card has the place it was made at, if any. */
@@ -19,6 +20,8 @@ export type Asked = Card & {
   course?: string;
   no?: string;
   anchor?: string;
+  /** What of the reader's own it is about, and where that is explained. */
+  about?: About & { where?: string; workspace?: string };
   next: [string, string, string, string];
 };
 /** Something solved before, to be built once more from its empty starter. */

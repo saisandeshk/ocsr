@@ -32,7 +32,9 @@ import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
+import mind from "./mind.ts";
 import ask from "./modules/ask.ts";
+import quiz from "./modules/quiz/index.ts";
 import take from "./modules/take/index.ts";
 
 export const modules: Record<string, Module> = {
@@ -67,6 +69,8 @@ export const modules: Record<string, Module> = {
   web,
   ports,
   cells,
+  mind,
   ask,
+  quiz,
   take,
 };
