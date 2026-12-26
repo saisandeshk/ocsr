@@ -134,6 +134,14 @@ class Hints {
       if (model) this.draw(path, model);
     }
   }
+  /** The same in words, for whoever answers a question about the code. */
+  told(path: string, from: number, to: number) {
+    return (this.files.get(path) ?? [])
+      .filter((h) => h.shown && h.line >= from && h.line <= to)
+      .sort((a, b) => a.line - b.line)
+      .map((h) => `  ${h.line}: ${said(h)}`)
+      .join("\n");
+  }
   /** What a name held the last time: as the nearest line above says that made it, or the next one below. */
   private about(path: string, name: string, line: number): string {
     const all = (this.files.get(path) ?? []).filter((h) => h.shown && h.of.some((o) => o[0] === name));

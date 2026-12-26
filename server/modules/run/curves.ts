@@ -71,12 +71,17 @@ export class Curves {
 /** What earlier runs printed, for each program of a workspace. */
 export class Runs {
   private app: App;
-  constructor(app: App) {
+  /** `now`: the run of a program that is not over yet. */
+  constructor(app: App, now: (workspace: string, path: string) => { at: number; program: string } | null) {
     this.app = app;
     app.store.db.exec(
       `create table if not exists curves (workspace text, path text, at integer, ok integer, program text, tables text, primary key (workspace, path, at))`,
     );
-    app.route("GET", "/api/run/:workspace/curves", (c) => this.before(c.params.workspace, c.query("path")));
+    app.route("GET", "/api/run/:workspace/curves", (c) => {
+      const { workspace } = c.params;
+      const path = c.query("path");
+      return this.before(workspace, path, now(workspace, path));
+    });
     app.route("GET", "/api/run/:workspace/curves/:at", (c) => ({
       program: this.program(c.params.workspace, c.query("path"), +c.params.at),
     }));
@@ -104,8 +109,9 @@ export class Runs {
       .all(workspace, path) as { at: number; ok: number; program: string; tables: string }[];
   }
   /** The latest first. */
-  before(workspace: string, path: string): Before[] {
+  before(workspace: string, path: string, now?: { at: number; program: string } | null): Before[] {
     const rows = this.rows(workspace, path);
+    if (now && rows.at(-1)?.at !== now.at) rows.push({ ...now, ok: 1, tables: "[]" });
     return rows
       .map((r, i) => ({
         at: r.at,

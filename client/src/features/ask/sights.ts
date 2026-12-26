@@ -6,15 +6,23 @@ import { sight } from "../../core/sights.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { dbg } from "../debug/debugger.svelte";
 import { checker } from "../practice/checker.svelte";
+import { curved, num } from "../run/plot";
 import { runner } from "../run/run.svelte";
+import { hints } from "../shapes/shapes.svelte";
 import { machine } from "../trace/machine.svelte";
 import { said } from "../trace/say";
+import { charts, type Table } from "../../../../shared/curves";
 import type { Problem } from "../../../../shared/types";
 
 const AROUND = 200;
 const name = (path: string) => path.split("/").pop()!;
 const problem = (p: Problem) => `${p.path}:${p.line}:${p.column} ${p.severity}: ${p.message}`;
 const fence = (title: string, text?: string | null) => (text ? `${title}:\n${text.slice(0, 3000)}` : "");
+/** How the first of its curves ended. */
+const lastOf = (tables: Table[]) => {
+  const l = charts(tables)[0]?.lines[0];
+  return l ? `${l.name} ended at ${num(l.points.at(-1)?.[1], l.unit)}` : "no curve";
+};
 const join = (...l: (string | false | null | undefined)[]) => l.filter(Boolean).join("\n");
 
 export function watch() {
@@ -41,6 +49,7 @@ export function watch() {
           .map((l, i) => `${String(from + i).padStart(width)}  ${l}`)
           .join("\n"),
         wrong.length > 0 && `\nWhat the editor marks:\n${wrong.map(problem).join("\n")}`,
+        fence("\nWhat the lines made when it ran last (shapes)", hints.told(path, from, to)),
       );
     },
     offers: () => (ide.selection()?.text.trim() ? ["Explain this", "Could it be simpler?"] : ["What could be better?"]),
@@ -68,9 +77,19 @@ export function watch() {
           ),
         !!s.problems?.length && `Problems:\n${s.problems.slice(0, 12).map(problem).join("\n")}`,
         fence("What it printed", text),
+        ...runner.charts.slice(0, 3).map((c) => fence(`${c.title} over ${c.x || "its lines"}, as a curve`, curved(c))),
+        runner.charts.length > 0 &&
+          !!runner.before.length &&
+          `The runs of this program, the latest first, with what was changed for each:\n${runner.before
+            .slice(0, 6)
+            .map((b) => `  ${b.change ?? "the first"}: ${lastOf(b.tables)}`)
+            .join("\n")}`,
       );
     },
-    offers: () => (runner.state?.ok === false ? ["What went wrong?"] : []),
+    offers: () => [
+      ...(runner.state?.ok === false ? ["What went wrong?"] : []),
+      ...(runner.charts.length ? ["What does the curve tell me?"] : []),
+    ],
   });
   const failing = () =>
     checker.now && !checker.busy && checker.path === ide.active

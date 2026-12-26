@@ -1,4 +1,5 @@
 // The arithmetic of a small picture: scales, round numbers beside them, and what is said of a value.
+import type { Chart } from "../../../../shared/curves";
 export type Scale = ((v: number) => number) & { back: (p: number) => number; from: [number, number]; log: boolean };
 
 export function scale(from: [number, number], to: [number, number], log = false): Scale {
@@ -65,3 +66,13 @@ export function smooth(points: [number, number][]): [number, number][] | null {
     return [x, sum / (to - from)];
   });
 }
+/** A picture in words, for whoever cannot see it: about thirty points of each line. */
+export const curved = (c: Chart) =>
+  c.lines
+    .map((l) => {
+      const step = Math.ceil(l.points.length / 30);
+      const some = l.points.filter((_, i) => i % step === 0 || i === l.points.length - 1);
+      const lost = l.lost === undefined ? "" : `; no number any more from ${l.lost} on`;
+      return `${l.name}: ${some.map(([x, y]) => `${num(x)}: ${num(y, l.unit)}`).join(", ")}${lost}`;
+    })
+    .join("\n");
