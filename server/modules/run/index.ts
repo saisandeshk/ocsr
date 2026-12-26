@@ -94,7 +94,10 @@ export default function (app: App) {
   // Once a day, and a while after the start.
   // What the tests of the exercises were built with belongs to all workspaces.
   const there = (id: string) => id === "practice" || existsSync(join(home, "workspaces", id));
-  const clean = () => void sweep([join(cache, "build"), join(cache, "debug")], there);
+  const clean = () => {
+    void sweep([join(cache, "build"), join(cache, "debug")], there);
+    runs.clean(there);
+  };
   const often = [setTimeout(clean, 120_000).unref(), setInterval(clean, 86_400_000).unref()];
   app.onClose(() => often.forEach((t) => clearInterval(t)));
 

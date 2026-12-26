@@ -31,6 +31,7 @@ import { Fail } from "../../http.ts";
 import { ranHere } from "../../ran.ts";
 import { markdown } from "../lsp/python/docstring.ts";
 import { usualFirst } from "../lsp/python/popular.ts";
+import { shapesIn } from "../run/shapes.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Controls, controlsIn, kept, type Move } from "./controls.ts";
@@ -718,7 +719,8 @@ export class Book {
     if (!cell || cell.facts.n !== n) return;
     const text = cell.lines[line - 1]?.trim() ?? "";
     const rest = (cell.facts.made ?? []).filter((s) => s.line !== line || s.kind !== kind);
-    cell.facts = { ...cell.facts, made: [...rest, { line, text, kind, of }] };
+    if (rest.length > 1000) return;
+    cell.facts = { ...cell.facts, made: [...rest, { line, text, kind, of: shapesIn(of) }] };
     this.touch(cell);
   }
   private said(m: any) {

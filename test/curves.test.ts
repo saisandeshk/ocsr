@@ -327,6 +327,24 @@ describe("in a desk", () => {
     assert.equal(state.crash?.line, 28);
     assert.deepEqual(state.crash?.frames[0].values, [{ name: "out", text: "(8, 7)" }]);
   });
+  test("a program that writes nonsense in the place of the recorder harms nobody", async () => {
+    const lines = [
+      '{"f": 1}',
+      "[]",
+      "null",
+      "not JSON",
+      '{"f": "/etc/passwd", "l": 1, "k": "set", "v": [["a", "b", "c"]]}',
+    ];
+    const own = (v: string, k = "set") => `{"f": "' + os.path.abspath(__file__) + '", "l": 2, "k": "${k}", "v": ${v}}`;
+    lines.push(own('"boom"'), own('[["a", 1, 2]]'), own('[["x", "(1, 2)`", ""]]'), own("7", "crash"));
+    const text = `import os\nx = 1\nopen(os.environ["OCSR_SHAPES"], "a").write('${lines.join("\\n")}\\n')\nx / 0\n`;
+    const { state, shapes } = await run("nonsense.py", text);
+    assert.equal(state.crash?.what, "ZeroDivisionError");
+    assert.deepEqual(
+      [...shapes.values()].map((s) => [s.line, s.text, s.of]),
+      [[2, "x = 1", [["x", "(1, 2) ", ""]]]],
+    );
+  });
   test("a check says what the lines made in the first test that fails, or in the last one", async () => {
     const at = (n: string) => join(d.home, "workspaces", w, "tests", n);
     mkdirSync(at(""), { recursive: true });
