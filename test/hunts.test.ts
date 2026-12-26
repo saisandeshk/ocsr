@@ -334,6 +334,9 @@ test("in the window: from the front page through the help to the next", { timeou
     await page.locator(".view-lines", { hasText: "string_view" }).waitFor();
     await button(/^What goes wrong/).click();
     await page.getByText(/gives .* and not/).waitFor();
+    await button("See the test").click();
+    await page.locator(".test.bad").first().waitFor();
+    assert.equal(await button(/^Stay beside me/).count(), 0, "it would name the line");
     await button(/^Which function/).click();
     await page.getByText("It is in split.").waitFor();
     await button(/^Which lines/).click();
