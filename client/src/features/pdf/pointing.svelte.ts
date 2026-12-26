@@ -39,11 +39,14 @@ export class Pointing {
   constructor(r: Reading) {
     this.r = r;
   }
-  /** Asked once the book is open and its first page stands. */
+  /** Asked for once, as soon as the book is open. */
   async load() {
     if (this.asked) return;
     this.asked = true;
     this.paper = await api.get<Paper>(`/library/${this.r.id}/paper`).catch(() => ((this.asked = false), null));
+    // The answer waits until the words have been read. Whoever opened the book before that has thin contents, and may have
+    // missed being told.
+    if (this.paper && !this.r.info?.read) void this.r.refresh();
   }
 
   static key = (page: number, s: Spot) => `${page}:${s.at}`;
