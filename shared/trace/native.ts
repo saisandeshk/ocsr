@@ -47,6 +47,22 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const HIGHEST = 2 ** 47;
 const LIST = 200;
 const DEEP = 60;
+/** Where C treats a whole number as a character: `c = getc(f)`, `c == 'a'`, `'a' <= c`, `isalpha(c)`, `putchar(c)`. */
+const LETTERS = [
+  /\b(\w+)\s*=\s*(?:f?getc|getchar)(?:_unlocked)?\s*\(/g,
+  /\b(\w+)\s*(?:[=!<>]=|[<>])\s*'/g,
+  /'\s*(?:[=!<>]=|[<>])\s*(\w+)/g,
+  /\b(?:is[a-z]{5,6}|tolower|toupper|f?putc|putchar)\s*\(\s*(?:\(\s*unsigned char\s*\)\s*)?(\w+)\s*[,)]/g,
+];
+const SHORT: Record<number, string> = {
+  [-1]: "EOF",
+  0: "'\\0'",
+  9: "'\\t'",
+  10: "'\\n'",
+  13: "'\\r'",
+  39: "'\\''",
+  92: "'\\\\'",
+};
 const signals: Record<number, [string, string]> = {
   1: ["SIGHUP", "a hangup"],
   2: ["SIGINT", "an interrupt"],
@@ -1716,6 +1732,20 @@ export class NativeTimeline extends Timeline {
     while (k > start && this.callOf.data[k] !== call) k--;
     return k >= 0 && pcs[this.pointOf.data[k]] < from ? start : this.given(call, v.line, entered);
   }
+  private lettered = new Map<string, Set<string>>();
+  /** The character that a number is, where the text of the program says that it is one. */
+  private letter(v: Value, path: string): Value {
+    if (v.kind !== "number" || !v.set || v.num === undefined || !/^((un)?signed )?(int|short|long)$/.test(v.type))
+      return v;
+    let names = this.lettered.get(path);
+    if (!names) {
+      const text = this.sources[path] ?? "";
+      names = new Set(LETTERS.flatMap((re) => [...text.matchAll(re)].map((m) => m[1])));
+      this.lettered.set(path, names);
+    }
+    const means = SHORT[v.num] ?? (v.num > 31 && v.num < 127 ? `'${String.fromCharCode(v.num)}'` : "");
+    return means && names.has(v.name) ? { ...v, means } : v;
+  }
   private variable({ v, o, loc }: { v: Var; o: Owner; loc?: Loc }, n: number): Value {
     if (loc) return this.value(v.name, v.type, o.at, o, n);
     const type = this.types[v.type]?.name ?? "void";
@@ -1745,12 +1775,13 @@ export class NativeTimeline extends Timeline {
     for (const f of stack) for (const x of f.vars) if (x.seen && x.loc) this.live.push(x.o);
     for (const f of stack) {
       const c = this.calls[f.call];
+      const path = this.files[this.program.points.file[f.p]] ?? this.path(f.at);
       frames.push({
         call: f.call,
         name: c.name,
-        path: this.files[this.program.points.file[f.p]] ?? this.path(f.at),
+        path,
         line: this.program.points.line[f.p],
-        vars: f.vars.filter((x) => x.seen).map((x) => this.variable(x, n)),
+        vars: f.vars.filter((x) => x.seen).map((x) => this.letter(this.variable(x, n), path)),
         ...(c.end === n && !c.open && this.results.has(c.id) ? { result: this.resultOf(c.id, n) } : {}),
       });
     }

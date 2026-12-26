@@ -23,6 +23,7 @@ export type Value = {
   /** False while nothing has been stored here: whatever is shown is left over from earlier use. */
   set: boolean;
   num?: number;
+  /** What the program takes the number for: 'd', or EOF. */ means?: string;
   to?: Target;
   /** Parts: fields, elements, or for a table pairs of key and value. `total` counts those not listed too. */
   items?: Value[];

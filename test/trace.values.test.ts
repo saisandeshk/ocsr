@@ -154,6 +154,37 @@ int main(void) {
   assert.deepEqual(shut.objects, []);
 });
 
+test("C: a number that the program takes for a character says which one it is", async () => {
+  const { t } = await record(
+    {
+      "a.c": `#include <ctype.h>
+#include <stdio.h>
+int main(void) {
+  int c, letters = 0, up = 65, n = 100;
+  while ((c = getchar()) != EOF)
+    if (isalpha(c))
+      letters++;
+  up = up == 'A' ? 'B' : 0;
+  return n + letters + c + up;
+}
+`,
+    },
+    { stdin: "d\n" },
+  );
+  const means = (name: string) =>
+    [
+      ...new Set(
+        Array.from({ length: t.length }, (_, i) => t.state(i).frames[0]?.vars.find((v) => v.name === name)?.means),
+      ),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  assert.equal(means("c"), "'d' '\\n' EOF");
+  assert.equal(means("up"), "'A' 'B'");
+  assert.equal(means("n"), "", "100 is a number here");
+  assert.equal(means("letters"), "");
+});
+
 test("C: a text is shown as far as it is known", async () => {
   const { t } = await record({
     "a.c": `#include <stdlib.h>
