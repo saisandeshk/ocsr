@@ -21,6 +21,29 @@ export const HOW: { value: How; label: string }[] = [
 ];
 const id = () => crypto.randomUUID().slice(0, 12);
 
+/** The answer to a question, as it comes. */
+export async function* answers(
+  ws: string,
+  q: Omit<Question, "id" | "thread"> & Partial<Question>,
+  signal: AbortSignal,
+): AsyncGenerator<AskEvent> {
+  const r = await fetch("/api/ask/" + ws, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: id(), thread: id(), ...q } satisfies Question),
+    signal,
+  });
+  if (!r.ok || !r.body) throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  for (let rest = ""; ;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    const lines = (rest + value).split("\n");
+    rest = lines.pop()!;
+    for (const l of lines) yield JSON.parse(l) as AskEvent;
+  }
+}
+
 class Asking {
   who = $state.raw<Answerers | null>(null);
   /** Everyone who could answer here, and what they are called. */
@@ -63,8 +86,8 @@ class Asking {
       .sort((a, b) => a.s.order - b.s.order),
   );
 
-  choose(change: { using?: string; how?: How }) {
-    setPref("ask", { using: this.using, how: this.how, ...change });
+  choose(change: { using?: string; how?: How; beside?: boolean }) {
+    setPref("ask", { using: this.using, how: this.how, beside: !!prefs.ask?.beside, ...change });
   }
   name = (value: string) => this.people.find((p) => p.value === value)?.label ?? value;
   async look() {
@@ -171,41 +194,18 @@ class Asking {
     const { using, how } = this;
     turn.lost = true;
     try {
-      const r = await fetch("/api/ask/" + ws, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: turn.id,
-          thread: turn.thread,
-          question,
-          parts,
-          using,
-          how,
-          ...(DRAW.test(question) ? { draw: true } : {}),
-        } satisfies Question),
-        signal: stop.signal,
-      });
-      if (!r.ok || !r.body)
-        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
-      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
-      for (let rest = ""; ;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        const lines = (rest + value).split("\n");
-        rest = lines.pop()!;
-        for (const l of lines) {
-          const e = JSON.parse(l) as AskEvent;
-          turn.lost = false;
-          if ("text" in e) {
-            turn.answer += e.text;
-            turn.thinking = false;
-            delete this.spent[using];
-          } else if ("thinking" in e) turn.thinking = true;
-          else if ("error" in e) {
-            turn.error = e.error;
-            if (/limit/i.test(e.error))
-              this.spent[using] = /resets? [^·(,.]+/i.exec(e.error)?.[0].trim() ?? "at its limit";
-          }
+      const q = { id: turn.id, thread: turn.thread, question, parts, using, how };
+      for await (const e of answers(ws, { ...q, ...(DRAW.test(question) ? { draw: true } : {}) }, stop.signal)) {
+        turn.lost = false;
+        if ("text" in e) {
+          turn.answer += e.text;
+          turn.thinking = false;
+          delete this.spent[using];
+        } else if ("thinking" in e) turn.thinking = true;
+        else if ("error" in e) {
+          turn.error = e.error;
+          if (/limit/i.test(e.error))
+            this.spent[using] = /resets? [^·(,.]+/i.exec(e.error)?.[0].trim() ?? "at its limit";
         }
       }
     } catch (e: any) {

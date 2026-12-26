@@ -14,6 +14,7 @@ export type Question = {
   /** Who is asked, and how thoroughly. Where it is missing, what the settings say. */ using?: string;
   how?: How;
   /** They want to see it: the answer is a picture, with a sentence. */ draw?: boolean;
+  /** Nobody has asked: it stays beside them and says one thing after a check. That is not kept. */ beside?: boolean;
 };
 export type Asked = {
   id: string;

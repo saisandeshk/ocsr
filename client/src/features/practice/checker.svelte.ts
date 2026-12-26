@@ -5,7 +5,7 @@ import { traced } from "../../../../shared/trace/protocol";
 import { api } from "../../core/api";
 import { commands, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { on } from "../../core/events.svelte";
+import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
@@ -89,6 +89,7 @@ class Checker {
       );
       if (this.stop !== stop) return;
       this.results = { ...this.results, [path]: r };
+      emit("checked", { path, result: r });
       runner.report(r.problems ?? []);
       ide.unmark("check");
       const bad = r.results.find((x) => x.ok === false && x.own);

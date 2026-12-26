@@ -23,6 +23,10 @@ const asked = said.split("Their question: ").pop();
 if (/limit/.test(asked) && !/work$/.test(process.argv[1])) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
 if (/login/.test(asked)) { console.error("Not logged in · Please run /login"); process.exit(1); }
 if (/forever/.test(asked)) { text("It goes on"); fs.writeFileSync(${JSON.stringify(join(bin, "pid"))}, String(process.pid)); setInterval(() => {}, 1000); }
+else if (process.argv.some((a) => /You sit beside one person who solves/.test(a))) {
+  text(/All of them pass/.test(said) ? "It is \`good\` as it is." : /at the check before/.test(said) ? "Better. What does \`line 2\` give now?" : "Look at \`line 2\`.");
+  put({ type: "result", subtype: "success", result: "" });
+}
 else if (process.argv.some((a) => /You explain with a picture/.test(a))) {
   const svg = '<svg viewBox="0 0 720 200" width="9000" onload="alert(1)"><style>* { fill: red }</style><script>alert(2)</script><image href="https://evil.test/x.png" /><a href="javascript:alert(3)"><text x="700" y="40" font-family="var(--sans)" fill="var(--ink)">A word that is wider than the picture</text></a>\\n\\n    <rect x="20" y="20" width="90" height="40" rx="6" fill="url(https://evil.test/#a)" stroke="var(--path)" /><foreignObject><iframe src="https://evil.test"></iframe></foreignObject></svg>\\nLook at the **box**.';
   text(svg.slice(0, 300)); setTimeout(() => { text(svg.slice(300)); put({ type: "result", subtype: "success", result: "" }); }, 150);
@@ -276,6 +280,61 @@ test(
         await p.waitForTimeout(50);
       }
       assert.deepEqual(outside, []);
+      assert.deepEqual(a.errors, []);
+    } finally {
+      await a.browser.close();
+    }
+  },
+);
+
+test(
+  "in the window: it stays beside one, and says one thing after each check",
+  { timeout: 60_000 * patience },
+  async () => {
+    await d.api("DELETE", "/ask/" + w);
+    await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+    const write = (body: string) =>
+      d.api("PUT", `/workspaces/${w}/file/twice.py`, { text: `def twice(x):\n    return ${body}\n` });
+    await write("x");
+    await d.api("PUT", `/workspaces/${w}/file/test_twice.py`, {
+      text: "from twice import twice\n\n\ndef test_three():\n    assert twice(3) == 6\n\n\ndef test_two():\n    assert twice(2) == 4\n",
+    });
+    const a = await openApp(d, { theme: "dark" });
+    const p = a.page;
+    p.setDefaultTimeout(8000 * patience);
+    try {
+      await a.go("#/w/" + w);
+      await p.keyboard.press("Control+p");
+      await p.keyboard.type("twice.py");
+      await p.getByText("twice.py", { exact: true }).first().waitFor();
+      await p.keyboard.press("Enter");
+      await p.waitForFunction(() =>
+        document.querySelector(".monaco-editor .view-lines")?.textContent?.includes("twice"),
+      );
+      await p.getByRole("button", { name: "Check", exact: true }).click();
+      await p.getByText("0 of 2 pass").waitFor();
+      const says = p.locator(".beside");
+      assert.equal(await says.count(), 0, "nobody says a word before they are asked to stay");
+      const stay = p.getByRole("button", { name: /^Stay beside me/ });
+      await stay.click();
+      await says.getByText("Look at line 2.").waitFor();
+      assert.match(
+        seen(),
+        /<sees kind="code" title="twice\.py now">\n1 {2}def twice\(x\):\n2 {4}return x|<sees kind="code" title="twice\.py now">/,
+      );
+      assert.match(seen(), /0 of 2 pass/);
+      await write("x * x");
+      await p.waitForFunction(() => document.querySelector(".monaco-editor .view-lines")?.textContent?.includes("*"));
+      await p.getByRole("button", { name: "Check", exact: true }).click();
+      await says.getByText("Better. What does line 2 give now?").waitFor();
+      assert.match(seen(), /twice\.py at the check before/);
+      await write("x + x");
+      await p.waitForFunction(() => document.querySelector(".monaco-editor .view-lines")?.textContent?.includes("+"));
+      await p.getByRole("button", { name: "Check", exact: true }).click();
+      await says.getByText("It is good as it is.").waitFor();
+      assert.deepEqual((await d.api("GET", "/ask/" + w)).data, [], "what is said in passing is not kept");
+      await stay.click();
+      await says.waitFor({ state: "detached" });
       assert.deepEqual(a.errors, []);
     } finally {
       await a.browser.close();
