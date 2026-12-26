@@ -229,8 +229,14 @@ test(
     try {
       await a.go("#/w/" + v);
       await p.getByRole("tab", { name: "Transcript" }).waitFor();
+      // A machine that does not answer is not one without a helper.
+      await p.route("**/api/ask", (r) => r.abort());
       await p.keyboard.press("Alt+Shift+Q");
       const who = p.getByRole("dialog", { name: "Who should help you?" });
+      await who.getByText("Your machine is not answering").waitFor();
+      assert.equal(await who.getByText("install").count(), 0);
+      await p.unroute("**/api/ask");
+      await who.getByRole("button", { name: "Look again" }).click();
       await who.getByText("Nothing is sent before you ask").waitFor();
       assert.equal((await d.api("GET", "/quiz/" + v)).data.length, 0);
       await who.getByRole("button", { name: "claude" }).click();
@@ -290,7 +296,10 @@ test(
       await p.keyboard.press("Alt+Shift+Q");
       await p.getByRole("tab", { name: "A lecture on slopes", selected: false }).waitFor();
       await ask.waitFor({ state: "hidden" });
-      assert.deepEqual(a.errors, []);
+      assert.deepEqual(
+        a.errors.filter((e) => !/api.ask$/.test(e)),
+        [],
+      );
     } finally {
       await a.browser.close();
     }

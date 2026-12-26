@@ -191,6 +191,7 @@
   .page {
     overflow: auto;
     scrollbar-gutter: stable; /* what stands at the right stays there from one page to the next */
+    padding-right: 4px; /* for the ring around a switch */
   }
   .page :global(.row) {
     display: flex;

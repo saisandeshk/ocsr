@@ -5,6 +5,7 @@
   import { flushSync } from "svelte";
   import { command, commands, keysOf, run } from "../core/commands.svelte";
   import { desk, identify, openLink } from "../core/desk.svelte";
+  import { link } from "../core/events.svelte";
   import { finders, lookups, sourceViews, type Found } from "../core/registry";
   import { pieces } from "../../../shared/search";
   import { fail } from "../core/toast.svelte";
@@ -85,10 +86,13 @@
           .join(" ")
       : "",
   );
+  /** Without the machine only what this window knows is found. That is said, and once it is back it is looked for again. */
+  const away = $derived(!link.up && link.tries > 1);
   let asked = "";
   $effect(() => {
     if (!open) return void (asked = "");
     void able;
+    void away;
     const text = q.trim();
     const mode = only;
     const stop = new AbortController();
@@ -376,13 +380,15 @@
                 </span>{/if}{#if r.note}<small class="cut">{r.note}</small>{/if}{#if r.keys}<kbd>
                   {pretty(r.keys)}
                 </kbd>{/if}
-            </button>{/each}{:else}{#if q.trim() && !busy}<p class="none">
+            </button>{/each}{:else}{#if q.trim() && !busy && !(away && !only)}<p class="none">
               {lookup
                 ? (lookup.none ?? "Nothing matches that.")
                 : only === "link"
                   ? "That does not look like an address."
                   : "Nothing matches that."}
-            </p>{/if}{/each}
+            </p>{/if}{/each}{#if away && !only && q.trim()}<p class="none">
+            Your machine is not answering. Its library is searched when it is back.
+          </p>{/if}
       </div>
     </div>{/if}
 </dialog>
