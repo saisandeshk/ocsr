@@ -14,26 +14,26 @@ export function yearIn(text: string): number | undefined {
 }
 const seasonIn = (text: string) => /\b(spring|fall|autumn|winter|summer)\b/i.exec(text)?.[1].toLowerCase();
 
-/** What a page says of when its course is held, near its top or in its address. */
-function termOf(o: Outline) {
+/** When a course is held, as its page says near its top or in its address: "spring 2026". */
+export function termOf(o: Outline): string | undefined {
   const top = o.lines
     .filter((l) => l.as !== "row")
     .slice(0, 14)
     .map((l) => textOf(l.bits))
     .filter((t) => t.length < 160);
   const said = [o.title, ...top, o.url].find((t) => yearIn(t) && !/©|copyright/i.test(t));
-  return said ? { year: yearIn(said), season: seasonIn(said) } : {};
+  return said && [seasonIn(said), yearIn(said)].filter((x) => x).join(" ");
 }
 
 export type Places = {
   /** The addresses of playlists, the likeliest first. */ lists: string[];
   /** A channel, where no playlist is named. */ channel?: string;
-  year?: number;
-  season?: string;
+  term?: string;
 };
 /** The playlists that the pages of a course name beside its schedule. One in the row of a lecture belongs to that lecture. */
 export function placesIn(pages: Outline[], course: Course): Places {
   const term = termOf(pages[0]);
+  const held = yearIn(term ?? "");
   const listOf = (url: string) => clipOf(url)?.list;
   const taken = new Set(
     course.stages.flatMap((g) => g.steps.flatMap((s) => s.links.map((l) => listOf(l.url)))).filter((x) => !!x),
@@ -48,7 +48,7 @@ export function placesIn(pages: Outline[], course: Course): Places {
         const id = listOf(x.url);
         if (id) {
           const year = yearIn(x.text) ?? (text.length < 300 ? yearIn(text) : undefined);
-          const near = term.year && year ? 10 - Math.abs(term.year - year) : 5;
+          const near = held && year ? 10 - Math.abs(held - year) : 5;
           const said = /\b(lectures?|recordings?|recorded|videos?)\b/i.test(text) ? 1 : 0;
           lists.set(id, Math.max(lists.get(id) ?? 0, near + said));
         } else if (/^https?:\/\/(www\.)?youtube\.com\/(@|channel\/|c\/|user\/)[\w.%-]+/.test(x.url)) channel ??= x.url;
@@ -61,11 +61,11 @@ export function placesIn(pages: Outline[], course: Course): Places {
     ...(channel && !all.length
       ? { channel: /^https?:\/\/[^/]+\/(channel\/|c\/|user\/)?[^/?#]+/.exec(channel)![0] }
       : {}),
-    ...term,
+    ...(term ? { term } : {}),
   };
 }
 /** Of the playlists of a channel the one that this course is in, if it is only one. */
-export function fitting<L extends { title: string }>(all: L[], title: string, { year, season }: Omit<Places, "lists">) {
+export function fitting<L extends { title: string }>(all: L[], title: string, term = ""): L | undefined {
   const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const name = code.exec(title)?.[0];
   if (!name) return;
@@ -76,6 +76,7 @@ export function fitting<L extends { title: string }>(all: L[], title: string, { 
         l.title,
       ),
   );
+  const [year, season] = [yearIn(term), seasonIn(term)];
   const now = year ? mine.filter((l) => yearIn(l.title) === year && (!season || seasonIn(l.title) === season)) : [];
   return now.length === 1 ? now[0] : mine.length === 1 ? mine[0] : undefined;
 }
@@ -99,7 +100,8 @@ type Words = {
   /** "rnn" for "recurrent neural networks". */ short: Map<string, string[]>;
 };
 function wordsOf(whole: string): Words {
-  const title = whole.replace(/^\W*(videos?|recordings?)\b[\s#]*\d*\W*(?=$|[A-Z])/, "");
+  // "Video 3: Hashing", and "L03" with nothing behind it.
+  const title = whole.replace(/^\W*(?:video|recording)s?\s*(?:#?\d+\W*|[:–-]\s*|$)|^\W*l(?:ec|ect)?\W*\d+\W*$/i, "");
   const raw =
     title
       .toLowerCase()
@@ -131,7 +133,7 @@ function wordsOf(whole: string): Words {
 type Thing = { no?: number; words: Words };
 type Tape = {
   what: "lecture" | "tutorial" | "work";
-  year?: number;
+  /** 0 where nobody says it. */ year: number;
   no?: number;
   part?: string;
   link: CourseLink;
@@ -170,7 +172,8 @@ function measure(a: Thing[], b: Thing[], course: Words) {
     const long = (from: Words, to: Words, own: Set<string>, others: Set<string>) => {
       for (const w of from.all)
         for (const s of [w, w.replace(/s$/, "")])
-          if (s.length > 1 && to.short.has(s)) (own.add(w), to.short.get(s)!.forEach((v) => others.add(v)));
+          if (s.length > 1 && !to.all.includes(w) && to.short.has(s))
+            (own.add(w), to.short.get(s)!.forEach((v) => others.add(v)));
     };
     long(x, y, p, q);
     long(y, x, q, p);
@@ -267,7 +270,7 @@ function match(lectures: Thing[], tapes: Thing[], course: Words, term: Term): Ma
     const row = lectures.map((_, i) => table[i][i]);
     const told = row.filter((x) => !x.blank);
     const astray = [...pairs].some(([i, j]) => i !== j);
-    if (!astray && told.filter(agrees).length >= told.length * 0.6)
+    if (!astray && told.length > 1 && told.every(agrees))
       row.forEach((x, i) => !pairs.has(i) && !used.has(i) && (x.blank || agrees(x)) && take(i, i));
   }
   return pairs;
@@ -276,22 +279,36 @@ function match(lectures: Thing[], tapes: Thing[], course: Words, term: Term): Ma
 /** What the parts of one lecture are about: "Intro to Buffer Management", if the first one says it. */
 const topic = (parts: string[]) =>
   (parts.length > 1 && /^intro(?:duction)? to (.+)/i.exec(parts[0])?.[1]) || parts.join(" ");
-const numberOf = (no?: string) => (/^\d{1,3}$/.test(no ?? "") ? Number(no) : undefined);
-export type Paired<S> = {
-  /** What each lecture gets, in the order of the parts. */ found: { step: S; links: CourseLink[] }[];
-  /** Videos that are no lecture of this course for certain. */ rest: CourseStep[];
+/** "7" and "L07". */
+const numberOf = (no = "") => {
+  const n = /^(?:l(?:ec)?)?(\d{1,3})$/i.exec(no)?.[1];
+  return n ? Number(n) : undefined;
 };
+export type Paired<S> = {
+  /** What each lecture gets, in the order of the parts. */ found: {
+    step: S;
+    links: CourseLink[];
+    /** What the videos are called. */ said: string;
+  }[];
+  /** Videos that are no lecture of this course for certain. */ rest: CourseStep[];
+  /** The other terms that recordings are from: "2023", "Fall 2024". */ from: string[];
+};
+const own = (s: Lecture) => s.links.filter((l) => /^(video|recording)$/.test(l.kind) && l.url && clipOf(l.url));
+/** It has its recording: a video that is called nothing else. */
+const has = (s: Lecture) => own(s).some((l) => !l.title || l.kind === "recording");
+/** Whether it is a lecture that was perhaps recorded, and one does not see where. */
+export const lacks = (s: Lecture) => !work(s.what) && !has(s);
 /** The videos of a playlist and the lectures of a course. A step that has the video already, or another one of its own, gets none. */
 export function pair<S extends Lecture>(
   steps: S[],
   facts: Pick<VideoFacts, "title" | "items">,
-  { year, season }: { year?: number; season?: string } = {},
+  { title = "", term: held = title }: { title?: string; term?: string } = {},
 ): Paired<S> {
   const said = videos(facts);
   // What the title of the list does not say, its videos may: "Fall 2020 Lecture 4", and once only "Lecture 5".
   const named = new Set(said.flatMap((v) => yearIn(v.said) ?? []));
   const of = yearIn(facts.title) ?? (named.size === 1 ? [...named][0] : undefined);
-  const then = seasonIn(facts.title);
+  const [year, season, then] = [yearIn(held), seasonIn(held), seasonIn(facts.title)];
   const course = wordsOf(facts.title);
   const tapes = said.map((v): Tape => {
     // "Part 2 What" of lecture 1.
@@ -306,7 +323,7 @@ export function pair<S extends Lecture>(
           : help
             ? "tutorial"
             : "lecture",
-      year: yearIn(v.said.replace(v.title, "")) ?? of,
+      year: yearIn(v.said.replace(v.title, "")) ?? yearIn(/\(.*?\)/.exec(v.said)?.[0] ?? "") ?? of ?? 0,
       no: numberOf(v.no),
       ...(part ? { part: part[1] } : {}),
       link: { ...v.links[0], kind: "recording" },
@@ -314,22 +331,23 @@ export function pair<S extends Lecture>(
       said: v.title,
     };
   });
-  const own = (s: S) => s.links.filter((l) => /^(video|recording)$/.test(l.kind) && l.url && clipOf(l.url));
   const at = new Map(steps.flatMap((s) => own(s).map((l) => [addressOf(l.url!), s] as const)));
   const known = (t: Tape) => at.has(addressOf(t.link.url));
-  /** It has its recording from the page: a video that is called nothing else. */
-  const has = (s: S) => own(s).some((l) => !l.title || l.kind === "recording");
-  const found = new Map<S, CourseLink[]>();
+  const found = new Map<S, { links: CourseLink[]; said: string }>();
   const gone = new Set<Tape>(tapes.filter(known));
-  // What was recorded in the year of the course goes first, then the latest. A playlist can hold several years, and each counts from 1.
-  // Of many years only those near to the course are looked at: ten years ago it was another one.
-  const editions = new Set(tapes.map((t) => t.year));
-  const now = year ?? (editions.size > 2 ? Math.max(...[...editions].map((y) => y ?? 0)) : undefined);
-  const years = [...editions]
-    .filter((y) => !y || !now || editions.size < 3 || Math.abs(y - now) < 5)
-    .sort((a, b) => Number(b === now) - Number(a === now) || (b ?? 1e4) - (a ?? 1e4));
-  const term = (y?: number): Term =>
-    !y || !now ? "unsaid" : y !== now || (season && then && season !== then) ? "other" : "same";
+  const from = new Set<string>();
+  // A playlist can hold the course of several years, and each counts from 1. The year of the course goes first, then what names no year,
+  // for that is the present one, then the latest. Too long ago it was another course.
+  const editions = [...new Set(tapes.map((t) => t.year))].sort(
+    (a, b) => Number(b === year) - Number(a === year) || (b || 1e4) - (a || 1e4),
+  );
+  const latest = year ?? Math.max(...editions);
+  const years = editions.filter((y) => editions.length < 3 || !y || Math.abs(y - latest) < 5);
+  const term = (y: number): Term => {
+    if (!year) return y === editions[0] ? "unsaid" : "other";
+    return !y ? "unsaid" : y !== year || (season && then && season !== then) ? "other" : "same";
+  };
+  const used = new Set<number>();
   for (const what of ["lecture", "tutorial"] as const) {
     const pool = steps.filter((s) => !work(s.what) && (s.what === "tutorial") === (what === "tutorial"));
     for (const y of years) {
@@ -346,26 +364,41 @@ export function pair<S extends Lecture>(
         if (found.has(s)) continue;
         for (const t of units[j]) gone.add(t);
         if (has(s)) continue;
-        const old = y && year && y !== year ? `Recording of ${y}` : "";
-        found.set(
-          s,
-          units[j].map((t) => ({
+        // One of another term is called as it was then, for not everything in it is the same.
+        const was = [y === year && then && then[0].toUpperCase() + then.slice(1), y].filter(Boolean).join(" ");
+        const old = (t: Tape) => (term(y) === "other" ? `${t.title} (${was})` : "");
+        used.add(y);
+        if (term(y) === "other") from.add(was);
+        const parts = units[j].length > 1;
+        found.set(s, {
+          links: units[j].map((t) => ({
             ...t.link,
-            title: t.part && units[j].length > 1 ? [`Part ${t.part}`, t.title].filter(Boolean).join(": ") : old,
+            title: parts ? [`Part ${t.part}`, t.title].filter((x) => x).join(": ") : old(t),
           })),
-        );
+          said: `${units[j][0].no ?? ""} ${parts ? units[j].map((t) => t.title).join(", ") : units[j][0].said}`.trim(),
+        });
       }
     }
   }
+  // In the playlist of another course a lecture or two may be called alike by chance. If it is none of this one by its name, a good part
+  // of it has to fit: courses change their names and numbers.
+  const [mine, its] = [title, facts.title].map((t) => code.exec(t)?.[0].toLowerCase().replace(/\W/g, ""));
+  const name = wordsOf(title).all;
+  const kin = mine && its ? mine === its : name.filter((w) => course.all.includes(w)).length >= name.length * 0.6;
+  if (!kin && found.size < Math.min(steps.length, tapes.length) * 0.2) {
+    for (const x of [found, from, gone]) x.clear();
+    for (const t of tapes.filter(known)) gone.add(t);
+  }
   return {
-    found: steps.flatMap((step) => (found.has(step) ? [{ step, links: found.get(step)! }] : [])),
+    found: steps.flatMap((step) => (found.has(step) ? [{ step, ...found.get(step)! }] : [])),
     rest: tapes
-      .filter((t) => !gone.has(t))
+      .filter((t) => !gone.has(t) && (editions.length < 4 || !used.size || used.has(t.year)))
       .map(({ link, said, no }) => ({
         title: said,
         ...(no === undefined ? {} : { no: `${no}` }),
         what: "video",
         links: [{ ...link, kind: "video" }],
       })),
+    from: [...from],
   };
 }

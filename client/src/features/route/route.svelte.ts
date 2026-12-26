@@ -1,4 +1,5 @@
 // A route, and where the reader is on it. Nothing of its own is kept: what is done says where to go on.
+import type { LinkKind } from "../../../../shared/course";
 import { finished, made } from "../../../../shared/progress";
 import type { Book, Place as Spot } from "../../../../shared/pdf";
 import type { Route, RouteLink, RouteStep, Source, Workspace } from "../../../../shared/types";
@@ -36,10 +37,14 @@ export const placesOf = (r: Route) => all.get(r.id)?.places ?? [];
 const reads = (s: RouteStep) => s.kind === "lesson" || s.kind === "link";
 export const isSeen = ({ as, key }: RouteLink) =>
   (as === "exercise" || as === "problem" ? made : finished)(progress.marks[key]);
-/** What there is to go through in a step of one's own. Whoever has watched the video has seen the slides, and what was written along. */
-const needed = (links: RouteLink[]) =>
-  links.some((l) => l.kind === "video") ? links.filter((l) => !along.includes(l.kind)) : links;
-const along = ["slides", "notes", "code", "solutions"];
+/** What there is to go through in a step of one's own. Whoever has watched the video has seen the slides, and what was written along. The
+ *  recording is the lecture itself, and with it its page is done as well. */
+const needed = (links: RouteLink[]) => {
+  const has = (kind: LinkKind) => links.some((l) => l.kind === kind);
+  const along = has("recording") ? ["page", ...beside] : has("video") ? beside : [];
+  return links.filter((l) => !along.includes(l.kind));
+};
+const beside = ["slides", "notes", "code", "solutions"];
 export const isDone = (s: RouteStep) => {
   const m = progress.marks;
   if (s.links) return finished(m[s.key]) || (s.links.length > 0 && needed(s.links).every(isSeen));
@@ -52,7 +57,7 @@ export const verb = (s: RouteStep) =>
   s.links
     ? /^(assignment|lab|project)$/.test(s.what ?? "")
       ? "Do"
-      : s.links[0]?.kind === "video"
+      : /^(video|recording)$/.test(s.links[0]?.kind ?? "")
         ? "Watch"
         : s.links.length
           ? "Read"

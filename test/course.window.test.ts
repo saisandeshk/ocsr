@@ -1,6 +1,7 @@
 // A course on a website, as somebody follows it: from the button in the bar of the site over its steps to what was added later.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -302,4 +303,56 @@ test("the film on a lecture's page plays in the desk: as a step of a course, and
   await h.page.keyboard.press("Enter");
   await button("Watch the film").click();
   await until(async () => (await tabs()).some((s) => s.kind === "video" && s.url === film(2)), "from the page");
+});
+
+test("a playlist that was found later gives the lectures their recordings, and Start plays the first", async () => {
+  const p = h.app();
+  // What is kept of a playlist is not asked for again. So YouTube has whatever stands here.
+  const cache = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "video");
+  const file = join(cache, "youtube-PLocsrwindow.json");
+  mkdirSync(cache, { recursive: true });
+  const items = ["Lecture 1: Lists", "Lecture 2: Trees", "A trailer"].map((title, i) => ({
+    id: "ocsrwindow" + i,
+    title,
+  }));
+  writeFileSync(file, JSON.stringify({ title: "CS901", by: "", chapters: [], items }));
+  try {
+    const steps = ["Lists", "Trees", "Graphs"].map((title, i) => ({
+      title,
+      no: String(i + 1),
+      what: "lecture",
+      links: [{ kind: "slides", title: "", url: `${t.url}/slides${i + 1}.pdf` }],
+    }));
+    const { data: r } = await d.api("POST", "/routes", { title: "Recorded", stages: [{ title: "Lectures", steps }] });
+    await p.evaluate((id) => (location.hash = "/route/" + id), r.id);
+    await p.locator("article").getByRole("heading", { level: 1, name: "Recorded" }).waitFor();
+    await button("More").last().click();
+    await p.getByRole("menuitem", { name: "Add recordings" }).click();
+    const box = p.getByRole("dialog");
+    const link = box.getByRole("textbox", { name: "Link to a playlist" });
+    // A single video first, which is not what was asked for.
+    await link.fill("https://youtu.be/ocsrwindow0");
+    await link.press("Enter");
+    await box.getByRole("alert").getByText("That is a single video").waitFor();
+    await link.fill("https://www.youtube.com/watch?v=ocsrwindow0&list=PLocsrwindow");
+    await box.getByText("2 of 3 lectures have their recording here").waitFor();
+    assert.equal(await box.getByRole("checkbox", { name: "A trailer" }).isChecked(), false);
+    await picture("6-recordings");
+    await box.getByRole("button", { name: "Add 2 recordings" }).click();
+    await p.getByText("Added 2 recordings").waitFor();
+    const now: Route = (await d.api("GET", "/routes")).data.routes.find((x: Route) => x.id === r.id);
+    assert.deepEqual(
+      now.stages.map((g) => g.steps.map((s) => s.links!.map((l) => l.kind).join())),
+      [["recording,slides", "recording,slides", "slides"]],
+    );
+    await button(/^Start/).click();
+    await p.getByRole("region", { name: "Your route" }).getByText("Lists").waitFor();
+    await until(async () => {
+      const ws = await p.evaluate(() => /#\/w\/([\w-]+)/.exec(location.hash)?.[1]);
+      const tabs: { kind: string; url: string }[] = ws ? (await d.api("GET", "/workspaces/" + ws)).data.sources : [];
+      return tabs.some((s) => s.kind === "video" && s.url.includes("ocsrwindow0"));
+    }, "the recording");
+  } finally {
+    rmSync(file, { force: true });
+  }
 });

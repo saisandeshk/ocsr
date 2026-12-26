@@ -1,0 +1,20 @@
+{"title":"Stanford CS336: Language Modeling from Scratch | Spring 2026","items":[
+{"id":"JuoVZkPBiKk","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 1: Overview, Tokenization","seconds":4762},
+{"id":"kuYAsz7zspQ","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 2: PyTorch (einops)","seconds":4645},
+{"id":"lVynu4bo1rY","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 3: Architectures","seconds":5354},
+{"id":"cKSwj_qZ8Jg","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 4: Attention Alternatives","seconds":5181},
+{"id":"izZba4UA7iY","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 5: GPUs, TPUs","seconds":4719},
+{"id":"xnDHaNUvHBg","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 6: Kernels, Triton, XLA","seconds":5201},
+{"id":"SzpOcwdIL0Y","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 7: Parallelism","seconds":4863},
+{"id":"6-cXp-aOmdg","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 8: Parallelism","seconds":4811},
+{"id":"Q15rhEWZPQ4","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 9: Scaling Laws","seconds":4677},
+{"id":"EfM546A79aM","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 10: Inference","seconds":5130},
+{"id":"vTfEyOyzV9E","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 11:  Scaling Laws","seconds":4624},
+{"id":"JpAxdTWQJxM","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 12: Evaluation","seconds":4714},
+{"id":"-qm0ln33G24","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 13: Data (Sources, Datasets)","seconds":4922},
+{"id":"5sxHosTLPF8","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 14: Data","seconds":5086},
+{"id":"2oH6PWPrYFo","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 15: Mid/Post-Training","seconds":4795},
+{"id":"dIFAi87Ws4E","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 16: Post-Training - RLVR","seconds":4551},
+{"id":"26FtD08ZpOU","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Lecture 17: Alignment - Multimodality","seconds":4660},
+{"id":"9EEm4iMAF5s","title":"Stanford CS336 Language Modeling from Scratch | Spring 2026 | Guest Lecture: Dan Fu","seconds":4301}
+]}

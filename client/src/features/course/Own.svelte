@@ -1,6 +1,6 @@
 <script lang="ts">
   // What one can do with a route of one's own: see the page it comes from, look there for what is new, change it, delete it.
-  import { ArrowUpRight, Ellipsis, PenLine, RotateCw, Trash2 } from "@lucide/svelte";
+  import { ArrowUpRight, Ellipsis, PenLine, RotateCw, SquarePlay, Trash2 } from "@lucide/svelte";
   import type { Route } from "../../../../shared/types";
   import { openLink } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
@@ -8,12 +8,14 @@
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { again, remove } from "./course.svelte";
+  import { again, listOf, remove } from "./course.svelte";
+  import { addRecordings } from "./Recordings.svelte";
   let { route: r }: { route: Route } = $props();
   const url = $derived(r.own!.url);
   let sure = $state(false);
   const items = (): Item[] => [
     { label: "Change the route", icon: PenLine, run: () => go("/follow/" + r.id) },
+    ...(listOf(url ?? "") ? [] : [{ label: "Add recordings", icon: SquarePlay, run: () => addRecordings(r) }]),
     ...(url
       ? ([
           { label: "Look again for what is new", icon: RotateCw, run: () => void again(r) },

@@ -37,15 +37,17 @@ export type What =
   | "exam";
 export type CourseStep = { title: string; no?: string; what?: What; links: CourseLink[] };
 export type CourseStage = { title: string; steps: CourseStep[] };
-/** `sure`: from 0 to 1, how much the page looks like a course at all. `more`: what is offered beside it, and not taken for a part of it.
- *  `lists`: the playlists that its recordings come from. */
+/** `sure`: from 0 to 1, how much the page looks like a course at all. `term`: when it is held, as "fall 2026". `lists`: the playlists that
+ *  its recordings come from. `more`: what is offered beside it, and not taken for a part of it. `note`: what could not be had. */
 export type Course = {
   url: string;
   title: string;
   sure: number;
   stages: CourseStage[];
-  more?: CourseStage;
+  term?: string;
   lists?: string[];
+  more?: CourseStage;
+  note?: string;
 };
 /** From here on a page is offered as a course without being asked. */
 export const SURE = 0.6;
@@ -1371,7 +1373,8 @@ export function videos(facts: Pick<VideoFacts, "title" | "items">): (Step & { sa
     const all = pieces(title);
     const own = all.filter((p, i) => (i % 2 ? !often(all[i - 1]) : !often(p))).join("");
     const label = all.map(titled).find((s) => s.only);
-    const said = titled(letters(own) ? own : title);
+    // Where only the number of the course is its own, the whole says more.
+    const said = titled(letters(own.replace(code, "")) ? own : title);
     // "Deep learning chapter 3" says a number as well, if every title says another.
     const no =
       said.no ??
