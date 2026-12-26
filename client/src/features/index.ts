@@ -28,5 +28,6 @@ import "./history";
 import "./changes";
 import "./video";
 import "./ask";
+import "./quiz";
 import "./app";
 import "./system";

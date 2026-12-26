@@ -137,6 +137,18 @@
     else if (m.say === "fit") fit = m.scale;
   }
   let looked: ((text: string) => void) | null = null;
+  /** What the page says: what can be seen of it, or all of it. An older helper does not know this question, and stays silent. */
+  const words = (all = false) =>
+    new Promise<string>((done) => {
+      const end = (text: string) => {
+        clearTimeout(late);
+        looked = null;
+        done(text);
+      };
+      const late = setTimeout(() => end(""), 1200);
+      looked = end;
+      site.ask(id, { ask: "look", ...(all ? { all } : {}) });
+    });
   $effect(() => {
     if (!active || !live) return;
     return sight({
@@ -144,19 +156,18 @@
       kind: "page",
       order: 10,
       title: () => source.title,
-      // An older helper does not know this question. Then the address has to do.
-      get: () =>
-        new Promise((done) => {
-          const end = (text: string) => {
-            clearTimeout(late);
-            looked = null;
-            done(`${source.title}\n${url}\n\n${text}`);
-          };
-          const late = setTimeout(() => end(""), 1200);
-          looked = end;
-          site.ask(id, { ask: "look" });
-        }),
-      offers: () => ["Explain this", "Test me on this"],
+      get: async () => `${source.title}\n${url}\n\n${await words()}`,
+      offers: () => ["Explain this"],
+      scopes: () => [
+        { id: `site/${url.replace(/#.*/, "")}`, title: source.title, note: "this page", text: () => words(true) },
+        {
+          id: `site/${url.replace(/#.*/, "")}#${Math.round((source.at?.y ?? 0) * 20)}`,
+          title: "What I see of it now",
+          note: source.title,
+          text: () => words(),
+          at: $state.snapshot(source.at) as Record<string, unknown>,
+        },
+      ],
     });
   });
   function here(m: Extract<SiteSays, { say: "here" }>) {

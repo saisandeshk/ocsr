@@ -87,6 +87,8 @@ async function send() {
   }
 }
 addEventListener("pagehide", () => void send());
+/** For whoever needs the server to know it before they go on. */
+export const settled = () => send();
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
   prefs[key] = value;
   queued[key as string] = $state.snapshot(value);
