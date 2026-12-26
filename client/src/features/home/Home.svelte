@@ -156,10 +156,11 @@
             </Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
         <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />
-        {#if waiting.length}<section aria-label="Today">
-            <h2 class="label">Today</h2>
-            {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
-          </section>{/if}
+        {#snippet today()}{#if waiting.length}<section aria-label="Today">
+              <h2 class="label">Today</h2>
+              {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
+            </section>{/if}{/snippet}
+        {#if !fresh}{@render today()}{/if}
         {#if goal.route}<OnRoute route={goal.route} />
         {:else if goal.id && !next.length}<section class="there" aria-label="Your goal">
             <p>You know everything on the way to <b>{goal.title}</b>.</p>
@@ -209,7 +210,8 @@
                 </li>{/if}
             </ul>
           </section>{/if}
-        {#if !fresh}<Lazy load={week} />{/if}
+        <!-- Whoever is here for the first time needs a beginning first. -->
+        {#if fresh}{@render today()}{:else}<Lazy load={week} />{/if}
 
         {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
       {/if}
