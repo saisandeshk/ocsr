@@ -45,7 +45,10 @@
   const next = $derived(machine.can(runner.path) ? runner.path : machine.path);
   const printed = $derived((void machine.version, !!(t?.printed.length || t?.held(Infinity).length)));
   const crash = $derived(machine.events.find((e) => e.kind === "crash"));
-  const note = $derived(machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || machine.last)));
+  // How the program ended is said of a program. A test ends with what it found, and that stands above the lines already.
+  const note = $derived(
+    machine.events.find((e) => e.kind !== "crash" && (e.kind !== "end" || (machine.last && !machine.test))),
+  );
   // In Rust and Zig the language's own library is part of the program, and what it keeps would be held against the reader.
   const leaks = $derived(
     (void machine.version, t && !machine.stale && /^c(pp)?$/.test(langOf(machine.path ?? "")) ? t.leaks() : []),
