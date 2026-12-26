@@ -195,7 +195,8 @@
         };
         const named = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
         // A sentence somebody remembers stands where it is found word for word, before what only has its words.
-        const literal = (r: Row) => words.length > 2 && ` ${plain(r.text ?? "")}`.includes(" " + plain(text));
+        const literal = (r: Row) =>
+          words.length > 2 && ` ${plain(r.text ?? (r.passage ? r.title : ""))}`.includes(" " + plain(text));
         const best = (l: List) =>
           l.first && l.rows.some(named)
             ? 3

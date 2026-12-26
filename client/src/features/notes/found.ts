@@ -14,10 +14,14 @@ export async function openNote(workspace: string, line?: number) {
     fail(e);
   }
 }
-/** One line of a block without its signs, for a list. Where a long one has the word that was looked for, it starts there. */
+/** One line of a block without its signs, for a list: the one that has the words that were looked for, and of a long one the
+ *  part where they begin. */
 export function gist(text: string, q = "") {
-  const t = bare(text);
-  const first = q.toLowerCase().split(/\s+/).find(Boolean);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const lines = bare(text);
+  const own = words.length && lines.find((l) => words.every((w) => l.toLowerCase().includes(w)));
+  const t = own || lines.join(" ");
+  const first = words[0];
   const i = first ? t.toLowerCase().indexOf(first) : -1;
   const from = i > 50 ? t.lastIndexOf(" ", i - 20) + 1 : 0;
   return (from ? "… " : "") + t.slice(from, from + 72).trim() + (t.length > from + 72 ? "…" : "");
@@ -30,13 +34,13 @@ const bare = (text: string) =>
     .replace(/\\([!-/:-@[-`{-~])/g, "$1")
     .replace(/(\*\*|__|~~|`)/g, "")
     .split("\n")
-    .filter((l) => l.trim())
-    .join(" ");
+    .filter((l) => l.trim());
 export const found = (groups: NoteGroup[], q: string): Found[] =>
   groups
     .flatMap((g) =>
       g.blocks.map((b) => ({
         title: gist(b.text, q),
+        passage: true,
         note: g.name,
         icon: iconOf(b.kind === "text" || b.kind === "head" ? "notes" : b.kind),
         path: g.path,

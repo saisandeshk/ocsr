@@ -150,6 +150,21 @@ test("a sentence somebody remembers is found first where it was said word for wo
   await a.page.unroute("**/api/said?*");
 });
 
+test("one's own note is found by its words, before what others wrote", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  const text =
+    "[▸ 9:02 · A lecture on sorting](https://youtu.be/abcdefghijk?t=542)\n\nThis pivot is an element of luck";
+  const group = { id: "w", name: "Sorting", at: 1, total: 1, blocks: [{ line: 1, kind: "video", text }] };
+  await a.page.route("**/api/notes?*", (r) => r.fulfill({ json: [group] }));
+  await keyboard.press("Control+K");
+  await keyboard.type("pivot is an element");
+  await a.page.locator("#found .label").first().filter({ hasText: "Notes" }).waitFor();
+  assert.match(await a.page.locator("#f0").innerText(), /^This pivot is an element of luck\s+Sorting$/);
+  await keyboard.press("Escape");
+  await a.page.unroute("**/api/notes?*");
+});
+
 test("a workspace without a name takes that of the first thing opened in it", async () => {
   await front();
   await a.page.keyboard.press("Alt+N");
