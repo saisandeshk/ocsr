@@ -47,12 +47,23 @@ def pythonic(s):
     except ValueError: return s
 
 
-def called(name, args):
-    """f(a, b), with the rows of an array under each other."""
-    s = name + "("
-    for i, a in enumerate(args):
-        s += ", " if i else ""; s += a.replace("\n", "\n" + " " * (len(s) - s.rfind("\n") - 1))
-    return s + ")"
+def brief(v):
+    """An argument: a small array in one line, as one would type it. Of a larger one the shape is worth knowing."""
+    s = show(v)
+    if np is None or not isinstance(v, np.ndarray) or v.size > 60: return s
+    line = re.sub(r"\s*\n\s*", " ", np.array2string(v, separator=", ", threshold=60, max_line_width=10**6)) + ("" if v.dtype.kind in "fib" else f"   {v.dtype}")
+    return line if len(line) <= 72 else s
+
+
+def called(f, a, k):
+    """f(a, b): in one line where there is room for it, and otherwise each argument in a line of its own, with its name."""
+    try: names = [p.name for p in inspect.signature(f).parameters.values() if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+    except (TypeError, ValueError): names = []
+    given = [brief(x) for x in a]; more = [f"{n}={brief(x)}" for n, x in k.items()]; line = f"{f.__name__}({', '.join(given + more)})"
+    if len(line) <= 76 and "\n" not in line: return line
+    rows = [f"{names[i]}={s}" if i < len(names) else s for i, s in enumerate(given)] + more
+    # The rows of an array stand under each other.
+    return f"{f.__name__}(\n" + ",\n".join("  " + r.replace("\n", "\n" + " " * (2 + r.index("[") if "[" in r.split("\n")[0] else 2)) for r in rows) + "\n)"
 
 
 def spoken(name):
@@ -83,7 +94,7 @@ class Watch:
         @functools.wraps(f)
         def g(*a, **k):
             if len(self.calls) > 400: return f(*a, **k)
-            me = [called(f.__name__, [show(x) for x in a] + [f"{n}={show(x)}" for n, x in k.items()]), None]; self.calls.append(me)
+            me = [called(f, a, k), None]; self.calls.append(me)
             r = f(*a, **k); me[1] = show(r); return r
         return g
 
@@ -103,6 +114,9 @@ class Watch:
         if r.when == "call" or r.failed or r.skipped:
             t = {"name": spoken(item.name), "id": item.nodeid, "ok": None if r.skipped else not r.failed, "ms": round(call.duration * 1000, 2)}
             if r.failed: t.update(self.why(call.excinfo, item)); self.pytest_runtest_logfinish(None); self.failed = True
+            # Type and shape are worth a word only where the two differ in them.
+            kinds = [re.search(r"   \w+, shape \([\d, ]*\)$", str(t.get(k) or "")) for k in ("got", "want")]
+            if all(kinds) and kinds[0][0] == kinds[1][0] and "..." not in t["got"]: t["got"], t["want"] = (t[k][:m.start()] for k, m in zip(("got", "want"), kinds))
             elif r.skipped: t["message"] = str(r.longrepr[2] if isinstance(r.longrepr, tuple) else "").replace("Skipped: ", "")
             text = "".join(c for n, c in r.sections if n.startswith("Captured std"))
             if text: t["out"] = text[-4000:]
