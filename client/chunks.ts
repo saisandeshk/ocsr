@@ -29,6 +29,10 @@ const parts: [string, RegExp][] = [
     "work",
     /\/(ide\/(monaco|snippets|indent)\.ts|features\/(languages\/(languages|python)\.svelte\.ts|(languages|cells)\/Status\.svelte|page\/Turn\.svelte))$/,
   ],
+  // The other things one opens beside the code. What draws their words is of use elsewhere too.
+  ["prose", /\/features\/notes\/(markdown|color|math)\.ts$/],
+  ["beside", /\/features\/(site\/Site|video\/Video)\.svelte$/],
+  ["learn", /\/features\/(walk\/(Walk|Offer)|quiz\/Quiz|made\/(Making|From))\.svelte$/],
   [
     "panels",
     /\/features\/(run\/(Output|Problems)|terminal\/(Terminal|Tools)|practice\/Tests|trace\/Machine|cost\/Cost|kernel\/Kernel|debug\/Debug|find\/Find|history\/Timeline|cells\/(About|Names)|languages\/Calls)\.svelte$/,
@@ -38,7 +42,7 @@ const parts: [string, RegExp][] = [
 const vendor = /\/node_modules\/(svelte|esm-env|clsx|@lucide)\//;
 
 /** What of it the server announces with the page, by where the desk opens (server/page.ts). */
-export type Ahead = Record<"front" | "work" | "panels" | "book", string[]>;
+export type Ahead = Record<"front" | "work" | "beside" | "panels" | "book", string[]>;
 
 const known = new Set<string>();
 let home: Map<string, string> | undefined;
@@ -109,6 +113,7 @@ export const cut: Plugin = {
       const ahead: Ahead = {
         front: files(["front", "shared"]),
         work: files(["read", "work", "shared", "monaco", "monaco-base", "monaco-core"]),
+        beside: files(["beside", "prose", "learn"]),
         panels: files(["panels"]),
         book: [
           ...files(["book", "pdfjs"]),

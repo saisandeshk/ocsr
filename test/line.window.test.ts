@@ -1,6 +1,6 @@
 // The desk over a line that is slow, or gone: what a window asks for, what can still be done, and that nothing is lost.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { nextOf } from "../shared/next.ts";
@@ -109,6 +109,22 @@ test("in a terminal far away the letters stand there at once, and are what the s
   await until("nothing left to guess", async () => !(await guess.count()));
   await a.page.keyboard.press("Enter");
   await until("the answer", async () => /\nhallo/.test(await rows.innerText()));
+  way.set("here");
+});
+
+test("several lines that are pasted right after Enter wait for the prompt, and do not run", async () => {
+  const { keyboard, context } = { keyboard: a.page.keyboard, context: a.context };
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await a.page.evaluate(() => navigator.clipboard.writeText("echo one > ran.txt\necho two > ran.txt\n"));
+  await a.page.locator(".shell:not([hidden]) .xterm-screen").click();
+  way.set({ away: 500, wide: 20 });
+  await keyboard.type("echo before > before.txt\n");
+  await until("the shell has Enter", () => existsSync(file("before.txt")));
+  await keyboard.press("Control+Shift+V");
+  await a.page.waitForTimeout(1800);
+  assert.ok(!existsSync(file("ran.txt")), "nothing has run");
+  await keyboard.press("Enter");
+  await until("now it has", () => existsSync(file("ran.txt")) && /two/.test(readFileSync(file("ran.txt"), "utf8")));
   way.set("here");
 });
 

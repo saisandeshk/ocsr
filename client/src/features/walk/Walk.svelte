@@ -7,6 +7,7 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
+  import { newest } from "../../core/newest";
   import { prefs } from "../../core/prefs.svelte";
   import { sight, type Scope } from "../../core/sights.svelte";
   import { fail } from "../../core/toast.svelte";
@@ -44,19 +45,25 @@
   const name = $derived(walk ? walks.name(walk.root) : "");
   const title = $derived(walk ? walk.wish || `Around ${name}` : source.title);
 
-  const load = () =>
+  const load = newest(() =>
     api.get<Walk>(url).then(
       (w) => void (walk = w),
       (e) => void (walk || (gone = e.message)),
-    );
+    ),
+  );
+  /** Where somebody has been: that is all there is to know. */
+  const saw = (n: number) =>
+    void (walk = { ...walk!, stops: walk!.stops.map((s, i) => (i === n ? { ...s, seen: true } : s)) });
   onMount(() => {
     void load();
-    const again = () => version++;
+    const anew = () => version++;
     const off = [
-      on("walk", (e: { id: string }) => e.id === id && void load()),
+      on("walk", (e: { id: string; seen?: number }) => {
+        if (e.id === id) void (e.seen !== undefined && walk ? saw(e.seen) : load());
+      }),
       on("reconnected", () => void load()),
-      onColor(again),
-      onMath(again),
+      onColor(anew),
+      onMath(anew),
     ];
     return () => off.forEach((f) => f());
   });
@@ -65,7 +72,7 @@
   let moved = false;
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
   $effect(() => {
-    if (!active || !spot || !ide.ready) return;
+    if (!active || !spot || !ide.settled) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {

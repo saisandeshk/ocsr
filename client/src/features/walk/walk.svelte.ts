@@ -5,6 +5,7 @@ import type { Source, WorkspaceCard } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk, make } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
+import { newest } from "../../core/newest";
 import { go } from "../../core/router.svelte";
 import { git } from "../../ide/git.svelte";
 import { ide } from "../../ide/ide.svelte";
@@ -21,9 +22,12 @@ class Walks {
   private coming = Promise.resolve();
 
   listen() {
-    on("walk", (e: { workspace: string }) => {
+    on("walk", (e: { id: string; workspace: string; seen?: number }) => {
+      if (this.of !== e.workspace) return;
+      if (e.seen !== undefined)
+        return void (this.lines = this.lines.map((l) => (l.id === e.id ? { ...l, seen: l.seen + 1 } : l)));
       clearTimeout(this.timer);
-      if (this.of === e.workspace) this.timer = window.setTimeout(() => void this.load(true), 250);
+      this.timer = window.setTimeout(() => void this.load(true), 250);
     });
   }
   load(again = false) {
@@ -31,11 +35,13 @@ class Walks {
     if (!ws || (this.of === ws && !again)) return this.coming;
     if (this.of !== ws) this.lines = [];
     this.of = ws;
-    return (this.coming = api.get<WalkLine[]>("/walks/" + ws).then(
-      (lines) => void (this.of === ws && (this.lines = lines)),
-      () => {},
-    ));
+    return (this.coming = this.ask());
   }
+  private ask = newest(async () => {
+    const ws = this.of;
+    const lines = await api.get<WalkLine[]>("/walks/" + ws).catch(() => null);
+    if (lines && this.of === ws) this.lines = lines;
+  });
 
   /** The repositories that lie in this workspace. */
   get programs(): string[] {

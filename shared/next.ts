@@ -30,6 +30,9 @@ export function nextOf(w: Workspace, known = false): string[] {
   if (s?.ref && /^(lesson|exercise|problem|notebook)$/.test(s.kind))
     read.push(...(known ? [] : ["/doc/" + enc(s.ref)]), "/marks/" + enc(s.ref), "/begun/" + enc(s.ref));
   if (s?.ref && s.kind === "pdf") read.push("/library/" + s.ref);
+  if (s?.ref && s.kind === "walk") read.push(`/walks/${w.id}/${s.ref}`);
+  if (s?.ref && s.kind === "quiz") read.push(`/quiz/${w.id}/${s.ref}`);
+  if (s?.ref && s.kind === "making") read.push("/made/making/" + s.ref);
   const clip = s?.kind === "video" && s.url ? clipOf(s.url) : null;
   if (clip?.id) {
     read.push("/web/video?url=" + encodeURIComponent(clipUrl({ ...clip, list: undefined })));

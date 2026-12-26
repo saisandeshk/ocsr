@@ -10,6 +10,8 @@ export class ApiError extends Error {
 }
 /* Answers that came along with another one, before anybody has asked: see shared/next.ts. They are as true as any answer that is
    just on its way, so they count for a moment only, and not after the server has said that something of the kind has changed. */
+/** The page starts when its scripts are here, which over a slow line is seconds after it was asked for. */
+const began = performance.now();
 const along = new Map<string, { answer: unknown; until: number }>();
 export function bring(answers: Record<string, unknown> = {}) {
   const until = performance.now() + 15_000;
@@ -19,7 +21,14 @@ export function bring(answers: Record<string, unknown> = {}) {
 export function age(about: string, workspace = "") {
   for (const path of along.keys()) {
     const words = path.split(/[/?]/);
-    if (!about || about === "content" || words.includes(about) || (workspace && words.includes(workspace)))
+    // The news of one "walk" is about "/walks".
+    if (
+      !about ||
+      about === "content" ||
+      words.includes(about) ||
+      words.includes(about + "s") ||
+      (workspace && words.includes(workspace))
+    )
       along.delete(path);
   }
 }
@@ -29,7 +38,7 @@ function brought(path: string) {
   // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed. While the page starts,
   // a moment is longer: what stands in it comes one after the other, and what is not to be seen when there is nothing else to do.
   const now = performance.now();
-  it.until = Math.min(it.until, now + (now < 5000 ? 1500 : 50));
+  it.until = Math.min(it.until, now + (now - began < 5000 ? 1500 : 50));
   return structuredClone(it.answer);
 }
 /** How many questions are out just now. */

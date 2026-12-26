@@ -293,6 +293,16 @@ export class Tty {
     const stat = readFileSync(`/proc/${this.pid}/stat`, "utf8");
     return +stat.slice(stat.lastIndexOf(")") + 2).split(" ")[5];
   }
+  /** Whether the shell itself waits for a key at its prompt. Only there it stands in a poll: while a program runs it waits for that,
+   *  and for `read -s` it stands in a read. A shell that reads at its prompt too, as zsh does, is never said to be there. */
+  get prompt() {
+    try {
+      const wait = readFileSync(`/proc/${this.pid}/wchan`, "utf8");
+      return this.front === this.pid && /^(poll_schedule_timeout|do_select|do_sys_poll|ep_poll)/.test(wait);
+    } catch {
+      return false;
+    }
+  }
   /** Whether a program in front is waiting for something to be typed: it stands in a read of standard input. */
   asks() {
     if (!this.alive || performance.now() - this.heard < 30) return false;
