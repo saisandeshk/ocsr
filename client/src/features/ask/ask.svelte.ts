@@ -8,6 +8,7 @@ import { prefs, setPref } from "../../core/prefs.svelte";
 import { sights } from "../../core/sights.svelte";
 import { fail } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
+import { DRAW } from "./drawing";
 
 /** `lost`: it never reached the one who answers. */
 export type Turn = Asked & { live?: boolean; thinking?: boolean; lost?: boolean };
@@ -110,7 +111,20 @@ class Asking {
     this.wanted = false;
     this.field.focus();
   }
+  /** A picture needs more room than words. It is given back with the next question, unless the reader has moved the edge. */
+  private lent: { was: number; now: number } | null = null;
+  private room(draw: boolean) {
+    const at = desk.size("drawer", 0.62);
+    if (draw && prefs.drawerSide !== "right" && at > 0.36) {
+      this.lent = { was: at, now: 0.3 };
+      desk.resize("drawer", 0.3);
+    } else if (!draw && this.lent) {
+      if (at === this.lent.now) desk.resize("drawer", this.lent.was);
+      this.lent = null;
+    }
+  }
   hide() {
+    this.room(false);
     this.wanted = false;
     if (desk.ws) desk.resize("ask", 0);
     const to = this.back;
@@ -140,6 +154,7 @@ class Asking {
     if (!question || this.busy || !ws) return;
     this.busy = true;
     this.draft = "";
+    this.room(DRAW.test(question));
     const stop = (this.stopping = new AbortController());
     const parts = await this.parts();
     this.passage = null;
@@ -159,7 +174,15 @@ class Asking {
       const r = await fetch("/api/ask/" + ws, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: turn.id, thread: turn.thread, question, parts, using, how } satisfies Question),
+        body: JSON.stringify({
+          id: turn.id,
+          thread: turn.thread,
+          question,
+          parts,
+          using,
+          how,
+          ...(DRAW.test(question) ? { draw: true } : {}),
+        } satisfies Question),
         signal: stop.signal,
       });
       if (!r.ok || !r.body)

@@ -288,7 +288,7 @@
           <ul>
             {#each items as i, n (n)}{const place = $derived(spot(i))}
               <li class={i.verdict}>
-                <button class="to" onclick={() => go(n)}>
+                <button class="to" aria-label={i.q} onclick={() => go(n)}>
                   <i></i><span class="prose" {@attach draw(i.q)}></span>
                 </button>{#if place && i.verdict !== "right"}<Button
                     look="quiet"

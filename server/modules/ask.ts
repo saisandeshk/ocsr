@@ -10,6 +10,7 @@ import type { Answerers, Asked, AskEvent, Part, Question } from "../../shared/as
 import type { App } from "../app.ts";
 import { Fail } from "../http.ts";
 import type { Mind } from "../mind.ts";
+import { DRAWS } from "./draws.ts";
 
 const RULES = `You sit beside one person who is learning. They have a desk with two halves: on the left what they learn from (a lesson, a video, a website, a book, an exercise), on the right their own code. Each part of what they see now is given to you in <sees>, then their question.
 
@@ -38,7 +39,10 @@ export function compose(q: Question, about: string, earlier: Asked[]) {
   const before = earlier
     .filter((a) => a.answer)
     .slice(-MOST.earlier)
-    .map((a) => `<earlier>\nThey asked: ${a.question}\nYou answered: ${a.answer.slice(0, 6000)}\n</earlier>`);
+    .map((a) => {
+      const said = a.answer.replace(/<svg[\s\S]*?<\/svg>/g, "(a picture)").slice(0, 6000);
+      return `<earlier>\nThey asked: ${a.question}\nYou answered: ${said}\n</earlier>`;
+    });
   return [about && `They are working on: ${about}.`, ...parts, ...before, `Their question: ${q.question}`]
     .filter(Boolean)
     .join("\n\n");
@@ -92,7 +96,14 @@ export default function (app: App) {
     const left = new AbortController();
     c.res.on("close", () => !c.res.writableFinished && left.abort());
     const { answer, wrong } = await mind.think(
-      { using: q.using, how: q.how, system: RULES, text, signal: left.signal },
+      {
+        using: q.using,
+        // Whoever draws in haste draws badly.
+        how: q.draw && q.how === "quick" ? "balanced" : q.how,
+        system: q.draw ? DRAWS : RULES,
+        text,
+        signal: left.signal,
+      },
       { text: (text) => tell({ text }), thinking: () => tell({ thinking: true }) },
     );
     if (answer || wrong)
