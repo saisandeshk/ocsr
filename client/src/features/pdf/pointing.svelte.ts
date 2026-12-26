@@ -1,9 +1,10 @@
 // What the words of a page point to, and the one card that shows it. The pointer has to rest on such words, a click or a key
 // opens it at once. What it shows is fetched while the pointer still rests.
-import { sentenceAt, type Cited, type Paper, type Point } from "../../../../shared/papers";
+import { sentenceAt, type Cited, type Entry, type Paper, type Point } from "../../../../shared/papers";
 import type { Box } from "../../../../shared/cut";
 import type { Pin } from "../../../../shared/pdf";
 import { api } from "../../core/api";
+import { desk } from "../../core/desk.svelte";
 import type { Reading } from "./reading.svelte";
 
 /** `entry`: the words are the beginning of that entry of the bibliography itself, and ask where it is cited. */
@@ -16,6 +17,7 @@ type Open = {
   /** It stays until it is closed, wherever the pointer goes. */ held: boolean;
   /** For a figure: where it lies on its page. Null when that could not be told. */ box: Box | null;
 };
+export const NOWHERE = "Not found on arXiv, Semantic Scholar or Crossref.";
 const REST = 250;
 const LEAVE = 320;
 
@@ -136,6 +138,8 @@ export class Pointing {
   }
   shut() {
     clearTimeout(this.timer);
+    // The keys do not go with the card.
+    if (this.card?.contains(document.activeElement)) this.r.el?.focus({ preventScroll: true });
     this.rest = null;
     this.open = null;
     this.at = "";
@@ -185,6 +189,18 @@ export class Pointing {
     return c;
   }
 
+  /** Opens it as a tab beside this one, or brings that tab forward. */
+  bring(c: Cited) {
+    const { title, by, id, url } = c;
+    if (id || c.paper) desk.add({ kind: "pdf", ref: id, url: id ? undefined : url, title, by });
+    else desk.add({ kind: "site", url, title });
+  }
+  search(e: Entry) {
+    const q = e.title ? `"${e.title}" ${e.authors?.split(/,| and /)[0] ?? ""}`.trim() : e.text.slice(0, 200);
+    const title = (e.title ?? e.text).slice(0, 80);
+    desk.add({ kind: "site", title, url: "https://duckduckgo.com/?q=" + encodeURIComponent(q) });
+  }
+
   /* ── Kept in view ────────────────────────────────────────────────────────── */
 
   get pins(): Pin[] {
@@ -205,6 +221,7 @@ export class Pointing {
     this.r.look({ pins: this.pins.map((p) => (p.id === id ? { ...p, ...change } : p)) });
   }
   unpin(id: string) {
+    this.r.el?.focus({ preventScroll: true });
     this.r.look({ pins: this.pins.filter((p) => p.id !== id) });
   }
 }

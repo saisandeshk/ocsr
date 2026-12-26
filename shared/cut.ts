@@ -162,8 +162,14 @@ function filled(ink: Ink, [x0, y0, x1, y1]: Box, over: boolean, ruled = false): 
     runs.splice(0, runs.length, { from: a, to: z });
   }
   const thin = (x?: { from: number; to: number }) => !!x && x.to - x.from < 3;
-  // A lone rule far out is the edge of the page's head, or of its footnotes. A little ink at the caption is its own.
-  while (runs.length > 1 && thin(runs.at(-1)) && runs.at(-1)!.from - runs.at(-2)!.to > 5) runs.pop();
+  // A lone rule at the far end is the edge of the page's head, or of its footnotes. A little ink at the caption is its own.
+  while (
+    runs.length > 1 &&
+    thin(runs.at(-1)) &&
+    runs.at(-1)!.from - runs.at(-2)!.to > 5 &&
+    b - t - runs.at(-1)!.to < 10
+  )
+    runs.pop();
   if (
     runs.length > 1 &&
     !rules.includes(runs[0].from) &&

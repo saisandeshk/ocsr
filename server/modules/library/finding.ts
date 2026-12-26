@@ -78,9 +78,10 @@ export class Finding {
     let work = this.busy.get(key);
     if (!work) {
       work = this.ask(e)
-        .then((a) => {
-          this.db.prepare("insert or replace into asked values (?,?,?)").run(key, Date.now(), JSON.stringify(a));
-          return a;
+        .then(({ answer, sure }) => {
+          if (sure)
+            this.db.prepare("insert or replace into asked values (?,?,?)").run(key, Date.now(), JSON.stringify(answer));
+          return answer;
         })
         .finally(() => this.busy.delete(key));
       this.busy.set(key, work);
@@ -96,28 +97,31 @@ export class Finding {
     return known ? { url: known.url, paper: true, title: e.title } : null;
   }
 
-  private async ask(e: Asked): Promise<Answer | null> {
+  /** `sure`: all of them have answered. One that was too busy to may know the paper later. */
+  private async ask(e: Asked): Promise<{ answer: Answer | null; sure: boolean }> {
+    let asked = 0;
     let silent = 0;
-    let page: Answer | null = null;
-    const asks = [
-      () => (e.title ? this.arxiv(e.title) : Promise.resolve([])),
-      () => (e.doi || e.title ? this.scholar(e) : Promise.resolve([])),
-      () => (e.doi ? Promise.resolve([]) : this.crossref(e)),
-    ];
-    for (const ask of asks) {
-      const said = await ask().catch(() => (silent++, []));
-      const s = said.find((s) => fits(e, s));
-      if (!s) continue;
+    const look = async (said: Promise<Said[]> | null): Promise<Answer | null> => {
+      if (!said) return null;
+      asked++;
+      const s = (await said.catch(() => (silent++, []))).find((s) => fits(e, s));
+      if (!s) return null;
       const about = { title: s.title, by: by(s.authors) };
       if (s.arxiv) return { url: `https://arxiv.org/abs/${s.arxiv}`, paper: true, ...about };
       if (s.pdf) return { url: s.pdf, paper: true, ...about };
-      if (s.doi) page ??= { url: `https://doi.org/${s.doi}`, paper: false, ...about };
+      return s.doi ? { url: `https://doi.org/${s.doi}`, paper: false, ...about } : null;
+    };
+    let answer = await look(e.title ? this.arxiv(e.title) : null);
+    if (!answer) {
+      // Crossref takes its time, so it is asked before the other has said that it does not know.
+      const more = [look(e.doi || e.title ? this.scholar(e) : null), look(e.doi ? null : this.crossref(e))];
+      answer = (await more[0]) ?? (await more[1]);
     }
-    if (e.doi) page ??= { url: `https://doi.org/${e.doi}`, paper: false, title: e.title };
-    if (e.url && /^https?:/.test(e.url)) page ??= { url: e.url, paper: false, title: e.title };
-    if (!page && silent === asks.length - (e.title ? 0 : 1) - (e.doi ? 1 : 0))
+    const page = e.doi ? `https://doi.org/${e.doi}` : /^https?:/.test(e.url ?? "") ? e.url : undefined;
+    if (!answer && page) answer = { url: page, paper: false, title: e.title };
+    if (!answer && silent === asked)
       throw new Fail(502, "Neither arXiv nor Semantic Scholar nor Crossref answers now.");
-    return page;
+    return { answer, sure: !!answer || !silent };
   }
 
   /** One question at a time for each of them, and for arXiv the three seconds between two that it asks for. */

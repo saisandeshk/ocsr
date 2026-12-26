@@ -516,6 +516,7 @@
         ? [
             { label: "Contents", icon: ListTree, run: () => open("contents") },
             { label: "Marks", run: () => open("marks") },
+            ...(b.pointing.paper?.entries.length ? [{ label: "Cited", run: () => open("cited") }] : []),
           ]
         : []),
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
@@ -657,6 +658,13 @@
           run: () => open("contents"),
         },
         { id: "pdf.marks", title: "Marks in this book", group: "Book", when: here, run: () => open("marks") },
+        {
+          id: "pdf.cited",
+          title: "Papers that this one cites",
+          group: "Book",
+          when: () => here() && !!r!.pointing.paper?.entries.length,
+          run: () => open("cited"),
+        },
         { id: "pdf.pages", title: "Pages of this book", group: "Book", when: here, run: () => open("pages") },
         {
           id: "pdf.in",
@@ -1089,8 +1097,16 @@
         style:right={(r.w && el ? el.offsetWidth - el.clientWidth : 0) + "px"}
       >
         {#each r.file ? r.pointing.pins : [] as pin (pin.id)}<Pinned {r} {pin} />{/each}
-        {#if r.leapt !== null && r.back}<div class="sheet back">
-            <Button look="quiet" size="s" icon={ArrowLeft} onclick={() => r!.travel(-1)}>
+        {#if r.leapt !== null && r.back}<div class="sheet back" role="presentation" onmousedown={handBack}>
+            <Button
+              look="quiet"
+              size="s"
+              icon={ArrowLeft}
+              onclick={() => {
+                r!.travel(-1);
+                el?.focus({ preventScroll: true });
+              }}
+            >
               Back to page {r.label(r.back.on ?? r.back.page)}<kbd>{pretty("Alt+ArrowLeft")}</kbd>
             </Button>
           </div>{/if}

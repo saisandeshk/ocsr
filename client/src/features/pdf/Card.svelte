@@ -5,12 +5,11 @@
   import { untrack } from "svelte";
   import type { Entry } from "../../../../shared/papers";
   import { can } from "../../core/commands.svelte";
-  import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
   import { toast } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import Cut from "./Cut.svelte";
-  import type { Place, Spot } from "./pointing.svelte";
+  import { NOWHERE, type Place, type Spot } from "./pointing.svelte";
   import type { Reading } from "./reading.svelte";
   let { r }: { r: Reading } = $props();
   const p = $derived(r.pointing);
@@ -133,30 +132,17 @@
     delete none[i];
     try {
       const c = await p.find(i);
-      if (!c) return void (none[i] = "Not found on arXiv, Semantic Scholar or Crossref.");
-      const show = () =>
-        c.id || c.paper
-          ? desk.add({ kind: "pdf", ref: c.id, url: c.id ? undefined : c.url, title: c.title, by: c.by })
-          : desk.add({ kind: "site", url: c.url, title: c.title });
+      if (!c) return void (none[i] = NOWHERE);
       // Whoever has gone on reading meanwhile is not taken away from it.
       if (p.open?.spot === now.spot) {
         p.shut();
-        show();
-      } else toast(`Found “${title(e).slice(0, 80)}”`, { action: { label: "Open", run: show } });
+        p.bring(c);
+      } else toast(`Found “${title(e).slice(0, 80)}”`, { action: { label: "Open", run: () => p.bring(c) } });
     } catch (x: any) {
       none[i] = x.message;
     } finally {
       busy = -1;
     }
-  }
-  function search(e: Entry) {
-    const q = e.title ? `“${e.title}” ${e.authors?.split(",")[0] ?? ""}` : e.text.slice(0, 200);
-    p.shut();
-    desk.add({
-      kind: "site",
-      title: title(e).slice(0, 80),
-      url: "https://duckduckgo.com/?q=" + encodeURIComponent(q.trim()),
-    });
   }
   function why() {
     const text = [
@@ -199,7 +185,17 @@
     {r.label(place.page)}
   </button>{/snippet}
 {#snippet lost(i: number)}{#if none[i]}<p class="lost">
-      {none[i]} <button class="to" onclick={() => search(paper.entries[i])}>Search the web</button>
+      {none[i]}
+      <button
+        class="to"
+        onclick={() => {
+          const e = paper.entries[i];
+          p.shut();
+          p.search(e);
+        }}
+      >
+        Search the web
+      </button>
     </p>{/if}{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

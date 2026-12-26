@@ -133,7 +133,7 @@ export function under(bits: Bit[], b: Bit, most = 16): Bit[] {
 
 /* ── Words ───────────────────────────────────────────────────────────────────────────────────── */
 
-/** Old files set an accent before its letter: "Lo¨ıc", "Ca˘glar". */
+/** Old files set an accent before its letter: "Lo¨ıc", "Ca˘glar". Only the cedilla comes after it: "Franc¸ois". */
 const accents: Record<string, string> = {
   "¨": "\u0308",
   "´": "\u0301",
@@ -144,12 +144,12 @@ const accents: Record<string, string> = {
   "˚": "\u030a",
   "¯": "\u0304",
   "˙": "\u0307",
-  "¸": "\u0327",
   "`": "\u0300",
 };
 export const mended = (s: string) =>
   s
-    .replace(/([¨´ˆ˜ˇ˘˚¯˙¸]|(?<=\p{L})`)\s?(\p{L})/gu, (_, a, c) =>
+    .replace(/(\p{L})\s?¸/gu, (_, c) => `${c}\u0327`.normalize("NFC"))
+    .replace(/([¨´ˆ˜ˇ˘˚¯˙]|(?<=\p{L})`)\s?(\p{L})/gu, (_, a, c) =>
       (({ ı: "i", ȷ: "j" })[c as string] ?? c).concat(accents[a]).normalize("NFC"),
     )
     .replace(/[ﬀ-ﬆ]/g, (c) => c.normalize("NFKC"));
@@ -571,7 +571,10 @@ function footnotes(leaf: Leaf, bits: Bit[], page: number, size: number): { note:
       }),
     );
     if (marks.length !== 1) return [];
-    const lines = under(bits, b, 12).filter((x, i) => !i || x.first.size > x.size * 0.85);
+    const all = under(bits, b, 12);
+    // Up to the next one, which begins with a small number too.
+    const next = all.findIndex((x, i) => i > 0 && low.includes(x));
+    const lines = next < 0 ? all : all.slice(0, next);
     const text = joined(
       lines.map((l) => l.text),
       "",
@@ -856,6 +859,18 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
     return { first: t.slice(0, Math.max(0, t.search(/,| and |\(|\d/))) || t.slice(0, 40), names: t.slice(0, 400) };
   });
 
+  /** Whether these words can stand for this entry: its number, or its names and its year. */
+  const means = (e: number, says: string) => {
+    const { label, text, year } = entries[e];
+    if (label) return label === says;
+    const parts =
+      plain(mended(says))
+        .toLowerCase()
+        .match(/\p{L}{3,}|\d+[a-z]?/gu) ?? [];
+    const all = `${plain(text).toLowerCase()} ${year}`;
+    return parts.length > 0 && parts.every((w) => all.includes(w));
+  };
+
   const points: Record<number, Point[]> = {};
   pages.forEach((leaf, i) => {
     const page = i + 1;
@@ -904,7 +919,7 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
     // Vaswani et al. (2017), (Howard and Ruder, 2018; Radford, 2018, 2019)
     if (authorless && entries.length)
       for (const m of text.matchAll(
-        /((?:(?:van|von|de|den|der|la|le|di|da)\s)*\p{Lu}[\p{L}\p{M}'’¨´ˆ˜ˇ-]*(?:-\n\p{L}+)?)(?:\s*(?:et\s+al\.?|(?:and|&)\s+(\p{Lu}[\p{L}\p{M}'’¨´ˆ˜ˇ-]*(?:-\n\p{L}+)?)))?,?\s*[([]?((?:19|20)\d\d[a-z]?)((?:\s*,\s*(?:(?:19|20)\d\d)?[a-z]?(?![\p{L}\d]))*)/gu,
+        /((?<!\p{L})(?:(?:van|von|de|den|der|la|le|di|da)\s)*\p{Lu}[\p{L}\p{M}'’¨´ˆ˜ˇ-]*(?:-\n\p{L}+)?)(?:\s*(?:et\s+al\.?|(?:and|&)\s+(\p{Lu}[\p{L}\p{M}'’¨´ˆ˜ˇ-]*(?:-\n\p{L}+)?)))?,?\s*[([]?((?:19|20)\d\d[a-z]?)((?:\s*,\s*(?:(?:19|20)\d\d)?[a-z]?(?![\p{L}\d]))*)/gu,
       )) {
         const whole = (s: string) => plain(mended(s.replace(/\s+/g, " "))).toLowerCase();
         const who = [whole(m[1].replace(/-\n/, "")), whole(m[1].replace(/-\n/, "-"))];
@@ -927,10 +942,14 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
               who.some((w) => has(keys[e].first, w)) &&
               (!and || has(keys[e].names, and)),
           );
-          const e = byLink >= 0 ? byLink : fit.length === 1 && (!linked || link) ? fit[0] : -1;
+          // Many a file's links lead to the entry before or after the one that they mean. So the name decides, and a link only
+          // between two that fit.
+          const e = fit.length === 1 && (!linked || link) ? fit[0] : fit.includes(byLink) ? byLink : -1;
           if (e < 0) continue;
           const first = out.every((p) => p.at !== at) && y.index === 0;
-          add({ at: first ? at : where, end: where + y[0].length, cites: [e] });
+          const end = where + y[0].length;
+          const shut = first && text[end] === ")" && text.slice(at, end).includes("(") ? 1 : 0;
+          add({ at: first ? at : where, end: end + shut, cites: [e] });
         }
       }
     for (const { note, at, end } of notes[i]) add({ at, end }, note);
@@ -1001,7 +1020,7 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
       const h = !cite && !f && /^([A-Z]|\d+)(\.\d+)*$/.test(says) ? section(says, j) : undefined;
       const to = f ? (says === f.no ? f : undefined) : near(h);
       if (to) add(p, to);
-      else if (e >= 0) add({ ...p, cites: [e] });
+      else if (e >= 0 && means(e, says)) add({ ...p, cites: [e] });
     }
     if (out.length) points[page] = out.sort((a, b) => a.at - b.at);
   });

@@ -1,15 +1,17 @@
 <script lang="ts" module>
-  export type Shelf = "contents" | "pages" | "marks" | "found";
+  export type Shelf = "contents" | "pages" | "marks" | "cited" | "found";
 </script>
 
 <script lang="ts">
-  // Beside the pages: the contents (following where you are), small pictures of the pages, your marks, and what find has found.
-  import { ChevronRight, Copy, Trash2, X } from "@lucide/svelte";
+  // Beside the pages: the contents (following where you are), small pictures of the pages, your marks, the papers that this
+  // one cites, and what find has found.
+  import { ArrowUpRight, ChevronRight, Copy, Trash2, X } from "@lucide/svelte";
   import type { Highlight } from "../../../../shared/pdf";
-  import { toast } from "../../core/toast.svelte";
+  import { fail, toast } from "../../core/toast.svelte";
   import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { NOWHERE } from "./pointing.svelte";
   import type { Reading } from "./reading.svelte";
   import Rows from "./Rows.svelte";
   import Thumb from "./Thumb.svelte";
@@ -29,6 +31,7 @@
     ["contents", "Contents"],
     ["pages", "Pages"],
     ["marks", "Marks"],
+    ...(r.pointing.paper?.entries.length ? [["cited", "Cited"]] : []),
     ...(r.find.open ? [["found", "Found"]] : []),
   ] as [Shelf, string][]);
 
@@ -79,6 +82,21 @@
     ),
   );
 
+  const entries = $derived(r.pointing.paper?.entries ?? []);
+  const opened = $derived(r.info?.cited ?? []);
+  let busy = $state(-1);
+  async function get(i: number) {
+    busy = i;
+    try {
+      const c = await r.pointing.find(i);
+      if (c) r.pointing.bring(c);
+      else toast(NOWHERE, { action: { label: "Search the web", run: () => r.pointing.search(entries[i]) } });
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy = -1;
+    }
+  }
   const markdown = (m: Highlight) =>
     `> ${m.text.replace(/\n+/g, "\n> ")}\n>\n> p. ${r.label(m.from[0])}${m.kind === "question" ? " (question)" : ""}${m.note ? `\n\n${m.note}` : ""}`;
   async function copyAll() {
@@ -198,6 +216,35 @@
     {:else}<p class="none">
         Select text on a page to highlight it, mark it as a question or write a note. It is kept here.
       </p>{/if}
+  {:else if shelf === "cited"}
+    <div class="cited">
+      {#if opened.length}<h4 class="label">Opened from here</h4>
+        <ul>
+          {#each opened as c (c.entry)}<li>
+              <button class="paper" onclick={() => r.pointing.bring(c)}>
+                <span class="name">{c.title}</span>{#if c.by}<span class="num">{c.by}</span>{/if}
+              </button>
+            </li>{/each}
+        </ul>
+        <h4 class="label">All of them</h4>{/if}
+      <ul>
+        {#each entries as e, i}<li>
+            <button
+              class="paper"
+              onclick={() => {
+                r.jump({ page: e.page, at: e.at, end: e.end });
+                onpick();
+              }}
+            >
+              <span class="name">{e.title ?? e.text}</span>{#if e.title}<span class="num cut">
+                  {[e.label && `[${e.label}]`, e.authors?.split(/,| and /)[0], e.year].filter(Boolean).join(" ")}
+                </span>{/if}
+            </button><span class="drop">
+              <Button look="quiet" size="s" icon={ArrowUpRight} label="Open" busy={busy === i} onclick={() => get(i)} />
+            </span>
+          </li>{/each}
+      </ul>
+    </div>
   {:else if r.find.hits.length}
     <Rows items={r.find.hits} height={50} at={r.find.i} label="Found">
       {#snippet row(h, i)}<button
@@ -396,6 +443,48 @@
   }
   li:hover {
     background: var(--hover);
+  }
+  .cited {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding-bottom: 12px;
+  }
+  .cited ul {
+    overflow: visible;
+    padding: 6px 8px;
+  }
+  .cited li {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 50px;
+  }
+  .cited li::before {
+    content: none;
+  }
+  .label {
+    padding: 14px 16px 0;
+  }
+  .paper {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    padding: 6px 8px 7px;
+  }
+  .paper .num {
+    font-size: 11px;
+  }
+  .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    color: var(--ink-2);
+    font: 400 12.5px/1.45 var(--sans);
+    overflow-wrap: anywhere;
+  }
+  .paper:hover .name {
+    color: var(--ink);
   }
   .mark {
     display: grid;
