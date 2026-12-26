@@ -5,9 +5,19 @@ import { join } from "node:path";
 import type { Crash, Shape, Shapes as Told } from "../../../shared/types.ts";
 import type { Files } from "./problems.ts";
 
-type Line = { f: string; l: number } & (
+export type Line = { f: string; l: number } & (
   { k: Shape["kind"]; v: Shape["of"] } | { k: "crash"; v: { name: string; text: string }[] }
 );
+/** The lines by file, each with what it made last. */
+export function gather(lines: Line[], files: Files, to: Told = {}): Told {
+  for (const { f, l: line, k: kind, v: of } of lines) {
+    const path = kind !== "crash" && files.path(f);
+    if (!path) continue;
+    const rest = (to[path] ?? []).filter((s) => s.line !== line || s.kind !== kind);
+    to[path] = [...rest, { line, text: files.line(path, line).trim(), kind, of } as Shape];
+  }
+  return to;
+}
 /** A program that makes new shapes for ever is not listened to for ever. */
 const MOST = 4 << 20;
 
@@ -40,21 +50,12 @@ export class Shapes {
   look() {
     clearTimeout(this.timer);
     this.timer = undefined;
-    const more: Told = {};
-    for (const line of this.lines()) {
-      const path = this.files.path(line.f);
-      if (!path) continue;
-      if (line.k === "crash") {
-        this.crash.push(line);
-        continue;
-      }
-      const one: Shape = { line: line.l, text: this.files.line(path, line.l).trim(), kind: line.k, of: line.v };
-      const put = (to: Told) =>
-        (to[path] = [...(to[path] ?? []).filter((s) => s.line !== one.line || s.kind !== one.kind), one]);
-      put(this.all);
-      put(more);
-    }
-    if (Object.keys(more).length) this.tell(more);
+    const lines = this.lines();
+    this.crash.push(...lines.filter((l) => l.k === "crash"));
+    const more = gather(lines, this.files);
+    if (!Object.keys(more).length) return;
+    gather(lines, this.files, this.all);
+    this.tell(more);
   }
   private lines(): Line[] {
     let text = this.rest;

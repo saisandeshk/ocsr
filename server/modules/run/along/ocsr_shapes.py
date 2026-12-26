@@ -12,7 +12,8 @@ OFTEN, PATIENT = 3, 20_000
 EVENTS = 200_000
 ARRAYS = ("torch", "numpy", "jax", "jaxlib", "tensorflow", "pandas", "polars", "scipy", "cupy", "mlx", "tinygrad")
 
-out, folder, tool = "", "", None
+# Where it is written: the path of a file, then the opened file, or a list.
+out, folder, tool, left = "", "", None, 0
 files, scopes, places = {}, {}, {}
 
 
@@ -228,6 +229,8 @@ def write(what):
     import json
 
     global out
+    if isinstance(out, list):
+        return out.append(what)
     if isinstance(out, str):
         out = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     os.write(out, (json.dumps(what, ensure_ascii=False) + "\n").encode())
@@ -372,9 +375,25 @@ def calm(f, otherwise=None):
 LEAVE = EVENT = None
 
 
-def begin(file, where):
-    global out, folder, tool, LEAVE, EVENT
-    out, folder = file, os.path.realpath(where) if where else ""
+def anew():
+    """Looks at every line again, as if it had never run: the next test begins."""
+    global left
+    left = EVENTS
+    out.clear()
+    places.clear()
+    for s in scopes.values():
+        if s:
+            s.calls = 0
+            for step in {*s.lines.values(), *([s.given] if s.given else [])}:
+                step.seen, step.told, step.last = 0, 0, None
+    if tool is not None:
+        sys.monitoring.restart_events()
+
+
+def begin(to, where):
+    """From now on, for the files in the folder `where`."""
+    global out, folder, tool, left, LEAVE, EVENT
+    out, folder, left = to, os.path.realpath(where) if where else "", EVENTS
     if not folder:
         return
     before = sys.excepthook
@@ -394,22 +413,22 @@ def begin(file, where):
         monitoring.register_callback(tool, EVENT.PY_RETURN, calm(returned, LEAVE))
         monitoring.set_events(tool, EVENT.PY_START)
         return
-    left = [EVENTS]
     ways = {"line": calm(lambda f, _: lined(f.f_code, f.f_lineno, f)), "return": calm(lambda f, v: returned(f.f_code, 0, v, f))}
 
     def inside(frame, event, value):
-        left[0] -= 1
-        if left[0] < 0:
-            sys.settrace(None)
+        global left
+        left -= 1
+        if left < 0:
             return None
         if event in ways:
             ways[event](frame, value)
         return inside
 
     def outside(frame, event, _):
-        left[0] -= 1
-        if left[0] < 0:
-            sys.settrace(None)
+        global left
+        left -= 1
+        if left < 0:
+            return sys.settrace(None) if isinstance(out, (str, int)) else None
         s = calm(scope_of)(frame.f_code)
         if s is None or s.calls > 20:
             return None

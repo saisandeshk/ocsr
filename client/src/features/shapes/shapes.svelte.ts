@@ -1,6 +1,7 @@
 // What each line of a Python program made when it ran last, written at its end: `h = self.emb(x)` made (32, 16, 32). It stays with
 // its line while the file is written on, and goes when the line itself is changed.
 import type * as M from "monaco-editor";
+import type { Checked } from "../../../../shared/practice";
 import type { RunState, Shape, Shapes } from "../../../../shared/types";
 import { on } from "../../core/events.svelte";
 import { prefs } from "../../core/prefs.svelte";
@@ -32,8 +33,8 @@ class Hints {
   private run = "";
 
   /** A run of a program begins: what it says replaces what the last one said, line by line. */
-  private begin(s: RunState) {
-    this.run = s.id;
+  private begin(id: string) {
+    this.run = id;
   }
   private hear(more: Shapes) {
     for (const [path, list] of Object.entries(more)) {
@@ -56,12 +57,12 @@ class Hints {
     }
   }
   /** What the program did not come to this time is not known any more. */
-  private end(s: RunState) {
-    if (s.id !== this.run) return;
+  private end(id: string, main: string) {
+    if (id !== this.run) return;
     for (const [path, list] of this.files) {
       const model = ide.model(path);
-      const gone = list.filter((h) => h.run !== s.id);
-      if (!gone.length || (path !== s.path && gone.length === list.length)) continue;
+      const gone = list.filter((h) => h.run !== id);
+      if (!gone.length || (path !== main && gone.length === list.length)) continue;
       if (model)
         model.deltaDecorations(
           gone.flatMap((h) => h.id ?? []),
@@ -69,7 +70,7 @@ class Hints {
         );
       this.files.set(
         path,
-        list.filter((h) => h.run === s.id),
+        list.filter((h) => h.run === id),
       );
     }
   }
@@ -135,9 +136,16 @@ class Hints {
     return near.sort((a, b) => b.line - a.line)[0]?.of.find((o) => o[0] === name) ?? null;
   }
   listen() {
-    on("running", (s: RunState) => this.begin(s));
+    on("running", (s: RunState) => this.begin(s.id));
     on("shapes", (more: Shapes) => this.hear(more));
-    on("ran", (s: RunState) => this.end(s));
+    on("ran", (s: RunState) => this.end(s.id, s.path));
+    let checks = 0;
+    on("checked", ({ path, result }: { path: string; result: Checked }) => {
+      if (!result.shapes) return;
+      this.begin(`check ${++checks}`);
+      this.hear(result.shapes);
+      this.end(this.run, path);
+    });
     on("desk", () => this.files.size && this.files.clear());
     ide.onChange((path) => this.changed(path));
     let ready = false;

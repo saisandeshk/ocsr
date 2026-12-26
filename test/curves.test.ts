@@ -314,6 +314,48 @@ describe("in a desk", () => {
     assert.equal(state.crash?.line, 28);
     assert.deepEqual(state.crash?.frames[0].values, [{ name: "out", text: "(8, 7)" }]);
   });
+  test("a check says what the lines made in the first test that fails, or in the last one", async () => {
+    const at = (n: string) => join(d.home, "workspaces", w, "tests", n);
+    mkdirSync(at(""), { recursive: true });
+    writeFileSync(
+      at("test_double.py"),
+      `import numpy as np
+from solution import double
+
+
+def test_one():
+    assert double(np.zeros((2, 3))).shape == (2, 3)
+
+
+def test_two():
+    assert double(np.zeros((4, 5))).shape == (4, 5)
+
+
+def test_three():
+    assert double(np.zeros(6)).shape == (6,)
+`,
+    );
+    const check = async (text: string) => {
+      writeFileSync(at("solution.py"), text);
+      const { data } = await d.api("POST", `/check/${w}`, { path: "tests/solution.py" });
+      if (data.missing) return null; // no numpy here
+      return {
+        ...data,
+        shapes: data.shapes?.["tests/solution.py"]?.map((s: Shape) => `${s.line} ${s.of.map((o) => o[1])}`),
+      };
+    };
+    const good = await check(
+      "import numpy as np\n\n\ndef double(x):\n    y = np.concatenate([x, x])\n    return y[: len(x)]\n",
+    );
+    if (!good) return;
+    assert.equal(good.passed, 3);
+    assert.deepEqual(good.shapes, ["4 (6,)", "5 (12,)", "6 (6,)"]);
+    const bad = await check(
+      "import numpy as np\n\n\ndef double(x):\n    y = np.concatenate([x, x])\n    return y if len(x) == 4 else x\n",
+    );
+    assert.equal(bad.passed, 2);
+    assert.deepEqual(bad.shapes, ["4 (4, 5)", "5 (8, 5)", "6 (8, 5)"]);
+  });
   test("curves of any program, and the runs before with what was changed", async () => {
     const program = (rate: string) => `for i in range(12):\n    print("step", i * 10, "loss", ${rate} / (i + 1))\n`;
     const first = await run("train.py", program("4.5"));
