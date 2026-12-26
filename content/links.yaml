@@ -1196,7 +1196,7 @@ topics:
     lessons:
       computer-systems: [17]
       system-design: [1]
-    projects: [tcp, udp, packets, http, desk/words/serve]
+    projects: [tcp, udp, packets, http, desk/words/serve, desk/service/chat]
     tests:
       - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
       - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]
@@ -1237,7 +1237,7 @@ topics:
     lessons:
       system-design: [12]
       databases: [consensus-and-raft-part-1-the-problem-and-leader-election, consensus-and-raft-part-2-log-replication-safety-and-paxos]
-    projects: [raft]
+    projects: [raft, desk/service/leader]
     tests:
       - distributed-systems/consensus-coordination
     builds: [raft-c]
