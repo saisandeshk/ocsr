@@ -9,6 +9,7 @@
   import type { Source } from "../../../../shared/types";
   import { api, enc } from "../../core/api";
   import { progress } from "../../core/atlas.svelte";
+  import { run } from "../../core/commands.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
@@ -28,6 +29,7 @@
   const ref = untrack(() => source.ref!);
   let h = $state.raw<HuntPage>();
   let failed = $state("");
+  let gone = $state(false);
   let busy = $state("");
   let view = $state<HTMLElement>();
   let body = $state<HTMLElement>();
@@ -41,6 +43,7 @@
       if (was && was !== h.state && h.end) view?.scrollTo({ top: 0 });
     } catch (e: any) {
       if (!h) failed = e.message;
+      gone = e.status === 404;
     }
   }
   void load();
@@ -221,7 +224,7 @@
             {#if practised}This program is right but for one place.{:else}This program is right but for one place. Read
               it, run it, follow it in the debugger, and mend it. Check says when it does what it should.{/if}
           </p>
-          {#if h.spoils && !begun}<p class="small">
+          {#if h.spoils && h.state === "new"}<p class="small">
               It is a solution of an exercise that you have not solved yet, and shows how it is done.
             </p>{/if}
           <div class="do">
@@ -294,7 +297,9 @@
           {@render task(h)}
         {/if}
       {:else if failed}<Blank page alert title="This page did not load">
-          {failed}{#snippet action()}<Button onclick={load}>Try again</Button>{/snippet}
+          {failed}{#snippet action()}{#if gone}<Button onclick={() => run("hunt.open")}>
+                Find another one
+              </Button>{:else}<Button onclick={load}>Try again</Button>{/if}{/snippet}
         </Blank>{/if}
     </div>
   </div>
