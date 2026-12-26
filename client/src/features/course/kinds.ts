@@ -9,12 +9,14 @@ import {
   NotebookText,
   PenLine,
   Presentation,
+  SquarePlay,
 } from "@lucide/svelte";
 import type { Component } from "svelte";
 import type { LinkKind } from "../../../../shared/course";
 import type { RouteLink, RouteStep } from "../../../../shared/types";
 
 export const looks: Record<LinkKind, { icon: Component<any>; one: string; many: string }> = {
+  recording: { icon: SquarePlay, one: "Recording", many: "Recordings" },
   page: { icon: FileText, one: "Page", many: "Pages" },
   video: { icon: CirclePlay, one: "Video", many: "Videos" },
   slides: { icon: Presentation, one: "Slides", many: "Slides" },

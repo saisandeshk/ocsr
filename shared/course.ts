@@ -4,8 +4,10 @@
 import { linksOf, textOf, tidy, type Bit, type Cell, type Line, type Link, type Outline } from "./outline.ts";
 import { addressOf, clipUrl, type VideoFacts } from "./web.ts";
 
-/** In the order in which one takes them: first what explains, then what one does, then what to look up. */
+/** In the order in which one takes them: first what explains, then what one does, then what to look up. A "recording" is the lecture
+ *  itself, out of a playlist (recordings.ts). */
 export const kinds = [
+  "recording",
   "page",
   "video",
   "slides",
@@ -35,8 +37,18 @@ export type What =
   | "exam";
 export type CourseStep = { title: string; no?: string; what?: What; links: CourseLink[] };
 export type CourseStage = { title: string; steps: CourseStep[] };
-/** `sure`: from 0 to 1, how much the page looks like a course at all. */
-export type Course = { url: string; title: string; sure: number; stages: CourseStage[] };
+/** `sure`: from 0 to 1, how much the page looks like a course at all. `term`: when it is held, as "fall 2026". `lists`: the playlists that
+ *  its recordings come from. `more`: what is offered beside it, and not taken for a part of it. `note`: what could not be had. */
+export type Course = {
+  url: string;
+  title: string;
+  sure: number;
+  stages: CourseStage[];
+  term?: string;
+  lists?: string[];
+  more?: CourseStage;
+  note?: string;
+};
 /** From here on a page is offered as a course without being asked. */
 export const SURE = 0.6;
 
@@ -257,9 +269,10 @@ export function titled(raw: string): Said {
       t,
     );
   const rest = n ? t.slice(n[0].length) : "";
-  // "6 modules" is no title, and "6. Modules" is one.
+  // "6 modules" is no title, and "6. Modules" is one. "3D vision" has no number.
   if (
     n &&
+    !/^\dd$/i.test(n[1]) &&
     (/^\w+[.:]/.test(n[0]) ||
       !/^(st|nd|rd|th|x|d|hours?|minutes?|mins?|points?|days?|weeks?|modules?|percent|to|and|or|ways|steps?)\b/i.test(
         rest,
@@ -1054,7 +1067,7 @@ const plural = (w: string, large = false) => (large ? w[0].toUpperCase() + w.sli
 const said =
   /\b(courses?|lectures?|syllabus|schedule|lessons?|curriculum|semester|(spring|fall|autumn|winter|summer) (quarter |semester |term )?20\d\d|20\d\d (spring|fall|autumn|winter|summer)|table of contents|textbook|bootcamp|handbook|tutorial|introduction to)\b/i;
 /** "CS336", "15-445", "6.1810". */
-const code = /\b((?!ISO|HTTP)[A-Z]{2,5}[ -]?(?!19\d\d|20\d\d)\d{2,3}\w?|\d{1,2}[.-](\d{3,4}|S\d{2,3}))\b/;
+export const code = /\b((?!ISO|HTTP)[A-Z]{2,5}[ -]?(?!19\d\d|20\d\d)\d{2,3}\w?|\d{1,2}[.-](\d{3,4}|S\d{2,3}))\b/;
 const teaches = { test: (t: string) => said.test(t) || code.test(t) };
 const section =
   /^(home|index|main|welcome|schedule|syllabus|calendar|overview|(schedule|syllabus|calendar) (and|&) \w+|lectures?|(lecture|course|class) (overview|videos|notes|slides|schedule|syllabus|materials?|outline|info\w*)|lectures? and .*|assignments?|materials?|resources|projects?|contents?|table of contents|introduction|readings?|modules|curriculum)$/i;
@@ -1325,9 +1338,24 @@ export function elsewhere(o: Outline): string[] {
     .map(([url]) => url);
 }
 
-/** A playlist as a course: its videos in their order, by the weeks or parts that their titles name. */
-export function playlist(url: string, facts: Pick<VideoFacts, "title" | "items">): Course {
-  const list = (facts.items ?? []).filter((x) => !/^\[(private|deleted) video\]$/i.test(x.title));
+/** "Fall 2020", "2023". */
+const term = /^\W*((spring|fall|autumn|winter|summer)\W*)?(19|20)\d\d\W*$/i;
+/** "6 S081 Fall 2020 Lecture 4 Page Tables": what stands before the number of the lecture belongs to the course, if a title follows. */
+function fromLabel(title: string) {
+  const at = title.search(/\blec(ture)?\b\.?\s*#?\d/i);
+  const rest = title.slice(Math.max(0, at));
+  const said = titled(rest.replace(/\s*[|([]\s*[^|([]*$/, ""));
+  return at > 0 && !said.only && letters(said.title) > 2 ? rest : title;
+}
+/** The videos of a playlist, with what their titles say of them beside what all of them say. `said` is the whole title. */
+export function videos(facts: Pick<VideoFacts, "title" | "items">): (Step & { said: string })[] {
+  const list = (facts.items ?? [])
+    .filter((x) => !/^\[(private|deleted) video\]$/i.test(x.title))
+    .map((x) => ({
+      ...x,
+      said: x.title,
+      title: fromLabel(x.title.replace(/^\s*#\s*(?=\d)(\d+)\s*[-–—:.]?\s*/, "$1. ")),
+    }));
   // "Course | Spring 2021 | Lecture 3 - Hashing": what stands in most of the titles is said once, above them.
   const pieces = (title: string) => title.split(/(\s*\|\s*|\s+[–—-]+\s+|:\s+|\s*[[\]()]\s*)/);
   const same = (piece: string) => piece.toLowerCase().replace(/\d+/g, "#").trim();
@@ -1335,16 +1363,18 @@ export function playlist(url: string, facts: Pick<VideoFacts, "title" | "items">
   for (const x of list) for (const p of new Set(pieces(x.title).map(same))) times.set(p, (times.get(p) ?? 0) + 1);
   const above = new Set(facts.title.toLowerCase().match(/[\p{L}\d.]+/gu));
   const often = (piece: string) => {
+    if (term.test(piece)) return true;
     if (list.length < 3 || !/[a-z]/i.test(piece)) return false;
     if (times.get(same(piece))! > list.length * 0.45) return true;
     const own = piece.toLowerCase().match(/[\p{L}\d.]+/gu)!;
     return own.length > 1 && own.filter((w) => above.has(w)).length > own.length * 0.7;
   };
-  const steps = list.map(({ id, title, seconds }): Step => {
+  return list.map(({ id, title, said: whole, seconds }) => {
     const all = pieces(title);
     const own = all.filter((p, i) => (i % 2 ? !often(all[i - 1]) : !often(p))).join("");
     const label = all.map(titled).find((s) => s.only);
-    const said = titled(letters(own) ? own : title);
+    // Where only the number of the course is its own, the whole says more.
+    const said = titled(letters(own.replace(code, "")) ? own : title);
     // "Deep learning chapter 3" says a number as well, if every title says another.
     const no =
       said.no ??
@@ -1364,7 +1394,12 @@ export function playlist(url: string, facts: Pick<VideoFacts, "title" | "items">
       ...(stage ? { in: stageName(stage) } : {}),
       links: [link],
       proof: 1,
+      said: whole,
     };
   });
-  return { url, title: trim(facts.title) || "Playlist", sure: list.length > 2 ? 1 : 0, stages: staged(nest(steps)) };
+}
+/** A playlist as a course: its videos in their order, by the weeks or parts that their titles name. */
+export function playlist(url: string, facts: Pick<VideoFacts, "title" | "items">): Course {
+  const steps = videos(facts).map(({ said: _, ...s }): Step => s);
+  return { url, title: trim(facts.title) || "Playlist", sure: steps.length > 2 ? 1 : 0, stages: staged(nest(steps)) };
 }

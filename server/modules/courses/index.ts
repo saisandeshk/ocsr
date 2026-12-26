@@ -5,14 +5,16 @@
 //   PUT    /api/routes/:id         as the reader has changed it. `changed` says which state they started from
 //   POST   /api/routes/:id/add     { link, title }: one more step at its end
 //   POST   /api/routes/:id/again   { html? }: reads its page anew, and adds what is new
+//   POST   /api/routes/:id/recordings  { url }: which videos of a playlist are which of its steps. Nothing is kept yet
 //   DELETE /api/routes/:id         puts it into the trash. Its workspace stays
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bookOf } from "../../../shared/chapters.ts";
 import { courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
-import { outline } from "../../../shared/outline.ts";
+import { outline, type Outline } from "../../../shared/outline.ts";
+import { pair, termOf } from "../../../shared/recordings.ts";
 import type { Atlas, Route, RouteDraft, Workspace } from "../../../shared/types.ts";
-import { addressOf, clipOf, clipUrl, type VideoFacts } from "../../../shared/web.ts";
+import { addressOf, type VideoFacts } from "../../../shared/web.ts";
 import type { App } from "../../app.ts";
 import { home } from "../../config.ts";
 import { Fail } from "../../http.ts";
@@ -21,8 +23,9 @@ import type { Library } from "../library.ts";
 import { routeFiles, routeId } from "../content/routes.ts";
 import { get, text } from "../web.ts";
 import type { Workspaces } from "../workspaces.ts";
-import { asRoute, clean, renewed, slug, type Kept } from "./kept.ts";
+import { asRoute, clean, listAt, renewed, slug, type Kept } from "./kept.ts";
 import { lineOf } from "./line.ts";
+import { noteOn, recorded, type Playlists } from "./recordings.ts";
 
 const dir = join(home, "routes");
 const file = (id: string) => join(dir, id + ".json");
@@ -60,8 +63,8 @@ export class Courses {
   }
 }
 
-/** A page, and the others on which its course goes on. */
-async function pages(url: string, html?: string): Promise<Course> {
+/** A page, and the others on which its course goes on: what is in them together, and each as it was read. */
+async function pages(url: string, html?: string): Promise<{ course: Course; read: Outline[] }> {
   const page = async (at: string, sent = 0): Promise<{ url: string; html: string }> => {
     const r = await get(at, { limit: 4 << 20, ms: 9000, want: /html|^$/ });
     if (r.status >= 400)
@@ -81,8 +84,8 @@ async function pages(url: string, html?: string): Promise<Course> {
   const only = alone.stages.flatMap((g) => g.steps.flatMap((s) => s.links.map((l) => l.kind)));
   const thin = alone.sure < SURE || (new Set(only).size === 1 && only[0] !== "page");
   const more = toc ? [new URL(toc, first.url).href] : thin ? elsewhere(o) : [];
-  if (!more.length) return { ...alone, url };
-  const others = await Promise.all(
+  if (!more.length) return { course: { ...alone, url }, read: [o] };
+  const all = await Promise.all(
     more.map((at) =>
       page(at).then(
         (p) => outline(p.html, p.url),
@@ -90,11 +93,11 @@ async function pages(url: string, html?: string): Promise<Course> {
       ),
     ), // one that does not come is only less
   );
-  const whole = courseOf(
-    o,
-    others.filter((x) => x !== null),
-  );
-  return { ...(whole.sure >= alone.sure ? whole : alone), url };
+  const others = all.filter((x) => x !== null);
+  const whole = courseOf(o, others);
+  return whole.sure >= alone.sure
+    ? { course: { ...whole, url }, read: [o, ...others] }
+    : { course: { ...alone, url }, read: [o] };
 }
 
 export default function (app: App) {
@@ -103,17 +106,28 @@ export default function (app: App) {
   app.offer("courses", courses);
   const atlas = (): Atlas => app.use<Content>("content").atlas;
 
+  const playlists: Playlists = {
+    read: (url) =>
+      app
+        .use<(url: string) => Promise<VideoFacts | null>>("video")(url)
+        .catch(() => null),
+    of: (channel) => app.use<(channel: string) => Promise<{ id: string; title: string }[]>>("shelf")(channel),
+  };
+  async function listed(url: string): Promise<VideoFacts> {
+    const facts = await playlists.read(url);
+    if (!facts?.items?.length) throw new Fail(502, "YouTube does not show this playlist. It may be private.");
+    return facts;
+  }
   async function read(url: unknown, html?: unknown): Promise<Course> {
     if (typeof url !== "string" || !URL.canParse(url) || !/^https?:/.test(url))
       throw new Fail(400, "That is not an address.");
-    const clip = clipOf(url);
-    if (clip?.list) {
-      const list = clipUrl({ on: "youtube", id: "", list: clip.list });
-      const facts = await app.use<(url: string) => Promise<VideoFacts | null>>("video")(list);
-      if (!facts?.items?.length) throw new Fail(502, "YouTube does not show this playlist. It may be private.");
-      return playlist(list, facts);
+    const list = listAt(url);
+    if (list) {
+      const facts = await listed(list);
+      return { ...playlist(list, facts), ...noteOn(facts) };
     }
-    return pages(url, typeof html === "string" && html ? html : undefined);
+    const { course, read } = await pages(url, typeof html === "string" && html ? html : undefined);
+    return recorded(course, read, playlists);
   }
   /** A name that no other route has, the ones of the desk included. */
   const free = (title: string) => {
@@ -174,15 +188,33 @@ export default function (app: App) {
   });
   app.route("POST", "/api/routes/:id/again", async (c) => {
     const { id } = c.params;
-    const { url } = courses.read(id);
+    const { url, lists } = courses.read(id);
     if (!url) throw new Fail(400, "This route was not made from a page.");
     const { html } = await c.json<{ html?: string }>(big);
     const course = await read(url, html);
     if (!course.stages.length)
       throw new Fail(502, "The page does not show a course at the moment. Nothing was changed.");
+    const own = await Promise.all(lists.filter((l) => !course.lists?.includes(l)).map(playlists.read));
     // It may have been changed while the page was on its way.
-    const { kept, more } = renewed(courses.read(id), course, id);
+    const { kept, more } = renewed(
+      courses.read(id),
+      course,
+      id,
+      own.filter((x) => x !== null),
+    );
     return { route: said(courses.keep(id, kept)), ...more };
+  });
+  app.route("POST", "/api/routes/:id/recordings", async (c) => {
+    const { title, url, term, stages } = courses.read(c.params.id);
+    const list = listAt((await c.json()).url);
+    if (!list) throw new Fail(400, "That is not a playlist on YouTube. The address of one has “list=” in it.");
+    // A route that was made before terms were kept has it on its page.
+    const page = !term && url && !listAt(url) ? pages(url).then((p) => termOf(p.read[0])) : term;
+    const [facts, held] = await Promise.all([listed(list), Promise.resolve(page).catch(() => undefined)]);
+    const steps = stages.flatMap((g) => g.steps);
+    const { found, rest, from } = pair(steps, facts, { title, term: held });
+    const pairs = found.map(({ step, ...x }) => ({ key: step.key, ...x }));
+    return { list, title: facts.title, term: held, pairs, rest, ...noteOn(facts, from) };
   });
   app.route("DELETE", "/api/routes/:id", (c) => {
     const { id } = c.params;
