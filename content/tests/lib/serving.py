@@ -337,6 +337,13 @@ class Line:
         except OSError:
             fail("Your program broke the connection.")
 
+    def send_all_and_finish(self, data):
+        """The last bytes and the end in one segment. Between two calls this process may have to wait for its turn, and a program
+        that forgets its replies at the end would have sent them all by then."""
+        self.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_CORK, 1)
+        self.send(data)
+        self.finish()
+
     def reset(self):
         """Breaks the connection off, as a program that crashed would."""
         self.s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))

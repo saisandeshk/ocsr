@@ -208,8 +208,7 @@ def test_when_only_a_few_bytes_go_at_a_time():
     all = b"".join(frame(bytes(range(i))) for i in range(60))
     """Replies are still waiting when the client has ended."""
     with server(stingy(not_now=True)) as (_, port), connect(port) as line:
-        line.send(all)
-        line.finish()
+        line.send_all_and_finish(all)
         same(line.rest(), all)
 
 
