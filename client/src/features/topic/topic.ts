@@ -113,9 +113,9 @@ const family = (s: { kind: string; ref?: string }) =>
   ":" +
   (s.ref ?? "")
     .split("/")
-    .slice(0, s.kind === "lesson" ? 1 : -1)
+    .slice(0, s.kind === "lesson" ? 1 : s.kind === "hunt" ? 0 : -1)
     .join("/");
-/** What gives its tab to it: the lesson of the same course that was open before, or the exercise in front. On a route of one's own it
+/** What gives its tab to it: the lesson of the same course that was open before, the last hunt, or the exercise in front. On a route of one's own it
  *  is what was open of another step: the video gives way to the next video. A page from which somebody has read on gives way to itself. */
 const before = (sources: Source[], active: string | null | undefined, s: Thing) => {
   if (s.step) {
@@ -125,7 +125,8 @@ const before = (sources: Source[], active: string | null | undefined, s: Thing) 
     return all.find((x) => x.id === active) ?? all.at(-1);
   }
   return sources.find(
-    (x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson"),
+    (x) =>
+      !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson" || x.kind === "hunt"),
   );
 };
 /** Opens something in this workspace. The next lesson of a course takes the tab of the one before; with Ctrl or the middle button it gets its own. */

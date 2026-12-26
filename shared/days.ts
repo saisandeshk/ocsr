@@ -15,9 +15,9 @@ export function days(from: number, n: number): number {
   return d.getTime();
 }
 
-/** Something finished: a lesson read to its end, an exercise solved, or solved once more, a station the reader knows. */
+/** Something finished: a lesson read to its end, an exercise solved, or solved once more, a mistake found, a station the reader knows. */
 export type Did = {
-  what: "read" | "solved" | "again" | "known";
+  what: "read" | "solved" | "again" | "found" | "known";
   kind: SourceKind;
   ref: string;
   /** For a page of the web. */ url?: string;

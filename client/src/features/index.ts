@@ -19,6 +19,7 @@ import "./run";
 import "./cells";
 import "./page";
 import "./practice";
+import "./hunt";
 import "./trace";
 import "./cost";
 import "./kernel";

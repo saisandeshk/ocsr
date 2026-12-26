@@ -5,7 +5,11 @@ export const names = { youtube: "YouTube video", list: "YouTube playlist", vimeo
 
 /** Why a video does not play. YouTube gives one and the same number to a video that is gone, one that is private and one
     that may only be watched on YouTube; whether anything is `known` about it tells them apart. */
-export function why(on: Clip["on"], error: string, known: boolean): { title: string; text: string; retry: boolean } {
+export function why(
+  on: Clip["on"],
+  error: string,
+  known: boolean,
+): { title: string; text: string; retry: boolean; /** Signing in helps. */ enter?: boolean } {
   const site = on === "vimeo" ? "Vimeo" : "YouTube";
   if (on === "file")
     return {
@@ -18,6 +22,13 @@ export function why(on: Clip["on"], error: string, known: boolean): { title: str
       title: `${site} does not answer`,
       text: "The player did not load. This laptop may be offline, or the site may be blocked on this network.",
       retry: true,
+    };
+  if (error === "stopped")
+    return {
+      title: "YouTube has stopped playing",
+      text: "It does that to visitors who are not signed in. This lecture plays only on its own page, so sign in to YouTube once, and it plays on.",
+      retry: true,
+      enter: true,
     };
   if (error === "2")
     return {
