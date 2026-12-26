@@ -99,7 +99,7 @@
             {@attach tip("Show it on the map")}
           >
             <span class="sign small">{roadmap.path(r.path)?.code}</span>Route
-          </button>{/if}{#if places.length}<i></i><span>
+          </button>{/if}{#if places.length && (done || r.stages.length > 1 || !r.own)}<i></i><span>
             {done
               ? `${done} of ${places.length} steps done`
               : r.stages.length > 1
