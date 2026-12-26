@@ -127,6 +127,17 @@
         multiCursorModifier: "alt",
         accessibilitySupport: "off",
       });
+      // When it gets lower, a panel has come under it most of the time. The line that is being written stays in view.
+      let height = 0;
+      ed.onDidLayoutChange((l) => {
+        const was = height;
+        height = l.height;
+        const at = ed!.getPosition()?.lineNumber;
+        if (!at || l.height >= was || l.height < 60) return;
+        const top = ed!.getTopForLineNumber(at) - ed!.getScrollTop();
+        const line = ed!.getOption(monaco.editor.EditorOption.lineHeight);
+        if (top >= 0 && top + line <= was && top + line * 2 > l.height) ed!.revealLineInCenter(at, 1);
+      });
       ed.onDidChangeCursorSelection(() => ide.moved(g));
       ed.onDidFocusEditorWidget(() => ide.focus(g));
       ed.onMouseDown((e) => {

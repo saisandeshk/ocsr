@@ -76,7 +76,7 @@ type Copy = { path: string; size: number; at: number; shelf?: string; own: boole
 /** Raise this when reading gets better, and every book is read again. */
 const VERSION = 3;
 /** The same for what the words of a paper point to, which is read when it is open. */
-const POINTS = 2;
+const POINTS = 3;
 const SMALL = 360;
 const clean = (s: string) =>
   s
@@ -224,8 +224,10 @@ export class Library {
     if (!news.length) return;
     for (const id of news) {
       const row = this.db.prepare("select card, words from books where id=? and version=?").get(id, VERSION) as any;
-      if (row) {
-        this.cards.set(id, JSON.parse(row.card));
+      const card: Card | undefined = row && JSON.parse(row.card);
+      // Papers were once called what an archive stamps on their margin, "arXiv:1706.03762v7 …". Those are read anew.
+      if (card && !/^arXiv:\d/i.test(card.title ?? "")) {
+        this.cards.set(id, card);
         if (row.words) this.full.set(id, JSON.parse(row.words));
       }
     }

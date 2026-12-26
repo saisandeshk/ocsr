@@ -2,7 +2,7 @@
 import { finished, made } from "../../../../shared/progress";
 import type { Book, Place as Spot } from "../../../../shared/pdf";
 import type { Route, RouteLink, RouteStep, Source, Workspace } from "../../../../shared/types";
-import { addressOf, clipOf, clipUrl } from "../../../../shared/web";
+import { addressOf, clipOf, clipUrl, filmOf, type Look } from "../../../../shared/web";
 import { api } from "../../core/api";
 import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify, nameOf } from "../../core/desk.svelte";
@@ -172,11 +172,20 @@ export async function openStep(p: Place, link = nextLink(p.at)) {
     fail(e);
   }
 }
+/** Many courses have a page for each of their lectures, and the film stands on it. It is opened itself, in the desk's own player. */
+async function filmOn(l?: RouteLink) {
+  if (l?.kind !== "video" || !l.url || clipOf(l.url)) return null;
+  const page = await api.get<Look>("/web/look?url=" + encodeURIComponent(l.url)).catch(() => null);
+  const film = filmOf(page?.films ?? []);
+  return film ? identify(film) : null;
+}
 /** Something of a step of one's own. What is only announced has no link yet, and leads to the page of the course. */
 async function openOwn({ route, at }: Place, l?: RouteLink) {
   const url = l ? l.url : at.url;
   if (!l?.ref && !url) return openRoute(route);
-  const what = l?.ref ? { kind: l.as!, ref: l.ref } : ((await identify(url!)) ?? { kind: "site" as const, url });
+  const what = l?.ref
+    ? { kind: l.as!, ref: l.ref }
+    : ((await filmOn(l)) ?? (await identify(url!)) ?? { kind: "site" as const, url });
   const thing: Thing = { ...what, title: l?.title || at.title, step: { key: at.key, link: l?.key ?? "" } };
   if (l?.at && l.ref) return openStretch(route, thing, l);
   // What is no tab but goes among the files is all that there is to open of it.

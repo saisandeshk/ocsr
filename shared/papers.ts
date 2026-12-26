@@ -29,6 +29,7 @@ export type Thing = {
   end: number;
   /** What it says, for a footnote; its caption, for a figure; how it begins, for a section. */ text?: string;
   /** Where it stands on its page: a theorem, a formula with the lines around it. */ box?: Box;
+  /** It stands at the end of its page, where it may go on on the next. */ ends?: true;
   /** For a figure, of which only the ink of its page can tell that. */ room?: Room;
 };
 /** Words that point somewhere: to entries of the bibliography, or to one thing. */
@@ -711,7 +712,9 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
       const on = own.filter((b) => b.y > low && b.y < top && b.x < r && b.x > l - 4);
       return [Math.min(l, ...on.map((b) => b.x)), low, Math.max(r, ...on.map((b) => b.x2)), top];
     };
+    const last = own.findLast((b) => !small.some((n) => n.note.own.includes(b)) && b.size > size * 0.9);
     for (const f of proven) {
+      if (f.own.includes(last!)) f.ends = true;
       const [, low, , top] = boxOf(f.own);
       f.box = whole(across(f), low, top);
     }

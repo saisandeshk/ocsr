@@ -90,6 +90,8 @@ async function down(doc: pdfjs.PDFDocumentProxy, page: number, y: number) {
 const when =
   /^\s*(assigned|due|handed (in|out)|posted|(last )?(updated|revised))\b.*\d|\b(fall|autumn|winter|spring|summer)( (term|semester))?,? '?(19|20)?(\d\d|xx)\s*$/i;
 
+/** What an archive prints on the margin. Some files are called that. */
+const stamp = /^arXiv\W{0,2}\d{4}\W\d{4,5}/i;
 /** The largest words on the first pages, and the names under them, for a file that does not say what it is called. */
 async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string; by?: string }> {
   for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
@@ -160,7 +162,9 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
     // The name of a file has lost its punctuation; the title page still has it.
     const title =
       said ||
-      (file.title.split(" ").length < 3 || bare(page.title).includes(bare(file.title)) ? page.title : "") ||
+      (file.title.split(" ").length < 3 || stamp.test(file.title) || bare(page.title).includes(bare(file.title))
+        ? page.title
+        : "") ||
       file.title;
     // "Algorithms_Erickson.pdf", whose first page says only "Algorithms": the rest is the author.
     const by =

@@ -12,16 +12,24 @@ A learning desk for one person. On the left is whatever you are learning from: a
 ## Learn from anything
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
-- **Any course becomes a route.** Open the page of a course with a schedule, a book on the web with its contents, or paste a playlist, and choose **Follow**. The desk shows the weeks and lectures it has found, with their videos, slides, readings and assignments. Leave out what you do not want, and from then on you see how far you are and what comes next. A route can also be put together by hand, from whatever you have open.
+- **Any course becomes a route.** Open the page of a course with a schedule, a book on the web with its contents, or paste a playlist, and choose **Follow**. The desk shows the weeks and lectures it has found, with their videos, slides, readings and assignments. Leave out what you do not want, and from then on you see how far you are and what comes next. A lecture that a page only has as a film, as at MIT OpenCourseWare, plays in the desk's own player. A route can also be put together by hand, from whatever you have open.
 - **So does a book.** Any PDF of your library can be followed, chapter by chapter. The desk knows from its contents where every section begins, sees which one you are reading, ticks off what you have read, and opens the next one where it begins.
 - **A lecture is more than a film.** Beside it stand what is said, line by line, its chapters, also where the lecturer has made none, and the links of its description: the notebook, the repository, the slides. A note remembers its second. `Ctrl+K` looks through what was said in every video you have watched.
 - **In a paper, what a sentence points to comes to you.** Rest the pointer on `[2]`, and a card says which paper that is and where else it is cited; one click opens it beside this one. "Figure 2", "Table 1" or "Eq. (3)" show the thing itself, and a figure can stay in view while you read on. PDFs are dark when the desk is, pictures and all.
+- **Any repository shows you around.** Paste its address and choose **Show me around** (`Alt+Shift+G`). The desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why they are written like that; rest the pointer on a name in the text, and it lights up in the code. Or ask for one thing, "how the cache is shared between requests", and the walk goes there. At the end it can quiz you, or make an exercise of what you have seen: after a walk through the kernel xv6 it asked for a small log that survives a power cut. It works for nanoGPT and for vLLM with its 8,600 files, for a single long file, and for code of your own from last year.
 - **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails. **Draw it** turns the answer into a picture, in the colours of the page, that can go into your notes.
 - **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. Point at code on any page and it goes to the editor, or to a terminal when it is something to type. (Ctrl+click on a file still saves it to the laptop.)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/walk-dark.png" />
+  <img alt="The seventh of eight stops on a walk through nanoGPT, from the data to the loss. On the left it is explained how each position looks back at earlier ones, with a question to think about. On the right the lines of the attention are marked in model.py, and softmax, on which the pointer rests in the text, is lit up in the code." src="docs/images/walk-light.png" />
+</picture>
+
+<sub>The program is <a href="https://github.com/karpathy/nanoGPT">nanoGPT</a> by Andrej Karpathy (MIT).</sub>
+
 ## Know whether you have understood it
 
-What you bring along yourself is worked with like a lesson that was written for this desk. Whatever asks, answers or draws thinks with the `claude` command on your machine, or with a model of your own. It is off until you choose one, and all the rest works without it.
+What you bring along yourself is worked with like a lesson that was written for this desk. Whatever asks, answers or draws thinks with the `claude` command on your machine, or with a model of your own. It is off until you choose one, and all the rest works without it. Whoever has several accounts, `claude` and `claude-work`, goes on with the other in one press when the first has reached its limit.
 
 - **Quiz me** (`Alt+Shift+Q`). Three questions about the chapter you have just heard, the section you have just read, or all of it. You answer in your own words, and it says what was right, what is missing, and where that is explained: one click leads back to the second or the paragraph. What you missed comes back in your reviews.
 - **Give me an exercise** (`Alt+P`). A small task made from what is in front of you, in Python or C, with a starting point and tests. The tests have been tried on a solution before you see them, and on the empty start, where they have to fail. After it comes the same, one step harder.
@@ -105,6 +113,7 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
 | `Alt+Shift+Q` | be asked about it |
+| `Alt+Shift+G` | be shown around in the code |
 | `Alt+P` | an exercise made from it |
 | `Alt+Shift+O` | put the imports in order: add what is missing, take out what nobody uses |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |

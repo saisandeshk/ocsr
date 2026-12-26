@@ -31,19 +31,22 @@ export class Pointing {
   private r: Reading;
   private timer = 0;
   private asked = false;
-  /** What the pointer rests on, and where it began to. */
-  private rest: { key: string; x: number; y: number; go: () => void } | null = null;
+  /** What the pointer is over, and since it has moved there, where it came to rest. */
+  private rest: { x: number; y: number; moved: boolean; go: () => void } | null = null;
   private far = Infinity;
   private cuts = new Map<number, Promise<Box | null>>();
 
   constructor(r: Reading) {
     this.r = r;
   }
-  /** Asked once the book is open and its first page stands. */
+  /** Asked for once, as soon as the book is open. */
   async load() {
     if (this.asked) return;
     this.asked = true;
     this.paper = await api.get<Paper>(`/library/${this.r.id}/paper`).catch(() => ((this.asked = false), null));
+    // The answer waits until the words have been read. Whoever opened the book before that has thin contents, and may have
+    // missed being told.
+    if (this.paper && !this.r.info?.read) void this.r.refresh();
   }
 
   static key = (page: number, s: Spot) => `${page}:${s.at}`;
@@ -102,15 +105,15 @@ export class Pointing {
     clearTimeout(this.timer);
     if (this.is(page, s)) return;
     const go = () => void this.show(page, s).catch(() => {});
-    this.rest = { key: Pointing.key(page, s), x: e.clientX, y: e.clientY, go };
-    this.timer = window.setTimeout(go, REST);
+    this.rest = { x: e.clientX, y: e.clientY, moved: false, go };
     if (s.thing !== undefined) void this.cutOf(s.thing).catch(() => {});
   }
-  /** A hand that still moves has not come to rest. */
+  /** A hand that still moves has not come to rest. And one that has not moved at all asks nothing: the words came to it, on a
+   *  page that was scrolled or has just been opened. */
   move(e: PointerEvent) {
     const w = this.rest;
-    if (!w || Math.hypot(e.clientX - w.x, e.clientY - w.y) < 7) return;
-    Object.assign(w, { x: e.clientX, y: e.clientY });
+    if (!w || (w.moved && Math.hypot(e.clientX - w.x, e.clientY - w.y) < 7)) return;
+    Object.assign(w, { x: e.clientX, y: e.clientY, moved: true });
     clearTimeout(this.timer);
     this.timer = window.setTimeout(w.go, REST);
   }
@@ -135,6 +138,15 @@ export class Pointing {
     const { rest } = this;
     const box = spot.thing === undefined ? null : await this.cutOf(spot.thing).catch(() => null);
     if (held || this.rest === rest) this.open = { page, spot, held, box };
+  }
+  /** The words that it belongs to have left the window, and it goes with them. */
+  passed() {
+    const o = this.open;
+    if (!o) return;
+    const b = this.r.box(o.page);
+    const [q] = this.r.rects(o.page, [o.page, o.spot.at], [o.page, o.spot.end]);
+    const y = b && q ? b.y + (q.y + q.h / 2) * b.h - this.r.top : -1;
+    if (y < 0 || y > this.r.h) this.shut();
   }
   shut() {
     clearTimeout(this.timer);

@@ -199,7 +199,7 @@ const stand = `#!/usr/bin/env node
 const fs = require("fs"), said = fs.readFileSync(0, "utf8");
 fs.writeFileSync(${JSON.stringify(join(bin, "seen"))}, said);
 const put = (o) => process.stdout.write(JSON.stringify(o) + "\\n"), text = (t) => put({ type: "stream_event", event: { delta: { type: "text_delta", text: t } } });
-if (/nobody home/.test(said)) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
+if (/nobody home/.test(said) && !/second$/.test(process.argv[1])) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
 const whole = "Here it is:\\n" + ${JSON.stringify(lines.map((l) => JSON.stringify(l)).join("\n"))};
 let at = 0;
 const t = setInterval(() => { if (at >= whole.length) { clearInterval(t); return put({ type: "result", subtype: "success", result: "" }); } text(whole.slice(at, at + 90)); at += 90; }, 8);
@@ -207,8 +207,11 @@ const t = setInterval(() => { if (at >= whole.length) { clearInterval(t); return
 let d: Desk;
 let w = "";
 before(async () => {
-  writeFileSync(join(bin, "claude"), stand);
-  chmodSync(join(bin, "claude"), 0o755);
+  // Two accounts of one person. The first has reached its limit whenever somebody asks about "nobody home".
+  for (const name of ["claude", "claude-second"]) {
+    writeFileSync(join(bin, name), stand);
+    chmodSync(join(bin, name), 0o755);
+  }
   d = await startDesk({
     env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter), OCSR_ALLOW_PRIVATE: "1" },
   });
@@ -329,25 +332,31 @@ test(
       const file = join(d.home, "workspaces", w, "small/model.py");
       writeFileSync(file, "# more\n".repeat(120) + model);
       await p.locator(".view-line", { hasText: "# more" }).first().waitFor({ state: "attached" });
+      const kept = async () => (await d.api("GET", "/workspaces/" + w)).data.sources.some((s: any) => s.at?.stop === 1);
+      for (let i = 0; !(await kept()); i++) {
+        assert.ok(i < 200, "the desk knows at which stop one is");
+        await p.waitForTimeout(25);
+      }
       await p.reload();
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await marked.first().waitFor();
-      // The first marked line is still the one where it begins, once the editor has come to rest.
+      // Once the editor has come to rest, the first marked line is still the one where it begins, and all of them are in the middle of
+      // the view, far down in a text that has only just come.
       await p.waitForFunction(() => {
-        const top = (n?: Element) => n?.getBoundingClientRect().top ?? -1;
-        const lines = [...document.querySelectorAll(".monaco-editor .view-lines .view-line")];
-        const [mark] = document.querySelectorAll(".monaco-editor .walk-lines");
-        const def = lines.find((l) => /def\sforward/.test(l.textContent!));
-        return def && mark && Math.abs(top(def) - top(mark)) < 2;
+        const box = (n?: Element) => n?.getBoundingClientRect() ?? new DOMRect();
+        const all = (of: string) => [...document.querySelectorAll(".monaco-editor " + of)];
+        const def = all(".view-lines .view-line").find((l) => /def\sforward/.test(l.textContent!));
+        const [mark] = all(".walk-lines");
+        const edges = all(".walk-edge").map(box);
+        const frame = box(document.querySelector(".monaco-editor")!);
+        return (
+          def &&
+          mark &&
+          Math.abs(box(def).top - box(mark).top) < 2 &&
+          edges.length === 3 &&
+          edges.every((e) => e.top > frame.top + 40 && e.bottom < frame.bottom - 40)
+        );
       });
-      // All of them are in view, far down in a text that has only just come.
-      const [frame, first, last] = await Promise.all([
-        p.locator(".monaco-editor").first().boundingBox(),
-        p.locator(".monaco-editor .walk-edge").first().boundingBox(),
-        p.locator(".monaco-editor .walk-edge").last().boundingBox(),
-      ]);
-      assert.equal(await p.locator(".monaco-editor .walk-edge").count(), 3);
-      assert.ok(first!.y > frame!.y + 40 && last!.y + last!.height < frame!.y + frame!.height - 40, "in the middle");
       writeFileSync(file, model);
 
       await walk.getByRole("button", { name: "Done" }).click();
@@ -409,3 +418,25 @@ test(
     }
   },
 );
+
+test("when a plan is used up, another account goes on with one press", { timeout: 60_000 * patience }, async () => {
+  await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+  const { page: p, ...a } = await openApp(d, { theme: "dark" });
+  p.setDefaultTimeout(8000 * patience);
+  try {
+    await a.go("#/w/" + w);
+    await p.locator(".ide").first().waitFor();
+    await p.keyboard.press("Alt+Shift+G");
+    await p.getByPlaceholder("What do you want to understand?").fill("nobody home, twice");
+    await p.getByRole("option", { name: "Show me: nobody home, twice in small" }).click();
+    const walk = p.getByRole("region", { name: "A walk through the code" });
+    await walk.getByText("5-hour limit").waitFor();
+    await walk.getByRole("button", { name: "Try again" }).waitFor();
+    await walk.getByRole("button", { name: "Ask claude-second" }).click();
+    await walk.getByRole("button", { name: /One number comes out/ }).waitFor();
+    assert.equal((await d.api("GET", "/prefs")).data.ask.using, "claude-second", "and helps from now on");
+    assert.deepEqual(a.errors, []);
+  } finally {
+    await a.browser.close();
+  }
+});
