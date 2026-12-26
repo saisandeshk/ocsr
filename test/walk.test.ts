@@ -332,6 +332,11 @@ test(
       const file = join(d.home, "workspaces", w, "small/model.py");
       writeFileSync(file, "# more\n".repeat(120) + model);
       await p.locator(".view-line", { hasText: "# more" }).first().waitFor({ state: "attached" });
+      const kept = async () => (await d.api("GET", "/workspaces/" + w)).data.sources.some((s: any) => s.at?.stop === 1);
+      for (let i = 0; !(await kept()); i++) {
+        assert.ok(i < 200, "the desk knows at which stop one is");
+        await p.waitForTimeout(25);
+      }
       await p.reload();
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await marked.first().waitFor();
