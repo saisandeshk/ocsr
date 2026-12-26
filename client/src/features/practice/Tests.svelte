@@ -142,21 +142,24 @@
         {r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s`}
       </span>{/if}
     <span class="end">
-      {#if checker.what?.solution && (done || r)}<Button
+      {#if (r || beside.on) && !checker.what?.hunt}<Button
+          look="quiet"
+          size="s"
+          icon={HandHelping}
+          about="After every check, one sentence on where to look"
+          aria-label="Stay beside me"
+          pressed={beside.on}
+          onclick={() => void beside.toggle(checker.path!, r).catch(fail)}
+        >
+          <span class="word">Stay beside me</span>
+        </Button>{/if}{#if checker.what?.solution && (done || r)}<Button
           look="quiet"
           size="s"
           icon={GitCompare}
           onclick={() => checker.solution()}
         >
           {done ? "Compare with the reference" : "Show the reference"}
-        </Button>{/if}{#if (r || beside.on) && !checker.what?.hunt}<Button
-          look="quiet"
-          size="s"
-          icon={HandHelping}
-          label="Stay beside me: after every check, one sentence on where to look"
-          pressed={beside.on}
-          onclick={() => void beside.toggle(checker.path!, r).catch(fail)}
-        />{/if}<Button
+        </Button>{/if}<Button
         look="quiet"
         size="s"
         icon={Repeat2}
@@ -378,6 +381,11 @@
     align-items: center;
     gap: 4px;
     margin-left: auto;
+  }
+  @container (width < 640px) {
+    .word {
+      display: none;
+    }
   }
   .lamp {
     flex: none;
