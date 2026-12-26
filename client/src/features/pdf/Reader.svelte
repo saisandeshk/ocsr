@@ -184,6 +184,10 @@
       if (r?.file) void r.ahead().then(() => r?.pointing.ahead());
     }, 700);
   });
+  // What the words point to is little, and wanted from the first sentence on.
+  $effect(() => {
+    if (r?.file && active) untrack(() => void r!.pointing.load());
+  });
   /** Whoever comes to the last page from the one before has read up to there. Who leaps there has not. */
   let before = 0;
   $effect(() => {

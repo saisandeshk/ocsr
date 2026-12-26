@@ -5,6 +5,7 @@ export type Job = {
   n: number;
   page: ImageBitmap;
   /** Corners of the images on the page, six numbers each, as fractions of it. */ images: ArrayLike<number>;
+  /** Images smaller than this, in pixels, are signs and not photographs. */ least: number;
   surface: number[];
   ink: number[];
 };
@@ -149,7 +150,7 @@ function paperOf(src: CanvasImageSource, w: number, h: number, whole: number[]) 
   return out;
 }
 
-function recolor({ page, images, surface, ink }: Job): ImageBitmap {
+function recolor({ page, images, least, surface, ink }: Job): ImageBitmap {
   const W = page.width;
   const H = page.height;
   const all = look(page, 0, 0, W, H);
@@ -177,7 +178,7 @@ function recolor({ page, images, surface, ink }: Job): ImageBitmap {
     const y = Math.ceil(Math.max(0, Math.min(...ys)));
     const w = Math.floor(Math.min(W, Math.max(...xs))) - x;
     const h = Math.floor(Math.min(H, Math.max(...ys))) - y;
-    if (w < 20 || h < 20) continue;
+    if (w < least || h < least) continue;
     const l = look(page, x, y, w, h);
     const full = w * h > W * H * 0.8; // A drawing on white has white edges and belongs to the paper. A photograph fills its frame.
     if (l.light < 0.4 || (l.colors > 150 && l.edge < 0.8 && !(full && l.light > 0.5))) photos.push([x, y, w, h]);
