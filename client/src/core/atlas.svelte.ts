@@ -159,6 +159,8 @@ async function send() {
     }
   }
 }
+// As the preferences do: what has just been marked goes out before the next page is asked for.
+for (const gone of ["beforeunload", "pagehide"]) addEventListener(gone, () => void send());
 
 export function listen() {
   void roadmap.version().catch(() => {}); // whoever needs the map says what is wrong
