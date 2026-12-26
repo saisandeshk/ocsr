@@ -75,8 +75,13 @@
     sheet.style.left = Math.max(6, Math.min(a.right - r.width, innerWidth - r.width - 6)) + "px";
     sheet.style.top = Math.min(a.bottom + 6, innerHeight - r.height - 6) + "px";
   }
+  /** Whoever runs or records it from in here wants to see what comes of it. The desk takes these keys at the window, so they are heard there. */
+  const ran = (e: KeyboardEvent) => {
+    if (open && e.key === "Enter" && (e.ctrlKey || e.metaKey) && sheet.contains(e.target as Node)) sheet.hidePopover();
+  };
 </script>
 
+<svelte:window onkeydowncapture={ran} />
 <div class="run">
   {#if long}<Button
       look="solid"
