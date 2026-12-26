@@ -1,7 +1,7 @@
 <script lang="ts">
   // One question at a time about what was just read or watched. What one answers is read and judged, and comes back in Review.
   import { onMount, tick, untrack } from "svelte";
-  import { ArrowRight, BookOpenText, Check, Play, RotateCw, X } from "@lucide/svelte";
+  import { ArrowRight, BookOpenText, Check, Hammer, Play, RotateCw, X } from "@lucide/svelte";
   import { placeOf, type Item, type Quiz, type Verdict } from "../../../../shared/quiz";
   import type { Source } from "../../../../shared/types";
   import { api } from "../../core/api";
@@ -16,6 +16,8 @@
   import { html } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
+  import { fail } from "../../core/toast.svelte";
+  import { makings } from "../made/made.svelte";
   import { openAbout, sourceOf } from "./quiz.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -335,7 +337,14 @@
             onclick={() => again(short)}
           >
             {short.length === 1 ? "Try that one again" : `Try those ${short.length} again`}
-          </Button>{/if}<span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
+          </Button>{/if}<Button
+          look="quiet"
+          size="l"
+          icon={Hammer}
+          onclick={() => makings.after(id, about!).catch(fail)}
+        >
+          An exercise for this
+        </Button><span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
           {goOn}
         </Button>{/if}
     </footer>

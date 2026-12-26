@@ -29,5 +29,6 @@ import "./changes";
 import "./video";
 import "./ask";
 import "./quiz";
+import "./made";
 import "./app";
 import "./system";
