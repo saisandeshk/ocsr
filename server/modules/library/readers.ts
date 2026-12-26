@@ -24,8 +24,9 @@ class Line {
     this.most = most;
     this.quiet = quiet;
   }
-  add(t: Task) {
-    this.queue.push(t);
+  add(t: Task, first = false) {
+    if (first) this.queue.unshift(t);
+    else this.queue.push(t);
     this.next();
   }
   /** Starts a process before there is work for it: it takes longer to start than to draw a page. */
@@ -85,9 +86,10 @@ class Line {
 export class Readers {
   private now = new Line(2, false);
   private later = new Line(1, true);
-  ask<T = any>(job: string, data: object, o: { ms?: number; quiet?: boolean } = {}): Promise<T> {
+  /** `quiet` leaves the machine to others. `first`: before the shelves that wait there too, because someone reads it. */
+  ask<T = any>(job: string, data: object, o: { ms?: number; quiet?: boolean; first?: boolean } = {}): Promise<T> {
     return new Promise((done, fail) =>
-      (o.quiet ? this.later : this.now).add({ job, data, ms: o.ms ?? 60_000, done, fail }),
+      (o.quiet ? this.later : this.now).add({ job, data, ms: o.ms ?? 60_000, done, fail }, o.first),
     );
   }
   ready() {

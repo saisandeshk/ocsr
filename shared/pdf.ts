@@ -1,6 +1,7 @@
 // What a PDF says, as text. The server (find, outlines, page numbers) and the reader (selection, highlights, copying)
 // use these same rules, so a position in a page means the same thing on both sides.
 
+import type { Box } from "./cut.ts";
 import type { Cited } from "./papers.ts";
 
 /** A book as the library lists it. `id` is a hash of the file's content. */
@@ -39,7 +40,15 @@ export type BookInfo = Book & {
   /** What was opened from its bibliography, the latest first. */ cited?: Cited[];
 };
 /** How you like this document shown. */
-export type BookView = { zoom?: number | "width" | "page" | "text"; two?: boolean; turn?: number; dark?: boolean };
+export type BookView = {
+  zoom?: number | "width" | "page" | "text";
+  two?: boolean;
+  turn?: number;
+  dark?: boolean;
+  /** Figures that are kept in view. */ pins?: Pin[];
+};
+/** A piece of a page in a small window of its own: where in the room around it, from 0 to 1, and how wide in pixels. */
+export type Pin = { id: string; name: string; page: number; box: Box; x: number; y: number; w: number };
 export type Highlight = {
   id: string;
   kind: "mark" | "question";

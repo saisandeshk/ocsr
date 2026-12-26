@@ -1,6 +1,7 @@
 // What the words of a paper point to: its bibliography, its figures, tables, formulas, theorems and footnotes, and every
 // place that speaks of one. Read from the text, with the file's own links as witnesses where it has some. A reader who is
 // shown the wrong figure is worse off than one who is shown none, so what cannot be told for sure is left out.
+import { boxOf, layouts, paragraphs, roomOf, type Box, type Column, type Room } from "./cut.ts";
 import { findSection, plain, type Heading, type Line, type Span } from "./pdf.ts";
 
 /** One entry of the bibliography. Without a `title`, `text` is all that could be told. */
@@ -26,7 +27,9 @@ export type Thing = {
   page: number;
   at: number;
   end: number;
-  /** What it says, for a footnote; its caption, for a figure. */ text?: string;
+  /** What it says, for a footnote; its caption, for a figure; how it begins, for a section. */ text?: string;
+  /** Where it stands on its page: a theorem, a formula with the lines around it. */ box?: Box;
+  /** For a figure, of which only the ink of its page can tell that. */ room?: Room;
 };
 /** Words that point somewhere: to entries of the bibliography, or to one thing. */
 export type Point = { at: number; end: number; cites?: number[]; thing?: number };
@@ -49,7 +52,7 @@ export type Jump = {
   url?: string;
   to?: { page: number; x: number | null; y: number | null };
 };
-export type Leaf = { text: string; lines: Line[]; links: Jump[] };
+export type Leaf = { text: string; lines: Line[]; links: Jump[]; /** The page itself. */ view: Box };
 
 /** A stretch of a line without a gap in it: a line of a column, a cell of a table, the number beside a formula. The text of
  *  a figure often runs into its caption without so much as a space, and only their places tell them apart. */
@@ -101,20 +104,29 @@ export function usual<T>(bits: Bit[], of: (b: Bit) => T): T | undefined {
 }
 const tenth = (v: number) => Math.round(v * 10) / 10;
 
-/** The lines that go on under this one in the same type, as those of a caption do. */
+/** The lines that go on under this one in the same type, as those of a caption do. They keep one distance, and none of them
+ *  has a gap in it, as the first row of a table has. */
 export function under(bits: Bit[], b: Bit, most = 16): Bit[] {
   const out = [b];
-  for (let last = b; out.length < most;) {
+  let step = b.size * 1.65;
+  for (let last = b, n = 1; n < most; n++) {
     const next = bits.find(
       (n) =>
         last.y - n.y > last.size * 0.75 &&
-        last.y - n.y < last.size * 1.65 &&
+        last.y - n.y < step &&
         Math.abs(n.size - b.size) < 0.35 &&
         n.x > b.x - b.size * 3 &&
         shared(n, b) > 0.6,
     );
     if (!next) break;
-    out.push((last = next));
+    const right = Math.max(...out.map((o) => o.x2));
+    const row = bits
+      .filter((o) => Math.abs(o.y - next.y) < 2 && o.x >= next.x && o.x < right)
+      .sort((a, b) => a.x - b.x);
+    if (row.some((o, i) => i > 0 && o.x - row[i - 1].x2 > b.size)) break;
+    if (n === 1) step = (last.y - next.y) * 1.15;
+    out.push(...row);
+    last = next;
   }
   return out;
 }
@@ -232,14 +244,22 @@ type Row = Bit & { page: number };
 /** What stands at the edge of many pages: running heads and page numbers. */
 export function furniture(pages: Bit[][]): Set<Bit> {
   const seen = new Map<string, number>();
-  const edges = pages.map((bits) => {
+  const key = (b: Bit) => `${b.text.replace(/[\divxlc]+/g, "#").trim()} ${Math.round(b.y / 3)}`;
+  const edges = pages.flatMap((bits) => {
+    if (!bits.length) return [];
     const by = [...bits].sort((a, b) => b.y - a.y);
     const near = (e: Bit) => by.filter((b) => Math.abs(b.y - e.y) < 3);
-    return by.length ? [...near(by[0]), ...near(by.at(-1)!)] : [];
+    const rows = [near(by[0]), near(by.at(-1)!)];
+    for (const k of new Set(rows.flat().map(key))) seen.set(k, (seen.get(k) ?? 0) + 1);
+    return rows.map((row) => ({ row, bits }));
   });
-  const key = (b: Bit) => `${b.text.replace(/[\divxlc]+/g, "#").trim()} ${Math.round(b.y / 3)}`;
-  for (const e of edges) for (const k of new Set(e.map(key))) seen.set(k, (seen.get(k) ?? 0) + 1);
-  return new Set(edges.flatMap((e) => e.filter((b) => /^\W*\d{1,4}\W*$/.test(b.text) || seen.get(key(b))! > 2)));
+  const again = (b: Bit) => seen.get(key(b))! > 2;
+  const number = (b: Bit) => /^\W*\d{1,4}\W*$/.test(b.text);
+  // Tables at the top of their pages may begin with the same word. But their next row is close.
+  const apart = ({ row, bits }: (typeof edges)[0]) =>
+    row.every((b) => again(b) || number(b)) ||
+    !bits.some((o) => Math.abs(o.y - row[0].y) > 3 && Math.abs(o.y - row[0].y) < row[0].size * 1.9);
+  return new Set(edges.flatMap((e) => e.row.filter((b) => number(b) || (again(b) && apart(e)))));
 }
 const closing = /^(references(andnotes)?|bibliography|literature(cited)?|workscited|referencesandfurtherreading)$/;
 const isBibliography = (t: string) =>
@@ -405,7 +425,7 @@ const kinds: [RegExp, Kind, string][] = [
 ];
 const cased = (s: string) => s[0].toUpperCase() + s.slice(1).toLowerCase();
 
-type Found = Thing & { no: string; y: number; sure: number };
+type Found = Thing & { no: string; y: number; sure: number; own: Bit[] };
 function captions(bits: Bit[], page: number, said: string, size: number, font?: string): Found[] {
   const out: Found[] = [];
   let leaders = 0;
@@ -432,7 +452,11 @@ function captions(bits: Bit[], page: number, said: string, size: number, font?: 
       leaders++;
     if (sure < 2) continue;
     const [, kind, as] = kinds.find(([r]) => r.test(word))!;
-    const lines = under(bits, b);
+    // The number may stand in the margin, and its words beside it.
+    const beside =
+      b.text.trim() === all.trim() &&
+      bits.find((o) => o.x > b.x2 && o.x - b.x2 < b.size * 4 && Math.abs(o.y - b.y) < b.size * 0.5);
+    const lines = beside ? [b, ...under(bits, beside)] : under(bits, b);
     out.push({
       kind,
       no: n,
@@ -446,6 +470,7 @@ function captions(bits: Bit[], page: number, said: string, size: number, font?: 
       ),
       y: b.y,
       sure,
+      own: lines,
     });
   }
   return leaders > 3 && leaders > out.length * 0.6 ? [] : out; // a list of figures
@@ -461,7 +486,19 @@ function formulas(bits: Bit[], page: number): Found[] {
     if (!m || ![...ends].some(([x, n]) => n > 4 && Math.abs(x - b.x2) < 4)) return [];
     const beside = bits.some((o) => o !== b && o.x2 < b.x && b.x - o.x2 < 460 && Math.abs(o.y - b.y) < b.size * 2.6);
     return beside
-      ? [{ kind: "formula" as const, no: m[1], name: `Equation ${m[1]}`, page, at: b.at, end: b.end, y: b.y, sure: 3 }]
+      ? [
+          {
+            kind: "formula" as const,
+            no: m[1],
+            name: `Equation ${m[1]}`,
+            page,
+            at: b.at,
+            end: b.end,
+            y: b.y,
+            sure: 3,
+            own: [b],
+          },
+        ]
       : [];
   });
 }
@@ -479,9 +516,12 @@ function statements(bits: Bit[], page: number, font?: string): Found[] {
       const last = lines.at(-1)!;
       const gap = last.y - n.y;
       if (gap > b.size * 4.5 || gap < -b.size * 2 || lines.length > 22 || n.x > b.x2 + 200) break;
+      if (n.size > b.size * 1.12 && /\p{L}{4}/u.test(n.text)) break;
       if (/^(Proof|Remark|Theorem|Lemma|Proposition|Corollary|Definition|Example)\b/.test(n.text)) break;
       const words = /\p{L}{3}.*\p{L}{3}/u.test(n.text);
-      if (words && (own && own !== font ? n.font === font : gap > b.size * 1.55 || n.x > b.x + b.size * 0.8)) break;
+      const item = /^(\(?([ivx]+|\d{1,2}|[a-z])[.)]|[•▪–])\s/.test(n.text);
+      const inward = n.x > b.x + b.size * 0.8 && last.x < b.x + b.size * 0.8;
+      if (words && (own && own !== font ? n.font === font : !item && (gap > b.size * 1.55 || inward))) break;
       lines.push(n);
     }
     while (lines.length > 1 && lines.at(-1)!.y > lines.at(-2)!.y + 3) lines.pop();
@@ -495,6 +535,7 @@ function statements(bits: Bit[], page: number, font?: string): Found[] {
         end: lines.at(-1)!.end,
         y: b.y,
         sure: 3,
+        own: lines,
       },
     ];
   });
@@ -542,6 +583,7 @@ function footnotes(leaf: Leaf, bits: Bit[], page: number, size: number): { note:
       text,
       y: b.y,
       sure: 3,
+      own: lines,
     };
     return [{ note, at: marks[0].at, end: marks[0].end }];
   });
@@ -621,16 +663,75 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
 
   const found: Found[] = [];
   const notes: { note: Found; at: number; end: number }[][] = [];
+  const pagesOf = layouts(
+    bits.map((l, i) => l.filter((b) => !skip.has(b) && !listed(i + 1, b.at))),
+    size,
+  );
+  let columns: Column[] = [];
   pages.forEach((leaf, i) => {
-    const own = bits[i].filter((b) => !skip.has(b) && !listed(i + 1, b.at));
+    const page = i + 1;
+    const own = bits[i].filter((b) => !skip.has(b) && !listed(page, b.at));
     // A font has another name on every page, so what is usual is asked of the page.
     const here =
       usual(
         own.filter((b) => Math.abs(b.size - size) < 0.4),
         (b) => b.font,
       ) ?? font;
-    found.push(...captions(own, i + 1, said, size, here), ...formulas(own, i + 1), ...statements(own, i + 1, here));
-    notes.push(footnotes(leaf, own, i + 1, size));
+    const titled = captions(own, page, said, size, here);
+    const counted = formulas(own, page);
+    const proven = statements(own, page, here);
+    const small = footnotes(leaf, own, page, size);
+    found.push(...titled, ...counted, ...proven);
+    notes.push(small);
+    // Where they lie. A column that is all figure is where it was on the page before, and a page that is one has none.
+    const cols = pagesOf[i];
+    const known = cols.every((c) => columns.some((o) => Math.abs(o[0] - c[0]) < 4));
+    if (!cols.length) columns = [[leaf.view[0] + 24, leaf.view[2] - 24]];
+    else if (!known || cols.length > columns.length) columns = cols;
+    if (!titled.length && !counted.length && !proven.length) return;
+    const names = new Set(titled.flatMap((f) => f.own));
+    const text = paragraphs(
+      own.filter((b) => !names.has(b)),
+      columns,
+      size,
+      here,
+    );
+    const across = (f: Found) => {
+      const [x0, , x1] = boxOf([f.own[0]]);
+      return columns.find(([l, r]) => x0 > l - 8 && x1 < r + 8) ?? [x0, x1];
+    };
+    /** From one edge of the column to the other, and on where a formula sticks out. */
+    const whole = ([l, r]: Column, low: number, top: number): Box => {
+      const on = own.filter((b) => b.y > low && b.y < top && b.x < r && b.x > l - 4);
+      return [Math.min(l, ...on.map((b) => b.x)), low, Math.max(r, ...on.map((b) => b.x2)), top];
+    };
+    for (const f of proven) {
+      const [, low, , top] = boxOf(f.own);
+      f.box = whole(across(f), low, top);
+    }
+    for (const f of counted) {
+      const [l, r] = across(f);
+      // With the two lines over it and under it.
+      const near = text.filter((b) => b.x < r && b.x2 > l && Math.abs(b.y - f.y) < 90).sort((a, b) => a.y - b.y);
+      const over = near.filter((b) => b.y > f.y + size).slice(0, 2);
+      const under = near.filter((b) => b.y < f.y - size).slice(-2);
+      const [, low, , top] = boxOf([...f.own, ...over, ...under]);
+      f.box = whole([l, r], low - (under.length ? 0 : size), top + (over.length ? 0 : size));
+    }
+    if (!titled.length) return;
+    const walls = [
+      ...text,
+      ...bits[i].filter((b) => skip.has(b) || listed(page, b.at)),
+      ...outline.flatMap((h) => (h.page === page && headed(own, h, down)) || []),
+      ...counted.flatMap((f) => f.own),
+      ...small.flatMap((n) => n.note.own),
+    ];
+    for (const f of titled) {
+      const ruled = f.kind === "algorithm";
+      const others = titled.filter((o) => o !== f).map((o) => o.own);
+      f.room = roomOf(f.own, others, ruled ? walls.slice(text.length) : walls, own, columns, leaf.view);
+      if (ruled) f.room.ruled = true;
+    }
   });
   const things: Thing[] = [];
   const index = new Map<Found, number>();
@@ -639,12 +740,27 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
     if (i === undefined) {
       i = things.length;
       index.set(f, i);
-      const { no: _, y: __, sure: ___, ...thing } = f;
+      const { no: _, y: __, sure: ___, own: ____, ...thing } = f;
       things.push(thing);
     }
     return i;
   };
   const sections = new Map<Heading | Bit, Found | null>();
+  /** The first sentences under a heading. */
+  const opening = (page: number, b: Bit) => {
+    const on = bits[page - 1];
+    const rows = on
+      .slice(on.indexOf(b) + 1)
+      .filter((o) => !skip.has(o) && Math.abs(o.size - size) < 0.4 && Math.abs(o.y - b.y) > 2);
+    const lines: string[] = [];
+    for (const o of rows)
+      if (lines.join(" ").length < 420 && !captioned.test(o.text)) lines.push(o.text);
+      else break;
+    const all = joined(lines, said);
+    if (all.length < 420) return all || undefined;
+    const end = all.slice(0, 420).search(/[.?!]\s(?!.*[.?!]\s)/u);
+    return end > 160 ? all.slice(0, end + 1) : all.slice(0, 400).replace(/\s\S*$/, "…");
+  };
   const sectionOf = (h: Heading) => {
     let f = sections.get(h);
     if (f === undefined) {
@@ -654,11 +770,13 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
             kind: "section",
             no: h.no ?? "",
             name: `${h.no ? h.no + " " : ""}${h.title}`,
+            text: opening(h.page, b),
             page: h.page,
             at: b.at,
             end: b.end,
             y: b.y,
             sure: 3,
+            own: [b],
           }
         : null;
       sections.set(h, f);
@@ -680,8 +798,19 @@ export function readPaper(pages: Leaf[], outline: Heading[], down: (page: number
     if (said) return said;
     const line = row!.filter((o) => Math.abs(o.y - b.y) < 2 && o.x >= b.x && o.x - b.x < 300);
     const { at, y } = b;
-    const f: Found = { kind: "section", no: n, name: "", page: to!.page, at, end: line.at(-1)!.end, y, sure: 3 };
+    const f: Found = {
+      kind: "section",
+      no: n,
+      name: "",
+      page: to!.page,
+      at,
+      end: line.at(-1)!.end,
+      y,
+      sure: 3,
+      own: line,
+    };
     f.name = line.map((o) => o.text.trim()).join(" ");
+    f.text = opening(f.page, line.at(-1)!);
     sections.set(b, f);
     return f;
   };

@@ -34,6 +34,7 @@ import {
   type Hit,
   type Place,
 } from "../../shared/pdf.ts";
+import type { Box } from "../../shared/cut.ts";
 import type { Cited, Paper } from "../../shared/papers.ts";
 import type { App } from "../app.ts";
 import { cache, expand, home, root, saveConfig } from "../config.ts";
@@ -117,6 +118,7 @@ export class Library {
       create table if not exists files (path text primary key, size integer, at real, id text) without rowid;
       create table if not exists books (id text primary key, version integer, card text, words text) without rowid;
       create table if not exists papers (id text primary key, version integer, paper text) without rowid;
+      create table if not exists cuts (book text, thing integer, box text, primary key (book, thing)) without rowid;
       create table if not exists pages (id integer primary key, book text, page integer, text text); create index if not exists by_book on pages (book, page);
       create virtual table if not exists search using fts5(text, content='pages', content_rowid='id', tokenize='porter unicode61');
       create trigger if not exists page_in after insert on pages begin insert into search (rowid, text) values (new.id, new.text); end;
@@ -314,8 +316,9 @@ export class Library {
       const paper = await this.readers.ask<Paper>(
         "paper",
         { path: this.path(id), password: this.kept(id).password, outline: w.outline },
-        { quiet: this.cards.get(id)!.pages > 80, ms: 180_000 },
+        { quiet: this.cards.get(id)!.pages > 80, first: true, ms: 180_000 },
       );
+      this.db.prepare("delete from cuts where book=?").run(id);
       this.db.prepare("insert or replace into papers values (?,?,?)").run(id, POINTS, JSON.stringify(paper));
       return paper;
     })().catch((e) => {
@@ -330,6 +333,25 @@ export class Library {
       () => {},
     );
     return work;
+  }
+  /** Where on its page a figure lies, once somebody wants to see it. All of that page are looked for together. */
+  async cut(id: string, n: number): Promise<Box | null> {
+    const { things } = await this.paper(id);
+    const t = things[n];
+    if (!t) throw new Fail(404, "This paper has no such figure.");
+    if (!t.room) return t.box ?? null;
+    const row = this.db.prepare("select box from cuts where book=? and thing=?").get(id, n) as any;
+    if (row) return JSON.parse(row.box);
+    const here = things.flatMap((o, i) => (o.page === t.page && o.room ? [i] : []));
+    const boxes = await this.readers.ask<(Box | null)[]>("cut", {
+      path: this.path(id),
+      password: this.kept(id).password,
+      page: t.page,
+      rooms: here.map((i) => things[i].room),
+    });
+    const put = this.db.prepare("insert or replace into cuts values (?,?,?)");
+    here.forEach((i, k) => put.run(id, i, JSON.stringify(boxes[k])));
+    return boxes[here.indexOf(n)];
   }
   /** The paper that an entry of the bibliography means: the copy that is here, or where it is on the web. */
   async cited(id: string, n: number): Promise<Cited | null> {
@@ -842,6 +864,10 @@ export default function (app: App) {
   app.route("GET", "/api/library/:id/paper", async (c) => {
     await lib.look();
     return lib.paper(id(c));
+  });
+  app.route("GET", "/api/library/:id/cut/:thing", async (c) => {
+    await lib.look();
+    return { box: await lib.cut(id(c), Number(c.params.thing)) };
   });
   app.route("POST", "/api/library/:id/cited/:entry", (c) => lib.cited(id(c), Number(c.params.entry)));
   app.route("GET", "/api/library/:id/key", (c) => ({ password: lib.password(id(c)) }));

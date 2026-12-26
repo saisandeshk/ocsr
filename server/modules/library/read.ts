@@ -20,6 +20,7 @@ import {
   type Line,
   type TextItem,
 } from "../../../shared/pdf.ts";
+import { cutOut, inkOf, type Box, type Room } from "../../../shared/cut.ts";
 import { readPaper, type Jump, type Leaf } from "../../../shared/papers.ts";
 
 const lib = join(dirname(import.meta.resolve("pdfjs-dist/package.json").slice(7)), "/");
@@ -252,10 +253,22 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
         links.push({ box: a.rect, name, url: a.url, to: await places.get(name ?? a.dest) });
       }
       views.push(page.getViewport({ scale: 1 }));
-      leaves.push({ text: said.text, lines: linesOf(said), links });
+      leaves.push({ text: said.text, lines: linesOf(said), links, view: page.view as Box });
       page.cleanup();
     }
     return readPaper(leaves, outline, (n, y) => views[n - 1].convertToPdfPoint(0, y * views[n - 1].height)[1]);
+  },
+
+  /** Where on a page the figures lie that have this much room. */
+  async cut({ path, password, page: n, rooms }) {
+    const page = await (await open(path, password)).getPage(n);
+    if (page.rotate) return rooms.map(() => null); // its words run the other way
+    const v = page.getViewport({ scale: 1 });
+    const canvas = createCanvas(Math.ceil(v.width), Math.ceil(v.height));
+    await page.render({ canvas: canvas as any, viewport: v }).promise;
+    page.cleanup();
+    const { data, width, height } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return cutOut(inkOf(data as Uint8ClampedArray, width, height, page.view[0], page.view[3]), rooms as Room[]);
   },
 
   async picture({ path, password, page, width, file }) {
