@@ -163,7 +163,12 @@ class Hints {
     on("checked", check);
     // A check from before says nothing about a program that has run since.
     on("recalled", (e) => !this.files.has(e.path) && check(e));
-    on("desk", () => this.files.size && this.files.clear());
+    // Whoever was on the front page only and comes back finds the same files open, with what stands in them.
+    let ws = "";
+    on("desk", ({ id }: { id: string }) => {
+      if (id !== ws) this.files.clear();
+      ws = id;
+    });
     ide.onChange((path) => this.changed(path));
     let ready = false;
     on("ide", () => {

@@ -51,7 +51,8 @@ export type Build = {
 /** Why a program could not be built, in a sentence. What has no place in a file, such as a linker's complaint, is said here. */
 export function unbuilt(b: Pick<Build, "message" | "problems" | "text">) {
   if (b.message) return b.message;
-  if (b.problems.length) return "It does not build yet. The Problems panel says why.";
+  // The first of them is shown with it, at its line.
+  if (b.problems.length) return "It does not compile yet.";
   const said = bare(b.text).trim().split("\n").slice(-3).join("\n");
   return "It does not build yet" + (said ? `: ${said}` : ".");
 }

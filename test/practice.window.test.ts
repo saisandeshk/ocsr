@@ -89,5 +89,57 @@ test("a check is there again after the desk was started anew, and steps back whi
   await again.keyboard.type(" + 1");
   await again.getByRole("button", { name: "Check again", exact: true }).click();
   await shown(again, says().filter({ hasText: /^\s*All 2 pass\s*$/ }));
+
+  // Over to the front page and back: the same files are open, and nothing is said twice.
+  const back = again.locator(".monaco-editor .view-line", { hasText: "return out" }).locator(".shape-says");
+  await shown(again, back.filter({ hasText: "(3, 5, 2)" }));
+  await a.go("/");
+  await open();
+  await shown(again, says().filter({ hasText: /^\s*All 2 pass\s*$/ }));
+  await again.waitForTimeout(300);
+  assert.equal(await back.count(), 1);
+  assert.deepEqual(a.errors, []);
+});
+
+const letters = `#include <stdio.h>
+
+int main(void) {
+    int all = 0;
+    al = 1;
+    lines = 2;
+    return all;
+}
+`;
+test("code that does not compile: the first thing the compiler says, in the words of the editor, leads to its line", async () => {
+  const { page } = a;
+  const path = "projects/words/letters.c";
+  const { id } = (await d.api("POST", "/workspaces", { name: "Letters" })).data;
+  await d.api("PUT", `/workspaces/${id}/file/${path}`, { text: letters });
+  await d.api("PATCH", "/workspaces/" + id, { view: "code", ide: { tabs: [path], active: path } });
+  await a.go("/w/" + id);
+  await shown(page, page.locator(".monaco-editor .view-line", { hasText: "lines = 2" }));
+  await page.keyboard.press("Alt+t");
+  await shown(page, says().filter({ hasText: /^\s*Cannot be tested yet\s*$/ }));
+  const wrong = page.locator(".tests .wrong");
+  await shown(page, wrong.filter({ hasText: "letters.c:5" }));
+  // A language server that comes to the same a moment later may have other words for it. Both places have them then.
+  const line = (s: string) =>
+    s
+      .replace(/\s+/g, " ")
+      .replace(/ ?letters\.c:5 ?$/, "")
+      .trim();
+  const words = async () => {
+    const row = page.locator(".problems .item.error .say").first();
+    return [line((await wrong.textContent())!), line((await row.textContent())!)];
+  };
+  await page.getByRole("button", { name: "Show the problems" }).click();
+  for (let i = 0; i < 40 && new Set(await words()).size > 1; i++) await page.waitForTimeout(100);
+  const [here, there] = await words();
+  assert.equal(here, there);
+  assert.match(here, /\bal\b/);
+  await page.getByRole("tab", { name: /^Tests/ }).click();
+  await page.locator(".monaco-editor .view-line", { hasText: "return all" }).click();
+  await wrong.click();
+  await shown(page, page.locator(".monaco-editor .active-line-number", { hasText: /^5$/ }));
   assert.deepEqual(a.errors, []);
 });
