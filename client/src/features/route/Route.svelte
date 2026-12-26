@@ -1,6 +1,6 @@
 <script lang="ts">
   // A route from its beginning to its end: the stages along one line, what to do in each, and what one has made then.
-  import { ArrowRight, Check, ChevronRight, Circle } from "@lucide/svelte";
+  import { ArrowRight, Check, ChevronRight, Circle, Flag } from "@lucide/svelte";
   import type { State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
   import { roadmap } from "../../core/atlas.svelte";
@@ -54,7 +54,7 @@
     (asks ? [...new Set(r.stages.flatMap((g) => g.onto ?? []))] : r.then).flatMap((id) => {
       const to = routeOf(id);
       const from = r.stages.filter((g) => g.onto?.includes(id)).map((g) => g.title);
-      return to ? [{ from: from.join(" or "), to }] : [];
+      return to ? [{ from: from.map((t) => `“${t}”`).join(" or "), to }] : [];
     }),
   );
   const see = (id: string) => go("/route/" + id);
@@ -75,7 +75,11 @@
             <span class="sign small">{roadmap.path(o.to.path)?.code}</span><b class="cut">{o.to.title}</b>
             {#if o.from}<small>if it was {o.from}</small>{/if}
           </button>
-        </li>{/each}
+        </li>{/each}{#if !now}<li>
+          <button class="entry" onclick={() => go("/map?goal")}>
+            <Flag size={16} strokeWidth={1.75} /><b class="cut">Something else</b><small>All routes and lines</small>
+          </button>
+        </li>{/if}
     </ul>{/if}{/snippet}
 <div bind:this={page} class="page" data-path={r.path} tabindex="-1">
   <article>
@@ -99,9 +103,9 @@
             <span>{begun ? "Go on" : "Start"}</span><small class="cut">
               {verb(now.at)}: {now.at.title}
             </small><ArrowRight size={16} strokeWidth={2} />
-          </Button>{/if}{#if goal.route === r}<Button look="quiet" size="l" onclick={() => go("/map?goal")}>
-            Another goal
-          </Button>{/if}
+          </Button>{#if goal.route === r}<Button look="quiet" size="l" onclick={() => go("/map?goal")}>
+              Another goal
+            </Button>{/if}{/if}
       </div>
     </header>
     <ol class="line" bind:this={list}>
