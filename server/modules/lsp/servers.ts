@@ -95,6 +95,8 @@ export type Spec = {
   around?: Record<string, (x: Around) => Promise<Message>>;
   /** Files of libraries that it is given in another form than they have on disk, for what the texts want. */
   lent?: (p: Place, wanted: string[]) => Map<string, string>;
+  /** The first question of this kind takes it much longer than all others, so the desk asks one when the first text has been read. */
+  first?: "textDocument/completion";
   /** Asks ahead of the reader what a text will make them ask. */
   warm?: (p: Place, session: Session, text: string) => Promise<unknown>;
   /** Files came, went or changed. */
@@ -397,6 +399,7 @@ export const specs: Record<string, Spec> = {
     lent: (p, wanted) => lent(wanted, p.memo.site ?? []),
     around: python_,
     files: (p) => p.memo.python && modules(p.memo.python).names.files(p.files()),
+    first: "textDocument/completion", // 400 ms, and 40 from then on
     warm,
     settings: (p) => ({
       python: { pythonPath: p.memo.python || "python3" },

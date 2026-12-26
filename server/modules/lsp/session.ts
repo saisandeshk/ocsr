@@ -134,6 +134,8 @@ export class Session {
   private list?: string[];
   private child?: ChildProcess;
   private live = false;
+  /** Whether it has been asked for the first time what takes longest then. */
+  private begun = false;
   private launching = false;
   private turn = 0;
   private next = 1;
@@ -360,6 +362,7 @@ export class Session {
   }
   private down() {
     this.live = false;
+    this.begun = false;
     this.held = undefined;
     this.asideText = "";
     this.lent.clear();
@@ -450,6 +453,12 @@ export class Session {
       if (path && this.lent.has(path) && !this.docs.has(path)) return; // nobody looks at it
       if (path && this.showing.has(path)) this.hide(path);
       else if (path && (!this.spec.shown || this.docs.has(path))) this.found(path, p.diagnostics);
+      // It has read a text, and the reader is still looking at it.
+      if (this.spec.first && !this.begun && path && this.docs.has(path)) {
+        this.begun = true;
+        const position = { line: 0, character: 0 };
+        void this.ask(this.spec.first, { textDocument: { uri: p.uri }, position, context: { triggerKind: 1 } });
+      }
     } else if (m.method === "$/progress") {
       const v = p.value || {};
       const title = v.title || this.work.get(p.token)?.split("\t")[0] || "";

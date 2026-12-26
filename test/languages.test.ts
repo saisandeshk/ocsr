@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { beside, shape } from "../client/src/features/languages/convert.ts";
 import { telling } from "../server/modules/lsp/certain.ts";
 import { cHover, complaint } from "../server/modules/lsp/clang.ts";
+import { specs } from "../server/modules/lsp/servers.ts";
+import { Session } from "../server/modules/lsp/session.ts";
 import { shell } from "../server/modules/lsp/slips.ts";
 import { python, rust } from "../server/modules/lsp/wording.ts";
 import { wheel, Win } from "./lib/cells.ts";
-import { startDesk, type Desk } from "./lib/desk.ts";
+import { patience, startDesk, type Desk } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
 import { labels, speak } from "./lib/server.ts";
 
 // The real language servers. The first time on a machine they are fetched, which these tests do not wait for: then they skip.
@@ -485,4 +490,83 @@ test("a shell script: the fix comes before the ways to be rid of the warning", a
     ["Double quote to prevent globbing and word splitting", "Ignore SC2086 here", "Ignore SC2086 in this file"],
   );
   s.close();
+});
+test("what a server needs long for the first time is asked once the first text has been read, by a new server again", async () => {
+  const at = scratch("ocsr-first");
+  const [script, log] = [join(at, "server.mjs"), join(at, "log")];
+  // It writes down what it is asked, and has read every text at once.
+  writeFileSync(log, "");
+  writeFileSync(
+    script,
+    `import { appendFileSync } from "node:fs";
+let all = "";
+const say = (m) => {
+  const s = JSON.stringify({ jsonrpc: "2.0", ...m });
+  process.stdout.write("Content-Length: " + Buffer.byteLength(s) + "\\r\\n\\r\\n" + s);
+};
+process.stdin.on("data", (d) => {
+  all += d;
+  for (let h; (h = /^Content-Length: (\\d+)\\r\\n\\r\\n/.exec(all)); ) {
+    const end = h[0].length + Number(h[1]);
+    if (all.length < end) return;
+    const m = JSON.parse(all.slice(h[0].length, end));
+    all = all.slice(end);
+    appendFileSync(${JSON.stringify(log)}, m.method + "\\n");
+    const uri = m.params?.textDocument?.uri;
+    if (m.method === "textDocument/didOpen") say({ method: "textDocument/publishDiagnostics", params: { uri, diagnostics: [] } });
+    else if (m.id !== undefined) say({ id: m.id, result: m.method === "initialize" ? { capabilities: {} } : null });
+  }
+});
+`,
+  );
+  specs.slow = {
+    tool: "slow",
+    first: "textDocument/completion",
+    launch: async () => ({ cmd: process.execPath, args: [script] }),
+  };
+  const s = new Session({
+    name: "slow",
+    dir: at,
+    tools: { ensure: async () => ({ path: script, version: "1" }) } as any,
+    packages: {} as any,
+    libs: {} as any,
+    python: async () => ({ python: "", n: 0 }) as any,
+    offers: () => false,
+    byHand: () => "",
+    files: () => [],
+  });
+  const heard = async (n: number, what: string) => {
+    const said = () => readFileSync(log, "utf8").split("\n").filter(Boolean);
+    for (let i = 0; i < 100 * patience && said().filter((m) => m === what).length < n; i++)
+      await new Promise((r) => setTimeout(r, 20));
+    return said();
+  };
+  try {
+    const ws = Object.assign(new EventEmitter(), { readyState: 1, send() {}, terminate() {}, ping() {} });
+    s.join(ws as any);
+    const open = (name: string) =>
+      ws.emit(
+        "message",
+        JSON.stringify({
+          method: "textDocument/didOpen",
+          params: { textDocument: { uri: `file://${at}/${name}`, languageId: "python", version: 1, text: "x\n" } },
+        }),
+      );
+    open("a.py");
+    await heard(1, "textDocument/completion");
+    open("b.py");
+    const once = await heard(2, "textDocument/didOpen");
+    assert.deepEqual(once.slice(once.indexOf("textDocument/didOpen")), [
+      "textDocument/didOpen",
+      "textDocument/completion",
+      "textDocument/didOpen",
+    ]);
+    await s.restart();
+    const again = await heard(2, "textDocument/completion");
+    assert.equal(again.filter((m) => m === "initialize").length, 2);
+    assert.equal(again.filter((m) => m === "textDocument/completion").length, 2);
+  } finally {
+    await s.stop();
+    delete specs.slow;
+  }
 });
