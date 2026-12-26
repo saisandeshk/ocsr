@@ -207,6 +207,10 @@ class Line extends (StatusBar as any) {
     if (what instanceof DocumentFragment) while (what.childNodes.length > 1) what.lastChild!.remove();
     return super.setSec(what, ...rest);
   }
+  // What was begun and waits for more. Escape ends it, and would stand there until the next command.
+  setKeyBuffer(keys: string) {
+    super.setKeyBuffer(keys.replaceAll("<Esc>", ""));
+  }
 }
 /** Turns Vim on in an editor. Returns how to turn it off. */
 export function attach(ed: M.editor.IStandaloneCodeEditor, group: Group) {
