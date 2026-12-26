@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { isPrivate, mayFrame } from "../server/modules/web.ts";
-import { clipOf } from "../shared/web.ts";
+import { clipOf, filmOf, filmsIn } from "../shared/web.ts";
 import { gate, nameOf, split, titleOf, trouble, typed, unlocked, walled } from "../client/src/features/site/address.ts";
 import { address as addressIn } from "../client/src/core/link.ts";
 import { guessLang, toFile } from "../client/src/features/site/code.ts";
@@ -33,6 +33,35 @@ test("every kind of YouTube address is the same film at the right second", () =>
   assert.equal(clipOf(new URL("https://example.com/watch?v=dQw4w9WgXcQ")), null);
   assert.equal(clipOf(new URL("https://vimeo.com/76979871"))?.on, "vimeo");
   assert.equal(clipOf(new URL("https://example.com/a/lecture%201.mp4"))?.on, "file");
+});
+test("the film that a page was made for is found in it, however it is put there", () => {
+  const at = "https://uni.edu/c/lecture-1/";
+  const yt = "https://www.youtube.com/watch?v=";
+  const in_ = (html: string) => filmsIn(html, at);
+  assert.deepEqual(
+    in_('<iframe class="x" src="https://www.youtube.com/embed/dQw4w9WgXcQ?rel=0&amp;loop=0"></iframe>'),
+    [yt + "dQw4w9WgXcQ"],
+  );
+  // MIT tells its player what to show, and has a frame for those without scripts beside it: one film.
+  const mit = `<video-js id="v" class="video-js" data-setup='{ "techOrder": ["youtube"], "sources": [{ "type": "video/youtube", "src": "https://www.youtube.com/watch?v=ZA-tUyM_y7s"}]}'></video-js><iframe src="https://www.youtube.com/embed/ZA-tUyM_y7s"></iframe>`;
+  assert.deepEqual(in_(mit), [yt + "ZA-tUyM_y7s"]);
+  assert.deepEqual(in_('<lite-youtube videoid="dQw4w9WgXcQ"></lite-youtube>'), [yt + "dQw4w9WgXcQ"]);
+  assert.deepEqual(in_('<iframe data-src="//player.vimeo.com/video/76979871?h=8272103f6e"></iframe>'), [
+    "https://vimeo.com/76979871/8272103f6e",
+  ]);
+  assert.deepEqual(in_('<video controls><source src="../rec/1.mp4" type="video/mp4"></video>'), [
+    "https://uni.edu/c/rec/1.mp4",
+  ]);
+  assert.deepEqual(in_('<video autoplay muted loop src="wave.mp4"></video>'), [], "that is decoration");
+  assert.deepEqual(in_('<!-- <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"> -->'), []);
+  assert.deepEqual(in_('<iframe src="https://www.youtube.com/embed/videoseries?list=PLUl4u3cNGP63EdVPNLG3ToM6LaEUuStEY">'), [], "a whole playlist"); // prettier-ignore
+  assert.deepEqual(in_('<a href="https://youtu.be/dQw4w9WgXcQ">a link</a><iframe src="/ads"></iframe>'), []);
+  const files = ["https://uni.edu/a.mp4", "https://uni.edu/b.mp4"];
+  assert.equal(filmOf([yt + "dQw4w9WgXcQ", ...files]), yt + "dQw4w9WgXcQ", "files beside it are small pictures");
+  assert.equal(filmOf(files), "");
+  assert.equal(filmOf([files[0]]), files[0]);
+  assert.equal(filmOf([yt + "dQw4w9WgXcQ", yt + "ZA-tUyM_y7s"]), "");
+  assert.equal(filmOf([]), "");
 });
 test("an address says what it is before the page does", () => {
   assert.match(titleOf("https://cs61c.org/su25/lectures/pointers-and-arrays.html"), /pointers and arrays/i);

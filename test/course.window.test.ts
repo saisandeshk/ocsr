@@ -46,6 +46,15 @@ before(async () => {
     if (/^\/slides\d\.pdf$/.test(path))
       return r.writeHead(200, { "Content-Type": "application/pdf" }).end(pdf(path.slice(1, -4), 4));
     r.writeHead(200, { "Content-Type": "text/html" });
+    // The page of a lecture, with its film in a player that is told by its own words what to show, or put there by a script.
+    if (path === "/film1")
+      return r.end(
+        `<title>Lecture 1</title><h1>Lecture 1</h1><div id="v" data-setup="x"></div><video-js data-setup='{"sources":[{"type":"video/youtube","src":"https://www.youtube.com/watch?v=abcdefghij1"}]}'></video-js>`,
+      );
+    if (path === "/film2")
+      return r.end(
+        `<title>Lecture 2</title><h1>Lecture 2</h1><div id="v"></div><script>setTimeout(() => (v.innerHTML = '<iframe src="https://www.youtube.com/embed/abcdefghij2?loop=0"></iframe>'), 1200)</script>`,
+      );
     if (path !== "/course") return r.end(`<title>${path.slice(1)}</title><h1>${path.slice(1)}</h1><p>Words.</p>`);
     // The lectures are put in by a script, a moment after the page is there. One is there only for those who look into the page.
     const rows = Array.from({ length: lectures }, (_, i) => row(i + 1)).join("");
@@ -269,4 +278,28 @@ test("a route that one begins oneself takes what is open, and goes away when one
     [],
   );
   assert.ok(readFileSync(join(d.home, "routes/cs900-tests.json"), "utf8").includes("Named here"));
+});
+
+test("the film on a lecture's page plays in the desk: as a step of a course, and from the bar over the page", async () => {
+  const p = h.app();
+  const link = (n: number) => ({ kind: "video", title: "Video", url: `${t.url}/film${n}` });
+  const { data: r } = await d.api("POST", "/routes", {
+    title: "Films",
+    stages: [{ title: "Lectures", steps: [{ title: "The first", links: [link(1)] }] }],
+  });
+  await p.evaluate((id) => (location.hash = "/route/" + id), r.id);
+  await p.getByRole("button", { name: /^Start/ }).click();
+  let ws = "";
+  const tabs = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources as { kind: string; url: string }[];
+  await until(async () => (ws = await p.evaluate(() => /#\/w\/([\w-]+)/.exec(location.hash)?.[1] ?? "")), "it opens");
+  const film = (n: number) => `https://www.youtube.com/watch?v=abcdefghij${n}`;
+  await until(async () => (await tabs()).some((s) => s.kind === "video" && s.url === film(1)), "the film itself");
+  // It is the step of the course, though another address stands there.
+  await p.getByRole("region", { name: "Your route" }).getByText("The first").waitFor();
+
+  await h.page.keyboard.press("Control+l");
+  await p.getByRole("combobox").last().fill(`${t.url}/film2`);
+  await h.page.keyboard.press("Enter");
+  await button("Watch the film").click();
+  await until(async () => (await tabs()).some((s) => s.kind === "video" && s.url === film(2)), "from the page");
 });
