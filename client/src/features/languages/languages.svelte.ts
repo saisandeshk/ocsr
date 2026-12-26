@@ -174,7 +174,10 @@ class Languages {
       const model = m.editor.getModel(uri);
       const path = ide.pathOf(uri);
       const pathOf = (u: string) => ide.pathOf(m.Uri.parse(u)) ?? m.Uri.parse(u).path;
+      const first = !c.problems.has(uri.toString());
       c.problems.set(uri.toString(), p.diagnostics);
+      // Now it has read the file with its headers. What it was asked before that, it answered without them.
+      if (first) this.late(c);
       if (model)
         m.editor.setModelMarkers(
           model,
@@ -204,8 +207,11 @@ class Languages {
     const p = e?.getPosition();
     if (!e || !model || !p || Date.now() - at! > 30_000 || !e.hasTextFocus() || !c.docs.has(model)) return;
     const before = model.getLineContent(p.lineNumber).slice(0, p.column - 1);
-    if (/[(,]\s*$/.test(before)) e.trigger("late", "editor.action.triggerParameterHints", {});
-    else if (/[\w.]$/.test(before)) e.trigger("late", "editor.action.triggerSuggest", { auto: true });
+    const shows = (what: string) => !!e.getDomNode()?.querySelector(`.${what}.visible`);
+    if (/[(,]\s*$/.test(before)) {
+      if (!shows("parameter-hints-widget")) e.trigger("late", "editor.action.triggerParameterHints", {});
+    } else if (/[\w.]$/.test(before) && !shows("suggest-widget"))
+      e.trigger("late", "editor.action.triggerSuggest", { auto: true });
   }
   restart(name: string) {
     this.links.get(name)?.say("ocsr/restart");
