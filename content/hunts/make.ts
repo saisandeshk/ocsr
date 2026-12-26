@@ -154,6 +154,10 @@ export function worth(c: Change, t: Tried) {
   // Where some tests still pass, those that do not are a clue.
   return c.worth * (share === 1 ? 0.55 : share > 0.75 ? 0.8 : 1) * (1 - 0.5 * crash);
 }
+/** Whether places of an array that was never filled are left as they were: then what comes out is chance. */
+const chance = (text: string, c: Change) =>
+  /np\.empty(_like)?\(/.test(text) &&
+  /^(outside|stops-early|starts-late|forgets-a-case|continue|and-or|edge|asks-too-little|overwrites)$/.test(c.kind);
 /** 1 to 3: how long one may look for it. */
 export function level(text: string, t: Tried) {
   const long = code(text).length;
@@ -208,7 +212,7 @@ async function main() {
     .flatMap((p) =>
       worthTrying(p.ref, made.get(p.ref) ?? []).flatMap((c) => {
         const t = known.get(keyOf(p.text, c));
-        const w = t ? worth(c, t) : 0;
+        const w = t && !chance(p.text, c) ? worth(c, t) : 0;
         return w > 1.6 ? [{ p, c, t: t!, w: w + dice(p.ref + c.new) * 0.8 }] : [];
       }),
     )

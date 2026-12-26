@@ -113,6 +113,9 @@ test("the first failing test is told in a sentence", () => {
   const says = (t: object) => told(t)?.says;
   assert.equal(says({ call: "f(1)", got: "2", want: "3" }), "`f(1)` gives `2` and not `3`.");
   assert.equal(says({ call: "f(1)", got: "NULL", want: "0x5980d96ee5d0" }), "`f(1)` gives `NULL` and not an address.");
+  assert.equal(says({ op: "<", got: "9", want: "4" }), "It gives `9`, and that has to be less than `4`.");
+  assert.equal(says({ op: "!=", got: "9", want: "9" }), "It gives `9`, and that is what it must not give.");
+  assert.equal(says({ op: "ends with status", got: "1", want: "0" }), "It ends with status `1` and not `0`.");
   assert.equal(says({ got: "0x5980d96ee5d0", want: "0x5980d96ee5f0" }), undefined, "they look alike");
   assert.equal(says({ call: "f([])", error: "IndexError" }), "`f([])` stops with `IndexError`.");
   assert.equal(says({ call: "f(2)", returned: "False" }), "`f(2)` gives `False`.");

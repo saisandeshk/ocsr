@@ -16,6 +16,14 @@ const code = (s?: string | null) => {
   if (!t || t.length > LONG || /[\n`]/.test(t)) return;
   return t === "an address" ? t : `\`${t}\``;
 };
+/** What came back beside what should have, by how the test compared the two. */
+function beside(op: string, got: string, want: string) {
+  const has = { "<": "less than", "<=": "at most", ">": "more than", ">=": "at least", in: "in" }[op];
+  if (has) return `gives ${got}, and that has to be ${has} ${want}`;
+  if (op === "!=") return `gives ${got}, and that is what it must not give`;
+  const verb = /^(prints|says|ends|leaves)/.test(op) ? op.split(",")[0] : "gives";
+  return `${verb} ${got} and not ${want}`;
+}
 export function clueOf(r?: Checked): Clue | undefined {
   const t = r?.results.find((x) => x.ok === false);
   if (!t) return;
@@ -23,8 +31,8 @@ export function clueOf(r?: Checked): Clue | undefined {
   // Two that look alike here differ in what was left out.
   const says = error
     ? `${call ?? "It"} stops with ${error}.`
-    : got && want && got !== want
-      ? `${call ?? "It"} gives ${got} and not ${want}.`
+    : got && want && (got !== want || t.op === "!=")
+      ? `${call ?? "It"} ${beside(t.op ?? "", got, want)}.`
       : call && (t.returned && code(t.returned) ? `${call} gives ${code(t.returned)}.` : `It goes wrong with ${call}.`);
   return { name: plain(t.name).slice(0, 160), says };
 }
