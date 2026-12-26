@@ -137,9 +137,10 @@
     if (h.error) {
       error = h.error;
       phase = "idle";
-      reel.playing = reel.held = false;
+      reel.playing = reel.held = halt = false;
     }
     if (h.phase && h.phase !== phase) turn(h.phase);
+    else if (!shown && phase === "playing" && h.at !== undefined) moves(h.at);
     if (h.tracks) {
       const first = !tracks.length;
       tracks = h.tracks;
@@ -147,32 +148,38 @@
       else if (first) choose();
     }
   }
-  // Until its first picture is there, which in the middle of a lecture can take seconds, YouTube's player takes neither a
-  // pause nor a request for captions: it stops for good (error 5). So a pause waits for that picture.
+  // Until its time moves, which in the middle of a lecture can take seconds, YouTube's player takes neither a pause nor a
+  // request for captions: it stops for good (error 5). So both wait for that.
   let shown = false;
   let halt = false;
+  let begun = 0;
   function pause() {
-    if (clip?.on !== "youtube" || apart || shown || phase !== "waiting") return player?.pause();
+    if (clip?.on !== "youtube" || apart || shown) return player?.pause();
     halt = true;
     reel.playing = false;
   }
   function play() {
-    if (!halt) return player?.play();
+    const comes = halt && (phase === "waiting" || phase === "playing");
     halt = false;
-    reel.playing = true;
+    if (comes) reel.playing = true;
+    else player?.play();
+  }
+  function moves(at: number) {
+    if (begun && at > begun) {
+      shown = true;
+      if (halt) player!.pause();
+      else void captions();
+      halt = false;
+    }
+    begun = at;
   }
   function turn(to: NonNullable<Heard["phase"]>) {
     phase = to;
-    if (to === "playing") {
-      shown = true;
-      if (halt) {
-        halt = false;
-        return player!.pause();
-      }
-    }
+    begun = 0;
+    if (halt) return;
     const plays = to === "playing" || to === "waiting";
     if (plays) error = "";
-    if (to === "playing") void captions();
+    if (to === "playing" && (shown || apart)) void captions();
     if (plays === reel.playing) return;
     reel.playing = plays;
     // Started in the picture itself, while it was waiting for the typing to end: the reader's word counts.
