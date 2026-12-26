@@ -389,7 +389,12 @@ test("beside a suggestion stands what it is, as its language writes it", () => {
 });
 test("a type behind a name is one that is known and short", () => {
   const kept = [": int", "-> list[str]", ": DataFrame"].map((label) => ({ kind: 1, label }));
-  const left = [": Any | ndarray[_AnyShape, _dtype]", ": Unknown", ": tuple[Series | DataFrame, dict[str, int]]"];
+  const left = [
+    ": Any | ndarray[_AnyShape, _dtype]",
+    ": Unknown",
+    ": NDArray[Incomplete]",
+    ": tuple[Series | DataFrame, dict[str, int]]",
+  ];
   assert.deepEqual([...kept, ...left.map((label) => ({ kind: 1, label }))].filter(telling), kept);
   assert.ok(telling({ kind: 2, label: [{ value: "seed=" }] }));
 });
