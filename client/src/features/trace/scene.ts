@@ -228,7 +228,10 @@ class Builder {
       });
     };
     if (v.kind === "pointer" || (id && v.to!.state !== "ok")) {
-      if (!v.set) return;
+      if (!v.set) {
+        if (current) this.loose.push({ name: v.name, text: said(v, this.s).text, tone: "faint" });
+        return;
+      }
       if (!v.to || v.to.state === "null") {
         if (current) this.loose.push({ name: v.name, text: "NULL", tone: "none" });
         return;
@@ -1051,7 +1054,8 @@ function calls(s: State, changed: Set<string>): Scene {
   const roots: string[] = [];
   const shown = s.frames.slice(0, 7).reverse();
   shown.forEach((f, i) => {
-    const vars = f.vars.filter((v) => v.set || v.items).slice(0, 10);
+    // One that is not set yet is there all the same, and says so. Where there is no room for all, those with a value come first.
+    const vars = (f.vars.length > 10 ? f.vars.filter((v) => v.set || v.items) : f.vars).slice(0, 10);
     const id = "f" + f.call;
     const texts = vars.map((v) => cut(said(v, s, 26).text, 26));
     const left = Math.max(20, ...vars.map((v) => wide(v.name))) + 16;
