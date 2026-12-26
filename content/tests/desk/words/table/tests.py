@@ -28,6 +28,48 @@ def full(Table):
     return t
 
 
+@pytest.fixture
+def wide(Table):
+    """A table with many slots, also as long as put and grow are not written."""
+    t = Table()
+    try:
+        for i, w in enumerate(MANY):
+            t.put(w, i + 1)
+    except Exception:
+        pass  # The tests of put say what is wrong with it.
+    if len(t.slots) < 64:
+        t = Table()
+        t.slots = [[] for _ in range(1024)]
+    return t
+
+
+def test_every_slot_number_exists(Table, wide):
+    for t in (Table(), wide):
+        wrong = [w for w in MANY + ["a", "supercalifragilistic", "don't"] if not 0 <= t.slot(w) < len(t.slots)]
+        assert wrong == [], "these words are sent to a slot that is not there"
+
+
+def test_the_order_of_the_letters_counts(wide):
+    same = {wide.slot("".join(p)) for p in itertools.permutations("stea")}
+    assert len(same) >= 8, "words made of the same letters, such as seat and east, share too few slots"
+
+
+def test_the_slot_is_worked_out_from_the_letters_alone(tmp_path):
+    ask = f"import runpy; print([runpy.run_path({SOURCE!r})['Table']().slot(w) for w in {MANY[:40]!r}])"
+    said = [
+        subprocess.run(
+            [PROGRAM[0], "-c", ask],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            env={**os.environ, "PYTHONHASHSEED": seed},
+        ).stdout
+        for seed in ("1", "2")
+    ]
+    assert said[0] and said[0] == said[1], "the slots differ from run to run, as Python's own hash() does"
+
+
 def test_a_word_that_was_never_put_in_has_0(Table):
     assert Table().get("alice") == 0
 
@@ -60,33 +102,6 @@ def test_it_has_grown_with_the_words(full):
 
 def test_no_slot_holds_many_words(full):
     assert max(map(len, full.slots)) <= 12, "the words are not spread over the slots"
-
-
-def test_every_slot_number_exists(Table, full):
-    for t in (Table(), full):
-        wrong = [w for w in MANY + ["a", "supercalifragilistic", "don't"] if not 0 <= t.slot(w) < len(t.slots)]
-        assert wrong == [], "these words are sent to a slot that is not there"
-
-
-def test_the_order_of_the_letters_counts(full):
-    same = {full.slot("".join(p)) for p in itertools.permutations("stea")}
-    assert len(same) >= 8, "words made of the same letters, such as seat and east, share too few slots"
-
-
-def test_the_slot_is_worked_out_from_the_letters_alone(tmp_path):
-    ask = f"import runpy; print([runpy.run_path({SOURCE!r})['Table']().slot(w) for w in {MANY[:40]!r}])"
-    said = [
-        subprocess.run(
-            [PROGRAM[0], "-c", ask],
-            cwd=tmp_path,
-            capture_output=True,
-            text=True,
-            timeout=20,
-            env={**os.environ, "PYTHONHASHSEED": seed},
-        ).stdout
-        for seed in ("1", "2")
-    ]
-    assert said[0] and said[0] == said[1], "the slots differ from run to run, as Python's own hash() does"
 
 
 def test_no_dictionary_or_set_is_hidden_in_it(full):
