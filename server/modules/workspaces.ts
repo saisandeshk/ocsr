@@ -1,7 +1,9 @@
 // A workspace is a folder: your files, and .ocsr/workspace.json with what was open. Nothing about it is hidden or special.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { nextOf } from "../../shared/next.ts";
 import type { Source, Workspace, WorkspaceCard } from "../../shared/types.ts";
+import { along } from "../along.ts";
 import type { App } from "../app.ts";
 import { home } from "../config.ts";
 import { Fail } from "../http.ts";
@@ -141,11 +143,12 @@ export default function (app: App) {
     app.emit("workspaces");
     return w;
   });
-  app.route("GET", "/api/workspaces/:id", (c) => {
+  app.route("GET", "/api/workspaces/:id", async (c) => {
     const w = all.get(c.params.id);
     w.opened = Date.now();
     all.onShow(w);
-    return { ...all.save(w), dir: all.dir(w.id) };
+    const now = { ...all.save(w), dir: all.dir(w.id) };
+    return c.query("along") ? { ...now, along: await along(app.http, nextOf(now, c.query("along") === "2")) } : now;
   });
   // Two windows on one workspace: the last change to a field wins, and the other window hears about it.
   app.route("PATCH", "/api/workspaces/:id", async (c) => {

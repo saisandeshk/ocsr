@@ -20,9 +20,14 @@ test("the desk is locked to its key, its machine and its own pages", async () =>
     403,
   );
   const opened = await fetch(`${d.base}/?key=${d.key}`, { redirect: "manual" });
-  assert.equal(opened.status, 303);
+  assert.equal(opened.status, 200);
   assert.match(opened.headers.get("set-cookie")!, /HttpOnly; SameSite=Strict/);
-  assert.equal(opened.headers.get("location"), "/");
+  const file = await fetch(`${d.base}/favicon.svg?key=${d.key}`, { redirect: "manual" });
+  assert.equal(file.status, 303);
+  assert.equal(file.headers.get("location"), "/favicon.svg");
+  const a = await openApp(d);
+  assert.equal(await a.page.evaluate(() => location.href + document.referrer), d.base + "/", "the page takes it out");
+  await a.browser.close();
 });
 test("what others wrote cannot run in the app, nor put it into a frame", async () => {
   const page = await fetch(d.base + "/", { headers: { Authorization: "Bearer " + d.key } });

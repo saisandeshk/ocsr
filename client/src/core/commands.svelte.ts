@@ -1,5 +1,6 @@
 // Everything the app can do, by name. The palette lists them, keys call them, buttons share them.
 import { untrack, type Component } from "svelte";
+import type { Press } from "../../../shared/helper";
 import { fail } from "./toast.svelte";
 import { prefs } from "./prefs.svelte";
 export type Command = {
@@ -55,8 +56,8 @@ const named: Record<string, string> = {
 export const claims = new Set<(chord: string, e: KeyboardEvent) => boolean>();
 /** The letter printed on the key, whatever the layout. Where it is no Latin letter, the key's place tells; a touch keyboard sends
  *  no place. Plus is "=", the key it shares on most keyboards, wherever it is: on others it has one of its own, and on the numbers. */
-export function chord(e: KeyboardEvent) {
-  if (e.key.length === 1 && e.getModifierState("AltGraph")) return e.key; // AltGr types a sign, though it also says Ctrl and Alt
+export function chord(e: Press & Partial<KeyboardEvent>) {
+  if (e.key.length === 1 && e.getModifierState?.("AltGraph")) return e.key; // AltGr types a sign, though it also says Ctrl and Alt
   const k = /^[a-z]$/i.test(e.key)
     ? e.key.toUpperCase()
     : e.key === "+"

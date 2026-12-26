@@ -5,3 +5,25 @@
   border-left-width: 7px;
   background-clip: padding-box;
 }
+
+/* Typed, and not back from the machine yet: fainter than what is certain. It covers the cursor, which is still where it was. */
+.xterm .guess {
+  position: absolute;
+  z-index: 6;
+  background: var(--bg);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.xterm .guess[hidden] {
+  display: none;
+}
+.xterm .guess span {
+  position: absolute;
+  white-space: pre;
+}
+.xterm .guess i {
+  position: absolute;
+  width: 2px;
+  height: 100%;
+  background: var(--path);
+}

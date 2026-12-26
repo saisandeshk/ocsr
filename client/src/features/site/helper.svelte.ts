@@ -16,7 +16,7 @@ import {
 } from "../../../../shared/helper";
 import { enter, plain } from "../../../../shared/ports";
 import { saved } from "../../../../shared/take";
-import { commands, keysOf, press, run, strong } from "../../core/commands.svelte";
+import { chord, commands, keysOf, press, run, strong } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { emit, link } from "../../core/events.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
@@ -197,9 +197,9 @@ export function toEditor() {
 }
 
 let from: { id: string; el: Element | null } | null = null;
-function key({ chord, id }: { chord: string; id?: string }) {
-  if (chord === "Escape") return toEditor();
-  inside(id, () => press(chord));
+function key(m: { chord: string; id?: string }) {
+  if (m.chord === "Escape") return toEditor();
+  inside(m.id, () => press(m.chord));
 }
 /** Does something as if it had been asked for in the page of a site. */
 function inside(id: string | undefined, what: () => unknown) {
@@ -295,6 +295,7 @@ export function start() {
     else if (m.on === "files") emit("app-files", m);
     else if (m.on === "site") pages.get(m.id)?.hear("url" in m.say ? { ...m.say, url: plain(m.say.url) } : m.say);
     else if (m.on === "key") key(m);
+    else if (m.on === "press") key({ chord: chord(m.key), id: m.id });
     else if (m.on === "place") go(m.hash.replace(/^#/, "") || "/", { replace: true });
     else if (m.on === "captions") emit("captions", m);
     else if (m.on === "fetched") {

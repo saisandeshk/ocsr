@@ -32,7 +32,7 @@ describe("the panel", { skip }, () => {
       (window as any).WebSocket = class extends Real {
         constructor(url: string, protocols?: string[]) {
           super(url, protocols);
-          if (url.includes("/ws/kernel/")) all.push(this);
+          if (url.includes("/ws/all")) all.push(this);
         }
       };
       (window as any).cut = () => all.splice(0).forEach((s) => s.close());

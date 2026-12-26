@@ -1,4 +1,5 @@
 // The library over HTTP, and for the other modules through app.use("content").
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
@@ -141,7 +142,23 @@ export default function (app: App) {
     const { faults: _, ...doc } = await lib.doc(ref);
     return doc;
   };
-  app.route("GET", "/api/atlas", () => lib.atlas);
+  // It is large and seldom changes. Who knows which one is the newest has it already, most of the time.
+  let named = { atlas: lib.atlas, v: "" };
+  const version = () => {
+    if (named.atlas !== lib.atlas || !named.v)
+      named = {
+        atlas: lib.atlas,
+        v: createHash("sha1")
+          .update(JSON.stringify({ ...lib.atlas, built: 0 }))
+          .digest("base64url"),
+      };
+    return named.v;
+  };
+  app.route("GET", "/api/atlas/version", () => ({ v: version() }));
+  app.route("GET", "/api/atlas", (c) => {
+    if (c.query("v") === version()) c.forGood();
+    return lib.atlas;
+  });
   app.route("GET", "/api/content", state);
   app.route("POST", "/api/content/refresh", async () => {
     await bring(true);

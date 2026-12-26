@@ -102,7 +102,7 @@ test(
       () => new RegExp(`http://127\\.0\\.0\\.1:${p}/\\?key=\\S+`).exec(out)?.[0],
     );
     const r = await fetch(url.replace(`:${p}`, `:${here}`), { redirect: "manual" });
-    assert.equal(r.status, 303);
+    assert.equal(r.status, 200);
     const cookie = r.headers.get("set-cookie")!;
     assert.match(cookie, /Max-Age=31536000/, "the browser remembers it");
     const get = (path: string) =>

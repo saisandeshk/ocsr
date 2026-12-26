@@ -452,8 +452,8 @@ export default function (app: App) {
     observe(id, now);
     return now;
   };
-  app.route("GET", "/api/workspaces/:id/tree", (c) => look(c.params.id));
-  // The same, with the folders someone has opened below the edge of a very large one.
+  // `?open=`: with the folders someone has opened below the edge of a very large one. They may be too many for an address.
+  app.route("GET", "/api/workspaces/:id/tree", (c) => look(c.params.id, JSON.parse(c.query("open") || "[]")));
   app.route("POST", "/api/workspaces/:id/tree", async (c) => look(c.params.id, (await c.json()).open));
   app.route("GET", "/api/workspaces/:id/names", (c) => names(spaces.dir(c.params.id), 250_000));
   // `?new=1`: a file that is not there yet reads as an empty one.

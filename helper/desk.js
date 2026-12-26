@@ -283,7 +283,7 @@ const wishes = {
       if (r) {
         s.rect = r;
         size(s);
-      }
+      } else if (document.activeElement === s.view) wishes.focus({ do: "focus" }); // nobody types into what is not to be seen
     }
     document.body.classList.toggle("under", m.over === true || m.over.length > 0);
     host.veil(!!m.veil);
@@ -461,6 +461,10 @@ host.listen({
       if (document.activeElement === view) wishes.focus({ do: "focus" });
       report(id, { say: "failed", url, error });
     }
+  },
+  key(view, key) {
+    const [id] = byView(view) ?? [];
+    if (id) tell({ on: "press", key, id });
   },
   /** What a page asks for its dark look: what it needs to look right, what a picture is, a style sheet from another address.
       That one comes without the reader's sign-in, since the page could read it. */

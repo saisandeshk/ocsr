@@ -2,10 +2,11 @@
 // what the run is doing, how each file likes to be run, and what a run draws in the editor.
 import type { Fix, Plot, Problem, RunOptions, RunState } from "../../../../shared/types";
 import { langOf } from "../../../../shared/syntax";
-import { api, socket } from "../../core/api";
+import { api } from "../../core/api";
 import { Post } from "../../core/post";
 import { desk } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
+import { socket } from "../../core/line";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { terminals } from "../terminal/terminals.svelte";
@@ -44,6 +45,7 @@ type Sink = {
   size: () => [number, number];
   focus: () => void;
   clear: () => void;
+  /** The machine has what was sent up to this number. */ got: (n: number) => void;
 };
 
 class Runner {
@@ -105,8 +107,10 @@ class Runner {
       if (this.ws !== ws) return;
       if (typeof e.data !== "string" || e.data.startsWith('{"replay"')) return this.pass(e.data);
       const m = JSON.parse(e.data);
-      if (m.got) this.post.got(m.got);
-      else if (m.state) this.hear(m.state);
+      if (m.got) {
+        this.post.got(m.got);
+        this.sink?.got(m.got);
+      } else if (m.state) this.hear(m.state);
       else if (m.built) {
         if (!this.busy) this.report(m.built.problems);
       } else if (m.error) {
@@ -163,8 +167,8 @@ class Runner {
   }
   private typist: (() => void) | null = null;
   send(m: object) {
-    if ("do" in m || "in" in m) this.post.send(m);
-    else if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
+    if ("do" in m || "in" in m) return this.post.send(m);
+    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m));
   }
 
   /** What was typed into each program the last time it ran, so that recording it does not ask again. */
