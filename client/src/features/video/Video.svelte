@@ -433,7 +433,8 @@
     ...(facts?.about ? [["about", "About"]] : []),
   ] as [string, string][]);
   // Nothing is left to do here but go elsewhere. While it may still play, or something else in the list does, the rest stays.
-  const alone = $derived(!!trouble && !(trouble.retry ? parts.length : queue.length));
+  // What was said in it can be read all the same, and asked about.
+  const alone = $derived(!!trouble && !lines.length && !(trouble.retry ? parts.length : queue.length));
   // The one the reader looked at last, or else the playlist they came for, or else the words.
   const has = (p: string) => parts.some(([x]) => x === p);
   const part = $derived(has(prefs.videoPart) ? prefs.videoPart : clip?.list && has("list") ? "list" : parts[0]?.[0]);
