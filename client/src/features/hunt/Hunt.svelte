@@ -83,7 +83,8 @@
       help = undefined;
       await open();
     });
-  const check = () => once("check", async () => checker.check(await open()));
+  // It may take its time, or never end: nobody waits for it here.
+  const check = () => once("check", async () => void checker.check(await open()));
 
   /* ── Help ────────────────────────────────────────────────────────────── */
   let help = $state.raw<HuntHelp>();
@@ -240,7 +241,7 @@
                 onclick={() => once("open", () => open())}
               >
                 <span class="cut">Open the program</span>
-              </Button><Button size="l" icon={Check} busy={busy === "check"} onclick={check}>Check</Button>
+              </Button><Button size="l" icon={Check} busy={checker.busy} onclick={check}>Check</Button>
             {:else}<Button look="path" size="l" icon={Play} busy={busy === "open"} onclick={start}>
                 Start
               </Button>{#if h.spoils}<Button look="quiet" size="l" onclick={() => read(h!.ref)}>

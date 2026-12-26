@@ -115,13 +115,22 @@ export default function (app: App) {
 
   /* ── Choosing ────────────────────────────────────────────────────────── */
   const open = (h: HuntAt, marks: Marks) => ["new", "begun"].includes(stateOf(h.id, marks));
+  /** Those that can be offered. Whoever has searched a program knows it: its other mistakes come when there is nothing else. */
+  function offered(marks: Marks, not?: HuntAt): HuntAt[] {
+    const all = every().all;
+    const over = new Set(all.filter((h) => marks[markOf(h.id)] && !open(h, marks)).map((h) => h.ref));
+    if (not) over.add(not.ref);
+    const list = all.filter((h) => h.id !== not?.id && open(h, marks));
+    const fresh = list.filter((h) => !over.has(h.ref));
+    return fresh.length ? fresh : list;
+  }
   /** Languages in which the reader has worked on a file of their own. */
   const written = () =>
     new Set(history.touched(0, Date.now()).flatMap((r) => (r.path.startsWith("hunts/") ? [] : [langOf(r.path)])));
   /** One that suits the reader: `seed` decides among those that do, so that a day has one and not another at every look. */
-  function choose(seed: string, not?: string): HuntAt | undefined {
+  function choose(seed: string, not?: HuntAt): HuntAt | undefined {
     const marks = progress.all();
-    const list = every().all.filter((h) => h.id !== not && open(h, marks));
+    const list = offered(marks, not);
     const state = new Map(Object.values(lib.atlas.topics).map((t) => [t.id, standing(t, marks).state]));
     const of = (h: HuntAt, ...s: string[]) => h.topics.some((t) => s.includes(state.get(t)!));
     // Whoever is about to solve something should not see how it is done.
@@ -171,12 +180,12 @@ export default function (app: App) {
   function after(h: HuntAt): HuntAt | undefined {
     const marks = progress.all();
     const solved = (x: HuntAt) => made(marks[x.ref]);
-    const beside = every().all.filter((x) => x.id !== h.id && open(x, marks) && x.topics[0] === h.topics[0]);
+    const beside = offered(marks, h).filter((x) => x.topics[0] === h.topics[0]);
     const day = today()?.hunt;
     return (
       beside.find((x) => solved(x)) ??
       (day && day.id !== h.id && ["new", "begun"].includes(day.state) ? every().byId.get(day.id) : undefined) ??
-      choose("after " + h.id, h.id)
+      choose("after " + h.id, h)
     );
   }
 

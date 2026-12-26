@@ -184,7 +184,7 @@ test("one from its page to its end: the help follows the reader's text, and the 
   assert.equal(end.end!.says, typical[ref][name]);
   assert.deepEqual(end.end!.yours!.map((p) => p.at), [at], "a comment is no change"); // prettier-ignore
   assert.equal(end.end!.large, undefined);
-  assert.ok(end.next && end.next.id !== id);
+  assert.ok(end.next && end.next.ref !== ref, "another program, and not the same with another mistake");
   assert.ok((await mark(id)).passed);
   assert.equal((await marks())[ref]?.passed, undefined, "the exercise itself is still to be solved");
   const [day] = (await get("/days")).days;
