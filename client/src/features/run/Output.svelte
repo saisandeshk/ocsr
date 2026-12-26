@@ -178,7 +178,13 @@
         {facts.join("  ·  ")}
       </span>
       {#if runner.away}<span class="away">
-          Connecting again. {runner.stopping ? "The program is stopped then." : "The program goes on."}
+          Connecting again. {runner.stopping
+            ? "The program is stopped then."
+            : s.phase === "running"
+              ? "The program goes on."
+              : s.id
+                ? "It is built meanwhile."
+                : "The program starts then."}
         </span>{/if}
       <span class="end">
         {#if crash && can("debug.start")}<Button

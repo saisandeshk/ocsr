@@ -176,6 +176,55 @@ test("without a line the palette says that the library is away, and looks again 
   await a.page.keyboard.press("Escape");
 });
 
+test("a program says what becomes of it without a line: one goes on, and one that has not begun starts then", async () => {
+  await go("/");
+  const { id: runs } = (await d.api("POST", "/workspaces", { name: "Runs" })).data;
+  const files = { "slow.py": "print('begun', flush=True)\ninput()\n", "next.py": "print('it was', 6 * 7)\n" };
+  await d.api("POST", `/workspaces/${runs}/files`, { do: "write", path: "", files, keep: false });
+  await d.api("PATCH", "/workspaces/" + runs, {
+    view: "code",
+    ide: { tabs: ["slow.py", "next.py"], active: "slow.py", panel: "output" },
+  });
+  await go("/w/" + runs);
+  await a.page.locator(".view-line", { hasText: "begun" }).waitFor();
+  await a.page.waitForTimeout(1500); // the other file is fetched when all is quiet
+  const out = a.page.locator(".out");
+  await a.page.keyboard.press("Control+Enter");
+  await out.locator(".xterm-rows", { hasText: "begun" }).waitFor();
+  way.drop();
+  await out.getByText("Connecting again. The program goes on.").waitFor();
+  way.mend();
+  await out.getByText("Connecting again").waitFor({ state: "detached" });
+  await out.locator(".xterm").click();
+  await a.page.keyboard.press("Enter");
+  await out.getByRole("status").filter({ hasText: "Finished" }).waitFor();
+
+  await a.page.getByRole("tab", { name: "next.py" }).click();
+  await a.page.locator(".view-line", { hasText: "it was" }).waitFor();
+  way.drop();
+  await a.page.locator("header .off").waitFor();
+  await a.page.keyboard.press("Control+Enter");
+  await out.getByText("Connecting again. The program starts then.").waitFor();
+  way.mend();
+  await out.locator(".xterm-rows", { hasText: "it was 42" }).waitFor();
+});
+
+test("whoever uses the app hears nothing of a tunnel", async () => {
+  way.drop();
+  const says = (app: boolean) =>
+    a.page.evaluate(async (app) => {
+      if (app) document.documentElement.dataset.app = "";
+      else delete document.documentElement.dataset.app;
+      location.hash = "/w/not-there-" + app;
+    }, app);
+  await says(false);
+  await a.page.locator(".toast", { hasText: "Is the tunnel to it up?" }).waitFor();
+  await says(true);
+  await a.page.locator(".toast", { hasText: "The app connects again as soon as it can." }).waitFor();
+  await a.page.evaluate(() => delete document.documentElement.dataset.app);
+  way.mend();
+});
+
 test("what is said twice under one name is done once, with the same answer", async () => {
   const headers = { Authorization: "Bearer " + d.key, "x-ocsr-once": "a name" };
   const make = async () =>

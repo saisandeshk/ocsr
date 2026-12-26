@@ -91,7 +91,12 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
     if (e?.name === "AbortError") throw e;
     // The browser breaks off what is under way when the page goes. If it stays after all, it hears of it a little later.
     if (leaving) await new Promise((r) => setTimeout(r, 3000));
-    throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");
+    // The app keeps the way to it open by itself (features/site/helper.svelte.ts says that it is one). In a browser that is the reader's.
+    const mine = document.documentElement.dataset.app === undefined;
+    throw new ApiError(
+      0,
+      `Your machine is not answering. ${mine ? "Is the tunnel to it up?" : "The app connects again as soon as it can."}`,
+    );
   }
   if (r.ok) return (r.headers.get("content-type")?.includes("json") ? r.json() : r.text()) as Promise<T>;
   const said = await r.json().catch(() => null);
