@@ -9,7 +9,7 @@ import threading
 MOST = 1000  # so many lines may wait for one person
 
 room = {}  # the connection of everybody who is in the room, and the lines that wait for it
-key = threading.Lock()  # whoever looks into the room or changes it holds this
+key = threading.RLock()  # whoever looks into the room or changes it holds this, and may call who does so too
 
 
 def tell(text, besides):
@@ -44,19 +44,19 @@ def talk(person):
             name = lines.readline().strip()
         if not name:
             return
-        with key:
-            room[person] = waiting
         threading.Thread(target=send, args=(person, waiting), daemon=True).start()
-        tell(f"* {name} is here", person)
+        with key:  # nobody comes in between, who would hear of somebody who was there before them
+            room[person] = waiting
+            tell(f"* {name} is here", person)
         with contextlib.suppress(OSError):  # they may break off, and that is a way to leave too
             for line in lines:
                 tell(f"{name}: {line.rstrip()}", person)
         with key:
             del room[person]
+            tell(f"* {name} has left", person)
         show_out(person)
         with contextlib.suppress(queue.Full):  # if it is full, sending fails anyway
             waiting.put_nowait(None)
-        tell(f"* {name} has left", person)
 
 
 if __name__ == "__main__":

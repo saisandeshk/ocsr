@@ -65,23 +65,33 @@ def company(port, *names):
 
 
 def look_in(port, person):
-    """Waits until the first one is in the room. They hear of a guest as soon as they are, and not before."""
-    end, n = time.monotonic() + serving.patience, 0
+    """Waits until the first one is in the room, and the news of it is out: whoever comes in before that may still hear it."""
+    end, guests = time.monotonic() + serving.patience, []
     while True:
-        n += 1
-        guest = Person(port, f"guest {n}")
-        came = person.rest or not person.line.is_silent(0.2)
-        guest.leaves()
-        if came and (got := person.next("a line")).endswith("is here"):
-            while got != f"* guest {n} has left":
-                got = person.next(f"'* guest {n} has left'")
-                if not got.startswith("* guest "):
-                    fail(f"{person.name} should have got '* guest {n} has left', and got {got!r}.")
-            return
-        if came and not got.startswith("* guest "):
-            fail(f"{person.name} should have got '* guest {n} is here', and got {got!r}.")
+        guests.append(Person(port, f"guest {len(guests) + 1}"))
+        last = guests[-1]
+        if person.rest or not person.line.is_silent(0.2):
+            break
         if time.monotonic() > end:
-            serving.give_up(f"{person.name} is in the room, and a second person comes in. {person.name} should have got '* guest {n} is here', and got nothing.")
+            serving.give_up(f"{person.name} is in the room, and a second person comes in. {person.name} should have got '* {last.name} is here', and got nothing.")
+    while (got := person.next(f"'* {last.name} is here'")) != f"* {last.name} is here":
+        if not got.startswith("* guest "):
+            fail(f"{person.name} should have got '* {last.name} is here', and got {got!r}.")
+    # Their first line comes after the news.
+    person.says("one moment")
+    while (got := last.next(f"'{person.name}: one moment'")) != f"{person.name}: one moment":
+        if got != f"* {person.name} is here" and not got.startswith("* guest "):
+            fail(f"{last.name} should have got '{person.name}: one moment', and got {got!r}.")
+    for guest in guests:
+        guest.leaves()
+    leave = {f"* {guest.name} has left" for guest in guests}
+    while leave:
+        got = person.next(repr(min(leave)))
+        # That nobody should get their own lines back is said by another test.
+        late = got.startswith("* guest ") and got.endswith(" is here") or got == f"{person.name}: one moment"
+        if got not in leave and not late:
+            fail(f"{person.name} should have got {min(leave)!r}, and got {got!r}.")
+        leave.discard(got)
 
 
 def test_a_line_goes_to_everybody_else(port):

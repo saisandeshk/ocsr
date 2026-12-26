@@ -1,5 +1,6 @@
 import os
 import select
+import signal
 import time
 
 import pytest
@@ -337,6 +338,30 @@ def test_a_client_that_goes_away_in_the_middle_of_a_file(site):
                 client.receive(100)
         other.ask("/")
         other.gets(200, HELLO, what="After others went away in the middle of a file, a request")
+
+
+def test_a_client_that_goes_away_before_its_answer(site):
+    """Its end is no news: it could have shut down its sending side only. The server learns the rest when it sends."""
+    (site / "logo.png").write_bytes(BIG)
+    with Server(site) as server:
+        before = server.descriptors()
+        server.shut("logo.png")
+        with server.client() as client:
+            client.ask("/logo.png")
+            until(lambda: server.descriptors() > before, "Your server does not take a new client.")
+            client.waits("The file is not open yet")
+        server.open("logo.png")
+        until(
+            lambda: not server.is_running() or server.descriptors() <= before,
+            "A client has gone while its file was opened. Its socket or its file stays open in your server.",
+        )
+        if not server.is_running():
+            fail(f"A client has gone while its file was opened. {ended(server)} when it sent the answer.")
+
+
+def ended(server):
+    code = server.status()
+    return f"Your server was ended by {signal.Signals(-code).name}" if code < 0 else f"Your server ended with status {code}"
 
 
 def closes(client, start, time_, what):

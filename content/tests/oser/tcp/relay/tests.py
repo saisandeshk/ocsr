@@ -115,7 +115,7 @@ def test_when_only_a_few_bytes_go_at_a_time():
     """The relay reads faster than it writes, so bytes still wait when the sender ends."""
     with relay(env=stingy()) as (_, port, reader):
         with connect(port) as sender:
-            sender.send(ALPHABET * 100)
+            sender.send_all_and_finish(ALPHABET * 100)
         same(reader.receive(2600), ALPHABET * 100)
 
 

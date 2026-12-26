@@ -39,6 +39,13 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
   /** For what the editor asks by itself: no answer is as good as an empty one. */
   const ask = (method: string, params: any, token?: M.CancellationToken) =>
     c.ask("textDocument/" + method, params, token).catch(() => null);
+  /** Whether somebody who writes here has gone on to another word since. */
+  const further = (model: M.editor.ITextModel, p: M.IPosition) => {
+    const e = m.editor.getEditors().find((e) => e.getModel() === model && e.hasTextFocus());
+    const now = e?.getPosition();
+    const word = (at: M.IPosition) => model.getWordUntilPosition(at).startColumn;
+    return !!now && now.lineNumber === p.lineNumber && now.column > p.column && word(now) > word(p);
+  };
   const commands = new Set<string>(caps.executeCommandProvider?.commands || []);
   const command = (x: any): M.languages.Command | undefined =>
     /triggerParameterHints$/.test(x.command)
@@ -67,7 +74,9 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
             },
             token,
           );
-          if (model.isDisposed()) return null; // its workspace was left meanwhile
+          // Its workspace was left meanwhile. Or one is at the next word already, and Monaco would look for that among these: with
+          // nothing from us it asks again.
+          if (model.isDisposed() || further(model, p)) return null;
           const r = suggestions(said, model, p, command);
           const lang = model.getLanguageId();
           const ours = snippetWords(lang);

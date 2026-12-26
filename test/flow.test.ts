@@ -217,6 +217,45 @@ test("a workspace can be left while its language server is still answering", asy
   await page.close();
 });
 
+test("an answer that comes when one writes the next word already brings the list for that word", async () => {
+  const id = await space("Quick hands", { "main.py": "" });
+  const page = await a.context.newPage();
+  const asks: { id: number; position: { character: number } }[] = [];
+  let say!: (m: object) => void;
+  // A language server that knows words, and takes its time.
+  await page.routeWebSocket("**/ws/lsp/**", (ws) => {
+    const send = (m: object) => ws.send(JSON.stringify({ jsonrpc: "2.0", ...m }));
+    ws.onMessage((m) => {
+      const x = JSON.parse(String(m));
+      if (x.method === "textDocument/completion") asks.push({ id: x.id, position: x.params.position });
+      else if (x.id !== undefined) send({ id: x.id, result: null });
+    });
+    if (!ws.url().includes("basedpyright")) return;
+    say = send;
+    const caps = { completionProvider: { triggerCharacters: ["."] } };
+    setTimeout(() => send({ method: "ocsr/state", params: { phase: "ready", caps } }), 50);
+  });
+  const asked = async (n: number) => {
+    for (const end = Date.now() + slow; asks.length < n; await page.waitForTimeout(20))
+      assert.ok(Date.now() < end, `it is asked ${n} times, and not only ${asks.length}`);
+    return asks[n - 1];
+  };
+  const answer = (to: { id: number }, ...labels: string[]) =>
+    say({ id: to.id, result: { isIncomplete: true, items: labels.map((label) => ({ label, kind: 7 })) } });
+  await page.goto(`${d.base}/#/w/${id}`);
+  await page.locator(".monaco-editor .view-line").first().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.type("c");
+  const first = await asked(1);
+  await page.keyboard.type("ounts = Cou");
+  answer(first, "cat", "count");
+  const second = await asked(2);
+  assert.equal(second.position.character, "counts = Cou".length);
+  answer(second, "Counter", "Country");
+  await page.locator(".suggest-widget.visible .monaco-list-row", { hasText: "Counter" }).waitFor({ timeout: slow });
+  await page.close();
+});
+
 test("a line that has gone silent is said to be gone, without anyone closing it", async () => {
   const page = await a.context.newPage();
   await page.clock.install();
