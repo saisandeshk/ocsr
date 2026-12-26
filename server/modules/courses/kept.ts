@@ -27,6 +27,7 @@ const whats: What[] = [
   "lecture",
   "lesson",
   "chapter",
+  "section",
   "video",
   "tutorial",
   "week",
@@ -53,7 +54,17 @@ function link(o: any): RouteLink[] {
   }
   const ref = line(o?.ref, 200);
   if (!own.includes(o?.as) || !/^[a-z0-9][\w.+@:-]*(\/[\w.+@:-]+)*$/i.test(ref)) return [];
-  return [{ key: ref, kind: kinds.includes(o.kind) ? o.kind : "page", title, as: o.as, ref, ...seconds }];
+  const at = o.as === "pdf" ? spot(o.at) : undefined;
+  const to = at && spot(o.to);
+  // Each stretch of a book has a mark of its own.
+  const key = at ? `${ref}@${at.page}.${Math.round(at.y * 1000)}` : ref;
+  const kind = kinds.includes(o.kind) ? o.kind : "page";
+  return [{ key, kind, title, as: o.as, ref, ...(at ? { at } : {}), ...(to ? { to } : {}), ...seconds }];
+}
+/** A place in a book. */
+function spot(o: any) {
+  if (!Number.isInteger(o?.page) || o.page < 1) return;
+  return { page: o.page as number, y: Number.isFinite(o.y) ? Math.max(0, Math.min(1, o.y)) : 0 };
 }
 const nameOf = (l?: RouteLink) => l?.title || (l?.url ? new URL(l.url).hostname.replace(/^www\./, "") : "");
 

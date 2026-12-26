@@ -3,24 +3,40 @@
 A learning desk for one person. On the left is whatever you are learning from: a lesson, a video, any website, a PDF, an exercise. On the right is a real IDE, with real files, compilers and debuggers. It runs on a Linux machine of yours, and you open it from your laptop like an app.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png" />
-  <img alt="A lesson on linked structures beside a C program. Below the program, the time machine shows the list as boxes and arrows at step 40 of 62." src="docs/images/desk-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/paper-dark.png" />
+  <img alt="A paper about grouped-query attention on the left. The pointer rests on the words Figure 2, and a card shows that figure with its caption. On the right the same idea as a class in PyTorch: at the end of every line stands the shape of what it made, from (4, 16, 512) to (4, 8, 16, 64) and back." src="docs/images/paper-light.png" />
 </picture>
 
+<sub>The paper is <a href="https://arxiv.org/abs/2305.13245">GQA</a> by Ainslie et al. (CC BY 4.0).</sub>
+
+## Learn from anything
+
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
+- **Any course becomes a route.** Open the page of a course with a schedule, a book on the web with its contents, or paste a playlist, and choose **Follow**. The desk shows the weeks and lectures it has found, with their videos, slides, readings and assignments. Leave out what you do not want, and from then on you see how far you are and what comes next. A route can also be put together by hand, from whatever you have open.
+- **So does a book.** Any PDF of your library can be followed, chapter by chapter. The desk knows from its contents where every section begins, sees which one you are reading, ticks off what you have read, and opens the next one where it begins.
+- **A lecture is more than a film.** Beside it stand what is said, line by line, its chapters, also where the lecturer has made none, and the links of its description: the notebook, the repository, the slides. A note remembers its second. `Ctrl+K` looks through what was said in every video you have watched.
+- **In a paper, what a sentence points to comes to you.** Rest the pointer on `[2]`, and a card says which paper that is and where else it is cited; one click opens it beside this one. "Figure 2", "Table 1" or "Eq. (3)" show the thing itself, and a figure can stay in view while you read on. PDFs are dark when the desk is, pictures and all.
+- **Any repository shows you around.** Paste its address and choose **Show me around** (`Alt+Shift+G`). The desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why they are written like that; rest the pointer on a name in the text, and it lights up in the code. Or ask for one thing, "how the cache is shared between requests", and the walk goes there. It works for nanoGPT and for vLLM with its 8,600 files, for a single long file, and for code of your own from last year.
+- **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails. **Draw it** turns the answer into a picture, in the colours of the page, that can go into your notes.
 - **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. Point at code on any page and it goes to the editor, or to a terminal when it is something to type. (Ctrl+click on a file still saves it to the laptop.)
-- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made. A slip is said once, as what you meant, with the fix one key away: for `if (n = 3)` it says "To compare, write ==".
-- **torch, numpy and whatever else you import** are known as in a big IDE. Type `torch.` and the names are there with the dot, those that people use most at the top, and beside them what the library says about each, with its formulas set. `DataLoader` brings its own import line, `np.` works before numpy is imported, and a call explains the parameter that comes next. A network that you call asks for what your own `forward` takes. Whatever package it is, the names that its own documentation uses most come first. Paste a program that has none of its imports, and `Alt+Shift+O` writes all of them. What a network returns is known as well, though torch itself does not say it: `out = net(x)` is a tensor with all its names, and `net(x, 3)` is marked before you run it. ocsr finds the Python that has what your program needs, also one that you made with conda; what is missing comes with one click.
-- **Notebooks are at home here.** An `.ipynb` opens in the editor with its results and runs cell by cell, and so does a Python file with `# %%` lines. The editor knows what your names are at that moment: the columns of a table, the keys of a dictionary, the shape of a tensor. Paste a link to one on GitHub, Colab or Kaggle and it reads like a lesson. Press Run on a cell, and your own copy opens beside it and runs up to there; the packages it asks for are installed on the way.
-- **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
-- **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
-- **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
-- **What does every line cost?** `Ctrl+Alt+Enter` counts the instructions, the cache misses and the wrong guesses of a compiled program and writes them beside the code, and for Python how often each line ran and how long. A sentence says why: "While `k` moves, `b[k][j]` goes from row to row: each step jumps over a whole row". Change the code, count again, and see what it has saved.
-- **What does it ask of the kernel?** `Alt+Shift+Enter` shows every system call while the program runs, in words and with its line: "Made a pipe: reads from 3, writes to 4", "Waited 1.2 ms for `ls`: it ended with 0". Each process has a lane, so a shell, a server or a deadlock can be seen at work. A reader that waits for ever is told who still holds the other end.
-- **Ask about what is in front of you.** A passage, your code, a moment in a lecture, a test that fails: for exercises you get a hint and not the solution. It uses the `claude` command on your machine, or a model of your own, and it is off until you choose one.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/walk-dark.png" />
+  <img alt="The seventh of eight stops on a walk through nanoGPT, from the data to the loss. On the left it is explained how each position looks back at earlier ones, with a question to think about. On the right the lines of the attention are marked in model.py, and softmax, on which the pointer rests in the text, is lit up in the code." src="docs/images/walk-light.png" />
+</picture>
+
+<sub>The program is <a href="https://github.com/karpathy/nanoGPT">nanoGPT</a> by Andrej Karpathy (MIT).</sub>
+
+## Know whether you have understood it
+
+What you bring along yourself is worked with like a lesson that was written for this desk. Whatever asks, answers or draws thinks with the `claude` command on your machine, or with a model of your own. It is off until you choose one, and all the rest works without it.
+
+- **Quiz me** (`Alt+Shift+Q`). Three questions about the chapter you have just heard, the section you have just read, or all of it. You answer in your own words, and it says what was right, what is missing, and where that is explained: one click leads back to the second or the paragraph. What you missed comes back in your reviews.
+- **Give me an exercise** (`Alt+P`). A small task made from what is in front of you, in Python or C, with a starting point and tests. The tests have been tried on a solution before you see them, and on the empty start, where they have to fail. After it comes the same, one step harder.
+- **Stay beside me.** After every check, one sentence about where to look, as somebody would say it who sits next to you. For exercises you get a hint and never the solution.
+- **Find the mistake.** 2,085 programs that somebody else has written, each with one mistake in it. Read them, watch them run, find it and mend it, as with any program that does not work.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 - **Routes, for the question "and what do I do now?"** Seven ways through the map, put together by hand, with a few steps each, and something you have made at the end of every stage. A step says what to do and what to look out for, takes only the stretch of a lesson that you need, and is done when its tests pass. The first route is for whoever does not know yet where to go: one book, and six small programs for it, each from another corner of the field.
-- **Any course becomes a route.** Open the page of a course with a schedule, a book on the web with its contents, or paste a playlist, and choose **Follow**. The desk shows the weeks and lectures it has found, with their videos, slides, readings and assignments. Leave out what you do not want, and from then on you see how far you are and what comes next. A route can also be put together by hand, from whatever you have open.
 - **It knows every other way too.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
 
 <picture>
@@ -29,18 +45,41 @@ A learning desk for one person. On the left is whatever you are learning from: a
 </picture>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/way-dark.png" />
+  <img alt="The way to a goal as a line with nineteen stations, from discrete math over C, data structures and operating systems to Linux device drivers." src="docs/images/way-light.png" />
+</picture>
+
+## Write it in a real IDE
+
+- **Programs run for real:** C, C++, assembly, Python, Rust, Go, Zig, Java, JavaScript, TypeScript, shell and SQL. There is completion and documentation, a debugger, a terminal, git, and a view of the assembly your compiler made. A slip is said once, as what you meant, with the fix one key away: for `if (n = 3)` it says "To compare, write ==".
+- **torch, numpy and whatever else you import** are known as in a big IDE. Type `torch.` and the names are there with the dot, those that people use most at the top, and beside them what the library says about each, with its formulas set. `DataLoader` brings its own import line, `np.` works before numpy is imported, and a call explains the parameter that comes next. A network that you call asks for what your own `forward` takes. Whatever package it is, the names that its own documentation uses most come first. Paste a program that has none of its imports, and `Alt+Shift+O` writes all of them. What a network returns is known as well, though torch itself does not say it: `out = net(x)` is a tensor with all its names, and `net(x, 3)` is marked before you run it. ocsr finds the Python that has what your program needs, also one that you made with conda; what is missing comes with one click.
+- **Every line says what it made.** Run a program with arrays, and at the end of each line stands the shape: `q, k, v = self.att(h).chunk(3, dim=-1)` made each `(32, 16, 32)`, and `net = Net()` has 7,003 parameters. A program that stops tells which shapes met on that line. A check says them for the test that fails, and cells of a notebook have them as well.
+- **What a program prints is a curve.** As soon as it says "step 10 loss 2.31" a few times, the loss is drawn beside it, live, with the last run behind it. Every run says what you changed for it, "lr 3e-3 → 1e-2", and how it ended. Nothing has to be imported or set up, and it works in any language.
+- **Notebooks are at home here.** An `.ipynb` opens in the editor with its results and runs cell by cell, and so does a Python file with `# %%` lines. The editor knows what your names are at that moment: the columns of a table, the keys of a dictionary, the shape of a tensor. Paste a link to one on GitHub, Colab or Kaggle and it reads like a lesson. Press Run on a cell, and your own copy opens beside it and runs up to there; the packages it asks for are installed on the way.
+- **The time machine** records a C, C++, Rust, Zig or Python program. Go back and forth through every line it ran and watch its memory as a picture.
+- **What does every line cost?** `Ctrl+Alt+Enter` counts the instructions, the cache misses and the wrong guesses of a compiled program and writes them beside the code, and for Python how often each line ran and how long. A sentence says why: "While `k` moves, `b[k][j]` goes from row to row: each step jumps over a whole row". Change the code, count again, and see what it has saved.
+- **What does it ask of the kernel?** `Alt+Shift+Enter` shows every system call while the program runs, in words and with its line: "Made a pipe: reads from 3, writes to 4", "Waited 1.2 ms for `ls`: it ended with 0". Each process has a lane, so a shell, a server or a deadlock can be seen at work. A reader that waits for ever is told who still holds the other end.
+- **Your own web server opens there too.** Run it, and its page stands beside its code, WebSockets and all. `localhost:8080` means the machine where your programs run, wherever you are.
+- **No administrator needed.** On Debian and Ubuntu, a library or a program that the machine lacks is one click away, for you alone: `readline`, `valgrind`, Java, 32-bit C, QEMU with a RISC-V compiler. Click a course's `sudo apt install …` line and the desk gets the same without `sudo`. In a terminal it is `ocsr get valgrind`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/train-dark.png" />
+  <img alt="An exercise about building a GPT, beside a program that trains a small one. Each of its lines says the shape of what it made. Under it the printed losses, and beside them their curves over 800 steps, the last run in gray behind them. A list says what was changed for each run: dim 64 to 128, lr 1e-3 to 3e-3." src="docs/images/train-light.png" />
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/torch-dark.png" />
   <img alt="A small network in PyTorch. Behind the last word, torch.optim.Ada, stands a list with Adam at the top, and beside it what Adam takes and its whole algorithm, set as in a paper." src="docs/images/torch-light.png" />
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/kernel-dark.png" />
-  <img alt="A C program that makes a pipeline of ls and wc by hand, and beside it every system call in words: a pipe is made, two children are started, each closes the ends it does not need, one becomes ls and the other wc." src="docs/images/kernel-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desk-dark.png" />
+  <img alt="A lesson on linked structures beside a C program. Below the program, the time machine shows the list as boxes and arrows at step 40 of 62." src="docs/images/desk-light.png" />
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/way-dark.png" />
-  <img alt="The way to a goal as a line with nineteen stations, from discrete math over C, data structures and operating systems to Linux device drivers." src="docs/images/way-light.png" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/kernel-dark.png" />
+  <img alt="A C program that makes a pipeline of ls and wc by hand, and beside it every system call in words: a pipe is made, two children are started, each closes the ends it does not need, one becomes ls and the other wc." src="docs/images/kernel-light.png" />
 </picture>
 
 ## Set it up
@@ -73,6 +112,9 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `F5` | debug it |
 | `Alt+T` | check it against the tests |
 | `Alt+Q` | ask about what is in front of you |
+| `Alt+Shift+Q` | be asked about it |
+| `Alt+Shift+G` | be shown around in the code |
+| `Alt+P` | an exercise made from it |
 | `Alt+Shift+O` | put the imports in order: add what is missing, take out what nobody uses |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Ctrl+Shift+V` | a Markdown file as a page, or its text |

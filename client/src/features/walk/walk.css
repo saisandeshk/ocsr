@@ -1,0 +1,19 @@
+/* The lines a stop is about. A tint, and a line at their left: the colours of the code stay as they are. */
+.monaco-editor .walk-lines {
+  background: color-mix(in srgb, var(--path) 9%, transparent);
+}
+.monaco-editor .walk-edge::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--path);
+}
+/* What the pointer rests on in the text, where it stands in the code. */
+.monaco-editor .walk-word {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--path) 34%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--path) 60%, transparent);
+}

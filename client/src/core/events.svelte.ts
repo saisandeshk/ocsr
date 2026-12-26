@@ -16,7 +16,7 @@ export function connect() {
     const all = socket("/ws/events");
     all.onmessage = (e) => {
       const { name, data } = JSON.parse(e.data);
-      age(name, name === "files" ? data.workspace : "");
+      age(name, name === "files" || name === "git" ? data.workspace : "");
       emit(name, data);
     };
   };

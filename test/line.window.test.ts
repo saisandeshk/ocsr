@@ -46,6 +46,7 @@ after(async () => {
 
 test("a workspace opens with one question", async () => {
   await a.page.locator(".home .last").waitFor();
+  await a.page.waitForLoadState("networkidle"); // the front page asks for the hunt of the day when it has nothing else to do
   asked = [];
   await go("/w/" + id);
   await a.page.locator(".view-line", { hasText: "first" }).waitFor();
@@ -155,6 +156,24 @@ test("without a line one writes on, opens the other tabs, answers a question, an
     return now.due + now.fresh === was.due + was.fresh - 2;
   });
   assert.ok(card);
+});
+
+test("without a line the palette says that the library is away, and looks again when it is back", async () => {
+  await go("/w/" + id);
+  await a.page.locator(".view-line").first().waitFor();
+  way.drop();
+  await a.page.locator("header .off").waitFor();
+  await a.page.keyboard.press("Control+k");
+  await a.page.keyboard.type("sticky");
+  const away = a.page.getByText("Its library is searched when it is back");
+  await away.waitFor();
+  assert.equal(await a.page.getByText("Nothing matches that").count(), 0);
+  await a.page.locator("#f0", { hasText: "Keep headings in view" }).waitFor(); // what the window knows is still found
+  asked = [];
+  way.mend();
+  await away.waitFor({ state: "detached" });
+  await until("another look", () => asked.some((x) => x.startsWith("GET /search?q=sticky")));
+  await a.page.keyboard.press("Escape");
 });
 
 test("what is said twice under one name is done once, with the same answer", async () => {

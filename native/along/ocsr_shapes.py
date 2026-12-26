@@ -12,7 +12,8 @@ OFTEN, PATIENT = 3, 20_000
 EVENTS = 200_000
 ARRAYS = ("torch", "numpy", "jax", "jaxlib", "tensorflow", "pandas", "polars", "scipy", "cupy", "mlx", "tinygrad")
 
-out, folder, tool = "", "", None
+# Where it is written: the path of a file, then the opened file, or a list.
+out, folder, tool, left = "", "", None, 0
 files, scopes, places = {}, {}, {}
 
 
@@ -199,18 +200,25 @@ def mine(name):
     if name in files:
         return files[name]
     files[name] = None
-    path = os.path.realpath(name)
-    if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
-        try:
-            with open(path, "rb") as f:
-                text = f.read(2_000_000)
-            if any(a.encode() in text for a in ARRAYS) or b"shape" in text:
-                import ast
+    path, text, cell = name, "", name.startswith("<cell ")
+    try:
+        if cell:
+            import linecache
 
-                files[name] = (path, ast.parse(text), None)
-                files[name] = (*files[name][:2], Reader(files[name][1]).scopes)
-        except Exception:
-            pass
+            # What a cell works with was imported in another.
+            text = "".join(linecache.getlines(name)) if any(a in sys.modules for a in ARRAYS) else ""
+        else:
+            path = os.path.realpath(name)
+            if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
+                with open(path, "rb") as f:
+                    text = f.read(2_000_000).decode(errors="replace")
+        if text and (cell or "shape" in text or any(a in text for a in ARRAYS)):
+            import ast
+
+            tree = compile(text, name, "exec", ast.PyCF_ONLY_AST | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+            files[name] = (path, tree, Reader(tree).scopes)
+    except Exception:
+        pass
     return files[name]
 
 
@@ -228,6 +236,8 @@ def write(what):
     import json
 
     global out
+    if isinstance(out, list):
+        return out.append(what)
     if isinstance(out, str):
         out = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     os.write(out, (json.dumps(what, ensure_ascii=False) + "\n").encode())
@@ -256,6 +266,10 @@ def look(step, frame):
 
 
 def started(code, _=None, frame=None):
+    # The body of a class makes no arrays, nor does a module that is only imported, as a rule. A large project imports hundreds,
+    # and none of them is read before one of its functions runs.
+    if not code.co_flags & 1 and (code.co_name != "<module>" or (frame or sys._getframe(2)).f_globals.get("__name__") != "__main__"):
+        return LEAVE
     s = scope_of(code)
     if s is None:
         return LEAVE
@@ -298,43 +312,63 @@ def returned(code, _, value, frame=None):
 
 
 def failed(kind, error, trace):
-    """The names on the line that failed, with what they held."""
-    import ast
-
-    at = None
+    """For each call that led there: the names on the line where it stands, with what they hold."""
+    calls = []
     while trace:
         found = mine(trace.tb_frame.f_code.co_filename)
         if found:
-            at = (trace.tb_frame, trace.tb_lineno, trace.tb_lasti, found)
+            calls.append((trace.tb_frame, trace.tb_lineno, trace.tb_lasti, found))
         trace = trace.tb_next
-    if not at:
-        return
-    frame, line, lasti, (path, tree, _) = at
+    for call in calls[-4:]:
+        values = held(*call)
+        if values:
+            write({"f": call[3][0], "l": call[1], "k": "crash", "v": values})
+
+
+def held(frame, line, lasti, found):
+    import ast
+
+    code, (_, tree, all_) = frame.f_code, found
     spot = None
-    if hasattr(frame.f_code, "co_positions"):
-        spot = next((p for i, p in enumerate(frame.f_code.co_positions()) if i == lasti // 2), None)
-    best = None
+    if hasattr(code, "co_positions"):
+        spot = next((p for i, p in enumerate(code.co_positions()) if i == lasti // 2), None)
+    exact = whole = None
     for node in ast.walk(tree):
-        if not getattr(node, "end_lineno", None) or not node.lineno <= line <= node.end_lineno:
-            continue
-        exact = spot and (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset) == spot
-        if exact or (best is None or not best[0]) and isinstance(node, ast.stmt) and not hasattr(node, "body"):
-            best = (exact, node)
-    values, seen = [], set()
+        if getattr(node, "end_lineno", None) and node.lineno <= line <= node.end_lineno:
+            if spot and (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset) == spot:
+                exact = node
+            elif isinstance(node, ast.stmt) and not hasattr(node, "body"):
+                whole = node
+    # The part that failed says most, and where it names nothing, its whole statement.
+    values = seen_in(frame, exact) or seen_in(frame, whole)
+    if not values:
+        # Nothing on the line itself, as with `raise`: then what the function was given.
+        given = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+        values = [v for v in (hold(frame, (name,)) for name in given) if v]
+    return values[:8]
+
+
+def seen_in(frame, tree):
+    import ast
+
+    names, seen = [], set()
     # `ast.walk` comes to `self.out` before it comes to the `self` in it.
-    for node in ast.walk(best[1]) if best else ():
-        path_ = dotted(node) if isinstance(node, (ast.Name, ast.Attribute)) else None
-        if not path_ or path_ in seen:
-            continue
-        seen.update(path_[:i] for i in range(1, len(path_) + 1))
-        value = reach(frame, path_)
-        said = describe(value, True) or many(value)
-        if not said and type(value) in (int, float, bool):
-            said = (repr(value), "")
-        if said:
-            values.append((node.lineno, node.col_offset, {"name": ".".join(path_), "text": " ".join(s for s in said if s)}))
-    if values:
-        write({"f": path, "l": line, "k": "crash", "v": [v for *_, v in sorted(values, key=lambda v: v[:2])][:8]})
+    for node in ast.walk(tree) if tree else ():
+        path = dotted(node) if isinstance(node, (ast.Name, ast.Attribute)) else None
+        if path and path not in seen:
+            seen.update(path[:i] for i in range(1, len(path) + 1))
+            names.append((node.lineno, node.col_offset, path))
+    # Of `x.shape[0]` it is `x` that tells something.
+    return [v for v in (hold(frame, path) or hold(frame, path[:-1]) for *_, path in sorted(names)) if v]
+
+
+def hold(frame, path):
+    # What a module has, `torch.inf`, is the same always.
+    value = reach(frame, path) if path and not isinstance(reach(frame, path[:1]), type(sys)) else None
+    said = describe(value, True) or many(value)
+    if not said and type(value) in (int, float, bool):
+        said = (repr(value), "")
+    return {"name": ".".join(path), "text": " ".join(s for s in said if s)} if said else None
 
 
 # ── Listening ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -353,9 +387,25 @@ def calm(f, otherwise=None):
 LEAVE = EVENT = None
 
 
-def begin(file, where):
-    global out, folder, tool, LEAVE, EVENT
-    out, folder = file, os.path.realpath(where) if where else ""
+def anew():
+    """Looks at every line again, as if it had never run: the next test begins."""
+    global left
+    left = EVENTS
+    out.clear()
+    places.clear()
+    for s in scopes.values():
+        if s:
+            s.calls = 0
+            for step in {*s.lines.values(), *([s.given] if s.given else [])}:
+                step.seen, step.told, step.last = 0, 0, None
+    if tool is not None:
+        sys.monitoring.restart_events()
+
+
+def begin(to, where):
+    """From now on, for the files in the folder `where`."""
+    global out, folder, tool, left, LEAVE, EVENT
+    out, folder, left = to, os.path.realpath(where) if where else "", EVENTS
     if not folder:
         return
     before = sys.excepthook
@@ -375,26 +425,24 @@ def begin(file, where):
         monitoring.register_callback(tool, EVENT.PY_RETURN, calm(returned, LEAVE))
         monitoring.set_events(tool, EVENT.PY_START)
         return
-    left = [EVENTS]
     ways = {"line": calm(lambda f, _: lined(f.f_code, f.f_lineno, f)), "return": calm(lambda f, v: returned(f.f_code, 0, v, f))}
 
     def inside(frame, event, value):
-        left[0] -= 1
-        if left[0] < 0:
-            sys.settrace(None)
+        global left
+        left -= 1
+        if left < 0:
             return None
         if event in ways:
             ways[event](frame, value)
         return inside
 
     def outside(frame, event, _):
-        left[0] -= 1
-        if left[0] < 0:
-            sys.settrace(None)
-        s = calm(scope_of)(frame.f_code)
-        if s is None or s.calls > 20:
-            return None
+        global left
+        left -= 1
+        if left < 0:
+            return sys.settrace(None) if isinstance(out, (str, int)) else None
         calm(started)(frame.f_code, 0, frame)
-        return inside
+        s = scopes.get(frame.f_code)
+        return inside if s and s.calls <= 20 else None
 
     sys.settrace(outside)

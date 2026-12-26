@@ -9,6 +9,7 @@
   import { tip } from "../../ui/tip";
   import { pictureOf } from "./dark";
   import { draw, inTurn, type Area } from "./engine";
+  import { Pointing } from "./pointing.svelte";
   import type { Box, Reading } from "./reading.svelte";
   import type { Rect } from "./text";
   let { r, box }: { r: Reading; box: Box } = $props();
@@ -208,6 +209,17 @@
     if (p) r.jump({ ...p, mark: true });
   }
 
+  // What the words themselves point to is shown beside them. A link of the file that lies there would only lead away.
+  const spots = $derived(
+    words
+      ? r.pointing.spots(n).map((s) => ({ s, key: Pointing.key(n, s), rects: r.rects(n, [n, s.at], [n, s.end]) }))
+      : [],
+  );
+  const over = (l: Rect, q: Rect) =>
+    Math.min(l.x + l.w, q.x + q.w) - Math.max(l.x, q.x) > Math.min(l.w, q.w) * 0.5 &&
+    Math.min(l.y + l.h, q.y + q.h) - Math.max(l.y, q.y) > Math.min(l.h, q.h) * 0.4;
+  const plain = $derived(links.filter((l) => l.url || !spots.some((x) => x.rects.some((q) => over(l, q)))));
+
   const inside = (a: [number, number], b: [number, number]) =>
     words && a[0] <= n && b[0] >= n ? r.rects(n, a, b) : [];
   const marks = $derived(
@@ -277,7 +289,7 @@
     {#key lit?.key}{#each litRects as q}<i class="flash" style={pct(q)}></i>{/each}{/key}
     {#each chosen as q}<i class="chosen" style={pct(q)}></i>{/each}
   </div>
-  {#each links as l}<a
+  {#each plain as l}<a
       href={l.url || "#page"}
       style={pct(l)}
       draggable="false"
@@ -286,6 +298,28 @@
       {@attach tip(l.url && !l.url.startsWith("mailto") ? l.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 90) : "")}
       onclick={(e) => follow(e, l)}
     ></a>{/each}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  {#each spots as { s, key, rects } (key)}<a
+      href="#page"
+      class={["spot", { on: r.pointing.is(n, s) }]}
+      data-spot={key}
+      draggable="false"
+      tabindex="-1"
+      role="button"
+      aria-haspopup="dialog"
+      aria-label={r.ready.get(n)?.text.slice(s.at, s.end).replace(/\s+/g, " ")}
+      onpointerenter={(e) => r.pointing.enter(n, s, e)}
+      onpointermove={(e) => r.pointing.move(e)}
+      onpointerleave={() => r.pointing.leave()}
+      onclick={(e) => {
+        e.preventDefault();
+        if (r.range) return;
+        if (r.pointing.is(n, s) && r.pointing.open!.held) r.pointing.shut();
+        else void r.pointing.show(n, s, true);
+      }}
+    >
+      {#each rects as q}<i style={pct(q)}></i>{/each}
+    </a>{/each}
   {#each marks.filter((x) => x.m.note && x.m.from[0] === n) as { m, rects } (m.id)}<button
       class={["pin", m.kind]}
       style:top={rects[0].y * 100 + "%"}
@@ -394,9 +428,20 @@
     border-radius: 3px;
     cursor: pointer;
   }
-  a:hover {
+  a:not(.spot):hover,
+  .spot:hover i,
+  .spot:focus i,
+  .on i {
     background: color-mix(in srgb, var(--path) 14%, transparent);
     box-shadow: 0 1.5px var(--path);
+  }
+  /* Its words may stand on two lines, so it is only what holds them together. */
+  .spot {
+    position: static;
+    outline: none;
+  }
+  .spot i {
+    border-radius: 3px;
   }
   .pin {
     position: absolute;

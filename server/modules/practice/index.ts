@@ -32,8 +32,9 @@ import type { Maker } from "../made/index.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
 import { Files, fromPython } from "../run/problems.ts";
-import { EVERYBODY, held, launch, room, words } from "../run/guard.ts";
+import { CALM, EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
+import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
@@ -76,10 +77,7 @@ class Warm {
         PYTHONDONTWRITEBYTECODE: "1",
         MPLBACKEND: "Agg",
         OMP_NUM_THREADS: "2",
-        // The threads of PyTorch and numpy wait for each other by turning in circles. On a machine that has other work the one that is
-        // waited for gets no turn then: a network that trains in two seconds took nine minutes beside eleven others, and twelve seconds
-        // when they sleep.
-        OMP_WAIT_POLICY: "PASSIVE",
+        ...CALM,
       },
     }));
     p.stdout!.on("data", (d) => {
@@ -320,6 +318,7 @@ export default function (app: App) {
         if (m.count !== undefined) out.total = m.count;
         if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
         if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
+        if (m.shapes?.length) out.shapes = gather(m.shapes, new Files(dir, folder));
       },
       signal,
     );

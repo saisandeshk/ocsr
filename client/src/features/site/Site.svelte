@@ -15,6 +15,7 @@
     ArrowLeft,
     ArrowRight,
     ArrowUp,
+    CirclePlay,
     Copy,
     Ellipsis,
     ExternalLink,
@@ -35,7 +36,7 @@
   import type { Place, SiteAsk, SiteSays } from "../../../../shared/helper";
   import { enter, portOf, through } from "../../../../shared/ports";
   import type { Route, Source } from "../../../../shared/types";
-  import { addressOf, type Look } from "../../../../shared/web";
+  import { addressOf, filmOf, filmsIn, type Look } from "../../../../shared/web";
   import { api } from "../../core/api";
   import { roadmap } from "../../core/atlas.svelte";
   import { command, run } from "../../core/commands.svelte";
@@ -208,7 +209,13 @@
   /** The other pages of a course that one follows are not another course. */
   const part = $derived(!!roadmap.own?.some((r) => within(url, r)));
   void roadmap.load();
-  const drawn = async () => (live ? await answer("page", { ask: "page" }) : "") || undefined;
+  let drawing: Promise<string | undefined> | null = null;
+  /** What the page shows, as HTML. Two that ask at once get the same. */
+  const drawn = () =>
+    (drawing ??= (live ? answer("page", { ask: "page" }) : Promise.resolve("")).then((html) => {
+      drawing = null;
+      return html || undefined;
+    }));
   $effect(() => {
     const to = page;
     if (!active || loading || bad || mine || part || !roadmap.own || (live && trail.i < 0)) return;
@@ -229,6 +236,35 @@
     return () => clearTimeout(t);
   });
   const track = async () => follow(url, await drawn());
+
+  /* ── Is there a film on it? ── */
+  /** The one that a page was made for, such as that of a lecture. */
+  let film = $state.raw({ page: "", url: "" });
+  $effect(() => {
+    const to = page;
+    if (!active || loading || bad || mine || (live && trail.i < 0)) return;
+    if (untrack(() => film.page) === to) return;
+    let t = 0;
+    // Players are put into a page by its scripts, a moment later.
+    const look = (wait: number, last: boolean) => {
+      t = window.setTimeout(async () => {
+        const html = await drawn();
+        const films = html ? filmsIn(html, url) : ((await ask(url))?.films ?? []);
+        if (to !== page) return;
+        if (films.length || last) film = { page: to, url: filmOf(films) };
+        else look(2500, true);
+      }, wait);
+    };
+    look(700, !live);
+    return () => clearTimeout(t);
+  });
+  /** With its transcript, its chapters and questions. On a route it is the same step. */
+  async function watch() {
+    const s = await identify(film.url);
+    if (!s) return;
+    const { step } = source;
+    desk.add({ ...s, ...(step ? { step, title: source.title } : {}) }, { after: id });
+  }
   /** For what is new it has to come anew: it may have been open since last week. */
   async function renew(r: Route) {
     const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -771,6 +807,15 @@
           onclick={() => void take(url, { type })}
         >
           <span class="get">Get the {offer.what === "folder" || offer.what === "file" ? offer.what : "code"}</span>
+        </Button>{/if}
+      {#if film.url && film.page === page}<Button
+          look="quiet"
+          size="s"
+          icon={CirclePlay}
+          about="In the desk's own player: with what is said, line by line, its chapters, notes and questions"
+          onclick={() => void watch().catch(fail)}
+        >
+          <span class="get">Watch the film</span>
         </Button>{/if}
       {#if known && known !== trip.route}<Button
           look="quiet"

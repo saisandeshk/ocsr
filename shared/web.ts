@@ -4,6 +4,7 @@ import type { Line } from "./helper.ts";
 export type Look = {
   /** Whether the page lets itself be shown inside another one. */
   frame: "yes" | "no";
+  /** The addresses of the films that stand in it. */ films?: string[];
   title: string;
   /** A small picture, as a data address. */
   icon: string;
@@ -69,7 +70,8 @@ export function clipOf(href: string | URL): Clip | null {
           : /^(shorts|live|embed|v)$/.test(first)
             ? second
             : "";
-    if (id && /^[\w-]{11}$/.test(id))
+    // "videoseries" stands where a player shows a whole playlist.
+    if (id && /^[\w-]{11}$/.test(id) && id !== "videoseries")
       return { on: "youtube", id, ...list, ...when, ...(first === "shorts" ? { tall: true } : {}) };
     return "list" in list && (first === "playlist" || first === "watch" || first === "embed")
       ? { on: "youtube", id: "", ...list }
@@ -98,6 +100,35 @@ export function clipUrl(c: Clip, at = 0) {
   return c.on === "vimeo"
     ? `https://vimeo.com/${c.id}${c.hash ? "/" + c.hash : ""}${t ? `#t=${t}s` : ""}`
     : c.id + (t ? "#t=" + t : "");
+}
+
+/** The films that stand in a page, by its HTML: in a frame, in a player of its own, or as a file. What plays without end is decoration. */
+export function filmsIn(html: string, base: string): string[] {
+  const out = new Map<string, string>();
+  const add = (href?: string) => {
+    const url = href && URL.parse(href.replaceAll("&amp;", "&").replaceAll("\\/", "/"), base);
+    const c = url ? clipOf(url) : null;
+    if (c?.id) out.set(c.id, clipUrl({ ...c, list: undefined }));
+  };
+  for (const [tag, kind] of html
+    .replace(/<!--[^]*?-->/g, "")
+    .matchAll(/<(iframe|video|video-js|source|lite-youtube)\b[^>]*>/gi)) {
+    const of = (name: string) =>
+      new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find(Boolean);
+    if (/\sloop\b/i.test(tag)) continue;
+    const id = /^lite/i.test(kind) && of("videoid");
+    if (id) add("https://www.youtube.com/watch?v=" + id);
+    add(of("src") ?? of("data-src"));
+    // Some players are told in their own words what to show.
+    add(/"src"\s*:\s*"([^"]+)"/.exec(of("data-setup")?.replaceAll("&quot;", '"') ?? "")?.[1]);
+  }
+  return [...out.values()];
+}
+/** The one that a page was made for, such as that of a lecture. Beside a film from YouTube, files are its small moving pictures. */
+export function filmOf(films: string[]): string {
+  const apart = films.filter((f) => clipOf(f)?.on !== "file");
+  const of = apart.length ? apart : films;
+  return of.length === 1 ? of[0] : "";
 }
 
 /** One address for the same thing: whatever list is around a video, and whatever place on a page it leads to. */

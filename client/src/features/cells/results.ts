@@ -11,6 +11,7 @@ export type Host = {
     ref?: string;
     url?: string;
   };
+  /** The code they come from. */ program?: () => string;
   /** Those of the file. */ controls?: Controls;
   /** Goes to the line of a call; without it calls are only words. */ open?: (c: Call) => void;
   /** How a cell is called, and the line in the file, when it still stands there. */ place?: (

@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { SlidersHorizontal } from "@lucide/svelte";
+  import { tick } from "svelte";
   import { command } from "../core/commands.svelte";
   import { prefs, setPref, type Prefs } from "../core/prefs.svelte";
-  import { slots } from "../core/registry";
+  import { registerFinder, slots } from "../core/registry";
+  import { arrows } from "../ui/arrows";
   import Choice from "../ui/Choice.svelte";
   import Dialog from "../ui/Dialog.svelte";
   import Lazy from "../ui/Lazy.svelte";
@@ -20,18 +23,63 @@
     { value: "light", label: "Light" },
     { value: "system", label: "Match laptop" },
   ];
-  const flags: [keyof Prefs, string, string][] = [
-    ["vim", "Vim keys", "Modal editing, with a line for commands"],
-    ["inlay", "Hints in the code", "Parameter names and inferred types"],
-    ["shapes", "Shapes of arrays", "After a run, what each line of a Python program made"],
-    ["minimap", "Minimap", "A small view of the whole file"],
-    ["wrap", "Wrap long lines", ""],
-    ["ligatures", "Ligatures", "Draw != and -> as one sign"],
-    ["formatOnSave", "Format when saving", "With the language's own formatter"],
-    ["tidy", "Tidy when saving", "Removes spaces at line ends, never while you type"],
-    ["sticky", "Keep headings in view", "The function you are in stays at the top"],
-    ["relative", "Count lines from the cursor", "For jumping by number"],
+  /** Its name, what it means, and the other words it is looked for with. */
+  const flags: [keyof Prefs, string, string, string][] = [
+    ["vim", "Vim keys", "Modal editing, with a line for commands", "mode modal vi"],
+    ["inlay", "Hints in the code", "Parameter names and inferred types", "inlay types"],
+    ["shapes", "Shapes of arrays", "After a run, what each line of a Python program made", ""],
+    ["minimap", "Minimap", "A small view of the whole file", "mini map"],
+    ["wrap", "Wrap long lines", "", "word wrap"],
+    ["ligatures", "Ligatures", "Draw != and -> as one sign", "font"],
+    ["formatOnSave", "Format when saving", "With the language's own formatter", "format on save"],
+    ["tidy", "Tidy when saving", "Removes spaces at line ends, never while you type", "trailing whitespace on save"],
+    ["sticky", "Keep headings in view", "The function you are in stays at the top", "sticky scroll"],
+    ["relative", "Count lines from the cursor", "For jumping by number", "relative line numbers"],
   ];
+  // Whoever types "vim" or "font size" into the palette is after a setting, and is brought to it.
+  registerFinder({
+    id: "settings",
+    heading: "Settings",
+    order: 62,
+    find: (q) => {
+      const t = q.toLowerCase().split(/\s+/).join(" ");
+      if (t.length < 3) return [];
+      const all: [page: string, title: string, about: string, also: string][] = [
+        ["look", "Reading size", "", "font size text"],
+        ["look", "Dark pages", "For PDFs and websites that only come in white", ""],
+        ["look", "Pause videos while I type", "", ""],
+        ["editor", "Code size", "", "font size text"],
+        ["editor", "Indent", "", "tab size tabs spaces"],
+        ...flags.map(([, l, n, a]): [string, string, string, string] => ["editor", l, n, a]),
+        ["keys", "Keys", "", "shortcuts keybindings hotkeys keyboard"],
+        ...slots
+          .filter((s) => s.place === "settings")
+          .map((s): [string, string, string, string] => [s.id, s.title || s.id, "", s.also ?? ""]),
+      ];
+      const name = new Map(pages.map(([id, label]) => [id, label]));
+      return all
+        .filter(([, title, , also]) => {
+          const words = ` ${title} ${also} `.toLowerCase();
+          return title.toLowerCase().startsWith(t) || t.split(" ").every((w) => words.includes(` ${w} `));
+        })
+        .map(([id, title, about]) => ({
+          title,
+          text: about || undefined,
+          note: name.get(id) === title ? undefined : name.get(id),
+          also: [t],
+          icon: SlidersHorizontal,
+          run: () => show(id, title),
+        }));
+    },
+  });
+  let el = $state<HTMLElement>();
+  async function show(id: string, title: string) {
+    page = id;
+    open = true;
+    await tick();
+    const row = [...(el?.querySelectorAll(".row") ?? [])].find((r) => r.textContent!.trim().startsWith(title));
+    row?.querySelector<HTMLElement>("[aria-pressed=true], input, button:last-of-type")?.focus();
+  }
   command(
     {
       id: "settings.open",
@@ -47,7 +95,7 @@
       id: "look.theme",
       title: "Switch between dark and light",
       group: "View",
-      also: "theme",
+      also: "theme light dark color",
       run: () => setPref("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"),
     },
   );
@@ -60,7 +108,7 @@
   </div>{/snippet}
 <Dialog bind:open title="Settings" width={680}>
   <div class="cols">
-    <nav aria-label="Settings">
+    <nav aria-label="Settings" {@attach arrows(true)}>
       {#each pages as [id, label]}<!-- svelte-ignore a11y_autofocus --><button
           autofocus={page === id}
           aria-current={page === id ? "page" : undefined}
@@ -69,7 +117,7 @@
           {label}
         </button>{/each}
     </nav>
-    <div class="page">
+    <div class="page" bind:this={el}>
       {#if page === "look"}<div class="row">
           <span>Theme</span>
           <Choice label="Theme" value={prefs.theme} options={themes} onpick={(v) => setPref("theme", v)} />
@@ -144,6 +192,7 @@
   .page {
     overflow: auto;
     scrollbar-gutter: stable; /* what stands at the right stays there from one page to the next */
+    padding-right: 4px; /* for the ring around a switch */
   }
   .page :global(.row) {
     display: flex;

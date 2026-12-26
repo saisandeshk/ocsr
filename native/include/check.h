@@ -51,7 +51,8 @@ static void check_true(bool ok, const char *what, int line) { if (!ok) check_fai
 static void check_ints(long long a, long long b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, "%lld", a); snprintf(y, sizeof y, "%lld", b); check_fail(l, w, "==", x, y); }
 static void check_uints(unsigned long long a, unsigned long long b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, "%llu", a); snprintf(y, sizeof y, "%llu", b); check_fail(l, w, "==", x, y); }
 static void check_reals(double a, double b, const char *w, int l) { char x[40], y[40]; if (a == b || fabs(a - b) <= 1e-9 * fmax(fabs(a), fabs(b))) return; snprintf(x, sizeof x, "%.12g", a); snprintf(y, sizeof y, "%.12g", b); check_fail(l, w, "is close to", x, y); }
-static void check_places(const void *a, const void *b, const char *w, int l) { char x[32], y[32]; if (a == b) return; snprintf(x, sizeof x, a ? "%p" : "NULL", a); snprintf(y, sizeof y, b ? "%p" : "NULL", b); check_fail(l, w, "==", x, y); }
+/* An address says nothing by itself: the one that is expected is shown as the test writes it, &row[2]. That text stands behind the zero of w. */
+static void check_places(const void *a, const void *b, const char *w, int l) { char x[32], y[160]; if (a == b) return; snprintf(x, sizeof x, a ? "%p" : "NULL", a); snprintf(y, sizeof y, !b ? "NULL" : a ? "%s (%p)" : "%s", w + strlen(w) + 1, b); check_fail(l, w, "==", x, y); }
 static void check_strings(const char *a, const char *b, const char *w, int l) { if (a == b || (a && b && !strcmp(a, b))) return; check_fail(l, w, "is", a ? a : "NULL", b ? b : "NULL"); }
 static void check_bytes(const void *a, const void *b, size_t n, const char *w, int l) { char x[200] = "", y[200] = ""; if (!memcmp(a, b, n)) return; size_t i = 0; while (((const unsigned char *)a)[i] == ((const unsigned char *)b)[i]) i++; size_t from = i > 4 ? i - 4 : 0; for (size_t k = from; k < n && k < from + 16; k++) { sprintf(x + strlen(x), "%02x ", ((const unsigned char *)a)[k]); sprintf(y + strlen(y), "%02x ", ((const unsigned char *)b)[k]); } char op[64]; snprintf(op, sizeof op, "bytes %zu to %zu are", from, from + 15 < n ? from + 15 : n - 1); check_fail(l, w, op, x, y); }
 
@@ -72,7 +73,7 @@ template <class A, class B> void check_same(const A &a, const B &b, const char *
 #define CHECK_EQ(got, want) check_same((got), (want), #got, __LINE__)
 #else
 /* Whole numbers of any type, characters, real numbers and pointers. */
-#define CHECK_EQ(got, want) _Generic((got), float: check_reals, double: check_reals, unsigned char: check_uints, unsigned short: check_uints, unsigned: check_uints, unsigned long: check_uints, unsigned long long: check_uints, bool: check_ints, char: check_ints, signed char: check_ints, short: check_ints, int: check_ints, long: check_ints, long long: check_ints, default: check_places)((got), (want), #got, __LINE__)
+#define CHECK_EQ(got, want) _Generic((got), float: check_reals, double: check_reals, unsigned char: check_uints, unsigned short: check_uints, unsigned: check_uints, unsigned long: check_uints, unsigned long long: check_uints, bool: check_ints, char: check_ints, signed char: check_ints, short: check_ints, int: check_ints, long: check_ints, long long: check_ints, default: check_places)((got), (want), #got "\0" #want, __LINE__)
 #endif
 #define CHECK_STR(got, want) check_strings((got), (want), #got, __LINE__)
 #define CHECK_MEM(got, want, size) check_bytes((got), (want), (size), #got, __LINE__)

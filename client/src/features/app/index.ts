@@ -47,7 +47,14 @@ async function receive(sent: Sent[]) {
 if (helper.app) {
   mount(Menu, { target: document.body });
   on("app-files", (m: { files: Sent[] }) => void receive(m.files).catch(fail));
-  registerSlot({ place: "settings", id: "app", order: 80, title: "This app", load: () => import("./Settings.svelte") });
+  registerSlot({
+    place: "settings",
+    id: "app",
+    order: 80,
+    title: "This app",
+    also: "zoom scale",
+    load: () => import("./Settings.svelte"),
+  });
   registerSlot({
     place: "bar",
     id: "lost",

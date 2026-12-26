@@ -51,6 +51,7 @@ type Live = {
   lesson?: string;
   shapes?: Shapes;
   curves?: Curves;
+  /** What it was started with, and its text. */ program?: string;
 };
 export type StartOptions = {
   cols?: number;
@@ -82,13 +83,21 @@ export default function (app: App) {
   const builder = new Builder(app);
   const pg = new Postgres(app);
   const plots = new Plots(app);
-  const runs = new Runs(app);
+  const runs = new Runs(app, (workspace, path) => {
+    const l = rooms.get(workspace)?.now;
+    return l?.program && l.state.began && l.state.path === path && l.state.phase === "running"
+      ? { at: l.state.began, program: l.program }
+      : null;
+  });
   const live = new Map<string, Live>();
   void guard();
   // Once a day, and a while after the start.
   // What the tests of the exercises were built with belongs to all workspaces.
   const there = (id: string) => id === "practice" || existsSync(join(home, "workspaces", id));
-  const clean = () => void sweep([join(cache, "build"), join(cache, "debug")], there);
+  const clean = () => {
+    void sweep([join(cache, "build"), join(cache, "debug")], there);
+    runs.clean(there);
+  };
   const often = [setTimeout(clean, 120_000).unref(), setInterval(clean, 86_400_000).unref()];
   app.onClose(() => often.forEach((t) => clearInterval(t)));
 
@@ -199,7 +208,7 @@ export default function (app: App) {
         drawing = plots.begin(workspace, b.env ?? {}, (list) => set({ plots: list }));
         if (!counts && !watches) l.shapes = new Shapes(drawing.dir, dir, files, (shapes) => on({ shapes }));
       }
-      const program = `${request.args ?? ""}\n${readFileSync(entry, "utf8")}`;
+      const program = (l.program = `${request.args ?? ""}\n${readFileSync(entry, "utf8")}`);
       if (!lesson && !o.plain) l.curves = new Curves(program, (curves) => on({ curves }));
       const name = b.exe && "./" + basename(b.files[0]).replace(/\.\w+$/, "");
       const watching =
@@ -308,6 +317,7 @@ export default function (app: App) {
         sanitize,
         asked: l.stopped,
         drew,
+        built: b.problems,
       });
       if (end.crash) l.shapes?.explain(end.crash);
       if (l.curves) runs.keep(workspace, request.path, l.state.began ?? Date.now(), !!end.ok, program, l.curves.tables);

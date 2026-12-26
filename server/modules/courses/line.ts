@@ -1,5 +1,4 @@
 // Which line of the map a course is on: that of the stations which name it, or whose words it uses most. It only gives the color.
-import type { Course } from "../../../shared/course.ts";
 import type { Atlas, Topic } from "../../../shared/types.ts";
 import { addressOf } from "../../../shared/web.ts";
 
@@ -31,7 +30,8 @@ const codes = (s: string) =>
     c.replace(/[ -]/g, ""),
   );
 
-export function lineOf(atlas: Atlas, course: Pick<Course, "url" | "title" | "stages">): string | undefined {
+type Named = { url: string; title: string; stages: { steps: { title: string }[] }[] };
+export function lineOf(atlas: Atlas, course: Named): string | undefined {
   const at = addressOf(course.url);
   const host = site(course.url);
   const code = codes(course.title);

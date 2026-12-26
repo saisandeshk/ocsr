@@ -5,11 +5,12 @@
   import { flushSync } from "svelte";
   import { command, commands, keysOf, run } from "../core/commands.svelte";
   import { desk, identify, openLink } from "../core/desk.svelte";
+  import { link } from "../core/events.svelte";
   import { finders, lookups, sourceViews, type Found } from "../core/registry";
   import { pieces } from "../../../shared/search";
   import { fail } from "../core/toast.svelte";
   import { pretty } from "../ui/tip";
-  type Row = Omit<Found, "run"> & { also?: string[]; run: (beside?: boolean) => unknown };
+  type Row = Omit<Found, "run"> & { run: (beside?: boolean) => unknown };
   type Group = { id: string; heading: string; rows: Row[] };
   let open = $state(false);
   let q = $state("");
@@ -85,10 +86,13 @@
           .join(" ")
       : "",
   );
+  /** Without the machine only what this window knows is found. That is said, and once it is back it is looked for again. */
+  const away = $derived(!link.up && link.tries > 1);
   let asked = "";
   $effect(() => {
     if (!open) return void (asked = "");
     void able;
+    void away;
     const text = q.trim();
     const mode = only;
     const stop = new AbortController();
@@ -97,6 +101,7 @@
     if (asked !== `${mode}\n${q}`) {
       at = 0;
       waiting = null;
+      el.querySelector("#found")?.scrollTo(0, 0);
     }
     asked = `${mode}\n${q}`;
     ready = "\0";
@@ -193,8 +198,15 @@
           return title === plain(text) ? 2 : title.startsWith(plain(text)) || r?.also?.includes(plain(text)) ? 1 : 0;
         };
         const named = (r: Row) => words.every((w) => r.title.toLowerCase().includes(w));
+        // A sentence somebody remembers stands where it is found word for word, before what only has its words.
+        const literal = (r: Row) =>
+          words.length > 2 && ` ${plain(r.text ?? (r.passage ? r.title : ""))}`.includes(" " + plain(text));
         const best = (l: List) =>
-          l.first && l.rows.some(named) ? 3 : l.rows.some((r) => near(r) === 2) ? 2 : near(l.rows[0]);
+          l.first && l.rows.some(named)
+            ? 3
+            : l.rows.some((r) => near(r) === 2)
+              ? 2
+              : near(l.rows[0]) || Number(l.rows.some(literal));
         const place = (id: string) => finders.findIndex((f) => f.id === id) >>> 0;
         const ranked = (lists: List[]) => {
           for (const l of lists) l.rows.sort((a, b) => Number(near(b) === 2) - Number(near(a) === 2));
@@ -368,13 +380,15 @@
                 </span>{/if}{#if r.note}<small class="cut">{r.note}</small>{/if}{#if r.keys}<kbd>
                   {pretty(r.keys)}
                 </kbd>{/if}
-            </button>{/each}{:else}{#if q.trim() && !busy}<p class="none">
+            </button>{/each}{:else}{#if q.trim() && !busy && !(away && !only)}<p class="none">
               {lookup
                 ? (lookup.none ?? "Nothing matches that.")
                 : only === "link"
                   ? "That does not look like an address."
                   : "Nothing matches that."}
-            </p>{/if}{/each}
+            </p>{/if}{/each}{#if away && !only && q.trim()}<p class="none">
+            Your machine is not answering. Its library is searched when it is back.
+          </p>{/if}
       </div>
     </div>{/if}
 </dialog>

@@ -1,9 +1,9 @@
 // Programs with one mistake: the one of today, and opening one where it belongs.
 import type { Hunt, HuntPage, HuntToday } from "../../../../shared/hunts";
 import { langName } from "../../../../shared/syntax";
-import type { Topic, Workspace, WorkspaceCard } from "../../../../shared/types";
+import type { Topic, WorkspaceCard } from "../../../../shared/types";
 import { api, enc } from "../../core/api";
-import { desk } from "../../core/desk.svelte";
+import { desk, make } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { go, route } from "../../core/router.svelte";
 import { fail } from "../../core/toast.svelte";
@@ -34,11 +34,7 @@ export async function openHunt(id: string, topic?: Topic) {
       (w) => !w.topic && !w.route && w.sources.some((s) => s.kind === "hunt"),
     );
     if (own) return await openIn(own.id, t);
-    const w = await api.post<Workspace>("/workspaces", {
-      name: "Find the mistake",
-      sources: [{ ...t, id: crypto.randomUUID().slice(0, 8) }],
-    });
-    go("/w/" + w.id);
+    go("/w/" + (await make({ name: "Find the mistake", sources: [t] })).id);
   } catch (e) {
     fail(e);
   }

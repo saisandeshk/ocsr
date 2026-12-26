@@ -5,7 +5,7 @@ import { api, type ApiError } from "./api";
 import { on } from "./events.svelte";
 import { fail } from "./toast.svelte";
 
-type Deed = { id: string; method: "post" | "put" | "del"; path: string; body?: unknown };
+type Deed = { id: string; method: "post" | "put" | "patch" | "del"; path: string; body?: unknown };
 const prefix = "ocsr:sure:";
 /** Whoever holds the lock of this name is here, and sends its own. */
 const mine = prefix + crypto.randomUUID();

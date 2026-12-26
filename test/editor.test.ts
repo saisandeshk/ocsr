@@ -127,6 +127,14 @@ test("in the file of an exercise one writes where it is empty, and not at the to
   assert.equal(over("struct bytes {\n    int todo;\n};\n"), "int todo;");
   assert.deepEqual(over("-- TODO: Return every row.\n\n"), [2, 1]);
   assert.deepEqual(over('def f(x):\n    """Says x."""\n'), [2, 18]);
+  // In C the lines that keep the compiler quiet go with it. What the function returns until then stays.
+  const c = (body: string) => over(`int *top(int *a, int n)\n{\n${body}    return NULL;\n}\n`);
+  assert.equal(c("    /* your code */\n    (void)a;\n    (void)n;\n"), "/* your code */\n    (void)a;\n    (void)n;");
+  assert.equal(c("    // Your code here.\n"), "// Your code here.");
+  assert.equal(c("    (void)a, (void)n;\n"), "(void)a, (void)n;");
+  assert.equal(c("    /* Walk from the end. */\n    (void)a;\n"), "(void)a;");
+  assert.equal(c("    (void)printf;\n    int b = 1; /* your code */\n"), "(void)printf;");
+  assert.equal(c("    int b = (void)a, 1;\n"), null);
   // A program that runs already is read from its top.
   assert.equal(over("def f(x):\n    # Right, but too slow.\n    return sorted(x)[0]\n"), null);
   assert.equal(over(""), null);
@@ -565,6 +573,12 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
   await key("Tab");
   await type("7");
   await until(() => disk("src/list.h")!.endsWith("int n = 7;"), "the snippet with its stops");
+  // A star replaces what is selected, as any other key does.
+  await key("Escape", "Control+End");
+  await type("\nold");
+  await key("Control+Shift+ArrowLeft");
+  await type("*p = 1;");
+  await until(() => disk("src/list.h")!.endsWith("int n = 7;\n*p = 1;"), "a star over a word");
   await d.api("PATCH", "/prefs", { vim: true });
   await page.reload();
   await page.locator(".view-line").first().waitFor();
@@ -572,6 +586,13 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
   await code();
   await type("ggOint first;");
   await key("Escape");
+  await type("2");
+  await until(
+    async () => /NORMAL\s*2/.test(await status()),
+    "a number that waits for its command, and no Esc before it",
+  );
+  await key("Escape");
+  assert.doesNotMatch(await status(), /Esc/);
   await type(":w");
   await key("Enter");
   await until(() => disk("src/list.h")!.startsWith("int first;\n"), ":w");

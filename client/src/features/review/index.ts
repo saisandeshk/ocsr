@@ -25,7 +25,14 @@ registerSlot({
   load: () => import("./Again.svelte"),
   when: () => !!review.build,
 });
-registerSlot({ place: "settings", id: "review", order: 40, title: "Reviews", load: () => import("./Settings.svelte") });
+registerSlot({
+  place: "settings",
+  id: "review",
+  order: 40,
+  title: "Reviews",
+  also: "cards",
+  load: () => import("./Settings.svelte"),
+});
 registerSlot({ place: "bar", id: "make-card", order: 0, load: () => import("./Make.svelte") });
 command(
   {

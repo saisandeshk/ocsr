@@ -109,7 +109,7 @@ export type FromHelper =
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
   /** In the app: a key that could be a shortcut was pressed in a site, and no page there could hear it. */
-  | { on: "press"; key: Press; id: string }
+  | { on: "press"; key: Press; id?: string }
   | { on: "site"; id: string; say: SiteSays }
   | { on: "captions"; video: string; lang: string; lines: Line[] }
   /** Without `data`: the site gave no file. */

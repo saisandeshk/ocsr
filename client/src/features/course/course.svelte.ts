@@ -1,4 +1,5 @@
 // Following a course: from the page that is open, or a pasted address, to a route of one's own, and what one does with it later.
+import type { BookCourse } from "../../../../shared/chapters";
 import type { Course } from "../../../../shared/course";
 import type { Route, RouteDraft, Source } from "../../../../shared/types";
 import { addressOf, clipOf, clipUrl } from "../../../../shared/web";
@@ -29,8 +30,13 @@ export function within(url: string, { own }: Route) {
   return !!a && a.host === b?.host && b.pathname.startsWith(a.pathname.replace(/[^/]*$/, ""));
 }
 
-export type Found = { course: Course; path?: string };
+export type Found<C = Course> = { course: C; path?: string };
 const found = new Map<string, Promise<Found>>();
+/** The route that goes through this book. */
+export const through = (book: string) =>
+  roadmap.own?.find((r) => r.stages.some((g) => g.steps.some((s) => s.links?.some((l) => l.ref === book && l.at))));
+/** Its chapters and sections. */
+export const readBook = (book: string) => api.post<Found<BookCourse>>("/routes/read", { book });
 /** The course on a page. `html`: the page as it is open here, which shows more than the server would get. */
 export function read(url: string, html?: string): Promise<Found> {
   const had = found.get(url);
@@ -51,6 +57,13 @@ export function follow(url: string, html?: string) {
   space = w && !w.topic && !w.route && w.sources.length === 1 && w.sources[0].url ? w.id : "";
   void read(url, html).catch(() => {}); // the screen says what went wrong
   go("/follow?url=" + encodeURIComponent(url));
+}
+
+/** The same for a book of the library: the route goes through its chapters. */
+export function followBook(book: string) {
+  const w = desk.ws;
+  space = w && !w.topic && !w.route && w.sources.length === 1 && w.sources[0].ref === book ? w.id : "";
+  go("/follow?book=" + book);
 }
 
 /** Keeps a new route, makes it the goal, and shows its page. */

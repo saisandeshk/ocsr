@@ -126,5 +126,5 @@ export function certain<T extends Said>(list: T[], text: string): T[] {
 export function telling(hint: { kind?: number; label: string | { value: string }[] }) {
   if (hint.kind !== 1) return true;
   const label = typeof hint.label === "string" ? hint.label : hint.label.map((p) => p.value).join("");
-  return label.length < 34 && !/\b(Any|Unknown|_\w+)\b/.test(label);
+  return label.length < 34 && !/\b(Any|Unknown|Incomplete|_\w+)\b/.test(label);
 }

@@ -1,6 +1,7 @@
 // The words the server and the client share. Change these with care: every module speaks them.
 import type { CourseLink, LinkKind, What } from "./course.ts";
 import type { Control, Output } from "./cells.ts";
+import type { Place as Spot } from "./pdf.ts";
 
 /** Something open on the reading side of a workspace. */
 export type SourceKind =
@@ -21,6 +22,8 @@ export type SourceKind =
   | "quiz"
   /** An exercise that is being made (features/made). It becomes a problem when it is done. */
   | "making"
+  /** A way through the code of the workspace (features/walk). `ref` is which. */
+  | "walk"
   /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
   | "files";
 export type Source = {
@@ -225,8 +228,16 @@ export type RouteStep = {
   /** On a route of one's own: what it is, and all there is for it, in the order in which one takes it. */ what?: What;
   links?: RouteLink[];
 };
-/** `url` for anything from the web, else `as` and `ref`: something that the desk has itself. */
-export type RouteLink = Omit<CourseLink, "url"> & { key: string; url?: string; as?: SourceKind; ref?: string };
+/** `url` for anything from the web, else `as` and `ref`: something that the desk has itself. In a book `at` and `to` say from where to
+ *  where, since many steps are in one book. */
+export type RouteLink = Omit<CourseLink, "url"> & {
+  key: string;
+  url?: string;
+  as?: SourceKind;
+  ref?: string;
+  at?: Spot;
+  to?: Spot;
+};
 export type RouteStage = {
   title: string;
   text: string;

@@ -17,7 +17,14 @@ registerSlot({
 });
 registerSlot({ place: "bar", id: "ask", order: 45, load: () => import("./Open.svelte") });
 registerSlot({ place: "bar", id: "who", order: 0, load: () => import("./Who.svelte") });
-registerSlot({ place: "settings", id: "ask", order: 45, title: "Asking", load: () => import("./Settings.svelte") });
+registerSlot({
+  place: "settings",
+  id: "ask",
+  order: 45,
+  title: "Asking",
+  also: "who helps help me answers helper assistant claude codex account",
+  load: () => import("./Settings.svelte"),
+});
 
 command({
   id: "ask.open",

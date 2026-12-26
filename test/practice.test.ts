@@ -3,7 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { differ, type Checked } from "../shared/practice.ts";
+import { asks, differ, type Checked } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -34,6 +34,18 @@ test("where a number has to be about right, only what is far off is a difference
   );
   assert.equal(d.b.map((p) => p[0]).join(""), "about [-3.0, 2.0, 1.0]");
   assert.deepEqual(marked(differ("2.0001", "about 2.0").a), ["2.0001"], "when that is all there is, it is told");
+  const n = differ("[nan,  0.]", "about [1.0, 0.0]");
+  assert.deepEqual([marked(n.a), marked(n.b)], [["nan"], ["1.0"]], "numpy fills its columns with spaces");
+});
+test("a test that asks for more than 0.15 does not say that it expects 0.15", () => {
+  assert.deepEqual(["==", undefined, ">", "<=", "!=", "in"].map(asks), [
+    "Expected",
+    "Expected",
+    "More than",
+    "At most",
+    "Not",
+    "In",
+  ]);
 });
 test("differences are told word by word", () => {
   const x = differ("the 3 cats", "the 4 cats");
@@ -99,7 +111,7 @@ test("whoever is stuck in an exercise can see a solution, in the language it was
   // One that is checked by its output alone, and for which we have written none.
   assert.equal((await d.api("GET", "/doc/oser/unix/cat/solution")).status, 404);
 });
-test("the rows of an array stand under each other", async (t) => {
+test("a small array stands in the call as one would type it, and the rows of a larger one under each other", async (t) => {
   if (!here) return t.skip();
   const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(
     (f: any) => f.path === "_load.py",
@@ -109,10 +121,14 @@ test("the rows of an array stand under each other", async (t) => {
     "rows/_load.py": loader.text,
     "rows/solution.py": "def twice(k, a):\n    return a\n",
     "rows/tests.py":
-      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_it():\n    assert twice(7, np.eye(2)).sum() == 4\n",
+      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_small():\n    assert twice(7, np.eye(2)).sum() == 4\n\ndef test_large():\n    assert twice(7, a=np.arange(70.).reshape(7, 10)).sum() == 4\n",
   });
-  const call = (await check("rows/solution.py")).results[0].call!.split("\n");
-  assert.equal(call[0].indexOf("[1."), call[1].indexOf("[0."));
+  const [small, large] = (await check("rows/solution.py")).results.map((r) => r.call!);
+  assert.equal(small, "twice(7, [[1., 0.], [0., 1.]])");
+  const lines = large.split("\n");
+  assert.deepEqual([lines[0], lines[1], lines.at(-1)], ["twice(", "  k=7,", ")"]);
+  assert.match(lines[2], /^  a=\[\[ ?0\.,/);
+  assert.equal(lines[3].indexOf("["), lines[2].indexOf("[") + 1);
 });
 test("a mistake in your own code is shown in your own code, and an endless loop ends", async () => {
   await write({
@@ -170,7 +186,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
   try {
     writeFileSync(
       join(dir, "t.c"),
-      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\n',
+      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\nTEST(places) { int row[3] = { 0 }, *none = NULL; CHECK_EQ(none, &row[2]); }\nTEST(other_places) { int row[3] = { 0 }; CHECK_EQ(&row[1], &row[2]); }\nTEST(no_place) { int row[3] = { 0 }; CHECK_EQ(&row[1], NULL); }\n',
     );
     mkdirSync(join(dir, "o"));
     execFileSync("gcc", [
@@ -194,7 +210,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l));
-    assert.equal(r[0].count, 6);
+    assert.equal(r[0].count, 9);
     const by = Object.fromEntries(r.slice(1).map((x) => [x.test, x]));
     assert.equal(by.numbers_agree.ok, true);
     assert.deepEqual([by.they_do_not.why.got, by.they_do_not.why.want, by.they_do_not.out], ["4", "5", "look\n"]);
@@ -202,6 +218,11 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
     assert.equal(by.it_crashes.signal, 11);
     assert.equal(by.it_hangs.late, true);
     assert.equal(by.a_condition.why.asserted, "x > 5");
+    // An address is another one every time. What the test wrote is what one can look for.
+    assert.deepEqual(by.places.why, { line: 8, asserted: "none", op: "==", got: "NULL", want: "&row[2]" });
+    assert.match(by.other_places.why.got, /^0x[0-9a-f]+$/);
+    assert.match(by.other_places.why.want, /^&row\[2\] \(0x[0-9a-f]+\)$/);
+    assert.equal(by.no_place.why.want, "NULL");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

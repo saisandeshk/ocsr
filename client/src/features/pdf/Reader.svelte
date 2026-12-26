@@ -28,12 +28,14 @@
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { tip } from "../../ui/tip";
+  import { pretty, tip } from "../../ui/tip";
   import Drawer, { type Shelf } from "./Drawer.svelte";
+  import Card from "./Card.svelte";
   import Page from "./Page.svelte";
   import Pick from "./Pick.svelte";
+  import Pinned from "./Pinned.svelte";
   import { Reading } from "./reading.svelte";
-  import { endingOf, type Spot } from "./text";
+  import { endingOf, headingAt, type Spot } from "./text";
   let { source, active }: { source: Source; active: boolean } = $props();
   let r = $state.raw<Reading | null>(null);
   let getting = $state.raw<{ got: number; total: number } | null>(null);
@@ -179,7 +181,7 @@
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       keepPlace();
-      if (r?.file) void r.ahead();
+      if (r?.file) void r.ahead().then(() => r?.pointing.ahead());
     }, 700);
   });
   /** Whoever comes to the last page from the one before has read up to there. Who leaps there has not. */
@@ -273,6 +275,7 @@
     if (!r?.info || (e.target as HTMLElement).closest("button")) return;
     const b = el!.getBoundingClientRect();
     if (e.clientX > b.left + el!.clientWidth || e.clientY > b.top + el!.clientHeight) return;
+    if (!(e.target as HTMLElement).closest(".spot")) r.pointing.shut();
     if (e.button === 2) {
       const s = r.spot(e.clientX, e.clientY);
       const m = r.markAt(s);
@@ -337,6 +340,7 @@
   let cursor = $state("default");
   function hover(e: MouseEvent) {
     if (dragging || !r) return;
+    if (!(e.target as HTMLElement).closest(".spot")) r.pointing.pass(e.clientX, e.clientY);
     const s = r.spot(e.clientX, e.clientY);
     cursor = s?.on ? (r.marks.length && r.markAt(s) ? "pointer" : "text") : "default";
   }
@@ -512,6 +516,7 @@
         ? [
             { label: "Contents", icon: ListTree, run: () => open("contents") },
             { label: "Marks", run: () => open("marks") },
+            ...(b.pointing.paper?.entries.length ? [{ label: "Cited", run: () => open("cited") }] : []),
           ]
         : []),
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
@@ -533,14 +538,12 @@
   /** Some pages as text, each under its printed number. From the heading they begin with, up to the one that ends them. */
   async function pages(book: Reading, from: number, to: number, first?: Heading, next?: Heading) {
     const out: string[] = [];
-    const find = (text: string, h?: Heading) => (h ? text.toLowerCase().indexOf(h.title.toLowerCase()) : -1);
     for (let n = from; n <= Math.min(to, from + 79, book.sizes.length); n++) {
-      let { text } = await book.words(n);
-      const end = n === next?.page ? find(text, next) : -1;
-      if (end > 0) text = text.slice(0, end);
-      const start = n === first?.page ? find(text, first) : -1;
-      if (start > 0) text = text.slice(start);
-      out.push(`[page ${book.label(n)}]\n${text.trim()}`);
+      const words = await book.words(n);
+      const start = first && n === first.page ? Math.max(0, headingAt(words, first)) : 0;
+      const end = next && n === next.page ? headingAt(words, next) : -1;
+      const text = words.text.slice(start, end > start || (!end && n > from) ? end : undefined).trim();
+      if (text) out.push(`[page ${book.label(n)}]\n${text}`);
     }
     return out.join("\n\n");
   }
@@ -653,6 +656,13 @@
           run: () => open("contents"),
         },
         { id: "pdf.marks", title: "Marks in this book", group: "Book", when: here, run: () => open("marks") },
+        {
+          id: "pdf.cited",
+          title: "Papers that this one cites",
+          group: "Book",
+          when: () => here() && !!r!.pointing.paper?.entries.length,
+          run: () => open("cited"),
+        },
         { id: "pdf.pages", title: "Pages of this book", group: "Book", when: here, run: () => open("pages") },
         {
           id: "pdf.in",
@@ -747,8 +757,22 @@
       f();
     };
     const b = r!;
-    if (e.key === "Escape") {
-      if (b.range || b.picked)
+    const spot = (e.target as HTMLElement).closest<HTMLElement>(".spot");
+    if (e.key === "Tab" && !e.shiftKey && e.target === el) {
+      if (reachSpot()) e.preventDefault();
+    } else if (spot && /^Arrow/.test(e.key)) go(() => reachSpot(spot, /Right|Down/.test(e.key) ? 1 : -1));
+    else if (spot && e.key === "Enter")
+      go(() => b.pointing.card?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
+    else if (e.key === "Escape") {
+      if (b.pointing.open)
+        go(() => {
+          const back = b.pointing.at;
+          b.pointing.shut();
+          if (!spot && back) el!.querySelector<HTMLElement>(`[data-spot="${back}"]`)?.focus({ preventScroll: true });
+          else if (!spot) el!.focus({ preventScroll: true });
+        });
+      else if (spot) go(() => el!.focus({ preventScroll: true }));
+      else if (b.range || b.picked)
         go(() => {
           b.sel = null;
           b.picked = "";
@@ -760,6 +784,24 @@
       go(() => b.turnPage(e.key === "ArrowRight" ? 1 : -1));
     else if (e.key === "Home") go(() => b.jump({ page: 1 }));
     else if (e.key === "End") go(() => b.jump({ page: info!.pages }));
+  }
+  /** The keys go from one thing that the text points to, to the next: from the first in sight, or from the one they are at. */
+  function reachSpot(from?: HTMLElement, d: 1 | -1 = 1) {
+    const all = [...el!.querySelectorAll<HTMLElement>(".spot")]
+      .map((x) => ({ x, key: x.dataset.spot!.split(":").map(Number), b: x.firstElementChild?.getBoundingClientRect() }))
+      .filter((o) => o.b)
+      .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1]);
+    const [top, end] = [el!.getBoundingClientRect().top, el!.getBoundingClientRect().bottom];
+    const i = from ? all.findIndex((o) => o.x === from) + d : all.findIndex((o) => o.b!.top > top && o.b!.bottom < end);
+    const to = all[i];
+    if (!to) return false;
+    const { page, s } = { page: to.key[0], s: r!.pointing.spots(to.key[0]).find((s) => s.at === to.key[1])! };
+    to.x.focus({ preventScroll: true });
+    if (to.b!.top < top + 30) r!.nudge(to.b!.top - top - r!.h * 0.3);
+    else if (to.b!.bottom > end - 30) r!.nudge(to.b!.bottom - end + r!.h * 0.3);
+    r!.pointing.at = to.x.dataset.spot!;
+    void r!.pointing.show(page, s, true);
+    return true;
   }
   function finding(e: KeyboardEvent) {
     if (e.key === "Enter" || e.key === "F3") {
@@ -868,7 +910,7 @@
           look="quiet"
           size="s"
           icon={ArrowLeft}
-          label={r.back ? `Back to page ${r.label(r.back.page)}` : "Back"}
+          label={r.back ? `Back to page ${r.label(r.back.on ?? r.back.page)}` : "Back"}
           keys="Alt+ArrowLeft"
           disabled={!r.back}
           onclick={() => r!.travel(-1)}
@@ -876,7 +918,7 @@
             look="quiet"
             size="s"
             icon={ArrowRight}
-            label={r.forth ? `Forward to page ${r.label(r.forth.page)}` : "Forward"}
+            label={r.forth ? `Forward to page ${r.label(r.forth.on ?? r.forth.page)}` : "Forward"}
             keys="Alt+ArrowRight"
             disabled={!r.forth}
             onclick={() => r!.travel(1)}
@@ -1042,8 +1084,30 @@
               onnotes={toNotes}
               onask={toAsk}
               oncode={toEditor}
-            />{/if}
+            />{/if}{#if r.pointing.open && r.box(r.pointing.open.page)}{#key r.pointing.open.spot}<Card
+                {r}
+              />{/key}{/if}
         </div>
+      </div>
+      <div
+        class="afloat"
+        style:width={r.w + "px"}
+        style:right={(r.w && el ? el.offsetWidth - el.clientWidth : 0) + "px"}
+      >
+        {#each r.file ? r.pointing.pins : [] as pin (pin.id)}<Pinned {r} {pin} />{/each}
+        {#if r.leapt !== null && r.back}<div class="sheet back" role="presentation" onmousedown={handBack}>
+            <Button
+              look="quiet"
+              size="s"
+              icon={ArrowLeft}
+              onclick={() => {
+                r!.travel(-1);
+                el?.focus({ preventScroll: true });
+              }}
+            >
+              Back to page {r.label(r.back.on ?? r.back.page)}<kbd>{pretty("Alt+ArrowLeft")}</kbd>
+            </Button>
+          </div>{/if}
       </div>
     </div>
   {/if}
@@ -1213,6 +1277,26 @@
   .paper {
     position: relative;
     overflow: clip;
+  }
+  /* What stays where it is while the pages go by. */
+  .afloat {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+  }
+  .afloat > :global(*) {
+    pointer-events: auto;
+  }
+  .back {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    bottom: 14px;
+    padding: 3px;
+    border-radius: var(--r-3);
+    translate: -50% 0;
+    white-space: nowrap;
   }
   .say {
     flex: 1;

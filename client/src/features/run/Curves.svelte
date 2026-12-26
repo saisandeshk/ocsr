@@ -32,9 +32,18 @@
   });
   const main = $derived(runner.charts[0]?.lines[0]);
   const last = (lines: Curve[]) => {
-    const l = lines.find((l) => l.name === main?.name);
+    // One that printed under other names has an end, too.
+    const l = lines.find((l) => l.name === main?.name) ?? lines[0];
     return l?.lost !== undefined ? "nan" : num(l?.points.at(-1)?.[1], l?.unit);
   };
+  /** How each run ended, with as many digits as the longest of them: then they stand under each other. */
+  const ends = $derived.by(() => {
+    const all = [last(runner.charts.flatMap((c) => c.lines)), ...earlier.map((b) => last(b.lines))];
+    const most = Math.max(...all.map((t) => /^.?\d+\.(\d+)$/.exec(t)?.[1].length ?? 0));
+    return all.map((t) =>
+      /^.?\d+(\.\d+)?$/.test(t) && most ? (+t.replace("−", "-")).toFixed(most).replace("-", "−") : t,
+    );
+  });
   /** The program as it was then, beside the file: a change can be taken back there. */
   async function program(at: number) {
     try {
@@ -64,9 +73,9 @@
       <div class="run now" role="listitem">
         <i class="key" style:background="var(--c-1)"></i><span class="when">This run</span><span class="what cut">
           {mine?.change ?? ""}
-        </span><b class="num">{last(runner.charts.flatMap((c) => c.lines))}</b>
+        </span><b class="num">{ends[0]}</b>
       </div>
-      {#each earlier.slice(0, 8) as b (b.at)}<div class={["run", { on: b === behind }]} role="listitem">
+      {#each earlier.slice(0, 8) as b, i (b.at)}<div class={["run", { on: b === behind }]} role="listitem">
           <button
             class="pick"
             aria-label="Compare with the run of {ago(b.at)}"
@@ -76,8 +85,8 @@
           >
             <i class="key"></i><span class="when">{ago(b.at)}</span>
           </button><button class="what cut" onclick={() => program(b.at)} {@attach tip("Its program beside yours")}>
-            {b.change || "the same program"}
-          </button><b class="num">{last(b.lines)}</b>
+            {b.change ?? "the first run"}{b.change === "" ? "the same program" : ""}
+          </button><b class="num">{ends[i + 1]}</b>
         </div>{/each}
     </div>{/if}
 </aside>

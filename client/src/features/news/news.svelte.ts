@@ -1,0 +1,106 @@
+// What has come to the desk, for whoever knew it before: said once on the front page, and there to be read again. Newest first.
+import type { WorkspaceCard } from "../../../../shared/types";
+import { api } from "../../core/api";
+import { run } from "../../core/commands.svelte";
+import { make, openLink } from "../../core/desk.svelte";
+import { prefs, setPref } from "../../core/prefs.svelte";
+import { go } from "../../core/router.svelte";
+import { around } from "../walk/walk.svelte";
+import { network } from "./network";
+
+export type Thing = {
+  title: string;
+  /** What it does for whoever learns, in a sentence or three. */ text: string;
+  keys?: string;
+  /** Something real to try it with. */ try?: { label: string; run: () => unknown };
+};
+/** A workspace with a program that is ready to run, or the one that was made before. */
+async function example() {
+  const name = "A small network";
+  const had = (await api.get<WorkspaceCard[]>("/workspaces")).find((w) => w.name === name);
+  if (had) return go("/w/" + had.id);
+  const { id, again } = await make({ name });
+  if (again) return go("/w/" + id);
+  await api.put(`/workspaces/${id}/file/train.py`, { text: network });
+  await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
+  go("/w/" + id);
+}
+/** `day` is its name, too. `line`: some of it, for the front page. */
+export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
+  {
+    day: "2026-12-27",
+    line: "courses as routes, walks through code, a quiz, curves",
+    note: "Quiz me, the exercises, Draw it and Stay beside me think with the claude command on your machine, or with a model of your own. The first time, the desk asks who should help. All the rest works without.",
+    things: [
+      {
+        title: "Any course becomes a route",
+        text: "Open the page of a course, or paste a playlist, and choose Follow. The desk finds the weeks, the lectures, their slides and the assignments. From then on the front page says what comes next, and what you finish is ticked off.",
+        try: { label: "Open a course", run: () => openLink("https://cs336.stanford.edu/spring2025/", "CS336") },
+      },
+      {
+        title: "And so does a book",
+        text: "Choose Follow in the contents of a PDF, or with the right button in the library. Its chapters become the stages and its sections the steps. The desk sees which section you are reading, ticks off what you have read, and knows tomorrow where you go on.",
+        try: { label: "Open the library", run: () => go("/library") },
+      },
+      {
+        title: "Quiz me",
+        keys: "Alt+Shift+Q",
+        text: "A few questions about what you have just read or heard: a chapter of a lecture, a section of a paper, a page. You answer in your own words and hear what was right and what was missing. What you missed comes back in your reviews.",
+        try: {
+          label: "Open a lecture",
+          run: () => openLink("https://www.youtube.com/watch?v=VMj-3S1tku0", "Neural networks, spelled out"),
+        },
+      },
+      {
+        title: "Give me an exercise",
+        keys: "Alt+P",
+        text: "A small task made from what is in front of you, in Python or C. Its tests have been tried on a solution before you see them. When they pass, there is one that is a step harder.",
+      },
+      {
+        title: "Show me around",
+        keys: "Alt+Shift+G",
+        text: "Paste the address of a repository, and the desk fetches the code and leads you through it, from where it starts to what comes out. Each stop marks its lines in the editor and says what they do and why. Or ask for one thing in it, such as how its cache works.",
+        try: { label: "Walk through micrograd", run: () => around("https://github.com/karpathy/micrograd") },
+      },
+      {
+        title: "Draw it, and Stay beside me",
+        keys: "Alt+Q",
+        text: "Ask can answer with a picture. And above the tests stands Stay beside me: with it every check ends with one sentence about where to look, and never with the solution.",
+      },
+      {
+        title: "In a paper, things come to you",
+        text: "Rest the pointer on [2] or on “Figure 3”, and a card shows the paper that is meant, or the figure itself. A cited paper opens with one click, and a figure can stay in view while you read on.",
+        try: { label: "Open a paper", run: () => openLink("https://arxiv.org/abs/2305.13245") },
+      },
+      {
+        title: "Every line says what it made",
+        text: "Run a Python program with arrays, and at the end of each line stands the shape of what it made. When a program stops, the shapes that met stand beside the error. In notebooks and in checks, too.",
+        try: { label: "Open a small network", run: example },
+      },
+      {
+        title: "What a program prints becomes a curve",
+        text: "As soon as a loss is printed a few times it is drawn, while the program runs. The last run lies behind it, and a list says what you changed for each run and how it ended.",
+        try: { label: "Open a small network", run: example },
+      },
+      {
+        title: "Find the mistake",
+        text: "2,085 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
+        try: { label: "Find one", run: () => run("hunt.open") },
+      },
+      {
+        title: "Lectures that can be searched",
+        text: "A lecture has chapters, also where its maker made none, and the links of its description. Ctrl+K finds a sentence that was said in any video you have watched, and leads to its second.",
+      },
+    ],
+  },
+];
+const latest = editions[0].day;
+
+class News {
+  /** Something has come that this reader was not told about. */
+  fresh = $derived(prefs.news !== latest);
+  seen() {
+    if (prefs.news !== latest) setPref("news", latest);
+  }
+}
+export const news = new News();

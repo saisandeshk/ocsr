@@ -26,8 +26,10 @@ export function age(about: string, workspace = "") {
 function brought(path: string) {
   const it = along.get(path);
   if (!it || it.until < performance.now()) return;
-  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed.
-  it.until = Math.min(it.until, performance.now() + 50);
+  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed. While the page starts,
+  // a moment is longer: what stands in it comes one after the other, and what is not to be seen when there is nothing else to do.
+  const now = performance.now();
+  it.until = Math.min(it.until, now + (now < 5000 ? 1500 : 50));
   return structuredClone(it.answer);
 }
 /** How many questions are out just now. */
@@ -87,6 +89,8 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
+    // The browser breaks off what is under way when the page goes. If it stays after all, it hears of it a little later.
+    if (leaving) await new Promise((r) => setTimeout(r, 3000));
     throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");
   }
   if (r.ok) return (r.headers.get("content-type")?.includes("json") ? r.json() : r.text()) as Promise<T>;

@@ -45,7 +45,7 @@ test("every ink, state, line and syntax color can be read on every ground it sta
 
 test("colors come from the tokens, and sentences do not shout", () => {
   // Pages that are paper on every theme, and masks, whose black only means "show this".
-  const paper = /pdf[\\/]Page\.svelte$|print\.css$|Video\.svelte$/;
+  const paper = /pdf[\\/](Page|Cut)\.svelte$|print\.css$|Video\.svelte$/;
   const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.(svelte|css)$/.test(f));
   for (const f of files) {
     const text = readFileSync(join(src, f), "utf8");
