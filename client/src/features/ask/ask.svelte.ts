@@ -92,6 +92,10 @@ class Asking {
     setPref("ask", { using: this.using, how: this.how, beside: !!prefs.ask?.beside, ...change });
   }
   name = (value: string) => this.people.find((p) => p.value === value)?.label ?? value;
+  /** Somebody has said that their plan is used up. */
+  tired(using: string, said: string) {
+    this.spent[using] = /resets? [^·(,.]+/i.exec(said)?.[0].trim() ?? "at its limit";
+  }
   async look() {
     try {
       this.who = await api.get<Answerers>("/ask");
@@ -211,8 +215,7 @@ class Asking {
         } else if ("thinking" in e) turn.thinking = true;
         else if ("error" in e) {
           turn.error = e.error;
-          if (/limit/i.test(e.error))
-            this.spent[using] = /resets? [^·(,.]+/i.exec(e.error)?.[0].trim() ?? "at its limit";
+          if (/limit/i.test(e.error)) this.tired(using, e.error);
         }
       }
     } catch (e: any) {

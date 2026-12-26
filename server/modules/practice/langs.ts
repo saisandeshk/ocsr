@@ -6,6 +6,7 @@ import type { Checked, Result } from "../../../shared/practice.ts";
 import type { Entry } from "../../../shared/types.ts";
 import { inside } from "../../http.ts";
 import { names } from "../files.ts";
+import { unbuilt } from "../run/build.ts";
 import type { Run } from "../run/index.ts";
 import { Files, fromGo, fromPanic } from "../run/problems.ts";
 import { FULL, means, run, SIGNALS, spoken } from "./unit.ts";
@@ -79,7 +80,7 @@ export async function langs(w: Work): Promise<Checked> {
     return {
       ...out,
       problems: b.problems,
-      broken: b.message || "It does not compile yet. The Problems panel says where.",
+      broken: unbuilt(b),
     };
   const files = new Files(w.dir, b.cwd);
   const { at, from } = places(file, w.dir);
@@ -210,9 +211,7 @@ export async function langs(w: Work): Promise<Checked> {
       if (x.code)
         return void Object.assign(out, {
           problems,
-          broken: problems.length
-            ? "It does not compile yet. The Problems panel says where."
-            : rest.trim().slice(0, 2000),
+          broken: problems.length ? "It does not compile yet." : rest.trim().slice(0, 2000),
         });
     }
     for (const [id, r] of tests) {

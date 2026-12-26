@@ -7,6 +7,11 @@ import { echo, runner } from "./run.svelte";
 const rank = { error: 0, warning: 1, info: 2, hint: 3 };
 export const listed = (a: Problem, b: Problem) =>
   a.path === b.path && a.line === b.line && a.column === b.column && a.message === b.message;
+/** The first mistake of a build, in the words that the editor has for it: where a language server marks the same, it speaks there. */
+export function first(list: Problem[] = []): Problem | undefined {
+  const p = list.find((x) => x.severity === "error") ?? list[0];
+  return p && (ide.problems.find((o) => !list.includes(o) && echo(o, p)) ?? p);
+}
 class Problems {
   /** Without what two sources say alike, the file in front first, then by place. */
   list = $derived.by(() => {

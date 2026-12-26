@@ -199,7 +199,7 @@ const stand = `#!/usr/bin/env node
 const fs = require("fs"), said = fs.readFileSync(0, "utf8");
 fs.writeFileSync(${JSON.stringify(join(bin, "seen"))}, said);
 const put = (o) => process.stdout.write(JSON.stringify(o) + "\\n"), text = (t) => put({ type: "stream_event", event: { delta: { type: "text_delta", text: t } } });
-if (/nobody home/.test(said)) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
+if (/nobody home/.test(said) && !/second$/.test(process.argv[1])) { put({ type: "result", is_error: true, result: "You've hit your 5-hour limit · resets 9am" }); process.exit(1); }
 const whole = "Here it is:\\n" + ${JSON.stringify(lines.map((l) => JSON.stringify(l)).join("\n"))};
 let at = 0;
 const t = setInterval(() => { if (at >= whole.length) { clearInterval(t); return put({ type: "result", subtype: "success", result: "" }); } text(whole.slice(at, at + 90)); at += 90; }, 8);
@@ -207,8 +207,11 @@ const t = setInterval(() => { if (at >= whole.length) { clearInterval(t); return
 let d: Desk;
 let w = "";
 before(async () => {
-  writeFileSync(join(bin, "claude"), stand);
-  chmodSync(join(bin, "claude"), 0o755);
+  // Two accounts of one person. The first has reached its limit whenever somebody asks about "nobody home".
+  for (const name of ["claude", "claude-second"]) {
+    writeFileSync(join(bin, name), stand);
+    chmodSync(join(bin, name), 0o755);
+  }
   d = await startDesk({
     env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter), OCSR_ALLOW_PRIVATE: "1" },
   });
@@ -409,3 +412,25 @@ test(
     }
   },
 );
+
+test("when a plan is used up, another account goes on with one press", { timeout: 60_000 * patience }, async () => {
+  await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+  const { page: p, ...a } = await openApp(d, { theme: "dark" });
+  p.setDefaultTimeout(8000 * patience);
+  try {
+    await a.go("#/w/" + w);
+    await p.locator(".ide").first().waitFor();
+    await p.keyboard.press("Alt+Shift+G");
+    await p.getByPlaceholder("What do you want to understand?").fill("nobody home, twice");
+    await p.getByRole("option", { name: "Show me: nobody home, twice in small" }).click();
+    const walk = p.getByRole("region", { name: "A walk through the code" });
+    await walk.getByText("5-hour limit").waitFor();
+    await walk.getByRole("button", { name: "Try again" }).waitFor();
+    await walk.getByRole("button", { name: "Ask claude-second" }).click();
+    await walk.getByRole("button", { name: /One number comes out/ }).waitFor();
+    assert.equal((await d.api("GET", "/prefs")).data.ask.using, "claude-second", "and helps from now on");
+    assert.deepEqual(a.errors, []);
+  } finally {
+    await a.browser.close();
+  }
+});
