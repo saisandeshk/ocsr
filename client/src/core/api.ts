@@ -39,8 +39,18 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
     else age(about, about === "workspaces" ? id : "");
   }
   let r: Response;
+  // To call a question off, the browser closes the connection that it went out on, and the next one has to open another, which takes a
+  // way there and back. Whoever types into the search does that with every letter. So a small answer comes, and nobody looks at it.
+  const { signal, ...rest } = init;
+  const off =
+    method === "GET" && signal
+      ? new Promise<never>((_, no) => {
+          signal.throwIfAborted();
+          signal.addEventListener("abort", () => no(signal.reason), { once: true });
+        })
+      : null;
   try {
-    r = await fetch("/api" + path, {
+    const answer = fetch("/api" + path, {
       method,
       body:
         body instanceof Blob || body instanceof ArrayBuffer
@@ -48,8 +58,10 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
           : body === undefined
             ? undefined
             : JSON.stringify(body),
-      ...init,
+      ...(off ? rest : init),
     });
+    answer.catch(() => {});
+    r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
     throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");

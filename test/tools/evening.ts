@@ -320,20 +320,17 @@ async function evening(name: keyof typeof kinds, d: Desk, w: Awaited<ReturnType<
     await page.keyboard.type("echo ", { delay: 150 });
     await quiet();
     const rows = ".shell:not([hidden]) .xterm-screen";
-    await step(
-      "A letter in the terminal",
-      () => {},
-      () => letter("x", rows),
-    );
     const some: number[] = [];
-    await step(
-      "The slowest of twenty letters",
-      () => {},
-      async () => {
-        for (const c of "the quick brown fox ") some.push(await letter(c === " " ? "Space" : c, rows));
-        return Math.max(...some);
-      },
-    );
+    const letters = async () => {
+      for (const c of "the quick brown fox ") some.push(await letter(c === " " ? "Space" : c, rows));
+      return some[0];
+    };
+    await step("A letter in the terminal, the first after a pause", () => {}, letters);
+    done.set("A letter in the terminal, the slowest of the next 19", {
+      ms: Math.round(Math.max(...some.slice(1))),
+      kb: 0,
+      asked: 0,
+    });
     await page.keyboard.press("Control+c");
     await step("Switch to another workspace", go("/w/" + w.problem), see(".view-line", "mse"), read);
     await page.locator(".view-line", { hasText: "mse" }).first().click();

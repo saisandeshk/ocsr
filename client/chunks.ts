@@ -12,6 +12,7 @@ const parts: [string, RegExp][] = [
     "monaco",
     /\/node_modules\/(monaco-editor|@shikijs\/(vscode-textmate|core|types|engine-javascript|primitive)|oniguruma-to-es|shiki\/dist\/(core|engine-javascript))[^?]*$/,
   ],
+  ["pdfjs", /\/node_modules\/pdfjs-dist\/build\/pdf\.mjs$/],
   [
     "front",
     /\/features\/(home\/Home|days\/Week|review\/(Home|Make|Again)|notes\/Open|ask\/Open|video\/Away|app\/News|system\/News)\.svelte$/,
@@ -24,11 +25,12 @@ const parts: [string, RegExp][] = [
     "panels",
     /\/features\/(run\/(Output|Problems)|terminal\/(Terminal|Tools)|practice\/Tests|trace\/Machine|cost\/Cost|kernel\/Kernel|debug\/Debug|find\/Find|history\/Timeline|cells\/(About|Names)|languages\/Calls)\.svelte$/,
   ],
+  ["book", /\/features\/pdf\/Reader\.svelte$/],
 ];
 const vendor = /\/node_modules\/(svelte|esm-env|clsx|@lucide)\//;
 
 /** What of it the server announces with the page, by where the desk opens (server/page.ts). */
-export type Ahead = Record<"front" | "work" | "panels", string[]>;
+export type Ahead = Record<"front" | "work" | "panels" | "book", string[]>;
 
 const known = new Set<string>();
 let home: Map<string, string> | undefined;
@@ -100,6 +102,10 @@ export const cut: Plugin = {
         front: files(["front", "shared"]),
         work: files(["work", "shared", "monaco"]),
         panels: files(["panels"]),
+        book: [
+          ...files(["book", "pdfjs"]),
+          ...Object.keys(bundle).filter((f) => /(pdf|renderer|recolor)\.worker/.test(f)),
+        ],
       };
       this.emitFile({ type: "asset", fileName: "ahead.json", source: JSON.stringify(ahead) });
     },

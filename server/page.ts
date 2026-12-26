@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ahead } from "../client/chunks.ts";
+import type { WorkspaceCard } from "../shared/types.ts";
 import { first } from "./along.ts";
 import { type Ctx, type Http, sendText } from "./http.ts";
 
@@ -41,7 +42,11 @@ export function pageOf(http: Http, dist: string) {
     const list = join(dist, "ahead.json");
     const ahead: Partial<Ahead> = existsSync(list) ? JSON.parse(readFileSync(list, "utf8")) : {};
     const work = at.startsWith("/w/");
-    const [now, later] = [ahead[work ? "work" : "front"], [ahead[work ? "front" : "work"], ahead.panels].flat()];
+    const now = ahead[work ? "work" : "front"];
+    // Three quarters of a megabyte, for whoever has a book lying open somewhere.
+    const all = (has["/workspaces"] ?? []) as WorkspaceCard[];
+    const reads = all.some((w) => w.sources.some((s) => s.kind === "pdf"));
+    const later = [ahead[work ? "front" : "work"], ahead.panels, reads ? ahead.book : []].flat();
     const { v } = (has["/atlas/version"] ?? {}) as { v?: string };
     const links = [
       ...(now ?? []).map((f) =>
