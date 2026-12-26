@@ -16,6 +16,24 @@ export const starters: Record<string, Starter> = {
   markdown: { name: "notes.md", text: "" },
   notebook: { name: "notebook.ipynb", text: "# %%\n", at: [2, 1] },
 };
+/** Where one begins to write in the file of an exercise: over the first `pass`, with a comment that says no more than "here", or behind
+ *  the task when the file ends with it. Nowhere in a text that is a program already. */
+export function blank(text: string): { line: number; column: number; endLine?: number; endColumn?: number } | null {
+  const lines = text.trimEnd().split("\n");
+  const end = (i: number) => lines[i].trimEnd().length + 1;
+  const at = lines.findIndex(
+    (l, i) => /^\s+(?:pass|int todo;)\s*$/.test(l) && !/^\s*class\b.*:\s*$/.test(lines[i - 1] ?? ""),
+  );
+  if (at >= 0) {
+    const bare = /^\s*# TODO(?:: *(?:write your solution here|implement)?\.?)?\s*$/.test(lines[at - 1] ?? "");
+    const from = bare ? at - 1 : at;
+    return { line: from + 1, column: lines[from].search(/\S/) + 1, endLine: at + 1, endColumn: end(at) };
+  }
+  const last = lines.length - 1;
+  if (!/^\s*(?:#|--)|"""$/.test(lines[last])) return null;
+  const free = /^[^\n]*\n[ \t]*\n/.test(text.slice(text.trimEnd().length));
+  return free ? { line: last + 2, column: 1 } : { line: last + 1, column: end(last) };
+}
 /** Longer beginnings, each a program that runs as it is. `for` says which languages they help. */
 export const templates: (Starter & { title: string; for: string[] })[] = [
   {

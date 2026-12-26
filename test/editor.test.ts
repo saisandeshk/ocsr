@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { guess, starters, templates } from "../client/src/ide/starters.ts";
+import { blank, guess, starters, templates } from "../client/src/ide/starters.ts";
 import { fuzzy, fuzzyPath } from "../shared/fuzzy.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 import { tunnel } from "./lib/tunnel.ts";
@@ -104,6 +104,33 @@ after(async () => {
   if (d) rmSync(d.home, { recursive: true, force: true });
 });
 
+test("in the file of an exercise one writes where it is empty, and not at the top", () => {
+  const over = (text: string) => {
+    const b = blank(text);
+    if (!b) return null;
+    const lines = text.split("\n");
+    if (!b.endLine) return [b.line, b.column];
+    const from = lines.slice(0, b.line - 1).join("\n").length + (b.line > 1 ? 1 : 0) + b.column - 1;
+    const to = lines.slice(0, b.endLine - 1).join("\n").length + (b.endLine > 1 ? 1 : 0) + b.endColumn! - 1;
+    return text.slice(from, to);
+  };
+  // What only says "here" goes with it, and what says something stays.
+  assert.equal(
+    over("def f(x):\n    # TODO: write your solution here\n    pass\n"),
+    "# TODO: write your solution here\n    pass",
+  );
+  assert.equal(over("def f(x):\n    # TODO: sort without a copy.\n    pass\n"), "pass");
+  assert.equal(over('def f(x):\n    """Says x."""\n    pass\n\n\ndef g(x):\n    pass\n'), "pass");
+  // The body of a class of mistakes is nothing to write.
+  assert.deepEqual(over("class Full(Exception):\n    pass\n\n\ndef f():\n    pass  \n"), "pass");
+  assert.equal(blank("class Full(Exception):\n    pass\n\n\ndef f():\n    pass\n")!.line, 6);
+  assert.equal(over("struct bytes {\n    int todo;\n};\n"), "int todo;");
+  assert.deepEqual(over("-- TODO: Return every row.\n\n"), [2, 1]);
+  assert.deepEqual(over('def f(x):\n    """Says x."""\n'), [2, 18]);
+  // A program that runs already is read from its top.
+  assert.equal(over("def f(x):\n    # Right, but too slow.\n    return sorted(x)[0]\n"), null);
+  assert.equal(over(""), null);
+});
 test("a pasted program gets the name it should have", () => {
   const kinds: Record<string, string> = {
     py: "def add(a, b):\n    return a + b\n\nprint(add(1, 2))\n",

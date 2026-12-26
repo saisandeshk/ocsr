@@ -178,6 +178,12 @@ test("a problem starts with its files, an exercise in its own language", async (
     /def mse_loss/,
   );
   assert.equal((await d.api("GET", `/workspaces/${ws}/file/practice/linear-regression-mse-loss/tests.py`)).status, 200);
+  // The cursor waits where one writes, and the first letter replaces what stands there.
+  await page.keyboard.type("return 1.5");
+  const mine = async () =>
+    (await d.api("GET", `/workspaces/${ws}/file/practice/linear-regression-mse-loss/solution.py`)).data.text;
+  for (let i = 0; i < 40 * patience && !/1\.5/.test(await mine()); i++) await settled(100);
+  assert.match(await mine(), /for anything else\.\n    return 1\.5\n$/);
   await page.locator("[role=tab]", { hasText: "playlist" }).click();
   await page.locator(".view.on .do button", { hasText: "Start in C" }).click();
   await page.locator(".view.on .do button", { hasText: "Open your file" }).waitFor();

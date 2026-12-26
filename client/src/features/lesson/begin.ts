@@ -5,7 +5,7 @@ import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { ide } from "../../ide/ide.svelte";
-import { starters } from "../../ide/starters";
+import { blank, starters } from "../../ide/starters";
 
 const ENDS: Partial<Record<Lang, string>> = {
   c: "c",
@@ -76,6 +76,11 @@ export function begun(d: Doc): string | null {
       .find((p) => ide.known.has(p)) ?? null
   );
 }
+/** The place to write at, with what is to be replaced selected. In Vim a selection would be another mode. */
+function place(text: string) {
+  const b = blank(text);
+  return (b && prefs.vim ? { line: b.line, column: b.column } : b) ?? {};
+}
 export async function begin(d: Doc, lang?: Lang) {
   const had = begun(d);
   if (had) return ide.open(had);
@@ -84,7 +89,8 @@ export async function begin(d: Doc, lang?: Lang) {
   if (d.kind === "problem") {
     const files = Object.fromEntries((d.files ?? []).map((f) => [`${dir}/${f.path}`, f.text]));
     const first = d.files?.find((f) => f.role === "starter");
-    await ide.write(files, { open: first ? `${dir}/${first.path}` : false });
+    await ide.write(files, { open: false });
+    if (first) await ide.open(`${dir}/${first.path}`, place(first.text));
     return;
   }
   const l = lang ?? langsOf(d)[0];
@@ -94,7 +100,7 @@ export async function begin(d: Doc, lang?: Lang) {
   const s = starters[l];
   if (d.data) await api.post("/given/" + desk.ws.id, { ref: d.ref });
   await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false });
-  await ide.open(path, !given && s?.at ? { line: s.at[0], column: s.at[1] } : {});
+  await ide.open(path, given ? place(given) : s?.at ? { line: s.at[0], column: s.at[1] } : {});
 }
 
 export type Begun = { workspace: string; name: string; path: string; at: number };
