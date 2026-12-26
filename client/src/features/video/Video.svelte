@@ -9,6 +9,7 @@
     ExternalLink,
     FastForward,
     Globe,
+    ListTree,
     Pause,
     Play,
     Rewind,
@@ -28,13 +29,15 @@
   import { ide } from "../../ide/ide.svelte";
   import { arrows } from "../../ui/strip";
   import { tip } from "../../ui/tip";
+  import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
-  import { helper } from "../site/helper.svelte";
+  import { helper, site } from "../site/helper.svelte";
   import Notice from "../site/Notice.svelte";
 
   import { clock, lineAt, passages } from "./lines";
-  import { file, frameUrl, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { file, frameUrl, page as own_, vimeo, youtube, type Heard, type Player, type Subtitles } from "./player";
+  import { asking } from "../ask/ask.svelte";
   import { quizzes } from "../quiz/quiz.svelte";
   import About from "./About.svelte";
   import { add, mine, started, toggle, type Reel } from "./reels.svelte";
@@ -51,6 +54,9 @@
   let root: HTMLElement;
   let frame = $state<HTMLIFrameElement>();
   let movie = $state<HTMLVideoElement>();
+  /** Some lectures play on YouTube's own page and nowhere else. With the helper that page stands here, and only its player is seen. */
+  let hole = $state<HTMLElement>();
+  let apart = $state(false);
   let player: Player | null = null;
   let ready = $state(false);
   let phase = $state<Heard["phase"]>("idle");
@@ -79,7 +85,11 @@
     note,
   });
   const rate = $derived<number>(prefs.videoRate ?? 1);
-  const chapters = $derived(facts?.chapters.length ? facts.chapters : own);
+  /** Chapters that are being found in what is said. */
+  let found = $state.raw<Chapter[]>([]);
+  let finding = $state(false);
+  let lost = $state("");
+  const chapters = $derived(facts?.chapters.length ? facts.chapters : own.length ? own : found);
   const chapter = $derived(chapters[lineAt(chapters, reel.at)]);
   const shape = $derived(facts?.shape ?? (clip?.tall ? 9 / 16 : 16 / 9));
   const queue = $derived(
@@ -119,6 +129,10 @@
       if (Math.abs(h.at - marked) > 5) mark();
     }
     if (h.title) call(h.title);
+    if (h.error && /^1[05]\d$/.test(h.error) && helper.ready && facts && !apart) {
+      apart = true;
+      return;
+    }
     if (h.error) {
       error = h.error;
       phase = "idle";
@@ -128,7 +142,7 @@
     if (h.tracks) {
       const first = !tracks.length;
       tracks = h.tracks;
-      if (!asking) worn = !!h.track;
+      if (!loadingWords) worn = !!h.track;
       else if (first) choose();
     }
   }
@@ -156,7 +170,7 @@
     item = v;
     own = [];
     tracks = [];
-    asking = false;
+    loadingWords = false;
     if (was) {
       reel.at = 0;
       mark();
@@ -274,9 +288,20 @@
   };
   $effect(() => {
     void again;
-    if (!clip || !(frame || movie)) return;
-    const p = (player =
-      clip.on === "file" ? file(movie!, hear) : clip.on === "vimeo" ? vimeo(frame!, hear) : youtube(frame!, hear));
+    if (!clip || !(frame || movie || hole)) return;
+    const p = (player = hole
+      ? own_(
+          hole,
+          id,
+          untrack(() => ({ ...clip, id: item })),
+          untrack(() => reel.at),
+          hear,
+        )
+      : clip.on === "file"
+        ? file(movie!, hear)
+        : clip.on === "vimeo"
+          ? vimeo(frame!, hear)
+          : youtube(frame!, hear));
     const quiet = setTimeout(() => {
       if (!untrack(() => ready)) error = "silent";
     }, 15000);
@@ -284,6 +309,9 @@
       clearTimeout(quiet);
       p.end();
     };
+  });
+  $effect(() => {
+    if (hole) site.show(id, active && desk.ws?.view !== "code");
   });
   function retry() {
     error = "";
@@ -303,6 +331,8 @@
     facts = null;
     asked = false;
     lines = [];
+    found = [];
+    lost = "";
     if (!clip || !v) return;
     const [f, t] = await Promise.all([
       look(clipUrl({ ...clip, id: v, list: undefined })),
@@ -311,6 +341,7 @@
     if (item !== v) return;
     facts = f;
     asked = true;
+    if (f?.apart && helper.ready) apart = true;
     if (f?.title) call(f.title, f.by);
     if (t?.lines.length && !lines.length) lines = passages(t.lines);
   }
@@ -319,19 +350,19 @@
   let tried = "";
   let tracks: Subtitles[] = [];
   let worn = false;
-  let asking = false;
+  let loadingWords = false;
   async function captions() {
     const v = item;
     if (tried === v || !helper.ready || clip?.on !== "youtube") return;
     tried = v;
     await new Promise((r) => setTimeout(r, 600));
     if (item !== v || lines.length || worn) return;
-    asking = true;
+    loadingWords = true;
     player!.captions!("load");
     choose();
   }
   function choose() {
-    if (!asking || !tracks.length) return;
+    if (!loadingWords || !tracks.length) return;
     const en = tracks.filter((t) => t.languageCode.startsWith("en"));
     player!.captions!(en.find((t) => t.kind !== "asr") ?? en[0] ?? tracks.find((t) => t.kind === "asr") ?? tracks[0]);
   }
@@ -342,8 +373,8 @@
         lines = passages(m.lines);
         void api.put("/web/lines/" + item, { lang: m.lang, lines: m.lines }).catch(() => {});
       }
-      if (asking) player?.captions?.(null);
-      asking = false;
+      if (loadingWords) player?.captions?.(null);
+      loadingWords = false;
     }),
   );
   onMount(() => {
@@ -364,10 +395,40 @@
     return () => (desk.said = "");
   });
 
+  /** Most lectures have no chapters: they are found in the transcript, once. */
+  async function divide() {
+    const v = item;
+    if (finding || !(await asking.helped())) return;
+    finding = true;
+    lost = "";
+    try {
+      const r = await fetch("/api/web/chapters/" + v, { method: "POST" });
+      if (!r.ok || !r.body)
+        throw new Error((await r.json().catch(() => null))?.error ?? "Your machine is not answering.");
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (let rest = ""; ;) {
+        const { value, done } = await reader.read();
+        if (done || item !== v) break;
+        const l = (rest + value).split("\n");
+        rest = l.pop()!;
+        for (const x of l.map((y) => JSON.parse(y) as Chapter | { error: string }))
+          if ("error" in x) throw new Error(x.error);
+          else found = [...found, x];
+      }
+    } catch (e: any) {
+      if (item === v) {
+        lost = e.message;
+        found = [];
+      }
+    } finally {
+      finding = false;
+    }
+  }
+
   /* ── Beside it ── */
   const parts = $derived([
     ...(lines.length ? [["said", "Transcript"]] : []),
-    ...(chapters.length ? [["chapters", "Chapters"]] : []),
+    ...(chapters.length || (lines.length && clip?.on === "youtube") ? [["chapters", "Chapters"]] : []),
     ...(queue.length ? [["list", "Playlist"]] : []),
     ...(facts?.about ? [["about", "About"]] : []),
   ] as [string, string][]);
@@ -471,6 +532,7 @@
               playsinline
               controls
             ></video>
+          {:else if apart}<div class="hole" bind:this={hole}></div>
           {:else if clip}<iframe
               bind:this={frame}
               src={frameUrl(clip, begin)}
@@ -563,6 +625,17 @@
         <div class="part">
           {#if part === "said"}<Transcript {lines} at={reel.at} {q} onseek={jump} />
           {:else if part === "about"}<About about={facts!.about!} onseek={jump} />
+          {:else if part === "chapters" && !chapters.length}<Blank>
+              {lost ||
+                (finding
+                  ? "Looking for them in what is said."
+                  : "This video has no chapters. They can be found in what is said.")}{#snippet action()}{#if !finding}<Button
+                    icon={ListTree}
+                    onclick={() => void divide().catch(fail)}
+                  >
+                    {lost ? "Try again" : "Find the chapters"}
+                  </Button>{/if}{/snippet}
+            </Blank>
           {:else if part === "chapters"}<ol class="stops">
               {#each chapters as c, n (c.at)}{const s = $derived(stretch(c))}{const had = $derived(quizzes.about(s.id))}
                 <li>
@@ -641,6 +714,7 @@
     min-height: 230px;
   }
   iframe,
+  .hole,
   video {
     position: absolute;
     inset: 0;

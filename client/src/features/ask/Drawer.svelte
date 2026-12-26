@@ -9,6 +9,7 @@
     PanelBottom,
     PanelRight,
     RotateCw,
+    Shapes,
     Square,
     Trash2,
     X,
@@ -17,28 +18,31 @@
   import { desk } from "../../core/desk.svelte";
   import { emit } from "../../core/events.svelte";
   import { prefs, setPref } from "../../core/prefs.svelte";
-  import { toast } from "../../core/toast.svelte";
+  import { api } from "../../core/api";
+  import { fail, toast } from "../../core/toast.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { tip } from "../../ui/tip";
+  import Zoom from "../lesson/Zoom.svelte";
   import { onColor, paint } from "../notes/color";
   import { html } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { asking, HOW, type Turn } from "./ask.svelte";
+  import { DRAW, picture, settle, standalone } from "./drawing";
 
   let log: HTMLElement;
   let version = $state(0);
   const side = $derived(prefs.drawerSide === "right");
   const offers = $derived.by(() => {
-    const own = asking.passage ? ["Explain this", "Give me an example", "Why is it so?"] : [];
+    const own = asking.passage ? ["Explain this", "Draw it", "Give me an example", "Why is it so?"] : [];
     const seen = asking.sees
       .filter(({ s }) => !asking.away.includes(s.id))
       // What went wrong comes first, then what is being read, then the code.
       .sort((a, b) => rank(a.s.kind) - rank(b.s.kind))
-      .flatMap(({ s }) => s.offers?.() ?? []);
+      .flatMap(({ s }) => [...(s.offers?.() ?? []), ...(/page|moment|state/.test(s.kind) ? ["Draw it"] : [])]);
     return [...new Set([...own, ...seen])].slice(0, 4);
   });
   const rank = (kind: string) => ["tests", "state", "output", "page", "moment", "code"].indexOf(kind);
@@ -87,15 +91,33 @@
   const spot = /^([\w./-]+\.\w+):(\d+)$/;
   const draw = (t: Turn) => (node: HTMLElement) => {
     void version;
-    node.innerHTML = html(
-      t.answer,
-      untrack(() => desk.ws?.id ?? ""),
-    );
+    const ws = untrack(() => desk.ws?.id ?? "");
+    const p = picture(t.answer);
+    if (p) {
+      node.innerHTML = html(p.before, ws);
+      node.append(p.figure);
+      node.insertAdjacentHTML("beforeend", html(p.after, ws));
+      if (!t.live) {
+        settle(p.figure);
+        p.figure.tabIndex = 0;
+        p.figure.setAttribute("role", "button");
+        p.figure.setAttribute("aria-label", "Show the picture large");
+      }
+    } else node.innerHTML = html(t.answer, ws);
     paint(node);
     for (const c of node.querySelectorAll("code"))
       if (!c.closest("pre") && spot.test(c.textContent!)) c.classList.add("spot");
   };
+  let zoom = $state<{ src: string; alt: string; caption: string }>();
+  const enlarge = (figure: HTMLElement) =>
+    (zoom = {
+      src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(standalone(figure)),
+      alt: figure.closest("article")?.querySelector("h3")?.textContent ?? "",
+      caption: "",
+    });
   function follow(e: MouseEvent) {
+    const figure = (e.target as HTMLElement).closest<HTMLElement>("figure.drawing[role]");
+    if (figure) return enlarge(figure);
     const c = (e.target as HTMLElement).closest("code.spot");
     const m = c && spot.exec(c.textContent!);
     if (!m) return;
@@ -145,14 +167,25 @@
   };
   const swap = (id: string) =>
     (asking.away = asking.away.includes(id) ? asking.away.filter((x) => x !== id) : [...asking.away, id]);
-  const note = (t: Turn) =>
-    emit("capture", { kind: "output", title: "Answer", markdown: `**${t.question.trim()}**\n\n${t.answer}` });
+  async function note(t: Turn, at?: HTMLElement) {
+    let answer = t.answer;
+    const figure = at?.closest("article")?.querySelector<HTMLElement>("figure.drawing");
+    // A picture is a file beside the notes, so that they stay text.
+    if (figure) {
+      const path = `pictures/drawing-${t.id.slice(0, 8)}.svg`;
+      await api.put(`/workspaces/${desk.ws!.id}/file/${path}`, { text: standalone(figure) });
+      const p = picture(answer)!;
+      answer = `${p.before}\n\n![${t.question.trim().replace(/[[\]]/g, "")}](${path})\n\n${p.after.trim()}`.trim();
+    }
+    emit("capture", { kind: "output", title: "Answer", markdown: `**${t.question.trim()}**\n\n${answer}` });
+  }
   async function copy(t: Turn) {
     await navigator.clipboard.writeText(t.answer);
     toast("Copied");
   }
 </script>
 
+{#if zoom}<Zoom {...zoom} dark onclose={() => (zoom = undefined)} />{/if}
 <section class="ask" aria-label="Ask" style:--read="{prefs.readSize - 1}px">
   <header>
     <h2>Ask</h2>
@@ -194,7 +227,9 @@
         <h3>{t.question}</h3>
         {#if t.saw.length}<p class="saw cut" {@attach tip(t.saw.join(", "))}>{t.saw.join(", ")}</p>{/if}
         {#if t.answer}<div class="prose" {@attach draw(t)}></div>{/if}
-        {#if t.live && !t.answer}<p class="wait" role="status">{t.thinking ? "Thinking" : "Reading"}</p>{/if}
+        {#if t.live && !t.answer}<p class="wait" role="status">
+            {t.thinking ? "Thinking" : DRAW.test(t.question) ? "Drawing" : "Reading"}
+          </p>{/if}
         {#if t.error}<p class="bad">{t.error}</p>
           <div class="more">
             <Button size="s" onclick={() => asking.again(t)}>Ask again</Button>
@@ -215,13 +250,25 @@
               </Menu>{/if}
           </div>{/if}
         {#if t.answer && !t.live}<div class="acts">
-            <Button look="quiet" size="s" icon={NotebookPen} label="Add to notes" onclick={() => note(t)} /><Button
+            {#if !/<svg[\s>]/.test(t.answer) && asking.using !== "own"}<Button
+                look="quiet"
+                size="s"
+                icon={Shapes}
+                label="Draw it"
+                onclick={() => asking.send("Draw it")}
+              />{/if}<Button
               look="quiet"
               size="s"
-              icon={Copy}
-              label="Copy"
-              onclick={() => copy(t)}
-            /><Button look="quiet" size="s" icon={Trash2} label="Forget this" onclick={() => asking.forget(t)} />
+              icon={NotebookPen}
+              label="Add to notes"
+              onclick={(e) => void note(t, e.currentTarget as HTMLElement).catch(fail)}
+            /><Button look="quiet" size="s" icon={Copy} label="Copy" onclick={() => copy(t)} /><Button
+              look="quiet"
+              size="s"
+              icon={Trash2}
+              label="Forget this"
+              onclick={() => asking.forget(t)}
+            />
           </div>{/if}
       </article>
     {:else}{#if asking.ready}<Blank>
@@ -376,6 +423,17 @@
   .prose {
     margin-top: 9px;
     font-size: var(--read);
+  }
+  .prose :global(figure.drawing) {
+    margin: 0.4em 0 0.9em;
+  }
+  .prose :global(figure.drawing[role]) {
+    cursor: zoom-in;
+  }
+  .prose :global(figure.drawing svg) {
+    display: block;
+    width: 100%;
+    max-height: 70vh;
   }
   .prose :global(code.spot) {
     color: var(--path);

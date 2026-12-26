@@ -43,7 +43,7 @@ class Roadmap {
       : rest;
   }
   private map() {
-    return (this.coming ??= api.get<Atlas>("/atlas").then(
+    return (this.coming ??= this.fetch().then(
       (a) => {
         if (a.paths.length) {
           this.atlas = a;
@@ -53,13 +53,23 @@ class Roadmap {
       (e: ApiError) => this.missing(e.status === 404 ? AWAY : e.message),
     ));
   }
+  /** By its version, so that the browser takes the one that it has. The version comes with the page. */
+  private async fetch() {
+    return api.get<Atlas>("/atlas?v=" + (await this.version()).v);
+  }
+  version() {
+    return (this.newest ??= api.get<{ v: string }>("/atlas/version"));
+  }
+  private newest?: Promise<{ v: string }>;
   /** It arrived, or a newer one did. What is shown stays until then. */
   again() {
     this.coming = null;
+    this.newest = undefined;
     return this.load();
   }
   private missing(why: string) {
     this.coming = null;
+    this.newest = undefined;
     if (!this.atlas) this.error = why;
   }
   topic(id?: string): Topic | undefined {
@@ -151,6 +161,7 @@ async function send() {
 }
 
 export function listen() {
+  void roadmap.version().catch(() => {}); // whoever needs the map says what is wrong
   on("progress", (e) => take(e.marks));
   // The course material came, or changed. With a `source` it only says how far one of them is.
   on("content", (e) => {

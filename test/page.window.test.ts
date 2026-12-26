@@ -103,6 +103,7 @@ test("a file that was turned to its text is a text again tomorrow", async () => 
 test("commands in it go to a terminal, all of them, and wait there for Enter", async () => {
   const sent: string[] = [];
   a.page.on("websocket", (w) => w.on("framesent", (f) => sent.push(String(f.payload))));
+  await a.page.reload(); // the line is there from the start
   await page().first().locator("pre").first().hover();
   await a.page.getByRole("button", { name: "Into a terminal" }).first().click();
   const until = async (f: () => boolean) => {

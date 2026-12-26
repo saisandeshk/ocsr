@@ -1,8 +1,9 @@
 <script lang="ts">
   // One shell. A dropped tunnel only makes it wait: the shell goes on, and what it printed meanwhile is drawn when the way is back.
   import { onMount } from "svelte";
-  import { api, socket } from "../../core/api";
+  import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
+  import { socket } from "../../core/line";
   import { Post } from "../../core/post";
   import { look, prefs } from "../../core/prefs.svelte";
   import { toast } from "../../core/toast.svelte";
@@ -54,7 +55,7 @@
       label: `Terminal ${name}`,
       onInput: (text) => {
         if (text.includes("\r")) entered = Date.now();
-        post.send({ in: text });
+        return post.send({ in: text });
       },
       onSize: (cols, rows) => send({ size: [cols, rows] }),
       onDrawn: (n) => send({ drawn: n }),
@@ -76,8 +77,10 @@
       w.onmessage = (e) => {
         if (typeof e.data === "string" && !e.data.startsWith('{"replay"')) {
           const m = JSON.parse(e.data);
-          if (m.got) post.got(m.got);
-          else gone = !!m.ended;
+          if (m.got) {
+            post.got(m.got);
+            t.got(m.got);
+          } else gone = !!m.ended;
           return;
         }
         t.receive(e.data);

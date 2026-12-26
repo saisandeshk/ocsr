@@ -5,6 +5,7 @@ import { on } from "../../core/events.svelte";
 import { registerSlot } from "../../core/registry";
 import { notes } from "../notes/notes.svelte";
 import { asking, type Wanted } from "./ask.svelte";
+import { beside } from "./beside.svelte";
 import { watch } from "./sights";
 
 registerSlot({
@@ -36,3 +37,4 @@ command({
 /** "Ask" in the menu of a selection, "Hint" beside a test. */
 on("ask", (w: Wanted) => void asking.show(w));
 watch();
+beside.listen();

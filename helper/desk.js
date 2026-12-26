@@ -6,7 +6,7 @@ import * as host from "./host.js";
 /** @import { FromHelper, Page, Rect, SiteSays, ToHelper } from "../shared/helper.ts" */
 /** @import { Status } from "../shared/link.ts" */
 /** `needs`: how wide its page has to be for its text to be whole, or 0; `fit`: how large it can be here because of that; `scale`:
-    how large it is. @typedef {{ id: string, view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, needs: number, fit: number, scale: number, lost?: boolean }} Site */
+    how large it is. @typedef {{ id: string, view: any, url: string, page: Page | null, inner: Set<Page>, quiet: boolean, rect?: Rect, needs: number, fit: number, scale: number, lost?: boolean, film?: boolean }} Site */
 const root = document.documentElement,
   away = /** @type {HTMLElement} */ (document.querySelector("#away"));
 /** @type {Awaited<ReturnType<typeof host.known>>} */
@@ -283,7 +283,7 @@ const wishes = {
       if (r) {
         s.rect = r;
         size(s);
-      }
+      } else if (document.activeElement === s.view) wishes.focus({ do: "focus" }); // nobody types into what is not to be seen
     }
     document.body.classList.toggle("under", m.over === true || m.over.length > 0);
     host.veil(!!m.veil);
@@ -322,8 +322,10 @@ const wishes = {
     if (ask.ask === "mute") {
       s.quiet = ask.on;
       for (const p of [s.page, ...s.inner]) p?.post(ask);
-    } else if (s.page) s.page.post(ask);
-    else if (ask.ask === "reload") host.go(s.view, s.url, true);
+    } else if (s.page) {
+      if (ask.ask === "film") s.film = true;
+      s.page.post(ask);
+    } else if (ask.ask === "reload") host.go(s.view, s.url, true);
   },
 };
 addEventListener("message", (e) => {
@@ -414,7 +416,8 @@ host.listen({
       if (m.say === "key") tell({ on: "key", chord: m.chord, id });
       else if (m.say === "paper") p.top && s && (s.view.style.backgroundColor = m.color);
       else if (m.say === "captions") {
-        if (!s) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
+        // From a player inside the desk, or from a page that is only there for its video.
+        if (!s || s.film) tell({ on: "captions", video: m.video, lang: m.lang, lines: m.lines });
       } else if (!id) return;
       else if (m.say === "icon") {
         const own = /^data:/.test(m.url) || allowed(m.url, p.url);
@@ -458,6 +461,10 @@ host.listen({
       if (document.activeElement === view) wishes.focus({ do: "focus" });
       report(id, { say: "failed", url, error });
     }
+  },
+  key(view, key) {
+    const [id] = byView(view) ?? [];
+    if (id) tell({ on: "press", key, id });
   },
   /** What a page asks for its dark look: what it needs to look right, what a picture is, a style sheet from another address.
       That one comes without the reader's sign-in, since the page could read it. */

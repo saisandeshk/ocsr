@@ -1,6 +1,6 @@
 // The open workspace: what is on the reading side, how the panes are set, and keeping all of it saved.
 import type { Source, View, Workspace } from "../../../shared/types";
-import { api, ApiError } from "./api";
+import { api, ApiError, bring } from "./api";
 import { emit, on } from "./events.svelte";
 import { address } from "./link";
 import { sourceViews } from "./registry";
@@ -22,16 +22,26 @@ class Desk {
   private sending: Promise<unknown> = Promise.resolve();
   private got?: { id: string; turn: number; ws: Promise<Workspace> };
 
-  /** Asks for a workspace that is about to be opened, once what was changed in this one has been written. */
+  /** Asks for a workspace that is about to be opened, and for all that it will ask for. */
   fetch(id: string) {
-    if (this.got?.id !== id || this.got.turn !== moves())
-      this.got = {
-        id,
-        turn: moves(),
-        ws: this.flush().then(() => api.get<Workspace>("/workspaces/" + encodeURIComponent(id))),
-      };
+    if (this.got?.id !== id || this.got.turn !== moves()) this.got = { id, turn: moves(), ws: this.ask(id) };
     return this.got.ws;
   }
+  private async ask(id: string) {
+    // What was changed in this one may be still on its way, and another does not wait for that.
+    const written = this.flush();
+    if (this.wrote === id) await written;
+    const { along, ...w } = await api.get<Workspace & { along?: Record<string, unknown> }>(
+      `/workspaces/${encodeURIComponent(id)}?along=${this.known.has(id) ? 2 : 1}`,
+    );
+    bring(along);
+    this.known.add(id);
+    return w as Workspace;
+  }
+  /** Those that this window has had open. */
+  private known = new Set<string>();
+  /** The one that something was written about last. */
+  private wrote = "";
   /** The one that is open stays until the next is here, so that nothing flashes by in between. */
   async open(id: string) {
     if (this.ws?.id === id) return;
@@ -81,6 +91,7 @@ class Desk {
     const id = this.ws?.id;
     if (!id || !Object.keys(q).length) return this.sending;
     this.queue = {};
+    this.wrote = id;
     this.sending = api.patch("/workspaces/" + id, q, leaving ? { keepalive: true } : undefined).then(
       () => {
         this.away = 0;

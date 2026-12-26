@@ -108,6 +108,8 @@ export type FromHelper =
   | { on: "run"; id: string; site?: string }
   | { on: "place"; hash: string }
   | { on: "key"; chord: string; id?: string }
+  /** In the app: a key that could be a shortcut was pressed in a site, and no page there could hear it. */
+  | { on: "press"; key: Press; id: string }
   | { on: "site"; id: string; say: SiteSays }
   | { on: "captions"; video: string; lang: string; lines: Line[] }
   /** Without `data`: the site gave no file. */
@@ -132,7 +134,10 @@ export type SiteAsk =
   /** What its sections are called, and where they begin. */
   | { ask: "parts" }
   /** How it is built, for the desk to find a course in it. */
-  | { ask: "page" };
+  | { ask: "page" }
+  /** The page is only there for its video: nothing else of it is seen, and it says how the video is getting on. That is for those that
+   *  YouTube plays on its own page and nowhere else. `do`: what to do with it. */
+  | { ask: "film"; do?: "play" | "pause" | "seek" | "rate" | "words" | "bare"; at?: number };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -158,6 +163,14 @@ export type SiteSays =
   | { say: "take"; url: string; name?: string; self?: boolean }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
+  /** How the video of the page is getting on. `at` and `length` in seconds. */
+  | {
+      say: "film";
+      phase: "idle" | "playing" | "paused" | "waiting" | "ended";
+      at?: number;
+      length?: number;
+      item?: string;
+    }
   /** `y`: how far down the page it begins, in pixels. */
   | { say: "parts"; list: { title: string; depth: number; y: number }[] }
   /** Its headings, rows, items and links as they can be seen, in as little HTML as shared/outline.ts needs. */
@@ -193,8 +206,11 @@ export type Move = {
   name?: string;
   self?: boolean;
 };
+/** What of a KeyboardEvent tells which key it was. */
+export type Press = Record<"key" | "code", string> & Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>;
 export type Ears = {
   page: (p: Page) => void;
   move: (view: any, m: Move) => void;
+  /** The page of this view cannot hear it: it is not there yet, or hangs. */ key?: (view: any, key: Press) => void;
   asked: (m: any, url: string) => Promise<any> | null;
 };

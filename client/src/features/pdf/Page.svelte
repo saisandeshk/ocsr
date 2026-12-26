@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   // One page: its picture, and over it the links, the highlights, what find has found and what is selected.
   import { MessageSquareText } from "@lucide/svelte";
   import type { Place } from "../../../../shared/pdf";
@@ -36,20 +37,29 @@
   const H = $derived(Math.max(1, Math.round(h * r.dpr)));
   const share = $derived(W * H > MOST ? Math.sqrt(4e6 / (W * H)) : 1);
 
-  // While the book is still opening, the server's own drawing of the page can be read already.
+  // While the book is still opening, or its pieces take long to come, the server's own drawing of the page can be read already.
   const seen = $derived(r.inSight(n));
   $effect(() => {
-    if (r.file || drawn || early || !seen || r.turn) return;
+    if (drawn || early || !seen || r.turn) return;
     const stop = new AbortController();
-    void pictureOf(r.id, n, r.dark, stop.signal, Math.round(w * r.dpr)).then(
-      (b) => {
-        if (drawn) return b.close();
-        put(canvas, b);
-        early = true;
-      },
-      () => {},
+    const ask = () =>
+      pictureOf(r.id, n, r.dark, stop.signal, Math.round(w * r.dpr)).then(
+        (b) => {
+          if (drawn) return b.close();
+          put(canvas, b);
+          early = true;
+        },
+        () => {},
+      );
+    // A moment later in any case: at first the book lies open at its beginning, and then goes to where it was left.
+    const start = setTimeout(
+      ask,
+      untrack(() => (r.file ? 250 : 20)),
     );
-    return () => stop.abort();
+    return () => {
+      clearTimeout(start);
+      stop.abort();
+    };
   });
   $effect(() => {
     if (!r.file) return;

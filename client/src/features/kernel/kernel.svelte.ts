@@ -1,9 +1,10 @@
 // The last run that was watched: heard from the server while it goes on, filtered, and tied to the lines of the editor.
 import type { Call, Kind, News, Spot } from "../../../../shared/kernel";
 import { langOf } from "../../../../shared/syntax";
-import { api, socket } from "../../core/api";
+import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
+import { socket } from "../../core/line";
 import { ide } from "../../ide/ide.svelte";
 import { runner } from "../run/run.svelte";
 import { draw, rows, sorts, tops } from "./lanes";
