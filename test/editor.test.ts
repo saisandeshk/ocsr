@@ -573,6 +573,12 @@ test("several cursors, one's own snippet, and Vim for who wants it", async () =>
   await key("Tab");
   await type("7");
   await until(() => disk("src/list.h")!.endsWith("int n = 7;"), "the snippet with its stops");
+  // A star replaces what is selected, as any other key does.
+  await key("Escape", "Control+End");
+  await type("\nold");
+  await key("Control+Shift+ArrowLeft");
+  await type("*p = 1;");
+  await until(() => disk("src/list.h")!.endsWith("int n = 7;\n*p = 1;"), "a star over a word");
   await d.api("PATCH", "/prefs", { vim: true });
   await page.reload();
   await page.locator(".view-line").first().waitFor();
