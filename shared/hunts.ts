@@ -93,6 +93,17 @@ export function follow(pieces: Piece[], line: number): { line: number; changed: 
   return { line: line + by, changed: false };
 }
 
+/** A program without its comments. Every line stays where it was. */
+export const bare = (text: string, lang: Lang) =>
+  text.replace(
+    lang === "python"
+      ? /("""[^]*?"""|'''[^]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|#.*/g
+      : lang === "bash"
+        ? /("(?:\\.|[^"\\])*"|'[^']*')|(?<=^|\s)#.*/gm
+        : /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|\/\/.*|\/\*[^]*?\*\//g,
+    (all, string) => string ?? all.replace(/[^\n]+/g, ""),
+  );
+
 const WORDS = new Set(["if", "for", "while", "switch", "return", "else", "do", "catch", "sizeof", "match", "loop"]);
 const indent = (l: string) => /^\s*/.exec(l)![0].length;
 /** The name of the function that begins on this line, if one does. */

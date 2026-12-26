@@ -33,7 +33,7 @@
     <h2>Find the mistake</h2>
     <p>
       {h.all === 1 ? "A solution" : `${h.all} solutions`} from this station, right but for one place{h.found
-        ? `. You have found ${h.found}`
+        ? `. You have found ${h.found === 1 ? "one" : h.found} of them`
         : ""}.
     </p>
     {#if h.next}<button onclick={() => openHunt(h!.next!.id, topic)}>

@@ -1,30 +1,26 @@
 // The first step of help: the first test that fails, in words.
 import type { Checked } from "../../../../shared/practice";
 
-export type Clue = {
-  /** What does not hold: "Take finds a track by its title". */ name: string;
-  /** What was called, what came back and what should have. Left out where they are too long for a sentence. */
-  call?: string;
-  got?: string;
-  want?: string;
-  /** What it stopped with instead of an answer. */ stops?: string;
-};
+/** What does not hold, "Take finds a track by its title", and in a sentence what came back instead. */
+export type Clue = { name: string; says?: string };
 const LONG = 90;
 /** Where something lies in memory is another place each time, and says nothing. */
 const plain = (s: string) => s.replace(/\b0x[0-9a-f]{6,}\b/g, "an address");
-const short = (s?: string | null) => {
-  const t = s === undefined || s === null ? "" : plain(s).trim();
-  return t && t.length <= LONG && !t.includes("\n") ? t : undefined;
+/** As code in a sentence. Nothing where it is too long for one. */
+const code = (s?: string | null) => {
+  const t = plain(s ?? "").trim();
+  if (!t || t.length > LONG || /[\n`]/.test(t)) return;
+  return t === "an address" ? t : `\`${t}\``;
 };
 export function clueOf(r?: Checked): Clue | undefined {
   const t = r?.results.find((x) => x.ok === false);
   if (!t) return;
-  const [got, want] = [short(t.got), short(t.want)];
-  return {
-    name: plain(t.name).slice(0, 160),
-    call: short(t.call),
-    // Two that look alike here differ in what was left out.
-    ...(got && want && got !== want ? { got, want } : {}),
-    stops: t.got === undefined ? short(t.error) : undefined,
-  };
+  const [call, got, want, error] = [t.call, t.got, t.want, t.got === undefined ? t.error : ""].map(code);
+  // Two that look alike here differ in what was left out.
+  const says = error
+    ? `${call ?? "It"} stops with ${error}.`
+    : got && want && got !== want
+      ? `${call ?? "It"} gives ${got} and not ${want}.`
+      : call && `It goes wrong with ${call}.`;
+  return { name: plain(t.name).slice(0, 160), says };
 }

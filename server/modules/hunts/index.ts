@@ -12,6 +12,7 @@ import { basename, dirname, join } from "node:path";
 import { morning } from "../../../shared/days.ts";
 import {
   around,
+  bare,
   briefly,
   differing,
   follow,
@@ -26,7 +27,7 @@ import {
 } from "../../../shared/hunts.ts";
 import { made, standing, type Marks } from "../../../shared/progress.ts";
 import { langName, langOf } from "../../../shared/syntax.ts";
-import type { Doc } from "../../../shared/types.ts";
+import type { Doc, Lang } from "../../../shared/types.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import type { Content } from "../content/index.ts";
@@ -58,9 +59,17 @@ const dice = (s: string) => createHash("sha256").update(s).digest().readUInt32BE
 const sizeOf = (p: Piece[]) => p.reduce((n, x) => n + Math.max(x.was.length, x.now.length), 0);
 /** The same but for blanks and line breaks. */
 const alike = (a: string, b: string) => a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
-/** What a program differs in, without lines that were only set in another way. */
-const changes = (a: string, b: string) =>
-  differing(linesOf(a), linesOf(b)).filter((p) => !alike(p.was.join(""), p.now.join("")));
+/** What a program differs in, without comments and lines that were only set in another way. */
+function changes(a: string, b: string, lang: Lang) {
+  const [x, y] = [a, b].map((t) => linesOf(bare(t, lang)));
+  let by = 0;
+  return differing(linesOf(a), linesOf(b)).filter((p) => {
+    const from = p.at - 1;
+    const to = from + by;
+    by += p.now.length - p.was.length;
+    return !alike(x.slice(from, from + p.was.length).join(""), y.slice(to, to + p.now.length).join(""));
+  });
+}
 
 export default function (app: App) {
   const lib = app.use<Content>("content");
@@ -303,9 +312,9 @@ export default function (app: App) {
       if (state === "found" || state === "shown") return;
       const { wrong, right } = h.texts();
       const text = now(h, workspace);
-      const mine = changes(wrong, text);
+      const mine = changes(wrong, text, h.lang);
       const kept: Kept = {};
-      if (!alike(text, right) && mine.length) {
+      if (!alike(bare(text, h.lang), bare(right, h.lang)) && mine.length) {
         let left = SHOWN;
         const cut = (l: string[]) => l.splice(0, Math.max(0, left)).map((x) => x.slice(0, 200));
         const size = sizeOf(mine);

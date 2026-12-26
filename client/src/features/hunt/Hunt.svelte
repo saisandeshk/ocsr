@@ -8,6 +8,7 @@
   import { langName } from "../../../../shared/syntax";
   import type { Source } from "../../../../shared/types";
   import { api, enc } from "../../core/api";
+  import { progress } from "../../core/atlas.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
@@ -51,6 +52,10 @@
     return () => stops.forEach((f) => f());
   });
   const over = $derived(!!h?.end);
+  /** Whoever has found one knows how it goes. */
+  const practised = $derived(
+    Object.keys(progress.marks).some((r) => r.startsWith("hunt/") && progress.marks[r].passed),
+  );
   const begun = $derived(!!h?.path && h.state !== "new");
   /** One thing at a time: a second click waits for nothing and does nothing. */
   async function once(what: string, f: () => Promise<unknown>) {
@@ -123,11 +128,15 @@
     look.dark
       ? html.replace(/(<figure class="fig"[^>]*data-themes[^>]*>\s*<img src="[^"?]+)"/g, '$1?theme=dark"')
       : html;
+  const read = (to: string) => {
+    const [doc, anchor] = to.split("#");
+    void openDoc(doc, anchor).catch(fail);
+  };
   function clicked(e: MouseEvent) {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a");
     if (!a) return;
     e.preventDefault();
-    if (a.dataset.ref) void openDoc(...(a.dataset.ref.split("#") as [string, string?])).catch(fail);
+    if (a.dataset.ref) read(a.dataset.ref);
     else if (/^https?:/.test(a.href)) void openLink(a.href).catch(fail);
   }
   const day = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
@@ -148,7 +157,10 @@
   });
 </script>
 
-{#snippet task(h: HuntPage)}<article class="lesson">{@html dress(h.text)}</article>
+{#snippet task(h: HuntPage)}<article class="lesson">
+    {#if !h.end}<h2>What it should do</h2>{/if}
+    {@html dress(h.text)}
+  </article>
   {#if h.expects}<details>
       <summary><ChevronRight size={14} />What its tests ask for</summary>
       <article class="lesson">{@html dress(h.expects)}</article>
@@ -195,12 +207,8 @@
           <div class="do">
             {#if h.next}<Button look="path" size="l" icon={ArrowRight} onclick={() => openHunt(h!.next!.id)}>
                 <span class="cut">Next: {h.next.title}</span>
-              </Button>{/if}{#if h.read}<Button
-                size={h.next ? "l" : "l"}
-                look="quiet"
-                onclick={() => openDoc(...(h!.read!.ref.split("#") as [string, string?])).catch(fail)}
-              >
-                <span class="cut">Read about it</span>
+              </Button>{/if}{#if h.read}<Button look="quiet" size="l" onclick={() => read(h!.read!.ref)}>
+                Read about it
               </Button>{/if}
           </div>
           <details>
@@ -209,8 +217,8 @@
           </details>
         {:else}
           <p class="lead">
-            This program is right but for one place. Read it, run it, follow it in the debugger, and mend it. Check says
-            when it does what it should.
+            {#if practised}This program is right but for one place.{:else}This program is right but for one place. Read
+              it, run it, follow it in the debugger, and mend it. Check says when it does what it should.{/if}
           </p>
           {#if h.spoils && !begun}<p class="small">
               It is a solution of an exercise that you have not solved yet, and shows how it is done.
@@ -231,11 +239,11 @@
                 busy={busy === "open"}
                 onclick={() => once("open", () => open())}
               >
-                Open the program
+                <span class="cut">Open the program</span>
               </Button><Button size="l" icon={Check} busy={busy === "check"} onclick={check}>Check</Button>
             {:else}<Button look="path" size="l" icon={Play} busy={busy === "open"} onclick={start}>
                 Start
-              </Button>{#if h.spoils}<Button look="quiet" size="l" onclick={() => openDoc(h!.ref).catch(fail)}>
+              </Button>{#if h.spoils}<Button look="quiet" size="l" onclick={() => read(h!.ref)}>
                   Solve it yourself first
                 </Button>{/if}{/if}
           </div>
@@ -244,13 +252,7 @@
                   <span class="label">What goes wrong</span>
                   {#if result?.broken}<p>The tests cannot run now. The panel below the code says why.</p>
                   {:else if clue}<p>
-                      <b>{clue.name}</b>
-                      {#if clue.stops}
-                        It stops with <code>{clue.stops}</code>.
-                      {:else if clue.got}<span>
-                          {#if clue.call}<code>{clue.call}</code>{:else}It{/if} gives <code>{clue.got}</code> and not
-                          <code>{clue.want}</code>.
-                        </span>{:else if clue.call}<span>It goes wrong with <code>{clue.call}</code>.</span>{/if}
+                      <b>{clue.name}</b>{#if clue.says}<Said text={clue.says} />{/if}
                     </p>{:else}<p>Check says which test fails first.</p>{/if}
                 </div>{/if}
               {#if steps >= 2 && help?.inside}<div class="step">
@@ -311,10 +313,8 @@
     color: var(--ink-2);
     font: 450 12.5px/var(--h-tool) var(--sans);
   }
-  .tools > :first-child {
-    flex: none;
-  }
   .over {
+    flex: 0 9 auto;
     color: var(--ink-4);
   }
   .over::before {
@@ -324,6 +324,7 @@
   }
   .done {
     display: flex;
+    flex: none;
     align-items: center;
     align-self: center;
     gap: 5px;
@@ -407,9 +408,12 @@
     color: var(--ink);
     font-weight: 550;
   }
-  code {
+  .step :global(code) {
     color: var(--ink);
     font: 450 0.92em/1.4 var(--mono);
+  }
+  .says :global(code) {
+    font: 450 0.9em/1.4 var(--mono);
   }
   .more {
     display: flex;

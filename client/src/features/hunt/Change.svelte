@@ -16,7 +16,7 @@
 
 <div class="change" role="group" aria-label={label}>
   {#each pieces as p, i (i)}<div class="piece">
-      {#each rows(p) as r}<div class={["row", { was: r.sign === "−", now: r.sign === "+" }]}>
+      {#each rows(p) as r}<div class={["row", { was: r.sign === "−", now: r.sign === "+", above: r.sign === " " }]}>
           <span class="no" aria-hidden="true">{r.no || ""}</span><span class="sign_">{r.sign}</span><code>
             {@html r.html}
           </code>
@@ -44,6 +44,11 @@
     display: flex;
     padding-right: 14px;
   }
+  /* It is there for finding the place, and does not make the piece any wider. */
+  .above {
+    contain: inline-size;
+    overflow: clip;
+  }
   .no {
     flex: none;
     width: 40px;
@@ -57,6 +62,11 @@
     color: var(--ink-4);
     text-align: center;
     user-select: none;
+  }
+  @container (width < 420px) {
+    .no {
+      display: none;
+    }
   }
   code {
     font: inherit;
