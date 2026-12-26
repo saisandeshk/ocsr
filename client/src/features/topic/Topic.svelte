@@ -11,6 +11,7 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import Mistakes from "../hunt/Topic.svelte";
   import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import { around, layers, links } from "../map/layout";
@@ -283,6 +284,7 @@
                     </ol>{/if}
                 </div>{/each}
             </section>{/each}
+          <Mistakes {topic} />
         </div>{/if}
     </div>
     <div class="side">

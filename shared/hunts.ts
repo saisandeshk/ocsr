@@ -18,7 +18,9 @@ export type Piece = { at: number; was: string[]; now: string[] };
 /** What is known at its end. The lines are HTML, in color. */
 export type HuntEnd = {
   says: string;
-  /** As it was and as it was meant, with the line above for finding the place. */ mistake: (Piece & { above?: string })[];
+  /** As it was and as it was meant, with the line above for finding the place. */ mistake: (Piece & {
+    above?: string;
+  })[];
   /** What the reader changed, where that is something else. */ yours?: Piece[];
   /** Lines that were changed beyond those in `yours`. */ more?: number;
   /** The mistake was much smaller than the change. */ large?: boolean;

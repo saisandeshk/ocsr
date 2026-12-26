@@ -39,7 +39,11 @@ export type HuntAt = {
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const dir = join(root, "content/hunts");
-const stem = (ref: string) => ref.split("/").pop()!.replace(/^problem-/, "");
+const stem = (ref: string) =>
+  ref
+    .split("/")
+    .pop()!
+    .replace(/^problem-/, "");
 const read = (f: string) => readFileSync(f, "utf8");
 /** What a hunt is called says nothing about the mistake: whoever sees "aligns-the-offset" has found it. */
 const place = (ref: string, what: string, file: string) => {

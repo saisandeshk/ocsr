@@ -40,6 +40,7 @@ import { allOf, type HuntAt } from "./all.ts";
 export type Hunts = {
   /** The one that a file in a workspace belongs to. */
   at(path: string): HuntAt | undefined;
+  named(id: string): HuntAt | undefined;
   /** All its tests pass now. */
   passed(id: string, workspace: string): void;
 };
@@ -106,7 +107,8 @@ export default function (app: App) {
   /* ── Choosing ────────────────────────────────────────────────────────── */
   const open = (h: HuntAt, marks: Marks) => ["new", "begun"].includes(stateOf(h.id, marks));
   /** Languages in which the reader has worked on a file of their own. */
-  const written = () => new Set(history.touched(0, Date.now()).flatMap((r) => (r.path.startsWith("hunts/") ? [] : [langOf(r.path)])));
+  const written = () =>
+    new Set(history.touched(0, Date.now()).flatMap((r) => (r.path.startsWith("hunts/") ? [] : [langOf(r.path)])));
   /** One that suits the reader: `seed` decides among those that do, so that a day has one and not another at every look. */
   function choose(seed: string, not?: string): HuntAt | undefined {
     const marks = progress.all();
@@ -200,7 +202,8 @@ export default function (app: App) {
         copyFileSync(f, join(to, basename(f)));
     }
     if (again) app.store.drop("hunt", h.id);
-    if (!mark?.opened || again) progress.mark(markOf(h.id), { opened: true, ...(again ? { read: false, due: null } : {}) });
+    if (!mark?.opened || again)
+      progress.mark(markOf(h.id), { opened: true, ...(again ? { read: false, due: null } : {}) });
     return { path };
   }
   function help(h: HuntAt, workspace: string): HuntHelp {
@@ -247,7 +250,9 @@ export default function (app: App) {
     return {
       says: h.says,
       mistake,
-      ...(kept?.yours ? { ...kept, yours: kept.yours.map((p) => ({ ...p, was: p.was.map(color), now: p.now.map(color) })) } : {}),
+      ...(kept?.yours
+        ? { ...kept, yours: kept.yours.map((p) => ({ ...p, was: p.was.map(color), now: p.now.map(color) })) }
+        : {}),
       ...(m?.passed ? {} : { due: m?.due }),
     };
   }
@@ -271,7 +276,11 @@ export default function (app: App) {
       text: parts(d, "task", "behavior"),
       expects: parts(d, "expect") || undefined,
       lines: linesOf(h.texts().wrong).filter((l) => l.trim()).length,
-      ...(workspace && here(h, workspace) ? { path: pathOf(h) } : other ? { other: { workspace: other.id, name: other.name } } : {}),
+      ...(workspace && here(h, workspace)
+        ? { path: pathOf(h) }
+        : other
+          ? { other: { workspace: other.id, name: other.name } }
+          : {}),
       ...(over
         ? {
             end: await end(h, marks),
@@ -287,6 +296,7 @@ export default function (app: App) {
       const [top, folder, file] = path.split("/");
       return top === "hunts" && file ? every().byFolder.get(`${top}/${folder}`) : undefined;
     },
+    named: (id) => every().byId.get(id),
     passed(id, workspace) {
       const h = get(id);
       const state = stateOf(id, progress.all());
@@ -340,7 +350,8 @@ export default function (app: App) {
     return every()
       .all.flatMap((h) => {
         const title = `${h.title} ${langName[h.lang]}`.toLowerCase();
-        const about = `${title} ${h.ref} ${h.topics.map((t) => lib.atlas.topics[t]?.title ?? "").join(" ")}`.toLowerCase();
+        const about =
+          `${title} ${h.ref} ${h.topics.map((t) => lib.atlas.topics[t]?.title ?? "").join(" ")}`.toLowerCase();
         return words.every((w) => about.includes(w))
           ? [{ h, score: words.filter((w) => title.includes(w)).length * 10 + (open(h, marks) ? 4 : 0) - h.level }]
           : [];

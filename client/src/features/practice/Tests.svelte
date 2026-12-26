@@ -24,6 +24,7 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
+  import { huntOf, openHunt } from "../hunt/hunts.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { runner, runs } from "../run/run.svelte";
   import { after, goOn, here, placesOf } from "../route/route.svelte";
@@ -37,6 +38,8 @@
   let open = $state<Record<string, boolean>>({});
   let from = $state.raw<unknown>();
   let next = $state.raw<Doc["next"]>();
+  /** The mistake that was found with this, or one in somebody else's solution of what was solved. */
+  let hunt = $state.raw<{ id: string } | null>(null);
   // On a route its next step comes next, and not what follows in the set or the project that this one is from.
   const place = $derived(here.route && r?.ref ? placesOf(here.route).find((p) => p.at.ref === r.ref) : undefined);
   const ahead = $derived(place && after(place));
@@ -56,6 +59,17 @@
       void fetchDoc(ref).then(
         (d) => {
           if (checker.now?.ref === ref) next = d.next;
+        },
+        () => {},
+      );
+  });
+  $effect(() => {
+    const now = r;
+    hunt = now?.hunt ? { id: now.hunt } : null;
+    if (now?.ref && done)
+      void huntOf(now.ref).then(
+        (h) => {
+          if (checker.now === now) hunt = h;
         },
         () => {},
       );
@@ -183,6 +197,15 @@
         </span><ArrowRight size={14} />
       </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
         <span class="label">Next</span><span class="cut">{next.title}</span><ArrowRight size={14} />
+      </button>{/if}
+    {#if done && hunt}<button class="next" onclick={() => void openHunt(hunt!.id)}>
+        {#if r?.hunt}<span class="label">Found</span><span class="cut">See what the mistake was</span>{:else}<span
+            class="label"
+          >
+            Or
+          </span><span class="cut">Somebody else solved it too, with one mistake. Find it</span>{/if}<ArrowRight
+          size={14}
+        />
       </button>{/if}
     {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}
       <div class={["test", { bad: t.ok === false }]}>

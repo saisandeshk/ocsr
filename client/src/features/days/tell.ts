@@ -8,6 +8,7 @@ import { roadmap } from "../../core/atlas.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { go } from "../../core/router.svelte";
 import { place } from "../home/words";
+import { openHunt } from "../hunt/hunts.svelte";
 import { openDoc } from "../search/open";
 import { openTopic } from "../topic/topic";
 
@@ -28,6 +29,7 @@ export function sum(days: Day[]): string {
   const parts = [
     [read.filter((x) => x.kind === "lesson").length, (n: number) => `read ${many(n, "lesson")}`],
     [solved, (n: number) => `solved ${many(n, "exercise")}`],
+    [did.filter((x) => x.what === "found").length, (n: number) => `found ${many(n, "mistake")}`],
     [days.reduce((n, d) => n + d.asked, 0), (n: number) => `answered ${many(n, "question")}`],
     [seen("video"), (n: number) => `watched ${many(n, "video")}`],
     [seen("pdf"), (n: number) => `read in ${many(n, "book or paper", "books and papers")}`],
@@ -62,7 +64,13 @@ export type Entry = {
   note?: string;
   open: () => unknown;
 };
-const verbs: Record<Did["what"], string> = { read: "Read", solved: "Solved", again: "Built again", known: "You know" };
+const verbs: Record<Did["what"], string> = {
+  read: "Read",
+  solved: "Solved",
+  again: "Built again",
+  found: "Found the mistake in",
+  known: "You know",
+};
 const did = (x: Did): Entry => ({
   key: x.what + x.ref,
   done: true,
@@ -72,6 +80,7 @@ const did = (x: Did): Entry => ({
   note: x.by,
   open: () => {
     if (x.url) return openLink(x.url, x.title);
+    if (x.kind === "hunt") return openHunt(x.ref);
     if (x.kind !== "lesson" && x.what !== "known") return openDoc(x.ref);
     const t = roadmap.topic(x.topic);
     if (x.what === "known" || !t) return go("/topic/" + (x.topic ?? x.ref));

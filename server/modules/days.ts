@@ -2,11 +2,13 @@
 // a review, every version of a file. Only what was open in front of the reader leaves no trace of its own, so that is noted here.
 //   GET /api/days?from=&to=   the days in between, by default the last seven
 import { days, morning, type Day, type Days, type Did, type Seen, type Wrote } from "../../shared/days.ts";
+import { langName } from "../../shared/syntax.ts";
 import type { Source, SourceKind, Workspace } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import type { Content } from "./content/index.ts";
 import type { Known } from "./content/library.ts";
 import type { History } from "./history.ts";
+import type { Hunts } from "./hunts/index.ts";
 import type { Workspaces } from "./workspaces.ts";
 
 /** Someone who looks at a page for less has only passed through. */
@@ -26,7 +28,7 @@ export default function (app: App) {
   // A workspace is known by when it was made, as in the history: that survives a new name and the trash.
   spaces.onShow = (w: Workspace) => {
     const s = w.sources.find((x) => x.id === w.active);
-    if (!s || ["topic", "route", "notes"].includes(s.kind) || w.view === "code") return;
+    if (!s || ["topic", "route", "notes", "hunt"].includes(s.kind) || w.view === "code") return;
     const now = Date.now();
     const { icon: _, trail: __, id, ...what } = s;
     note.run(morning(now), Math.round(w.created), id, JSON.stringify(what), now, now);
@@ -92,6 +94,22 @@ export default function (app: App) {
       .all(from) as { ref: string; read: number | null; done: number | null; passed: number | null }[]) {
       if (lib.atlas.topics[r.ref]) {
         if (within(r.done)) did(r.ref, "known", r.done);
+        continue;
+      }
+      const hunt = r.ref.startsWith("hunt/") && app.use<Hunts>("hunts").named(r.ref.slice(5));
+      if (hunt) {
+        const [topic] = hunt.topics;
+        if (within(r.passed))
+          day(r.passed).did.push({
+            what: "found",
+            kind: "hunt",
+            ref: hunt.id,
+            title: hunt.title,
+            by: langName[hunt.lang],
+            at: r.passed,
+            topic,
+            path: line(topic),
+          });
         continue;
       }
       // Proven by tests or said by the reader: the first of both. A lesson or a page is read and nothing more.

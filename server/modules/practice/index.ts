@@ -628,9 +628,7 @@ export default function (app: App) {
         .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
-    return w
-      ? { kind: w.kind, ref: w.ref, hunt: w.hunt, title: w.title, solution: w.solution, langs: w.langs }
-      : null;
+    return w ? { kind: w.kind, ref: w.ref, hunt: w.hunt, title: w.title, solution: w.solution, langs: w.langs } : null;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));
