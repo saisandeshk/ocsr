@@ -59,7 +59,7 @@ test("what the tests have passed is done, and between two stages stands what was
   // Not solved yet: the way on is there, and claims nothing.
   await guide.getByRole("button", { name: /^Go on without it/ }).click();
   await p.getByRole("heading", { level: 1, name: "Count the words of a book" }).waitFor();
-  assert.ok(!(await marks())["trentorch/sheet-top-characters"].done);
+  assert.ok(!(await marks())["trentorch/sheet-top-characters"]?.done); // what was opened is sent a moment later
   // The key does what the button does.
   await p.keyboard.press("Alt+g");
   await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
