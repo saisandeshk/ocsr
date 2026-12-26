@@ -45,6 +45,12 @@ def twins(tree):
     return count
 
 
+def tells(text, tree):
+    """Signs that point at a change before anybody has thought: brackets around nothing, `(t) % n`, and `x = x`."""
+    hollow = re.findall(r"(?<![\w\])])\(\s*[\w.]+(?:\([^()]*\)|\[[^\[\]]*\])?\s*\)", text)
+    return len(hollow) + sum(isinstance(n, ast.Assign) and len(n.targets) == 1 and ast.unparse(n.targets[0]) == ast.unparse(n.value) for n in ast.walk(tree))
+
+
 class Changes(ast.NodeVisitor):
     def __init__(self, text):
         self.text, self.made, self.above = text, [], []
@@ -120,6 +126,8 @@ class Changes(ast.NodeVisitor):
                 return
             # `n01 * n01` is seen at once, and the editor marks it besides.
             if kind in ("wrong-name", "neighbour") and twins(tree) > twins(self.tree):
+                return
+            if tells(after, tree) > tells(self.text, self.tree):
                 return
         except SyntaxError:
             return
@@ -201,7 +209,9 @@ class Changes(ast.NodeVisitor):
                 fixed = isinstance(s.value, ast.Constant) or (isinstance(s.value, (ast.List, ast.Dict)) and self.src(s.value) in ("[]", "{}"))
                 before = isinstance(s.targets[0], ast.Attribute) or self.names[-1].get(name, 1 << 30) < s.lineno
                 if fixed and before and not isinstance(around, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    self.drop("never-set-back", s, f"`{name}` is never set back: `{code}` is missing.", 4)
+                    # Set back is what gets again the value it began with.
+                    back = len(re.findall(rf"^\s*{re.escape(code)}\s*$", self.text, re.M)) > 1
+                    self.drop("never-set-back", s, f"`{name}` is never set back: `{code}` is missing." if back else f"`{name}` stays as it was: `{code}` is missing.", 4)
                 elif isinstance(s.value, ast.Call) and self.src(s.value.func) == "sorted" and before and s.value.args and self.src(s.value.args[0]) == name:
                     self.drop("unsorted", s, f"It is never sorted: `{code}` is missing.", 3)
                 elif before and self.uses(s.value, name) and not isinstance(around, (ast.For, ast.While)):
@@ -438,8 +448,11 @@ class Changes(ast.NodeVisitor):
         top = self.above[-1] if self.above else None
         index = isinstance(top, (ast.Subscript, ast.Slice, ast.Tuple)) and self.up(ast.Subscript) is not None and self.up(ast.Subscript, ast.Call) is self.up(ast.Subscript)
         ranged = isinstance(top, ast.Call) and self.src(top.func) == "range"
+        # Where one side stays alone, the brackets around both go with the other.
+        only = lambda side: self.bare(n) if isinstance(side, (ast.Name, ast.Attribute, ast.Subscript, ast.Call, ast.Constant)) else (a, b)
         if one and op in ("+", "-") and not ranged:
             left = self.src(n.left)
+            a, b = only(n.left)
             if index:
                 if isinstance(top, ast.Slice):
                     if n is top.upper and op == "+":
@@ -450,10 +463,11 @@ class Changes(ast.NodeVisitor):
                     side = "the one before it" if op == "-" else "the one after it"
                     self.put("neighbour", a, b, left, f"It looks at `{self.short(left)}` itself where {side} is meant" + self.instead(a, b, left), 5)
             else:
-                self.put("one-off", a, b, left, f"The result is one too {'small' if op == '+' else 'large'}" + self.instead(a, b, left), 4)
+                self.put("one-off", a, b, left, ("The 1 that has to be added is left out" if op == "+" else "The 1 that has to be taken away is left out") + self.instead(a, b, left), 4)
             return
         if isinstance(n.left, ast.Constant) and n.left.value == 1 and op == "-":
             right = self.src(n.right)
+            a, b = only(n.right)
             self.put("the-rest", a, b, right, f"It takes `{self.short(right)}` where the rest is meant, `{whole}`." if whole and self.short(right) else "It takes the part where the rest is meant" + self.instead(a, b, right), 4)
             return
         if op in ("+", "-") and not isinstance(n.left, (ast.Constant, ast.List, ast.JoinedStr)) and '"' not in self.src(n):
@@ -475,11 +489,13 @@ class Changes(ast.NodeVisitor):
         if op == "@":
             self.put("place-by-place", x[1], y[0], swap("*"), f"It multiplies place by place where the matrix product is meant{self.instead_of(l + ' * ' + r, self.src(n))}", 4)
         if op == "%" and not isinstance(n.left, ast.Constant):
-            self.put("never-round", a, b, l, f"It never comes round again: `% {self.short(r)}` is missing in `{whole}`." if whole else "It never comes round again: the remainder is missing.", 4)
+            self.put("never-round", *only(n.left), l, f"It never comes round again: `% {self.short(r)}` is missing in `{whole}`." if whole else "It never comes round again: the remainder is missing.", 4)
         if op == "*" and self.src(n.left) in ("0.5", "2", "2.0"):
-            self.put("factor", a, b, r, f"The factor {self.src(n.left)} is missing" + self.instead(a, b, r), 2)
+            self.put("factor", *only(n.right), r, f"The factor {self.src(n.left)} is missing" + self.instead(*only(n.right), r), 2)
         if op == "+" and self.src(n.right) in ("eps", "epsilon", "self.eps", "1e-8", "1e-12", "1e-9"):
-            self.put("no-epsilon", a, b, l, "Nothing keeps it from dividing by 0" + self.instead(a, b, l), 3)
+            around = self.above[-1] if self.above else None
+            under = (isinstance(around, ast.BinOp) and isinstance(around.op, ast.Div) and around.right is n) or (isinstance(around, ast.Call) and self.src(around.func).endswith("sqrt"))
+            self.put("no-epsilon", *only(n.left), l, ("Nothing keeps it from dividing by 0" if under else f"`{self.src(n.right)}` is left out") + self.instead(*only(n.left), l), 3)
         # Brackets that somebody has forgotten
         for part, (p, q) in ((n.left, x), (n.right, y)):
             if (p, q) == self.span(part) or not isinstance(part, ast.BinOp) or not isinstance(n.op, (ast.Mult, ast.Div, ast.FloorDiv, ast.Pow, ast.Sub, ast.Mod, ast.MatMult)):
@@ -600,7 +616,9 @@ class Changes(ast.NodeVisitor):
         gone = {"sqrt": "The root is missing", "abs": "The sign is not taken away", "log": "The logarithm is missing", "exp": "The exponential is missing", "set": "Values that occur twice are counted twice", "sorted": "It is never sorted", "log1p": None}.get(name)
         if gone and len(n.args) == 1 and not n.keywords and (not method or f.split(".")[0] in ("np", "math")):
             inner = self.src(n.args[0])
-            safe = inner if re.fullmatch(r"[\w.\[\]]+|\w+\([^()]*\)", inner) else f"({inner})"
+            top = self.above[-1] if self.above else None
+            held = isinstance(n.args[0], (ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp)) and isinstance(top, (ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp, ast.Attribute, ast.Subscript))
+            safe = f"({inner})" if held or isinstance(n.args[0], (ast.GeneratorExp, ast.IfExp, ast.Lambda, ast.Tuple)) else inner
             self.put("unwrapped", a, b, safe, f"{gone}: `{self.short(f)}` has to stand around `{self.short(inner)}`." if self.short(inner) else f"{gone}: `{self.short(f)}(…)` has to stand around it.", 4)
         if name in ("lower", "strip", "upper", "copy") and method and not n.args and name != "copy":
             on = self.src(n.func.value)
@@ -627,11 +645,11 @@ class Changes(ast.NodeVisitor):
             if k.arg == "side" and v.strip("'\"") in ("left", "right"):
                 q = v[0]
                 left = v.strip("'\"") == "left"
-                self.put("wrong-side", *self.span(k.value), f"{q}{'right' if left else 'left'}{q}", f"It comes to stand {'behind' if left else 'before'} equal values, and has to stand {'before' if left else 'behind'} them: the `side` has to be {v}.", 5)
+                self.put("wrong-side", *self.span(k.value), f"{q}{'right' if left else 'left'}{q}", f"It comes to stand {'after' if left else 'before'} equal values, and has to stand {'before' if left else 'after'} them: the `side` has to be {v}.", 5)
             if k.arg == "last" and v == "False":
                 self.put("wrong-end", cut, end, "", "It throws out the newest where the oldest has to go: `last=False` is missing.", 5)
         if f == "enumerate" and len(n.args) == 2 and self.src(n.args[1]) == "1":
-            self.put("counts-from-0", self.span(n.args[0])[1], self.span(n.args[1])[1], "", "It counts from 0 where it has to count from 1: `enumerate` needs the 1 behind the list.", 4)
+            self.put("counts-from-0", self.span(n.args[0])[1], self.span(n.args[1])[1], "", "It counts from 0 where it has to count from 1: `enumerate` needs the 1 after the list.", 4)
         # two arguments, the wrong way round
         if name not in EITHER and len(n.args) >= 2 and not any(isinstance(x, ast.Starred) for x in n.args):
             for x, y in zip(n.args, n.args[1:]):
