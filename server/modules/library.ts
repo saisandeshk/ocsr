@@ -34,10 +34,12 @@ import {
   type Hit,
   type Place,
 } from "../../shared/pdf.ts";
+import type { Cited, Paper } from "../../shared/papers.ts";
 import type { App } from "../app.ts";
 import { cache, expand, home, root, saveConfig } from "../config.ts";
 import { Fail, inside, sendFile, type Ctx } from "../http.ts";
 import { download, isPdf, page } from "./library/download.ts";
+import { Finding, fits } from "./library/finding.ts";
 import { Readers, Unreadable } from "./library/readers.ts";
 
 type Card = {
@@ -62,10 +64,13 @@ type Kept = {
   by?: string;
   url?: string;
   password?: string;
+  /** The papers that were opened from its bibliography, the latest first. */ cited?: Cited[];
 };
 type Copy = { path: string; size: number; at: number; shelf?: string; own: boolean };
 /** Raise this when reading gets better, and every book is read again. */
 const VERSION = 3;
+/** The same for what the words of a paper point to, which is read when it is open. */
+const POINTS = 1;
 const SMALL = 360;
 const clean = (s: string) =>
   s
@@ -85,6 +90,8 @@ export class Library {
   private full = new Map<string, Words>();
   private reading = new Map<string, Promise<Words>>();
   private getting = new Map<string, Promise<Book>>();
+  private papers = new Map<string, Promise<Paper>>();
+  private finding: Finding;
   private looked = 0;
   private looking?: Promise<void>;
   private waiting = 0;
@@ -94,6 +101,7 @@ export class Library {
     this.app = app;
     mkdirSync(join(this.dir, "pages"), { recursive: true });
     this.db = this.openIndex();
+    this.finding = new Finding(this.db);
     app.onClose(() => {
       this.readers.close();
       clearTimeout(this.timer);
@@ -108,6 +116,7 @@ export class Library {
       db.exec(`pragma journal_mode=wal; pragma synchronous=off; pragma busy_timeout=5000;
       create table if not exists files (path text primary key, size integer, at real, id text) without rowid;
       create table if not exists books (id text primary key, version integer, card text, words text) without rowid;
+      create table if not exists papers (id text primary key, version integer, paper text) without rowid;
       create table if not exists pages (id integer primary key, book text, page integer, text text); create index if not exists by_book on pages (book, page);
       create virtual table if not exists search using fts5(text, content='pages', content_rowid='id', tokenize='porter unicode61');
       create trigger if not exists page_in after insert on pages begin insert into search (rowid, text) values (new.id, new.text); end;
@@ -292,6 +301,53 @@ export class Library {
     return work;
   }
 
+  /** What the words of a book point to. Read when it is first open, and once: one that cannot be read has nothing to show. */
+  paper(id: string): Promise<Paper> {
+    const busy = this.papers.get(id);
+    if (busy) return busy;
+    const none: Paper = { entries: [], things: [], points: {} };
+    const work = (async () => {
+      const row = this.db.prepare("select paper from papers where id=? and version=?").get(id, POINTS) as any;
+      if (row) return JSON.parse(row.paper) as Paper;
+      const w = await this.words(id);
+      if (w.blank) return none;
+      const paper = await this.readers.ask<Paper>(
+        "paper",
+        { path: this.path(id), password: this.kept(id).password, outline: w.outline },
+        { quiet: this.cards.get(id)!.pages > 80, ms: 180_000 },
+      );
+      this.db.prepare("insert or replace into papers values (?,?,?)").run(id, POINTS, JSON.stringify(paper));
+      return paper;
+    })().catch((e) => {
+      if (e instanceof Unreadable) return none;
+      this.papers.delete(id);
+      throw e;
+    });
+    this.papers.set(id, work);
+    // From then on it is in the index. One that stopped its reader is not tried again before the desk starts anew.
+    void work.then(
+      (p) => p !== none && this.papers.delete(id),
+      () => {},
+    );
+    return work;
+  }
+  /** The paper that an entry of the bibliography means: the copy that is here, or where it is on the web. */
+  async cited(id: string, n: number): Promise<Cited | null> {
+    const e = (await this.paper(id)).entries[n];
+    if (!e) throw new Fail(404, "This paper has no such entry.");
+    await this.look();
+    const here = [...this.copies.keys()]
+      .map((x) => this.book(x))
+      .find(
+        (b) => b.id !== id && e.title && fits(e, { title: b.title, authors: b.by ? [b.by.split(/,| et al/)[0]] : [] }),
+      );
+    const a = here ? { id: here.id, title: here.title, by: here.by } : await this.finding.of(e);
+    if (!a) return null;
+    const c: Cited = { ...a, title: a.title || e.text.slice(0, 120), entry: n, at: Date.now() };
+    this.keep(id, { cited: [c, ...(this.kept(id).cited ?? []).filter((x) => x.entry !== n)].slice(0, 200) });
+    return c;
+  }
+
   /* ── What the client asks for ────────────────────────────────────────────── */
 
   private book(id: string): Book {
@@ -343,6 +399,7 @@ export class Library {
       read: !!w,
       view: this.kept(id).view || {},
       marks: this.marks(id),
+      cited: this.kept(id).cited,
     };
   }
   marks(id: string): Highlight[] {
@@ -782,6 +839,11 @@ export default function (app: App) {
       near: Number(c.query("near")) || undefined,
     }),
   );
+  app.route("GET", "/api/library/:id/paper", async (c) => {
+    await lib.look();
+    return lib.paper(id(c));
+  });
+  app.route("POST", "/api/library/:id/cited/:entry", (c) => lib.cited(id(c), Number(c.params.entry)));
   app.route("GET", "/api/library/:id/key", (c) => ({ password: lib.password(id(c)) }));
   app.route("POST", "/api/library/:id/key", async (c) => lib.unlock(id(c), String((await c.json()).password || "")));
   app.route("PATCH", "/api/library/:id", async (c) => {

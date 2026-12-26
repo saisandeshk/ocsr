@@ -20,6 +20,7 @@ import {
   type Line,
   type TextItem,
 } from "../../../shared/pdf.ts";
+import { readPaper, type Jump, type Leaf } from "../../../shared/papers.ts";
 
 const lib = join(dirname(import.meta.resolve("pdfjs-dist/package.json").slice(7)), "/");
 let held: { key: string; doc: pdfjs.PDFDocumentProxy } | undefined;
@@ -226,6 +227,35 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
       column: wide?.every(([a, b]) => b - a > 0.3) ? wide : undefined,
       blank: !texts.some((t) => t.trim()),
     };
+  },
+
+  /** What its words point to, for a reader who has it open. The text is read again: on the shelf nobody needs its links. */
+  async paper({ path, password, outline }) {
+    const doc = await open(path, password);
+    const views: pdfjs.PageViewport[] = [];
+    const leaves: Leaf[] = [];
+    const places = new Map<unknown, Promise<Jump["to"]>>();
+    const place = async (dest: unknown): Promise<Jump["to"]> => {
+      const d: any = typeof dest === "string" ? await doc.getDestination(dest).catch(() => null) : dest;
+      if (!Array.isArray(d)) return;
+      const page = typeof d[0] === "object" ? await doc.getPageIndex(d[0]).catch(() => -1) : d[0];
+      return { page: page + 1, x: d[1]?.name === "XYZ" && typeof d[2] === "number" ? d[2] : null, y: destTop(d) };
+    };
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const said = pageText((await page.getTextContent().catch(() => ({ items: [] }))).items as TextItem[]);
+      const links: Jump[] = [];
+      for (const a of (await page.getAnnotations().catch(() => [])) as any[]) {
+        if (a.subtype !== "Link" || !(a.dest || a.url)) continue;
+        const name = typeof a.dest === "string" ? a.dest : undefined;
+        if (a.dest && !places.has(name ?? a.dest)) places.set(name ?? a.dest, place(a.dest));
+        links.push({ box: a.rect, name, url: a.url, to: await places.get(name ?? a.dest) });
+      }
+      views.push(page.getViewport({ scale: 1 }));
+      leaves.push({ text: said.text, lines: linesOf(said), links });
+      page.cleanup();
+    }
+    return readPaper(leaves, outline, (n, y) => views[n - 1].convertToPdfPoint(0, y * views[n - 1].height)[1]);
   },
 
   async picture({ path, password, page, width, file }) {

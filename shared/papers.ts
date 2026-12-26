@@ -30,6 +30,16 @@ export type Thing = {
 };
 /** Words that point somewhere: to entries of the bibliography, or to one thing. */
 export type Point = { at: number; end: number; cites?: number[]; thing?: number };
+/** A paper that was opened from an entry: a book of the library, or an address, of its PDF or of its publisher's page. */
+export type Cited = {
+  entry: number;
+  title: string;
+  by?: string;
+  id?: string;
+  url?: string;
+  paper?: boolean;
+  at: number;
+};
 export type Paper = { entries: Entry[]; things: Thing[]; points: Record<number, Point[]> };
 
 /** A link of the file: its corners in points, and where it leads. */
