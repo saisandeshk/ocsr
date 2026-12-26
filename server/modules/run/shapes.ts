@@ -16,7 +16,7 @@ export class Shapes {
   all: Told = {};
   private at = 0;
   private rest = "";
-  private crash: (Line & { k: "crash" }) | null = null;
+  private crash: (Line & { k: "crash" })[] = [];
   private timer?: NodeJS.Timeout;
   private file: string;
   private files: Files;
@@ -45,7 +45,7 @@ export class Shapes {
       const path = this.files.path(line.f);
       if (!path) continue;
       if (line.k === "crash") {
-        this.crash = line;
+        this.crash.push(line);
         continue;
       }
       const one: Shape = { line: line.l, text: this.files.line(path, line.l).trim(), kind: line.k, of: line.v };
@@ -77,11 +77,12 @@ export class Shapes {
       }
     });
   }
-  /** Beside the call that failed stand the names on its line, with the shapes that met there. */
+  /** Beside each call that led to the end stand the names on its line, with the shapes that met there. */
   explain(crash: Crash) {
-    const c = this.crash;
-    const path = c && this.files.path(c.f);
-    const frame = path && crash.frames?.find((f) => f.path === path && f.line === c.l);
-    if (frame) frame.values = c.v;
+    for (const c of this.crash) {
+      const path = this.files.path(c.f);
+      const frame = crash.frames.find((f) => f.path === path && f.line === c.l);
+      if (frame) frame.values = c.v;
+    }
   }
 }

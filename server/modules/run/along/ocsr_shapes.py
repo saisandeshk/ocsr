@@ -298,43 +298,62 @@ def returned(code, _, value, frame=None):
 
 
 def failed(kind, error, trace):
-    """The names on the line that failed, with what they held."""
-    import ast
-
-    at = None
+    """For each call that led there: the names on the line where it stands, with what they hold."""
+    calls = []
     while trace:
         found = mine(trace.tb_frame.f_code.co_filename)
         if found:
-            at = (trace.tb_frame, trace.tb_lineno, trace.tb_lasti, found)
+            calls.append((trace.tb_frame, trace.tb_lineno, trace.tb_lasti, found))
         trace = trace.tb_next
-    if not at:
-        return
-    frame, line, lasti, (path, tree, _) = at
+    for call in calls[-4:]:
+        values = held(*call)
+        if values:
+            write({"f": call[3][0], "l": call[1], "k": "crash", "v": values})
+
+
+def held(frame, line, lasti, found):
+    import ast
+
+    code, (_, tree, all_) = frame.f_code, found
     spot = None
-    if hasattr(frame.f_code, "co_positions"):
-        spot = next((p for i, p in enumerate(frame.f_code.co_positions()) if i == lasti // 2), None)
-    best = None
+    if hasattr(code, "co_positions"):
+        spot = next((p for i, p in enumerate(code.co_positions()) if i == lasti // 2), None)
+    exact = whole = None
     for node in ast.walk(tree):
-        if not getattr(node, "end_lineno", None) or not node.lineno <= line <= node.end_lineno:
-            continue
-        exact = spot and (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset) == spot
-        if exact or (best is None or not best[0]) and isinstance(node, ast.stmt) and not hasattr(node, "body"):
-            best = (exact, node)
-    values, seen = [], set()
+        if getattr(node, "end_lineno", None) and node.lineno <= line <= node.end_lineno:
+            if spot and (node.lineno, node.end_lineno, node.col_offset, node.end_col_offset) == spot:
+                exact = node
+            elif isinstance(node, ast.stmt) and not hasattr(node, "body"):
+                whole = node
+    # The part that failed says most, and where it names nothing, its whole statement.
+    values = seen_in(frame, exact) or seen_in(frame, whole)
+    if not values:
+        # Nothing on the line itself, as with `raise`: then what the function was given.
+        given = code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]
+        values = [v for v in (hold(frame, (name,)) for name in given) if v]
+    return values[:8]
+
+
+def seen_in(frame, tree):
+    import ast
+
+    names, seen = [], set()
     # `ast.walk` comes to `self.out` before it comes to the `self` in it.
-    for node in ast.walk(best[1]) if best else ():
-        path_ = dotted(node) if isinstance(node, (ast.Name, ast.Attribute)) else None
-        if not path_ or path_ in seen:
-            continue
-        seen.update(path_[:i] for i in range(1, len(path_) + 1))
-        value = reach(frame, path_)
-        said = describe(value, True) or many(value)
-        if not said and type(value) in (int, float, bool):
-            said = (repr(value), "")
-        if said:
-            values.append((node.lineno, node.col_offset, {"name": ".".join(path_), "text": " ".join(s for s in said if s)}))
-    if values:
-        write({"f": path, "l": line, "k": "crash", "v": [v for *_, v in sorted(values, key=lambda v: v[:2])][:8]})
+    for node in ast.walk(tree) if tree else ():
+        path = dotted(node) if isinstance(node, (ast.Name, ast.Attribute)) else None
+        if path and path not in seen:
+            seen.update(path[:i] for i in range(1, len(path) + 1))
+            names.append((node.lineno, node.col_offset, path))
+    # Of `x.shape[0]` it is `x` that tells something.
+    return [v for v in (hold(frame, path) or hold(frame, path[:-1]) for *_, path in sorted(names)) if v]
+
+
+def hold(frame, path):
+    value = reach(frame, path) if path else None
+    said = describe(value, True) or many(value)
+    if not said and type(value) in (int, float, bool):
+        said = (repr(value), "")
+    return {"name": ".".join(path), "text": " ".join(s for s in said if s)} if said else None
 
 
 # ── Listening ──────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -101,7 +101,7 @@ function parts(s: string, by = ","): string[] {
 const called = (e: string) => {
   // What is done to a value at the end does not name it: `loss.detach().cpu().item()`.
   const bare = e.replace(/\.(?:data|(?:item|mean|cpu|detach|numpy|tolist)\(\))/g, "");
-  const key = /\[\s*(['"])(\w+)\1\s*\]\s*$/.exec(bare);
+  const key = /\[\s*(['"])(\w+)\1\s*\]/.exec(bare);
   if (key) return key[2];
   const names = bare.replace(/(['"]).*?\1/g, "").matchAll(/[A-Za-z_][\w.]*(?=(\s*\()?)/g);
   return (
