@@ -26,8 +26,10 @@ export function age(about: string, workspace = "") {
 function brought(path: string) {
   const it = along.get(path);
   if (!it || it.until < performance.now()) return;
-  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed.
-  it.until = Math.min(it.until, performance.now() + 50);
+  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed. While the page starts,
+  // a moment is longer: what stands in it comes one after the other, and what is not to be seen when there is nothing else to do.
+  const now = performance.now();
+  it.until = Math.min(it.until, now + (now < 5000 ? 1500 : 50));
   return structuredClone(it.answer);
 }
 /** How many questions are out just now. */
