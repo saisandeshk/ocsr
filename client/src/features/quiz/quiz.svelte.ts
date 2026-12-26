@@ -1,6 +1,6 @@
 // Questions about what one has just read or watched: what they are taken from, and how they went.
 import { placeOf, type About, type Quiz, type QuizLine } from "../../../../shared/quiz";
-import type { Workspace } from "../../../../shared/types";
+import type { Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { desk, openLink } from "../../core/desk.svelte";
 import { emit, on } from "../../core/events.svelte";
@@ -50,31 +50,34 @@ class Quizzes {
     const text = await s.text();
     if (!text || text.trim().length < 200)
       return void toast("There is too little text here to ask about. Choose a longer stretch.");
-    const about: About = {
-      title: s.title,
-      of: from.title,
-      kind: from.kind,
-      ...(from.ref ? { ref: from.ref } : {}),
-      ...(from.url ? { url: from.url } : {}),
-      ...(s.at ? { at: s.at } : {}),
-      scope: s.id,
-    };
-    this.open(await api.post<Quiz>("/quiz/" + ws, { about, text }));
+    this.open(await api.post<Quiz>("/quiz/" + ws, { about: aboutOf(s, from), text }));
   }
   open = (q: Pick<Quiz, "id" | "about">) => desk.add({ kind: "quiz", ref: q.id, title: q.about.title, by: q.about.of });
 }
 export const quizzes = new Quizzes();
 
+/** A stretch of something that is open, so that one finds the way back to it. */
+export const aboutOf = (s: Scope, from: Source): About => ({
+  title: s.title,
+  of: from.title,
+  kind: from.kind,
+  ...(from.ref ? { ref: from.ref } : {}),
+  ...(from.url ? { url: from.url } : {}),
+  ...(s.at ? { at: s.at } : {}),
+  scope: s.id,
+});
 /** The tab a stretch was taken from, if it is still open. */
 export const sourceOf = (a: About) =>
   desk.sources.find((s) => s.kind === a.kind && (a.ref ? s.ref === a.ref : s.url === a.url)) ??
   (a.kind === "video" ? desk.sources.find((s) => s.kind === "video" && s.title === a.of) : undefined);
 /** Back to what was asked about, at the place where it begins, or where something is explained. */
-export function openAbout(a: About, at?: Record<string, unknown>) {
+export function openAbout(a: About, at?: Record<string, unknown>): unknown {
   const s = sourceOf(a);
   if (s) {
     if (at) desk.patch(s.id, { at: { ...s.at, ...at } });
-    return desk.show(s.id);
+    desk.show(s.id);
+    // A page on the web is not ours: it has to be told.
+    return emit("place", { id: s.id, at });
   }
   desk.add({ kind: a.kind as any, title: a.of, ref: a.ref, url: a.url, at: at ?? a.at });
 }

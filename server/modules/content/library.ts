@@ -303,7 +303,13 @@ export class Library {
     return plans;
   }
 
+  /** Those that were made for the reader come from their own folder (modules/made). */
+  made?: () => {
+    doc: (ref: string) => Promise<Doc>;
+    solution: (ref: string) => { files: { path: string; text: string }[]; html: string };
+  };
   doc(ref: string): Promise<Doc & Faults> {
+    if (ref.startsWith("made/") && this.made) return this.made().doc(ref);
     const old = this.docs.get(ref);
     if (old) {
       this.docs.delete(ref);
@@ -365,6 +371,7 @@ export class Library {
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }
   async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
+    if (ref.startsWith("made/") && this.made) return this.made().solution(ref);
     if ([this.index.oser, this.index.own].some((o) => o?.refs[ref])) {
       const files = referencesOf(ref);
       if (files.length) return { files, html: "" };

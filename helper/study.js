@@ -211,25 +211,50 @@ function study(/** @type {NonNullable<typeof ocsr>} */ { say, on, field, closers
     }
     hideBar();
   };
-  on("look", (/** @type {{ all?: boolean }} */ { all }) => {
-    const s = selected();
-    if (s && !all) return say({ say: "looks", text: "They selected:\n" + s.text });
-    // The blocks of text that can be seen now, and a little above and below; or those of the whole page, without what surrounds
-    // what one came for.
-    const kinds = "p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, figcaption";
+  /** What one came for, without what surrounds it. */
+  const core = () => {
     const main = document.querySelectorAll("main, article, [role=main]");
-    const root =
-      all && main.length === 1 && /** @type {HTMLElement} */ (main[0]).innerText.length > 600 ? main[0] : document;
-    const most = all ? 120_000 : 9000;
+    return main.length === 1 && /** @type {HTMLElement} */ (main[0]).innerText.length > 600 ? main[0] : document;
+  };
+  const beside = "nav, footer, aside, [role=navigation]";
+  const heads = () =>
+    [.../** @type {NodeListOf<HTMLElement>} */ (core().querySelectorAll("h1, h2, h3, h4"))]
+      .filter((h) => h.getBoundingClientRect().height && !h.closest(beside) && h.innerText.trim())
+      .slice(0, 300);
+  on("parts", () =>
+    say({
+      say: "parts",
+      list: heads().map((h) => ({
+        title: h.innerText
+          .replace(/[¶#§🔗]\s*$/u, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 140),
+        depth: Number(h.tagName[1]),
+        y: Math.round(h.getBoundingClientRect().top + scrollY),
+      })),
+    }),
+  );
+  on("look", (/** @type {{ all?: boolean, part?: number }} */ { all, part }) => {
+    const s = selected();
+    if (s && !all && part === undefined) return say({ say: "looks", text: "They selected:\n" + s.text });
+    // The blocks of text that can be seen now, and a little above and below; or those of the whole page, or of one part of it.
+    const kinds = "p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, blockquote, figcaption";
+    const whole = all || part !== undefined;
+    const most = whole ? 120_000 : 9000;
+    const list = part === undefined ? [] : heads();
+    const from = list[part ?? 0];
+    const until = from && list.slice((part ?? 0) + 1).find((h) => h.tagName <= from.tagName);
     const out = [];
     let size = 0;
-    for (const el of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(kinds))) {
+    for (const el of /** @type {NodeListOf<HTMLElement>} */ ((whole ? core() : document).querySelectorAll(kinds))) {
       const b = el.getBoundingClientRect();
       if (!b.height || el.querySelector(kinds)) continue;
-      if (all ? el.closest("nav, header, footer, aside") : b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3)
-        continue;
+      if (whole ? el.closest(beside) : b.bottom < -innerHeight * 0.3 || b.top > innerHeight * 1.3) continue;
+      if (from && from !== el && !(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (until && (until === el || until.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
       const text = el.innerText.trim();
-      if (text) out.push(all && /^H[1-4]$/.test(el.tagName) ? "\n## " + text : text);
+      if (text) out.push(whole && /^H[1-4]$/.test(el.tagName) ? "\n## " + text : text);
       if ((size += text.length) > most) break;
     }
     say({ say: "looks", text: out.join("\n").trim() || document.body.innerText.slice(0, most) });

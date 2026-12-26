@@ -28,7 +28,11 @@ registerLookup({
         const had = quizzes.about(s.id);
         return {
           title: s.title,
-          note: had?.total ? `${had.right} of ${had.total}` : s.note,
+          note: had?.total
+            ? had.done < had.total
+              ? `${had.done} of ${had.total} answered`
+              : `${had.right} of ${had.total}`
+            : s.note,
           marks: f!.marks,
           icon: CircleQuestionMark,
           run: () => void quizzes.start(s).catch(fail),

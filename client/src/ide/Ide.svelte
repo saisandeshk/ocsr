@@ -56,7 +56,7 @@
   const down = $derived(ide.down || narrow);
   // The language of what is open beside it first, then those most people come for. With Python comes the notebook.
   const suits = $derived(
-    ide.suits || tongueOf(desk.sources.map((s) => `${s.title}\n${s.by ?? ""}`).join("\n")) || tongueOf(desk.said),
+    ide.suits || tongueOf(desk.said) || tongueOf(desk.sources.map((s) => `${s.title}\n${s.by ?? ""}`).join("\n")),
   );
   const offered = $derived(
     [

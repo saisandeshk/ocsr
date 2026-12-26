@@ -18,6 +18,8 @@ export type SourceKind =
   | "notes"
   /** Questions about something else that is open (features/quiz). `ref` is which. */
   | "quiz"
+  /** An exercise that is being made (features/made). It becomes a problem when it is done. */
+  | "making"
   /** Never a tab: what goes into the workspace when it is opened (client/src/features/take). */
   | "files";
 export type Source = {
@@ -314,6 +316,8 @@ export type Doc = {
   data?: string[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
+  /** One that was made for the reader: what it was made from. */
+  made?: import("./quiz.ts").About;
   /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */
   notebook?: {
     page: string;

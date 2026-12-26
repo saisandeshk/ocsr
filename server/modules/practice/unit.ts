@@ -20,6 +20,7 @@ type Work = {
   dir: string;
   path: string;
   base: Partial<Checked>;
+  /** It may read the system's libraries and nothing else of this machine. */ boxed?: boolean;
   runs: Run;
   pythons: Pythons;
   signal: AbortSignal;
@@ -292,7 +293,10 @@ const folderOf = (file: string) => {
   const at = mkdtempSync(join(tmpdir(), "ocsr-check-"));
   cpSync(dirname(file), at, {
     recursive: true,
-    filter: (p) => !/^(reference|start\.\w+|about\.md|cases\.json)$/.test(basename(p)),
+    filter: (p) =>
+      !/^(reference|start\.\w+|about\.md|cases\.json|(starter|solution)\.\w+|exercise\.md|material\.txt)$/.test(
+        basename(p),
+      ),
   });
   // What several tests in Python share, such as connections to the reader's server.
   if (extname(file) === ".py") cpSync(join(root, "content/tests/lib"), at, { recursive: true });
@@ -340,7 +344,10 @@ export async function unit(file: string, w: Work): Promise<Checked> {
       return { ...out, results, passed, total: results.length, ms: performance.now() - t0 };
     }
     const results = join(at, "results.jsonl");
-    const r = await run(exe, [], { cwd: at, env: { CHECK_OUT: results }, signal: w.signal, ms: 120_000 });
+    const python = w.boxed ? which("python3") : "";
+    if (w.boxed && !python) return { ...out, broken: "It takes Python 3 on this machine to run this safely." };
+    const [file_, args] = w.boxed ? [python, ["-I", join(import.meta.dirname, "box.py"), "--run", at, exe]] : [exe, []];
+    const r = await run(file_, args, { cwd: at, env: { CHECK_OUT: results }, signal: w.signal, ms: 120_000 });
     const said = existsSync(results)
       ? readFileSync(results, "utf8")
           .split("\n")
