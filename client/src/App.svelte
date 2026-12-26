@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { api } from "./core/api";
   import { command, keyboard } from "./core/commands.svelte";
-  import { desk } from "./core/desk.svelte";
+  import { desk, make } from "./core/desk.svelte";
   import { emit } from "./core/events.svelte";
   import { screens } from "./core/registry";
   import { go, route } from "./core/router.svelte";
@@ -26,7 +25,7 @@
       title: "New workspace",
       group: "Workspace",
       keys: "Alt+N",
-      run: async () => go("/w/" + (await api.post("/workspaces", { name: "Untitled" })).id),
+      run: async () => go("/w/" + (await make({ name: "Untitled" })).id),
     },
   );
   /** The window closes. Whoever still waits to write down where the reader is does it now, and then it all goes out. */

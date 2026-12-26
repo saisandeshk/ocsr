@@ -207,8 +207,16 @@ test("what can be set is found by the name it has in other editors, and is ready
 
 test("a workspace without a name takes that of the first thing opened in it", async () => {
   await front();
+  const asked: string[] = [];
+  const hear = (r: { method: () => string; url: () => string }) =>
+    r.method() === "POST" && r.url().endsWith("/api/workspaces") && asked.push(r.url());
+  a.page.on("request", hear);
+  // Somebody in a hurry presses twice, and gets one.
+  await a.page.keyboard.press("Alt+N");
   await a.page.keyboard.press("Alt+N");
   await a.page.waitForFunction(() => document.title === "Untitled");
+  a.page.off("request", hear);
+  assert.equal(asked.length, 1);
   await holds(".start form");
   await a.page.keyboard.type("https://example.com/binary-search");
   await a.page.keyboard.press("Enter");

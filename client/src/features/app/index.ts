@@ -2,9 +2,8 @@
 // belongs to the laptop and not to the desk. In a browser there is nothing of this.
 import { AppWindow, Maximize, ZoomIn, ZoomOut } from "@lucide/svelte";
 import { mount } from "svelte";
-import { api } from "../../core/api";
 import { command, run } from "../../core/commands.svelte";
-import { desk } from "../../core/desk.svelte";
+import { desk, make } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { registerSlot } from "../../core/registry";
 import { go } from "../../core/router.svelte";
@@ -27,8 +26,9 @@ async function receive(sent: Sent[]) {
   }
   if (!rest.length) return;
   if (!desk.ws) {
-    const { id } = await api.post("/workspaces", { name: rest[0].name.replace(/\.\w+$/, "") });
+    const { id } = await make({ name: rest[0].name.replace(/\.\w+$/, "") });
     const there = new Promise<void>((done) => {
+      if (desk.ws?.id === id) return done();
       const off = on("desk", () => {
         off();
         done();
