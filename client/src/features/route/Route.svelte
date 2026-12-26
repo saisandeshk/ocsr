@@ -46,28 +46,28 @@
   // Where one can go from its end. The first route asks which of its stages was the best.
   const asks = $derived(r.stages.some((g) => g.onto));
   const onward = $derived(
-    (asks ? r.stages.flatMap((g) => (g.onto ?? []).map((id) => [g.title, id])) : r.then.map((id) => ["", id])).flatMap(
-      ([from, id]) => {
-        const to = routeOf(id);
-        return to ? [{ from, to }] : [];
-      },
-    ),
+    (asks ? [...new Set(r.stages.flatMap((g) => g.onto ?? []))] : r.then).flatMap((id) => {
+      const to = routeOf(id);
+      const from = r.stages.filter((g) => g.onto?.includes(id)).map((g) => g.title);
+      return to ? [{ from: from.join(" or "), to }] : [];
+    }),
   );
   const see = (id: string) => go("/route/" + id);
   // Behind a stage the next one comes into view, with what was made just above it.
   let list = $state<HTMLElement>();
   $effect(() => {
-    const at = now?.stage;
+    if (!now) return void page?.scrollTo({ top: 0 }); // At its end the page begins with that.
+    const at = now.stage;
     if (!at || !desk.ws) return;
     requestAnimationFrame(() => list?.children[at - 1]?.scrollIntoView({ block: "start" }));
   });
 </script>
 
 {#snippet onwards()}{#if onward.length}<ul class="onward">
-      {#each onward as o (o.from + o.to.id)}<li data-path={o.to.path}>
+      {#each onward as o (o.to.id)}<li data-path={o.to.path}>
           <button class="entry" onclick={() => see(o.to.id)}>
             <span class="sign small">{roadmap.path(o.to.path)?.code}</span><b class="cut">{o.to.title}</b>
-            {#if o.from}<small>{now ? "after" : "if it was"} {o.from}</small>{/if}
+            {#if o.from}<small>if it was {o.from}</small>{/if}
           </button>
         </li>{/each}
     </ul>{/if}{/snippet}
@@ -136,6 +136,9 @@
           <span class="dot"><i></i></span>
           <h2>At the end</h2>
           <p class="about">{r.gives}</p>
+          {#if asks && onward.length}<p class="about">
+              Then the route asks which part you did not want to stop doing, and where to go on depends on that.
+            </p>{/if}
           {@render onwards()}
         </li>{/if}
     </ol>
@@ -227,7 +230,7 @@
     width: 2px;
     background: var(--path);
   }
-  .end::before {
+  .stage:last-child::before {
     display: none;
   }
   .end {
@@ -387,7 +390,7 @@
     color: var(--path-strong);
   }
   .onward {
-    margin: 12px 0 0 -10px;
+    margin-top: 12px;
   }
   .onward small {
     margin-left: auto;
@@ -406,6 +409,20 @@
     .steps p,
     .steps li > :global(.path) {
       margin-left: 0;
+    }
+    /* What it depends on goes below the name of a route, which needs the line for itself. */
+    .onward .entry {
+      flex-wrap: wrap;
+      gap: 0 12px;
+      height: auto;
+      padding-block: 8px;
+    }
+    .onward b {
+      flex: 1;
+    }
+    .onward small {
+      flex: 1 1 100%;
+      margin-left: 28px;
     }
     .step {
       flex-wrap: wrap;
