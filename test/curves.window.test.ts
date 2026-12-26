@@ -76,8 +76,8 @@ test("each line says what it made, until it is changed", async () => {
   await a.page.locator(".view-line", { hasText: "data = Array" }).click();
   await a.page.keyboard.press("End");
   await a.page.keyboard.type("  # more");
-  const more = a.page.locator(".view-line", { hasText: "# more" });
-  await shown(a.page, more);
+  const more = a.page.locator(".view-line", { hasText: /data.*#/ });
+  await shown(a.page, more.filter({ hasText: "# more" }));
   await a.page.waitForFunction(() => document.querySelectorAll(".shape-says").length === 3);
   while (await more.count()) {
     await a.page.keyboard.press("Control+z");
