@@ -220,7 +220,7 @@ describe("the recorder of shapes", () => {
   }
   for (const python of new Set(pythons))
     test(`each line with what it made: ${execFileSync(python, ["--version"], { encoding: "utf8" }).trim()}`, () => {
-      const { last, said, lines } = record(python, ARRAYS + "bad = out @ pair[0]\n");
+      const { last, said, lines } = record(python, ARRAYS + "import math; bad = out @ pair[0 if math.inf else 1]\n");
       const one = (key: string) =>
         (last.get(key) as [string, string, string][] | undefined)?.map((v) => v.slice(0, 2).join(" "));
       assert.deepEqual(one("11 given"), ["x (8, 4)", "w (4, 5)"]);

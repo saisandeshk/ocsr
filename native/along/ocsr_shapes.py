@@ -363,7 +363,8 @@ def seen_in(frame, tree):
 
 
 def hold(frame, path):
-    value = reach(frame, path) if path else None
+    # What a module has, `torch.inf`, is the same always.
+    value = reach(frame, path) if path and not isinstance(reach(frame, path[:1]), type(sys)) else None
     said = describe(value, True) or many(value)
     if not said and type(value) in (int, float, bool):
         said = (repr(value), "")
