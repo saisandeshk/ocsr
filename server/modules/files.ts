@@ -23,6 +23,7 @@ import {
 } from "node:fs";
 import { cp } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { Entry } from "../../shared/types.ts";
 import { langOf } from "../../shared/syntax.ts";
 import type { App } from "../app.ts";
@@ -456,7 +457,7 @@ export default function (app: App) {
   app.route("POST", "/api/workspaces/:id/tree", async (c) => look(c.params.id, (await c.json()).open));
   app.route("GET", "/api/workspaces/:id/names", (c) => names(spaces.dir(c.params.id), 250_000));
   // `?new=1`: a file that is not there yet reads as an empty one.
-  app.route("GET", "/api/workspaces/:id/file/*path", (c) => {
+  app.route("GET", "/api/workspaces/:id/file/*path", async (c) => {
     // Files of the workspace may be anything, a web page included: shown raw, they get no rights of ours.
     const f = at(c.params.id, c.params.path);
     if (c.query("raw"))
@@ -464,6 +465,9 @@ export default function (app: App) {
         ...(c.query("download") ? { "Content-Disposition": "attachment" } : {}),
         ...(/\.pdf$/i.test(f) ? {} : { "Content-Security-Policy": "sandbox allow-scripts" }),
       });
+    // Git and many editors take a file away and put the new one in its place. Between the two it is not gone, and a window that hears it
+    // is would write back what it still has of the old one.
+    for (let i = 0; i < 3 && !existsSync(f); i++) await sleep(20);
     if (!existsSync(f)) {
       if (c.query("new")) return { text: "", size: 0, at: 0 };
       throw new Fail(404, "That file no longer exists.");

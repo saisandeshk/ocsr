@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -75,6 +75,21 @@ test("files stay inside their workspace, and a change on disk is not overwritten
     (await d.api("PUT", `/workspaces/${w}/file/a.txt`, { text: "mine", at: one.at, force: true })).status,
     200,
   );
+});
+test("a file that is just being replaced is not said to be gone", async () => {
+  const w = (await d.api("GET", "/workspaces/" + (await d.api("POST", "/workspaces", { name: "Swap" })).data.id)).data;
+  const [f, away] = [join(w.dir, "a.c"), join(w.dir, "away")];
+  const read = () => d.api("GET", `/workspaces/${w.id}/file/a.c`);
+  await d.api("PUT", `/workspaces/${w.id}/file/a.c`, { text: "int x;\n" });
+  for (let i = 0; i < 5; i++) {
+    renameSync(f, away);
+    const asked = read();
+    await new Promise((r) => setTimeout(r, 15));
+    renameSync(away, f);
+    assert.equal((await asked).data.text, "int x;\n");
+  }
+  rmSync(f);
+  assert.equal((await read()).status, 404);
 });
 test("a tree is complete however wide it is, and a long text is known by where its lines begin", async () => {
   const w = (await d.api("POST", "/workspaces", { name: "large" })).data.id;

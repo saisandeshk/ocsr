@@ -282,7 +282,8 @@ def test_the_waiting_messages_of_a_client_that_goes_away_are_dropped(client):
 
 
 def test_the_totals_belong_to_one_moment(client):
-    readers = [client().follows("build") for _ in range(3)]
+    # The more copies a message has, the longer the moment in which some of them are not counted yet.
+    readers = [client().follows("build") for _ in range(40)]
     publisher, over = client(), threading.Event()
 
     def publish():
@@ -296,8 +297,8 @@ def test_the_totals_belong_to_one_moment(client):
     try:
         for _ in range(150):
             published, delivered, pending, dropped = status()
-            if delivered + pending + dropped != 3 * published:
-                fail(f"Three clients follow the topic, so {published} messages make {3 * published} copies. But delivered {delivered}, pending {pending} and dropped {dropped} make {delivered + pending + dropped}.")
+            if delivered + pending + dropped != 40 * published:
+                fail(f"40 clients follow the topic, so {published} messages make {40 * published} copies. But delivered {delivered}, pending {pending} and dropped {dropped} make {delivered + pending + dropped}.")
     finally:
         over.set()
         thread.join(serving.patience)
