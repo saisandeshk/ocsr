@@ -169,10 +169,29 @@ export class Link extends EventEmitter {
   /** Who answers at the desk's address, for the page of the window: 200, 401 when the key is another one, else 0. */
   async knock() {
     if (!this.config) return 0;
-    const is = await here(Number(new URL(this.config.origin).port), this.#port, this.config.key);
+    const asked = here(Number(new URL(this.config.origin).port), this.#port, this.config.key);
+    asked.catch(() => {});
+    const is = await Promise.race([asked, this.#shown()]);
     if (is < 0) throw new Error("Nobody answers");
     return is === 426 ? 0 : is;
   }
+  /** The way that is open began with this very question. Whoever asks right after that, or already before, gets its answer, and does
+   *  not wait for another way there and back. @returns {Promise<number>} */
+  #shown() {
+    if (this.#is.state === "up" && Date.now() - this.#proven < 4000) return Promise.resolve(200);
+    return new Promise((done) => {
+      const look = () => {
+        if (this.#is.state === "connecting") return;
+        this.off("status", look);
+        if (this.#is.state === "up") done(200);
+      };
+      this.on("status", look);
+      setTimeout(() => this.off("status", look), 20_000).unref();
+      if (this.#is.state === "down") look();
+    });
+  }
+  /** When the desk has last shown that it knows the key. */
+  #proven = 0;
   /** `asked`: by a person, and not only because the window came to the front. */
   retry(asked = false) {
     // Unless they are at it already, and typing.
@@ -401,10 +420,12 @@ export class Link extends EventEmitter {
       silent = 0,
       sorry = "";
     door.missed = () => missing || this.#wake(false);
+    if (!direct) door.ahead(way, port, socket);
     for (;;) {
       const is = await within(knock(way, port, key, socket));
       still();
       if (is === 200) {
+        this.#proven = Date.now();
         door.lead(way, port, socket);
         this.#set(local(), port, key);
         if (this.#is.state !== "up") {
