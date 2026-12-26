@@ -7,6 +7,7 @@
     ChevronRight,
     GitCompare,
     Hand,
+    HandHelping,
     History,
     Minus,
     Plus,
@@ -24,6 +25,8 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty } from "../../ui/tip";
+  import Nudge from "../ask/Nudge.svelte";
+  import { beside } from "../ask/beside.svelte";
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { runner, runs } from "../run/run.svelte";
@@ -138,7 +141,14 @@
           onclick={() => checker.solution()}
         >
           {done ? "Compare with the reference" : "Show the reference"}
-        </Button>{/if}<Button
+        </Button>{/if}{#if (r || beside.on) && !checker.what?.hunt}<Button
+          look="quiet"
+          size="s"
+          icon={HandHelping}
+          label="Stay beside me: after every check, one sentence on where to look"
+          pressed={beside.on}
+          onclick={() => void beside.toggle(checker.path!, r).catch(fail)}
+        />{/if}<Button
         look="quiet"
         size="s"
         icon={Repeat2}
@@ -149,6 +159,7 @@
     </span>
   </div>
   <div class="list">
+    {#if checker.path}<Nudge path={checker.path} />{/if}
     {#if !r && !checker.busy && !checker.failed && checker.what}<Blank>
         Each test calls your code and compares what comes back with what should. The first that fails opens here.{#snippet action()}<Button
             look="path"

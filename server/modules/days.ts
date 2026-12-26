@@ -9,6 +9,7 @@ import type { Content } from "./content/index.ts";
 import type { Known } from "./content/library.ts";
 import type { History } from "./history.ts";
 import type { Hunts } from "./hunts/index.ts";
+import type { Maker } from "./made/index.ts";
 import type { Workspaces } from "./workspaces.ts";
 
 /** Someone who looks at a page for less has only passed through. */
@@ -28,7 +29,8 @@ export default function (app: App) {
   // A workspace is known by when it was made, as in the history: that survives a new name and the trash.
   spaces.onShow = (w: Workspace) => {
     const s = w.sources.find((x) => x.id === w.active);
-    if (!s || ["topic", "route", "notes", "hunt"].includes(s.kind) || w.view === "code") return;
+    // Questions are counted by their answers, a mistake when it is found, and an exercise once it is one.
+    if (!s || ["topic", "route", "notes", "quiz", "making", "hunt"].includes(s.kind) || w.view === "code") return;
     const now = Date.now();
     const { icon: _, trail: __, id, ...what } = s;
     note.run(morning(now), Math.round(w.created), id, JSON.stringify(what), now, now);
@@ -37,7 +39,11 @@ export default function (app: App) {
   /** What the library calls things. Asked anew when the library has changed. */
   type Named = Omit<Known, "kind"> & { kind: SourceKind; url?: string };
   let names = { of: null as unknown, by: new Map<string, Named>() };
-  const named = (ref: string) => {
+  const named = (ref: string): Named | undefined => {
+    if (ref.startsWith("made/")) {
+      const m = app.use<Maker>("made").list().find((x) => x.ref === ref); // prettier-ignore
+      return m && ({ ref, kind: "problem", title: m.title, under: m.about.of, topics: [] } as unknown as Named);
+    }
     if (names.of !== lib.index) {
       names = { of: lib.index, by: new Map(lib.known().map((k) => [k.ref, k])) };
       // What a route has besides: a stretch of a lesson, a page of the web.

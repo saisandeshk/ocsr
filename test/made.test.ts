@@ -215,6 +215,14 @@ test("one is made, tried, kept, and is an exercise like any other", { timeout: 6
     true,
     "it is done",
   );
+  const { data: week } = await d.api("GET", "/days");
+  const today = week.days.at(-1) ?? week.days[0];
+  assert.ok(
+    week.days.some((x: { did: { ref: string; title: string }[] }) =>
+      x.did.some((y) => y.ref === m.ref && y.title === "Twice as much"),
+    ),
+    JSON.stringify(today),
+  );
   // Plain files, in the reader's own folder.
   assert.deepEqual(readdirSync(join(d.home, "made/twice-as-much")).sort(), [
     "exercise.md",

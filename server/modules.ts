@@ -35,7 +35,7 @@ import said from "./modules/said.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
 import mind from "./mind.ts";
-import ask from "./modules/ask.ts";
+import ask from "./modules/ask/index.ts";
 import quiz from "./modules/quiz/index.ts";
 import made from "./modules/made/index.ts";
 import take from "./modules/take/index.ts";

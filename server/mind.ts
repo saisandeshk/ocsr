@@ -1,6 +1,6 @@
 // Whoever thinks along: the `claude` command on this machine, with the plan it is signed in to, or a program of the reader's own
 // (`ask.command` in config.json) that reads a text and writes one. It is off until somebody has chosen, gets no tools, sees nothing but the
-// text it is given, and keeps nothing. Questions go through it (modules/ask.ts), and what is made of something one reads (modules/tutor).
+// text it is given, and keeps nothing. Questions go through it (modules/ask), and so does what is made of something one reads (modules/quiz, modules/made).
 import { spawn } from "node:child_process";
 import { accessSync, constants, mkdirSync, readdirSync } from "node:fs";
 import { basename, delimiter, join } from "node:path";
