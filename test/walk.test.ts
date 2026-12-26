@@ -332,11 +332,14 @@ test(
       await p.reload();
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await marked.first().waitFor();
-      const at = await marked.first().evaluate((n) => n.getBoundingClientRect().top);
-      const def = await p
-        .locator(".view-line", { hasText: "def forward" })
-        .evaluate((n) => n.getBoundingClientRect().top);
-      assert.ok(Math.abs(at - def) < 2, `${at} and ${def}`);
+      // The first marked line is still the one where it begins, once the editor has come to rest.
+      await p.waitForFunction(() => {
+        const top = (n?: Element) => n?.getBoundingClientRect().top ?? -1;
+        const lines = [...document.querySelectorAll(".monaco-editor .view-lines .view-line")];
+        const [mark] = document.querySelectorAll(".monaco-editor .walk-lines");
+        const def = lines.find((l) => /def\sforward/.test(l.textContent!));
+        return def && mark && Math.abs(top(def) - top(mark)) < 2;
+      });
       writeFileSync(file, model);
 
       await walk.getByRole("button", { name: "Done" }).click();
