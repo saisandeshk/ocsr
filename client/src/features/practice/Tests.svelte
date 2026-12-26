@@ -29,6 +29,7 @@
   import { beside } from "../ask/beside.svelte";
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
   import { fetchDoc } from "../lesson/docs";
+  import { makings } from "../made/made.svelte";
   import { runner, runs } from "../run/run.svelte";
   import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
@@ -41,6 +42,8 @@
   let open = $state<Record<string, boolean>>({});
   let from = $state.raw<unknown>();
   let next = $state.raw<Doc["next"]>();
+  /** An exercise that was made for the reader has nothing after it, so one more is made. */
+  let harder = $state.raw<(() => void) | null>(null);
   /** The mistake that was found with this, or one in somebody else's solution of what was solved. */
   let hunt = $state.raw<{ id: string } | null>(null);
   // On a route its next step comes next, and not what follows in the set or the project that this one is from.
@@ -58,10 +61,15 @@
   $effect(() => {
     const ref = r?.ref;
     next = undefined;
+    harder = null;
     if (ref && done)
       void fetchDoc(ref).then(
         (d) => {
-          if (checker.now?.ref === ref) next = d.next;
+          if (checker.now?.ref !== ref) return;
+          next = d.next;
+          const { made } = d;
+          const lang = d.files?.[0]?.path.endsWith(".c") ? "c" : "python";
+          if (made) harder = () => void makings.like(ref, made, lang, "harder").catch(fail);
         },
         () => {},
       );
@@ -208,6 +216,8 @@
         </span><ArrowRight size={14} />
       </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
         <span class="label">Next</span><span class="cut">{next.title}</span><ArrowRight size={14} />
+      </button>{:else if done && harder}<button class="next" onclick={harder}>
+        <span class="label">Next</span><span class="cut">The same, one step harder</span><ArrowRight size={14} />
       </button>{/if}
     {#if done && hunt}<button class="next" onclick={() => void openHunt(hunt!.id)}>
         {#if r?.hunt}<span class="label">Found</span><span class="cut">See what the mistake was</span>{:else}<span
