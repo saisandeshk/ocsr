@@ -233,6 +233,18 @@ test("the name of a program, typed on the front page, begins that program", asyn
   await a.page.keyboard.press("Escape");
 });
 
+test("a name that is entered twice in a hurry begins one workspace", async () => {
+  await front();
+  const box = a.page.locator(".home .start input");
+  await box.fill("An evening with graphs");
+  await a.page.getByRole("option", { name: /Start a new workspace/ }).waitFor();
+  for (let i = 0; i < 80 && (await box.count()); i++) await a.page.keyboard.down("Enter");
+  await a.page.keyboard.up("Enter");
+  await a.page.waitForFunction(() => document.title === "An evening with graphs");
+  const all: { name: string }[] = (await d.api("GET", "/workspaces")).data;
+  assert.equal(all.filter((w) => w.name === "An evening with graphs").length, 1);
+});
+
 test("the keys of a page leave with it", async () => {
   await front();
   await a.go("/map");

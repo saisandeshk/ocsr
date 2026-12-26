@@ -1,10 +1,9 @@
 // From a result to the thing itself: beside the code when a workspace is open, in its topic's workspace otherwise.
 import { BookOpenText, CircleDot, CodeXml, Hammer, Library, Quote } from "@lucide/svelte";
-import type { Workspace } from "../../../../shared/types";
 import type { Found, Passage, SearchAnswer } from "../../../../shared/search";
 import { roadmap } from "../../core/atlas.svelte";
 import { api, enc } from "../../core/api";
-import { desk, openLink } from "../../core/desk.svelte";
+import { desk, make, openLink } from "../../core/desk.svelte";
 import { go, route } from "../../core/router.svelte";
 import type { Begun } from "../lesson/begin";
 import { fetchDoc, thing } from "../lesson/docs";
@@ -46,11 +45,7 @@ export async function openDoc(ref: string, anchor = "") {
   await roadmap.load();
   const t = d.topics.map((x) => roadmap.topic(x)).find((x) => x);
   if (t) return openTopic(t, { thing: s });
-  const w = await api.post<Workspace>("/workspaces", {
-    name: d.title,
-    sources: [{ ...s, id: crypto.randomUUID().slice(0, 8) }],
-  });
-  go("/w/" + w.id);
+  go("/w/" + (await make({ name: d.title, sources: [s] })).id);
 }
 export async function openHit(h: Found, p: Passage = h) {
   if (h.kind === "topic") return go("/topic/" + h.ref);
