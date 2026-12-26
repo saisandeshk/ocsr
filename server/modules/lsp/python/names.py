@@ -15,9 +15,12 @@ import os
 import re
 import sys
 import sysconfig
+import threading
+import time
 import warnings
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import parent_process
 
 FORM = 2  # of the files: with another one all is read again
 DEPTH = 4  # torch.utils.data.distributed
@@ -335,6 +338,16 @@ def top():
     return found
 
 
+def together():
+    """One that reads ends with the one that gives it work. That one may be killed and say nothing, and all would wait for more for ever."""
+
+    def watch():
+        parent_process().join()
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def one(job):
     name, path, to, readme = job
     try:
@@ -379,13 +392,17 @@ def main():
     old = {j[0]: before[j[0]] for j in jobs if j[0] in before}
     print(json.dumps({"all": now, "new": [j[0] for j in jobs], "old": old, "site": [p for p in sys.path[1:] if os.path.isdir(p)]}), flush=True)
     if jobs:
-        with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1, len(jobs))) as pool:
+        with ProcessPoolExecutor(min(8, os.cpu_count() or 1, len(jobs)), initializer=together) as pool:
             for (name, *_), _ in zip(jobs, pool.map(one, jobs)):
                 print(json.dumps({"done": name}), flush=True)
-        # What is left of packages that were there before.
+        # What is left of packages that were there before, and of files that somebody began and did not finish.
         for f in set(os.listdir(out)) - set(now.values()):
-            if f.endswith(".json"):
-                os.unlink(os.path.join(out, f))
+            path = os.path.join(out, f)
+            try:
+                if f.endswith(".json") or os.stat(path).st_mtime < time.time() - 3600:
+                    os.unlink(path)
+            except OSError:  # another one that reads was first
+                pass
 
 
 if __name__ == "__main__":

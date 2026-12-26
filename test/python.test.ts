@@ -1,7 +1,7 @@
 import "./lib/cache.ts";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { after, before, test } from "node:test";
 import { atEnds } from "../client/src/ide/ends.ts";
@@ -257,6 +257,32 @@ test("the desk gets to know the packages before anybody opens a file", async (t)
   assert.deepEqual([names.has("json"), said], [true, [""]], "nothing is left to be read");
 });
 
+test("whoever reads the packages stops with the desk, also when the desk is killed", async () => {
+  const dir = scratch("ocsr-readers");
+  const many = (i: number) => Array.from({ length: 4000 }, (_, k) => `def f${i}_${k}(x): return x.a${k}`).join("\n");
+  for (let i = 0; i < 40; i++) put(dir, { [`site/large${i}/__init__.py`]: many(i) });
+  const out = join(dir, "names");
+  const readers = () =>
+    readdirSync("/proc").filter((p) => {
+      try {
+        return /^\d+$/.test(p) && readFileSync(`/proc/${p}/cmdline`, "utf8").includes(out);
+      } catch {
+        return false; // it has just ended
+      }
+    });
+  const p = spawn("python3", [join(root, "server/modules/lsp/python/names.py"), out], {
+    cwd: "/",
+    env: { ...process.env, PYTHONPATH: join(dir, "site") },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  await new Promise<void>((done) => p.stdout.on("data", (l) => /"done"/.test(String(l)) && done()));
+  assert.ok(readers().length > 1, "several read at once");
+  p.kill("SIGKILL");
+  for (let i = 0; i < 100 && readers().length; i++) await new Promise((done) => setTimeout(done, 50));
+  const left = readers();
+  for (const l of left) process.kill(Number(l), "SIGKILL");
+  assert.deepEqual(left, []);
+});
 test("a package that takes its names from hundreds of files is read where it is asked for", async (t) => {
   if (!d) return t.skip("no python3");
   const site = String(execFileSync(join(envs, "mine/bin/python"), ["-c", "import site; print(site.getsitepackages()[0])"])).trim(); // prettier-ignore
