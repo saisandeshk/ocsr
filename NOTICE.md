@@ -22,6 +22,8 @@ Websites, videos and books you open belong to their authors. ocsr shows them to 
 | `helper/darkreader.js`, `helper/fixes.txt` | [Dark Reader](https://darkreader.org/), Dark Reader Ltd. and contributors | MIT |
 | `server/modules/lsp/cppreference.txt`, names and addresses of the C and C++ reference | [cppreference-doc](https://github.com/PeterFeicht/cppreference-doc) by Povilas Kanapickas, made from [cppreference.com](https://en.cppreference.com/) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is this file |
 
+The book in `content/exercises/words/data/book.txt` is *Alice's Adventures in Wonderland* by Lewis Carroll, which is in the public domain. It follows the text of [Project Gutenberg](https://www.gutenberg.org/ebooks/11), in plain letters and without their frame.
+
 ## Built into the app
 
 | What | By | Licence |

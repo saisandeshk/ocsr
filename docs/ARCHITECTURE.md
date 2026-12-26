@@ -12,7 +12,7 @@ ocsr is one person's learning desk. The left side shows whatever they are learni
 | `app/` | The desk as an application on the laptop: one window, and the way to the machine. |
 | `helper/` | The page of that window, with the scripts for the sites in it. A browser extension brings the same page to Brave, Edge or Chromium. |
 | `native/` | C sources compiled on the user's machine at setup. |
-| `content/` | The hand-made links between roadmap topics and course parts, and where course material comes from. |
+| `content/` | Where course material comes from, the hand-made links between it and the stations of the map (`links.yaml`), the routes (`routes/`), the desk's own exercises (`exercises/`), and the tests for exercises that came without (`tests/`). |
 | `app/` | The app on the laptop, made with Electron: one window with the desk in it, a view of its own for every website, the way to the machine, and its own updates. Plain JavaScript with types in comments, no build step. |
 | `laptop/` | What people paste. `ocsr.ps1` and `ocsr.sh` install the app. `browser.ps1` and `browser.sh` are for a laptop that refuses it: the tunnel, and the desk in a window of a browser. |
 | `test/` | `node --test` suites. `test/lib/desk.ts` starts a real server on a scratch home and drives a real browser. |
@@ -88,6 +88,14 @@ What is in front of the reader says so with `sight({ id, kind, order, title, get
 What the reader wants to keep goes to the notes: `emit("capture", { kind, title, text, url or ref, page, at, image, lang, note })`, the type is `Capture` in `shared/notes.ts`. `ref` forms: lesson `computer-systems/linked-structures`, exercise `oser/lru-cache/linked-list`, problem `trentorch/<name>`, topic `data-structures`, PDF a content hash.
 
 **What was done, and what is next.** `progress` holds four times for each lesson, exercise and topic (opened, read, done, passed); `shared/progress.ts` works out from them where a topic stands, on both sides. The goal is a preference (`prefs.goal`: a line or a topic). `features/map/goal.svelte.ts` knows the way there, from what each topic needs, without what is known already; the front page, the end of a topic and the map ask it. The days (`server/modules/days.ts`, `features/days`) are put together from what is kept anyway: `progress`, the answers in reviews, the versions of files that were written into. Only what was open in front of the reader for a while is noted for them, in the table `seen`. A day begins at four in the morning (`shared/days.ts`).
+
+## Routes, and exercises of the desk's own
+
+A route is a file in `content/routes`, offered in the order of its name: stages with a few steps each, and every stage gives something that the reader has made. A step names a lesson, an exercise or a problem by its `ref`, or an address of the web, and says in `do` what to do with it. `from` and `until` are headings of a lesson: the reader is taken in at the one, and told at the other that the route needs no more. Titles come from the material, since these files are public and some of the lessons are not. `test/routes.test.ts` holds each route to what it promises, down to the words (no durations, nothing "simply").
+
+Nothing about a route is stored. `features/route/route.svelte.ts` works out where the reader is from the same marks as everything else. A stretch of a lesson has a mark of its own (`ref@until`), because whoever has read it has not read the lesson. A route has one workspace (`Workspace.route`), so that what is made on it lies in one place, and three things to show it there: its page as a tab, the rail, and a strip above what is being read (the slot `guide`).
+
+`content/exercises/<project>/` has a `README.md` that names its steps, and a page for each, written like those of OSER and read by the same code (`content/exercise.ts`): `desk/words/count` is `content/exercises/words/count.md`, its tests are in `content/tests/desk/words/count`, and what its programs read lies in `data/` beside the page and comes into the workspace with the starter. `links.yaml` puts each at its station.
 
 ## Notebooks
 
