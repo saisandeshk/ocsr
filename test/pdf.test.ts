@@ -15,7 +15,7 @@ import {
   type Heading,
   type Line,
 } from "../shared/pdf.ts";
-import { textOf, Words } from "../client/src/features/pdf/text.ts";
+import { headingAt, textOf, Words } from "../client/src/features/pdf/text.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 import { scratch as folder } from "./lib/scratch.ts";
 
@@ -485,6 +485,42 @@ test("a point beside a line belongs to it, and one under a short column to that 
     textOf([{ page: 1, words: one, from: one.text.indexOf("int a"), to: one.text.indexOf("}") + 1 }]).text,
     "int a;\nint b;\n}",
   );
+});
+
+test("a heading is found as a line of its own, not in a caption or a sentence that names it", () => {
+  const page = (...lines: string[]) =>
+    new Words(
+      lines.map((str, i) => ({
+        str,
+        transform: [10, 0, 0, 10, 60, 700 - i * 12],
+        width: str.length * 5,
+        height: 10,
+        fontName: "f",
+        hasEOL: true,
+      })),
+    );
+  const w = page(
+    "Figure 2: (left) Scaled Dot-Product Attention. (right) Multi-Head Attention",
+    "consists of several attention layers running in parallel.",
+    "3.2.1 Scaled Dot-Product Attention",
+    "We call our particular attention so. Multi-Head Attention comes next.",
+    "3.2.2   Multi\u2013Head Attention",
+    "Instead of performing a single attention function",
+    "3.2.3 Applications of Attention in our",
+    "Model",
+    "Summary",
+  );
+  const line = (h: { no?: string; title: string }) => {
+    const at = headingAt(w, h);
+    return at < 0 ? at : w.text.slice(at).split("\n")[0];
+  };
+  assert.equal(line({ no: "3.2.1", title: "Scaled Dot-Product Attention" }), "3.2.1 Scaled Dot-Product Attention");
+  assert.match(String(line({ no: "3.2.2", title: "Multi-Head Attention" })), /^3\.2\.2/);
+  assert.match(String(line({ title: "Applications of Attention in our Model" })), /^-1$/);
+  assert.match(String(line({ no: "3.2.3", title: "Applications of Attention in our Model" })), /^3\.2\.3/);
+  assert.equal(line({ title: "Summary" }), "Summary");
+  // Not there: then nothing is cut away.
+  assert.equal(line({ no: "3.2", title: "Attention" }), -1);
 });
 
 test("reading: the place, dark pages, find, copying, marks and jumps", { timeout: 60_000 * patience }, async () => {
