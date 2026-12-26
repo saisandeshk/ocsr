@@ -78,16 +78,21 @@
   const lectures = $derived(steps.filter((s) => s.what === "lecture"));
   const taken = $derived([...(got?.pairs ?? []), ...(got?.rest ?? [])].filter((x) => x.on).length);
   const many = $derived(`${taken || ""} ${taken === 1 ? "recording" : "recordings"}`.trim());
+  const free = $derived(lectures.filter(lacks).length);
+  const bare = $derived(free === lectures.length);
   const says = $derived.by(() => {
     if (!got) return "";
     const n = got.pairs.length;
     if (!n && !got.rest.length) return "Everything in it is on the route already";
     if (!n)
-      return "None of its videos is certainly a lecture of this route. Those that you tick become steps at its end";
-    const free = lectures.filter(lacks).length;
-    return free === lectures.length && n <= free
+      return `${bare ? "None of its videos is certainly a lecture of this route" : free ? "It has nothing for the lectures that are still without a recording" : "Every lecture has its recording already"}. Those that you tick become steps at its end`;
+    return bare && n <= free
       ? `${n} of ${free} lectures ${n === 1 ? "has its recording" : "have their recording"} here`
       : `${n} more ${got.pairs.every((p) => at.get(p.key)?.what === "lecture") ? "lecture" : "step"}${n === 1 ? " has its recording" : "s have their recording"} here`;
+  });
+  // Deleted in another window.
+  $effect(() => {
+    if (!route) open = false;
   });
   const some = $derived(got?.rest.filter((s) => s.on).length ?? 0);
   async function add() {
@@ -162,7 +167,7 @@
                     for (const s of got!.rest) s.on = on;
                   }}
                 />
-                <h3>{got.pairs.length ? "Fits no lecture for certain" : "The videos in it"}</h3>
+                <h3>{got.pairs.length || !bare ? "Fits no lecture for certain" : "The videos in it"}</h3>
                 <small class="num">{got.rest.length}</small>
               </li>
               {#each got.rest as s (s.links[0].url)}<li class={["alone", { off: !s.on }]}>

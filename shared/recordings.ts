@@ -335,6 +335,8 @@ export function pair<S extends Lecture>(
   const known = (t: Tape) => at.has(addressOf(t.link.url));
   const found = new Map<S, { links: CourseLink[]; said: string }>();
   const gone = new Set<Tape>(tapes.filter(known));
+  /** With those that have their recording already. */
+  const fits = new Set(tapes.flatMap((t) => at.get(addressOf(t.link.url)) ?? []));
   const from = new Set<string>();
   // A playlist can hold the course of several years, and each counts from 1. The year of the course goes first, then what names no year,
   // for that is the present one, then the latest. Too long ago it was another course.
@@ -362,6 +364,7 @@ export function pair<S extends Lecture>(
       for (const [i, j] of match(lectures, things, course, term(y))) {
         const s = pool[i];
         if (found.has(s)) continue;
+        fits.add(s);
         for (const t of units[j]) gone.add(t);
         if (has(s)) continue;
         // One of another term is called as it was then, for not everything in it is the same.
@@ -385,7 +388,7 @@ export function pair<S extends Lecture>(
   const [mine, its] = [title, facts.title].map((t) => code.exec(t)?.[0].toLowerCase().replace(/\W/g, ""));
   const name = wordsOf(title).all;
   const kin = mine && its ? mine === its : name.filter((w) => course.all.includes(w)).length >= name.length * 0.6;
-  if (!kin && found.size < Math.min(steps.length, tapes.length) * 0.2) {
+  if (!kin && fits.size < Math.min(steps.length, tapes.length) * 0.2) {
     for (const x of [found, from, gone]) x.clear();
     for (const t of tapes.filter(known)) gone.add(t);
   }

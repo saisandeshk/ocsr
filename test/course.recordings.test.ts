@@ -243,6 +243,18 @@ describe("a route that is kept", () => {
     const three = renewed(one.kept, first, "c", [facts(...two.items, tape(3, "Trees"))]);
     assert.deepEqual([three.more.links, linksOf(three.kept)[2]], [1, "recording"]);
   });
+  it("gets the newest one of many, also from a playlist that is called otherwise", () => {
+    const names = ["Sorting", "Hashing", "Trees", "Graphs", "Heaps", "Strings", "Flows", "Matching"];
+    const term: Course = {
+      ...first,
+      title: "Algorithms",
+      stages: [{ title: "", steps: names.map((title) => ({ title, links: [link(title)] })) }],
+    };
+    const tapes = names.map((t, i) => tape(i, t));
+    const before = renewed(clean(term, "c"), term, "c", [facts(...tapes.slice(0, 7))]);
+    assert.equal(before.more.links, 7);
+    assert.equal(renewed(before.kept, term, "c", [facts(...tapes)]).more.links, 1);
+  });
   it("does not get back what the reader has taken out", () => {
     const less = { ...kept, left: ["https://www.youtube.com/watch?v=abcdefgh001"] };
     assert.deepEqual(linksOf(renewed(less, first, "c", [two]).kept), ["page", "recording,page", ""]);
