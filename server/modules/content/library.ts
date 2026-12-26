@@ -38,6 +38,14 @@ function extras(o: Oser, at: ExerciseAt): Extras {
     data: o.id === "desk" ? read(join(root, dirname(at.file), "data"), /^[^.]/) : [],
   };
 }
+/** What we wrote to try the tests of an exercise with: for whoever is stuck, or has done it and wants to compare. */
+export function referencesOf(ref: string): { path: string; text: string }[] {
+  const dir = join(root, "content/tests", ref, "reference");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /^solution\.\w+$/.test(f))
+    .map((f) => ({ path: f.replace("solution", ref.split("/").pop()!), text: readFileSync(join(dir, f), "utf8") }));
+}
 type Index = {
   courses: Course[];
   oser: Oser | null;
@@ -358,7 +366,11 @@ export class Library {
     );
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }
-  async solution(ref: string) {
+  async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
+    if ([this.index.oser, this.index.own].some((o) => o?.refs[ref])) {
+      const files = referencesOf(ref);
+      if (files.length) return { files, html: "" };
+    }
     const t = this.index.trentorch;
     const q = t?.problems[ref];
     if (!q) throw new Fail(404, "There is no reference solution here.");

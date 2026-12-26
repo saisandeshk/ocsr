@@ -15,6 +15,7 @@ import { imports } from "../../../shared/python.ts";
 import { importsOf, looking, type Pythons } from "../../python.ts";
 import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
+import { referencesOf } from "../content/library.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
@@ -199,7 +200,9 @@ export default function (app: App) {
     const name = basename(path);
     const ref = refOf(path);
     const doc = ref ? await lib.doc(ref).catch(() => null) : null;
-    const about = doc ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" } : {};
+    const about = doc
+      ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" || referencesOf(ref!).length > 0 }
+      : {};
     if (existsSync(join(folder, "tests.py")) && (name === "tests.py" || /^solution\./.test(name)))
       return { kind: "tests", ...about, files: ["tests.py"] };
     if (isTest(name)) return { kind: "tests", files: [name] };

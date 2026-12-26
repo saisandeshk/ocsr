@@ -1,5 +1,6 @@
 // Checking the file in front: what there is to check it with, the last result for each file, and what comes after passing.
 import type { Checkable, Checked, OwnCase } from "../../../../shared/practice";
+import { langOf } from "../../../../shared/syntax";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
@@ -111,6 +112,14 @@ class Checker {
       const { files } = await api.get<{ files: { path: string; text: string }[] }>(`/doc/${ref}/solution`);
       const f = files.find((x) => x.path === path.split("/").pop()) ?? files[0];
       if (!f) return void toast("There is no reference solution for this.");
+      // Yours may be in another language than the one that ours was written in. Then there is nothing to hold side by side.
+      if (langOf(f.path) !== langOf(path))
+        return void (await ide.openVirtual("solution:" + ref, {
+          title: `The reference, ${f.path}`,
+          text: f.text,
+          readonly: true,
+          beside: true,
+        }));
       compareWith("solution:" + ref, "The reference and yours", {
         path,
         left: { label: "The reference", text: f.text },

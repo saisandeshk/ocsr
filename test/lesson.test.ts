@@ -183,6 +183,35 @@ test("a problem starts with its files, an exercise in its own language", async (
   await page.locator(".view.on .do button", { hasText: "Open your file" }).waitFor();
   assert.match((await d.api("GET", `/workspaces/${ws}/file/projects/lru-cache/linked-list.c`)).data.text, /int main/);
 });
+test("the blocks of a lesson share one tab, until somebody writes in it", async (t) => {
+  if (!here) return t.skip();
+  await page.locator("[role=tab]", { hasText: "Linked Structures" }).click();
+  await settled(300);
+  const tabs = () => page.locator(".ide [role=tablist]:not(.picks) [role=tab]").count();
+  /** Where the file in front lies: every block has a folder of its own. */
+  const path = () => page.getByRole("navigation", { name: "Where you are" }).first().innerText();
+  const runs = body().locator(".code-bar button", { hasText: "Run" });
+  const before = await tabs();
+  const go = async (n: number) => {
+    const was = await path().catch(() => "");
+    await runs.nth(n).scrollIntoViewIfNeeded();
+    await runs.nth(n).click();
+    const end = Date.now() + 8000 * patience;
+    while ((await path().catch(() => "")) === was) {
+      assert.ok(Date.now() < end, `block ${n + 1} opens`);
+      await settled(50);
+    }
+    await settled(400);
+    return tabs();
+  };
+  const first = await go(0);
+  assert.equal(first, before + 1);
+  assert.equal(await go(1), first, "the second block has taken the tab of the first");
+  await page.locator(".ide .monaco-editor .view-line").first().click();
+  await page.keyboard.type("/* mine */ ");
+  await settled(300);
+  assert.equal(await go(2), first + 1, "what somebody has changed stays");
+});
 test("finishing a lesson marks it and turns the page", async (t) => {
   if (!here) return t.skip();
   await page.locator("[role=tab]", { hasText: "Linked Structures" }).click();

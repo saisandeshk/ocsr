@@ -142,16 +142,16 @@ stages:
         do: >-
           What a browser says and what a server answers, word for word, for an app with pictures. The names in it are many.
           You need four things: the request line, the status, the headers and the empty line.
-      - ref: desk/words/serve
-        topic: computer-networking
-        do: >-
-          Start the program, and open the page that the desk offers you. It stands beside your code, and shows the new state
-          each time you run the program again.
       - ref: databases/life-without-a-database
         from: the-question-that-starts-it-all
         until: problem-4-keeping-the-data-consistent
         topic: databases-intro
         do: >-
-          What if your visitors could also write something, two of them at the same moment, and the power goes out? Three
-          things that go wrong with plain files, and the reason why databases exist.
+          A website has many visitors, and some come at the same moment. Three things that go wrong when they share plain
+          files, and why databases exist. Yours will only read, so it can do without one.
+      - ref: desk/words/serve
+        topic: computer-networking
+        do: >-
+          Start the program, and open the page that the desk offers you. It stands beside your code, and shows the new state
+          each time you run the program again.
 then: [machine, problems, language-model, train, services, fast]

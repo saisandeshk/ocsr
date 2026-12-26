@@ -70,6 +70,8 @@
   // On a route, the next step follows, and not the next lesson of the course.
   const place = $derived(placeOn(route.route, source));
   const step = $derived(place?.at);
+  // Where it stands in its course or project. On a route that counts, and two numbers would be one too many.
+  const number = $derived(d && !(place && d.kind !== "lesson") ? said(d) : "");
   const ahead = $derived(place && after(place));
   // Figures arrive in the colors of the page they will stand on.
   const html = $derived(
@@ -606,10 +608,14 @@
         {#if d}
           <header>
             <p class="eyebrow">
-              <Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if said(d)}<b>
-                  {said(d)}
-                </b>{/if}{#if d.level}<i></i><span>{d.level}</span>{/if}{#if d.kind !== "problem"}{#if said(d)}<i
-                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
+              <Station state={done ? "known" : "underway"} size={14} ground="var(--surface)" />{#if number}<b>
+                  {number}
+                </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
+                  {d.level}
+                </span>{/if}{#if d.kind !== "problem"}{#if number}<i></i>{/if}{#if d.part && d.part !== d.ref}<button
+                    class="cut"
+                    onclick={() => go(d!.part!)}
+                  >
                     {d.partTitle}
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>

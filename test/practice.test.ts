@@ -60,6 +60,32 @@ test("a problem: untouched it fails, half right it says what is wrong, solved it
   assert.equal(all.passed, all.total);
   assert.ok((await d.api("GET", "/progress")).data.marks[ref].passed);
 });
+test("a problem with cases speaks Python, and leads into the tests and not into what runs them", async (t) => {
+  if (!here) return t.skip();
+  const dir = "practice/sheet-top-characters";
+  const doc = (await d.api("GET", "/doc/trentorch/sheet-top-characters")).data;
+  await write(Object.fromEntries(doc.files.map((f: any) => [`${dir}/${f.path}`, f.text])));
+  await write({ [`${dir}/solution.py`]: "def top_characters(s, k):\n    return None\n" });
+  const bad = (await check(`${dir}/solution.py`)).results.find((r) => r.ok === false && r.want)!;
+  assert.equal(bad.got, "None");
+  assert.match(bad.want!, /^\[\['\w', \d+\]/);
+  assert.equal(bad.at?.path, `${dir}/tests.py`);
+});
+test("whoever is stuck in an exercise can see a solution, in the language it was written in", async (t) => {
+  if (!here) return t.skip();
+  await write({ "projects/words/count.py": "def words(text):\n    return []\n" });
+  assert.equal((await d.api("GET", `/check/${w}?path=projects/words/count.py`)).data.solution, true);
+  const own = (await d.api("GET", "/doc/desk/words/count/solution")).data.files;
+  assert.deepEqual(
+    own.map((f: any) => f.path),
+    ["count.py"],
+  );
+  assert.match(own[0].text, /re\.findall/);
+  const oser = (await d.api("GET", "/doc/oser/lru-cache/hash-table/solution")).data.files;
+  assert.equal(oser[0].path, "hash-table.c");
+  // One that is checked by its output alone, and for which we have written none.
+  assert.equal((await d.api("GET", "/doc/oser/unix/cat/solution")).status, 404);
+});
 test("the rows of an array stand under each other", async (t) => {
   if (!here) return t.skip();
   const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(

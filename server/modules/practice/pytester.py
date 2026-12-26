@@ -18,6 +18,8 @@ except ImportError:
 import _pytest.assertion.rewrite, _pytest.python, _pytest.fixtures, _pytest.capture, _pytest.tmpdir, _pytest.monkeypatch  # noqa: E401,F401
 
 MOST = 1500
+# What the tests of a problem are run with. A mistake is never in there, and nobody wants to be led there.
+HARNESS = ("cases_runtime.py", "sql_runtime.py", "_load.py")
 
 
 def show(v):
@@ -35,6 +37,12 @@ def show(v):
     except Exception as e:
         s = f"<{type(v).__name__}: {e}>"
     return s if len(s) <= MOST else s[:MOST] + " …"
+
+
+def pythonic(s):
+    """What a checker has written as JSON, as Python writes it: null is None here."""
+    try: return repr(json.loads(s))
+    except ValueError: return s
 
 
 def called(name, args):
@@ -106,7 +114,7 @@ class Watch:
     def why(self, info, item):
         e, tb, frames = info.value, info.tb, []
         while tb: frames.append((tb.tb_frame, tb.tb_lineno)); tb = tb.tb_next
-        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p]; t = {}
+        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p and os.path.basename(p) not in HARNESS]; t = {}
         # What lies in another folder of the project is what the tests are about.
         own = lambda f: not f.f_code.co_filename.startswith(self.folder + "/") or os.path.basename(f.f_code.co_filename) in self.own
         test = next(((f, n) for f, n in reversed(here) if not own(f)), None); mine = next(((f, n) for f, n in reversed(here) if own(f)), None)
@@ -124,7 +132,7 @@ class Watch:
         if not isinstance(e, AssertionError):
             t["error"] = type(e).__name__; t["message"] = str(e)[:1200]
             if type(e).__name__ == "Failed": del t["error"]
-        elif (m := re.match(r"Wrong answer\.\s*\nInput: .*?\nExpected: (.*?)\nGot: (.*)\Z", str(e), re.S)): t["op"], t["want"], t["got"] = "==", m[1][:MOST], m[2][:MOST]
+        elif (m := re.match(r"Wrong answer\.\s*\nInput: .*?\nExpected: (.*?)\nGot: (.*)\Z", str(e), re.S)): t["op"], t["want"], t["got"] = "==", pythonic(m[1])[:MOST], pythonic(m[2])[:MOST]
         elif str(e) and not ("got" in t and str(e).startswith(("assert", "\n", "Arrays are not", "Not equal"))):
             m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:1600].strip()
         return t

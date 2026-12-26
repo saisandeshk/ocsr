@@ -103,11 +103,12 @@ export class Lab {
   edit(c: Cell) {
     return this.doing(c, async () => ide.open(await this.make(c)));
   }
-  /** Opens the program on the right and does something with it there: run, record, debug. */
+  /** Opens the program on the right and does something with it there: run, record, debug. Its tab gives way to that of the next
+      block, unless somebody writes in it: a lesson has thirty of them. */
   go(c: Cell, command: string) {
     return this.doing(c, async () => {
       const path = await this.make(c);
-      await ide.open(path, { focus: false });
+      await ide.open(path, { focus: false, preview: true });
       this.set(c, { ran: undefined });
       if (can(command)) await run(command);
       else toast("This is not ready yet.");
