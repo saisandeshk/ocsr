@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { patience, root } from "./lib/desk.ts";
+import { line } from "./lib/line.ts";
 import { type Machine, machine, type Rules, smallDesk, ssh2 } from "./lib/machine.ts";
 import { scratch } from "./lib/scratch.ts";
 import { free, until, wait } from "./lib/setup.ts";
@@ -94,6 +95,44 @@ describe("the way to the machine", { skip, timeout: 120_000 * patience }, () => 
   });
   // Most of the time here is spent waiting, so they wait together.
   describe("what it does", { concurrency: 6 }, () => {
+    test("far away: whoever knocks goes through a connection that is open already, also after the desk was started again", async () => {
+      const m = await there();
+      const way = await line(m.port, "here");
+      open.push({ stop: async () => way.close() });
+      const l = laptop();
+      await l.in({ ...m, port: Number(new URL(way.base).port) } as Machine);
+      /** One request, on a connection of its own. */
+      const ask = () =>
+        new Promise<number>((done, fail) => {
+          const from = performance.now();
+          const headers = { authorization: "Bearer " + l.link.config!.key };
+          http
+            .get(l.link.config!.origin + "/api/about", { agent: false, headers }, (r) => {
+              r.resume().on("end", () => done(r.statusCode === 200 ? performance.now() - from : 1e9));
+            })
+            .on("error", fail);
+        });
+      await wait(300);
+      way.set({ away: 400, wide: 100 });
+      assert.ok((await ask()) < 700, "one way there and back, not two");
+      await wait(1000);
+      await Promise.all(Array.from({ length: 12 }, ask)); // more than lie ready
+      await m.up(); // the desk is started again, and all that lay ready ended with the old one
+      await until("the new desk", () =>
+        ask().then(
+          (ms) => ms < 5000,
+          () => false,
+        ),
+      );
+      // What the link has asked a moment ago the window need not ask again.
+      way.set("here");
+      await wait(3500);
+      way.set({ away: 2000, wide: 100 });
+      const from = performance.now();
+      assert.equal(await l.link.knock(), 200);
+      assert.ok(performance.now() - from < 1000);
+    });
+
     /* ── The first time ──────────────────────────────────────────────────── */
 
     test("an address and a password: that is all, and the laptop has a key of its own", async () => {
