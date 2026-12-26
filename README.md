@@ -21,6 +21,11 @@ A learning desk for one person. On the left is whatever you are learning from: a
 - **Files come to the code, not to your laptop.** Click a course's `handout.tar` or a dataset and it lands in your workspace, unpacked. On GitHub, one button brings a repository, a folder or a file. What a site gives only to its members comes with your own sign-in. Point at code on any page and it goes to the editor, or to a terminal when it is something to type. (Ctrl+click on a file still saves it to the laptop.)
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/course-dark.png" />
+  <img alt="Stanford's course CS336 as a route of ten weeks. The first week is done, and in the second one lecture is ticked off. The next one, Attention alternatives and mixture of experts, stands on the button that opens it, with its recording and its slides below." src="docs/images/course-light.png" />
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/walk-dark.png" />
   <img alt="The seventh of eight stops on a walk through nanoGPT, from the data to the loss. On the left it is explained how each position looks back at earlier ones, with a question to think about. On the right the lines of the attention are marked in model.py, and softmax, on which the pointer rests in the text, is lit up in the code." src="docs/images/walk-light.png" />
 </picture>
