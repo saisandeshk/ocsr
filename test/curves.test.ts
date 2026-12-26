@@ -187,10 +187,10 @@ const pythons = [
 
 describe("the recorder of shapes", () => {
   /** Runs a program with it, by itself. */
-  function record(python: string, program: string) {
+  function record(python: string, program: string, more: Record<string, string> = {}) {
     const dir = scratch("ocsr-shapes");
     mkdirSync(join(dir, "room"));
-    writeFileSync(join(dir, "main.py"), program);
+    for (const [name, text] of Object.entries({ ...more, "main.py": program })) writeFileSync(join(dir, name), text);
     const file = join(dir, "room", "shapes.jsonl");
     let said = "";
     try {
@@ -248,6 +248,18 @@ describe("the recorder of shapes", () => {
     );
     assert.equal(said, "2 False\n");
     assert.deepEqual(lines, []);
+  });
+  test("a module of the reader's own says what its functions made, and is not read before one of them runs", () => {
+    const more = {
+      "arrays.py": ARRAYS.slice(0, ARRAYS.indexOf("for step")),
+      "idle.py": "shape = 1\ndef never():\n    return shape\n",
+    };
+    const main = "import idle\nfrom arrays import Array, layer\nshape = layer(Array(2, 4), Array(4, 5))\n";
+    const { lines } = record("/usr/bin/python3", main, more);
+    const in_ = (f: string) => lines.filter((l) => l.f.endsWith(f)).map((l) => `${l.l} ${l.k}`);
+    assert.ok(in_("arrays.py").includes("16 set") && in_("arrays.py").includes("18 back"), String(in_("arrays.py")));
+    assert.deepEqual(in_("main.py"), ["3 set"]);
+    assert.deepEqual(in_("idle.py"), []);
   });
   test("loops that do little are not slower for it", () => {
     const program = `import time\nshape = 0\nt = time.perf_counter()\nfor i in range(2_000_000):\n    shape += i\nprint(time.perf_counter() - t)\n`;
