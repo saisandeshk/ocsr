@@ -2,7 +2,7 @@
 import { finished, made } from "../../../../shared/progress";
 import type { Route, RouteStep, Source, Workspace } from "../../../../shared/types";
 import { clipOf, clipUrl } from "../../../../shared/web";
-import { mark, progress, roadmap } from "../../core/atlas.svelte";
+import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify } from "../../core/desk.svelte";
 import { fail } from "../../core/toast.svelte";
 import { openSpace, same, type Thing } from "../topic/topic";
@@ -30,8 +30,12 @@ export const isThrough = (r: Route, stage: number) => r.stages[stage].steps.ever
 export const doneOn = (r: Route) => placesOf(r).filter((p) => isDone(p.at)).length;
 export const verb = (s: RouteStep) =>
   ({ lesson: "Read", exercise: "Build", problem: "Solve", link: /youtu/.test(s.url ?? "") ? "Watch" : "Read" })[s.kind];
-export const finish = (s: RouteStep, done = true) =>
-  mark(s.key, done ? { [reads(s) ? "read" : "done"]: true } : { read: false, done: false, passed: false });
+export function finish(s: RouteStep, done = true) {
+  if (done) return mark(s.key, { [reads(s) ? "read" : "done"]: true });
+  // A stretch is done also when the whole lesson is, so both are taken back.
+  const not = { read: false, done: false, passed: false };
+  markAll({ [s.key]: not, ...(finished(progress.marks[s.ref]) ? { [s.ref]: not } : {}) });
+}
 
 /** The step to go on with: the one that was opened last, or the first after it that is not done. Null when nothing is left. */
 export function current(r: Route): Place | null {
