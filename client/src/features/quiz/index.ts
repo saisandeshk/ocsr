@@ -11,7 +11,7 @@ registerSource({ kind: "quiz", label: "Questions", icon: CircleQuestionMark, loa
 registerSlot({
   place: "bar",
   id: "quiz",
-  order: 46,
+  order: 44, // before the others: it comes and goes, and they stay where they are
   load: () => import("./Open.svelte"),
   when: () => !!desk.ws && quizzes.scopes.length > 0,
 });
