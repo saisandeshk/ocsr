@@ -167,7 +167,11 @@
     </header>
     <div class="tools">
       {#if marking}<Button look="solid" icon={Check} onclick={() => (marking = null)}>Done</Button>
-      {:else if byHand && end}<Button look="line" icon={Route} onclick={() => go("/" + goal)}>Its steps</Button>
+      {:else if byHand && end}<Button look="line" icon={Route} onclick={() => go("/" + goal)}>
+          Its steps
+        </Button>{#if mine.id === goal}<Button look="line" icon={Flag} onclick={() => ask()}>
+            Change my goal
+          </Button>{/if}
       {:else if end}{#if left.length && (!topic || w >= 1200)}<Button look="line" icon={ListChecks} onclick={begin}>
             Mark what I know
           </Button>{/if}{#if mine.id === goal}<Button look="line" icon={Flag} onclick={() => ask()}>

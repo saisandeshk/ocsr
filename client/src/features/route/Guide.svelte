@@ -25,7 +25,7 @@
       </span><small>{p.step + 1} of {stage.steps.length}</small>
     </button>
     <div class="go">
-      {#if did || reads}<Button size="s" look={did ? "path" : "line"} onclick={() => goOn(p)}>
+      {#if did || reads}<Button size="s" look={did ? "path" : "line"} onclick={(e) => e.detail < 2 && goOn(p)}>
           {did ? "Go on" : "Done, go on"}<ArrowRight size={13} strokeWidth={1.75} />
         </Button>{:else if next}<Button
           size="s"

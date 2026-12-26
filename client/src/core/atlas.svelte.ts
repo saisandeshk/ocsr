@@ -139,6 +139,12 @@ export function listen() {
   const front = $derived(desk.source && kinds.has(desk.source.kind) ? desk.source.ref : undefined);
   const topic = $derived(desk.ws?.topic);
   $effect.root(() => {
+    // What stands beside a route is known only with the map: nobody else in its workspace may ask for it.
+    $effect(() => {
+      if (!desk.ws?.route) return;
+      void roadmap.load();
+      void loadProgress();
+    });
     for (const ref of [() => front, () => topic])
       $effect(() => {
         const r = ref();

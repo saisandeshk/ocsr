@@ -3,11 +3,12 @@
   import { ArrowRight, Check, ChevronRight, Circle } from "@lucide/svelte";
   import type { State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
-  import { progress, roadmap } from "../../core/atlas.svelte";
+  import { roadmap } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { toast } from "../../core/toast.svelte";
   import { goal } from "../map/goal.svelte";
   import Station from "../topic/Station.svelte";
   import {
@@ -16,6 +17,7 @@
     finish,
     isDone,
     isThrough,
+    openedAt,
     openStep,
     placesOf,
     routeOf,
@@ -27,7 +29,7 @@
   const places = $derived(placesOf(r));
   const now = $derived(current(r));
   const done = $derived(doneOn(r));
-  const begun = $derived(done > 0 || !!(now && progress.marks[now.at.key]?.opened));
+  const begun = $derived(places.some(openedAt));
   // The stage to go on in lies open. The reader decides about the others.
   let folds = $state<Record<number, boolean>>({});
   const isOpen = (i: number) => folds[i] ?? i === now?.stage;
@@ -40,7 +42,10 @@
           ? "underway"
           : "new";
   const start = (p: Place) => {
+    const was = goal.id;
     goal.choose("route/" + r.id);
+    if (was && was !== goal.id)
+      toast(`Your goal is ${r.title} now`, { action: { label: "Undo", run: () => goal.choose(was) } });
     void openStep(p);
   };
   // Where one can go from its end. The first route asks which of its stages was the best.
@@ -55,9 +60,10 @@
   const see = (id: string) => go("/route/" + id);
   // Behind a stage the next one comes into view, with what was made just above it.
   let list = $state<HTMLElement>();
+  const stage = $derived(now?.stage); // A tick on another step of it moves nothing.
   $effect(() => {
-    if (!now) return void page?.scrollTo({ top: 0 }); // At its end the page begins with that.
-    const at = now.stage;
+    const at = stage;
+    if (at === undefined) return void page?.scrollTo({ top: 0 }); // At its end the page begins with that.
     if (!at || !desk.ws) return;
     requestAnimationFrame(() => list?.children[at - 1]?.scrollIntoView({ block: "start" }));
   });
@@ -93,6 +99,8 @@
             <span>{begun ? "Go on" : "Start"}</span><small class="cut">
               {verb(now.at)}: {now.at.title}
             </small><ArrowRight size={16} strokeWidth={2} />
+          </Button>{/if}{#if goal.route === r}<Button look="quiet" size="l" onclick={() => go("/map?goal")}>
+            Another goal
           </Button>{/if}
       </div>
     </header>

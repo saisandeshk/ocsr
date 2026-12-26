@@ -2,7 +2,16 @@
 // GET /api/check/:workspace?path=… says whether there is something to check a file with; POST does it.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix } from "node:path";
 import type { Case, Doc } from "../../../shared/types.ts";
@@ -15,7 +24,7 @@ import { imports } from "../../../shared/python.ts";
 import { importsOf, looking, type Pythons } from "../../python.ts";
 import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
-import { referencesOf } from "../content/library.ts";
+import { dataOf, referencesOf } from "../content/library.ts";
 import type { Again } from "../learn/again.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
@@ -125,6 +134,8 @@ class Warm {
   }
 }
 
+/** The files that an answer can be written in. */
+const CODE = /\.(c|cpp|rs|py|zig|go|js|ts|java|sh|sql)$/;
 const absent = (missing: string[]) =>
   `${new Intl.ListFormat("en-GB").format(missing)} ${missing.length > 1 ? "are" : "is"} not installed here.`;
 /** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
@@ -184,6 +195,13 @@ export default function (app: App) {
       ) ?? null
     );
   }
+  /** The other way round: the folder of an answer in any workspace, and what its file is called there. */
+  const placeOf = (ref: string) => {
+    const [from, name, step = "main"] = ref.split("/");
+    const at =
+      from === "trentorch" ? ["practice", name.replace(/^problem-/, ""), "solution"] : ["projects", name, step];
+    return { folder: at.slice(0, 2).join("/"), file: (f: string) => f.replace(CODE, "") === at[2] && CODE.test(f) };
+  };
   /** Tests we wrote for exercises that came without: content/tests/<exercise>/. */
   const ours = (ref: string) => {
     const d = join(root, "content/tests", ref);
@@ -553,6 +571,34 @@ export default function (app: App) {
     };
   }
   app.offer("practice", { check, what, trial });
+  // What the programs of an exercise read, put beside them. What is there already stays as it is.
+  app.route("POST", "/api/given/:workspace", async (c) => {
+    const { ref } = await c.json();
+    const at = lib.index.own?.refs[String(ref)];
+    const data = at && dataOf(at);
+    if (!data) throw new Fail(404, "Nothing comes with this.");
+    const to = inside(spaces.dir(c.params.workspace), placeOf(at.ref).folder);
+    mkdirSync(to, { recursive: true });
+    for (const f of data.files) if (!existsSync(join(to, f))) copyFileSync(join(data.dir, f), join(to, f));
+    return { files: data.files };
+  });
+  // Every workspace in which an exercise or a problem was begun, the one where it was written in last first.
+  app.route("GET", "/api/begun/*ref", (c) => {
+    if (!/^(oser|desk|trentorch)(\/[\w-]+){1,2}$/.test(c.params.ref)) return [];
+    const { folder, file } = placeOf(c.params.ref);
+    return spaces
+      .list()
+      .flatMap((w) => {
+        const dir = inside(spaces.dir(w.id), folder);
+        return (existsSync(dir) ? readdirSync(dir) : []).filter(file).map((f) => ({
+          workspace: w.id,
+          name: w.name,
+          path: `${folder}/${f}`,
+          at: statSync(join(dir, f)).mtimeMs,
+        }));
+      })
+      .sort((a, b) => b.at - a.at);
+  });
   app.route("GET", "/api/check/:workspace", async (c) => {
     const p = c.query("path");
     if (!p) return null;

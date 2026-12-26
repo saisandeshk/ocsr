@@ -214,8 +214,7 @@ const here = (s: string) =>
 
 /** What we add to an exercise so that it can be checked: what its tests expect of a program, something to begin with, and what
     its programs read. */
-type Given = { path: string; text: string };
-export type Extras = { about?: string; starters: Given[]; data?: Given[] };
+export type Extras = { about?: string; starters: { path: string; text: string }[]; data?: string[] };
 
 export async function exerciseDoc(
   o: Oser,
@@ -358,14 +357,8 @@ export async function exerciseDoc(
     next: step(steps[k + 1]),
     topics,
     ...(ready_.length || table.length ? { cases: ready_.length ? ready_ : table } : {}),
-    ...(extras.starters.length
-      ? {
-          files: [
-            ...extras.starters.map((f) => ({ ...f, role: "starter" as const })),
-            ...(extras.data ?? []).map((f) => ({ ...f, role: "data" as const })),
-          ],
-        }
-      : {}),
+    ...(extras.starters.length ? { files: extras.starters.map((f) => ({ ...f, role: "starter" as const })) } : {}),
+    ...(extras.data?.length ? { data: extras.data } : {}),
     ...faults(show),
   };
 }

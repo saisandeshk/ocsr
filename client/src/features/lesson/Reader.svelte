@@ -23,7 +23,7 @@
   import { after, goOn, here as route, isDone, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
-  import { begin, begun, langsOf, tongue } from "./begin";
+  import { begin, begun, elsewhere, langsOf, takeOver, tongue, type Begun } from "./begin";
   import { Copy } from "./copy.svelte";
   import { fetchDoc, have, kindOf, said, title, turnBack, turnTo } from "./docs";
   import { Lab } from "./lab.svelte";
@@ -67,6 +67,15 @@
   const gutter = $derived(width >= 620);
   const section = $derived(d?.toc.findLast((t, i) => t.depth === 1 && i <= d!.toc.findIndex((x) => x.id === now)));
   const own = $derived(d ? begun(d) : null);
+  // Begun in another workspace: at its station, or on another route.
+  let other = $state.raw<Begun>();
+  $effect(() => {
+    if (!d || d.kind === "lesson" || own) return;
+    void elsewhere(ref).then(
+      (x) => (other = x),
+      () => {},
+    );
+  });
   // On a route, the next step follows, and not the next lesson of the course.
   const place = $derived(placeOn(route.route, source));
   const step = $derived(place?.at);
@@ -143,8 +152,12 @@
     if (!at) return;
     const target = document.createElement("div");
     target.dataset.ours = "";
+    const was = at.getBoundingClientRect().top;
     at.before(target);
     const end = mount(End, { target, props: { place: untrack(() => place!) } });
+    // Whoever is behind it stays on the same line.
+    const v = untrack(() => view);
+    if (v && was < v.getBoundingClientRect().top) v.scrollTop += at.getBoundingClientRect().top - was;
     return () => {
       void unmount(end);
       target.remove();
@@ -660,6 +673,13 @@
                           Another language
                         </Button>{/snippet}
                     </Menu>{/if}{/if}
+                {#if !own && other}<Button
+                    size="l"
+                    about="It is copied here, and stays where it is as well."
+                    onclick={() => takeOver(d!, other!).catch(fail)}
+                  >
+                    <span class="cut">Go on with yours from {other.name}</span>
+                  </Button>{/if}
                 {#if own && can("check")}<Button
                     size="l"
                     icon={Check}

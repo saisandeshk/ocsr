@@ -103,7 +103,7 @@ export async function exercises(d: Desk) {
 /** A machine that is shared and slow gets more time before a test gives up on it. */
 export const patience = process.env.CI ? 5 : 1;
 /** A player from YouTube has errors of its own, which are nobody's here. */
-export const ours = (e: Error) => !/\bhttps:\/\//.test(e.stack ?? "");
+export const ours = (e: Error) => !/\bhttps:\/\/(?!svelte\.dev\/e\/)/.test(e.stack ?? "");
 
 /** Waits for something in the window. When it does not come, says what stands there instead, and leaves a picture. */
 export async function shown(page: Page, what: Locator) {

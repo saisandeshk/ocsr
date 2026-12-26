@@ -22,29 +22,27 @@ import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
 const FORMAT = 9;
-/** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. What the programs of
-    a project read lies in the folder data beside its pages. */
-function extras(o: Oser, at: ExerciseAt): Extras {
-  const read = (dir: string, which: RegExp) =>
-    existsSync(dir)
-      ? readdirSync(dir)
-          .filter((f) => which.test(f))
-          .map((path) => ({ path, text: readFileSync(join(dir, path), "utf8") }))
-      : [];
+const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
+/** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
+function extras(at: ExerciseAt): Extras {
   const dir = join(root, "content/tests", at.ref);
-  return {
-    about: read(dir, /^about\.md$/)[0]?.text,
-    starters: read(dir, /^start\.\w+$/),
-    data: o.id === "desk" ? read(join(root, dirname(at.file), "data"), /^[^.]/) : [],
-  };
+  const read = (which: RegExp) =>
+    listing(dir, which).map((path) => ({ path, text: readFileSync(join(dir, path), "utf8") }));
+  return { about: read(/^about\.md$/)[0]?.text, starters: read(/^start\.\w+$/), data: dataOf(at)?.files };
+}
+/** What the programs of one of the desk's own projects read lies in the folder data beside its pages. */
+export function dataOf(at: ExerciseAt) {
+  if (!at.ref.startsWith("desk/")) return;
+  const dir = join(root, dirname(at.file), "data");
+  return { dir, files: listing(dir, /^[^.]/) };
 }
 /** What we wrote to try the tests of an exercise with: for whoever is stuck, or has done it and wants to compare. */
 export function referencesOf(ref: string): { path: string; text: string }[] {
   const dir = join(root, "content/tests", ref, "reference");
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((f) => /^solution\.\w+$/.test(f))
-    .map((f) => ({ path: f.replace("solution", ref.split("/").pop()!), text: readFileSync(join(dir, f), "utf8") }));
+  return listing(dir, /^solution\.\w+$/).map((f) => ({
+    path: f.replace("solution", ref.split("/").pop()!),
+    text: readFileSync(join(dir, f), "utf8"),
+  }));
 }
 type Index = {
   courses: Course[];
@@ -76,7 +74,7 @@ export class Library {
   private lines = new Map<string, string[]>();
   private figures = new Map<string, Figure | null>();
   private cases: Record<string, Case[]>;
-  private own = new Folder(root, ["content/exercises"]);
+  private own = new Folder(root, ["content/exercises"], true);
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
   planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
 
@@ -353,7 +351,7 @@ export class Library {
         return {
           ...(o.projects.some((p) => p.ref === ref)
             ? await projectDoc(o, e, tree, topics)
-            : await exerciseDoc(o, e, tree, this.cases, topics, extras(o, e))),
+            : await exerciseDoc(o, e, tree, this.cases, topics, extras(e))),
           ...(tree === this.own ? {} : credit("oser")),
         };
     }

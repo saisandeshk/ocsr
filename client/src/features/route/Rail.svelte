@@ -71,7 +71,7 @@
             aria-level={1}
             aria-selected={false}
             aria-expanded={wide}
-            tabindex={i === now?.stage ? 0 : -1}
+            tabindex={i === (now?.stage ?? 0) ? 0 : -1}
             onclick={() => fold(i)}
           >
             <span class="dot"><Station state={stateOf(i)} size={i === now?.stage ? 16 : 12} /></span><span class="cut">

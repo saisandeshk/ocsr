@@ -304,8 +304,10 @@ export type Doc = {
   credit?: { text: string; url: string };
   /** Problems: Beginner, Intermediate, Advanced or Mastery. */
   level?: string;
-  /** What to start from, what checks it and what its programs read. The solution of a problem is only at /api/doc/<ref>/solution. */
-  files?: { path: string; text: string; role: "starter" | "tests" | "data" }[];
+  /** What to start from and what checks it. The solution is only at /api/doc/<ref>/solution. */
+  files?: { path: string; text: string; role: "starter" | "tests" }[];
+  /** What its programs read, by name. POST /api/given/<workspace> puts these files beside them. */
+  data?: string[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
   /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */

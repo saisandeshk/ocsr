@@ -1,4 +1,4 @@
-// What a reading of the routes' code has found. Every test here says how it should be, and fails until that is so.
+// What a critical reading of the routes' code had found, before anybody was hurt by it.
 // Each has a desk of its own: what is done already decides what a route shows.
 import assert from "node:assert/strict";
 import { before, test, type TestContext } from "node:test";

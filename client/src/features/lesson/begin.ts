@@ -1,6 +1,7 @@
 // Starting an exercise or a problem: its files in the workspace, open and ready to write in.
 import { langOf } from "../../../../shared/syntax";
 import type { Doc, Lang } from "../../../../shared/types";
+import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { ide } from "../../ide/ide.svelte";
@@ -91,7 +92,19 @@ export async function begin(d: Doc, lang?: Lang) {
   const given = startOf(d, l);
   const path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`;
   const s = starters[l];
-  const data = (d.files ?? []).filter((f) => f.role === "data").map((f) => [`${dir}/${f.path}`, f.text]);
-  await ide.write({ ...Object.fromEntries(data), [path]: given ?? s?.text ?? "" }, { open: false });
+  if (d.data) await api.post("/given/" + desk.ws.id, { ref: d.ref });
+  await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false });
   await ide.open(path, !given && s?.at ? { line: s.at[0], column: s.at[1] } : {});
+}
+
+export type Begun = { workspace: string; name: string; path: string; at: number };
+/** Another workspace in which it was begun: on a route, or at its station. */
+export const elsewhere = async (ref: string) =>
+  (await api.get<Begun[]>("/begun/" + enc(ref))).find((x) => x.workspace !== desk.ws?.id);
+/** Goes on here with what was written there. The file over there stays as it is. */
+export async function takeOver(d: Doc, from: Begun) {
+  const text = await api.get<{ text: string }>(`/workspaces/${from.workspace}/file/${enc(from.path)}`);
+  await begin(d, langOf(from.path) as Lang);
+  const here = begun(d);
+  if (here) await ide.write({ [here]: text.text }, { over: true, open: here, why: `From ${from.name}` });
 }

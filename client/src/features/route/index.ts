@@ -5,7 +5,7 @@ import { command } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerScreen, registerSlot, registerSource } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
-import { current, goOn, here, openRoute, openStep, routeOf } from "./route.svelte";
+import { current, goOn, here, listen, openRoute, openStep, routeOf } from "./route.svelte";
 
 registerScreen({
   view: "route",
@@ -14,6 +14,7 @@ registerScreen({
   load: () => import("./Screen.svelte"),
 });
 registerSource({ kind: "route", label: "Route", icon: Milestone, load: () => import("./Source.svelte") });
+listen();
 const on = () => !!here.route;
 registerSlot({ place: "rail", id: "route", order: 10, when: on, load: () => import("./Rail.svelte") });
 registerSlot({

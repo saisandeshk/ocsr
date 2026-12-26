@@ -72,6 +72,7 @@ export default function (app: App) {
       const t = lib.atlas.topics[ref];
       if (!k && !t) return; // a course that is not here any more
       const topic = k?.topics[0] ?? ref;
+      if (day(at).did.some((x) => x.what === what && x.ref === (k?.ref ?? ref))) return; // a stretch, and then all of it
       day(at).did.push({
         what,
         ref: k?.ref ?? ref,

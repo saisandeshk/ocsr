@@ -35,7 +35,7 @@ export function place(s: Source): string {
 /** The thing that was in front, unless it is the topic itself, whose name is already the workspace's. */
 export const front = (w: WorkspaceCard) => {
   const s = w.sources.find((x) => x.id === w.active) ?? w.sources[0];
-  return s && s.kind !== "topic" ? s : undefined;
+  return s && s.kind !== "topic" && s.kind !== "route" ? s : undefined;
 };
 /** A source by its title, or by its site where the workspace is already called that. */
 export const named = (w: WorkspaceCard, s: Source) =>
@@ -49,7 +49,7 @@ export const inside = (w: WorkspaceCard) => {
   const f = front(w);
   return [
     ...(f ? [named(w, f)] : []),
-    ...w.sources.filter((s) => s !== f && s.kind !== "topic").map((s) => named(w, s)),
+    ...w.sources.filter((s) => s !== f && s.kind !== "topic" && s.kind !== "route").map((s) => named(w, s)),
     ...w.files,
   ];
 };

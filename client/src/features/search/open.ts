@@ -3,11 +3,12 @@ import { BookOpenText, CircleDot, CodeXml, Hammer, Library, Quote } from "@lucid
 import type { Workspace } from "../../../../shared/types";
 import type { Found, Passage, SearchAnswer } from "../../../../shared/search";
 import { roadmap } from "../../core/atlas.svelte";
-import { api } from "../../core/api";
+import { api, enc } from "../../core/api";
 import { desk, openLink } from "../../core/desk.svelte";
 import { go, route } from "../../core/router.svelte";
+import type { Begun } from "../lesson/begin";
 import { fetchDoc, thing } from "../lesson/docs";
-import { openTopic } from "../topic/topic";
+import { openIn, openTopic } from "../topic/topic";
 
 export const icons = {
   lesson: BookOpenText,
@@ -39,6 +40,9 @@ export async function openDoc(ref: string, anchor = "") {
     if (route.view !== "w") go("/w/" + desk.ws.id);
     return;
   }
+  // What was begun is opened where it was begun: on a route, or at its station.
+  const [there] = d.kind === "lesson" || d.notebook ? [] : await api.get<Begun[]>("/begun/" + enc(ref));
+  if (there) return openIn(there.workspace, s);
   await roadmap.load();
   const t = d.topics.map((x) => roadmap.topic(x)).find((x) => x);
   if (t) return openTopic(t, { thing: s });

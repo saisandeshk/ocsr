@@ -37,11 +37,13 @@ export function finish(s: RouteStep, done = true) {
   markAll({ [s.key]: not, ...(finished(progress.marks[s.ref]) ? { [s.ref]: not } : {}) });
 }
 
+/** A route has marks of its own for where somebody was on it: the same lesson may have been open elsewhere. */
+const openedOn = (p: Place) => `route/${p.route.id}@${p.at.key}`;
+export const openedAt = (p: Place) => progress.marks[openedOn(p)]?.opened ?? 0;
 /** The step to go on with: the one that was opened last, or the first after it that is not done. Null when nothing is left. */
 export function current(r: Route): Place | null {
   const l = placesOf(r);
-  const opened = (p: Place) => progress.marks[p.at.key]?.opened ?? progress.marks[p.at.ref]?.opened ?? 0;
-  const last = l.reduce((a, b) => (opened(b) > opened(a) ? b : a), l[0]);
+  const last = l.reduce((a, b) => (openedAt(b) > openedAt(a) ? b : a), l[0]);
   return !isDone(last.at) ? last : after(last);
 }
 /** The first step after this one that is not done, or one that was passed over. */
@@ -89,8 +91,6 @@ export async function openStep({ route, at }: Place) {
     const begin = at.from ? { a: at.from, n: 0, f: 0, flash: true } : undefined;
     const known = (w: Workspace) => w.sources.some((s) => same(s, thing)) || !!w.left?.[thing.ref ?? ""];
     await openSpace(space(route), (w) => (begin && !known(w) ? { ...thing, at: begin } : thing));
-    mark(at.key, { opened: true });
-    mark(at.topic, { opened: true });
   } catch (e) {
     fail(e);
   }
@@ -101,4 +101,15 @@ export function goOn(p: Place) {
   if (reads(p.at) && !isDone(p.at)) finish(p.at);
   const next = after(p);
   return next?.stage === p.stage ? openStep(next) : openRoute(p.route);
+}
+
+/** Whatever step stands in front, however it got there, is where somebody is on this route, and at which station of the map. */
+export function listen() {
+  $effect.root(() => {
+    const place = $derived(here.place);
+    $effect(() => {
+      const p = place;
+      if (p) queueMicrotask(() => markAll({ [openedOn(p)]: { opened: true }, [p.at.topic]: { opened: true } }));
+    });
+  });
 }

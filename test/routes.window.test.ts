@@ -79,7 +79,7 @@ test("a stretch of a lesson begins and ends where the route says, and the lesson
   if (!here) return t.skip();
   const p = a.page;
   const step = atlas.routes.find((r) => r.id === "unsure")!.stages[1].steps[0];
-  assert.equal(step.key, `${step.ref}@${step.until}`);
+  assert.equal(step.key, `${step.ref}@part`);
   const seen = (id: string) =>
     p.evaluate((id) => {
       const r = document.querySelector(`.lesson [id="${id}"]`)?.getBoundingClientRect();
@@ -139,6 +139,36 @@ test("an exercise of the desk's own begins with its files, and is checked like a
   await sheet.getByLabel("Arguments").fill("line.txt");
   await p.keyboard.press("Control+Enter");
   await sheet.waitFor({ state: "hidden" });
+});
+
+test("what was begun in one workspace is offered in another, and copied there", async (t) => {
+  if (!here) return t.skip();
+  const p = a.page;
+  const [w] = await spaces();
+  const mine = "/* mine, half done */\nint main(void) { return 0; }\n";
+  await d.api("PUT", `/workspaces/${w.id}/file/projects/words/letters.c`, { text: mine });
+  await d.api("PUT", `/workspaces/${w.id}/file/projects/words/book.txt`, { text: "Another book.\n" });
+  // What lies there already is not written over.
+  await d.api("POST", `/given/${w.id}`, { ref: "desk/words/letters" });
+  const book = async (id: string) => (await d.api("GET", `/workspaces/${id}/file/projects/words/book.txt`)).data.text;
+  assert.equal(await book(w.id), "Another book.\n");
+  const source = { id: "e", kind: "exercise", ref: "desk/words/letters", title: "Look at every letter" };
+  const other = (await d.api("POST", "/workspaces", { name: "Elsewhere", sources: [source] })).data.id;
+  await p.evaluate((id) => (location.hash = "#/w/" + id), other);
+  await p.getByRole("button", { name: "Go on with yours from One book, six programs" }).click();
+  await p.getByRole("button", { name: "Open your file" }).waitFor();
+  const there = async () => (await d.api("GET", `/workspaces/${other}/file/projects/words/letters.c`)).data.text;
+  await until(async () => (await there()) === mine, "it goes on with what was written on the route");
+  assert.match(await book(other), /^CHAPTER I/, "and the book came with it");
+  // Both are found, the one that was written in last first.
+  const begun = (await d.api("GET", "/begun/desk/words/letters")).data;
+  assert.deepEqual(
+    begun.map((x: any) => x.workspace),
+    [other, w.id],
+  );
+  assert.deepEqual((await d.api("GET", "/begun/computer-systems/your-first-c-program")).data, []);
+  await p.evaluate((id) => (location.hash = "#/w/" + id), w.id);
+  await p.getByRole("region", { name: "Your route" }).waitFor();
 });
 
 test("when all tests pass, the next step of the route comes next, and not the next of the project", async (t) => {

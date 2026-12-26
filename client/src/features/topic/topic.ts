@@ -53,6 +53,30 @@ export const same = (a: Thing, b: Thing) => a.kind === b.kind && (a.ref ? a.ref 
 const id = () => crypto.randomUUID().slice(0, 8);
 /** A workspace that belongs to a topic or to a route, and what stands in it at first. */
 type Space = { name: string; topic?: string; route?: string; path?: string; front: Thing };
+/** Goes to a workspace that is not open, with something in front if you say what. It is put there as openThing does it here. */
+async function into(w: Workspace, thing?: Thing) {
+  if (thing) {
+    const s = w.sources.find((x) => same(x, thing));
+    const from = s ?? before(w.sources, w.active, thing);
+    const left = { ...w.left, ...(from && !s && from.ref && from.at ? { [from.ref]: from.at } : {}) };
+    const front = s
+      ? { ...s, at: { ...s.at, ...thing.at } }
+      : {
+          ...thing,
+          id: id(),
+          at: thing.at ?? left[thing.ref ?? ""],
+          ...(from?.ref ? { trail: [...(from.trail ?? []), { ref: from.ref, at: from.at }].slice(-40) } : {}),
+        };
+    await api.patch(`/workspaces/${w.id}`, {
+      active: front.id,
+      ...(s && !thing.at
+        ? {}
+        : { left, sources: from ? w.sources.map((x) => (x === from ? front : x)) : [...w.sources, front] }),
+      ...(w.view === "code" ? { view: "both" } : {}),
+    });
+  }
+  go("/w/" + w.id);
+}
 /** Opens it, making it the first time, with something in front if you say what. */
 export async function openSpace({ front: first, ...o }: Space, what?: Thing | ((w: Workspace) => Thing)) {
   const of = (w: Workspace) => (typeof what === "function" ? what(w) : what);
@@ -63,27 +87,14 @@ export async function openSpace({ front: first, ...o }: Space, what?: Thing | ((
       return;
     }
     const w = await api.post<Workspace>("/workspaces", { ...o, sources: [{ id: id(), ...first }] });
-    const thing = of(w);
-    if (thing) {
-      const s = w.sources.find((x) => same(x, thing));
-      const from = s ?? before(w.sources, w.active, thing);
-      const left = { ...w.left, ...(from && !s && from.ref && from.at ? { [from.ref]: from.at } : {}) };
-      const front = s
-        ? { ...s, at: { ...s.at, ...thing.at } }
-        : { ...thing, id: id(), at: thing.at ?? left[thing.ref ?? ""] };
-      await api.patch(`/workspaces/${w.id}`, {
-        active: front.id,
-        ...(s && !thing.at
-          ? {}
-          : { left, sources: from ? w.sources.map((x) => (x === from ? front : x)) : [...w.sources, front] }),
-        ...(w.view === "code" ? { view: "both" } : {}),
-      });
-    }
-    go("/w/" + w.id);
+    await into(w, of(w));
   } catch (e) {
     fail(e);
   }
 }
+/** Something in a workspace that is known by its name: where it was begun, for example. */
+export const openIn = async (workspace: string, thing: Thing) =>
+  desk.ws?.id === workspace ? openThing(thing) : into(await api.get<Workspace>("/workspaces/" + workspace), thing);
 /** Opens a topic's workspace. */
 export const openTopic = (topic: Topic, o: { path?: string; thing?: Thing } = {}) =>
   openSpace(

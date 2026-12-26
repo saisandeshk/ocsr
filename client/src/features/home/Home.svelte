@@ -106,7 +106,12 @@
   ];
   const first = $derived(roadmap.topic(roadmap.atlas?.paths[0]?.topics[0]));
   /** Nothing says yet where they want to go: no goal, and no station of the map that they have been to. */
-  const lost = $derived(!!list && !goal.id && !list.some((w) => w.topic));
+  const lost = $derived(
+    !!list &&
+      !goal.id &&
+      !list.some((w) => w.topic) &&
+      Object.keys(roadmap.atlas?.topics ?? {}).every((t) => standingOf(t).state === "new"),
+  );
   /** The route for whoever does not know yet where to go. */
   const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");

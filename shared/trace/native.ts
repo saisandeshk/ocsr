@@ -52,7 +52,7 @@ const LETTERS = [
   /\b(\w+)\s*=\s*(?:f?getc|getchar)(?:_unlocked)?\s*\(/g,
   /\b(\w+)\s*(?:[=!<>]=|[<>])\s*'/g,
   /'\s*(?:[=!<>]=|[<>])\s*(\w+)/g,
-  /\b(?:is[a-z]{5,6}|tolower|toupper|f?putc|putchar)\s*\(\s*(?:\(\s*unsigned char\s*\)\s*)?(\w+)\s*[,)]/g,
+  /\b(?:is(?:alnum|alpha|blank|cntrl|digit|graph|lower|print|punct|space|upper|xdigit)|tolower|toupper|f?putc|putchar)\s*\(\s*(?:\(\s*unsigned char\s*\)\s*)?(\w+)\s*[,)]/g,
 ];
 const SHORT: Record<number, string> = {
   [-1]: "EOF",

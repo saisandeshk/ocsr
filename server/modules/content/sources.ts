@@ -41,9 +41,12 @@ const ASIDE = new Set(["assets", "code", "plan", "node_modules", ".git"]);
 export class Folder implements Tree {
   where: string;
   private keep: string[];
-  constructor(where: string, keep: string[]) {
+  /** Few files: what is in them counts, and not their dates, which every copy has of its own. */
+  private few: boolean;
+  constructor(where: string, keep: string[], few = false) {
     this.where = where;
     this.keep = keep;
+    this.few = few;
   }
   has(path: string) {
     return existsSync(join(this.where, path));
@@ -70,7 +73,7 @@ export class Folder implements Tree {
       const full = join(this.where, path);
       const s = statSync(full, { throwIfNoEntry: false });
       if (!s) return;
-      if (s.isFile()) h.update(`${path}\0${s.size}\0${s.mtimeMs}\n`);
+      if (s.isFile()) h.update(`${path}\0${s.size}\0`).update(this.few ? readFileSync(full) : `${s.mtimeMs}\n`);
       else
         for (const e of readdirSync(full, { withFileTypes: true }))
           if (e.isDirectory() ? !ASIDE.has(e.name) : TEXT.test(e.name)) visit(join(path, e.name));
