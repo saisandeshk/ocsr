@@ -286,6 +286,7 @@ export default function (app: App) {
         sanitize,
         asked: l.stopped,
         drew,
+        built: b.problems,
       });
       const more =
         lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
