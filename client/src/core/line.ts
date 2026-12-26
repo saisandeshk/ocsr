@@ -73,11 +73,9 @@ function connect() {
     tries = 0;
     told.clear();
     all = new Voices(ws, (id, data, end) => {
-      if (id) {
-        const v = byId.get(id);
-        if (end) v?.over(JSON.parse(String(data)));
-        else v?.onmessage?.({ data: typeof data === "string" ? data : data.buffer });
-      } else JSON.parse(String(data)); // { here: 1 }: that it was said is the answer
+      const v = byId.get(id); // none for the line's own { here: 1 }: that it was said is the answer
+      if (end) v?.over(JSON.parse(String(data)));
+      else v?.onmessage?.({ data: typeof data === "string" ? data : data.buffer });
     });
     news.up();
     for (const v of [...here]) if (!v.readyState) begin(v);

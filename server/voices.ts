@@ -5,6 +5,7 @@ import type { WebSocket } from "ws";
 import { type Control, Voices } from "../shared/voices.ts";
 import type { Http } from "./http.ts";
 
+const ALL = "/ws/all";
 class Voice extends EventEmitter {
   readyState = 1;
   private id: number;
@@ -46,7 +47,7 @@ class Voice extends EventEmitter {
 
 export function voices(http: Http) {
   const lines = new Map<WebSocket, boolean>();
-  http.socket("/ws/all", (real, { req }) => {
+  http.socket(ALL, (real, { req }) => {
     lines.set(real, true);
     const here = new Map<number, Voice>();
     const wire = {
@@ -69,7 +70,8 @@ export function voices(http: Http) {
       else if ("open" in m && m.open > 0 && !here.has(m.open)) {
         const v = new Voice(m.open, all, real, () => here.delete(m.open));
         here.set(m.open, v);
-        if (!http.speak(v as unknown as WebSocket, req, String(m.path))) v.close(1006);
+        const path = String(m.path);
+        if (path.startsWith(ALL) || !http.speak(v as unknown as WebSocket, req, path)) v.close(1006);
       }
     });
     real.on("message", (b: Buffer) => {
