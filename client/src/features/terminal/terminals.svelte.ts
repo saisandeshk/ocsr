@@ -18,6 +18,8 @@ class Terminals {
   shown = $derived(this.list.find((t) => t.id === this.front) ?? this.list[0] ?? null);
   screens = new Map<string, Screen>();
   private ws = "";
+  /** The workspace whose list has come. */
+  private known = "";
   private opening = false;
   private focusNext = false;
   /** What is typed into a shell the moment it is there. */
@@ -32,10 +34,14 @@ class Terminals {
       this.front = desk.ws!.ide.terminal ?? "";
     }
     try {
-      const l = await api.get<TerminalInfo[]>(`/terminals/${id}`);
-      if (desk.ws?.id !== id) return;
-      this.list = l;
-      if (!l.length && make) await this.open();
+      // The server says when one comes or goes, so what is known here is so.
+      if (!make || this.known !== id) {
+        const l = await api.get<TerminalInfo[]>(`/terminals/${id}`);
+        if (desk.ws?.id !== id) return;
+        this.list = l;
+        this.known = id;
+      }
+      if (!this.list.length && make) await this.open();
     } catch (e) {
       fail(e);
     }
@@ -167,7 +173,10 @@ class Terminals {
       void this.load();
     });
     // Some may have ended meanwhile, and all of them when the server was started again.
-    on("reconnected", () => void this.load(ide.panel === "terminal"));
+    on("reconnected", () => {
+      this.known = "";
+      void this.load(ide.panel === "terminal");
+    });
     on("terminals", (e: { workspace: string; list: TerminalInfo[] }) => {
       if (e.workspace !== desk.ws?.id) return;
       const had = this.list.length;

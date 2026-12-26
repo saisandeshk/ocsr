@@ -305,6 +305,7 @@ export function readWatch(html: string) {
     by: (v?.author || "") as string,
     seconds: Number(v?.lengthSeconds) || undefined,
     about: String(v?.shortDescription || "").slice(0, 12_000),
+    apart: /"playableInEmbed":false/.test(html),
     chapters:
       marks.size > 1
         ? [...marks].map(([at, title]) => ({ at, title })).sort((a, b) => a.at - b.at)
@@ -360,6 +361,7 @@ async function facts(c: Clip): Promise<VideoFacts | null> {
     seconds: w?.seconds || o?.duration,
     chapters: w?.chapters || [],
     ...(w ? { about: w.about } : o?.description ? { about: String(o.description).slice(0, 12_000) } : {}),
+    ...(w?.apart ? { apart: true } : {}),
     items: l?.items,
   };
 }

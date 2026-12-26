@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, mock, test } from "node:test";
 import { App } from "../server/app.ts";
 import { openApp, patience, startDesk, type Desk } from "./lib/desk.ts";
+import { routeVoice } from "./lib/voices.ts";
 
 let d: Desk;
 let a: Awaited<ReturnType<typeof openApp>>;
@@ -201,7 +202,7 @@ test("a workspace can be left while its language server is still answering", asy
   const page = await a.context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.routeWebSocket("**/ws/lsp/**", (ws) => {
+  await routeVoice(page, /^\/ws\/lsp\//, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((m) => server.send(m));
     server.onMessage((m) => void setTimeout(() => ws.send(m), 300));
@@ -223,14 +224,14 @@ test("an answer that comes when one writes the next word already brings the list
   const asks: { id: number; position: { character: number } }[] = [];
   let say!: (m: object) => void;
   // A language server that knows words, and takes its time.
-  await page.routeWebSocket("**/ws/lsp/**", (ws) => {
+  await routeVoice(page, /^\/ws\/lsp\//, (ws) => {
     const send = (m: object) => ws.send(JSON.stringify({ jsonrpc: "2.0", ...m }));
     ws.onMessage((m) => {
-      const x = JSON.parse(String(m));
+      const x = JSON.parse(m);
       if (x.method === "textDocument/completion") asks.push({ id: x.id, position: x.params.position });
       else if (x.id !== undefined) send({ id: x.id, result: null });
     });
-    if (!ws.url().includes("basedpyright")) return;
+    if (!ws.path.includes("basedpyright")) return;
     say = send;
     const caps = { completionProvider: { triggerCharacters: ["."] } };
     setTimeout(() => send({ method: "ocsr/state", params: { phase: "ready", caps } }), 50);
@@ -259,7 +260,7 @@ test("an answer that comes when one writes the next word already brings the list
 test("a line that has gone silent is said to be gone, without anyone closing it", async () => {
   const page = await a.context.newPage();
   await page.clock.install();
-  await page.routeWebSocket("**/ws/events", () => {}); // open, and nothing comes
+  await page.routeWebSocket("**/ws/all", () => {}); // open, and nothing comes
   await page.goto(d.base + "/");
   await page.waitForSelector("header");
   await page.clock.fastForward(5_000);

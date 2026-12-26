@@ -185,7 +185,8 @@ export function listen(/** @type {Ears} */ those) {
   shell.onView((/** @type {number} */ n, /** @type {any} */ m) => {
     const v = byNumber(n);
     if (!v) return;
-    if (m.at === "asks") [...pages.values()].find((p) => p.view === v && p.top)?.post(m.ask);
+    if (m.at === "key") ears.key?.(v, m.key);
+    else if (m.at === "asks") [...pages.values()].find((p) => p.view === v && p.top)?.post(m.ask);
     else ears.move(v, m);
   });
 }

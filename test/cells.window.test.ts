@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, patience, placed, shown, startDesk, type Desk } from "./lib/desk.ts";
+import { routeVoice } from "./lib/voices.ts";
 
 let d: Desk;
 let a: Awaited<ReturnType<typeof openApp>>;
@@ -218,10 +219,11 @@ test("a notebook file: its results are there, a run and an edit go into it, and 
 });
 
 test("a cell that is run before the desk has answered runs when it does", async () => {
-  await a.page.routeWebSocket(/\/ws\/cells\//, async (ws) => {
+  await routeVoice(a.page, /^\/ws\/cells\//, async (ws) => {
     await new Promise((r) => setTimeout(r, 900));
     ws.connectToServer();
   });
+  await a.page.reload(); // the line is there from the start
   await space("Early", { "a.py": "# %%\nprint(6 * 7)\n" }, "a.py", "6 * 7");
   await click("6 * 7");
   await press("Control+Enter");
