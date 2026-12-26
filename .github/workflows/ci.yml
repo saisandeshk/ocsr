@@ -16,7 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         part: [desk, exercises]
-    name: ${{ matrix.part }}
+        half: [1, 2]
+    name: ${{ matrix.part }} ${{ matrix.half }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,14 +44,16 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('server/pins.ts') }}
       - run: npm run build
       - run: npm run check
-        if: matrix.part == 'desk'
+        if: matrix.part == 'desk' && matrix.half == 1
       # The first Python session waits for downloads, and the tests do not wait that long. This round only fetches.
       - name: Fetch Python and its debugger
         if: steps.tools.outputs.cache-hit != 'true'
         run: node --test test/debug.test.ts || true
       - run: node --test test/exercises.test.ts
         if: matrix.part == 'exercises'
-      - run: node --test --test-concurrency=2 --test-timeout=600000 $(ls test/*.test.ts | grep -v exercises)
+        env:
+          PART: ${{ matrix.half }}/2
+      - run: node --test --test-concurrency=2 --test-timeout=600000 --test-shard=${{ matrix.half }}/2 $(ls test/*.test.ts | grep -v exercises)
         if: matrix.part == 'desk'
         env:
           OCSR_TOOLS: ${{ runner.temp }}/tools
@@ -58,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: pictures-${{ matrix.part }}
+          name: pictures-${{ matrix.part }}-${{ matrix.half }}
           path: pictures
           if-no-files-found: ignore
 

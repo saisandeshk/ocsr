@@ -11,6 +11,8 @@ import { scratch } from "./lib/scratch.ts";
 const all = join(root, "content/tests");
 const found: string[] = [];
 const only = process.env.ONLY;
+// PART=2/3: every third exercise, from the second on. They take minutes, and the parts can run beside each other.
+const [part, parts] = (process.env.PART ?? "1/1").split("/").map(Number);
 const noRust = !process.env.PATH?.split(delimiter).some((d) => existsSync(join(d, "rustc"))) && "no rustc";
 const look = (dir: string) => {
   for (const e of readdirSync(dir, { withFileTypes: true }))
@@ -160,7 +162,7 @@ test("check.rs: whatever goes wrong in Rust, each test says what it was", { skip
 });
 
 describe("each exercise", { concurrency: 4 }, () => {
-  for (const dir of found) {
+  for (const dir of found.sort().filter((_, i) => i % parts === part - 1)) {
     const ref = relative(all, dir);
     if (only && !ref.includes(only)) continue;
     it(ref, { skip: existsSync(join(dir, "tests.rs")) && noRust }, async (t) => {
