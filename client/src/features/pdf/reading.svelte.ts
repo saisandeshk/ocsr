@@ -15,6 +15,7 @@ import { sure } from "../../core/sure";
 import { fail, toast } from "../../core/toast.svelte";
 import { openFile } from "./engine";
 import { Pieces } from "./pieces";
+import { Pointing } from "./pointing.svelte";
 import { textOf, Words, type Part, type Rect, type Spot } from "./text";
 
 /** A page as laid out: its corner and size in the scroller, and how many pixels a point takes. */
@@ -48,7 +49,7 @@ export class Reading {
   picked = $state("");
   flash = $state.raw<{ page: number; from: number; to: number; y: number; key: number } | null>(null);
   find = $state({ open: false, q: "", hits: [] as Hit[], i: -1, busy: false, more: false, blank: false });
-  private past = $state.raw<{ list: Place[]; at: number }>({ list: [], at: 0 });
+  private past = $state.raw<{ list: (Place & { on?: number })[]; at: number }>({ list: [], at: 0 });
   /** What stays put when the layout changes: a place, and where in the window it is. */
   private hold: { place: Place; x: number; vx: number; vy: number } = {
     place: { page: 1, y: 0 },
@@ -64,9 +65,11 @@ export class Reading {
   private views = new Map<string, PageViewport>();
   private timer = 0;
   private gone = false;
+  pointing: Pointing;
 
   constructor(id: string) {
     this.id = id;
+    this.pointing = new Pointing(this);
   }
 
   /* ── Opening ─────────────────────────────────────────────────────────────── */
@@ -298,6 +301,8 @@ export class Reading {
     this.left = el.scrollLeft;
     if (this.held) this.held = false;
     else this.grip(0, 0);
+    // Who reads on where they went does not want to go back any more.
+    if (this.leapt !== null && Math.abs(this.top - this.leapt) > this.h * 2.5) this.leapt = null;
   }
   resize(w: number, h: number) {
     this.dpr = devicePixelRatio;
@@ -312,6 +317,10 @@ export class Reading {
     else this.grip(this.w / 2, change.zoom === undefined || change.zoom === "page" ? 0 : this.h * 0.3);
     if (change.zoom === "width" || change.zoom === "page" || change.zoom === "text" || change.turn !== undefined)
       this.hold = { ...this.hold, x: 0.5, vx: this.w / 2 };
+    this.look(change);
+  }
+  /** Changes what does not move the pages. */
+  look(change: Partial<BookView>) {
     this.view = { ...this.view, ...change };
     clearTimeout(this.timer);
     this.timer = window.setTimeout(() => this.keep(), 500);
@@ -365,13 +374,22 @@ export class Reading {
     this.later = null;
     if (t) this.go(t);
   }
+  /** What is at the top edge, which may be the end of the page before the one that is read. */
+  private now = () => ({ ...this.placeAt(0), on: this.here.page });
   /** Goes there and remembers where you were, for Back. */
   jump(t: Target) {
-    const now = this.placeAt(0);
+    this.leapt = null;
+    const now = this.now();
     const { list, at } = this.past;
     if (Math.abs(now.page - t.page) + Math.abs((now.y ?? 0) - (t.y ?? 0)) > 0.05 || t.at !== undefined)
       this.past = { list: [...list.slice(0, at), now, { page: t.page, y: t.y }].slice(-100), at: Math.min(99, at + 1) };
     this.go(t);
+  }
+  /** Where a jump from the middle of a sentence has led. The way back is offered for as long as they stay there. */
+  leapt = $state<number | null>(null);
+  leap(t: Target) {
+    this.jump(t);
+    this.leapt = this.top;
   }
   back = $derived(this.past.at > 0 ? this.past.list[this.past.at - 1] : null);
   forth = $derived(this.past.at < this.past.list.length - 1 ? this.past.list[this.past.at + 1] : null);
@@ -379,8 +397,9 @@ export class Reading {
     const { list, at } = this.past;
     const to = list[at + d];
     if (!to) return;
+    this.leapt = null;
     const next = [...list];
-    next[at] = this.placeAt(0);
+    next[at] = this.now();
     this.past = { list: next, at: at + d };
     const b = this.box(to.page);
     if (b) {

@@ -4,6 +4,7 @@ import type { PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from "pdfjs-dis
 import parser from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import renderer from "./renderer.worker.ts?worker&url";
 import { PIECE } from "../../../../shared/pdf";
+import type { Box } from "../../../../shared/cut";
 import { darken } from "./dark";
 import type { Pieces } from "./pieces";
 
@@ -27,6 +28,8 @@ export const openFile = (id: string, password?: string, range?: Pieces): PDFDocu
 /** One stretch of a page, in device pixels from its corner. */
 export type Area = { x: number; y: number; w: number; h: number };
 const pictures = new WeakMap<PDFPageProxy, { turn: number; images: number[] }>();
+/** What images there are is written down at the page itself, so only one drawing of it at a time looks for them. */
+const looking = new WeakMap<PDFPageProxy, Promise<void>>();
 export async function draw(
   page: PDFPageProxy,
   o: { scale: number; turn: number; dark: boolean; w: number; h: number; area?: Area },
@@ -40,31 +43,49 @@ export async function draw(
     offsetX: -a.x,
     offsetY: -a.y,
   });
+  while (pictures.get(page)?.turn !== o.turn && looking.has(page)) await looking.get(page);
+  signal.throwIfAborted();
   const known = pictures.get(page);
-  const look = !o.area && known?.turn !== o.turn;
-  if (look) page.imageCoordinates = null as any;
+  const look = known?.turn !== o.turn;
+  let looked = () => {};
+  if (look) {
+    looking.set(page, new Promise((go) => (looked = go)));
+    page.imageCoordinates = null as any;
+  }
   const task: RenderTask = page.render({
     canvas: canvas as unknown as HTMLCanvasElement,
     viewport,
     recordImages: look,
   });
   const stop = () => task.cancel();
-  signal.throwIfAborted();
   signal.addEventListener("abort", stop);
   try {
     await task.promise;
   } finally {
     signal.removeEventListener("abort", stop);
+    if (look) looking.delete(page);
+    looked();
   }
   signal.throwIfAborted();
-  if (look) pictures.set(page, { turn: o.turn, images: Array.from(page.imageCoordinates || []) });
+  const seen: number[] | undefined = look ? Array.from(page.imageCoordinates || []) : undefined;
+  if (seen && !o.area) pictures.set(page, { turn: o.turn, images: seen });
   const bitmap = canvas.transferToImageBitmap();
   if (!o.dark) return bitmap;
-  const images = pictures.get(page)?.images || [];
-  return darken(
-    bitmap,
-    o.area ? images.map((v, i) => (i % 2 ? (v * o.h - a.y) / a.h : (v * o.w - a.x) / a.w)) : images,
-  );
+  // Seen in a part of the page, they are placed in that part already.
+  const images = seen ?? known!.images.map((v, i) => (i % 2 ? (v * o.h - a.y) / a.h : (v * o.w - a.x) / a.w));
+  return darken(bitmap, images);
+}
+/** A piece of a page as it lies in the file, with a little room around it. */
+export function drawCut(page: PDFPageProxy, [x0, y0, x1, y1]: Box, scale: number, dark: boolean, signal: AbortSignal) {
+  const v = page.getViewport({ scale });
+  const [[a, b], [c, d]] = [v.convertToViewportPoint(x0, y0), v.convertToViewportPoint(x1, y1)];
+  const area = {
+    x: Math.round(Math.min(a, c)),
+    y: Math.round(Math.min(b, d)),
+    w: Math.max(1, Math.round(Math.abs(c - a))),
+    h: Math.max(1, Math.round(Math.abs(d - b))),
+  };
+  return draw(page, { scale, turn: 0, dark, w: Math.round(v.width), h: Math.round(v.height), area }, signal);
 }
 
 /** Pages are drawn nearest first, two at a time. A page that has scrolled away gives up its place. */

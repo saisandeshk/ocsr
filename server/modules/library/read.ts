@@ -22,6 +22,8 @@ import {
   type Line,
   type TextItem,
 } from "../../../shared/pdf.ts";
+import { cutOut, inkOf, type Box, type Room } from "../../../shared/cut.ts";
+import { readPaper, type Jump, type Leaf } from "../../../shared/papers.ts";
 
 const lib = join(dirname(import.meta.resolve("pdfjs-dist/package.json").slice(7)), "/");
 const kit = {
@@ -91,8 +93,9 @@ const when =
 /** The largest words on the first pages, and the names under them, for a file that does not say what it is called. */
 async function titlePage(doc: pdfjs.PDFDocumentProxy): Promise<{ title?: string; by?: string }> {
   for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
-    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter((l) =>
-      /\p{L}{2}/u.test(l.text),
+    // What runs up the margin is the stamp of an archive.
+    const lines = linesOf(pageText((await (await doc.getPage(n)).getTextContent()).items as TextItem[])).filter(
+      (l) => /\p{L}{2}/u.test(l.text) && Math.abs(l.spans[0].turn) < 0.1,
     );
     if (!lines.length) continue;
     const big = Math.max(...lines.map((l) => l.size));
@@ -253,6 +256,47 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
     } finally {
       await task.destroy();
     }
+  },
+
+  /** What its words point to, for a reader who has it open. The text is read again: on the shelf nobody needs its links. */
+  async paper({ path, password, outline }) {
+    const doc = await open(path, password);
+    const views: pdfjs.PageViewport[] = [];
+    const leaves: Leaf[] = [];
+    const places = new Map<unknown, Promise<Jump["to"]>>();
+    const place = async (dest: unknown): Promise<Jump["to"]> => {
+      const d: any = typeof dest === "string" ? await doc.getDestination(dest).catch(() => null) : dest;
+      if (!Array.isArray(d)) return;
+      const page = typeof d[0] === "object" ? await doc.getPageIndex(d[0]).catch(() => -1) : d[0];
+      return { page: page + 1, x: d[1]?.name === "XYZ" && typeof d[2] === "number" ? d[2] : null, y: destTop(d) };
+    };
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const said = pageText((await page.getTextContent().catch(() => ({ items: [] }))).items as TextItem[]);
+      const links: Jump[] = [];
+      for (const a of (await page.getAnnotations().catch(() => [])) as any[]) {
+        if (a.subtype !== "Link" || !(a.dest || a.url)) continue;
+        const name = typeof a.dest === "string" ? a.dest : undefined;
+        if (a.dest && !places.has(name ?? a.dest)) places.set(name ?? a.dest, place(a.dest));
+        links.push({ box: a.rect, name, url: a.url, to: await places.get(name ?? a.dest) });
+      }
+      views.push(page.getViewport({ scale: 1 }));
+      leaves.push({ text: said.text, lines: linesOf(said), links, view: page.view as Box });
+      page.cleanup();
+    }
+    return readPaper(leaves, outline, (n, y) => views[n - 1].convertToPdfPoint(0, y * views[n - 1].height)[1]);
+  },
+
+  /** Where on a page the figures lie that have this much room. */
+  async cut({ path, password, page: n, rooms }) {
+    const page = await (await open(path, password)).getPage(n);
+    if (page.rotate) return rooms.map(() => null); // its words run the other way
+    const v = page.getViewport({ scale: 1 });
+    const canvas = createCanvas(Math.ceil(v.width), Math.ceil(v.height));
+    await page.render({ canvas: canvas as any, viewport: v }).promise;
+    page.cleanup();
+    const { data, width, height } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    return cutOut(inkOf(data as Uint8ClampedArray, width, height, page.view[0], page.view[3]), rooms as Room[]);
   },
 
   async picture({ path, password, page, width, file }) {
