@@ -178,7 +178,10 @@ describe("each exercise", { concurrency: 4 }, () => {
         if (r.missing?.includes("torch")) return t.skip("no PyTorch");
         assert.equal(told(r), "", `${f} passes`);
         assert.ok(r.total >= 3, `${r.total} tests are too few`);
-        assert.ok(r.ms < 15_000 * patience, `it takes ${Math.round(r.ms)} ms`);
+        // One that trains a network takes some five seconds by itself, and several times that beside all the others.
+        const trains =
+          existsSync(join(dir, "tests.py")) && /^import torch/m.test(readFileSync(join(dir, "tests.py"), "utf8"));
+        assert.ok(r.ms < (trains ? 45_000 : 15_000) * patience, `it takes ${Math.round(r.ms)} ms`);
         const wrong = files.filter((x) => x.startsWith("wrong-") && extname(x) === ext);
         assert.ok(wrong.length >= 2, "at least two typical mistakes to catch");
         await Promise.all(
