@@ -9,9 +9,10 @@
 //   DELETE /api/routes/:id         puts it into the trash. Its workspace stays
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import { bookOf } from "../../../shared/chapters.ts";
-import { courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
-import { outline, type Outline } from "../../../shared/outline.ts";
+import { playlist, type Course } from "../../../shared/course.ts";
+import type { Outline } from "../../../shared/outline.ts";
 import { pair, termOf } from "../../../shared/recordings.ts";
 import type { Atlas, Route, RouteDraft, Workspace } from "../../../shared/types.ts";
 import { addressOf, type VideoFacts } from "../../../shared/web.ts";
@@ -21,10 +22,11 @@ import { Fail } from "../../http.ts";
 import type { Content } from "../content/index.ts";
 import type { Library } from "../library.ts";
 import { routeFiles, routeId } from "../content/routes.ts";
-import { get, text } from "../web.ts";
+import { get, tagsOf, text } from "../web.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { asRoute, clean, listAt, renewed, slug, type Kept } from "./kept.ts";
 import { lineOf } from "./line.ts";
+import type { Found, Page } from "./look.ts";
 import { noteOn, recorded, type Playlists } from "./recordings.ts";
 
 const dir = join(home, "routes");
@@ -63,41 +65,43 @@ export class Courses {
   }
 }
 
+/** The course in these pages. A long page takes a second to read, and somebody can write one that would never end: so it is done in a
+ *  thread of its own, and not for ever. */
+const look = (pages: Page[]) =>
+  new Promise<Found>((done, fail) => {
+    const w = new Worker(new URL("./look.ts", import.meta.url), {
+      workerData: pages,
+      resourceLimits: { maxOldGenerationSizeMb: 1024 },
+    });
+    const end = (f: () => void) => {
+      clearTimeout(late);
+      void w.terminate();
+      f();
+    };
+    const no = () => end(() => fail(new Fail(502, "This page is too long, or too tangled, to find a course in it.")));
+    const late = setTimeout(no, 10_000);
+    w.on("message", (m: Found) => end(() => done(m)));
+    w.on("error", (e) => (console.error("A page could not be read:", e), no()));
+  });
 /** A page, and the others on which its course goes on: what is in them together, and each as it was read. */
 async function pages(url: string, html?: string): Promise<{ course: Course; read: Outline[] }> {
-  const page = async (at: string, sent = 0): Promise<{ url: string; html: string }> => {
+  const page = async (at: string, sent = 0): Promise<Page> => {
     const r = await get(at, { limit: 4 << 20, ms: 9000, want: /html|^$/ });
     if (r.status >= 400)
       throw new Fail(502, `${new URL(at).hostname} does not have this page, or shows it only to those who sign in.`);
     const html = text(r);
     // The address of a course often only sends on to this term's.
-    const on = /<meta[^>]+http-equiv=["']?refresh["']?[^>]*content=["']?\s*[0-5]\s*;\s*url=([^"'>\s]+)/i.exec(
-      html,
-    )?.[1];
+    const to = tagsOf(html, "meta").find((a) => /^refresh$/i.test(a["http-equiv"] ?? ""))?.content;
+    const on = /^\s*[0-5]\s*;\s*url=([^"'>\s]+)/i.exec(to ?? "")?.[1];
     return on && sent < 3 ? page(new URL(on, r.url).href, sent + 1) : { url: r.url, html };
   };
   const first = html ? { url, html } : await page(url);
-  const o = outline(first.html, first.url);
-  const alone = courseOf(o);
-  // A book made with mdBook has its contents in a page of their own.
-  const toc = /<iframe[^>]+src="(toc\.html)"/.exec(first.html)?.[1];
-  const only = alone.stages.flatMap((g) => g.steps.flatMap((s) => s.links.map((l) => l.kind)));
-  const thin = alone.sure < SURE || (new Set(only).size === 1 && only[0] !== "page");
-  const more = toc ? [new URL(toc, first.url).href] : thin ? elsewhere(o) : [];
-  if (!more.length) return { course: { ...alone, url }, read: [o] };
-  const all = await Promise.all(
-    more.map((at) =>
-      page(at).then(
-        (p) => outline(p.html, p.url),
-        () => null,
-      ),
-    ), // one that does not come is only less
-  );
-  const others = all.filter((x) => x !== null);
-  const whole = courseOf(o, others);
-  return whole.sure >= alone.sure
-    ? { course: { ...whole, url }, read: [o, ...others] }
-    : { course: { ...alone, url }, read: [o] };
+  const { course: alone, more, read } = await look([first]);
+  const only = { course: { ...alone, url }, read };
+  if (!more.length) return only;
+  const others = await Promise.all(more.map((at) => page(at).catch(() => null))); // one that does not come is only less
+  const whole = await look([first, ...others.filter((x) => x !== null)]).catch(() => null);
+  return whole && whole.course.sure >= alone.sure ? { course: { ...whole.course, url }, read: whole.read } : only;
 }
 
 export default function (app: App) {
@@ -162,8 +166,9 @@ export default function (app: App) {
   });
   app.route("PUT", "/api/routes/:id", async (c) => {
     const { id } = c.params;
-    const old = courses.read(id);
     const o = await c.json<RouteDraft & { changed?: number }>(big);
+    // Read only now: while this was on its way another window may have changed it.
+    const old = courses.read(id);
     if (o.changed !== undefined && o.changed !== old.changed)
       throw new Fail(409, "This route was changed in another window meanwhile. Open it again to go on from there.");
     // What was left out earlier stays out as well.
@@ -172,8 +177,8 @@ export default function (app: App) {
   });
   app.route("POST", "/api/routes/:id/add", async (c) => {
     const { id } = c.params;
-    const k = courses.read(id);
     const { link, title } = await c.json();
+    const k = courses.read(id);
     const [step] = clean({ stages: [{ steps: [{ title, links: [link] }] }] }, id).stages[0].steps;
     if (!step?.links.length) throw new Fail(400, "Only what has an address can be added.");
     const had = k.stages.flatMap((g) => g.steps).find((s) => s.links.some((l) => l.key === step.links[0].key));

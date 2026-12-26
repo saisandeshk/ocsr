@@ -177,6 +177,7 @@ export function renewed(kept: Kept, course: Course, id: string, tapes: VideoFact
   const at = new Map<string, At>();
   for (const x of all) for (const l of x.step.links) if (l.url) at.set(addressOf(l.url), x);
   const used = new Set<KeptStep>();
+  const called = Map.groupBy(all, (x) => plain(x.step.as ?? x.step.title));
   const more = { steps: [] as string[], links: 0 };
   let stage: KeptStage | undefined;
   for (const g of course.stages) {
@@ -185,10 +186,10 @@ export function renewed(kept: Kept, course: Course, id: string, tapes: VideoFact
       const links = s.links.filter((l) => !left.has(addressOf(l.url)) && !next.without.includes(l.kind));
       const had =
         s.links.map((l) => at.get(addressOf(l.url))).find((x) => x && !used.has(x.step)) ??
-        all.find((x) => !used.has(x.step) && plain(x.step.as ?? x.step.title) === plain(s.title)) ??
+        called.get(plain(s.title))?.find((x) => !used.has(x.step)) ??
         // One that was only announced: the number is all that is known of it.
         all.find(
-          (x) => !used.has(x.step) && !!s.no && x.step.no === s.no && x.step.what === s.what && !x.step.links.length,
+          (x) => !!s.no && x.step.no === s.no && x.step.what === s.what && !x.step.links.length && !used.has(x.step),
         );
       const fresh = links.filter((l) => !at.has(addressOf(l.url))).flatMap(link);
       if (had) {
