@@ -72,13 +72,14 @@ export function thin(text: string, most = MOST) {
   const each = Math.floor(most / parts) - 8;
   const out: string[] = [];
   for (let k = 0; k < parts; k++) {
-    const size = (l: string[]) => l.reduce((s, x) => s + x.length + 1, 0);
     // The last one is taken from its end, so that the end is there.
     const from = Math.floor((lines.length * k) / parts);
     const to = Math.floor((lines.length * (k + 1)) / parts);
     const block = lines.slice(from, to);
-    while (block.length > 1 && size(block) > each) k === parts - 1 ? block.shift() : block.pop();
-    out.push(block.join("\n").slice(0, each));
+    let size = block.reduce((s, x) => s + x.length + 1, 0);
+    let [first, end] = [0, block.length];
+    while (end - first > 1 && size > each) size -= block[k === parts - 1 ? first++ : --end].length + 1;
+    out.push(block.slice(first, end).join("\n").slice(0, each));
   }
   return out.join("\n[…]\n");
 }

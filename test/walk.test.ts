@@ -141,6 +141,14 @@ test("of a program its own code is read, and what brings it together comes first
   assert.match(names, /901 files in all/);
 });
 
+test("a file of empty lines holds nobody up", async () => {
+  const dir = scratch("ocsr-walk");
+  put(dir, { "main.py": `import a${"\n".repeat(150_000)}x = 1\n` });
+  const t = performance.now();
+  assert.equal((await gather(dir, "", "")).texts.length, 1);
+  assert.ok(performance.now() - t < 1000);
+});
+
 test("of a large program the pieces are read that were asked for, also of files that nobody had looked at", async () => {
   const t = (name: string, n: number) => ({
     name,

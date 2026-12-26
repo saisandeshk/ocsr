@@ -138,6 +138,9 @@ test("a long text is thinned out evenly, and keeps its beginning and its end", (
       `something from ${from}`,
     );
   assert.equal(thin("short", 100), "short");
+  const now = performance.now();
+  thin("a line of a book\n".repeat(400_000));
+  assert.ok(performance.now() - now < 1000, "a whole library is no more work than a book");
 });
 
 test("nothing is asked before somebody was chosen, nor about a few words", async () => {
