@@ -26,6 +26,7 @@ export type Checked = {
   kind: "tests" | "cases";
   path: string;
   /** The exercise or problem this belongs to. */ ref?: string;
+  /** Or the program with a mistake that it is (shared/hunts.ts). */ hunt?: string;
   title?: string;
   results: Result[];
   passed: number;
@@ -44,6 +45,7 @@ export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: s
 export type Checkable = {
   kind: Checked["kind"];
   ref?: string;
+  hunt?: string;
   title?: string;
   solution?: boolean;
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;

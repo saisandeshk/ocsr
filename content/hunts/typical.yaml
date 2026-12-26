@@ -371,7 +371,6 @@ oser/http/deadlines:
 oser/http/epoll:
   leaves-the-removal-to-close: "It leaves the removal to `close`: the kernel watches the pipe behind the descriptor, and a copy of it can keep that open."
   overlooks-the-end-of-a-pipe: "It overlooks the end of a pipe: then the kernel reports `EPOLLHUP` and not `EPOLLIN`."
-  reports-what-is-left-in-both-modes: "It never asks for edges: `EPOLLET` is missing, so both modes do the same."
 
 oser/http/eventfd:
   does-not-wake-the-loop-after-a-cancel: "After a cancel nobody wakes the loop: the next result was waiting only for the one that has gone, and its own wakeup may be used up."
@@ -400,17 +399,14 @@ oser/interpreter/evaluate:
 oser/interpreter/parse:
   allows-let-after-an-operator: "`let` passes as an operand: there it needs parentheses around it."
   groups-to-the-right: "It groups to the right: `9 - 4 - 3` becomes `9 - (4 - 3)`, because the right side takes the whole rest."
-  has-one-level-of-operators: "All operators bind equally: it looks for all four and not for the two of its own level."
   ignores-what-is-left: "What is left at the end is ignored: a line is good only when nothing comes after it."
 
 oser/interpreter/resolve:
   binds-the-name-in-its-own-initializer: "A name is already known in its own value: it may count only from `in` on."
   compares-only-the-first-letters: "It compares only the first letters: names of different length can begin alike."
-  looks-only-into-one-arm: "It looks only into the arm that will run: a name that nobody has bound is a mistake in the other one too."
 
 oser/interpreter/scan:
   finds-keywords-at-the-start-of-names: "Every name that begins like a keyword becomes one: the length has to be the same, too."
-  looks-at-the-value-only-at-its-end: "It looks at a number only when it is complete: by then it may have wrapped around and look small."
   names-the-end-of-a-number-that-is-too-large: "It names the wrong place: the error belongs where the number begins."
 
 oser/journal/bloom-filter:
@@ -438,7 +434,6 @@ oser/journal/recovery:
 oser/journal/skip-list:
   adds-a-key-that-is-there-again: "A key that is there is added again: it has to get the new offset instead."
   begins-the-scan-behind-the-key: "The scan leaves out its first key: it begins at `first`, and not behind it."
-  builds-no-towers: "All nodes have one level: nobody tosses the coin, so the list has no shortcuts and every search goes through all of it."
 
 oser/kernel-allocators/allocator-simulator:
   takes-slabs-that-are-in-use: "It takes slabs that are still in use: only empty ones may be given back."
