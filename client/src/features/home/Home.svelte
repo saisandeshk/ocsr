@@ -195,10 +195,10 @@
                     <t.icon size={16} strokeWidth={1.75} /><b class="cut">{t.title}</b><small>{t.note}</small>
                   </button>
                 </li>{/each}
-              {#if !goal.id}<li>
+              {#if !goal.id && !begin}<li>
                   <button class="entry" onclick={() => go("/map?goal")}>
                     <Flag size={16} strokeWidth={1.75} /><b class="cut">Choose where you want to get</b><small>
-                      {roadmap.atlas?.routes.length ? "A route, a line or a station" : "The desk plans the way"}
+                      The desk plans the way
                     </small>
                   </button>
                 </li>{/if}

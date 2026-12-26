@@ -39,7 +39,7 @@ test("whoever does not know where to go begins with one click", async (t) => {
   const page = { id: "s", kind: "site", title: "A page", url: "https://example.org/" };
   await d.api("POST", "/workspaces", { name: "A page", sources: [page] });
   await p.getByRole("button", { name: /^Continue/ }).waitFor();
-  await begin.getByRole("button").click();
+  await begin.getByRole("button", { name: /^One book, six programs/ }).click();
   await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
   assert.match(p.url(), /#\/route\/unsure$/);
   await p.getByRole("button", { name: /^Start/ }).click();

@@ -99,11 +99,11 @@ test("a goal is chosen by what one can do there, and the front page leads to it"
   const { browser, page, errors, go } = await openApp(d);
   try {
     await page.getByRole("button", { name: "Choose a goal" }).click();
-    const box = page.getByRole("combobox", { name: "A line or a station" });
+    const box = page.getByRole("combobox", { name: "A route, a line or a station" });
     await box.waitFor();
     assert.ok(await page.getByRole("option", { name: /You can work on kernels/ }).isVisible(), "what one can do there");
     await box.fill("no such thing at all");
-    await page.getByText("There is no line or station of that name.").waitFor();
+    await page.getByText("There is no route, line or station of that name.").waitFor();
     await box.fill("operating sys");
     await page.keyboard.press("Enter");
     await page.getByRole("heading", { name: "The way to Operating Systems" }).waitFor();

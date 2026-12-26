@@ -18,7 +18,9 @@
 </script>
 
 {#if first}<section aria-label="Where to begin" data-path={r.path}>
-    <h2 class="label">Or begin here</h2>
+    <h2 class="label">
+      <span>Or begin here</span><button class="aside" onclick={() => go("/map?goal")}>Choose a goal</button>
+    </h2>
     <button class="step" onclick={() => go("/route/" + r.id)}>
       <span class="mark"><Station state="new" size={16} ground="var(--bg)" /></span><b>{r.title}</b>
       <span class="do">{r.text}</span>
@@ -65,6 +67,13 @@
     letter-spacing: inherit;
     text-transform: inherit;
     color: var(--path);
+  }
+  h2 .aside {
+    flex: none;
+    color: var(--ink-4);
+  }
+  h2 .aside:hover {
+    color: var(--ink);
   }
   h2 button:hover,
   p button:hover {
