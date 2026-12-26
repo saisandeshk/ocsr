@@ -354,7 +354,7 @@ function read(bits: Bit[], as: As = {}): Got {
   };
   const begin = (raw: string, main?: Link, what?: What) => {
     const said = titled(raw);
-    if (letters(said.title) < 2 || nothing.test(trim(raw))) return false;
+    if (letters(said.title) < 2 || nothing.test(trim(raw)) || (main && chores.test(trim(raw)))) return false;
     const at = main && as.work && !said.what && !what ? workAt(main.url) : undefined;
     const is = said.what ?? what ?? at?.[0];
     // What is called only "Hog" or only "2. Lists" needs to be said what it is.
@@ -969,21 +969,26 @@ function staged(steps: Step[]): CourseStage[] {
   return groups.map(([title, own]) => ({
     title:
       groups.length > 1 && title ? title : groups.length > 1 ? "To begin with" : plural(mostly(own) ?? "step", true),
-    steps: own.map(({ title, no, what, links }) => {
-      const order = (l: CourseLink) =>
-        isWork(what) && l.kind === "assignment" ? -1 : kinds.indexOf(l.kind) + (locked.test(l.url) ? 0.5 : 0);
-      return {
-        title,
-        ...(no && (counts(what) || !what) && !titled(title).only ? { no } : {}),
-        ...(what ? { what } : {}),
-        // "Project 01" says nothing more under "Project 1: Boolean logic".
-        links: links
-          .map((l) => (titled(l.title).only ? { ...l, title: "" } : l))
-          .toSorted((a, b) => order(a) - order(b)),
-      };
-    }),
+    steps: own.map(({ title, no, what, links }) => ({
+      // "Problem Set 3 Questions": the paper itself, and not something about it.
+      title: title.replace(/(?<=\d)\s+(questions|notes|handouts?|\(?pdf\)?)$/i, ""),
+      ...(no && (counts(what) || !what) && !titled(title).only ? { no } : {}),
+      ...(what ? { what } : {}),
+      // "Project 01" says nothing more under "Project 1: Boolean logic".
+      links: inOrder(
+        links.map((l) => (titled(l.title).only ? { ...l, title: "" } : l)),
+        what,
+      ),
+    })),
   }));
 }
+/** The links of a step as one takes them. Of something to hand in, that comes first. */
+export function inOrder<L extends { kind: LinkKind; url?: string }>(links: L[], what?: What): L[] {
+  const at = (l: L) =>
+    isWork(what) && l.kind === "assignment" ? -1 : kinds.indexOf(l.kind) + (locked.test(l.url ?? "") ? 0.5 : 0);
+  return links.toSorted((a, b) => at(a) - at(b));
+}
+/** What most of them are. */
 const mostly = (steps: CourseStep[]) =>
   [...Map.groupBy(steps, (s) => s.what)].sort((a, b) => b[1].length - a[1].length)[0]?.[0];
 const plural = (w: string, large = false) => (large ? w[0].toUpperCase() + w.slice(1) : w) + "s";
@@ -1161,8 +1166,9 @@ function beside(steps: Step[], more: Step[], page: Outline): Step[] {
     const title = s.title.toLowerCase();
     const same =
       steps.find((x) => x.title.toLowerCase() === title && kind(x) === kind(s)) ?? (trust ? byNo(s) : undefined);
-    if (!same) rest.push(s);
-    else
+    if (!same) {
+      if (s.links.length) rest.push(s.what ? { ...s, in: plural(s.what, true) } : s);
+    } else
       for (const l of s.links) if (!same.links.some((x) => addressOf(x.url) === addressOf(l.url))) same.links.push(l);
   }
   return join([...steps, ...rest]);

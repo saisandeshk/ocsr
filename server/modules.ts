@@ -30,6 +30,7 @@ import system from "./modules/system.ts";
 import days from "./modules/days.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
+import courses from "./modules/courses/index.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
 import mind from "./mind.ts";
@@ -67,6 +68,7 @@ export const modules: Record<string, Module> = {
   system,
   snippets,
   web,
+  courses,
   ports,
   cells,
   mind,

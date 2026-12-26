@@ -1,0 +1,12 @@
+{"title":"Neural Networks: Zero to Hero","items":[
+{"id":"VMj-3S1tku0","title":"The spelled-out intro to neural networks and backpropagation: building micrograd","seconds":8752},
+{"id":"PaCmpygFfXo","title":"The spelled-out intro to language modeling: building makemore","seconds":7065},
+{"id":"TCH_1BHY58I","title":"Building makemore Part 2: MLP","seconds":4540},
+{"id":"P6sfmUTpUmc","title":"Building makemore Part 3: Activations & Gradients, BatchNorm","seconds":6958},
+{"id":"q8SA3rM6ckI","title":"Building makemore Part 4: Becoming a Backprop Ninja","seconds":6924},
+{"id":"t3YJ5hKiMQ0","title":"Building makemore Part 5: Building a WaveNet","seconds":3382},
+{"id":"kCc8FmEb1nY","title":"Let's build GPT: from scratch, in code, spelled out.","seconds":6980},
+{"id":"bZQun8Y4L2A","title":"State of GPT | BRK216HFS","seconds":2560},
+{"id":"zduSFxRajkE","title":"Let's build the GPT Tokenizer","seconds":8015},
+{"id":"l8pRSuU81PU","title":"Let's reproduce GPT-2 (124M)","seconds":14486}
+]}

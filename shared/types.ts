@@ -1,4 +1,5 @@
 // The words the server and the client share. Change these with care: every module speaks them.
+import type { CourseLink, LinkKind, What } from "./course.ts";
 import type { Control, Output } from "./cells.ts";
 
 /** Something open on the reading side of a workspace. */
@@ -215,7 +216,11 @@ export type RouteStep = {
   by?: string;
   topic: string;
   /** What to do with it, and what to look out for. */ do: string;
+  /** On a route of one's own: what it is, and all there is for it, in the order in which one takes it. */ what?: What;
+  links?: RouteLink[];
 };
+/** `url` for anything from the web, else `as` and `ref`: something that the desk has itself. */
+export type RouteLink = Omit<CourseLink, "url"> & { key: string; url?: string; as?: SourceKind; ref?: string };
 export type RouteStage = {
   title: string;
   text: string;
@@ -233,6 +238,20 @@ export type Route = {
   /** The line whose color it has. */ path: string;
   stages: RouteStage[];
   /** Routes that go on from its end. */ then: string[];
+  /** Set for a route of one's own: the page it was made from, and when it was last changed. Such a route has no texts, and its
+   *  steps have no station. */ own?: { url?: string; changed: number; without: LinkKind[] };
+};
+/** A route of one's own as the reader has put it together. `left`: what they have left out, which does not come back. */
+export type RouteDraft = {
+  title: string;
+  url?: string;
+  path?: string;
+  left?: string[];
+  without?: LinkKind[];
+  stages: {
+    title: string;
+    steps: { key?: string; title: string; no?: string; what?: What; links: Omit<RouteLink, "key">[] }[];
+  }[];
 };
 export type Atlas = {
   built: number;

@@ -5,6 +5,7 @@ import { days, morning, type Day, type Days, type Did, type Seen, type Wrote } f
 import type { Source, SourceKind, Workspace } from "../../shared/types.ts";
 import type { App } from "../app.ts";
 import type { Content } from "./content/index.ts";
+import type { Courses } from "./courses/index.ts";
 import type { Known } from "./content/library.ts";
 import type { History } from "./history.ts";
 import type { Workspaces } from "./workspaces.ts";
@@ -33,11 +34,12 @@ export default function (app: App) {
   };
 
   /** What the library calls things. Asked anew when the library has changed. */
-  type Named = Omit<Known, "kind"> & { kind: SourceKind; url?: string };
-  let names = { of: null as unknown, by: new Map<string, Named>() };
+  type Named = Omit<Known, "kind"> & { kind: SourceKind; url?: string; path?: string };
+  let names = { of: null as unknown, stamp: 0, by: new Map<string, Named>() };
   const named = (ref: string) => {
-    if (names.of !== lib.index) {
-      names = { of: lib.index, by: new Map(lib.known().map((k) => [k.ref, k])) };
+    const mine = app.use<Courses>("courses");
+    if (names.of !== lib.index || names.stamp !== mine.stamp) {
+      names = { of: lib.index, stamp: mine.stamp, by: new Map(lib.known().map((k) => [k.ref, k])) };
       // What a route has besides: a stretch of a lesson, a page of the web.
       for (const s of lib.atlas.routes.flatMap((r) => r.stages.flatMap((g) => g.steps))) {
         const under = s.by ?? "";
@@ -53,6 +55,14 @@ export default function (app: App) {
           });
         else if (s.key !== s.ref) names.by.set(s.key, { ...names.by.get(s.ref)!, ref: s.ref });
       }
+      // On a route of one's own a step and all that is linked in it are one thing.
+      for (const r of mine.all().routes)
+        for (const s of r.stages.flatMap((g) => g.steps)) {
+          const kind = s.links?.[0]?.kind === "video" ? "video" : "site";
+          const it: Named = { ref: s.key, kind, title: s.title, under: r.title, topics: [], url: s.url, path: r.path };
+          for (const key of [s.key, ...s.links!.flatMap((l) => (l.url ? l.key : []))])
+            if (!names.by.has(key)) names.by.set(key, it);
+        }
     }
     return names.by.get(ref);
   };
@@ -71,7 +81,7 @@ export default function (app: App) {
       const k = named(ref);
       const t = lib.atlas.topics[ref];
       if (!k && !t) return; // a course that is not here any more
-      const topic = k?.topics[0] ?? ref;
+      const topic = k ? k.topics[0] : ref;
       if (day(at).did.some((x) => x.what === what && x.ref === (k?.ref ?? ref))) return; // a stretch, and then all of it
       day(at).did.push({
         what,
@@ -79,7 +89,7 @@ export default function (app: App) {
         ...(k?.url ? { url: k.url } : {}),
         at,
         topic,
-        path: line(topic),
+        path: line(topic) ?? k?.path,
         ...(k
           ? { kind: k.kind, title: k.title, by: k.kind === "lesson" ? `Lesson ${k.no}` : k.under }
           : { kind: "topic", title: t!.title }),
