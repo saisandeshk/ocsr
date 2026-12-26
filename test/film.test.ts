@@ -62,7 +62,10 @@ test("only the player is seen, and it waits until somebody wants it to play", as
   assert.equal(first.phase, "idle", "it has begun, and stands still");
   assert.equal(first.item, "abcdefghijk");
   await p.waitForFunction(() => document.querySelector("video")!.paused);
-  assert.ok((await said("film")).every((m: any) => m.phase === "idle"), "that it had to begin is nobody's concern");
+  assert.ok(
+    (await said("film")).every((m: any) => m.phase === "idle"),
+    "that it had to begin is nobody's concern",
+  );
   const seen = await p.evaluate(() => {
     const v = document.querySelector("video")!;
     const look = (q: string) => getComputedStyle(document.querySelector(q)!).visibility;
