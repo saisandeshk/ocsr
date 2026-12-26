@@ -170,7 +170,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
   try {
     writeFileSync(
       join(dir, "t.c"),
-      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\n',
+      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\nTEST(places) { int row[3] = { 0 }, *none = NULL; CHECK_EQ(none, &row[2]); }\nTEST(other_places) { int row[3] = { 0 }; CHECK_EQ(&row[1], &row[2]); }\nTEST(no_place) { int row[3] = { 0 }; CHECK_EQ(&row[1], NULL); }\n',
     );
     mkdirSync(join(dir, "o"));
     execFileSync("gcc", [
@@ -194,7 +194,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l));
-    assert.equal(r[0].count, 6);
+    assert.equal(r[0].count, 9);
     const by = Object.fromEntries(r.slice(1).map((x) => [x.test, x]));
     assert.equal(by.numbers_agree.ok, true);
     assert.deepEqual([by.they_do_not.why.got, by.they_do_not.why.want, by.they_do_not.out], ["4", "5", "look\n"]);
@@ -202,6 +202,11 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
     assert.equal(by.it_crashes.signal, 11);
     assert.equal(by.it_hangs.late, true);
     assert.equal(by.a_condition.why.asserted, "x > 5");
+    // An address is another one every time. What the test wrote is what one can look for.
+    assert.deepEqual(by.places.why, { line: 8, asserted: "none", op: "==", got: "NULL", want: "&row[2]" });
+    assert.match(by.other_places.why.got, /^0x[0-9a-f]+$/);
+    assert.match(by.other_places.why.want, /^&row\[2\] \(0x[0-9a-f]+\)$/);
+    assert.equal(by.no_place.why.want, "NULL");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
