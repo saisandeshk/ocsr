@@ -71,11 +71,13 @@ export const sourceOf = (a: About) =>
   desk.sources.find((s) => s.kind === a.kind && (a.ref ? s.ref === a.ref : s.url === a.url)) ??
   (a.kind === "video" ? desk.sources.find((s) => s.kind === "video" && s.title === a.of) : undefined);
 /** Back to what was asked about, at the place where it begins, or where something is explained. */
-export function openAbout(a: About, at?: Record<string, unknown>) {
+export function openAbout(a: About, at?: Record<string, unknown>): unknown {
   const s = sourceOf(a);
   if (s) {
     if (at) desk.patch(s.id, { at: { ...s.at, ...at } });
-    return desk.show(s.id);
+    desk.show(s.id);
+    // A page on the web is not ours: it has to be told.
+    return emit("place", { id: s.id, at });
   }
   desk.add({ kind: a.kind as any, title: a.of, ref: a.ref, url: a.url, at: at ?? a.at });
 }

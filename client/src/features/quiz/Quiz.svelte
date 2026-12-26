@@ -211,9 +211,9 @@
   {:else if quiz}
     <header>
       <p class="eyebrow">
-        <button class="cut" onclick={back} {@attach tip("Back to it")}>{about!.of}</button><i></i><span class="cut">
-          {about!.title}
-        </span>
+        <button class="cut" onclick={back} {@attach tip("Back to it")}>
+          {about!.of}
+        </button>{#if about!.title !== about!.of}<i></i><span class="cut">{about!.title}</span>{/if}
       </p>
       <div class="steps" role="group" aria-label="Questions">
         {#each items as i, n (n)}<button
@@ -256,7 +256,7 @@
               {@attach grow}></textarea>{#if wrong[at]}<p class="bad" role="alert">{wrong[at]}</p>{/if}
           {:else if given.trim()}<p class={["mine", { code: i.kind === "predict" }]}>{given}</p>{/if}
           {#if given !== undefined}
-            <div class="said" role="status">
+            <div class={["said", { none: !given.trim() }]} role="status">
               {#if sent[at] !== undefined}<p class="wait">Reading your answer</p>
               {:else if i.verdict && given.trim()}<div
                   class={["prose", i.verdict]}
@@ -428,6 +428,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+    scrollbar-gutter: stable both-edges; /* the text stands under the line above it, whether it scrolls or not */
     outline: none;
   }
   article {
@@ -532,6 +533,10 @@
   .said {
     margin-top: 14px;
     min-height: 1.68em;
+  }
+  .said.none {
+    min-height: 0;
+    margin: 0;
   }
   .said .prose {
     font-size: var(--read);
