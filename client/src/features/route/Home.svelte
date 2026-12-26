@@ -46,10 +46,9 @@
     {#if now}<button class="step" onclick={() => openStep(now)}>
         <span class="mark"><ArrowRight size={16} strokeWidth={1.75} /></span><b>{verb(now.at)}: {now.at.title}</b>
         <span class="do">
-          {#if now.at.links}{[rankOf(now.at), inShort(now.at.links)].filter(Boolean).join(". ")}{:else}<Said
-              text={now.at.do}
-              plain
-            />{/if}
+          {#if now.at.links}{[rankOf(now.at), inShort(now.at.links)]
+              .filter(Boolean)
+              .join(now.at.links[0]?.at ? ", " : ". ")}{:else}<Said text={now.at.do} plain />{/if}
         </span>
       </button>{:else if !r.stages.some((g) => g.steps.length)}<p>
         There is nothing in it yet. <button onclick={() => go("/follow/" + r.id)}>Put something in</button>

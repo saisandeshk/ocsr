@@ -530,7 +530,13 @@ test("reading: the place, dark pages, find, copying, marks and jumps", { timeout
     await p.keyboard.type("Ask about this");
     await p.keyboard.press("Escape");
     await p.waitForSelector(".pin");
-    const { marks } = (await d.api("GET", "/library/" + id)).data;
+    const kept = async () => (await d.api("GET", "/library/" + id)).data.marks as { text: string; note?: string }[];
+    let marks = await kept();
+    // The pin is there at once, and the machine hears of it a moment later.
+    for (let i = 0; i < 40 && !marks[0]?.note; i++) {
+      await p.waitForTimeout(100);
+      marks = await kept();
+    }
     assert.equal(marks[0].text, "free");
     assert.equal(marks[0].note, "Ask about this");
     // Go to a page by its printed number, follow a link inside the book, and come back twice.

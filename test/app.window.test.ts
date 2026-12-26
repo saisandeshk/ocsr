@@ -148,6 +148,29 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     );
   });
 
+  test("a shortcut that only the window around the desk has heard is for the desk all the same", async () => {
+    const view = async () => (await d.api("GET", "/workspaces/" + ws)).data.view;
+    const before = await view();
+    const code = await h.app().evaluate(() => document.querySelector(".view-lines")?.textContent);
+    // So it is for a moment when a site that has no page yet was given the keyboard.
+    await h.page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      document.body.tabIndex = -1;
+      document.body.focus();
+    });
+    await h.page.keyboard.press("Alt+1");
+    await h.until(async () => (await view()) === "read", "the page alone");
+    await h.page.evaluate(() => document.body.focus());
+    await h.page.keyboard.press("Alt+2");
+    await h.until(async () => (await view()) === "both", "both again");
+    // A letter was meant for the site, and is written nowhere.
+    await h.page.evaluate(() => document.body.focus());
+    await h.page.keyboard.press("z");
+    await h.page.waitForTimeout(300);
+    assert.equal(await h.app().evaluate(() => document.querySelector(".view-lines")?.textContent), code);
+    await h.page.evaluate(() => document.body.removeAttribute("tabindex"));
+    if (before !== "both") await d.api("PATCH", "/workspaces/" + ws, { view: before });
+  });
   test("a small window can speak with the page that opened it; a new tab opens beside the code", async () => {
     await go(t.url + "/windows");
     const f = await at("/windows");

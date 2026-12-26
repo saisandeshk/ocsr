@@ -5,12 +5,15 @@
 <script lang="ts">
   // Beside the pages: the contents (following where you are), small pictures of the pages, your marks, the papers that this
   // one cites, and what find has found.
-  import { ArrowUpRight, ChevronRight, Copy, Trash2, X } from "@lucide/svelte";
+  import { ArrowUpRight, ChevronRight, Copy, Milestone, Trash2, X } from "@lucide/svelte";
   import type { Highlight } from "../../../../shared/pdf";
+  import { roadmap } from "../../core/atlas.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import { arrows } from "../../ui/strip";
   import Button from "../../ui/Button.svelte";
   import { tip } from "../../ui/tip";
+  import { followBook, through } from "../course/course.svelte";
+  import { openRoute } from "../route/route.svelte";
   import { NOWHERE } from "./pointing.svelte";
   import type { Reading } from "./reading.svelte";
   import Rows from "./Rows.svelte";
@@ -27,6 +30,9 @@
     onclose: () => void;
   } = $props();
   const outline = $derived(r.info?.outline || []);
+  void roadmap.load();
+  /** The route that leads through this book, if somebody follows it. */
+  const route = $derived(through(r.id));
   const tabs = $derived([
     ["contents", "Contents"],
     ["pages", "Pages"],
@@ -138,6 +144,14 @@
             }
           }}
         />{/if}
+      {#if outline.length > 3 && !filter && roadmap.own}<button
+          class="follow"
+          onclick={() => (route ? void openRoute(route) : followBook(r.id))}
+        >
+          <Milestone size={14} strokeWidth={1.75} /><span class="cut">
+            {route ? "Your route through it" : "Follow it, chapter by chapter"}
+          </span>
+        </button>{/if}
       <Rows items={shown} height={28} at={filter ? -1 : now} label="Contents">
         {#snippet row(x)}
           <div
@@ -570,6 +584,26 @@
     flex: none;
     padding: 5px 6px;
     border-top: 1px solid var(--line);
+  }
+  .follow {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: none;
+    height: 32px;
+    margin: 6px 8px 2px;
+    padding: 0 9px;
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font: 500 13px/1 var(--sans);
+  }
+  .follow:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .follow :global(svg) {
+    flex: none;
+    color: var(--path);
   }
   .none {
     padding: 18px 16px;

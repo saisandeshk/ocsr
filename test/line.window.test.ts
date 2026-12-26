@@ -72,6 +72,25 @@ test("the desk opened anew asks for nothing that came with its page", async () =
   );
 });
 
+test("a file that is clicked as soon as it is to be seen opens, also when the editor takes its time to come", async () => {
+  const other = (await d.api("POST", "/workspaces", { name: "In a hurry" })).data.id;
+  for (const n of ["one.c", "two.c"])
+    await d.api("PUT", `/workspaces/${other}/file/${n}`, { text: `int in_${n.slice(0, 3)};\n` });
+  await d.api("PATCH", "/workspaces/" + other, { view: "code", ide: { tabs: [], active: null, files: true } });
+  const page = await a.context.newPage();
+  page.setDefaultTimeout(8000 * patience);
+  await page.route("**/assets/monaco*", async (r) => {
+    await new Promise((done) => setTimeout(done, 700));
+    await r.continue();
+  });
+  await page.goto(`${way.base}/#/w/${other}`);
+  await page.locator(".files >> text=two.c").first().dblclick();
+  await page.locator(".view-line", { hasText: "in_two" }).waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".view-line", { hasText: "in_two" }).count(), 1, "and stays");
+  await page.close();
+});
+
 test("in a terminal far away the letters stand there at once, and are what the shell draws then", async () => {
   await go("/w/" + id);
   const screen = a.page.locator(".shell:not([hidden]) .xterm-screen");

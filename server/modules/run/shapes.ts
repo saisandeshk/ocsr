@@ -8,13 +8,23 @@ import type { Files } from "./problems.ts";
 export type Line = { f: string; l: number } & (
   { k: Shape["kind"]; v: Shape["of"] } | { k: "crash"; v: { name: string; text: string }[] }
 );
+/** Names with their shapes, as a program has written them down. It may be any program, and write what it likes. */
+export const shapesIn = (of: unknown): Shape["of"] =>
+  (Array.isArray(of) ? of : [])
+    .slice(0, 8)
+    .filter((v) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "string"))
+    .map((v) => v.map((x: string) => x.slice(0, 160).replace(/[\n\r`]/g, " ")) as Shape["of"][number]);
+const KINDS = ["set", "given", "back"];
+/** So many lines of a file are told. More would be in nobody's way but the editor's. */
+const LINES = 3000;
 /** The lines by file, each with what it made last. */
 export function gather(lines: Line[], files: Files, to: Told = {}): Told {
-  for (const { f, l: line, k: kind, v: of } of lines) {
-    const path = kind !== "crash" && files.path(f);
-    if (!path) continue;
+  for (const { f, l: line, k: kind, v } of lines) {
+    const path = KINDS.includes(kind) && Number.isInteger(line) && typeof f === "string" && files.path(f);
+    const of = path && shapesIn(v);
+    if (!path || !of || !of.length) continue;
     const rest = (to[path] ?? []).filter((s) => s.line !== line || s.kind !== kind);
-    to[path] = [...rest, { line, text: files.line(path, line).trim(), kind, of } as Shape];
+    if (rest.length < LINES) to[path] = [...rest, { line, text: files.line(path, line).trim(), kind, of } as Shape];
   }
   return to;
 }
@@ -72,7 +82,8 @@ export class Shapes {
     this.rest = lines.pop()!;
     return lines.flatMap((l) => {
       try {
-        return [JSON.parse(Buffer.from(l, "latin1").toString()) as Line];
+        const line = JSON.parse(Buffer.from(l, "latin1").toString()) as Line | null;
+        return line && typeof line === "object" ? [line] : [];
       } catch {
         return []; // two processes wrote at once
       }
@@ -83,7 +94,10 @@ export class Shapes {
     for (const c of this.crash) {
       const path = this.files.path(c.f);
       const frame = crash.frames.find((f) => f.path === path && f.line === c.l);
-      if (frame) frame.values = c.v;
+      const values = (Array.isArray(c.v) ? c.v : []).filter(
+        (v) => typeof v?.name === "string" && typeof v.text === "string",
+      );
+      if (frame) frame.values = values.slice(0, 8).map(({ name, text }) => ({ name, text: text.slice(0, 160) }));
     }
   }
 }

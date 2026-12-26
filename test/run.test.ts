@@ -99,6 +99,16 @@ after(async () => {
   await d.stop();
 });
 
+test("Python's threads sleep while they wait for each other, unless somebody wants it otherwise", async () => {
+  if (!has("python3")) return;
+  writeFileSync(join(d.home, "workspaces", w, "waits.py"), "import os\nprint(os.environ['OMP_WAIT_POLICY'])\n");
+  const r = await open(`/ws/run/${w}`);
+  r.send({ do: "run", n: 1, request: { path: "waits.py" } });
+  await r.until(() => r.states().at(-1)?.phase === "done");
+  assert.match(r.text(), new RegExp(process.env.OMP_WAIT_POLICY || "PASSIVE"));
+  r.close();
+});
+
 test("programs in many languages build, run and say hello", async (t) => {
   const all: [string, string, string][] = [
     ["gcc", "a.c", '#include <stdio.h>\nint main(void) { puts("hello from C"); return 0; }\n'],

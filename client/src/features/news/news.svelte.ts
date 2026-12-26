@@ -24,16 +24,22 @@ async function example() {
   await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
   go("/w/" + id);
 }
-/** `day` is its name, too. */
-export const editions: { day: string; note?: string; things: Thing[] }[] = [
+/** `day` is its name, too. `line`: some of it, for the front page. */
+export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-27",
+    line: "courses as routes, a quiz, papers, curves",
     note: "Quiz me, the exercises, Draw it and Stay beside me think with the claude command on your machine, or with a model of your own. The first time, the desk asks who should help. All the rest works without.",
     things: [
       {
         title: "Any course becomes a route",
         text: "Open the page of a course, or paste a playlist, and choose Follow. The desk finds the weeks, the lectures, their slides and the assignments. From then on the front page says what comes next, and what you finish is ticked off.",
         try: { label: "Open a course", run: () => openLink("https://cs336.stanford.edu/spring2025/", "CS336") },
+      },
+      {
+        title: "And so does a book",
+        text: "Choose Follow in the contents of a PDF, or with the right button in the library. Its chapters become the stages and its sections the steps. The desk sees which section you are reading, ticks off what you have read, and knows tomorrow where you go on.",
+        try: { label: "Open the library", run: () => go("/library") },
       },
       {
         title: "Quiz me",
@@ -52,7 +58,7 @@ export const editions: { day: string; note?: string; things: Thing[] }[] = [
       {
         title: "Draw it, and Stay beside me",
         keys: "Alt+Q",
-        text: "Ask can answer with a picture. And beside the tests there is a hand to switch on: then every check ends with one sentence about where to look, and never with the solution.",
+        text: "Ask can answer with a picture. And above the tests stands Stay beside me: with it every check ends with one sentence about where to look, and never with the solution.",
       },
       {
         title: "In a paper, things come to you",

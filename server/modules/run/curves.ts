@@ -87,21 +87,28 @@ export class Runs {
     }));
   }
   keep(workspace: string, path: string, at: number, ok: boolean, program: string, tables: Table[]) {
-    if (!charts(tables).length) return;
-    const thin = tables
-      .filter((t) => t.rows.length > 3)
-      .map((t) => {
-        const step = Math.ceil(t.rows.length / 300);
-        const rows = t.rows.filter((_, i) => i % step === 0 || i === t.rows.length - 1);
-        return { ...t, rows: rows.map((r) => r.map((n) => (Number.isFinite(n) ? n : null))) };
-      });
+    const worth = tables.filter((t) => charts([t]).length);
+    if (!worth.length) return;
+    const thin = worth.map((t) => {
+      const step = Math.ceil(t.rows.length / 300);
+      const rows = t.rows.filter((_, i) => i % step === 0 || i === t.rows.length - 1);
+      return { ...t, rows: rows.map((r) => r.map((n) => (Number.isFinite(n) ? n : null))) };
+    });
     const db = this.app.store.db;
     db.prepare("insert or replace into curves values (?, ?, ?, ?, ?, ?)").run(
-      ...[workspace, path, at, ok ? 1 : 0, program, JSON.stringify(thin)],
+      ...[workspace, path, at, ok ? 1 : 0, program.length < 300_000 ? program : "", JSON.stringify(thin)],
     );
     db.prepare(
       "delete from curves where workspace = ? and path = ? and at not in (select at from curves where workspace = ? and path = ? order by at desc limit 12)",
     ).run(workspace, path, workspace, path);
+  }
+  /** Those of workspaces that have been gone for a month. */
+  clean(there: (workspace: string) => boolean) {
+    const { db } = this.app.store;
+    for (const { workspace } of db
+      .prepare("select workspace from curves group by workspace having max(at) < ?")
+      .all(Date.now() - 30 * 864e5) as { workspace: string }[])
+      if (!there(workspace)) db.prepare("delete from curves where workspace = ?").run(workspace);
   }
   private rows(workspace: string, path: string) {
     return this.app.store.db

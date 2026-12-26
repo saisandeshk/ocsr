@@ -1,5 +1,6 @@
 <script lang="ts">
   // Every PDF you have: what you are in the middle of, then the shelves. Search looks at titles first, then inside the books.
+  import { followBook } from "../course/course.svelte";
   import { ChevronDown, FileWarning, FolderOpen, Lock, Plus, Search, X } from "@lucide/svelte";
   import type { Book } from "../../../../shared/pdf";
   import type { WorkspaceCard } from "../../../../shared/types";
@@ -161,6 +162,7 @@
         : ([
             { label: "Open", run: () => void open(b) },
             { label: "Open in a new workspace", run: () => void openPdf(b, undefined, null).catch(fail) },
+            { label: "Follow it, chapter by chapter", run: () => followBook(b.id) },
             "line",
           ] as Item[])),
       {

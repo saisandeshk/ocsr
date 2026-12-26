@@ -1,4 +1,5 @@
 // A route while it is put together: everything that was found, with a tick at what is wanted, and what the reader has made of it.
+import type { BookCourse } from "../../../../shared/chapters";
 import { kindOf, kinds, summary, tokenOf, type Course, type LinkKind, type What } from "../../../../shared/course";
 import type { Route, RouteDraft, RouteLink } from "../../../../shared/types";
 import { addressOf, clipOf } from "../../../../shared/web";
@@ -49,10 +50,10 @@ export class Draft {
   });
   says = $derived(summary(this.stages.map((g) => ({ steps: g.steps.filter(isOn) }))));
 
-  static of(c: Course, path?: string) {
+  static of(c: Course | BookCourse, path?: string) {
     const d = new Draft();
     d.title = c.title;
-    d.url = c.url;
+    d.url = c.url || undefined;
     d.path = path;
     d.stages = c.stages.map((g) => ({
       id: next++,
