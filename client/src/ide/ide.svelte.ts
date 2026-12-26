@@ -201,7 +201,10 @@ class Ide {
     this.dir = w.dir || "";
     // Where its tabs and its open folders are, should the tree not reach that far down.
     this.deep = new Set(foldersOf(s));
-    const [, came] = await Promise.all([this.lib(), this.refresh()]);
+    // The files are shown when there is an editor for them: one that is clicked before that would open in tabs that are thrown away.
+    const files = this.askTree();
+    await this.lib();
+    const came = this.ws === w.id && (await this.refresh(files));
     if (this.ws !== w.id) return;
     if (!came) {
       // Without its files no tab can be told from a deleted one: nothing is opened, and so nothing is kept in place of what was.
@@ -357,14 +360,16 @@ class Ide {
         at: 0,
       }));
   }
-  async refresh() {
+  private askTree() {
+    const open = [...this.deep].slice(-400);
+    const url = treeOf(this.ws, open);
+    const tree = url.length < 8000 ? api.get<Entry[]>(url) : api.post<Entry[]>(`/workspaces/${this.ws}/tree`, { open });
+    return tree.catch(() => null);
+  }
+  async refresh(asked?: Promise<Entry[] | null>) {
     const ws = this.ws;
     if (!ws) return false;
-    const open = [...this.deep].slice(-400);
-    const url = treeOf(ws, open);
-    const tree = await (
-      url.length < 8000 ? api.get<Entry[]>(url) : api.post<Entry[]>(`/workspaces/${ws}/tree`, { open })
-    ).catch(() => null);
+    const tree = await (asked ?? this.askTree());
     if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
     let cut = false;

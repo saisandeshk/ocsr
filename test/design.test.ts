@@ -169,13 +169,21 @@ test("a desk that is left while it loads keeps its tabs", async () => {
 });
 
 test("files that do not arrive are not called missing", async () => {
-  const tree = "**/api/workspaces/*/tree";
+  const tree = "**/api/workspaces/*/tree*";
   await a.page.route(tree, (r) => r.fulfill({ status: 500, json: { error: "No." } }));
+  // Nor do they come along with the workspace.
+  const along = "**/api/workspaces/*?along=*";
+  await a.page.route(along, async (r) => {
+    const w = await (await r.fetch()).json();
+    for (const path of Object.keys(w.along)) if (path.includes("/tree")) delete w.along[path];
+    await r.fulfill({ json: w });
+  });
   await a.page.reload();
   await shown(a.page, a.page.getByText("The files of this workspace did not arrive."));
   assert.equal(await a.page.getByText("Start writing in").count(), 0);
   assert.equal(await a.page.getByText("Nothing yet. Drop files").count(), 0);
   await a.page.unroute(tree);
+  await a.page.unroute(along);
   await a.page.getByRole("button", { name: "Try again" }).click();
   await all(4);
   assert.deepEqual(await kept(), tabs);
@@ -184,7 +192,7 @@ test("files that do not arrive are not called missing", async () => {
 test("the page before stays until the next one is there", async () => {
   await a.go("/");
   await a.page.locator("main.screen").waitFor();
-  const slow = `**/api/workspaces/${id}`;
+  const slow = `**/api/workspaces/${id}?*`;
   let let_go = () => {};
   const held = new Promise<void>((r) => (let_go = r));
   await a.page.route(slow, async (r) => {
@@ -252,7 +260,7 @@ test("a screen that nobody touches is quiet", async () => {
   a.page.on("request", (r) => asked.push(new URL(r.url()).pathname));
   for (const to of ["/", "/map", "/library", "/notes", "/review", "/w/" + id]) {
     await a.go(to);
-    await a.page.waitForTimeout(500);
+    await a.page.waitForTimeout(to.startsWith("/w/") ? 2000 : 500); // what lies in the other tabs is fetched a moment later
     asked.length = 0;
     await a.page.waitForTimeout(500);
     assert.ok(asked.length < 3, `${to} asked for ${asked}`);

@@ -17,15 +17,17 @@ export function bring(answers: Record<string, unknown> = {}) {
 }
 /** What the server announces makes them old. `about`: "files", "progress", "terminals" and so on, as in the addresses; "": all. */
 export function age(about: string, workspace = "") {
-  for (const path of along.keys())
-    if (about === "content" || path.startsWith("/" + about) || (workspace && path.includes(`/${workspace}`)))
+  for (const path of along.keys()) {
+    const words = path.split(/[/?]/);
+    if (!about || about === "content" || words.includes(about) || (workspace && words.includes(workspace)))
       along.delete(path);
+  }
 }
 function brought(path: string) {
   const it = along.get(path);
   if (!it || it.until < performance.now()) return;
-  // Two that ask in the same moment both get it. Whoever comes later wants to know how it is then.
-  it.until = Math.min(it.until, performance.now() + 1000);
+  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed.
+  it.until = Math.min(it.until, performance.now() + 50);
   return structuredClone(it.answer);
 }
 /** How many questions are out just now. */
