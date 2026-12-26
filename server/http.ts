@@ -8,6 +8,7 @@ import type { Duplex } from "node:stream";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { notFile } from "./plain.ts";
+import { voices } from "./voices.ts";
 
 export class Fail extends Error {
   status: number;
@@ -174,6 +175,7 @@ export class Http {
     // Nor is a book too slow that takes more than five minutes to come from the laptop.
     this.server.requestTimeout = 0;
     this.server.on("upgrade", (req, socket, head) => this.upgrade(req, socket, head));
+    voices(this);
   }
 
   route(method: string, path: string, handle: Handler) {

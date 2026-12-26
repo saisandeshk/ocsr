@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { nextOf } from "../shared/next.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 import { line, type Line } from "./lib/line.ts";
 
@@ -48,9 +49,13 @@ test("a workspace opens with one question", async () => {
   asked = [];
   await go("/w/" + id);
   await a.page.locator(".view-line", { hasText: "first" }).waitFor();
+  assert.equal(asked[0], `GET /workspaces/${id}?along=1`);
+  const { data: w } = await d.api("GET", "/workspaces/" + id);
+  const came = nextOf(w).map((path) => "GET " + path);
   assert.deepEqual(
-    asked.filter((x) => !/snippets|tools|notes|search|POST/.test(x)),
-    [`GET /workspaces/${id}?along=1`],
+    asked.filter((x) => came.includes(x)),
+    [],
+    "what came along is not asked for",
   );
 });
 
