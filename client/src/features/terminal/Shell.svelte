@@ -55,7 +55,7 @@
       label: `Terminal ${name}`,
       onInput: (text) => {
         if (text.includes("\r")) entered = Date.now();
-        post.send({ in: text });
+        return post.send({ in: text });
       },
       onSize: (cols, rows) => send({ size: [cols, rows] }),
       onDrawn: (n) => send({ drawn: n }),
@@ -77,8 +77,10 @@
       w.onmessage = (e) => {
         if (typeof e.data === "string" && !e.data.startsWith('{"replay"')) {
           const m = JSON.parse(e.data);
-          if (m.got) post.got(m.got);
-          else gone = !!m.ended;
+          if (m.got) {
+            post.got(m.got);
+            t.got(m.got);
+          } else gone = !!m.ended;
           return;
         }
         t.receive(e.data);

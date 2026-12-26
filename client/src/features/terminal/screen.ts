@@ -13,11 +13,12 @@ import { chord } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
 import { fail } from "../../core/toast.svelte";
+import { Echo, type Now, SLOW } from "./echo";
 import { cleanPaste, cleanText } from "./paste";
 
 export type Place = { path: string; line?: number; column?: number };
 type Options = {
-  onInput: (text: string) => void;
+  /** Sends it, and says under which number (core/post.ts). */ onInput: (text: string) => number | void;
   onSize: (cols: number, rows: number) => void;
   onDrawn: (bytes: number) => void;
   /** The file of the workspace that a printed path means, or nothing. */ find: (path: string) => string | null;
@@ -99,6 +100,8 @@ export class Screen {
   private frame = 0;
   private done = false;
   private last = "";
+  private echo = new Echo();
+  private above: HTMLElement | null = null;
   constructor(host: HTMLElement, o: Options) {
     this.host = host;
     this.o = o;
@@ -147,8 +150,12 @@ export class Screen {
     t.textarea?.addEventListener("focus", () => this.announce());
     // While old output is drawn again the terminal must not answer the questions in it.
     t.onData((d) => {
-      if (!this.old) o.onInput(d);
+      if (this.old) return;
+      this.echo.typed(d, this.now(), performance.now());
+      this.guess();
+      this.echo.sent(o.onInput(d));
     });
+    t.onRender(() => this.compare());
     t.onBinary((d) => {
       if (!this.old) o.onInput(d);
     });
@@ -234,6 +241,57 @@ export class Screen {
   /** Something has taken the whole screen: vim, htop, less. */
   get full() {
     return this.term.buffer.active.type === "alternate";
+  }
+
+  /** The machine has what was typed up to this number. */
+  got(n: number) {
+    this.echo.arrived(n, performance.now());
+    setTimeout(() => this.done || this.compare(), SLOW);
+  }
+  private compare() {
+    this.echo.seen(this.now(), performance.now());
+    this.guess();
+  }
+  private now(): Now {
+    const t = this.term;
+    const b = t.buffer.active;
+    const line = b.getLine(b.baseY + b.cursorY);
+    return {
+      x: b.cursorX,
+      // A program with the whole screen to itself does with a key what it likes.
+      y: this.full ? -1 : b.baseY + b.cursorY,
+      cols: this.full ? 0 : t.cols,
+      at: (x) => line?.getCell(x)?.getChars() || " ",
+    };
+  }
+  /** Draws what is typed and has not come back yet (echo.ts), above the line and not into it. */
+  private guess() {
+    const t = this.term;
+    const b = t.buffer.active;
+    const s = b.viewportY === b.baseY ? this.echo.shown : null;
+    if (!s) return void (this.above && (this.above.hidden = true));
+    const screen = t.element!.querySelector<HTMLElement>(".xterm-screen")!;
+    if (!this.above) {
+      this.above = screen.appendChild(document.createElement("div"));
+      this.above.className = "guess";
+      this.above.ariaHidden = "true";
+    }
+    const [w, h] = [screen.clientWidth / t.cols, screen.clientHeight / t.rows];
+    const { fontFamily, fontSize } = t.options;
+    Object.assign(this.above.style, {
+      ...{ left: s.x * w + "px", top: b.cursorY * h + "px", height: h + "px", lineHeight: h + "px" },
+      ...{ width: Math.max(s.text.length, s.cursor - s.x) * w + 2 + "px", fontFamily, fontSize: fontSize + "px" },
+    });
+    this.above.hidden = false;
+    this.above.replaceChildren(
+      ...[...s.text].map((c, i) => {
+        const cell = document.createElement("span");
+        cell.textContent = c;
+        cell.style.left = i * w + "px";
+        return cell;
+      }),
+      Object.assign(document.createElement("i"), { style: `left: ${(s.cursor - s.x) * w}px` }),
+    );
   }
 
   /** What the server sent. Unpacking takes a moment, so everything waits its turn. */

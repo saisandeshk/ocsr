@@ -14,6 +14,7 @@ export class Post {
     const x = { ...m, n: ++this.n, by: this.by };
     this.kept.push(x);
     if (this.line?.readyState === 1) this.line.send(JSON.stringify(x));
+    return x.n;
   }
   got(n: number) {
     this.kept = this.kept.filter((m) => m.n > n);

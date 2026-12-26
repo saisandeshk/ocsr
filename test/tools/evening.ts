@@ -319,7 +319,7 @@ async function evening(name: keyof typeof kinds, d: Desk, w: Awaited<ReturnType<
     await quiet();
     await page.keyboard.type("echo ", { delay: 150 });
     await quiet();
-    const rows = ".shell:not([hidden]) .xterm-rows";
+    const rows = ".shell:not([hidden]) .xterm-screen";
     await step(
       "A letter in the terminal",
       () => {},
