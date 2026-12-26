@@ -478,6 +478,13 @@ test(
       }
       await p.waitForTimeout(400);
       assert.equal(await card.count(), 0);
+      // Nor do words that come to a pointer at rest, as when the page is scrolled.
+      await p.mouse.move(b.x + 6, b.y + 6 - 100);
+      await p.waitForTimeout(50);
+      await p.locator(".reader .scroll").evaluate((e) => (e.scrollTop += 100));
+      await p.waitForTimeout(450);
+      assert.equal(await card.count(), 0);
+      await p.locator(".reader .scroll").evaluate((e) => (e.scrollTop -= 100));
       await rest("[1]");
       await card.waitFor();
       assert.match(await card.innerText(), /Lists of free blocks in small machines\s+A\. Example and B\. Sample/);

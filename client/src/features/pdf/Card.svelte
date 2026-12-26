@@ -79,8 +79,8 @@
     const [bw, bh] = b ? [b[2] - b[0], b[3] - b[1]] : [0, 0];
     const need = Math.min(el!.scrollHeight, 420);
     /** What stands around the picture: the head, its edge, and up to three lines of its caption. */
-    const extra = (w: number) =>
-      50 + (thing?.text ? 20 + 19 * Math.min(3, Math.ceil((thing.text.length * 6.4) / (w - 26))) : 0);
+    const letters = thing?.text?.length ?? (thing?.ends ? 50 : 0);
+    const extra = (w: number) => 50 + (letters ? 20 + 19 * Math.min(3, Math.ceil((letters * 6.4) / (w - 26))) : 0);
     const fit = (o: Room) =>
       b
         ? Math.min(
@@ -240,7 +240,9 @@
     </header>
     <div class="more">
       {#if box}<div class="frame"><Cut {r} page={thing.page} {box} w={at.cut} name={thing.name} /></div>{/if}
-      {#if thing.text}<p class={["said", { small: box }]}>{thing.text}</p>{/if}
+      {#if thing.text || thing.ends}<p class={["said", { small: box }]}>
+          {thing.text ?? "Its page ends here, and it may go on on the next."}
+        </p>{/if}
     </div>
   {:else if spot.entry !== undefined}
     {const list = $derived(others(spot.entry))}

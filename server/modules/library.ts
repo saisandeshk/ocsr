@@ -76,7 +76,7 @@ type Copy = { path: string; size: number; at: number; shelf?: string; own: boole
 /** Raise this when reading gets better, and every book is read again. */
 const VERSION = 3;
 /** The same for what the words of a paper point to, which is read when it is open. */
-const POINTS = 2;
+const POINTS = 3;
 const SMALL = 360;
 const clean = (s: string) =>
   s
