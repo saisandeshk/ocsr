@@ -26,7 +26,7 @@ export function why(
   if (error === "stopped")
     return {
       title: "YouTube has stopped playing",
-      text: "It does that to visitors who are not signed in. This lecture plays only on its own page, so sign in to YouTube once, and it plays on.",
+      text: "It often does that to visitors who are not signed in, and this video plays nowhere else. Sign in to YouTube once, then try again.",
       retry: true,
       enter: true,
     };

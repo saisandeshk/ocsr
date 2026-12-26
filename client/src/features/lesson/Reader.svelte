@@ -447,11 +447,12 @@
         const all: Scope = {
           id: ref,
           title: d.title,
-          note: "all of it",
+          note: "the whole lesson",
           text: () => reading(""),
           at: { a: "", n: 0, f: 0 },
         };
-        return [...(section ? [stretch(section)] : []), all, ...parts.filter((t) => t !== section).map(stretch)];
+        // A lesson is one thought from its beginning to its end, so all of it comes first.
+        return [all, ...(section ? [stretch(section)] : []), ...parts.filter((t) => t !== section).map(stretch)];
       },
     });
   });
