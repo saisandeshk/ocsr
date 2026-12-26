@@ -3,20 +3,20 @@ import * as pdfjs from "pdfjs-dist";
 import type { PDFDocumentLoadingTask, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import parser from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import renderer from "./renderer.worker.ts?worker&url";
+import { PIECE } from "../../../../shared/pdf";
 import { darken } from "./dark";
+import type { Pieces } from "./pieces";
 
 pdfjs.GlobalWorkerOptions.workerSrc = parser;
 pdfjs.GlobalWorkerOptions.rendererSrc = renderer;
 const kit = (kind: string) => `${location.origin}/api/library/pdfjs/${kind}/`;
-/** Opens a book of the library. Only the pieces of the file that a page needs are fetched. */
-export const openFile = (id: string, password?: string): PDFDocumentLoadingTask =>
+/** Opens a book of the library. Only the pieces of the file that a page needs are fetched, all together when `range` knows them. */
+export const openFile = (id: string, password?: string, range?: Pieces): PDFDocumentLoadingTask =>
   pdfjs.getDocument({
-    url: `/api/library/${id}/file`,
+    ...(range ? { range, rangeChunkSize: PIECE } : { url: `/api/library/${id}/file`, rangeChunkSize: 1 << 16 }),
     password,
     disableAutoFetch: true,
     disableStream: true,
-    // Measured with 15 textbooks: half of this asks more often than it saves, and twice as much carries a third for nothing.
-    rangeChunkSize: 1 << 16,
     verbosity: 0,
     cMapUrl: kit("cmaps"),
     standardFontDataUrl: kit("standard_fonts"),
