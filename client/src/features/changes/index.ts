@@ -1,7 +1,7 @@
 // Git, as far as one needs it every day: see what changed, commit it, send it on. The rest is a command in the terminal.
 import { ArrowDown, ArrowUp, GitBranch, GitCommitHorizontal, Plus } from "@lucide/svelte";
 import { fuzzy } from "../../../../shared/fuzzy";
-import { api } from "../../core/api";
+import { age, api } from "../../core/api";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { registerLookup, registerPanel, type Found } from "../../core/registry";
@@ -74,6 +74,8 @@ command(
     keys: "Mod+Shift+G",
     when: () => !!desk.ws,
     run: async () => {
+      // It may have been put into git just now, in a terminal: what came along with the page does not know that.
+      if (!some()) age("git", desk.ws!.id);
       if (!some()) await git.refresh();
       if (!some())
         return void toast("This workspace is not in git yet", {
