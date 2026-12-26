@@ -154,14 +154,20 @@ export async function openInApp(d: Pick<Desk, "base" | "key"> | null, o: Paramet
     until,
     /** The page of a site whose address contains `part`. */
     site: (part: string) =>
-      until(
-        () =>
-          browser
-            .contexts()
-            .flatMap((c) => c.pages())
-            .find((x) => x !== page && x.url().includes(part)),
-        "a site at " + part,
-      ),
+      until(async () => {
+        const all = browser
+          .contexts()
+          .flatMap((c) => c.pages())
+          .filter((x) => x !== page);
+        // Now and then the driver is not told that a page has gone elsewhere. The page itself knows where it is.
+        const is = async (x: Page) =>
+          x.url().includes(part) ||
+          (await Promise.race([
+            x.evaluate(() => location.href).catch(() => ""),
+            new Promise<string>((r) => setTimeout(r, 300, "")),
+          ]).then((l) => l.includes(part)));
+        for (const x of all) if (await is(x)) return x;
+      }, "a site at " + part),
     ready: () => until(() => app()?.$("header"), "the desk", 15_000 * patience),
     close: async () => {
       await browser.close().catch(() => {});

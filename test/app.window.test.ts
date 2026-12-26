@@ -68,7 +68,12 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   const at = (path: string) => h.site(t.url + path);
   const go = async (url: string) => {
     const field = a().locator('.on input[aria-label="Address"]');
-    await field.fill(url);
+    // Quicker than any hand: the keyboard may still be on its way to the page that was clicked last, and leaves the field again.
+    await h.until(async () => {
+      await field.fill(url);
+      await h.page.waitForTimeout(40);
+      return (await field.inputValue()) === url;
+    }, "the address to stand there");
     // The page takes the focus. Now and then the browser never tells that the key was let go; whoever calls looks at what came of it.
     await field.press("Enter", { timeout: 3000 }).catch(() => {});
   };
@@ -109,6 +114,29 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
       async () => /lax=1.*strict=1.*plain=1/.test(await (await at("/me")).locator("#me").innerText()),
       "its cookies, whatever they allow",
     );
+  });
+
+  test("an address that one has begun stays when another window comes in front, and one goes on writing it", async () => {
+    await go(t.url + "/three");
+    const field = a().locator('.on input[aria-label="Address"]');
+    await h.until(async () => (await tabs())[0] === "Page three", "the page");
+    await h.page.waitForTimeout(100);
+    await field.fill(t.url + "/t");
+    // The field hears that the focus is gone and that it is back, and is the one that has it all the time.
+    await field.evaluate((e) => ["blur", "focus"].forEach((x) => e.dispatchEvent(new FocusEvent(x))));
+    assert.equal(await field.inputValue(), t.url + "/t");
+    await field.press("End");
+    await field.pressSequentially("wo");
+    await field.press("Enter", { timeout: 3000 }).catch(() => {});
+    const two = await at("/two");
+    // Whoever goes on in the page instead finds its address there, and not what they once began.
+    await field.fill("somewhere else");
+    await two.evaluate(() => (location.href = "/me"));
+    await at("/me");
+    await h.until(async () => {
+      await field.evaluate((e) => ["blur", "focus"].forEach((x) => e.dispatchEvent(new FocusEvent(x))));
+      return (await field.inputValue()) === t.url + "/me";
+    }, "the address of the page that is there");
   });
 
   test("keys in a page: letters are the page's, shortcuts the desk's, Esc leads back to the code", async () => {

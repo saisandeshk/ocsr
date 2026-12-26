@@ -86,6 +86,8 @@
   let hole = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
   let draft = $state<string | null>(null);
+  /** The address that was there when the reader last wrote in the field. */
+  let over = "";
   let finding = $state(false);
   let q = $state("");
   let found = $state({ n: 0, i: 0 });
@@ -302,14 +304,19 @@
   };
   async function submit(e: Event) {
     e.preventDefault();
-    const to = typed(draft ?? "");
+    const text = draft;
+    const to = typed(text ?? "");
     if (!to) return void (draft = null);
     const s = await identify(to);
-    draft = null;
-    field?.blur();
+    // Whoever writes the next one already keeps it, and the keyboard.
+    const on = draft !== text;
+    if (!on) {
+      draft = null;
+      field?.blur();
+    }
     if (s && s.kind !== "site") desk.add(s, { after: id });
     else visit(to);
-    site.focus(id);
+    if (!on) site.focus(id);
   }
   const seek = (step?: 1 | -1) => site.ask(id, { ask: "find", text: q, step });
   function find() {
@@ -618,10 +625,21 @@
         <input
           bind:this={field}
           value={draft ?? url}
-          oninput={(e) => (draft = e.currentTarget.value)}
-          onfocus={(e) => e.currentTarget.select()}
+          oninput={(e) => {
+            over = url;
+            draft = e.currentTarget.value;
+          }}
+          onfocus={(e) => {
+            // The reader was in the page meanwhile, and it is another one by now.
+            if (draft !== null && over !== url) {
+              draft = null;
+              e.currentTarget.value = url;
+            }
+            if (draft === null) e.currentTarget.select();
+          }}
           onblur={(e) => {
-            if (draft !== null && !e.relatedTarget) draft = null;
+            // When another window comes in front, the field is still the one that is written in, and what was begun stays.
+            if (document.activeElement !== e.currentTarget && !e.relatedTarget) draft = null;
             e.currentTarget.scrollLeft = 0;
           }}
           onkeydown={(e) => {
