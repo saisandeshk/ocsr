@@ -52,6 +52,7 @@ class Session:
         self.names.update(In=self.sources, Out=self.out)
         self.know = Know(self)
         self.last = [None] * 3  # what _, __ and ___ stand for
+        self.shapes = None  # who looks at what the lines make, once a cell has run
         self.task = None  # the cell that runs, or what a control has set going
         self.inside = False  # its own code is at work, it does not wait for something
         self.stopped = 0.0  # when this cell was interrupted
@@ -182,6 +183,7 @@ class Session:
         source = m["source"]
         linecache.cache[name] = (len(source), None, [line + "\n" for line in source.split("\n")], name)
         self.sources += [""] * (self.n - len(self.sources)) + [source]
+        self.watch()
         if m.get("file"):
             self.names["__file__"] = m["file"]
         self.site(m.get("site"))
@@ -202,6 +204,23 @@ class Session:
             self.ways()
             shim.shell.events.trigger("post_execute")
             shim.shell.events.trigger("post_run_cell", None)
+
+    def watch(self):
+        """What the lines of a cell make is told while they run: native/along/ocsr_shapes.py."""
+        if self.shapes is None:
+            along = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "along")
+            sys.path.insert(0, along)
+            try:
+                import ocsr_shapes
+
+                self.shapes = ocsr_shapes
+                self.shapes.begin(Made(self.wire), self.home)
+            except Exception:
+                self.shapes = False
+            finally:
+                sys.path.remove(along)
+        if self.shapes:
+            self.shapes.anew()
 
     def ways(self):
         """Where modules are found besides the usual places, `sys.path.append("../src")`: what checks the code looks there too."""
@@ -293,6 +312,17 @@ class Session:
         self.wire.fork()
         self.controls.fork()
         signal.signal(signal.SIGINT, lambda *_: sys.exit(130))
+
+
+class Made(list):
+    """What a line of a cell made goes to the desk at once."""
+
+    def __init__(self, wire):
+        self.wire = wire
+
+    def append(self, made):
+        if made["f"].startswith("<cell ") and made["k"] != "crash":
+            self.wire.say(t="made", n=int(made["f"][6:-1]), line=made["l"], kind=made["k"], of=made["v"])
 
 
 def near(told):

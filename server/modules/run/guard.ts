@@ -157,6 +157,10 @@ export const guard = () =>
 export const held = (file: string, args: string[]): [string, string[]] =>
   made ? [made, ["-k", file, ...args]] : [file, args];
 /** Why the guard stops a program with SIGSYS. */
+/** The threads of PyTorch and numpy wait for each other by turning in circles. On a machine that has other work the one that is waited
+ *  for gets no turn then: a network that trains in two seconds took forty beside twelve busy programs, and six when they sleep. On a
+ *  quiet machine sleeping is no slower. */
+export const CALM = { OMP_WAIT_POLICY: process.env.OMP_WAIT_POLICY || "PASSIVE" };
 export const EVERYBODY =
   "It was about to signal every process you have on this machine, this desk and all that runs here (`kill` with -1). -1 is also what `fork` returns when it fails.";
 

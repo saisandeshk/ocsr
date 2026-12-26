@@ -69,6 +69,7 @@ if (asks) {
 before(async () => {
   writeFileSync(join(bin, "claude"), stand);
   chmodSync(join(bin, "claude"), 0o755);
+  writeFileSync(join(bin, "claude-other"), "#!/bin/sh\n", { mode: 0o755 });
   d = await startDesk({ env: { PATH: [bin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter) } });
   w = (await d.api("POST", "/workspaces", { name: "Lectures" })).data.id;
 });
@@ -150,6 +151,8 @@ test("questions come one after the other, those that are none are left out, and 
   assert.equal(r.status, 200);
   id = r.data.id;
   assert.ok(r.data.making && !r.data.items.length, "it answers before the first is there");
+  // Somebody presses once more before anything has come.
+  assert.equal((await d.api("POST", "/quiz/" + w, { about, text: long })).data.id, id);
   const q = await whole(id);
   assert.deepEqual(
     q.items.map((i) => i.kind),
@@ -229,16 +232,31 @@ test(
     try {
       await a.go("#/w/" + v);
       await p.getByRole("tab", { name: "Transcript" }).waitFor();
+      // A machine that does not answer is not one without a helper.
+      await p.route("**/api/ask", (r) => r.abort());
       await p.keyboard.press("Alt+Shift+Q");
       const who = p.getByRole("dialog", { name: "Who should help you?" });
+      await who.getByText("Your machine is not answering").waitFor();
+      assert.equal(await who.getByText("install").count(), 0);
+      await p.unroute("**/api/ask");
+      await who.getByRole("button", { name: "Look again" }).click();
       await who.getByText("Nothing is sent before you ask").waitFor();
       assert.equal((await d.api("GET", "/quiz/" + v)).data.length, 0);
-      await who.getByRole("button", { name: "claude" }).click();
+      // The arrow keys go through the list, and stay in it.
+      const at = () => p.evaluate(() => document.activeElement?.textContent?.trim());
+      assert.equal(await at(), "claude");
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await at(), "claude-other");
+      await p.keyboard.press("ArrowDown");
+      await p.keyboard.press("Home");
+      assert.equal(await at(), "claude");
+      await p.keyboard.press("Enter");
       const quiz = p.getByRole("region", { name: "Questions" });
       await quiz.getByText("What does the slope").waitFor();
       await quiz.locator(".q .katex").waitFor(); // formulas are set
       // The cursor is in the field already.
       await p.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Your answer");
+      await quiz.getByText("What does the slope").click(); // and what is typed after a click beside it lands there too
       await p.keyboard.type("it changes");
       await p.keyboard.press("Enter");
       await quiz.getByText("How fast the output changes.").waitFor();
@@ -250,6 +268,7 @@ test(
       await quiz.getByText("Right.").waitFor();
       await p.keyboard.press("Enter");
       await quiz.getByText("Which one?").waitFor();
+      await quiz.getByText("2 of 3").click(); // beside everything
       await p.keyboard.press("1");
       await quiz.getByText("Not quite.").waitFor();
       await p.keyboard.press("Enter");
@@ -280,7 +299,18 @@ test(
       await p.getByRole("button", { name: "Show the answer" }).click();
       await p.getByRole("button", { name: "Open what explains it" }).click();
       await p.getByRole("tab", { name: "A lecture on slopes", selected: true }).waitFor();
-      assert.deepEqual(a.errors, []);
+      // Ask is open there with its answers. It would leave the questions no room, and stand under them.
+      const ask = p.getByRole("region", { name: "Ask", exact: true });
+      await p.keyboard.press("Alt+q");
+      await ask.waitFor();
+      await p.getByRole("button", { name: "Check yourself" }).waitFor();
+      await p.keyboard.press("Alt+Shift+Q");
+      await p.getByRole("tab", { name: "A lecture on slopes", selected: false }).waitFor();
+      await ask.waitFor({ state: "hidden" });
+      assert.deepEqual(
+        a.errors.filter((e) => !/api.ask$/.test(e)),
+        [],
+      );
     } finally {
       await a.browser.close();
     }

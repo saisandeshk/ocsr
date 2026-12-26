@@ -42,8 +42,10 @@ export const room = (steps: { no?: string }[]) => {
   return most ? `calc(${most}ch + 14px)` : "0px";
 };
 /** What there is for a step, in a few words: "Video, slides and 3 readings". */
-export function inShort(links: Pick<RouteLink, "kind">[]) {
+export function inShort(links: Pick<RouteLink, "kind" | "title" | "at">[]) {
   if (!tells(links)) return "";
+  // A section of a book: its page.
+  if (links.length === 1 && links[0].at) return links[0].title;
   const all = [...Map.groupBy(links, (l) => l.kind)].map(([k, l]) =>
     l.length === 1 || looks[k].one === looks[k].many
       ? looks[k].one.toLowerCase()

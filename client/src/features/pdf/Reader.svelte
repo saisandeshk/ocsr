@@ -35,7 +35,7 @@
   import Pick from "./Pick.svelte";
   import Pinned from "./Pinned.svelte";
   import { Reading } from "./reading.svelte";
-  import { endingOf, type Spot } from "./text";
+  import { endingOf, headingAt, type Spot } from "./text";
   let { source, active }: { source: Source; active: boolean } = $props();
   let r = $state.raw<Reading | null>(null);
   let getting = $state.raw<{ got: number; total: number } | null>(null);
@@ -542,14 +542,12 @@
   /** Some pages as text, each under its printed number. From the heading they begin with, up to the one that ends them. */
   async function pages(book: Reading, from: number, to: number, first?: Heading, next?: Heading) {
     const out: string[] = [];
-    const find = (text: string, h?: Heading) => (h ? text.toLowerCase().indexOf(h.title.toLowerCase()) : -1);
     for (let n = from; n <= Math.min(to, from + 79, book.sizes.length); n++) {
-      let { text } = await book.words(n);
-      const end = n === next?.page ? find(text, next) : -1;
-      if (end > 0) text = text.slice(0, end);
-      const start = n === first?.page ? find(text, first) : -1;
-      if (start > 0) text = text.slice(start);
-      out.push(`[page ${book.label(n)}]\n${text.trim()}`);
+      const words = await book.words(n);
+      const start = first && n === first.page ? Math.max(0, headingAt(words, first)) : 0;
+      const end = next && n === next.page ? headingAt(words, next) : -1;
+      const text = words.text.slice(start, end > start || (!end && n > from) ? end : undefined).trim();
+      if (text) out.push(`[page ${book.label(n)}]\n${text}`);
     }
     return out.join("\n\n");
   }

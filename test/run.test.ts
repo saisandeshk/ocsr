@@ -99,6 +99,16 @@ after(async () => {
   await d.stop();
 });
 
+test("Python's threads sleep while they wait for each other, unless somebody wants it otherwise", async () => {
+  if (!has("python3")) return;
+  writeFileSync(join(d.home, "workspaces", w, "waits.py"), "import os\nprint(os.environ['OMP_WAIT_POLICY'])\n");
+  const r = await open(`/ws/run/${w}`);
+  r.send({ do: "run", n: 1, request: { path: "waits.py" } });
+  await r.until(() => r.states().at(-1)?.phase === "done");
+  assert.match(r.text(), new RegExp(process.env.OMP_WAIT_POLICY || "PASSIVE"));
+  r.close();
+});
+
 test("programs in many languages build, run and say hello", async (t) => {
   const all: [string, string, string][] = [
     ["gcc", "a.c", '#include <stdio.h>\nint main(void) { puts("hello from C"); return 0; }\n'],
@@ -167,6 +177,12 @@ test("a mistake is found where it is, and a crash says why", async () => {
     assert.equal(s.crash!.line, 3);
     assert.equal(s.crash!.frames[1].line, 7);
   }
+  // The stack is cleared first, so that what lies in the pointer by chance is null every time.
+  const unset = await run(
+    "unset.c",
+    "static void clear(void) { volatile long a[64]; for (int i = 0; i < 64; i++) a[i] = 0; }\nstatic void set(void) { int *p; *p = 1; }\nint main(void) { clear(); set(); }\n",
+  );
+  assert.match(unset.crash!.why!, /^`p` is used here, but it was never set to anything/, "not that it is null");
   const py = await run("oops.py", 'def f(x):\n    return x["b"]\n\nf({"a": 1})\n');
   assert.match(py.message!, /KeyError/);
   assert.equal(py.crash!.line, 2);

@@ -30,6 +30,14 @@ export function fetchDoc(ref: string): Promise<Doc> {
   }
   return p;
 }
+// What lies in the other tabs is there before one goes to it, and also when the line is gone.
+on("desk", ({ id }) =>
+  setTimeout(async () => {
+    for (const s of desk.sources.slice(0, 8))
+      if (desk.ws?.id === id && s.ref && /^(lesson|exercise|problem)$/.test(s.kind))
+        await fetchDoc(s.ref).catch(() => {});
+  }, 1500),
+);
 on("content", (e) => {
   if (!e.source) {
     coming.clear();

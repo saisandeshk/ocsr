@@ -3,6 +3,7 @@
 // what people write in cells that is not Python.
 import type { About, Answer, Question } from "./know.ts";
 import { compare } from "./merge.ts";
+import type { Shape } from "./types.ts";
 
 export type Kind = "code" | "text" | "raw";
 /** One cell of a text. Lines count from 1. */
@@ -359,6 +360,7 @@ export type Facts = {
   /** Which code it ran, as `printOf` says it: when another stands there now, the results are of before. */ ran?: string;
   /** The results are of the run before this one: nothing has come yet. */ old?: boolean;
   /** It waits for an answer. */ asks?: { prompt: string; secret: boolean };
+  /** What its lines made, counted from its first. */ made?: Shape[];
   /** The pictures a notebook keeps beside a text cell, by name: their refs. */ files?: Record<string, string>;
 };
 /** `id` is a name between desk and window, nobody sees it. */

@@ -5,28 +5,32 @@
 </script>
 
 <script lang="ts">
-  // "#/follow?url=…": the course that was found on a page, to choose from and to follow. "#/follow/<id>": a route of one's own, to
-  // change it. "#/follow": a new one, with nothing in it yet.
+  // "#/follow?url=…": the course that was found on a page, to choose from and to follow; "?book=…": the chapters of a book.
+  // "#/follow/<id>": a route of one's own, to change it. "#/follow": a new one, with nothing in it yet.
   import { ArrowUpRight, ChevronDown, Milestone } from "@lucide/svelte";
   import { untrack } from "svelte";
+  import type { BookCourse } from "../../../../shared/chapters";
+  import type { Course } from "../../../../shared/course";
   import { roadmap } from "../../core/atlas.svelte";
   import { openLink } from "../../core/desk.svelte";
-  import { go, route } from "../../core/router.svelte";
+  import { coming, go, route } from "../../core/router.svelte";
   import { fail, toast } from "../../core/toast.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu, { type Item } from "../../ui/Menu.svelte";
   import { openRoute, routeOf } from "../route/route.svelte";
-  import { followed, forget, keep, listOf, read, save, siteOf } from "./course.svelte";
+  import { openPdf } from "../pdf/open";
+  import { followed, forget, keep, listOf, read, readBook, save, siteOf, through, type Found } from "./course.svelte";
   import { Draft as Made } from "./draft.svelte";
   import Edit from "./Edit.svelte";
   import { looks } from "./kinds";
   void roadmap.load();
   const url = $derived(route.query.get("url") ?? "");
+  const book = $derived(route.query.get("book") ?? "");
   const id = $derived(route.id);
-  const place = $derived(id || url);
+  const place = $derived(id || url || (book && "book:" + book));
   const known = $derived(id ? routeOf(id) : undefined);
-  const site = $derived(siteOf(url || known?.own?.url || ""));
+  const site = $derived(book ? "This book" : siteOf(url || known?.own?.url || ""));
   let draft = $state<Draft>();
   let failed = $state("");
   let busy = $state(false);
@@ -41,9 +45,10 @@
     // Another window has changed it, and here nothing was touched: then it begins from there.
     const late = mine && known?.own && known.own.changed !== mine.changed && !untrack(() => mine.touched);
     if (mine && !late) return;
-    if (url) {
+    if (url || book) {
       let live = true;
-      read(url).then(
+      const found: Promise<Found<Course | BookCourse>> = book ? readBook(book) : read(url);
+      found.then(
         ({ course, path }) => {
           if (live) begin(Made.of(course, path));
         },
@@ -65,13 +70,14 @@
       draft = d;
     }
   });
-  const had = $derived(url ? followed(url) : undefined);
+  const had = $derived(url ? followed(url) : book ? through(book) : undefined);
   let anyway = $state("");
-  const empty = $derived(!!draft && !!url && !draft.steps.length);
+  const empty = $derived(!!draft && !!(url || book) && !draft.steps.length);
 
   /** With `over` it takes the place of what another window has made of the route meanwhile. */
   async function done(over = false) {
-    if (!draft || busy) return;
+    // Until the next screen has been fetched this one still stands: a second press would make a second route.
+    if (!draft || busy || coming.path) return;
     busy = true;
     try {
       if (known) await openRoute(await save(known.id, draft.out(), over ? undefined : draft.changed));
@@ -93,7 +99,7 @@
     if (history.length > 1) history.back();
     else go("/");
   }
-  const open = () => void openLink(url).catch(fail);
+  const open = () => void (book ? openPdf({ id: book, title: draft?.title ?? "" }) : openLink(url)).catch(fail);
   /** A page on which nothing was found can still be the first step of a route that one puts together. */
   function bare() {
     const d = new Made();
@@ -119,14 +125,22 @@
 
 <svelte:window onkeydown={key} />
 {#if failed}<Blank page alert title="{site} could not be read">
-    {failed}{#snippet action()}<Button onclick={() => again++}>Try again</Button><Button look="quiet" onclick={open}>
-        Open it as a website
-      </Button>{/snippet}
+    {failed}{#snippet action()}<Button onclick={() => again++}>Try again</Button>{#if url}<Button
+          look="quiet"
+          onclick={open}
+        >
+          Open it as a website
+        </Button>{/if}{/snippet}
   </Blank>
-{:else if had && anyway !== url}<Blank page title="You follow this course already">
+{:else if had && anyway !== place}<Blank page title="You follow this {book ? 'book' : 'course'} already">
     It is your route “{had.title}”.{#snippet action()}<Button look="solid" onclick={() => void openRoute(had)}>
         Open the route
-      </Button><Button look="quiet" onclick={() => (anyway = url)}>Follow it once more</Button>{/snippet}
+      </Button><Button look="quiet" onclick={() => (anyway = place)}>Follow it once more</Button>{/snippet}
+  </Blank>
+{:else if empty && book}<Blank page title="This book does not say what is in it">
+    Its file has no contents, and the desk found no headings on its pages.{#snippet action()}<Button onclick={open}>
+        Open the book
+      </Button>{/snippet}
   </Blank>
 {:else if empty}<Blank page title="No course was found on this page">
     The desk looks for a schedule, a list of lectures, or the contents of a book. A route can also be put together by
@@ -141,7 +155,9 @@
     <article>
       <header>
         <p class="eyebrow">
-          <Milestone size={15} strokeWidth={1.75} />{#if url || known?.own?.url}<button
+          <Milestone size={15} strokeWidth={1.75} />{#if book}<button class="site" onclick={open}>
+              <span class="cut">Book</span><ArrowUpRight size={13} strokeWidth={1.75} />
+            </button>{:else if url || known?.own?.url}<button
               class="site"
               onclick={() => void openLink(url || known!.own!.url!).catch(fail)}
             >
@@ -164,7 +180,7 @@
             class="title"
             rows="1"
             bind:value={draft.title}
-            autofocus={!url && !id}
+            autofocus={!place}
             maxlength="200"
             placeholder="Name of the route"
             aria-label="Name of the route"
@@ -173,7 +189,7 @@
               e.key === "Enter" && !e.ctrlKey && !e.metaKey && (e.preventDefault(), e.currentTarget.blur())}></textarea>
           <p class="sum">
             {#if draft.wanted}{draft.says}{draft.stages.length > 1 ? `, in ${draft.stages.length} stages` : ""}
-            {:else if url}Nothing of it is chosen
+            {:else if url || book}Nothing of it is chosen
             {:else}Paste links below, or open something and choose “Add what is open here to a route” in the palette{/if}
           </p>
           {#if draft.kinds.length > 1 || draft.kinds.some((k) => !k.on)}<div
@@ -190,7 +206,7 @@
                     </small>{/if}
                 </button>{/each}
             </div>{/if}{:else}<p class="wait">
-            Reading {listOf(url) ? "the playlist" : site}<span></span>
+            Reading {listOf(url) ? "the playlist" : book ? "the book" : site}<span></span>
           </p>{/if}
       </header>
       {#if draft}<div class="bar">
@@ -198,13 +214,13 @@
             look="path"
             size="l"
             {busy}
-            disabled={!draft.title.trim() || (!!url && !draft.wanted)}
+            disabled={!draft.title.trim() || (!!(url || book) && !draft.wanted)}
             onclick={() => done()}
           >
-            {url ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
+            {url || book ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
           </Button><Button look="quiet" size="l" onclick={leave}>{known ? "Leave it as it was" : "Not now"}</Button>
         </div>
-        <Edit {draft} full={!url} />{/if}
+        <Edit {draft} full={!url && !book} />{/if}
     </article>
   </div>{/if}
 

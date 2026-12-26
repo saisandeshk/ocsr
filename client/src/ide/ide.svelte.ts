@@ -201,7 +201,10 @@ class Ide {
     this.dir = w.dir || "";
     // Where its tabs and its open folders are, should the tree not reach that far down.
     this.deep = new Set(foldersOf(s));
-    const [, came] = await Promise.all([this.lib(), this.refresh()]);
+    // The files are shown when there is an editor for them: one that is clicked before that would open in tabs that are thrown away.
+    const files = this.askTree();
+    await this.lib();
+    const came = this.ws === w.id && (await this.refresh(files));
     if (this.ws !== w.id) return;
     if (!came) {
       // Without its files no tab can be told from a deleted one: nothing is opened, and so nothing is kept in place of what was.
@@ -229,6 +232,7 @@ class Ide {
     if (this.ws === w.id) {
       await this.rescue();
       emit("ide", { id: w.id });
+      setTimeout(() => this.ws === w.id && void this.fetchOthers(w.id), 1000);
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
       if (w.view === "code" && document.activeElement === document.body) this.offer();
     }
@@ -252,6 +256,7 @@ class Ide {
     this.at = 0;
     this.tree = [];
     this.known.clear();
+    this.others.clear();
     this.names = null;
     this.naming = 0;
     this.loading.clear();
@@ -355,14 +360,16 @@ class Ide {
         at: 0,
       }));
   }
-  async refresh() {
+  private askTree() {
+    const open = [...this.deep].slice(-400);
+    const url = treeOf(this.ws, open);
+    const tree = url.length < 8000 ? api.get<Entry[]>(url) : api.post<Entry[]>(`/workspaces/${this.ws}/tree`, { open });
+    return tree.catch(() => null);
+  }
+  async refresh(asked?: Promise<Entry[] | null>) {
     const ws = this.ws;
     if (!ws) return false;
-    const open = [...this.deep].slice(-400);
-    const url = treeOf(ws, open);
-    const tree = await (
-      url.length < 8000 ? api.get<Entry[]>(url) : api.post<Entry[]>(`/workspaces/${ws}/tree`, { open })
-    ).catch(() => null);
+    const tree = await (asked ?? this.askTree());
     if (!tree || ws !== this.ws) return false;
     const known = new Map<string, Entry>();
     let cut = false;
@@ -435,7 +442,13 @@ class Ide {
     if (known && !anyway) return known;
     const job = (async () => {
       const ws = this.ws;
-      const [f] = await Promise.all([api.get(this.docs.url(path) + (anyway ? "?text=1" : "")), this.lib()]);
+      const kept = this.others.get(path);
+      this.others.delete(path);
+      const now = !anyway && kept && kept.at === this.known.get(path)?.at;
+      const [f] = await Promise.all([
+        now ? kept : api.get(this.docs.url(path) + (anyway ? "?text=1" : "")),
+        this.lib(),
+      ]);
       if (ws !== this.ws) throw new DOMException("", "AbortError");
       if (typeof f.text !== "string") return null;
       const again = this.docs.all.get(path);
@@ -454,6 +467,17 @@ class Ide {
     });
     this.loading.set(path, job);
     return job;
+  }
+  /** Files in tabs that nobody has looked at yet, as they were on the disk. The tree says whether they still are. So they open at once,
+   *  and also when the line is gone. */
+  private others = new Map<string, any>();
+  private async fetchOthers(ws: string) {
+    for (const { path, virtual, doc } of this.tabs.slice(0, 16)) {
+      if (virtual || doc || this.others.has(path) || (this.known.get(path)?.size ?? Infinity) > 200_000) continue;
+      const f = await api.get(this.docs.url(path)).catch(() => null);
+      if (this.ws !== ws) return;
+      if (f) this.others.set(path, f);
+    }
   }
   /** The file reads as another kind of text now. */
   private anew(d: Doc) {
@@ -667,7 +691,7 @@ class Ide {
         if (v) e.restoreViewState(v);
         else if (at && at[0] <= m.getLineCount()) {
           e.setPosition({ lineNumber: at[0], column: at[1] });
-          e.setScrollTop(e.getTopForLineNumber(at[2]));
+          e.setScrollTop(at[2] > 1 ? e.getTopForLineNumber(at[2]) : 0); // over the first line is some air
         }
       }
     }

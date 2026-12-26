@@ -159,12 +159,14 @@
     if (e.key === "Enter" && !e.shiftKey) {
       if ((e.target as HTMLElement).closest("button")) return;
       e.preventDefault();
-      if (typing) words[at]?.trim() && void answer(words[at]);
+      if (field) words[at]?.trim() && void answer(words[at]);
       else if (given !== undefined) void go(next);
       else if (over) back();
       return;
     }
     if (typing) return;
+    // The page has one field. Letters typed after a click beside it are meant for that.
+    if (field && /^\S$/u.test(e.key)) return field.focus({ preventScroll: true });
     const n = Number(e.key) - 1;
     if (item?.kind === "pick" && given === undefined && n >= 0 && n < 4) {
       e.preventDefault();
@@ -202,8 +204,16 @@
   const goOn = $derived(about?.kind === "video" ? "Go on watching" : "Go on reading");
 </script>
 
+<!-- It can hold the focus itself: a click on its margin does not take the keys away. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="quiz" aria-label="Questions" bind:this={root} onkeydown={key} style:--read="{prefs.readSize}px">
+<section
+  class="quiz"
+  aria-label="Questions"
+  tabindex="-1"
+  bind:this={root}
+  onkeydown={key}
+  style:--read="{prefs.readSize}px"
+>
   {#if gone}<Blank title="These questions are gone" alert>{gone}</Blank>
   {:else if quiz && !items.length && quiz.error}<Blank title="No questions came" alert>
       {quiz.error}{#snippet action()}<Button icon={RotateCw} onclick={more}>Try again</Button>{/snippet}
@@ -353,7 +363,8 @@
     flex-direction: column;
     height: 100%;
     background: var(--surface);
-    container-type: inline-size;
+    outline: none;
+    container-type: size;
   }
   header {
     flex: none;
@@ -430,7 +441,7 @@
   article {
     width: min(652px, 100cqw - 48px);
     margin: 0 auto;
-    padding: max(26px, 7vh) 0 32px;
+    padding: clamp(12px, 7cqh, 64px) 0 32px;
   }
   .q {
     font-size: calc(var(--read) + 3px);

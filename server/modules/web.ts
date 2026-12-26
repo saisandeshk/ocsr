@@ -18,6 +18,7 @@ import {
   type Look,
   type Transcript,
   type VideoFacts,
+  filmsIn,
 } from "../../shared/web.ts";
 import { decoded, lastOf } from "../../shared/pdf.ts";
 import type { App } from "../app.ts";
@@ -243,7 +244,9 @@ export const text = (r: Pick<Got, "headers" | "body">) => {
 
 export async function look(href: string, o: Options = {}): Promise<Look> {
   const r = await get(href, { ...o, want: /html/ });
-  const { title, icon } = readPage(text(r), r.url);
+  const html = /html/.test(r.type) ? text(r) : "";
+  const { title, icon } = readPage(html, r.url);
+  const films = r.status < 400 ? filmsIn(html, r.url).slice(0, 20) : [];
   const p =
     icon && /html/.test(r.type)
       ? await get(icon, { ...o, ms: 3000, limit: 64 << 10, want: /^image\// }).catch(() => null)
@@ -254,6 +257,7 @@ export async function look(href: string, o: Options = {}): Promise<Look> {
     // A file is known by its name.
     title: r.status >= 400 ? "" : /html/.test(r.type) ? title : nameIn(r.headers) || lastOf(new URL(r.url)),
     type: r.type,
+    ...(films.length ? { films } : {}),
     icon:
       p?.status === 200 && p.body.length && p.body.length < 64 << 10
         ? `data:${p.type};base64,${p.body.toString("base64")}`

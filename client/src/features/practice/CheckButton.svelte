@@ -3,7 +3,7 @@
   import { run } from "../../core/commands.svelte";
   import Button from "../../ui/Button.svelte";
   import { checker } from "./checker.svelte";
-  const done = $derived(!!checker.now?.total && checker.now.passed === checker.now.total);
+  const done = $derived(!!checker.now?.total && checker.now.passed === checker.now.total && !checker.stale);
 </script>
 
 <span class={{ done }}>

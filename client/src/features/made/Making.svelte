@@ -8,6 +8,7 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { prefs } from "../../core/prefs.svelte";
+  import { fail } from "../../core/toast.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { fetchDoc, thing } from "../lesson/docs";
@@ -47,6 +48,12 @@
       }),
     );
   });
+  let busy = $state(false);
+  async function again() {
+    busy = true;
+    await makings.again(source).catch(fail);
+    busy = false;
+  }
   const draw = (text: string) => (node: HTMLElement) => {
     void version;
     node.innerHTML = html(text, desk.ws!.id);
@@ -87,11 +94,8 @@
         alert
         title={m?.step === "none" ? "Nothing to program here" : "It did not work out"}
       >
-        {gone || m?.why}{#snippet action()}{#if m?.step === "failed"}<Button
-              icon={RotateCw}
-              onclick={() => desk.shut(source.id)}
-            >
-              Close
+        {gone || m?.why}{#snippet action()}{#if m?.step === "failed"}<Button icon={RotateCw} {busy} onclick={again}>
+              Try again
             </Button>{/if}{/snippet}
       </Blank>
     {:else}<div class="page">

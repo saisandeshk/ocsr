@@ -1,6 +1,7 @@
 // "Give me an exercise": for the chapter, the section or the page one has just been through, or another one like the last.
 import type { Made, MadeLang, Making, Wish } from "../../../../shared/made";
 import type { About } from "../../../../shared/quiz";
+import type { Source } from "../../../../shared/types";
 import { tongueOf } from "../../../../shared/tongue";
 import { api } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
@@ -55,6 +56,16 @@ class Makings {
     const m = await api.post<Making>("/made", o);
     this.now[m.id] ??= m;
     desk.add({ kind: "making", ref: m.id, title: o.about.title, by: o.about.of });
+  }
+  /** One that did not work out is tried once more, in the same tab. */
+  async again(tab: Source) {
+    const m = await api.post<Making>(`/made/making/${tab.ref}/again`);
+    this.now[m.id] ??= m;
+    const n: Source = { ...tab, id: crypto.randomUUID().slice(0, 8), ref: m.id };
+    desk.set({
+      sources: desk.sources.map((s) => (s.id === tab.id ? n : s)),
+      ...(desk.ws?.active === tab.id ? { active: n.id } : {}),
+    });
   }
   async open(m: Pick<Made, "ref">) {
     desk.add(thing(await fetchDoc(m.ref)));

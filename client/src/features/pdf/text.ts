@@ -272,6 +272,28 @@ function starts(r: Row, before: Row) {
   );
 }
 
+/** Where a heading stands in the text of its page, or -1. Its words often stand there before it, in a sentence or under a figure: the
+ *  heading is a line of its own, behind its number if it has one. A long one goes on in the next line. */
+export function headingAt(w: Words, h: { no?: string; title: string }): number {
+  const plain = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const title = plain(h.title);
+  const named = plain(`${h.no ?? ""} ${h.title}`);
+  let found = { at: -1, sure: 0 };
+  w.rows.forEach((r, i) => {
+    const line = plain(r.line.text);
+    if (!line) return;
+    const both = plain(`${line} ${w.rows[i + 1]?.line.text ?? ""}`);
+    const over = (t: string) => t.startsWith(line + " ") && both.startsWith(t);
+    const sure = h.no && line.startsWith(named) ? 4 : line === title ? 3 : over(named) ? 2 : over(title) ? 1 : 0;
+    if (sure > found.sure) found = { at: r.line.at, sure };
+  });
+  return found.at;
+}
+
 export type Part = { page: number; words: Words; from: number; to: number };
 type Piece = Part & { row: Row; text: string; a: number; code: boolean };
 

@@ -101,10 +101,15 @@ export function lookC(text: string): string | null {
   return odd ? `it uses ${odd[0].replace(/\s*\($/, "")}` : null;
 }
 
+type Asked = { about: About; text: string; lang: MadeLang; wish?: Wish };
 export class Maker {
   private app: App;
   private now = new Map<string, Making>();
   private stops = new Map<string, AbortController>();
+  /** What is being made at this moment, by what was asked for: whoever presses twice gets one, and pays for one. */
+  private going = new Map<string, Making>();
+  /** What was asked for, as long as `now` knows it. */
+  private wishes = new Map<string, Asked>();
   readonly dir: string;
   constructor(app: App) {
     this.app = app;
@@ -277,13 +282,25 @@ export class Maker {
   stop(id: string) {
     this.stops.get(id)?.abort();
     this.now.delete(id);
+    for (const [key, m] of this.going) if (m.id === id) this.going.delete(key);
   }
-  start(o: { about: About; text: string; lang: MadeLang; wish?: Wish }): Making {
+  /** The same once more, for one that did not work out. */
+  again(id: string) {
+    this.making(id);
+    return this.start(this.wishes.get(id)!);
+  }
+  start(o: Asked): Making {
     this.app.use<Mind>("mind").ready();
+    const key = JSON.stringify([o.about.scope, o.lang, o.wish, o.text]);
+    const same = this.going.get(key);
+    if (same) return same;
     const id = randomUUID().slice(0, 12);
     const m: Making = { id, about: o.about, lang: o.lang, step: "writing" };
     this.now.set(id, m);
+    this.going.set(key, m);
+    this.wishes.set(id, o);
     while (this.now.size > 40) this.now.delete(this.now.keys().next().value!);
+    for (const k of this.wishes.keys()) if (!this.now.has(k)) this.wishes.delete(k);
     const stop = new AbortController();
     this.stops.set(id, stop);
     let told = 0;
@@ -295,7 +312,10 @@ export class Maker {
     };
     void this.make(m, o, tell, stop.signal)
       .catch((e: Error) => tell({ step: "failed", why: e.message }))
-      .finally(() => this.stops.delete(id));
+      .finally(() => {
+        this.stops.delete(id);
+        if (this.going.get(key) === m) this.going.delete(key);
+      });
     return m;
   }
   private async make(
@@ -358,7 +378,7 @@ export class Maker {
         if (round >= MENDINGS)
           return tell({
             step: "failed",
-            why: "Its tests and its solution did not agree, also after they were put right twice. Ask for another one.",
+            why: "Its tests and its solution did not agree, also after they were put right twice.",
           });
         tell({ step: "mending" });
         const again = await mind.think({
@@ -370,8 +390,7 @@ export class Maker {
         if (again.wrong) return tell({ step: "failed", why: again.wrong });
         const { last: _, nothing: __, ...change } = partsOf(again.answer);
         p = { ...p, ...change };
-      } else if (round >= MENDINGS || !p.last)
-        return tell({ step: "failed", why: "What came was no exercise. Ask for another one." });
+      } else if (round >= MENDINGS || !p.last) return tell({ step: "failed", why: "What came was no exercise." });
       else {
         const again = await mind.think({ system, text, signal });
         if (signal.aborted) return;
@@ -435,6 +454,7 @@ export default function (app: App) {
   app.offer("made", maker);
   app.route("GET", "/api/made", () => maker.list());
   app.route("GET", "/api/made/making/:id", (c) => maker.making(c.params.id));
+  app.route("POST", "/api/made/making/:id/again", (c) => maker.again(c.params.id));
   app.route("DELETE", "/api/made/making/:id", (c) => (maker.stop(c.params.id), { ok: true }));
   app.route("DELETE", "/api/made/kept/:name", (c) => (maker.drop(c.params.name), { ok: true }));
   app.route("POST", "/api/made", async (c) => {

@@ -200,18 +200,25 @@ def mine(name):
     if name in files:
         return files[name]
     files[name] = None
-    path = os.path.realpath(name)
-    if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
-        try:
-            with open(path, "rb") as f:
-                text = f.read(2_000_000)
-            if any(a.encode() in text for a in ARRAYS) or b"shape" in text:
-                import ast
+    path, text, cell = name, "", name.startswith("<cell ")
+    try:
+        if cell:
+            import linecache
 
-                files[name] = (path, ast.parse(text), None)
-                files[name] = (*files[name][:2], Reader(files[name][1]).scopes)
-        except Exception:
-            pass
+            # What a cell works with was imported in another.
+            text = "".join(linecache.getlines(name)) if any(a in sys.modules for a in ARRAYS) else ""
+        else:
+            path = os.path.realpath(name)
+            if path.startswith(folder + os.sep) and not any(p in path for p in ("site-packages", "/lib/python", "/.venv/")):
+                with open(path, "rb") as f:
+                    text = f.read(2_000_000).decode(errors="replace")
+        if text and (cell or "shape" in text or any(a in text for a in ARRAYS)):
+            import ast
+
+            tree = compile(text, name, "exec", ast.PyCF_ONLY_AST | ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True)
+            files[name] = (path, tree, Reader(tree).scopes)
+    except Exception:
+        pass
     return files[name]
 
 
@@ -259,6 +266,10 @@ def look(step, frame):
 
 
 def started(code, _=None, frame=None):
+    # The body of a class makes no arrays, nor does a module that is only imported, as a rule. A large project imports hundreds,
+    # and none of them is read before one of its functions runs.
+    if not code.co_flags & 1 and (code.co_name != "<module>" or (frame or sys._getframe(2)).f_globals.get("__name__") != "__main__"):
+        return LEAVE
     s = scope_of(code)
     if s is None:
         return LEAVE
@@ -352,7 +363,8 @@ def seen_in(frame, tree):
 
 
 def hold(frame, path):
-    value = reach(frame, path) if path else None
+    # What a module has, `torch.inf`, is the same always.
+    value = reach(frame, path) if path and not isinstance(reach(frame, path[:1]), type(sys)) else None
     said = describe(value, True) or many(value)
     if not said and type(value) in (int, float, bool):
         said = (repr(value), "")
@@ -429,10 +441,8 @@ def begin(to, where):
         left -= 1
         if left < 0:
             return sys.settrace(None) if isinstance(out, (str, int)) else None
-        s = calm(scope_of)(frame.f_code)
-        if s is None or s.calls > 20:
-            return None
         calm(started)(frame.f_code, 0, frame)
-        return inside
+        s = scopes.get(frame.f_code)
+        return inside if s and s.calls <= 20 else None
 
     sys.settrace(outside)

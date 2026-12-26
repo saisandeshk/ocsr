@@ -16,8 +16,8 @@ export const starters: Record<string, Starter> = {
   markdown: { name: "notes.md", text: "" },
   notebook: { name: "notebook.ipynb", text: "# %%\n", at: [2, 1] },
 };
-/** Where one begins to write in the file of an exercise: over the first `pass`, with a comment that says no more than "here", or behind
- *  the task when the file ends with it. Nowhere in a text that is a program already. */
+/** Where one begins to write in the file of an exercise: over the first `pass` (in C over the lines that only keep the compiler quiet), with
+ *  a comment that says no more than "here", or behind the task when the file ends with it. Nowhere in a text that is a program already. */
 export function blank(text: string): { line: number; column: number; endLine?: number; endColumn?: number } | null {
   const lines = text.trimEnd().split("\n");
   const end = (i: number) => lines[i].trimEnd().length + 1;
@@ -28,6 +28,14 @@ export function blank(text: string): { line: number; column: number; endLine?: n
     const bare = /^\s*# TODO(?:: *(?:write your solution here|implement)?\.?)?\s*$/.test(lines[at - 1] ?? "");
     const from = bare ? at - 1 : at;
     return { line: from + 1, column: lines[from].search(/\S/) + 1, endLine: at + 1, endColumn: end(at) };
+  }
+  const here = (l = "") => /^\s+(?:\/\*|\/\/) *your (?:code|solution)(?: goes)?(?: here)?\.? *(?:\*\/)?\s*$/i.test(l);
+  const quiet = (l = "") => /^\s+(?:\(void\) *\w+ *[,;]\s*)+$/.test(l);
+  const c = lines.findIndex((l) => here(l) || quiet(l));
+  if (c >= 0) {
+    let to = c;
+    while (quiet(lines[to + 1])) to++;
+    return { line: c + 1, column: lines[c].search(/\S/) + 1, endLine: to + 1, endColumn: end(to) };
   }
   const last = lines.length - 1;
   if (!/^\s*(?:#|--)|"""$/.test(lines[last])) return null;

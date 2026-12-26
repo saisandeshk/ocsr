@@ -65,6 +65,7 @@ describe("lines with numbers", () => {
     assert.deepEqual(named("print(f'{i:7d}/{max_steps:7d}: {loss.item():.4f}')", 3), ["i", "max steps", "loss"]);
     assert.deepEqual(named(`print("a, b", round(losses["val"].mean().item(), 3), end="")`, 1), ["val"]);
     assert.deepEqual(named("print(sum(losses) / len(losses))", 1), ["losses"]);
+    assert.deepEqual(named("print(k, 1.5 / (k + 1))", 2), ["k", ""]);
     const { charts: c } = drawn(
       times(8, (i) => `${i} ${(2 / (i + 1)).toFixed(4)}`),
       "print(k, loss.data)",
@@ -186,10 +187,10 @@ const pythons = [
 
 describe("the recorder of shapes", () => {
   /** Runs a program with it, by itself. */
-  function record(python: string, program: string) {
+  function record(python: string, program: string, more: Record<string, string> = {}) {
     const dir = scratch("ocsr-shapes");
     mkdirSync(join(dir, "room"));
-    writeFileSync(join(dir, "main.py"), program);
+    for (const [name, text] of Object.entries({ ...more, "main.py": program })) writeFileSync(join(dir, name), text);
     const file = join(dir, "room", "shapes.jsonl");
     let said = "";
     try {
@@ -199,7 +200,7 @@ describe("the recorder of shapes", () => {
         stdio: "pipe",
         env: {
           PATH: process.env.PATH,
-          PYTHONPATH: join(root, "server/modules/run/along"),
+          PYTHONPATH: join(root, "native/along"),
           OCSR_SHAPES: file,
           OCSR_SHAPES_OF: dir,
         },
@@ -219,7 +220,7 @@ describe("the recorder of shapes", () => {
   }
   for (const python of new Set(pythons))
     test(`each line with what it made: ${execFileSync(python, ["--version"], { encoding: "utf8" }).trim()}`, () => {
-      const { last, said, lines } = record(python, ARRAYS + "bad = out @ pair[0]\n");
+      const { last, said, lines } = record(python, ARRAYS + "import math; bad = out @ pair[0 if math.inf else 1]\n");
       const one = (key: string) =>
         (last.get(key) as [string, string, string][] | undefined)?.map((v) => v.slice(0, 2).join(" "));
       assert.deepEqual(one("11 given"), ["x (8, 4)", "w (4, 5)"]);
@@ -247,6 +248,18 @@ describe("the recorder of shapes", () => {
     );
     assert.equal(said, "2 False\n");
     assert.deepEqual(lines, []);
+  });
+  test("a module of the reader's own says what its functions made, and is not read before one of them runs", () => {
+    const more = {
+      "arrays.py": ARRAYS.slice(0, ARRAYS.indexOf("for step")),
+      "idle.py": "shape = 1\ndef never():\n    return shape\n",
+    };
+    const main = "import idle\nfrom arrays import Array, layer\nshape = layer(Array(2, 4), Array(4, 5))\n";
+    const { lines } = record("/usr/bin/python3", main, more);
+    const in_ = (f: string) => lines.filter((l) => l.f.endsWith(f)).map((l) => `${l.l} ${l.k}`);
+    assert.ok(in_("arrays.py").includes("16 set") && in_("arrays.py").includes("18 back"), String(in_("arrays.py")));
+    assert.deepEqual(in_("main.py"), ["3 set"]);
+    assert.deepEqual(in_("idle.py"), []);
   });
   test("loops that do little are not slower for it", () => {
     const program = `import time\nshape = 0\nt = time.perf_counter()\nfor i in range(2_000_000):\n    shape += i\nprint(time.perf_counter() - t)\n`;
@@ -314,6 +327,24 @@ describe("in a desk", () => {
     assert.equal(state.crash?.line, 28);
     assert.deepEqual(state.crash?.frames[0].values, [{ name: "out", text: "(8, 7)" }]);
   });
+  test("a program that writes nonsense in the place of the recorder harms nobody", async () => {
+    const lines = [
+      '{"f": 1}',
+      "[]",
+      "null",
+      "not JSON",
+      '{"f": "/etc/passwd", "l": 1, "k": "set", "v": [["a", "b", "c"]]}',
+    ];
+    const own = (v: string, k = "set") => `{"f": "' + os.path.abspath(__file__) + '", "l": 2, "k": "${k}", "v": ${v}}`;
+    lines.push(own('"boom"'), own('[["a", 1, 2]]'), own('[["x", "(1, 2)`", ""]]'), own("7", "crash"));
+    const text = `import os\nx = 1\nopen(os.environ["OCSR_SHAPES"], "a").write('${lines.join("\\n")}\\n')\nx / 0\n`;
+    const { state, shapes } = await run("nonsense.py", text);
+    assert.equal(state.crash?.what, "ZeroDivisionError");
+    assert.deepEqual(
+      [...shapes.values()].map((s) => [s.line, s.text, s.of]),
+      [[2, "x = 1", [["x", "(1, 2) ", ""]]]],
+    );
+  });
   test("a check says what the lines made in the first test that fails, or in the last one", async () => {
     const at = (n: string) => join(d.home, "workspaces", w, "tests", n);
     mkdirSync(at(""), { recursive: true });
@@ -365,7 +396,7 @@ def test_three():
     const list = data as Before[];
     assert.equal(list.length, 2);
     assert.match(list[0].change, /4\.5 → 3\.5/);
-    assert.equal(list[1].change, "");
+    assert.equal(list[1].change, null);
     const old = await d.api("GET", `/run/${w}/curves/${list[1].at}?path=train.py`);
     assert.match(old.data.program, /4\.5/);
     const shell = await run("count.sh", 'for i in 1 2 3 4 5 6; do echo "round $i score 0.$i"; done\n');

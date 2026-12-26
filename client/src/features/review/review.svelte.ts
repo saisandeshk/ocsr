@@ -3,7 +3,8 @@ import { SvelteSet } from "svelte/reactivity";
 import type { Asked, Card, Grade, Rebuild, Session, Summary } from "../../../../shared/review";
 import { api } from "../../core/api";
 import { on } from "../../core/events.svelte";
-import { fail } from "../../core/toast.svelte";
+import { sure } from "../../core/sure";
+import { fail, toast } from "../../core/toast.svelte";
 
 export const solvedOn = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
@@ -38,7 +39,7 @@ class Review {
     on("reconnected", () => void this.load());
     on("again", () => void this.look());
     on("graded", ({ id, grade, told }) => {
-      void api.post("/review/grade", { id, grade }, { keepalive: true }).then((r) => told?.(r), fail);
+      void sure("post", "/review/grade", { id, grade }).then((r) => told?.(r), fail);
     });
     requestIdleCallback(() => void this.load(), { timeout: 4000 });
     setInterval(() => !document.hidden && void this.load(), 5 * 60_000);
@@ -66,6 +67,8 @@ class Sitting {
   said = $state("");
   /** The answer you wrote to this one. */
   words = $state("");
+  /** The last answer was written, not only thought: the next question takes the cursor. */
+  writes = false;
   /** Trying what is known of a topic, without putting anything on the calendar. */
   check: string;
   topic: string;
@@ -122,7 +125,8 @@ class Sitting {
       if (n !== this.turn) return;
       this.now = a;
       this.since = performance.now();
-      for (const x of this.cards.slice(this.at + 1, this.at + 4)) void this.text(x.id).catch(() => {});
+      // Enough of them that a line which is gone for a while does not end the session.
+      for (const x of this.cards.slice(this.at + 1, this.at + 10)) void this.text(x.id).catch(() => {});
     } catch (e: any) {
       // A question whose lesson has changed is gone; the session goes on without it.
       if (n !== this.turn) return;
@@ -131,10 +135,19 @@ class Sitting {
         return this.show();
       }
       this.failed = e.message;
+      if (e.status) return;
+      const off = on("reconnected", () => {
+        off();
+        if (n !== this.turn) return;
+        this.failed = "";
+        void this.show();
+      });
     }
   }
   turnOver() {
-    if (this.now) this.open = true;
+    if (!this.now) return;
+    this.writes = !!this.words.trim();
+    this.open = true;
   }
   async grade(g: Grade) {
     const c = this.now;
@@ -149,9 +162,11 @@ class Sitting {
       this.cards = [...this.cards, { ...c }];
     } else if (again) this.again.delete(c.id);
     if (!this.check && !again) {
-      void api
-        .post<{ due: number; in: string }>("/review/grade", { id: c.id, grade: g, ms })
-        .then((r) => (this.said = g === 1 ? "comes once more today" : "is back in " + r.in), fail);
+      void sure<{ due: number; in: string }>("post", "/review/grade", { id: c.id, grade: g, ms }).then(
+        // Only while it is still the last one: after a break they all come at once.
+        (r) => this.done.at(-1)?.card === c && (this.said = g === 1 ? "comes once more today" : "is back in " + r.in),
+        fail,
+      );
     }
     this.at++;
     await this.show();
@@ -161,7 +176,7 @@ class Sitting {
     if (!last) return;
     const counted = this.done.filter((d) => d.card.id === last.card.id).length === 1;
     if (!this.check && counted) {
-      const { id } = await api.post<{ id: string | null }>("/review/undo");
+      const { id } = await sure<{ id: string | null }>("post", "/review/undo");
       if (!id) return;
     }
     this.done = this.done.slice(0, -1);
@@ -173,11 +188,23 @@ class Sitting {
     await this.show();
     this.open = true;
   }
+  /** Never again, unless it is taken back at once. */
   async later_() {
     const c = this.now;
     if (!c || this.check) return;
-    await api.patch("/review/cards", { id: c.id, suspended: true }).catch(fail);
-    this.cards = this.cards.filter((x) => x.id !== c.id);
+    const rest = (suspended: boolean) => sure("patch", "/review/cards", { id: c.id, suspended });
+    rest(true).catch(fail);
+    this.cards = this.cards.filter((x, k) => k < this.at || x.id !== c.id);
+    toast("It will not be asked again", {
+      action: {
+        label: "Undo",
+        run: () => {
+          rest(false).catch(fail);
+          this.cards = this.cards.toSpliced(this.at, 0, c);
+          void this.show();
+        },
+      },
+    });
     await this.show();
   }
 }

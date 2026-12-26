@@ -14,7 +14,8 @@ await Promise.all(
       const p = join(dist, f);
       const b = readFileSync(p);
       if (statSync(p).size < 1024) return;
-      const c = await br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: b.length > 3e6 ? 6 : 9 } });
+      // Seconds here, once, for a tenth less on the way each time. The last step (11) takes twice as long for a hundredth more.
+      const c = await br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 10 } });
       writeFileSync(p + ".br", c);
       before += b.length;
       after += c.length;

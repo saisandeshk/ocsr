@@ -53,7 +53,10 @@
       },
       answer ? 90 : 0,
     );
-    return () => clearTimeout(t);
+    return () => {
+      clearTimeout(t);
+      turn++; // an answer that comes when the reader has gone elsewhere does not call them back
+    };
   });
   // Someone searched again from the palette.
   $effect(() => {

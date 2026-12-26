@@ -8,7 +8,9 @@
   // The first time somebody wants help: who gives it, what they are sent, and what to do when nobody is there.
   import { ArrowRight, RotateCw } from "@lucide/svelte";
   import { run } from "../../core/commands.svelte";
+  import { on } from "../../core/events.svelte";
   import { settled } from "../../core/prefs.svelte";
+  import { arrows } from "../../ui/arrows";
   import Button from "../../ui/Button.svelte";
   import Dialog from "../../ui/Dialog.svelte";
   import { asking } from "./ask.svelte";
@@ -26,6 +28,7 @@
     await asking.look();
     looking = false;
   }
+  $effect(() => on("reconnected", () => void (open && look())));
   async function pick(using: string) {
     asking.choose({ using });
     const done = end;
@@ -39,10 +42,10 @@
 <Dialog bind:open title="Who should help you?" width={468} onclose={() => (end(false), (end = () => {}))}>
   <div class="who">
     {#if asking.people.length}<p>
-        Ask about what you read, be quizzed on it, get exercises made for it. Claude does this through a command on your
-        machine, on the plan that it is signed in to.
+        Ask about what you read, be quizzed on it, get exercises made for it, be shown around in somebody's code. Claude
+        does this through a command on your machine, on the plan that it is signed in to.
       </p>
-      <ul>
+      <ul {@attach arrows()}>
         {#each asking.people as p, i (p.value)}<li>
             <!-- svelte-ignore a11y_autofocus --><button autofocus={i === 0} onclick={() => pick(p.value)}>
               <code>{p.label}</code>{#if asking.spent[p.value]}<span>{asking.spent[p.value]}</span>{/if}<ArrowRight
@@ -56,7 +59,10 @@
         Nothing is sent before you ask for something, and then only what you see named there. The settings change it at
         any time.
       </p>
-    {:else if asking.who && !looking}<p>
+    {:else if looking}<p>Looking who is here.</p>
+    {:else if asking.unheard}<p>{asking.unheard}</p>
+      <div class="acts"><Button icon={RotateCw} autofocus onclick={look}>Look again</Button></div>
+    {:else}<p>
         Claude can answer questions about what you read, quiz you on it, and make exercises for it. It needs the
         <code>claude</code> command on your machine, and there is none yet. In a terminal there:
       </p>
@@ -67,7 +73,7 @@ claude</pre>
         <code>ask.command</code> in config.json. It reads a text and writes the answer.
       </p>
       <div class="acts">
-        <Button icon={RotateCw} busy={looking} onclick={look}>Look again</Button>
+        <Button icon={RotateCw} autofocus onclick={look}>Look again</Button>
         <Button
           look="quiet"
           onclick={() => {
@@ -77,7 +83,7 @@ claude</pre>
         >
           Open a terminal
         </Button>
-      </div>{:else}<p>Looking who is here.</p>{/if}
+      </div>{/if}
   </div>
 </Dialog>
 

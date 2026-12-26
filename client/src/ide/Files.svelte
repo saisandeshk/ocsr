@@ -7,6 +7,7 @@
     Copy,
     Download,
     FilePlus,
+    Footprints,
     FolderPlus,
     History,
     PackageOpen,
@@ -287,7 +288,7 @@
             { label: "Duplicate", icon: Copy, run: () => void duplicate(e).catch(fail) },
             { label: "Copy path", icon: ClipboardCopy, run: () => void navigator.clipboard.writeText(e.path) },
             ...(e.dir
-              ? []
+              ? [{ label: "Show me around", icon: Footprints, run: () => run("walk.open", e.path) }]
               : [
                   {
                     label: "Download",

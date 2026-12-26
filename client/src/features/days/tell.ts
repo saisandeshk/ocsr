@@ -1,5 +1,5 @@
 // How a day is told, and how each thing in it is opened again.
-import { FileText, GalleryVerticalEnd, Globe, PenLine, Play } from "@lucide/svelte";
+import { FileText, Footprints, GalleryVerticalEnd, Globe, PenLine, Play } from "@lucide/svelte";
 import type { Component } from "svelte";
 import type { Day, Did, Seen, Wrote } from "../../../../shared/days";
 import type { State } from "../../../../shared/progress";
@@ -34,6 +34,7 @@ export function sum(days: Day[]): string {
     [seen("video"), (n: number) => `watched ${many(n, "video")}`],
     [seen("pdf"), (n: number) => `read in ${many(n, "book or paper", "books and papers")}`],
     [seen("site", "notebook"), (n: number) => `studied ${many(n, "page")}`],
+    [seen("walk"), (n: number) => `walked through ${many(n, "program")}`],
     [files, (n: number) => `wrote in ${many(n, "file")}`],
   ] as const;
   const s = list(parts.filter(([n]) => n).map(([n, say]) => say(n)));
@@ -93,6 +94,7 @@ const looked: Partial<Record<Seen["kind"], [string, Component<any>]>> = {
   lesson: ["Began", FileText],
   exercise: ["Worked on", PenLine],
   problem: ["Worked on", PenLine],
+  walk: ["Walked", Footprints],
 };
 const seen = (x: Seen): Entry => {
   const [verb, icon] = looked[x.kind] ?? ["Studied", Globe];
@@ -101,7 +103,7 @@ const seen = (x: Seen): Entry => {
     icon,
     path: x.path,
     verb,
-    title: x.title,
+    title: x.kind === "walk" ? x.title.replace(/^Around /, "around ") : x.title,
     note: place({ id: "", kind: x.kind, title: "", at: x.place }) || (x.kind === "video" ? x.by : host(x.url)) || x.by,
     open: async () => {
       if (x.open) await api.patch("/workspaces/" + x.workspace, { active: x.source });

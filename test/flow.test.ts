@@ -14,7 +14,7 @@ before(async () => {
   a = await openApp(d);
   a.page.setDefaultTimeout(slow);
   // What a player does inside its frame is not what is tested here.
-  await a.context.route(/youtube/, (r) => r.abort());
+  await a.context.route(/^https?:\/\/[^/]*youtube/, (r) => r.abort());
 });
 after(async () => {
   await a.browser.close();
@@ -113,6 +113,98 @@ test("the palette goes back to the last workspace, and puts what is named so fir
   await keyboard.press("Escape");
 });
 
+test("another question in the palette shows its answers from the first one on", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  await keyboard.press("F1");
+  const list = a.page.locator("#found");
+  await list.getByRole("option").nth(20).waitFor();
+  await keyboard.press("ArrowUp"); // round to the last one
+  const top = () => list.evaluate((e) => e.scrollTop);
+  await a.page.waitForFunction(() => document.getElementById("found")!.scrollTop > 100);
+  await keyboard.type("o");
+  await a.page.waitForFunction(() => document.querySelector("#found [aria-selected=true]")?.id === "f0");
+  await list.getByRole("option").nth(12).waitFor();
+  assert.equal(await top(), 0);
+  await keyboard.press("Escape");
+});
+
+test("a sentence somebody remembers is found first where it was said word for word", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  const at = [
+    { id: "abcdefghijk", title: "A lecture on sorting", at: 61, text: "so the pivot is an element that we pick" },
+  ];
+  await a.page.route("**/api/said?*", (r) => r.fulfill({ json: at }));
+  await keyboard.press("Control+K");
+  const labels = a.page.locator("#found .label");
+  await keyboard.type("pivot element");
+  await a.page.locator("#found [role=option]", { hasText: "Quicksort" }).first().waitFor();
+  await labels.filter({ hasText: "Said in a video" }).waitFor();
+  assert.doesNotMatch(await labels.first().innerText(), /said in a video/i, "two words are said in many places");
+  await keyboard.press("Control+a");
+  await keyboard.type("pivot is an element");
+  await labels.first().filter({ hasText: "Said in a video" }).waitFor();
+  await keyboard.press("Enter");
+  await a.page.locator(".video").getByText("1:01", { exact: true }).first().waitFor(); // and it opens at that moment
+  await a.page.unroute("**/api/said?*");
+});
+
+test("one's own note is found by its words, before what others wrote", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  const text =
+    "[▸ 9:02 · A lecture on sorting](https://youtu.be/abcdefghijk?t=542)\n\nThis pivot is an element of luck";
+  const group = { id: "w", name: "Sorting", at: 1, total: 1, blocks: [{ line: 1, kind: "video", text }] };
+  await a.page.route("**/api/notes?*", (r) => r.fulfill({ json: [group] }));
+  await keyboard.press("Control+K");
+  await keyboard.type("pivot is an element");
+  await a.page.locator("#found .label").first().filter({ hasText: "Notes" }).waitFor();
+  assert.match(await a.page.locator("#f0").innerText(), /^This pivot is an element of luck\s+Sorting$/);
+  await keyboard.press("Escape");
+  await a.page.unroute("**/api/notes?*");
+});
+
+test("what can be set is found by the name it has in other editors, and is ready to be changed", async () => {
+  const { keyboard } = a.page;
+  await a.go("/");
+  for (const [said, title, on] of [
+    ["vim", "Vim keys", "input"],
+    ["font size", "Reading size", "button"],
+    ["trailing whitespace", "Tidy when saving", "input"],
+  ]) {
+    await keyboard.press("Control+K");
+    await keyboard.type(said);
+    await a.page.locator("#found .label").first().filter({ hasText: "Settings" }).waitFor();
+    assert.match(await a.page.locator("#f0").innerText(), new RegExp("^" + title));
+    await keyboard.press("Enter");
+    await a.page
+      .locator("dialog .row", { hasText: title })
+      .locator(on + ":focus")
+      .waitFor();
+    await keyboard.press("Escape");
+  }
+  // Who helps is on a page of its own, and the arrow keys go on to the others.
+  await keyboard.press("Control+K");
+  await keyboard.type("who helps");
+  await a.page.locator("#found .label").first().filter({ hasText: "Settings" }).waitFor();
+  await keyboard.press("Enter");
+  const page = (name: string) => a.page.locator("dialog nav [aria-current=page]:focus", { hasText: name }).waitFor();
+  await page("Asking");
+  await keyboard.press("ArrowUp");
+  await page("Reviews");
+  await keyboard.press("Home");
+  await page("Look");
+  await a.page.getByText("Reading size").waitFor();
+  await keyboard.press("Escape");
+  // What one learns about comes before it.
+  await keyboard.press("Control+K");
+  await keyboard.type("count");
+  await a.page.locator("#found .label", { hasText: "Settings" }).waitFor();
+  assert.doesNotMatch(await a.page.locator("#found .label").first().innerText(), /settings/i);
+  await keyboard.press("Escape");
+});
+
 test("a workspace without a name takes that of the first thing opened in it", async () => {
   await front();
   await a.page.keyboard.press("Alt+N");
@@ -154,6 +246,18 @@ test("the name of a program, typed on the front page, begins that program", asyn
   await a.page.keyboard.press("Escape");
 });
 
+test("a name that is entered twice in a hurry begins one workspace", async () => {
+  await front();
+  const box = a.page.locator(".home .start input");
+  await box.fill("An evening with graphs");
+  await a.page.getByRole("option", { name: /Start a new workspace/ }).waitFor();
+  for (let i = 0; i < 80 && (await box.count()); i++) await a.page.keyboard.down("Enter");
+  await a.page.keyboard.up("Enter");
+  await a.page.waitForFunction(() => document.title === "An evening with graphs");
+  const all: { name: string }[] = (await d.api("GET", "/workspaces")).data;
+  assert.equal(all.filter((w) => w.name === "An evening with graphs").length, 1);
+});
+
 test("the keys of a page leave with it", async () => {
   await front();
   await a.go("/map");
@@ -184,16 +288,41 @@ test("a page can be left over a slow line, also while an answer for it is still 
   const id = await space("Far away");
   const late = (ms: number) => async (r: { continue(): Promise<void> }) => {
     await new Promise((ok) => setTimeout(ok, ms));
-    await r.continue();
+    await r.continue().catch(() => {}); // nobody waits for it any more
   };
   await a.go("/search?q=heap");
   await a.page.route("**/api/search?*", late(300));
-  await a.page.route(`**/api/workspaces/${id}`, late(900));
-  const asks = a.page.waitForRequest("**/api/search?*");
-  await a.page.locator("main input").first().fill("heaps");
-  await asks;
-  await visit(id, "Far away");
+  // The answer comes before the workspace, and after it.
+  for (const [ms, words] of [
+    [900, "heaps"],
+    [0, "stacks"],
+  ] as const) {
+    await a.page.route(`**/api/workspaces/${id}?*`, late(ms));
+    const asks = a.page.waitForRequest("**/api/search?*");
+    await a.page.locator("main input").first().fill(words);
+    await asks;
+    await visit(id, "Far away");
+    await a.page.waitForTimeout(400);
+    assert.equal(await a.page.title(), "Far away", words);
+    await a.page.unroute(`**/api/workspaces/${id}?*`);
+    await a.go("/search?q=heap");
+  }
   await a.page.unroute("**/api/search?*");
+});
+
+test("a part that did not load, as after an update under an open window, has a button that brings it", async () => {
+  const id = await space("Older than its desk", {}, [video]);
+  const page = await a.context.newPage();
+  await page.route(/\/assets\/Video-/, (r) => r.fulfill({ status: 404, body: "" }));
+  await page.goto(`${d.base}/#/w/${id}`);
+  const says = page.getByRole("alert").filter({ hasText: "This part did not load." });
+  const again = says.getByRole("button", { name: "Reload the window" });
+  await again.waitFor({ timeout: slow });
+  await page.unroute(/\/assets\/Video-/);
+  await again.click();
+  await page.locator(".video").first().waitFor({ timeout: slow });
+  assert.equal(await says.count(), 0);
+  await page.close();
 });
 
 test("a workspace can be left while its language server is still answering", async () => {

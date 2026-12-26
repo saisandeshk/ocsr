@@ -23,6 +23,7 @@ export type What =
   | "lecture"
   | "lesson"
   | "chapter"
+  | "section"
   | "video"
   | "tutorial"
   | "week"

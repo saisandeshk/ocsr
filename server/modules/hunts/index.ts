@@ -145,8 +145,12 @@ export default function (app: App) {
       free.filter((h) => marks[markOf(h.id)]?.read || made(marks[h.ref])),
       // Stations they have been at.
       fit.filter((h) => of(h, "known", "fading")),
-      // The languages they write, where not much has to be known besides.
-      fit.filter((h) => langs.has(h.lang) && h.topics.some((t) => lib.atlas.topics[t]?.level === "intro")),
+      // The languages they write, where not much has to be known besides: at the station of the language, or an early one.
+      fit.filter(
+        (h) =>
+          langs.has(h.lang) &&
+          h.topics.some((t) => t === `${h.lang}-programming` || lib.atlas.topics[t]?.level === "intro"),
+      ),
     ].filter((g) => g.length);
     // The nearer to what they know, the more often; but not the same every day.
     const near = groups[Math.floor(dice("which " + seed) ** 1.7 * groups.length)];
@@ -166,12 +170,15 @@ export default function (app: App) {
   }
   function today(): HuntToday {
     const day = morning();
-    const had = app.store.get<{ day: number; id: string }>("hunts", "today");
+    const had = app.store.get<{ day: number; id: string; blind?: boolean }>("hunts", "today");
     let h = had?.day === day ? every().byId.get(had.id) : undefined;
+    // On the first day it was chosen before they had written a line. What they write since then says which language is theirs.
+    const langs = !h || had!.blind ? written() : null;
+    if (h && langs?.size && !langs.has(h.lang) && stateOf(h.id, progress.all()) === "new") h = undefined;
     if (!h) {
       h = choose(String(day));
       if (!h) return null;
-      app.store.put("hunts", "today", { day, id: h.id });
+      app.store.put("hunts", "today", { day, id: h.id, blind: !langs?.size });
     }
     const hunt = card(h, progress.all());
     return { hunt, ...(["found", "shown"].includes(hunt.state) ? { says: briefly(h.says) } : {}) };

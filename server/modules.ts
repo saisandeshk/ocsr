@@ -40,6 +40,7 @@ import mind from "./mind.ts";
 import ask from "./modules/ask/index.ts";
 import quiz from "./modules/quiz/index.ts";
 import made from "./modules/made/index.ts";
+import walks from "./modules/walks/index.ts";
 import take from "./modules/take/index.ts";
 
 export const modules: Record<string, Module> = {
@@ -81,6 +82,7 @@ export const modules: Record<string, Module> = {
   ask,
   quiz,
   made,
+  walks,
   chapters,
   take,
 };

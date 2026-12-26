@@ -7,12 +7,18 @@ import { createServer } from "node:net";
 /** So that whoever is on the other end knows at once. A socket that has said goodbye cannot be reset, and would stay for good. */
 const cut = (/** @type {import("node:net").Socket} */ s) => (s.writableEnded ? s.destroy() : s.resetAndDestroy());
 
+const SPARE = 4;
+/** `spare`: connections to the desk that nobody has asked for yet, and what is done when one of them ends; `opening`: how many come.
+ *  @typedef {{ way: Through, port: number, socket: string, spare: { c: import("node:stream").Duplex, gone: () => void }[], opening: number }} To */
+
 export class Door {
   port = 0;
   /** @type {import("node:net").Server | null} */
   #server = null;
-  /** @type {{ way: Through, port: number, socket: string } | null} */
+  /** @type {To | null} */
   #to = null;
+  /** The same, before the desk there has shown that it is ours. @type {To | null} */
+  #next = null;
   #patient = false;
   /** Someone came for nothing: the desk is not where it was. */
   missed = () => {};
@@ -35,14 +41,49 @@ export class Door {
       });
     });
   }
+  #there(/** @type {Through} */ way, /** @type {number} */ port, /** @type {string} */ socket) {
+    const had = [this.#to, this.#next].find((t) => t && t.way === way && t.port === port && t.socket === socket);
+    return had ?? { way, port, socket, spare: [], opening: 0 };
+  }
+  /** It will most likely lead there in a moment. Nobody gets through before `lead`. */
+  ahead(/** @type {Through} */ way, /** @type {number} */ port, socket = "") {
+    this.#fill((this.#next = this.#there(way, port, socket)));
+  }
   lead(/** @type {Through} */ way, /** @type {number} */ port, socket = "") {
-    this.#to = { way, port, socket };
+    this.#to = this.#there(way, port, socket);
+    this.#next = null;
+    this.#fill(this.#to);
     for (const s of this.#waiting) void this.#pass(s);
     this.#waiting.clear();
   }
+  /** To open a connection takes a way there and back before the first word can go out on it. So there are always a few that are open
+   *  already. */
+  #fill(/** @type {To} */ to) {
+    if (to.spare.length || to.opening) return;
+    to.opening = SPARE;
+    for (let n = 0; n < SPARE; n++)
+      to.way
+        .open(to.port, to.socket)
+        .then(
+          (c) => {
+            if (to !== this.#to && to !== this.#next) return void c.destroy();
+            const gone = () => {
+              to.spare = to.spare.filter((x) => x.c !== c);
+              c.destroy();
+            };
+            to.spare.push({ c, gone });
+            // The desk says nothing before it is asked. What comes is a goodbye, and that is only heard by whoever listens.
+            c.on("error", () => {});
+            c.once("end", gone).once("close", gone).resume();
+          },
+          () => {},
+        )
+        .finally(() => to.opening--);
+  }
   /** The way has ended. `patient`: there will soon be another. */
   shut(/** @type {boolean} */ patient) {
-    this.#to = null;
+    for (const to of [this.#to, this.#next]) to?.spare.forEach(({ c }) => c.destroy());
+    this.#to = this.#next = null;
     this.#patient = patient;
     for (const s of this.#in) if (!patient || !this.#waiting.has(s)) cut(s);
   }
@@ -68,8 +109,12 @@ export class Door {
     } else cut(s);
   }
   async #pass(/** @type {import("node:net").Socket} */ s) {
-    const { way, port, socket } = /** @type {{ way: Through, port: number, socket: string }} */ (this.#to),
-      there = await way.open(port, socket).catch(() => null);
+    const to = /** @type {To} */ (this.#to),
+      { way } = to,
+      one = to.spare.shift();
+    if (one) one.c.off("end", one.gone).off("close", one.gone);
+    const there = one?.c ?? (await way.open(to.port, to.socket).catch(() => null));
+    this.#fill(to);
     if (!there) return (cut(s), this.missed());
     if (s.destroyed) return void there.destroy();
     there.on("error", () => {});

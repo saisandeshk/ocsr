@@ -5,6 +5,7 @@
 //   node test/tools/evening.ts home train --times 3                 the middle one of three
 //   node test/tools/evening.ts home --save before.json              … and kept, to compare with later:
 //   node test/tools/evening.ts home --against before.json
+//   node test/tools/evening.ts train --steady                      without its pauses, which hit one step or another
 //   node test/tools/evening.ts home --asks                          what was asked for in each step, and when
 //
 // The numbers are milliseconds from the key or the click to the picture. Between two steps the line falls silent first, as with
@@ -25,6 +26,7 @@ const { values: o, positionals } = parseArgs({
     against: { type: "string" },
     asks: { type: "boolean", default: false },
     only: { type: "string" },
+    steady: { type: "boolean", default: false },
   },
 });
 type Step = { ms: number; kb: number; asked: number };
@@ -136,7 +138,8 @@ async function furnish(d: Desk) {
 }
 
 async function evening(name: keyof typeof kinds, d: Desk, w: Awaited<ReturnType<typeof furnish>>): Promise<Evening> {
-  const way = await line(d.port, name);
+  const { away, wide } = kinds[name];
+  const way = await line(d.port, o.steady ? { away, wide } : name);
   const done: Evening = new Map();
   const profile = scratch("ocsr-evening");
   // Its cache has to outlive a window, as the app's does. (Playwright's own way to answer for a site would switch it off.) Nothing
@@ -247,10 +250,15 @@ async function evening(name: keyof typeof kinds, d: Desk, w: Awaited<ReturnType<
     await page.close();
     await window();
     await step("Open the desk, every other time", () => page.goto(way.base), see(".home .last"));
-    await step("A workspace with a lesson", go("/w/" + w.lesson), async () => {
-      await see(".doc, article", /\w/)();
-      await see(".view-line", /it.runs/)();
-    });
+    await step(
+      "A workspace with a lesson",
+      go("/w/" + w.lesson),
+      async () => {
+        await see(".doc, article", /\w/)();
+        await see(".view-line", /it.runs/)();
+      },
+      read,
+    );
     await step("The front page", go("/"), see(".home .last"), read);
     await step(
       "A problem",

@@ -11,6 +11,7 @@ import { prefs } from "../../core/prefs.svelte";
 import { toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import Menu from "../../ui/Menu.svelte";
+import { drawn } from "../shapes/shapes.svelte";
 import type { Book, Cell } from "./book.svelte";
 import * as edit from "./edit";
 import Head from "./Head.svelte";
@@ -280,6 +281,7 @@ export class Stage {
           options: { inlineClassName: "cell-text" },
         });
       if (c.facts.phase === "failed") list.push(...this.wrong(c));
+      if (prefs.shapes) list.push(...this.made(c));
     }
     this.marks.set(list);
     for (const z of this.zones) {
@@ -287,6 +289,17 @@ export class Stage {
       z.marginDomNode.classList.toggle("cell-runs", runs);
       z.marginDomNode.classList.toggle("cell-here", !runs && z.cell === this.here);
     }
+  }
+  /** What its lines made, at the end of each that still reads as it did. */
+  private made(c: Cell): M.editor.IModelDeltaDecoration[] {
+    const model = this.ed.getModel()!;
+    return (c.facts.made ?? []).flatMap((s) => {
+      const line = c.at.from + s.line - 1;
+      if (line > c.at.to || model.getLineContent(line).trim() !== s.text) return [];
+      const column = model.getLineMaxColumn(line);
+      const range = { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column };
+      return [{ range, options: drawn(s) }];
+    });
   }
   /** The owner's line where it went wrong, in this cell or in one before, as long as it still is that line. */
   private wrong(c: Cell): M.editor.IModelDeltaDecoration[] {
@@ -646,6 +659,7 @@ export class Stage {
     const name = book.path.split("/").pop()!;
     return {
       from: { title: name, ref: book.path },
+      program: () => cell.source,
       controls: book.controls,
       place: (call) => {
         const c = call.cell === undefined ? undefined : book.cells.find((c) => c.id === call.cell);

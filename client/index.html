@@ -19,9 +19,42 @@
         if (p.path) document.documentElement.dataset.path = p.path;
       } catch {}
     </script>
+    <style>
+      /* Until the first of the app is here, which over a slow line can take a while: nothing for a second, and then a word. */
+      body {
+        margin: 0;
+        background: #09090b;
+      }
+      [data-theme="light"] body {
+        background: #fafafa;
+      }
+      #app:not(:empty) + p {
+        display: none;
+      }
+      #app + p {
+        position: fixed;
+        inset: 36vh 0 auto;
+        margin: 0;
+        text-align: center;
+        font:
+          500 15px/1.5 "Inter Variable",
+          system-ui;
+        color: #a3a3b0;
+        animation: come 0.3s 1.2s backwards;
+      }
+      [data-theme="light"] #app + p {
+        color: #4e4e59;
+      }
+      @keyframes come {
+        from {
+          opacity: 0;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
+    <p>Opening your desk</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

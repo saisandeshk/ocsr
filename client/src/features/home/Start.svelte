@@ -5,7 +5,8 @@
   import { langName, langOf, langSign } from "../../../../shared/syntax";
   import { api } from "../../core/api";
   import { roadmap, standingOf } from "../../core/atlas.svelte";
-  import { identify, openLink } from "../../core/desk.svelte";
+  import { identify, make, openLink } from "../../core/desk.svelte";
+  import { finders } from "../../core/registry";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
   import { follow, listOf, read } from "../course/course.svelte";
@@ -72,8 +73,8 @@
     const name = text;
     const first = file;
     if (await openLink(name)) return;
-    const { id } = await api.post("/workspaces", { name: first.replace(/\.\w+$/, "") || name });
-    if (first) {
+    const { id, again } = await make({ name: first.replace(/\.\w+$/, "") || name });
+    if (first && !again) {
       const [{ starters }, { ide }] = await Promise.all([import("../../ide/starters"), import("../../ide/ide.svelte")]);
       const s = /\.h(pp)?$/.test(first) ? undefined : starters[langOf(first)];
       await api.put(`/workspaces/${id}/file/${encodeURIComponent(first)}`, { text: s?.text ?? "" });
@@ -106,8 +107,18 @@
         icon: Milestone,
         run: () => follow(list ?? url),
       };
+      const more = finders.flatMap((f): Row[] => {
+        const x = f.id !== "course" && f.link?.(url);
+        return x
+          ? [{ id: f.id, title: x.title, note: x.note ?? "", icon: x.icon as typeof Plus, run: () => x.run() }]
+          : [];
+      });
       // An address of nothing but a list can only mean the list.
-      return !list ? (found ? [open, all] : [open]) : new URL(url).searchParams.has("v") ? [open, all] : [all, open];
+      return !list
+        ? [open, ...(found ? [all] : []), ...more]
+        : new URL(url).searchParams.has("v")
+          ? [open, all]
+          : [all, open];
     }
     const { named, other } = match(list, text);
     const card = (w: WorkspaceCard): Row => ({

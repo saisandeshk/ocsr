@@ -34,8 +34,8 @@ const library = (s: string) =>
     .replace(/^_+(?:GI_+)?(?:isoc\d+_)?/, "")
     .replace(/_(?:avx|sse|evex|erms|ssse|unaligned)\w*$/, "")
     .replace(/_internal$/, "");
-/** Reads a crash of a native program: which call, which line, and why. */
-export function crashOf(r: Report, output: string, f: Files): Crash {
+/** Reads a crash of a native program: which call, which line, and why. `built`: what the compiler had said before. */
+export function crashOf(r: Report, output: string, f: Files, built: Problem[] = []): Crash {
   const w = r.where;
   const frames: Frame[] = (w?.frames || []).map((x) => ({
     name: x.name,
@@ -66,6 +66,11 @@ export function crashOf(r: Report, output: string, f: Files): Crash {
       Number(addr) < end + 4096;
     const out = w?.outside?.[0];
     const nil = w?.nulls?.[0];
+    // What lies in a variable that nobody has set is chance. That it was null this time is not what went wrong.
+    const warned = built.find(
+      (p) => at && p.path === at.path && p.line === at.line && /^-W(maybe-)?uninitialized$/.test(p.code ?? ""),
+    );
+    const unset = /^[‘'](.+?)[’']/.exec(warned?.message ?? "")?.[1];
     if (wide && !full) {
       what = "Stack overflow";
       why = `The local variables${at ? ` of \`${at.name}\`` : ""} need more room than the stack has, which is 8 MB. Large arrays belong on the heap (malloc) or outside the function.`;
@@ -75,7 +80,9 @@ export function crashOf(r: Report, output: string, f: Files): Crash {
       const name = [...names].sort((a, b) => b[1] - a[1])[0]?.[0] || "A function";
       what = "Stack overflow";
       why = `\`${name}\` called itself until the stack was full, ${w!.more ? "more than " : ""}${number(w!.depth)} calls deep.`;
-    } else if (out)
+    } else if (unset && (nil ?? out?.name ?? unset) === unset)
+      why = `\`${unset}\` is used here, but it was never set to anything.`;
+    else if (out)
       why = `${/^\d+$/.test(out.name) ? `The index ${out.index} is outside` : `\`${out.name}\` is ${number(out.index)}, outside`} \`${out.expr.slice(0, out.expr.lastIndexOf("["))}\`, which has ${number(out.length)} ${out.length === 1 ? "element" : "elements"}.`;
     else if (/^(hlt|cli|sti|in|out|lgdt|lidt|ltr|mov\s.*%[cd]r\d|wrmsr|rdmsr|invlpg)\b/.test(w?.insn || "")) {
       what = "Forbidden instruction";
@@ -153,13 +160,14 @@ export function crashOf(r: Report, output: string, f: Files): Crash {
 type Ended = Pick<RunState, "ok" | "code" | "signal" | "message" | "crash" | "runMs" | "peakKb"> & {
   problems: Problem[];
 };
-/** Everything there is to say about a finished run. `exit` is used when there is no report; `drew`: it has shown figures. */
+/** Everything there is to say about a finished run. `exit` is used when there is no report; `drew`: it has shown figures; `built`: what
+ *  the compiler had said. */
 export function verdict(
   r: Report | null,
   exit: { code: number; signal: number },
   output: string,
   f: Files,
-  o: { lang: string; sanitize?: string; asked?: boolean; drew?: boolean },
+  o: { lang: string; sanitize?: string; asked?: boolean; drew?: boolean; built?: Problem[] },
 ): Ended {
   const signal = r ? r.signal : exit.signal || (exit.code > 128 && exit.code < 160 ? exit.code - 128 : 0);
   const code = signal ? null : r ? r.code : exit.code;
@@ -221,7 +229,7 @@ export function verdict(
     };
   if (signal) {
     if (native && r) {
-      const c = crashOf(r, output, f);
+      const c = crashOf(r, output, f, o.built);
       return {
         ...base,
         ok: false,

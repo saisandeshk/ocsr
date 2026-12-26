@@ -11,8 +11,10 @@ import {
 } from "../../../../shared/pdf";
 import { api } from "../../core/api";
 import { look, prefs } from "../../core/prefs.svelte";
+import { sure } from "../../core/sure";
 import { fail, toast } from "../../core/toast.svelte";
 import { openFile } from "./engine";
+import { Pieces } from "./pieces";
 import { Pointing } from "./pointing.svelte";
 import { textOf, Words, type Part, type Rect, type Spot } from "./text";
 
@@ -75,7 +77,6 @@ export class Reading {
   /** Opens at a place, or where you last were in this book. */
   async open(from?: Place) {
     this.error = "";
-    void this.openFile(); // the file is on its way while the server says how it is laid out
     try {
       const i = await api.get<BookInfo>("/library/" + this.id);
       if (this.gone) return;
@@ -89,12 +90,21 @@ export class Reading {
       this.marks = i.marks;
       this.locked = !!i.locked;
       if (i.bad && !i.locked) this.error = i.bad;
+      void this.openFile(undefined, at?.page);
     } catch (e: any) {
       this.error = e.message;
     }
   }
-  private async openFile(password?: string) {
-    const task = openFile(this.id, password);
+  /** What the pages need of the file, fetched for each at once. */
+  private pieces?: Pieces;
+  private opened = 0;
+  private async openFile(password?: string, page = this.here?.page ?? 1) {
+    const mine = ++this.opened;
+    // One with a password, or from an older desk, is asked for in the usual way.
+    const pieces = await Pieces.open(this.id, page).catch(() => undefined);
+    if (this.gone || mine !== this.opened) return pieces?.abort();
+    this.pieces = pieces;
+    const task = openFile(this.id, password, pieces);
     let asked = !!password;
     const old = this.task;
     this.task = task;
@@ -423,10 +433,12 @@ export class Reading {
     if (!p) {
       const f = this.file;
       if (!f) return Promise.reject(new Error("Not open yet."));
-      p = f.getPage(n).then((x) => {
-        this.loaded.set(n, x);
-        return x;
-      });
+      p = Promise.resolve(this.pieces?.want(n))
+        .then(() => f.getPage(n))
+        .then((x) => {
+          this.loaded.set(n, x);
+          return x;
+        });
       p.catch(() => this.pages.delete(n));
       this.pages.set(n, p);
     }
@@ -547,7 +559,7 @@ export class Reading {
     this.marks = [...was.filter((x) => x.id !== m.id), m].sort(
       (a, b) => a.from[0] - b.from[0] || a.from[1] - b.from[1],
     );
-    api.put(`/library/${this.id}/marks/${m.id}`, m, { keepalive: true }).catch((e) => {
+    sure("put", `/library/${this.id}/marks/${m.id}`, m).catch((e) => {
       this.marks = was;
       fail(e);
     });
@@ -555,16 +567,13 @@ export class Reading {
   unmark(m: Highlight) {
     this.marks = this.marks.filter((x) => x.id !== m.id);
     if (this.picked === m.id) this.picked = "";
-    api.del(`/library/${this.id}/marks/${m.id}`).then(
-      () =>
-        toast(m.note ? "Removed the highlight and its note" : "Removed the highlight", {
-          action: { label: "Undo", run: () => this.save(m) },
-        }),
-      (e) => {
-        this.marks = [...this.marks, m];
-        fail(e);
-      },
-    );
+    toast(m.note ? "Removed the highlight and its note" : "Removed the highlight", {
+      action: { label: "Undo", run: () => this.save(m) },
+    });
+    sure("del", `/library/${this.id}/marks/${m.id}`).catch((e) => {
+      this.marks = [...this.marks, m];
+      fail(e);
+    });
   }
   /** The mark under a point, the smallest when they overlap. */
   markAt(s: { page: number; at: number; on: boolean } | null) {

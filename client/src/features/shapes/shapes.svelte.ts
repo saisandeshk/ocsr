@@ -28,6 +28,13 @@ export function said(s: Shape): string {
     : names.map((n, i) => `${n} ${values[i]}`).join(", ");
 }
 
+/** The text at the end of a line, as the editor draws it. */
+export const drawn = (s: Shape): M.editor.IModelDecorationOptions => ({
+  showIfCollapsed: true,
+  stickiness: 1,
+  after: { content: GAP + said(s).slice(0, 110), inlineClassName: "shape-says", cursorStops: 3 as any },
+});
+
 class Hints {
   private files = new Map<string, Hint[]>();
   private run = "";
@@ -92,17 +99,16 @@ class Hints {
       list.flatMap((h) => h.id ?? []),
       list.map((h) => {
         const line = Math.min(h.line, model.getLineCount());
-        const column = model.getLineMaxColumn(line);
+        // The whole line, not its end: a line break that is typed there would take a mark at the end along.
+        const range = {
+          startLineNumber: line,
+          startColumn: 1,
+          endLineNumber: line,
+          endColumn: model.getLineMaxColumn(line),
+        };
         return {
-          range: { startLineNumber: line, startColumn: column, endLineNumber: line, endColumn: column },
-          options: {
-            description: "shape",
-            showIfCollapsed: true,
-            stickiness: 1,
-            after: h.shown
-              ? { content: GAP + said(h).slice(0, 110), inlineClassName: "shape-says", cursorStops: 3 as any }
-              : undefined,
-          },
+          range,
+          options: h.shown ? drawn(h) : { stickiness: 1 },
         };
       }),
     );
@@ -128,30 +134,54 @@ class Hints {
       if (model) this.draw(path, model);
     }
   }
-  /** What a name held the last time, at this line or before it in the same function. */
-  about(path: string, name: string, line: number): Shape["of"][number] | null {
-    const near = (this.files.get(path) ?? []).filter(
-      (h) => h.shown && h.line <= line && h.of.some((o) => o[0] === name),
-    );
-    return near.sort((a, b) => b.line - a.line)[0]?.of.find((o) => o[0] === name) ?? null;
+  /** The same in words, for whoever answers a question about the code. */
+  told(path: string, from: number, to: number) {
+    return (this.files.get(path) ?? [])
+      .filter((h) => h.shown && h.line >= from && h.line <= to)
+      .sort((a, b) => a.line - b.line)
+      .map((h) => `  ${h.line}: ${said(h)}`)
+      .join("\n");
+  }
+  /** What a name held the last time: as the nearest line above says that made it, or the next one below. */
+  private about(path: string, name: string, line: number): string {
+    const all = (this.files.get(path) ?? []).filter((h) => h.shown && h.of.some((o) => o[0] === name));
+    const above = all.filter((h) => h.line <= line).sort((a, b) => b.line - a.line)[0];
+    const near = above ?? all.sort((a, b) => a.line - b.line)[0];
+    return near ? value(near.of.find((o) => o[0] === name)!) : "";
   }
   listen() {
     on("running", (s: RunState) => this.begin(s.id));
     on("shapes", (more: Shapes) => this.hear(more));
     on("ran", (s: RunState) => this.end(s.id, s.path));
     let checks = 0;
-    on("checked", ({ path, result }: { path: string; result: Checked }) => {
+    const check = ({ path, result }: { path: string; result: Checked }) => {
       if (!result.shapes) return;
       this.begin(`check ${++checks}`);
       this.hear(result.shapes);
       this.end(this.run, path);
-    });
+    };
+    on("checked", check);
+    // A check from before says nothing about a program that has run since.
+    on("recalled", (e) => !this.files.has(e.path) && check(e));
     on("desk", () => this.files.size && this.files.clear());
     ide.onChange((path) => this.changed(path));
     let ready = false;
     on("ide", () => {
       if (ready || !ide.monaco) return;
       ready = true;
+      ide.monaco.languages.registerHoverProvider("python", {
+        provideHover: (model, at) => {
+          const path = ide.pathOf(model.uri);
+          const word = path && this.files.has(path) ? model.getWordAtPosition(at) : null;
+          if (!word) return null;
+          // `self.head` is another name than `head`.
+          const before = /(?:[A-Za-z_]\w*\.)*$/.exec(
+            model.getLineContent(at.lineNumber).slice(0, word.startColumn - 1),
+          )![0];
+          const held = this.about(path!, before + word.word, at.lineNumber);
+          return held ? { contents: [{ value: `\`${held}\` when it ran last` }] } : null;
+        },
+      });
       // A file that is opened after the run.
       ide.monaco.editor.onDidCreateModel((model) => {
         const path = ide.pathOf(model.uri);

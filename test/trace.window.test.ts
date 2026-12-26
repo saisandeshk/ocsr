@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import type { Page } from "playwright-core";
-import { type Desk, openApp, patience, root, startDesk } from "./lib/desk.ts";
+import { type Desk, exercises, openApp, patience, root, startDesk } from "./lib/desk.ts";
 
 let d: Desk;
 let app: Awaited<ReturnType<typeof openApp>>;
@@ -265,6 +265,22 @@ test("a program that does not build says why", async () => {
   await page.waitForTimeout(400);
   await page.keyboard.press("Control+Shift+Enter");
   await until(async () => /undeclared/.test(await m().locator(".wait pre").innerText()), "the compiler's words");
+});
+test("a test in C ends with what it found, and not with a number only the desk knows", async (t) => {
+  if (!(await exercises(d))) return t.skip("the exercises are not on this machine");
+  const id = (await d.api("POST", "/workspaces", { name: "A test in C" })).data.id;
+  const text = readFileSync(join(root, "content/tests/oser/allocators/alignment/start.c"), "utf8");
+  await d.api("PUT", `/workspaces/${id}/file/projects/allocators/alignment.c`, { text });
+  const tabs = ["projects/allocators/alignment.c"];
+  await d.api("PATCH", "/workspaces/" + id, { ide: { tabs, active: tabs[0], files: true } });
+  await app.go("/w/" + id);
+  await page.locator(".view-lines >> text=aligned_malloc").first().click();
+  await page.keyboard.press("Alt+t");
+  await page.getByRole("button", { name: "Watch it run" }).first().click();
+  await until(async () => (await m().locator(".test").count()) === 1 && (await all()) > 1, "the test is recorded");
+  await page.keyboard.press("End");
+  await until(async () => (await at()) === (await all()), "the last line");
+  assert.doesNotMatch(await m().innerText(), /exit code|Ended/);
 });
 test("a file that only defines a function says so when it runs, and a test of it or a call shows it at work", async (t) => {
   const id = (await d.api("POST", "/workspaces", { name: "Only a function" })).data.id;

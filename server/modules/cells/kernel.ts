@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { cache, root } from "../../config.ts";
-import { launch, PATH, type Report } from "../run/guard.ts";
+import { CALM, launch, PATH, type Report } from "../run/guard.ts";
 import { dirname } from "node:path";
 
 export type Ears = {
@@ -34,6 +34,7 @@ export class Kernel {
       dir: o.dir,
       env: {
         PATH: `${dirname(python)}:${PATH}`,
+        ...CALM,
         OCSR_WORKSPACE: o.workspace,
         OCSR_CELLS_CACHE: join(cache, "cells", "python"),
         // Bars and tables are drawn as wide as this: nobody can ask a window that is not there.

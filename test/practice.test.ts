@@ -3,7 +3,9 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { differ, type Checked } from "../shared/practice.ts";
+import { Results } from "../server/modules/practice/kept.ts";
+import { Store } from "../server/store.ts";
+import { asks, differ, type Checked, type Kept } from "../shared/practice.ts";
 import { patience, startDesk, root, type Desk } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -34,6 +36,18 @@ test("where a number has to be about right, only what is far off is a difference
   );
   assert.equal(d.b.map((p) => p[0]).join(""), "about [-3.0, 2.0, 1.0]");
   assert.deepEqual(marked(differ("2.0001", "about 2.0").a), ["2.0001"], "when that is all there is, it is told");
+  const n = differ("[nan,  0.]", "about [1.0, 0.0]");
+  assert.deepEqual([marked(n.a), marked(n.b)], [["nan"], ["1.0"]], "numpy fills its columns with spaces");
+});
+test("a test that asks for more than 0.15 does not say that it expects 0.15", () => {
+  assert.deepEqual(["==", undefined, ">", "<=", "!=", "in"].map(asks), [
+    "Expected",
+    "Expected",
+    "More than",
+    "At most",
+    "Not",
+    "In",
+  ]);
 });
 test("differences are told word by word", () => {
   const x = differ("the 3 cats", "the 4 cats");
@@ -139,6 +153,57 @@ test("a mistake in your own code is shown in your own code, and an endless loop 
   await write({ "mine/broken.py": "def g(): pass\n", "mine/test_broken.py": "from broken import f\n" });
   assert.equal((await check("mine/broken.py")).broken, "The tests ask for `f`, and `broken.py` has no such name.");
 });
+test("what a check said is kept with the text it was about", async () => {
+  const kept = async (path: string) => (await d.api("GET", `/check/${w}?path=${path}`)).data.last as Kept | undefined;
+  const code = "def half(x):\n    return x // 2\n";
+  await write({
+    "kept/half.py": code,
+    "kept/test_half.py": "from half import half\n\ndef test_of_three():\n    assert half(3) == 1.5\n",
+  });
+  assert.equal(await kept("kept/half.py"), undefined, "it was never checked");
+  const said = await check("kept/half.py");
+  assert.equal(said.passed, 0);
+  const last = (await kept("kept/half.py"))!;
+  assert.equal(last.code, code);
+  assert.ok(Date.now() - last.at < 120_000);
+  assert.deepEqual([last.result.passed, last.result.total], [0, 1]);
+  assert.deepEqual(
+    last.result.results.map((r) => [r.name, r.got, r.want]),
+    said.results.map((r) => [r.name, r.got, r.want]),
+  );
+  await write({ "kept/half.py": code.replace("//", "/") });
+  assert.equal((await kept("kept/half.py"))!.code, code, "it says which text it was about, not what stands there now");
+  await check("kept/half.py");
+  const now = (await kept("kept/half.py"))!;
+  assert.deepEqual([now.result.passed, now.code], [1, code.replace("//", "/")]);
+});
+test("little is kept of a check that said much, and only of so many exercises", () => {
+  const store = new Store(":memory:");
+  const results = new Results(store);
+  const r = (n: number, text: string): Checked => ({
+    path: "a.py",
+    kind: "tests",
+    ms: 1,
+    passed: 0,
+    total: n,
+    results: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `t${i}`, ok: false, got: text })),
+  });
+  results.keep("w", "a.py", r(3, "x".repeat(1e6)), "a");
+  const a = results.last("w", "a.py", {})!;
+  assert.equal(a.result.results.length, 3);
+  assert.equal(a.result.results[0].got!.length, 4001, "a long text is cut, and shows that it was");
+  results.keep("w", "a.py", r(5000, "x".repeat(1000)), "b");
+  assert.equal(
+    results.last("w", "a.py", {}),
+    undefined,
+    "what is far too large is not kept, and what was known is not true any more",
+  );
+  assert.equal(results.last("w", "a.py", { ref: "another/exercise" }), undefined);
+  for (let i = 0; i < 1000; i++) results.keep("w", `f${i}.py`, r(1, "no"), "c");
+  const { n } = store.db.prepare("select count(*) n from checks").get() as { n: number };
+  assert.ok(n >= 400 && n < 700, `${n} are kept`);
+  assert.ok(results.last("w", "f999.py", {}), "the newest is one of them");
+});
 test("a program is held against its cases: output, status, files", async (t) => {
   await write({
     "projects/unix/cat.c":
@@ -174,7 +239,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
   try {
     writeFileSync(
       join(dir, "t.c"),
-      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\n',
+      '#include "check.h"\nTEST(numbers_agree) { CHECK_EQ(2 + 2, 4); CHECK_EQ(2u, 2u); CHECK_NEAR(0.1 + 0.2, 0.3, 1e-12); }\nTEST(they_do_not) { printf("look\\n"); CHECK_EQ(2 + 2, 5); }\nTEST(words) { CHECK_STR("cat", "hat"); }\nTEST(it_crashes) { volatile int *p = 0; *p = 1; }\nTEST_WITHIN(it_hangs, 0.3) { for (;;) ; }\nTEST(a_condition) { int x = 3; CHECK(x > 5); }\nTEST(places) { int row[3] = { 0 }, *none = NULL; CHECK_EQ(none, &row[2]); }\nTEST(other_places) { int row[3] = { 0 }; CHECK_EQ(&row[1], &row[2]); }\nTEST(no_place) { int row[3] = { 0 }; CHECK_EQ(&row[1], NULL); }\n',
     );
     mkdirSync(join(dir, "o"));
     execFileSync("gcc", [
@@ -198,7 +263,7 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l));
-    assert.equal(r[0].count, 6);
+    assert.equal(r[0].count, 9);
     const by = Object.fromEntries(r.slice(1).map((x) => [x.test, x]));
     assert.equal(by.numbers_agree.ok, true);
     assert.deepEqual([by.they_do_not.why.got, by.they_do_not.why.want, by.they_do_not.out], ["4", "5", "look\n"]);
@@ -206,6 +271,11 @@ test("check.h: tests for C fail one by one, and a crash is only one of them", ()
     assert.equal(by.it_crashes.signal, 11);
     assert.equal(by.it_hangs.late, true);
     assert.equal(by.a_condition.why.asserted, "x > 5");
+    // An address is another one every time. What the test wrote is what one can look for.
+    assert.deepEqual(by.places.why, { line: 8, asserted: "none", op: "==", got: "NULL", want: "&row[2]" });
+    assert.match(by.other_places.why.got, /^0x[0-9a-f]+$/);
+    assert.match(by.other_places.why.want, /^&row\[2\] \(0x[0-9a-f]+\)$/);
+    assert.equal(by.no_place.why.want, "NULL");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -17,17 +17,24 @@ export function bring(answers: Record<string, unknown> = {}) {
 }
 /** What the server announces makes them old. `about`: "files", "progress", "terminals" and so on, as in the addresses; "": all. */
 export function age(about: string, workspace = "") {
-  for (const path of along.keys())
-    if (about === "content" || path.startsWith("/" + about) || (workspace && path.includes(`/${workspace}`)))
+  for (const path of along.keys()) {
+    const words = path.split(/[/?]/);
+    if (!about || about === "content" || words.includes(about) || (workspace && words.includes(workspace)))
       along.delete(path);
+  }
 }
 function brought(path: string) {
   const it = along.get(path);
   if (!it || it.until < performance.now()) return;
-  // Two that ask in the same moment both get it. Whoever comes later wants to know how it is then.
-  it.until = Math.min(it.until, performance.now() + 1000);
+  // Two that ask in the same moment both get it. Whoever comes later asks because something may have changed. While the page starts,
+  // a moment is longer: what stands in it comes one after the other, and what is not to be seen when there is nothing else to do.
+  const now = performance.now();
+  it.until = Math.min(it.until, now + (now < 5000 ? 1500 : 50));
   return structuredClone(it.answer);
 }
+/** How many questions are out just now. */
+let out = 0;
+export const asking = () => out;
 /* What has been changed right before the page goes may arrive after the next one was asked for, and that one brings along how it was
    before. Then it asks anew. */
 const LATE = "ocsr:late";
@@ -69,16 +76,21 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
             : JSON.stringify(body),
       ...(off ? rest : init),
     });
-    if (method === "GET") answer.catch(() => {});
-    else {
-      const over = () => void changing--;
+    const over = () => {
+      out--;
+      if (method !== "GET") changing--;
+    };
+    out++;
+    if (method !== "GET") {
       changing++;
-      answer.then(over, over);
       if (leaving) sessionStorage.setItem(LATE, "1");
     }
+    answer.then(over, over);
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
+    // The browser breaks off what is under way when the page goes. If it stays after all, it hears of it a little later.
+    if (leaving) await new Promise((r) => setTimeout(r, 3000));
     throw new ApiError(0, "Your machine is not answering. Is the tunnel to it up?");
   }
   if (r.ok) return (r.headers.get("content-type")?.includes("json") ? r.json() : r.text()) as Promise<T>;
@@ -90,7 +102,7 @@ export const api = {
   post: <T = any>(path: string, body: unknown = {}, init?: RequestInit) => call<T>("POST", path, body, init),
   put: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PUT", path, body, init),
   patch: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PATCH", path, body, init),
-  del: <T = any>(path: string) => call<T>("DELETE", path),
+  del: <T = any>(path: string, init?: RequestInit) => call<T>("DELETE", path, undefined, init),
 };
 export { enc } from "../../../shared/next";
 if (!sessionStorage.getItem(LATE)) bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));

@@ -163,7 +163,9 @@ async function reach() {
         void reach();
       }
     }, 4000);
-  app.src = `${config.origin}/?key=${encodeURIComponent(config.key)}${location.hash}`;
+  // The desk brings along what it will need there. What comes after "#" no server hears.
+  const at = encodeURIComponent(location.hash.slice(1));
+  app.src = `${config.origin}/?key=${encodeURIComponent(config.key)}&at=${at}${location.hash}`;
   document.body.append(app);
   away.hidden = true;
   app.focus();
@@ -185,6 +187,16 @@ addEventListener("focus", () => {
   if (!host.app) pass();
 });
 addEventListener("hashchange", () => tell({ on: "place", hash: location.hash }));
+// A site that was given the keyboard and has no page yet may not have taken it, and then its keys end here. What could be a shortcut is
+// for the desk. Anything else was meant for the site, and is not to be written where nobody looks.
+addEventListener("keydown", (e) => {
+  if (!app || !away.hidden || !e.isTrusted || e.isComposing || /^(Control|Shift|Alt|AltGraph|Meta)$/.test(e.key))
+    return;
+  if (!(e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Escape)$/.test(e.key))) return;
+  const { key, code, ctrlKey, metaKey, altKey, shiftKey } = e,
+    id = [...sites].find(([, s]) => s.view === document.activeElement)?.[0];
+  tell({ on: "press", key: { key, code, ctrlKey, metaKey, altKey, shiftKey }, id });
+});
 
 /* ── The app's wishes ────────────────────────────────────────────────────── */
 

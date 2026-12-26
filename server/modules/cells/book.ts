@@ -25,11 +25,13 @@ import {
   type Wrong,
 } from "../../../shared/cells.ts";
 import type { About, Answer, Question } from "../../../shared/know.ts";
+import type { Shape } from "../../../shared/types.ts";
 import { root } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { ranHere } from "../../ran.ts";
 import { markdown } from "../lsp/python/docstring.ts";
 import { usualFirst } from "../lsp/python/popular.ts";
+import { shapesIn } from "../run/shapes.ts";
 import { size } from "../run/tty.ts";
 import type { Report } from "../run/guard.ts";
 import { Controls, controlsIn, kept, type Move } from "./controls.ts";
@@ -78,6 +80,7 @@ export class Cell {
   /** The next output takes the place of all there are. */ wipe = false;
   /** What was shown under a name, to be shown again in its place. */ named = new Map<string, Output>();
   later = new Map<string, Shown>();
+  /** What it ran last, line by line. */ lines: string[] = [];
   /** Not yet told to the windows. */ news = { facts: false, at: new Set<Out>() };
   /** Its results are not those in the file any more. */ ran = false;
   /** A short name for the results it has in the file. */ saw = "";
@@ -447,6 +450,7 @@ export class Book {
     const n = ++this.n;
     this.runs.set(n, cell);
     cell.facts = { phase: "running", n, began: Date.now(), ran: printOf(source), old: cell.outputs.length > 0 };
+    cell.lines = source.split("\n");
     cell.wipe = true;
     cell.ran = true;
     this.touch(cell);
@@ -708,6 +712,17 @@ export class Book {
   private get here() {
     return this.controls.into ?? this.turning?.cell ?? this.running ?? this.last;
   }
+  /** A line of a cell has made something: of the one that runs, or of one before, where a function was written that it calls. */
+  private made({ n, line, kind, of }: { n: number } & Shape) {
+    const cell = this.runs.get(n);
+    // Of a cell that has run again since, only the last run counts.
+    if (!cell || cell.facts.n !== n) return;
+    const text = cell.lines[line - 1]?.trim() ?? "";
+    const rest = (cell.facts.made ?? []).filter((s) => s.line !== line || s.kind !== kind);
+    if (rest.length > 1000) return;
+    cell.facts = { ...cell.facts, made: [...rest, { line, text, kind, of: shapesIn(of) }] };
+    this.touch(cell);
+  }
   private said(m: any) {
     const cell = this.here;
     if (m.t === "hello") {
@@ -748,6 +763,7 @@ export class Book {
       }
     } else if (m.t === "turned") this.turned(m);
     else if (m.t === "path") this.host.path(this.workspace, m.paths);
+    else if (m.t === "made") this.made(m);
     else if (!cell) return;
     else if (m.t === "show") this.show(cell, m);
     else if (m.t === "error")

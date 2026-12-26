@@ -44,11 +44,14 @@ describe(
     let windows: ChildProcess;
     let a: Awaited<ReturnType<typeof startApp>>;
     let ws = "";
+    /** Every page that was asked for. */
+    const asked: string[] = [];
     const x = (...words: string[]) =>
       execFileSync(xdotool!, words, { env: { ...env, DISPLAY: a.display }, encoding: "utf8" }).trim();
     const type = (text: string) => x("type", "--delay", "25", text);
     const click = (at: [number, number]) => x("mousemove", String(at[0]), String(at[1]), "click", "1");
-    const [code, page, field]: [number, number][] = [
+    const [search, code, page, field]: [number, number][] = [
+      [640, 20],
       [1100, 300],
       [300, 500],
       [100, 205],
@@ -61,13 +64,18 @@ describe(
     /** As a link from another program does it: beside the code, in front. */
     const open = async (path: string, port = (s.address() as any).port) => {
       const url = `http://town.test:${port}${path}`;
+      const own = port === (s.address() as any).port;
+      const before = asked.length;
       await a.again(`ocsr://open?url=${encodeURIComponent(url)}`);
       const there = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources.some((x: any) => x.url === url);
       for (let n = 0; n < 100 && !(await there()); n++) await wait(100);
+      // A key that is pressed while one tab takes the place of another belongs to nobody. The new one is there when it asks for its page.
+      for (let n = 0; own && n < 100 && !asked.slice(before).includes(path); n++) await wait(100);
       await wait(800);
     };
     before(async () => {
       s = createServer((q, r) => {
+        asked.push(q.url!);
         if (q.url === "/silent") return;
         r.setHeader("content-type", "text/html");
         // It wants the keyboard: when it opens, and all the time when it is asked for so.
@@ -109,6 +117,26 @@ describe(
       await d?.stop();
     });
 
+    // Before anything else: the app has begun with a page in front, and the page has the keyboard.
+    test("the first click after the start leads to the search, and what is typed is written there", async () => {
+      const url = `http://town.test:${(s.address() as any).port}/two`;
+      click(search);
+      await wait(400);
+      type(url);
+      await wait(300);
+      x("key", "Return");
+      const there = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources.some((x: any) => x.url === url);
+      for (let n = 0; n < 50 && !(await there()); n++) await wait(100);
+      assert.ok(await there());
+      // The page that has just opened wants the keyboard as well.
+      await wait(800);
+      click(code);
+      await wait(200);
+      type("zero ");
+      assert.equal(await text("zero "), "zero ");
+      x("key", "ctrl+a", "Delete");
+      assert.equal(await text(""), "");
+    });
     test("what is typed lands where the last click or key went", async () => {
       let want = "";
       const write = async (word: string, how: string) => {

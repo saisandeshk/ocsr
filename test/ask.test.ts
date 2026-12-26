@@ -304,9 +304,15 @@ test(
     p.setDefaultTimeout(8000 * patience);
     try {
       await a.go("#/w/" + w);
-      await p.keyboard.press("Control+p");
-      await p.keyboard.type("twice.py");
-      await p.getByText("twice.py", { exact: true }).first().waitFor();
+      // Its files are here when the editor's half is: before that there is nothing to go to.
+      await p.waitForFunction((id) => location.hash.endsWith(id) && !!document.querySelector("footer"), w);
+      const file = p.locator("#found").getByText("twice.py", { exact: true }).first();
+      for (let i = 0; i < 5 && !(await file.isVisible()); i++) {
+        await p.keyboard.press("Escape");
+        await p.keyboard.press("Control+p");
+        await p.keyboard.type("twice.py");
+        await file.waitFor({ timeout: 2000 }).catch(() => {});
+      }
       await p.keyboard.press("Enter");
       await p.waitForFunction(() =>
         document.querySelector(".monaco-editor .view-lines")?.textContent?.includes("twice"),

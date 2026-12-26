@@ -4,6 +4,8 @@
   import type { Output } from "../../../../shared/cells";
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
+  import { prefs } from "../../core/prefs.svelte";
+  import Curved from "./Curved.svelte";
   import Failed from "./Failed.svelte";
   import Printed from "./Printed.svelte";
   import { copy, keep, type Host } from "./results";
@@ -23,7 +25,10 @@
 </script>
 
 <div class="one">
-  {#if o.t === "text"}<Printed {o} />{:else if o.t === "error"}<Failed {o} {host} />{:else}<Shown {o} {host} />{/if}
+  {#if o.t === "text"}<Printed {o} />{#if !o.err && prefs.curves}<Curved
+        lines={o.lines}
+        program={host.program}
+      />{/if}{:else if o.t === "error"}<Failed {o} {host} />{:else}<Shown {o} {host} />{/if}
   {#if table}<p>
       <button onclick={() => host.table!(table.id, table.about)}>
         <Table2 size={13} strokeWidth={1.75} />{table.about}
