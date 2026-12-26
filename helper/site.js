@@ -665,13 +665,12 @@ function start() {
         const sorry = /** @type {HTMLElement | null} */ (document.querySelector("#movie_player .ytp-error"))?.innerText;
         if (sorry) return stopped(sorry);
         const ad = advert(),
-          phase =
-            v.ended && !ad
+          phase = !wanted
+            ? "idle"
+            : v.ended && !ad
               ? "ended"
               : v.paused
-                ? wanted
-                  ? "paused"
-                  : "idle"
+                ? "paused"
                 : ad || v.readyState < 3
                   ? "waiting"
                   : "playing",
