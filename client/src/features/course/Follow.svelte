@@ -1,0 +1,360 @@
+<script lang="ts" module>
+  import type { Draft } from "./draft.svelte";
+  /** What somebody has begun to change is still there when they come back to it. */
+  const begun = new Map<string, Draft>();
+</script>
+
+<script lang="ts">
+  // "#/follow?url=…": the course that was found on a page, to choose from and to follow. "#/follow/<id>": a route of one's own, to
+  // change it. "#/follow": a new one, with nothing in it yet.
+  import { ArrowUpRight, ChevronDown, Milestone } from "@lucide/svelte";
+  import { roadmap } from "../../core/atlas.svelte";
+  import { openLink } from "../../core/desk.svelte";
+  import { go, route } from "../../core/router.svelte";
+  import { fail, toast } from "../../core/toast.svelte";
+  import Blank from "../../ui/Blank.svelte";
+  import Button from "../../ui/Button.svelte";
+  import Menu, { type Item } from "../../ui/Menu.svelte";
+  import { openRoute, routeOf } from "../route/route.svelte";
+  import { followed, forget, keep, listOf, read, save, siteOf } from "./course.svelte";
+  import { Draft as Made } from "./draft.svelte";
+  import Edit from "./Edit.svelte";
+  import { looks } from "./kinds";
+  void roadmap.load();
+  const url = $derived(route.query.get("url") ?? "");
+  const id = $derived(route.id);
+  const place = $derived(id || url);
+  const known = $derived(id ? routeOf(id) : undefined);
+  const site = $derived(siteOf(url || known?.own?.url || ""));
+  let draft = $state<Draft>();
+  let failed = $state("");
+  let busy = $state(false);
+  let again = $state(0);
+
+  $effect(() => {
+    void again;
+    const at = place;
+    failed = "";
+    draft = begun.get(at);
+    if (draft) return;
+    if (url) {
+      let live = true;
+      read(url).then(
+        ({ course, path }) => {
+          if (live) begin(Made.of(course, path));
+        },
+        (e) => {
+          if (live) failed = e.message;
+        },
+      );
+      return () => (live = false);
+    }
+    if (known?.own) begin(Made.from(known));
+    else if (!id) {
+      const d = new Made();
+      d.path = "core";
+      d.stage("To do");
+      begin(d);
+    }
+    function begin(d: Draft) {
+      begun.set(at, d);
+      draft = d;
+    }
+  });
+  const had = $derived(url ? followed(url) : undefined);
+  let anyway = $state("");
+  const empty = $derived(!!draft && !!url && !draft.steps.length);
+
+  async function done() {
+    if (!draft || busy) return;
+    busy = true;
+    try {
+      if (known) await openRoute(await save(known, draft.out()));
+      else await keep(draft.out());
+      begun.delete(place);
+      forget(url);
+    } catch (e: any) {
+      fail(e);
+      // What the other window has made of it is shown, and what was begun here is let go.
+      if (e.status === 409) {
+        await roadmap.mine();
+        begun.delete(place);
+        again++;
+      }
+    } finally {
+      busy = false;
+    }
+  }
+  function leave() {
+    begun.delete(place);
+    if (history.length > 1) history.back();
+    else go("/");
+  }
+  const open = () => void openLink(url).catch(fail);
+  /** A page on which nothing was found can still be the first step of a route that one puts together. */
+  function bare() {
+    const d = new Made();
+    d.title = draft?.title || site;
+    d.path = "core";
+    d.add(d.stage("To do"), url);
+    begun.set("", d);
+    go("/follow");
+  }
+  const colors = (): Item[] =>
+    (roadmap.atlas?.paths ?? []).map((p) => ({
+      label: p.name,
+      checked: p.id === draft!.path,
+      run: () => (draft!.path = p.id),
+    }));
+  function key(e: KeyboardEvent) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && draft?.wanted) {
+      e.preventDefault();
+      void done();
+    }
+  }
+</script>
+
+<svelte:window onkeydown={key} />
+{#if failed}<Blank page alert title="{site} could not be read">
+    {failed}{#snippet action()}<Button onclick={() => again++}>Try again</Button><Button look="quiet" onclick={open}>
+        Open it as a website
+      </Button>{/snippet}
+  </Blank>
+{:else if had && anyway !== url}<Blank page title="You follow this course already">
+    It is your route “{had.title}”.{#snippet action()}<Button look="solid" onclick={() => void openRoute(had)}>
+        Open the route
+      </Button><Button look="quiet" onclick={() => (anyway = url)}>Follow it once more</Button>{/snippet}
+  </Blank>
+{:else if empty}<Blank page title="No course was found on this page">
+    The desk looks for a schedule, a list of lectures, or the contents of a book. A route can also be put together by
+    hand, from this page and whatever else you open.{#snippet action()}<Button onclick={bare}>
+        Begin one with this page
+      </Button><Button look="quiet" onclick={open}>Open the page</Button>{/snippet}
+  </Blank>
+{:else if id && !known && roadmap.own}<Blank page title="No such route">
+    It may have been deleted.{#snippet action()}<Button onclick={() => go("/")}>Go to the desk</Button>{/snippet}
+  </Blank>
+{:else}<div class="page" data-path={draft?.path ?? "core"}>
+    <article>
+      <header>
+        <p class="eyebrow">
+          <Milestone size={15} strokeWidth={1.75} />{#if url || known?.own?.url}<button
+              class="site"
+              onclick={() => void openLink(url || known!.own!.url!).catch(fail)}
+            >
+              <span class="cut">{listOf(url) ? "YouTube playlist" : site}</span><ArrowUpRight
+                size={13}
+                strokeWidth={1.75}
+              />
+            </button>{:else}<span>A route of your own</span>{/if}{#if draft && roadmap.atlas}<i></i><Menu
+              items={colors}
+              width={280}
+            >
+              {#snippet button({ toggle })}<button class="line" onclick={toggle}>
+                  <b></b><span class="cut">{roadmap.path(draft!.path)?.name ?? "No line"}</span><ChevronDown
+                    size={12}
+                  />
+                </button>{/snippet}
+            </Menu>{/if}
+        </p>
+        {#if draft}<!-- svelte-ignore a11y_autofocus --><textarea
+            class="title"
+            rows="1"
+            bind:value={draft.title}
+            autofocus={!url && !id}
+            maxlength="200"
+            placeholder="Name of the route"
+            aria-label="Name of the route"
+            spellcheck="false"
+            onkeydown={(e) =>
+              e.key === "Enter" && !e.ctrlKey && !e.metaKey && (e.preventDefault(), e.currentTarget.blur())}></textarea>
+          <p class="sum">
+            {draft.wanted ? draft.says : "Nothing in it yet"}{draft.wanted && draft.stages.length > 1
+              ? `, in ${draft.stages.length} stages`
+              : ""}
+          </p>{:else}<p class="wait">
+            Reading {listOf(url) ? "the playlist" : site}<span></span>
+          </p>{/if}
+      </header>
+      {#if draft}<div class="bar">
+          <Button look="path" size="l" {busy} disabled={!draft.title.trim() || (!!url && !draft.wanted)} onclick={done}>
+            {url ? "Follow it" : known ? "Save" : "Begin"}<kbd>Ctrl ↵</kbd>
+          </Button><Button look="quiet" size="l" onclick={leave}>{known ? "Leave it as it was" : "Not now"}</Button>
+          {#if draft.kinds.length > 1 || draft.kinds.some((k) => !k.on)}<div
+              class="kinds"
+              role="group"
+              aria-label="What is on the route"
+            >
+              {#each draft.kinds as k (k.kind)}{const K = $derived(looks[k.kind])}<button
+                  aria-pressed={k.on}
+                  onclick={() => draft!.turn(k.kind)}
+                >
+                  <K.icon size={13} strokeWidth={1.75} aria-hidden="true" />{K.many}{#if k.n}<small>{k.n}</small>{/if}
+                </button>{/each}
+            </div>{/if}
+        </div>
+        <Edit {draft} full={!url} />{/if}
+    </article>
+  </div>{/if}
+
+<style>
+  .page {
+    height: 100%;
+    overflow: auto;
+    outline: none;
+    background: var(--surface);
+    container-type: inline-size;
+  }
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 44px 36px 120px;
+  }
+  .eyebrow > :global(svg) {
+    flex: none;
+    color: var(--path);
+  }
+  .site,
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 26px;
+    margin: 0 -7px;
+    padding: 0 7px;
+    border-radius: var(--r-2);
+  }
+  .site:hover,
+  .line:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .site :global(svg),
+  .line :global(svg) {
+    flex: none;
+    color: var(--ink-4);
+  }
+  .line b {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--path);
+  }
+  .title {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--ink);
+    font: var(--t-title);
+    letter-spacing: -0.026em;
+    field-sizing: content;
+    resize: none;
+  }
+  .title:focus {
+    text-decoration: underline;
+    text-decoration-color: var(--path);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .sum {
+    margin-top: 8px;
+    color: var(--ink-2);
+    font: var(--t-read);
+  }
+  .wait {
+    position: relative;
+    margin-top: 12px;
+    padding-bottom: 18px;
+    overflow: hidden;
+    color: var(--ink-2);
+    font: var(--t-read);
+  }
+  .wait span {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 30%;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--path);
+    animation: come 1.3s 0.2s var(--ease) infinite alternate backwards;
+  }
+  @keyframes come {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 233% 0;
+    }
+  }
+  .bar {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 14px -12px 16px;
+    padding: 10px 12px;
+    background: var(--surface);
+  }
+  /* On wide pages what is wanted of each step is chosen in the same line. */
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .kinds button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--r-2);
+    color: var(--ink-4);
+    font: 450 12.5px/1 var(--sans);
+    text-decoration: line-through;
+    text-decoration-color: var(--ink-4);
+  }
+  .kinds button[aria-pressed="true"] {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .kinds button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .kinds small {
+    color: var(--ink-4);
+    font: 400 11px/1 var(--mono);
+  }
+  @container (width < 720px) {
+    .kinds {
+      flex: 1 1 100%;
+      justify-content: flex-start;
+      margin: 0 -9px;
+    }
+  }
+  @container (width < 560px) {
+    article {
+      padding: 24px 18px 90px;
+    }
+    .title {
+      font-size: 24px;
+    }
+    .bar kbd {
+      display: none;
+    }
+  }
+</style>

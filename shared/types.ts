@@ -33,6 +33,8 @@ export type Source = {
   icon?: string;
   /** Shown under the title where there is room: an author, a site, "Lesson 4.9". */
   by?: string;
+  /** On a route of one's own: the step that this tab was opened for, and which of its links. */
+  step?: { key: string; link: string };
   /** The documents this tab showed before, and where the reader was in each, for going back. */
   trail?: { ref: string; at?: Record<string, any> }[];
 };
@@ -248,9 +250,11 @@ export type RouteDraft = {
   path?: string;
   left?: string[];
   without?: LinkKind[];
+  /** `as`: what the page calls it, where the reader may have named it anew. */
   stages: {
     title: string;
-    steps: { key?: string; title: string; no?: string; what?: What; links: Omit<RouteLink, "key">[] }[];
+    as?: string;
+    steps: { key?: string; title: string; as?: string; no?: string; what?: What; links: Omit<RouteLink, "key">[] }[];
   }[];
 };
 export type Atlas = {

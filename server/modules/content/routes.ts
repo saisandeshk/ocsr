@@ -34,7 +34,7 @@ export function named(url: string) {
     .replace(/^-|-$/g, "");
   return (
     "link/" +
-    (name.length < 200 ? name : name.slice(0, 180) + "-" + createHash("sha1").update(url).digest("hex").slice(0, 10))
+    (name.length < 140 ? name : name.slice(0, 120) + "-" + createHash("sha1").update(url).digest("hex").slice(0, 10))
   );
 }
 

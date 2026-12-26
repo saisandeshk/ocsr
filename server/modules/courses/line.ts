@@ -1,6 +1,7 @@
 // Which line of the map a course is on: that of the station which names it, or whose words it uses most. It only gives the color.
-import { addressOf, type Course } from "../../../shared/course.ts";
+import type { Course } from "../../../shared/course.ts";
 import type { Atlas } from "../../../shared/types.ts";
+import { addressOf } from "../../../shared/web.ts";
 
 const small = new Set(
   "with from into this that your what about introduction intro course courses lecture lectures part modern advanced foundations systems system science computer computing engineering programming learning using their work week first applications principles theory".split(

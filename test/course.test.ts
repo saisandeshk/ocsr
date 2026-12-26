@@ -6,18 +6,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, it, test } from "node:test";
-import {
-  addressOf,
-  courseOf,
-  elsewhere,
-  kindOf,
-  playlist,
-  summary,
-  SURE,
-  titled,
-  type Course,
-} from "../shared/course.ts";
+import { courseOf, elsewhere, kindOf, playlist, summary, SURE, titled, type Course } from "../shared/course.ts";
 import { outline, type Outline } from "../shared/outline.ts";
+import { addressOf } from "../shared/web.ts";
 import { clean, renewed } from "../server/modules/courses/kept.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 
@@ -366,11 +357,9 @@ describe("on the desk", () => {
   test("a page is read, followed, read again, and changed", async () => {
     const read = await d.api("POST", "/routes/read", { url: at + "/course" });
     assert.equal(summary(read.data.course.stages), "4 lectures");
-    assert.equal(read.data.had, undefined);
     const r = await follow();
     assert.equal(r.id, "cs900-tests");
     assert.equal(r.own.url, at + "/course");
-    assert.equal((await d.api("POST", "/routes/read", { url: at + "/course" })).data.had, r.id);
     assert.ok(existsSync(join(d.home, "routes/cs900-tests.json")));
 
     lectures = 5;

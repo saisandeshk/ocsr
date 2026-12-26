@@ -8,10 +8,10 @@
 //   DELETE /api/routes/:id         puts it into the trash. Its workspace stays
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addressOf, courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
+import { courseOf, elsewhere, playlist, SURE, type Course } from "../../../shared/course.ts";
 import { outline } from "../../../shared/outline.ts";
 import type { Atlas, Route, RouteDraft, Workspace } from "../../../shared/types.ts";
-import { clipOf, clipUrl, type VideoFacts } from "../../../shared/web.ts";
+import { addressOf, clipOf, clipUrl, type VideoFacts } from "../../../shared/web.ts";
 import type { App } from "../../app.ts";
 import { home } from "../../config.ts";
 import { Fail } from "../../http.ts";
@@ -125,9 +125,7 @@ export default function (app: App) {
   app.route("POST", "/api/routes/read", async (c) => {
     const { url, html } = await c.json<{ url: string; html?: string }>(big);
     const course = await read(url, html);
-    const at = addressOf(course.url);
-    const had = courses.all().routes.find((r) => r.own!.url && addressOf(r.own!.url) === at);
-    return { course, path: lineOf(atlas(), course), ...(had ? { had: had.id } : {}) };
+    return { course, path: lineOf(atlas(), course) };
   });
   app.route("POST", "/api/routes", async (c) => {
     const o = await c.json<RouteDraft>(big);

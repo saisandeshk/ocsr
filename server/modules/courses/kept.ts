@@ -1,7 +1,8 @@
 // A route of one's own as a file, ~/ocsr/routes/<id>.json: one can read it, change it by hand and take it elsewhere. What comes from
 // there, or from a window, is looked through once, here. What cannot be used is left out, and nothing else.
-import { addressOf, inOrder, kindOf, kinds, type Course, type What } from "../../../shared/course.ts";
+import { inOrder, kindOf, kinds, plain, tokenOf, type Course, type What } from "../../../shared/course.ts";
 import type { Route, RouteDraft, RouteLink, SourceKind } from "../../../shared/types.ts";
+import { addressOf } from "../../../shared/web.ts";
 import { Fail } from "../../http.ts";
 import { named } from "../content/routes.ts";
 
@@ -41,13 +42,6 @@ const line = (v: unknown, max = 300) =>
   typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim().slice(0, max).trim() : "";
 const list = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : []);
 const time = (v: unknown) => (Number.isFinite(v) ? (v as number) : 0);
-/** What names a step that has no address yet, among those that were left out. */
-export const tokenOf = (title: string) => "~" + plain(title);
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^\p{L}\d]+/gu, " ")
-    .trim();
 
 function link(o: any): RouteLink[] {
   const title = line(o?.title);
@@ -84,7 +78,7 @@ export function clean(o: any, id: string, old?: Kept): Kept {
     const what = whats.find((w) => w === s.what);
     const was = before.get(s.key);
     const as = line(s.as) || was?.as || (was && was.title !== title && old?.url ? was.title : "");
-    const key = /^(link|own)\/[\w.+@:-]+(\/[\w.+@:-]+)*$/.test(s.key ?? "") && s.key.length < 230 ? s.key : "";
+    const key = /^(link|own)\/[\w.+@:-]+(\/[\w.+@:-]+)*$/.test(s.key ?? "") && s.key.length < 160 ? s.key : "";
     return [
       {
         key: only(key || (links[0] ? links[0].key + "@all" : `own/${id}/${slug(title)}`)),

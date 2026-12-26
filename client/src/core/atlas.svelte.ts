@@ -1,19 +1,48 @@
 // The roadmap, loaded once: lines, stations and what is in each. And what the reader has done with them.
-import type { Atlas, Path, Topic } from "../../../shared/types";
+import type { Atlas, Path, Route, Topic } from "../../../shared/types";
 import { apply, standing, type Change, type Mark, type Marks, type Standing } from "../../../shared/progress";
 import { api, type ApiError } from "./api";
 import { desk } from "./desk.svelte";
 import { on } from "./events.svelte";
-import { fail } from "./toast.svelte";
+import { fail, toast } from "./toast.svelte";
 
 const AWAY = "The roadmap is fetched the first time ocsr runs, and appears here as soon as it has arrived.";
 class Roadmap {
   atlas = $state.raw<Atlas | null>(null);
   error = $state("");
+  /** Routes of one's own (server/modules/courses). They are there without the map too. */
+  own = $state.raw<Route[] | null>(null);
+  routes = $derived([...(this.own ?? []), ...(this.atlas?.routes ?? [])]);
   private lines = $derived(new Map(this.atlas?.paths.map((p) => [p.id, p])));
   private coming: Promise<void> | null = null;
+  private asked = 0;
   /** Safe to call from every component that needs it. */
   load() {
+    return Promise.all([this.map(), this.own || this.asked ? undefined : this.mine()]).then(() => {});
+  }
+  /** Reads one's own routes, at first and whenever a window has changed one. */
+  async mine() {
+    const n = ++this.asked;
+    try {
+      const { routes, broken } = await api.get<{ routes: Route[]; broken: { file: string; why: string }[] }>("/routes");
+      if (n !== this.asked) return; // asked again meanwhile
+      this.own = routes;
+      for (const b of broken) toast(`${b.file} is not a route that can be read. ${b.why}`, { kind: "bad", ms: 12_000 });
+    } catch (e) {
+      if (n === this.asked) this.asked = 0;
+      if ((e as ApiError).status) fail(e);
+    }
+  }
+  /** One that has just been kept or deleted here, before the server tells everybody. */
+  put(id: string, r?: Route) {
+    const rest = (this.own ?? []).filter((x) => x.id !== id);
+    this.own = r
+      ? this.own?.some((x) => x.id === id)
+        ? this.own.map((x) => (x.id === id ? r : x))
+        : [r, ...rest]
+      : rest;
+  }
+  private map() {
     return (this.coming ??= api.get<Atlas>("/atlas").then(
       (a) => {
         if (a.paths.length) {
@@ -127,7 +156,9 @@ export function listen() {
   on("content", (e) => {
     if (!e.source) void roadmap.again();
   });
+  on("routes", () => void roadmap.mine());
   on("reconnected", async () => {
+    void roadmap.mine();
     await send();
     coming = null;
     void loadProgress();

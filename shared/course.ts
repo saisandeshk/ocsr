@@ -2,7 +2,7 @@
 // each with its links by kind, and in stages. Nothing is asked and nothing fetched: the same page always gives the same course.
 // It goes from small to large: what a link is, what a title says, what stands in a cell, in a table, in a list, on the page.
 import { linksOf, textOf, tidy, type Bit, type Cell, type Line, type Link, type Outline } from "./outline.ts";
-import { clipOf, clipUrl, type VideoFacts } from "./web.ts";
+import { addressOf, clipUrl, type VideoFacts } from "./web.ts";
 
 /** In the order in which one takes them: first what explains, then what one does, then what to look up. */
 export const kinds = [
@@ -119,20 +119,6 @@ const isPerson = (u: URL, text: string) =>
   /^(Prof\.? |Dr\.? )?\p{Lu}[\p{L}.'-]+( \p{Lu}[\p{L}.'-]*){1,2}$/u.test(text.trim()) &&
   /^\/?(~[\w-]+\/?|(people|faculty|person|profile|authors?|team|staff)\/.*|index\.html)?$/.test(u.pathname) &&
   !u.search;
-
-/** One address for the same thing: whatever list is around a video, and whatever place on a page it leads to. */
-export function addressOf(url: string) {
-  const u = URL.parse(url);
-  if (!u) return url;
-  const clip = clipOf(u);
-  if (clip?.id) return clipUrl({ on: clip.on, id: clip.id, ...(clip.hash ? { hash: clip.hash } : {}) });
-  // Some pages say behind the # what they show (#/lecture/2). That is no place on them.
-  if (!/^#[!/]/.test(u.hash)) u.hash = "";
-  return u.href
-    .replace(/^http:/, "https:")
-    .replace(/^https:\/\/www\./, "https://")
-    .replace(/\/(index\.html?)?$/, "");
-}
 
 /** A link that says only what it is ("slides", "pdf", "part 2"), and not what about. */
 const bare =
@@ -982,6 +968,14 @@ function staged(steps: Step[]): CourseStage[] {
     })),
   }));
 }
+/** A title without what differs from page to page: signs, blanks, large letters. */
+export const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\d]+/gu, " ")
+    .trim();
+/** What names a step that has no address yet, among those that were left out. */
+export const tokenOf = (title: string) => "~" + plain(title);
 /** The links of a step as one takes them. Of something to hand in, that comes first. */
 export function inOrder<L extends { kind: LinkKind; url?: string }>(links: L[], what?: What): L[] {
   const at = (l: L) =>

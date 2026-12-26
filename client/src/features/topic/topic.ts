@@ -3,7 +3,7 @@ import type { LessonRef, Resource, Source, Step, Topic, Workspace } from "../../
 import { finished, lessonsOf, made, type Marks } from "../../../../shared/progress";
 import { roadmap } from "../../core/atlas.svelte";
 import { api } from "../../core/api";
-import { desk, identify } from "../../core/desk.svelte";
+import { desk, identify, nameOf } from "../../core/desk.svelte";
 import { sourceViews } from "../../core/registry";
 import { go } from "../../core/router.svelte";
 import { fail, toast } from "../../core/toast.svelte";
@@ -49,7 +49,9 @@ export function nextStep(t: Topic, marks: Marks): Next | null {
   return p ? { verb: "Solve", title: p.title, open: () => problem(p) } : null;
 }
 
-export const same = (a: Thing, b: Thing) => a.kind === b.kind && (a.ref ? a.ref === b.ref : a.url === b.url);
+/** A PDF is known by its address until it is in the library, and by its ref from then on. */
+export const same = (a: Thing, b: Thing) =>
+  a.kind === b.kind && (a.ref && b.ref ? a.ref === b.ref : a.url === b.url && (!!a.url || a.ref === b.ref));
 const id = () => crypto.randomUUID().slice(0, 8);
 /** A workspace that belongs to a topic or to a route, and what stands in it at first. */
 type Space = { name: string; topic?: string; route?: string; path?: string; front: Thing };
@@ -58,18 +60,18 @@ async function into(w: Workspace, thing?: Thing) {
   if (thing) {
     const s = w.sources.find((x) => same(x, thing));
     const from = s ?? before(w.sources, w.active, thing);
-    const left = { ...w.left, ...(from && !s && from.ref && from.at ? { [from.ref]: from.at } : {}) };
+    const left = { ...w.left, ...(from && !s && from.at ? { [nameOf(from)]: from.at } : {}) };
     const front = s
-      ? { ...s, at: { ...s.at, ...thing.at } }
+      ? { ...s, at: { ...s.at, ...thing.at }, ...(thing.step ? { step: thing.step } : {}) }
       : {
           ...thing,
           id: id(),
-          at: thing.at ?? left[thing.ref ?? ""],
+          at: thing.at ?? left[nameOf(thing)],
           ...(from?.ref ? { trail: [...(from.trail ?? []), { ref: from.ref, at: from.at }].slice(-40) } : {}),
         };
     await api.patch(`/workspaces/${w.id}`, {
       active: front.id,
-      ...(s && !thing.at
+      ...(s && !thing.at && !thing.step
         ? {}
         : { left, sources: from ? w.sources.map((x) => (x === from ? front : x)) : [...w.sources, front] }),
       ...(w.view === "code" ? { view: "both" } : {}),
@@ -113,9 +115,19 @@ const family = (s: { kind: string; ref?: string }) =>
     .split("/")
     .slice(0, s.kind === "lesson" ? 1 : -1)
     .join("/");
-/** What gives its tab to it: the lesson of the same course that was open before, or the exercise in front. */
-const before = (sources: Source[], active: string | null | undefined, s: Thing) =>
-  sources.find((x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson"));
+/** What gives its tab to it: the lesson of the same course that was open before, or the exercise in front. On a route of one's own it
+ *  is what was open of another step: the video gives way to the next video. A page from which somebody has read on gives way to itself. */
+const before = (sources: Source[], active: string | null | undefined, s: Thing) => {
+  if (s.step) {
+    const all = sources.filter(
+      (x) => !same(x, s) && x.kind === s.kind && x.step && (x.step.key !== s.step!.key || x.step.link === s.step!.link),
+    );
+    return all.find((x) => x.id === active) ?? all.at(-1);
+  }
+  return sources.find(
+    (x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson"),
+  );
+};
 /** Opens something in this workspace. The next lesson of a course takes the tab of the one before; with Ctrl or the middle button it gets its own. */
 export function openThing(s: Thing, apart = false) {
   const from = before(desk.sources, desk.ws?.active, s);

@@ -7,6 +7,8 @@ import { sourceViews } from "./registry";
 import { ahead, go, moves } from "./router.svelte";
 import { fail, toast } from "./toast.svelte";
 
+/** What a place is kept under, for things that shared a tab. */
+export const nameOf = (s: Pick<Source, "ref" | "url">) => s.ref ?? s.url ?? "";
 class Desk {
   ws = $state<Workspace | null>(null);
   loading = $state("");
@@ -124,7 +126,11 @@ class Desk {
     if (take) return void take(s);
     const same = this.sources.find((x) => x.kind === s.kind && (s.ref ? x.ref === s.ref : x.url === s.url));
     if (same) {
-      if (s.at) this.patch(same.id, { at: { ...same.at, ...s.at } });
+      if (s.at || s.step)
+        this.patch(same.id, {
+          ...(s.at ? { at: { ...same.at, ...s.at } } : {}),
+          ...(s.step ? { step: s.step } : {}),
+        });
       if (!o.quiet) {
         this.asked = same.id;
         this.show(same.id);
@@ -149,11 +155,11 @@ class Desk {
   turn(id: string, to: Omit<Source, "id">) {
     const from = this.sources.find((s) => s.id === id);
     if (!from || !this.ws) return;
-    const left = { ...this.ws.left, ...(from.ref && from.at ? { [from.ref]: from.at } : {}) };
+    const left = { ...this.ws.left, ...(from.at ? { [nameOf(from)]: from.at } : {}) };
     const n: Source = {
       ...to,
       id: crypto.randomUUID().slice(0, 8),
-      at: to.at ?? left[to.ref ?? ""],
+      at: to.at ?? left[nameOf(to)],
       trail: to.trail ?? (from.ref ? [...(from.trail ?? []), { ref: from.ref, at: from.at }].slice(-40) : from.trail),
     };
     this.set({
