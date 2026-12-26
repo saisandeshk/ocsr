@@ -250,10 +250,15 @@ async function evening(name: keyof typeof kinds, d: Desk, w: Awaited<ReturnType<
     await page.close();
     await window();
     await step("Open the desk, every other time", () => page.goto(way.base), see(".home .last"));
-    await step("A workspace with a lesson", go("/w/" + w.lesson), async () => {
-      await see(".doc, article", /\w/)();
-      await see(".view-line", /it.runs/)();
-    });
+    await step(
+      "A workspace with a lesson",
+      go("/w/" + w.lesson),
+      async () => {
+        await see(".doc, article", /\w/)();
+        await see(".view-line", /it.runs/)();
+      },
+      read,
+    );
     await step("The front page", go("/"), see(".home .last"), read);
     await step(
       "A problem",
