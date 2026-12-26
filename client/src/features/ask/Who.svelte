@@ -42,8 +42,8 @@
 <Dialog bind:open title="Who should help you?" width={468} onclose={() => (end(false), (end = () => {}))}>
   <div class="who">
     {#if asking.people.length}<p>
-        Ask about what you read, be quizzed on it, get exercises made for it. Claude does this through a command on your
-        machine, on the plan that it is signed in to.
+        Ask about what you read, be quizzed on it, get exercises made for it, be shown around in somebody's code. Claude
+        does this through a command on your machine, on the plan that it is signed in to.
       </p>
       <ul {@attach arrows()}>
         {#each asking.people as p, i (p.value)}<li>
