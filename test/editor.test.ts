@@ -424,6 +424,27 @@ test("a few letters open a file, a line, a name in it, and the way back is a key
   await key("Enter");
   await at(9);
 });
+test("a panel that comes does not lie over the line that is being written", async () => {
+  await go("long:300");
+  await at(300);
+  // Some ten lines above the end of what is to be seen.
+  await key("Control+Home");
+  const height = (await panes().first().locator(".monaco-editor .overflow-guard").first().boundingBox())!.height;
+  const low = Math.floor(height / 21) - 6;
+  for (let i = 1; i < low; i++) await key("ArrowDown");
+  await at(low);
+  const seen = () => page.locator(".monaco-editor .current-line-margin, .monaco-editor .cursor").first().isVisible();
+  assert.ok(await seen());
+  await key("Control+j");
+  await page.locator(".ide [role='tab']", { hasText: "Problems" }).waitFor();
+  await until(async () => new RegExp(`line ${low}\\n`).test((await text()) + "\n"), "its line is still there");
+  const line = page.locator(".monaco-editor .view-line", { hasText: new RegExp(`^line.${low}$`) }).first();
+  await until(async () => {
+    const [a, b] = [await line.boundingBox(), await panes().first().locator(".monaco-editor").first().boundingBox()];
+    return a!.y > b!.y && a!.y + a!.height < b!.y + b!.height;
+  }, "and above the panel");
+  await key("Control+j");
+});
 test("tabs: a look is replaced by the next, a pinned one stays, a closed one comes back", async () => {
   await file("list.h").click();
   await front("list.h");
