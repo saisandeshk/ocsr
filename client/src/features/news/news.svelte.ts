@@ -57,7 +57,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "Draw it, and Stay beside me",
         keys: "Alt+Q",
-        text: "Ask can answer with a picture. And beside the tests there is a hand to switch on: then every check ends with one sentence about where to look, and never with the solution.",
+        text: "Ask can answer with a picture. And above the tests stands Stay beside me: with it every check ends with one sentence about where to look, and never with the solution.",
       },
       {
         title: "In a paper, things come to you",
