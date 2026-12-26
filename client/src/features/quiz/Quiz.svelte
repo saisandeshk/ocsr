@@ -7,6 +7,7 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { emit, on } from "../../core/events.svelte";
+  import { newest } from "../../core/newest";
   import { prefs } from "../../core/prefs.svelte";
   import { sight } from "../../core/sights.svelte";
   import Blank from "../../ui/Blank.svelte";
@@ -51,7 +52,7 @@
   const about = $derived(quiz?.about);
   const word: Record<Verdict, string> = { right: "Right.", partly: "Partly.", missed: "Not quite." };
 
-  async function load() {
+  const load = newest(async () => {
     try {
       quiz = await api.get<Quiz>(url);
       if (at < 0) {
@@ -61,7 +62,7 @@
     } catch (e: any) {
       gone = e.message;
     }
-  }
+  });
   onMount(() => {
     void load();
     const again = () => version++;

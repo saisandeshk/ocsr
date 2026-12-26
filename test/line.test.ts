@@ -5,7 +5,9 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { WebSocket } from "ws";
+import { newest } from "../client/src/core/newest.ts";
 import { Echo, type Now } from "../client/src/features/terminal/echo.ts";
+import { Tty } from "../server/modules/run/tty.ts";
 import { nextOf } from "../shared/next.ts";
 import { type Control, Voices } from "../shared/voices.ts";
 import { type Desk, patience, startDesk } from "./lib/desk.ts";
@@ -55,7 +57,7 @@ describe("many voices on one line", () => {
 describe("letters shown before the shell has drawn them", () => {
   const WAY = 100;
   /** A line as a terminal shows it, a program at the other end, and the way between them. */
-  function shell(program: (key: string, line: Line) => void) {
+  function shell(program: (key: string, line: Line) => void, prompt = () => true) {
     const line: Line = { cells: Array(40).fill(" "), x: 0, y: 0 };
     const echo = new Echo();
     let clock = 0;
@@ -73,7 +75,7 @@ describe("letters shown before the shell has drawn them", () => {
       const n = ++count;
       echo.typed(key, now(), clock);
       echo.sent(n);
-      later.push({ at: clock + 2 * WAY, f: () => echo.arrived(n, clock) });
+      later.push({ at: clock + 2 * WAY, f: () => echo.arrived(n, clock, prompt()) });
       later.push({ at: clock + 2 * WAY + 2, f: () => program(key, line) });
     };
     const seen = () => {
@@ -120,15 +122,39 @@ describe("letters shown before the shell has drawn them", () => {
       type(s, k, 90);
       assert.equal(s.seen(), "$");
     }
-    secret = false;
-    type(s, "\rabc");
-    s.pass(300);
-    secret = true; // on the same line, and nothing says so
-    s.pass(1100);
+  });
+  test("nor what is typed to a program, though that draws it: it can stop doing so, and nothing says when", () => {
+    let secret = false;
+    let running = false;
+    const s = shell(
+      (key, l) => (secret ? undefined : plain(key, l)),
+      () => !running,
+    );
+    type(s, "\rsleep 1");
+    s.pass(400);
+    assert.equal(s.seen(), "$ sleep 1");
+    type(s, "\r");
+    running = true;
+    s.pass(400);
+    type(s, "abc");
+    assert.equal(s.seen(), "$", "typed ahead of its question");
+    s.pass(202);
+    assert.equal(s.seen(), "$ abc", "the program has drawn it");
+    secret = true; // on the same line, at once
     for (const k of "hunter2") {
       type(s, k, 90);
       assert.equal(s.seen(), "$ abc");
     }
+  });
+  test("whoever thinks for a while before the next word does not wait for its first letter", () => {
+    const s = shell(plain);
+    type(s, "\r");
+    s.pass(400);
+    type(s, "ls");
+    s.pass(60_000);
+    s.press(" ");
+    s.press("-");
+    assert.equal(s.seen(), "$ ls -");
   });
   test("a program that does something else with the keys is right, and at once", () => {
     const s = shell((key, l) => plain(key === "x" ? "y" : key, l));
@@ -162,6 +188,64 @@ describe("letters shown before the shell has drawn them", () => {
       assert.equal(s.seen(), (prompt + want).trimEnd());
     }
   });
+});
+
+test("bash is at its prompt when it is, and not while anything else could read a password", async (t) => {
+  const s = new Tty({
+    file: "/bin/bash",
+    args: ["--norc", "-i"],
+    cwd: "/tmp",
+    env: { ...process.env, PS1: "$ " } as any,
+    show: {},
+    onExit() {},
+  });
+  t.after(() => s.kill("SIGKILL"));
+  const is = async (want: boolean, how: string) => {
+    for (const end = Date.now() + 5000 * patience; s.prompt !== want; await new Promise((r) => setTimeout(r, 20)))
+      assert.ok(Date.now() < end, how);
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(s.prompt, want, how);
+    }
+  };
+  await is(true, "at the beginning");
+  for (const line of [
+    "sleep 9",
+    "read -s x",
+    "read x",
+    "sleep 9 & wait",
+    "while :; do :; done",
+    "cat",
+    "bash --norc",
+  ]) {
+    s.write(line + "\r");
+    await is(false, line);
+    s.write(line.startsWith("bash") ? "exit\r" : "\x03");
+    await is(true, "after " + line);
+  }
+});
+
+test("of answers that overtake each other the newest stays, and only one is on its way", async () => {
+  let now = 0;
+  let out = 0;
+  let shown = -1;
+  const waits: (() => void)[] = [];
+  const load = newest(async () => {
+    const n = now;
+    assert.equal(++out, 1);
+    await new Promise<void>((done) => waits.push(done));
+    out--;
+    shown = n;
+  });
+  const all = [load(), (now++, load()), (now++, load())];
+  await new Promise((r) => setTimeout(r));
+  assert.equal(waits.length, 1);
+  waits[0]();
+  await new Promise((r) => setTimeout(r));
+  assert.equal(waits.length, 2, "once more, for all that came meanwhile");
+  waits[1]();
+  await Promise.all(all);
+  assert.deepEqual([shown, waits.length], [2, 2]);
 });
 
 describe("the desk", () => {

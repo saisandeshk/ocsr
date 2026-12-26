@@ -127,6 +127,8 @@ class Ide {
   panel = $state<string | null>(null);
   /** The files and the tabs of this workspace are here. Until then nothing says that there are none. */
   ready = $state(false);
+  /** Its tabs are open too, each at the place where it was left: who moves the text before that is overruled. */
+  settled = $state(false);
   /** The workspace the open texts belong to. */
   private ws = "";
   private dir = "";
@@ -190,7 +192,7 @@ class Ide {
       return void emit("ide", { id: w.id });
     }
     const s = w.ide;
-    this.ready = false;
+    this.ready = this.settled = false;
     this.panel = s.panel ?? null;
     this.down = !!s.down;
     this.plain = new Set(s.plain ?? []);
@@ -231,6 +233,7 @@ class Ide {
     await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
     if (this.ws === w.id) {
       await this.rescue();
+      this.settled = true;
       emit("ide", { id: w.id });
       setTimeout(() => this.ws === w.id && void this.fetchOthers(w.id), 1000);
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
