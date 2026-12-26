@@ -46,3 +46,25 @@ export function whereIs(lines: string[], s: Pick<Stop, "from" | "to" | "see">): 
       }
   return from && see ? { from, to: Math.min(lines.length, from + Math.max(0, s.to - s.from)) } : null;
 }
+const names = (line = "") => line.match(/[a-z_]\w*/gi) ?? [];
+const NEAR = 60;
+/** The same after somebody has changed something: a first line that has one name more or less, or another number in it, is still the
+ *  same line. Another function that looks like it is not. */
+export function whereNow(lines: string[], s: Pick<Stop, "from" | "to" | "see">) {
+  const there = whereIs(lines, s);
+  if (there) return there;
+  const old = names(s.see);
+  const same = (line?: string) => {
+    const now = names(line);
+    if (Math.min(old.length, now.length) < 2 || old[0] !== now[0] || old[1] !== now[1]) return false;
+    const [few, many] = old.length < now.length ? [old, now] : [now, old];
+    let n = 0;
+    for (const w of many) if (w === few[n]) n++;
+    return n === few.length;
+  };
+  for (let off = 0; off <= NEAR; off++)
+    for (const n of [s.from - off, s.from + off])
+      if (same(lines[n - 1]))
+        return whereIs(lines, { ...s, to: n + Math.max(0, s.to - s.from), from: n, see: lines[n - 1] });
+  return null;
+}

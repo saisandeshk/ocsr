@@ -23,7 +23,7 @@
   import "../notes/prose.css";
   import { quizzes } from "../quiz/quiz.svelte";
   import "./walk.css";
-  import { walks } from "./walk.svelte";
+  import { CHANGED, walks } from "./walk.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
   const id = source.ref!;
@@ -33,6 +33,8 @@
   let gone = $state("");
   /** What is wrong with the place in front: its file is gone, or its lines are. */
   let lost = $state("");
+  /** Where its lines are by now. */
+  let now = $state.raw<{ from: number; to: number } | null>(null);
   let shown = $state<Record<number, boolean>>({});
   let root: HTMLElement;
   let page = $state<HTMLElement>();
@@ -77,14 +79,22 @@
     let here = true;
     untrack(() => {
       if (!s.seen) void api.post(`${url}/${at}`).catch(() => {});
+      now = walks.place(s);
       void walks.show(s, { still: !moved, here: () => here }).then((wrong) => {
         if (!here) return;
         lost = wrong;
+        now = walks.place(s);
         version++; // now it is known which words of the text stand in these lines
       }, fail);
     });
+    const off = ide.onChange((path) => {
+      if (path !== s.path) return;
+      now = walks.follow(s);
+      lost = now ? "" : CHANGED;
+    });
     return () => {
       here = false;
+      off();
       walks.leave();
     };
   });
@@ -211,10 +221,12 @@
       </header>{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="page" bind:this={page} tabindex="0" role="group" aria-label={stop ? `Stop ${at + 1}` : title}>
-      {#if stop}{const s = $derived(stop)}
+      {#if stop}{const s = $derived(stop)}{const on = $derived(now ?? s)}
         <article>
           <button class="place" onclick={() => go(at)} {@attach tip("Show it in the editor")}>
-            <FileCode size={14} strokeWidth={1.75} /><b>{lastName(s.path)}</b><span>{s.from}–{s.to}</span>
+            <FileCode size={14} strokeWidth={1.75} /><b>{lastName(s.path)}</b><span>
+              {on.from}{on.to > on.from ? `–${on.to}` : ""}
+            </span>
           </button>
           <h2>{s.title}</h2>
           {#if lost}<p class="bad" role="alert">{lost}</p>{/if}
