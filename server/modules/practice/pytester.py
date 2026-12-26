@@ -5,6 +5,8 @@ For a test that fails it says what was called, with what, what came back, and wh
 """
 import ast, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import box; del sys.path[0]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
+
 out = os.fdopen(os.dup(1), "w", buffering=1); os.dup2(2, 1)
 try:
     import numpy as np
@@ -154,6 +156,7 @@ def work(q, w):
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
     sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
+    if q.get("boxed"): box.close([folder])
     if os.path.exists("_load.py"):
         import _load; plain = _load.load_solution
 

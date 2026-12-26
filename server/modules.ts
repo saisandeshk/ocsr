@@ -31,11 +31,13 @@ import days from "./modules/days.ts";
 import snippets from "./modules/snippets.ts";
 import web from "./modules/web.ts";
 import courses from "./modules/courses/index.ts";
+import said from "./modules/said.ts";
 import ports from "./modules/ports.ts";
 import cells from "./modules/cells/index.ts";
 import mind from "./mind.ts";
 import ask from "./modules/ask.ts";
 import quiz from "./modules/quiz/index.ts";
+import made from "./modules/made/index.ts";
 import take from "./modules/take/index.ts";
 
 export const modules: Record<string, Module> = {
@@ -69,10 +71,12 @@ export const modules: Record<string, Module> = {
   snippets,
   web,
   courses,
+  said,
   ports,
   cells,
   mind,
   ask,
   quiz,
+  made,
   take,
 };

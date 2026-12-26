@@ -507,6 +507,19 @@
       { label: "Open the file itself", run: () => void window.open(`/api/library/${b.id}/file`, "_blank", "noopener") },
     ];
   };
+  // What its first page says tells the editor which language goes with it.
+  $effect(() => {
+    if (!active || !r?.info || r.info.bad) return;
+    let here = true;
+    void r.words(1).then(
+      (w) => here && (desk.said = `${info?.title}\n${w.text.slice(0, 6000)}`),
+      () => {},
+    );
+    return () => {
+      here = false;
+      desk.said = "";
+    };
+  });
   /** Some pages as text, each under its printed number. From the heading they begin with, up to the one that ends them. */
   async function pages(book: Reading, from: number, to: number, first?: Heading, next?: Heading) {
     const out: string[] = [];

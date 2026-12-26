@@ -3,6 +3,8 @@ such a piece passes. Then it runs where it can read Python and its libraries and
 allowed to, and reach no network. Linux keeps the box (Landlock), and a program cannot leave it again.
 
     python -I box.py [FOLDER] < program.py      runs a program; ends with 3 and a sentence when it may not run
+    python -I box.py --look < program.py        only looks at it
+    python -I box.py --run FOLDER EXE [ARG]     runs any program, which reads and writes in the folder
 """
 
 import ast
@@ -83,11 +85,18 @@ def close(write=()):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--run"]:
+        if not close([os.path.realpath(sys.argv[2])]):
+            print("there is no box on this machine", file=sys.stderr)
+            sys.exit(3)
+        os.execv(sys.argv[3], sys.argv[3:])
     text = sys.stdin.read()
     why = look(text)
     if why:
         print(why, file=sys.stderr)
         sys.exit(3)
+    if sys.argv[1:2] == ["--look"]:
+        sys.exit(0)
     if not close([os.path.realpath(p) for p in sys.argv[1:]]):
         print("there is no box on this machine", file=sys.stderr)
         sys.exit(3)

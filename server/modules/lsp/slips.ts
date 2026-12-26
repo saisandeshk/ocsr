@@ -160,6 +160,29 @@ function meant(d: Said, line: string): Said {
   return d;
 }
 
+/** Whether the function whose head is on this line has nothing in it yet but `pass`, `...` or a promise. That it returns nothing is
+ *  what an exercise begins with, and nobody needs to be told. */
+export function unwritten(text: string, line: number): boolean {
+  const lines = text.split("\n");
+  const indent = (l: string) => l.search(/\S/);
+  let i = line;
+  while (i >= 0 && !/^\s*(?:async\s+)?def\b/.test(lines[i])) i--;
+  if (i < 0) return false;
+  const head = indent(lines[i]);
+  i = line;
+  while (i < lines.length && !/:\s*(?:#.*)?$/.test(lines[i])) i++;
+  const body: string[] = [];
+  for (i++; i < lines.length && (!lines[i].trim() || indent(lines[i]) > head); i++) body.push(lines[i]);
+  const said = body
+    .join("\n")
+    .replace(/^\s*[rRuU]?("""|''')[^]*?\1/, "")
+    .replace(/^\s*(?:"[^"\n]*"|'[^'\n]*')\s*$/m, "")
+    .split("\n")
+    .map((l) => l.replace(/^\s*#.*$/, "").trim())
+    .filter(Boolean);
+  return said.length === 1 && /^(?:pass|\.\.\.|raise NotImplementedError\b.*)$/.test(said[0]);
+}
+
 /**
  * One complaint for a line that cannot be read, and none for what follows from it. Python itself stops at the first; here
  * mistakes in other places are told as well.

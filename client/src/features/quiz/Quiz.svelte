@@ -1,7 +1,7 @@
 <script lang="ts">
   // One question at a time about what was just read or watched. What one answers is read and judged, and comes back in Review.
   import { onMount, tick, untrack } from "svelte";
-  import { ArrowRight, BookOpenText, Check, Play, RotateCw, X } from "@lucide/svelte";
+  import { ArrowRight, BookOpenText, Check, Hammer, Play, RotateCw, X } from "@lucide/svelte";
   import { placeOf, type Item, type Quiz, type Verdict } from "../../../../shared/quiz";
   import type { Source } from "../../../../shared/types";
   import { api } from "../../core/api";
@@ -16,6 +16,8 @@
   import { html } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
+  import { fail } from "../../core/toast.svelte";
+  import { makings } from "../made/made.svelte";
   import { openAbout, sourceOf } from "./quiz.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
@@ -209,9 +211,9 @@
   {:else if quiz}
     <header>
       <p class="eyebrow">
-        <button class="cut" onclick={back} {@attach tip("Back to it")}>{about!.of}</button><i></i><span class="cut">
-          {about!.title}
-        </span>
+        <button class="cut" onclick={back} {@attach tip("Back to it")}>
+          {about!.of}
+        </button>{#if about!.title !== about!.of}<i></i><span class="cut">{about!.title}</span>{/if}
       </p>
       <div class="steps" role="group" aria-label="Questions">
         {#each items as i, n (n)}<button
@@ -254,7 +256,7 @@
               {@attach grow}></textarea>{#if wrong[at]}<p class="bad" role="alert">{wrong[at]}</p>{/if}
           {:else if given.trim()}<p class={["mine", { code: i.kind === "predict" }]}>{given}</p>{/if}
           {#if given !== undefined}
-            <div class="said" role="status">
+            <div class={["said", { none: !given.trim() }]} role="status">
               {#if sent[at] !== undefined}<p class="wait">Reading your answer</p>
               {:else if i.verdict && given.trim()}<div
                   class={["prose", i.verdict]}
@@ -335,7 +337,14 @@
             onclick={() => again(short)}
           >
             {short.length === 1 ? "Try that one again" : `Try those ${short.length} again`}
-          </Button>{/if}<span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
+          </Button>{/if}<Button
+          look="quiet"
+          size="l"
+          icon={Hammer}
+          onclick={() => makings.after(id, about!).catch(fail)}
+        >
+          An exercise for this
+        </Button><span class="push"></span><Button look="path" size="l" icon={ArrowRight} onclick={back}>
           {goOn}
         </Button>{/if}
     </footer>
@@ -419,6 +428,7 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+    scrollbar-gutter: stable both-edges; /* the text stands under the line above it, whether it scrolls or not */
     outline: none;
   }
   article {
@@ -523,6 +533,10 @@
   .said {
     margin-top: 14px;
     min-height: 1.68em;
+  }
+  .said.none {
+    min-height: 0;
+    margin: 0;
   }
   .said .prose {
     font-size: var(--read);

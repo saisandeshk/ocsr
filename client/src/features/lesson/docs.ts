@@ -40,7 +40,7 @@ on("content", (e) => {
 export const kindOf = (ref: string): SourceKind =>
   /^(oser|desk)\//.test(ref)
     ? "exercise"
-    : ref.startsWith("trentorch/")
+    : /^(trentorch|made)\//.test(ref)
       ? "problem"
       : isWeb(ref)
         ? "notebook"

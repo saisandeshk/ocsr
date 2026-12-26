@@ -90,6 +90,10 @@ export default function (app: App) {
     "create table if not exists quizzes (id text primary key, workspace text not null, made integer not null, about text not null, items text not null, text text not null, error text) without rowid; create index if not exists quizzes_there on quizzes (workspace, made)",
   );
   const mind = app.use<Mind>("mind");
+  /** What it is about, word for word: an exercise can be made of the same. */
+  app.offer("quiz", {
+    text: (id: string) => db.prepare("select text from quizzes where id=?").get(id)?.text as string,
+  });
   /** Those that are being written now. */
   const making = new Map<string, AbortController>();
   app.onClose(() => making.forEach((m) => m.abort()));

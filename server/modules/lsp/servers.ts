@@ -343,7 +343,9 @@ export const specs: Record<string, Spec> = {
     tool: "basedpyright",
     seen,
     fitting: (list, text, path, p) =>
-      slips.python(absent(certain(fitting(list, text, path), text), text, path, p), text),
+      slips
+        .python(absent(certain(fitting(list, text, path), text), text, path, p), text)
+        .filter((d) => !(d.code === "reportReturnType" && slips.unwritten(text, d.range.start.line))),
     diagnose: (d) => ({ ...d, said: d.said ?? d.message, message: clear(python(d.message)) }),
     mend: {
       "textDocument/inlayHint": (r: any[]) =>

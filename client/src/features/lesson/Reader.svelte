@@ -1,6 +1,7 @@
 <script lang="ts">
   // Lessons, exercises and problems: one reader for all three. The server writes the text; this gives it a place to be read in.
   import { sight, type Scope } from "../../core/sights.svelte";
+  import From from "../made/From.svelte";
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { mount, onMount, tick, unmount, untrack } from "svelte";
@@ -643,10 +644,8 @@
                   {number}
                 </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
                   {d.level}
-                </span>{/if}{#if d.kind !== "problem"}{#if number}<i></i>{/if}{#if d.part && d.part !== d.ref}<button
-                    class="cut"
-                    onclick={() => go(d!.part!)}
-                  >
+                </span>{/if}{#if d.made}<span>Made for you</span>{/if}{#if d.kind !== "problem"}{#if number}<i
+                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
                     {d.partTitle}
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
@@ -750,6 +749,7 @@
                   <small>Before this</small><span>{title(d.prev)}</span>
                 </button>{/if}
             </nav>
+            {#if d.made}<From doc={d} />{/if}
             {#if d.credit}<p class="credit">
                 From <button onclick={() => void openLink(d!.credit!.url).catch(fail)}>{d.credit.text}</button>
               </p>{/if}

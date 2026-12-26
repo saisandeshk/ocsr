@@ -117,6 +117,8 @@ export function addressOf(url: string) {
     .replace(/\/(index\.html?)?$/, "");
 }
 
+/** A place in a video where something is said. */
+export type SaidAt = { id: string; title: string; at: number; text: string };
 /** A link somebody wrote under a video, and what it is. */
 export type Linked = { url: string; title: string; kind: "code" | "notebook" | "paper" | "video" | "page" };
 /** What one could use, of the links in a description: with the words that stand before them, and without the maker's other pages. */

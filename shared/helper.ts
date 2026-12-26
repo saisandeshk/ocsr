@@ -124,7 +124,13 @@ export type SiteAsk =
   | { ask: "mute"; on: boolean }
   | { ask: "take"; what: "note" | "code" }
   /** For a question about it: what is selected, or else what is on the screen, or all that the page says. */
-  | { ask: "look"; all?: boolean };
+  | {
+      ask: "look";
+      all?: boolean;
+      /** Only what stands under this heading, by its number among the parts. */ part?: number;
+    }
+  /** What its sections are called, and where they begin. */
+  | { ask: "parts" };
 
 export type SiteSays =
   | { say: "loading"; url: string }
@@ -150,6 +156,8 @@ export type SiteSays =
   | { say: "take"; url: string; name?: string; self?: boolean }
   | { say: "note"; text: string; url: string }
   | { say: "looks"; text: string }
+  /** `y`: how far down the page it begins, in pixels. */
+  | { say: "parts"; list: { title: string; depth: number; y: number }[] }
   | { say: "code"; text: string; hints: CodeHints }
   | { say: "found"; n: number; i: number }
   | { say: "zoom"; by: 1 | -1 }

@@ -50,6 +50,17 @@ export type Checkable = {
 } | null;
 /** Two texts as runs of what is alike and what is not, by word: [text, where it stands: both, only the first, only the second]. */
 export function differ(a: string, b: string): { a: [string, boolean][]; b: [string, boolean][] } {
+  // Where a number only has to be about right, 2.9999999 is no difference: what is far off should be seen at once.
+  if (b.startsWith("about ")) {
+    const d = apart(a, b.slice(6), (x, y) => {
+      const [m, n] = [Number(x), Number(y)];
+      return x === y || (/\d/.test(x) && /\d/.test(y) && Math.abs(m - n) <= 1e-3 * Math.max(1, Math.abs(n)));
+    });
+    if (d.a.some((p) => p[1]) || d.b.some((p) => p[1])) return { a: d.a, b: [["about ", false], ...d.b] };
+  }
+  return apart(a, b, (x, y) => x === y);
+}
+function apart(a: string, b: string, same: (x: string, y: string) => boolean): ReturnType<typeof differ> {
   const cut = (s: string) => s.match(/\s+|[\w.+-]+|[^\s\w]/g) ?? [];
   const x = cut(a);
   const y = cut(b);
@@ -57,7 +68,7 @@ export function differ(a: string, b: string): { a: [string, boolean][]; b: [stri
   const t = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
   for (let i = x.length - 1; i >= 0; i--)
     for (let j = y.length - 1; j >= 0; j--)
-      t[i][j] = x[i] === y[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+      t[i][j] = same(x[i], y[j]) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
   const A: [string, boolean][] = [];
   const B: [string, boolean][] = [];
   const put = (l: [string, boolean][], s: string, d: boolean) => {
@@ -68,7 +79,7 @@ export function differ(a: string, b: string): { a: [string, boolean][]; b: [stri
   let i = 0;
   let j = 0;
   while (i < x.length || j < y.length)
-    if (i < x.length && j < y.length && x[i] === y[j]) {
+    if (i < x.length && j < y.length && same(x[i], y[j])) {
       put(A, x[i++], false);
       put(B, y[j++], false);
     } else if (j >= y.length || (i < x.length && t[i + 1][j] >= t[i][j + 1])) put(A, x[i++], true);

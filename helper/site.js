@@ -104,7 +104,11 @@ function start() {
         // empty as long as the page waits for its dark look.)
         head = loading
           ? ""
-          : (document.querySelector("h1")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+          : (document.querySelector("h1")?.textContent ?? "")
+              .replace(/\s+/g, " ")
+              .replace(/[¶#§]\s*$/, "") // the link to the heading itself, which one sees only under the pointer
+              .trim()
+              .slice(0, 200);
       if (document.title && document.title + head !== title) {
         title = document.title + head;
         say({ say: "title", title: document.title.slice(0, 300), ...(head ? { head } : {}) });
