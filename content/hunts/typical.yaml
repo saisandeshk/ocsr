@@ -1,0 +1,855 @@
+# The mistakes of content/tests/<exercise>/reference/wrong-* that one can look for: each a whole program, right but for one place.
+# What is said about each is shown when it has been found. It begins with what is wrong in a few words; after a colon comes why.
+#
+# Not all of them are here. Left out are those with more than one place or a whole other approach, those that are only slower or
+# only a question of taste, and those whose remaining comments say aloud what is missing. test/hunts.test.ts holds the rest to it.
+
+desk/digits/mend:
+  leaves-nothing-out-after-the-first-question: "Dropout stays off after the first test: `net.eval()` switches it off, and nobody calls `net.train()` when learning goes on."
+  leaves-out-while-it-is-asked: "It answers with half its cells switched off: `net.eval()` is missing before the question, so dropout goes on while it is tested."
+  mixes-only-the-pictures: "The pictures are mixed and their digits are not: `digits` has to follow the same `order`, or every picture gets the answer of another."
+  piles-up-the-slopes: "The slopes of all steps pile up: `optimizer.zero_grad()` is missing, and `backward` adds to what is there."
+  softmax-before-the-loss: "The softmax is taken twice: `cross_entropy` has one inside, so the net must give plain scores."
+
+desk/digits/read:
+  always-the-same-order: "It sees the pictures in the same order every time: `arange` counts up, where `randperm` would mix them for each round."
+  forgets-the-small-last-handful: "The last, smaller handful counts as much as a full one: each loss has to be weighed with `len(some)`."
+  leaves-nothing-out-after-the-test: "Dropout stays off after the first test: `net.eval()` switches it off, and `net.train()` is missing when learning goes on."
+  leaves-out-while-it-is-tested: "It is tested with half its cells switched off: `net.eval()` is missing before the test."
+  piles-up-the-slopes: "The slopes of all steps pile up: `optimizer.zero_grad()` is missing, and `backward` adds to what is there."
+  scales-the-new-ones-by-themselves: "The new pictures are scaled by their own mean: they have to be measured with the mean and spread of those it has learned from."
+  softmax-before-the-loss: "The softmax is taken twice: `cross_entropy` has one inside, so it must be given plain scores."
+
+desk/fast/flash:
+  counts-the-zeros-behind-the-end: "Zeros after the last word count as words: their scores have to become `-inf` before the softmax."
+  forgets-to-shrink: "What was gathered so far keeps its old scale: when a tile brings a new largest score, the old sum has to shrink by `exp(top - new)`."
+  loads-the-future: "It loads tiles that a causal model may not see: with `causal` the loop has to end at the tile of the word itself."
+  shrinks-the-sum-only: "Only one of two sums is shrunk: `answer` needs the factor `shrink` as much as `total` does."
+  stores-after-each-tile: "It stores the answer after every tile: `program.store` belongs after the loop, where the sum is whole."
+  tiles-count-from-zero: "Every tile takes itself for the first: its rows begin at `first`, not at 0, so the mask lies in the wrong place."
+  no-mask-on-the-diagonal: "The tile on the diagonal is not masked: inside it, too, a word must not see those after it."
+
+desk/fast/gemm:
+  does-not-empty-c: "It adds to whatever is in `c`: the `memset` that empties it is missing."
+  forgets-the-last-columns: "The last columns are left out: `j + COLUMNS <= n` stops at the last whole strip, and what is narrower than a strip is never done."
+  forgets-the-last-rows: "The last rows are left out: when `m` is no multiple of the tile, the rest needs a call of its own."
+  goes-down-a: "It walks down `a` instead of along it: the row is `i` and the column `p`, so the place is `a[i * lda + p]`."
+  overwrites-the-tile: "Each block of `k` wipes out the one before: the tile has to be added to `c`, `+=` and not `=`."
+  packs-too-tight: "A narrow strip is packed without its gaps: the kernel steps by `COLUMNS`, so the places past the edge need zeros."
+  reads-the-next-row: "Behind the right edge it reads on into the next row: where `j` is not below `width`, the strip needs a zero."
+
+desk/gpt/answer:
+  always-takes-the-best: "It always takes the most likely piece: with a temperature it has to draw, by the odds, and `argmax` never does."
+  asks-without-the-sign-for-the-answer: "The question is cut before its last sign: without the mark that an answer comes now, the model goes on with the question."
+  counts-the-sign-for-the-answer: "One place too many counts for the loss: the mark before the answer is given, and only what follows it is to be learned."
+  does-not-move-one-further: "It learns to repeat what it sees: `wanted` has to be the text moved on by one, `row[1:]`."
+  does-not-stop-at-the-end: "It writes on after its own end: when the piece is `END`, the loop has to stop."
+  forgets-the-end: "The answers have no end: without `END` after them the model never learns to stop."
+  gives-the-end-sign-too: "The sign for the end lands in the answer: the piece has to be compared with `END` before it is added."
+  gives-the-question-too: "It gives back the question as well: the answer begins at `begin`."
+  hides-the-first-piece-of-the-answer: "The first piece of each answer is never learned: the mask reaches one place too far."
+  learns-the-question-too: "It learns to write questions: what stands before the answer has to be hidden from the loss with `SKIP`."
+
+desk/gpt/gpt:
+  answers-with-the-question: "The answers are the questions: what comes next stands one place further, from `i + 1` to `i + back + 1`."
+  begins-at-one-place: "The whole handful is one piece of text, many times: `randint` has to draw `count` places, not one."
+  forgets-the-norms: "The two norms are never used: without `norm1` and `norm2` before each part the numbers drift apart."
+  forgets-the-root: "The scores are not divided by the root of their size: they grow with it, and the softmax puts everything on one word."
+  hides-after-the-softmax: "It hides the future too late: set to 0 after the softmax, the weights no longer add up to 1. The mask has to come before, as `-inf`."
+  hides-the-place-itself: "A word may not look at itself: `triu(0)` hides the diagonal too, and it has to be `triu(1)`."
+  never-begins-at-the-last-place: "The last piece of the text is never drawn: `randint` leaves out its upper end by itself, so the `- 1` is one too many."
+  puts-the-new-in-place-of-the-old: "The way around the attention is gone: what comes out has to be added to `x`, and not put in its place."
+  sees-what-comes-later: "Every word sees those after it: `later` is worked out and never used. It has to become `-inf` before the softmax."
+  softmax-down-the-columns: "The softmax runs down the columns: the weights of each word have to add up to 1 along its row, `softmax(-1)`."
+  thinks-about-the-old-x: "The second half works on the old `x`: it has to think about what the attention has added to it."
+
+desk/machine/processor:
+  asks-the-flags-only-after-cmp: "`sub` leaves the flags as they were: it has to go through `subtract`, as `cmp` does, or a jump after it goes by an older comparison."
+  counts-from-the-jump-itself: "The jump counts from its own beginning: the distance is measured from the instruction after it."
+  jumps-only-forwards: "It can only jump forwards: the distance has a sign, and in a `uint8_t` -2 becomes 254."
+  lets-cmp-subtract: "`cmp` changes its register: it only compares, so the difference must not be stored."
+  mixes-up-source-and-destination: "Source and destination are swapped: in these instructions the low three bits name the register that is written."
+  takes-a-place-in-memory-for-a-register: "A place in memory is taken for a register: only when the two top bits are 3 does the byte name two registers."
+  takes-minus-one-for-255: "A small negative number becomes a large one: the byte has to be widened with its sign, through `int8_t`."
+  takes-the-sign-for-less: "\"Less\" is taken from the sign alone: when the subtraction overflows, the sign is wrong, and `overflow` turns it round."
+
+desk/machine/web:
+  ends-its-lines-like-a-text-file: "The lines of the answer end in `\\n` alone: HTTP wants `\\r\\n`, and an empty line of the same kind before the content."
+  keeps-its-own-copy-of-the-connection: "The parent never closes the connection: the child has its own copy, and as long as one is open the browser waits."
+  leaves-its-children-behind: "Children that have ended stay as zombies: somebody has to collect them, or tell the kernel with `SIG_IGN` that nobody will."
+  opens-a-folder-like-a-file: "It opens a folder as if it were a file: `open` succeeds there, and only `S_ISREG` tells the two apart."
+  sends-a-file-like-a-text: "A picture ends at its first zero byte: `strnlen` is for text, and `read` has already said how many bytes there are."
+  takes-a-short-write-for-a-whole-one: "It believes that everything was sent: `write` may take only a part, and the loop has to go on with the rest."
+  takes-one-read-for-the-whole-question: "It is content with the first piece: a question may arrive in several, and is whole only at the empty line."
+  walks-out-of-the-folder: "It follows `..` out of the folder: anyone could read any file of this machine."
+
+desk/service/leader:
+  counts-votes-of-older-elections: "Votes of an older election count: only those of the term that is running `now` may."
+  follows-a-leader-of-the-past: "It bows to a leader of the past: a message from an older term must not make it a follower."
+  forgets-everything-in-a-crash: "After a crash it begins again at 0: what is on the disk has to stay, and only an empty disk is filled."
+  forgets-its-vote-in-a-crash: "It forgets its vote in a crash: then it can vote twice in one term, and there can be two leaders."
+  is-content-with-half: "Half of the votes are enough for it: with an even number, two could win at once. It takes more than half."
+  never-stops-leading: "A leader never steps down: whoever hears of a newer term becomes a follower, a leader too."
+  votes-for-everybody-who-asks: "It votes for everybody who asks: one vote in each term, and only for the first, or for the same one again."
+
+desk/words/count:
+  begins-at-one-too-few: "Every word is counted once too little: a new word begins at 0, not at -1."
+  cuts-at-the-apostrophe: "\"Don't\" falls into two words: the pattern has to let an apostrophe through between letters."
+  takes-every-apostrophe: "Quotation marks stick to the words: an apostrophe belongs to a word only between two letters."
+  turns-the-alphabet-around: "Words that are equally frequent come in reverse order: `reverse=True` turns the alphabet around as well. The number has to be negative instead."
+
+desk/words/learn:
+  always-takes-the-best: "It always takes the likeliest letter: it has to draw by the odds, with `multinomial`, or it runs in circles."
+  answers-with-the-last-letter-it-saw: "The answer is a letter it has just been shown: the one to guess is the last of the row, `-1`."
+  changes-nothing: "It works out the slopes and never takes the step: `optimizer.step()` is missing."
+  piles-up-the-gradients: "The slopes of all steps pile up: `optimizer.zero_grad()` is missing, and `backward` adds to what is there."
+  shows-it-the-beginning-only: "It is shown the beginning again and again: the last letters are `text[-back:]`, and `text[:back]` are the first."
+  softmax-before-the-loss: "The softmax is taken twice: `cross_entropy` has one inside, so it must be given plain scores."
+
+desk/words/letters:
+  divides-by-zero: "A text without letters divides by zero: `most` is 0 then, and nobody asks."
+  divides-first: "It divides before it multiplies: whole numbers lose everything after the point, and `count / most` is 0 for all but the largest."
+  forgets-z: "The z is never counted: `c < 'z'` stops one letter too early."
+  passes-over-capitals: "Capitals are not counted: they have to be made small first."
+
+desk/words/serve:
+  keeps-the-percent-signs: "It looks up `caf%C3%A9`: an address writes some letters with percent signs, and `unquote` is missing."
+  knows-only-small-letters: "It does not find a word with a capital: the counts know only small letters, so what was asked needs `.lower()`."
+  says-all-is-well-for-a-word-it-has-not: "It says 200 for a word it does not have: whoever asks sees the difference by the 404."
+  trusts-what-is-typed: "What was typed goes into the page as it is: without `escape` anyone can write a script into it."
+  writes-json-by-hand: "The JSON is put together by hand: a quotation mark in the word breaks it, and `json.dumps` knows how to write one."
+
+desk/words/table:
+  adds-letters-up: "\"abc\" and \"cab\" always share a slot: adding up forgets the order, and `n * 31 +` keeps it."
+  keeps-one-slot: "However many slots there are, only the first 8 are used: it has to be the remainder by `len(self.slots)`."
+  leaves-the-words-where-they-were: "After growing the old words cannot be found: with twice the slots each belongs somewhere else, and has to be put in again."
+  never-grows: "The table never grows: the slots fill up, and every search becomes a walk through a list."
+  puts-a-word-in-twice: "A word that is there already is put in once more: `put` has to look for it first, and change its number."
+  takes-the-slot-for-the-word: "The first word in the slot counts as the right one: several words share a slot, so it has to ask whether `w == word`."
+
+desk/words/write:
+  always-takes-the-most-frequent: "It always takes the most frequent letter: it has to choose by chance, or it goes round in circles."
+  fails-where-nothing-follows: "It fails where nothing ever followed: the end of the text may occur only once, and then the loop has to stop."
+  forgets-how-often: "It forgets how often a letter followed: put in the list once each, rare and frequent ones are equally likely."
+  goes-one-too-far: "It goes one place too far: after the last letters nothing follows, and an empty piece gets into the list."
+
+oser/allocators/alignment:
+  frees-the-aligned-address: "It frees the address it has handed out: `malloc` gave another one, which is stored just before it."
+  is-one-byte-short: "There is no room for the pointer: beside the shift, the block needs `sizeof(void *)` for the address that `malloc` gave."
+  lets-the-size-wrap-around: "A huge size wraps around: `size + extra` becomes small, and nobody asks before."
+  takes-any-alignment: "It accepts an alignment of 3: only powers of two work with the mask, and those have a single bit."
+
+oser/allocators/arena:
+  aligns-the-offset: "It aligns the offset and not the address: the block may begin anywhere, so `base + used` has to be aligned."
+  forgets-the-padding: "It does not count the padding when it asks for room: near the end the block reaches out of the arena."
+  lets-the-sum-wrap-around: "The sum can wrap around: with a huge size it becomes small and seems to fit. Subtracting from what is left cannot."
+  moves-before-it-looks: "It moves before it looks: when there is no room, the padding is lost all the same."
+
+oser/allocators/first-fit:
+  forgets-the-hole-before: "A freed block is not joined with the hole before it: the memory falls into ever smaller pieces."
+  joins-holes-that-do-not-touch: "It joins holes that do not touch: the next one belongs to it only when it begins right where this one ends."
+
+oser/allocators/interface:
+  ignores-the-alignment: "It promises an alignment that it cannot give: its blocks stand on multiples of 16, so whoever asks for more must hear no."
+  never-releases-the-old-block: "The old block is never given back: every time the array grows, one is left behind."
+  releases-before-it-has-the-new-block: "It gives the old block back before it has a new one: when the request fails, everything is gone."
+
+oser/allocators/object-pool:
+  clears-the-slot-before-it-reads-the-link: "It wipes the slot before it reads the link in it: record and link share the same bytes, so the rest of the list is lost."
+
+oser/allocators/word-index:
+  gives-back-only-the-record: "Only the record is given back, and never the spelling: each word has two pieces of memory."
+  loses-the-record-when-the-spelling-fails: "When there is no room for the spelling, the record is lost: it has been taken already, and has to go back."
+
+oser/bplus/build:
+  fills-the-leaves-one-after-another: "The last leaf can be left nearly empty: the keys have to be spread evenly over all leaves."
+  gives-the-last-leaves-one-more: "The keys that are left over go to the last leaves: they belong to the first ones."
+  hands-the-first-separator-up: "It hands the wrong key up: the page above needs the smallest key below, and the first separator is larger."
+  links-the-last-leaf-to-the-page-behind-it: "The last leaf points on to a page that is no leaf: its link has to say `no_page`."
+  puts-four-children-on-a-page: "A page above the leaves gets one child too few: between the children stand the separators, so there is room for one more than those."
+
+oser/bplus/check:
+  does-not-compare-the-depths: "Leaves at different depths pass: every way down has to be equally long."
+  lets-a-separator-be-smaller: "A separator that is too small passes: it has to be the very first key of the leaf, not only no larger."
+  lets-nearly-empty-pages-pass: "A leaf with a single record passes: below the root each has to hold two."
+  overlooks-pages-that-nobody-points-to: "A page that nobody points to goes unnoticed: it has to ask at the end whether all were seen."
+
+oser/bplus/page:
+  accepts-a-key-twice: "The same key twice in a row passes: each has to be larger than the one before, not only as large."
+  forgets-the-header-when-it-counts-the-slots: "It counts one slot too many: the header takes some of the page, so less is left for the records."
+  the-link-can-be-one-too-far: "A link one past the last page passes: with `page_count` pages the last one is `page_count - 1`."
+
+oser/bplus/range:
+  cuts-the-upper-bound-to-sixteen-bits: "The upper bound loses its high bits: 65536, which means \"to the end\", becomes 0 in sixteen bits."
+  follows-a-circle-forever: "A damaged file sends it round for ever: when leaves point in a circle, only counting them ends it."
+  gives-up-when-the-first-leaf-has-nothing: "It gives up when the first leaf has nothing: what is asked for may begin on the next one."
+  takes-the-upper-bound-in: "The upper bound is taken along: the range goes up to `hi`, and `hi` itself is outside."
+
+oser/bplus/seek:
+  follows-a-circle-forever: "A damaged file sends it round for ever: no way down is longer than the number of pages, and nobody counts."
+  goes-left-where-the-key-equals-the-separator: "It goes left when the key equals the separator: that key is the first one on the right."
+  never-goes-to-the-last-child: "It never goes to the last child: after the last separator there is one more, for all the largest keys."
+  takes-the-next-key-for-the-one-it-looks-for: "It takes the next larger key for the right one: `lower_bound` stops at the first that is not smaller, and one has to ask whether it is equal."
+
+oser/broker/ring-buffer:
+  begins-with-both-counts-at-the-number-of-slots: "The ring claims to be full at the start: nothing has been written, so `full` begins at 0."
+  makes-semaphores-for-one-process: "Two processes wait at semaphores made for one: the second argument of `sem_init` has to be 1 when they lie in shared memory."
+
+oser/broker/shared-memory:
+  writes-to-a-private-mapping: "Nobody else sees what it writes: with `MAP_PRIVATE` it writes on a copy of its own."
+
+oser/broker/signals:
+  forgets-that-a-pipe-is-buffered: "Its lines come late when somebody reads them through a pipe: there `stdout` waits until its buffer is full, and has to be told to go line by line."
+  takes-a-bad-number-from-the-file: "A bad number in the file becomes the interval: when nothing sensible can be read, the old one has to stay."
+
+oser/broker/topic-routing:
+  always-asks-whether-it-can-write: "It never sleeps: a socket can nearly always be written to, so `POLLOUT` may be asked for only while something waits."
+  loses-count-of-what-waited-for-a-client-that-has-gone: "Messages of a client that has gone vanish from the count: what waited for it was dropped, and has to be added there."
+  takes-the-hash-for-the-topic: "Two topics with the same hash become one: the hash only says where to look, and the name has to be compared."
+  waits-for-a-slow-client: "One slow client holds up all others: without `MSG_DONTWAIT` it stands still until that one has read."
+
+oser/broker/unix-sockets:
+  forgets-to-close-a-connection: "Connections that have ended are never closed: each keeps its number, until there are none left."
+  prints-the-beginning-of-a-long-message: "A message that is too long is cut without a word: one byte more in the buffer would show that there was more."
+  removes-what-is-at-the-path-before-it-binds: "It deletes whatever stands at its path: that may be the socket of another server, or a file of somebody."
+
+oser/buffers/dlopen:
+  calls-its-own-splitter: "It never calls the function it has loaded: `split` is what came from the library, and `field_lengths` is its own."
+
+oser/buffers/field-views:
+  drops-an-empty-last-field: "An empty field at the end is lost: after the last comma there is always one more, though it may hold nothing."
+  forgets-the-size-of-a-view: "It asks for room for pointers: `sizeof views` is the size of the pointer, and `sizeof *views` that of one view."
+  searches-past-the-end: "It looks for the comma past the end: `strchr` goes on to the next zero byte, wherever that is."
+  writes-zeros-into-the-line: "It writes into a line that is not its own: views leave the text as it is, that is what they are for."
+
+oser/buffers/libbytes:
+  adds-to-the-fields-of-the-line-before: "The fields of the line before are still there: the array has to be emptied first."
+  counts-in-bytes: "It asks for bytes where it means elements: the capacity has to be multiplied by the size of one."
+  publishes-the-capacity-too-early: "It writes down the new capacity before it has the memory: when `realloc` fails, the array believes to have room that is not there."
+
+oser/buffers/line-reader:
+  calls-a-failed-read-the-end: "A failed read counts as the end of the file: `getc` gives `EOF` for both, and only `ferror` tells them apart."
+  drops-the-unfinished-line: "The last line is lost when it has no line break: what was read before the end still counts."
+  takes-an-empty-line-for-the-end: "An empty line counts as the end of the file: a length of 0 is no reason to stop."
+
+oser/buffers/resizable-array:
+  loses-the-array-when-refused: "When `realloc` refuses, the array is lost: its answer has to go into a variable of its own first."
+  reads-into-a-char: "It reads into a `char`: there `EOF` and the byte 255 are the same, and `getchar` gives an `int` for that reason."
+  reads-unused-room: "It gives out bytes that nobody has written: the end is at `length`, and after it is only reserved room."
+
+oser/buffers/sliding-window:
+  forgets-the-byte-that-leaves: "The byte that leaves the window still counts: what comes in is added, and what falls out has to be taken away."
+  keeps-the-last-of-equal-spans: "Of several equal spans it gives the last: `>=` replaces the first by one that is no better."
+  stops-one-span-early: "The last span is never looked at: `end + 1 < length` stops one step too early."
+
+oser/bytecode/branches:
+  falls-into-the-other-arm: "It runs through both arms: after the first one a jump to the end is missing."
+  jumps-to-the-jump: "The zero arm begins one instruction too early: the jump leads to the jump at the end of the other arm, and not after it."
+  puts-the-zero-arm-first: "The two arms are swapped: the first is for a test that is not zero."
+
+oser/bytecode/compare:
+  names-the-place-of-the-instruction: "The error names the wrong place: it gives the number of the instruction, and wanted is the place in the source, `c->at`."
+  predicts-only-what-runs: "It prints what was used and calls it predicted: `predicted` is worked out and never shown."
+  takes-the-other-arm: "It takes the wrong arm: `JZ` jumps when the value is zero."
+
+oser/bytecode/emit:
+  emits-the-right-operand-first: "The right side is worked out first: the left operand has to lie below on the stack, or `a - b` becomes `b - a`."
+  leaves-the-binding: "The name lives on outside its block: `UNBIND` is missing at the end."
+
+oser/bytecode/stack:
+  never-asks-whether-there-is-room: "It pushes onto a full stack: the check for `CAPACITY` is missing, and it writes past the array."
+  pops-the-left-operand-first: "The operands are swapped: the right one was pushed last, so it lies on top."
+
+oser/bytecode/verify:
+  allows-a-way-off-the-end: "A jump to the place after the last instruction passes: there is nothing to run, so `to` has to be below `count`."
+  compares-only-the-values-at-a-join: "Where two ways meet it compares only the values: the number of bindings has to be the same too."
+
+oser/collector/handles:
+  believes-every-slot-number: "It believes any slot number: one past the end of the heap leads into foreign memory."
+  does-not-ask-whether-the-slot-is-used: "It gives out a slot that is free: the generation alone does not say that anybody lives there."
+  does-not-look-at-the-tag: "It takes a number for a reference: only the tag says what the value is."
+  keeps-the-generation: "An old handle opens the new pair: when a slot is used again its generation has to go up, or nobody can tell."
+
+oser/collector/mark:
+  steps-over-invalid-references: "A reference that leads nowhere is passed over: the trace has failed, and has to say so."
+
+oser/collector/protect:
+  keeps-its-roots-after-a-failure: "After a failure its roots stay behind: the depth has to be set back in any case."
+  leaves-the-left-child-alone: "The left child is protected too late: building the right one can start a collection, which takes it away."
+
+oser/collector/reclaim:
+  counts-free-slots-as-reclaimed: "Slots that were free already are freed again: `s->used` is missing from the question."
+  frees-after-a-failed-trace: "It frees although the trace has failed: what has no mark may still be in use."
+  leaves-the-marks: "The marks stay for the next time: then dead pairs look alive, and are never collected."
+  returns-early-with-marks-set: "When the trace fails it leaves at once, and the marks stay: they have to be wiped in any case."
+
+oser/collector/runtime:
+  forgets-the-bindings: "What a name holds is collected: the bindings are roots too, not only the stack."
+  swaps-the-values-of-a-pair: "The two halves of a pair are swapped: `left[0]` comes first."
+
+oser/cpp-practice/fields:
+  drops-an-empty-last-field: "An empty field at the end is lost: after the last comma there is always one more."
+  returns-views-into-a-copy: "The views point into a copy that is gone when the function ends: they have to look at the text of the caller."
+  skips-empty-fields: "Empty fields are left out: `a,,b` has three."
+
+oser/cpp-practice/ownership:
+  remembers-one-edit: "Only the last edit can be taken back: `assign` throws the earlier lengths away, and `push_back` keeps them."
+  skips-empty-edits: "An empty edit is not noted: taking it back then takes back the one before."
+
+oser/cpp-practice/ranking:
+  always-takes-three: "It takes three where there may be fewer: with two records it reads past the end."
+  compares-the-names-only-by-luck: "A lower score with an earlier name comes first: the names may decide only when the scores are equal."
+  says-equal-records-stand-before-each-other: "Of two equal records each comes before the other: `sort` wants `<`, and `<=` breaks its rules."
+
+oser/cpu/adder:
+  carries-only-from-the-two-operands: "The carry that comes in can make a carry too: 1 and 0 and a carry are 2."
+  copies-the-first-operand: "It copies the wrong operand: `copy_b` means `b`."
+  starts-at-the-highest-bit: "It adds from the highest bit down: a carry goes upwards, so it has to begin at bit 0."
+
+oser/cpu/decode:
+  reads-a-signed-byte: "Numbers above 127 become negative: the byte has no sign, and must not be widened with one."
+
+oser/cpu/registers:
+  has-a-pc-of-eight-bits: "The program counter begins again after 255: it has more than eight bits."
+  reads-after-the-edge: "It gives what was just written: what is read on an edge is the value from before it."
+  stops-the-pc-without-a-write: "The program counter stands still when nothing is written: it goes on with every step."
+
+oser/cpu/run:
+  calls-a-halt-at-the-limit-a-limit: "A program that halts with its last allowed step is said to have run too long: it has halted."
+  counts-the-instruction-that-faults: "The instruction that fails is counted as done: it never came to its end."
+  shows-the-pc-after-the-step: "It shows where the program goes and not where it was: `pc` was kept for that before the step."
+
+oser/cpu/step:
+  fetches-behind-the-end: "It fetches one word past the program: with `count` words the last one is at `count - 1`."
+  jumps-by-a-distance: "It jumps by a distance: `n` is the place itself."
+
+oser/distributed-testing/fault-injection:
+  counts-only-the-events-of-its-own: "The logical clock knows nothing of the others: a message carries the time of its sender, and whoever receives it has to go beyond that."
+  cuts-both-directions: "It cuts the way back too: only the link from one to the other was asked for."
+  tells-the-time-of-the-arrival: "A message carries the time of its arrival: its logical time has to be kept when it is sent, because the sender goes on counting."
+
+oser/distributed-testing/linearizability:
+  ends-a-write-without-an-answer-at-once: "A write without an answer is taken for finished: it may still take effect at any later moment."
+  never-takes-a-choice-back: "It never takes a choice back: when one order leads nowhere, the last step has to be undone and another one tried."
+  takes-a-timeout-for-a-failure: "A write without an answer is left out: it may have happened all the same, and only a read without an answer says nothing."
+
+oser/distributed-testing/replay:
+  goes-on-with-the-same-system: "Every replay goes on with the system of the one before: `static` makes it once, and each run needs a fresh one."
+  is-content-with-any-violation: "It is content with any violation: a shorter run counts only when it shows the same one."
+  measures-from-the-first-heal: "It measures from the first repair: only after the last one is the network whole."
+  names-the-first-call: "It names the call that began first: wanted is the one that was answered first."
+
+oser/distributed-testing/virtual-clock:
+  keeps-the-time-of-the-last-event: "The clock stays at the last event: when nothing more happens, it still has to go on to `end`."
+  sets-the-clock-after-the-action: "The clock is set too late: while the action runs, it still shows the time of the event before."
+  stops-before-the-last-moment: "What happens exactly at `end` is left out: that moment still belongs to the run, so it has to be `<=`."
+
+oser/filesystem/block-io:
+  has-one-block-too-many: "It accepts one block too many: with `blocks` blocks the last one is `blocks - 1`."
+
+oser/filesystem/file-copy:
+  copies-the-last-page-to-its-end: "The copy is longer than the file: memory is mapped in whole pages, and only `size` bytes of them belong to it."
+  leaves-a-half-copy-behind: "A failed copy leaves half a file behind: somebody would take it for a whole one."
+  maps-an-empty-file: "An empty file cannot be copied: a mapping of no bytes is an error, so this case has to be answered before."
+  writes-over-what-is-there: "It writes over what is there: `O_TRUNC` empties the file, and `O_EXCL` refuses when there is one."
+  writes-the-whole-buffer-every-time: "The end of the copy is old rubbish: `read` says how many bytes it got, and only those may be written."
+
+oser/filesystem/hard-links:
+  follows-symbolic-links: "It follows symbolic links: `stat` tells about the file they lead to, and `lstat` about the link itself."
+  gives-up-at-a-folder-that-it-cannot-read: "One folder that cannot be read ends everything: the others can still be counted."
+  skips-every-name-that-begins-with-a-dot: "Hidden files are left out: only `.` and `..` are special, and not every name with a dot in front."
+  takes-the-link-count-for-the-names-in-the-tree: "It names files that have only one name in this tree: the count of links also counts names outside of it."
+
+oser/http/deadlines:
+  forgets-who-was-set-first: "At the same tick the order is chance: the one that was set first has to come first."
+  reports-an-id-at-its-old-tick: "A deadline that was moved is reported at its old time: the old entry is still in the heap, and only its `order` tells that it is out of date."
+  turns-the-timer-off-for-a-moment-that-is-over: "A moment that is over turns the timer off: a time of 0 means \"never\" to `timerfd_settime`."
+
+oser/http/epoll:
+  leaves-the-removal-to-close: "It leaves the removal to `close`: the kernel watches the pipe behind the descriptor, and a copy of it can keep that open."
+  overlooks-the-end-of-a-pipe: "It overlooks the end of a pipe: then the kernel reports `EPOLLHUP` and not `EPOLLIN`."
+
+oser/http/eventfd:
+  does-not-wake-the-loop-after-a-cancel: "After a cancel nobody wakes the loop: the next result was waiting only for the one that has gone, and its own wakeup may be used up."
+  never-reads-the-counter: "The counter is never read: it stays above zero, and the loop is woken for ever."
+  takes-a-wakeup-for-one-result: "One wakeup counts as one result: several may be ready by then, so it has to go on while there are any."
+
+oser/http/request-parser:
+  forgives-spaces-in-names: "Spaces in the name of a header are forgiven: only the value may have some around it."
+  knows-host-only-with-a-capital: "It knows `Host` only with a capital: names of headers mean the same in small and large letters."
+  misses-an-end-that-is-cut: "It misses an end that comes in two pieces: \"\\r\\n\\r\" may have been there already, so the search has to begin three bytes earlier."
+  throws-the-next-request-away: "It throws the next request away: what stands past the end already belongs to it."
+  waits-for-ever: "It waits for ever for an end: when there are too many bytes without one, the request is bad."
+
+oser/http/responses:
+  ends-lines-with-n-alone: "Its lines end with `\\n` alone: HTTP wants `\\r\\n`."
+  forgets-the-length-of-its-own-words: "It announces no bytes and sends some: the length of its own words has to be told too."
+  sends-a-body-for-head: "It sends a body for `HEAD`: there only the head is wanted."
+  takes-the-bytes-for-text: "It takes the bytes of a file for text: a string made from `bytes` ends at the first zero, and pictures are full of them."
+
+oser/interpreter/evaluate:
+  divides-signed: "Large numbers are divided as negative ones: the values have sixteen bits and no sign."
+  evaluates-both-arms: "Both arms are worked out: the one that was not chosen can divide by zero."
+  takes-the-first-arm-when-the-test-is-not-zero: "The arms are swapped: the first one belongs to a test that is zero."
+  wraps-only-at-the-end: "It wraps around only when it prints: every step has to stay in sixteen bits, or a division sees a number that is too large."
+
+oser/interpreter/parse:
+  allows-let-after-an-operator: "`let` passes as an operand: there it needs parentheses around it."
+  groups-to-the-right: "It groups to the right: `9 - 4 - 3` becomes `9 - (4 - 3)`, because the right side takes the whole rest."
+  ignores-what-is-left: "What is left at the end is ignored: a line is good only when nothing comes after it."
+
+oser/interpreter/resolve:
+  binds-the-name-in-its-own-initializer: "A name is already known in its own value: it may count only from `in` on."
+  compares-only-the-first-letters: "It compares only the first letters: names of different length can begin alike."
+
+oser/interpreter/scan:
+  finds-keywords-at-the-start-of-names: "Every name that begins like a keyword becomes one: the length has to be the same, too."
+  names-the-end-of-a-number-that-is-too-large: "It names the wrong place: the error belongs where the number begins."
+
+oser/journal/bloom-filter:
+  divides-by-all-lookups: "It divides by all lookups: a false yes is possible only for keys that are not there, so only those count."
+  is-content-with-one-bit-of-many: "One bit is enough for it: a key can be there only when all its bits are set."
+  puts-the-positions-side-by-side: "All positions of a key lie side by side: the step has to come from the hash too, or the keys get in each other's way."
+
+oser/journal/compaction:
+  forgets-that-the-directory-keeps-the-name: "It forgets the folder: the name is kept there, and is safe only when that has been synced as well."
+  leaves-its-file-behind-when-something-fails: "When something fails its file stays behind: what was begun has to be cleared away."
+  writes-over-the-old-snapshot: "It writes over the old snapshot: when it is interrupted, neither is whole. The new one belongs into a file beside it."
+
+oser/journal/journal-records:
+  begins-each-run-with-number-one: "Each run begins with number one again: it has to go on from the last number in the file."
+  protects-the-value-but-not-the-header: "The checksum covers only the value: a flipped bit in the header goes unnoticed."
+
+oser/journal/key-value-store:
+  adds-records-behind-an-unfinished-one: "It writes after a record that was interrupted: reading stops there, so everything after it is lost."
+  promises-the-deletion-of-a-key-that-looks-gone: "It promises a deletion without writing it down: that the key looks gone may come from a record that never reached the disk."
+
+oser/journal/recovery:
+  overlooks-a-cut-header: "A header that was cut off goes unnoticed: any bytes after the last whole record have to be reported."
+  skips-a-damaged-record-and-goes-on: "It steps over a damaged record: when one is broken, its length cannot be trusted either."
+
+oser/journal/skip-list:
+  adds-a-key-that-is-there-again: "A key that is there is added again: it has to get the new offset instead."
+  begins-the-scan-behind-the-key: "The scan leaves out its first key: it begins at `first`, and not after it."
+
+oser/kernel-allocators/allocator-simulator:
+  takes-slabs-that-are-in-use: "It takes slabs that are still in use: only empty ones may be given back."
+
+oser/kernel-allocators/buddy:
+  gives-exactly-what-was-asked: "It gives a part of the block back: the caller owns the whole block, and later returns it as one."
+  merges-only-once: "It joins two halves only once: the block that comes out may have a free buddy too."
+  merges-with-a-split-buddy: "It joins with a buddy that has been split: that one is free only in part, so its order has to be the same."
+
+oser/kernel-allocators/page-bitmap:
+  forgets-the-run-at-the-end: "It forgets the last run: it looks at the length only when a used frame ends it, and at the end there is none."
+  returns-reserved-frames: "Reserved frames can be given back: they never belonged to anybody."
+  starts-again-at-every-word: "A run ends at every word: neighbours lie next to each other across that border too."
+
+oser/kernel-allocators/slab:
+  empties-a-slab-too-early: "A slab with one object counts as empty: its page would be given away under that object."
+  forgets-slots-of-full-slabs: "A full slab stays full for ever: when a slot in it is freed, it has to go to the others."
+  has-no-room-for-the-link: "Small objects have no room for the link: a free slot holds a pointer, so it has to be as large as one."
+  starts-right-after-the-header: "The first slot begins right after the header: it has to be rounded up to the alignment."
+
+oser/linker/encode:
+  counts-only-the-lines-with-an-instruction: "Empty lines are not counted: then the number in an error does not fit the file."
+  cuts-a-number-to-eight-bits: "A number that is too large is cut: 256 becomes 0, and nobody hears of it."
+  does-not-look-behind-the-last-operand: "It accepts more than it needs: whatever stands after the last operand is passed over."
+
+oser/linker/labels:
+  knows-only-the-labels-above-the-jump: "It knows only labels above the jump: one can jump forwards as well."
+  lets-a-label-point-behind-the-end: "A label after the last instruction passes: there is nothing to jump to."
+  takes-the-first-of-two-equal-labels: "Two equal labels pass: nobody could say which one a jump means."
+
+oser/linker/layout:
+  forgets-the-base-of-the-module: "It patches the first module instead of its own: the offset counts from the beginning of the module, so `base` has to be added."
+  lets-a-definition-lie-right-behind-its-module: "A definition right after its module passes: the last word is at `count - 1`."
+  writes-into-the-image-before-it-is-sure: "It writes into the image before it is sure: when a later module is bad, half of it is there already."
+
+oser/linker/object:
+  patches-each-name-only-once: "Each name is patched only once: every jump to it has a place of its own."
+
+oser/lru-cache/bitmap:
+  clears-the-whole-word: "It frees sixty-four slots at once: only the one bit has to go."
+  hands-out-the-spare-bits: "It gives out slots that do not exist: the bits after the last slot have to be taken from the start."
+  shifts-an-int: "`1u` has only 32 bits: for the upper half of the word it marks a slot of the lower one."
+
+oser/lru-cache/eviction:
+  does-not-count-a-change-as-use: "A change does not count as use: whoever writes a value has used it, so it goes to the front."
+  evicts-before-it-has-memory: "It evicts before it has the memory: when that fails, a record is gone for nothing."
+  evicts-the-oldest-insertion: "Looking something up does not count as use: what is read has to go to the front, or the oldest goes instead of the least used."
+  leaves-a-deleted-key-in-the-index: "A deleted key stays in the index: it was taken only out of the list."
+
+oser/lru-cache/hash-table:
+  compares-the-bucket: "Two words in the same bucket become one: the bucket only says where to look, and the words have to be compared."
+  visits-one-of-each-bucket: "It visits only the first word of each bucket: `break` ends the walk along the chain."
+
+oser/lru-cache/linear-probing:
+  empties-a-deleted-cell: "It breaks the way to other keys: a search ends at a cell that was never used, so a deleted one has to be told apart."
+  searches-until-an-unused-cell: "In a full table it searches for ever: after as many steps as there are cells, everything has been seen."
+  stops-at-the-end-of-the-array: "It stops at the end of the array: the search has to go on at the beginning."
+  takes-the-first-deleted-cell: "It stops at the first deleted cell: the key may stand after it, and would be there twice."
+
+oser/lru-cache/linked-list:
+  compares-titles-by-address: "It compares addresses and not letters: two equal titles can lie in different places."
+  forgets-the-link-back: "Only one of the two links is mended: the next one still points back to what was taken out."
+  frees-what-it-removes: "It frees what it only takes out: the caller still holds it."
+
+oser/packets/ethernet:
+  steps-by-the-length-on-the-wire: "It steps by the length on the wire: the file holds only what was captured, and that can be less."
+  takes-every-reply-for-an-answer-to-the-last-request: "Every reply counts as the answer to the last request: it answers the one that asked for this address."
+
+oser/packets/flows:
+  does-not-compare-the-udp-length-with-the-bytes: "It believes the length that UDP gives: there may be fewer bytes than it says."
+  expects-every-tcp-header-to-have-twenty-bytes: "It takes every TCP header for twenty bytes: with options it is longer, and says so in its thirteenth byte."
+  forgets-the-protocol-in-the-key: "TCP and UDP between the same ports become one: the protocol belongs into the key."
+
+oser/packets/ipv4:
+  leaves-the-options-out-of-the-checksum: "The checksum covers only twenty bytes: options belong to the header, and count as well."
+
+oser/packets/reachability:
+  stores-each-link-at-one-end: "A link leads only one way: both hosts have to know of it."
+
+oser/packets/shortest-paths:
+  settles-a-host-when-it-is-first-seen: "The first way to a host stays for ever: a later one can be shorter, and has to replace it."
+
+oser/packets/tcp-reassembly:
+  compares-the-plain-numbers: "It takes the plain numbers for positions: they begin again at 0 after 2³², so the position nearest to what was seen is meant."
+
+oser/packets/union-find:
+  counts-every-link-as-a-union: "It counts a union where there was none: two that already belong together do not make one group less."
+
+oser/parallel-search/atomic-ring:
+  shows-the-slot-before-it-is-full: "It shows the slot before it has filled it: whoever sees the new `tail` takes the value at once."
+
+oser/parallel-search/atomics:
+  counts-on-from-the-last-call: "It counts on from the last call: a `static` variable is made once, and keeps its value."
+  loads-and-stores-separately: "It reads and writes in two steps: whatever another thread adds in between is lost."
+  locks-a-mutex-of-its-own: "Every thread locks a mutex of its own: a lock protects only when all share the same one."
+
+oser/parallel-search/circular-queue:
+  leaves-the-value-in-its-slot: "The value stays in its slot: one that was moved from is still a value, and lives on until it is overwritten."
+  overwrites-the-oldest: "A full queue throws its oldest value away: `push` has to refuse instead."
+
+oser/parallel-search/edit-distance:
+  begins-the-rows-with-0: "Every row begins with 0: to turn `i` letters into nothing takes `i` steps."
+  leaves-out-the-limit: "Words at the limit itself are left out: \"at most\" is `<=`."
+  replaces-in-two-steps: "Replacing a letter costs two steps: it is one, like adding and deleting."
+
+oser/parallel-search/file-search:
+  compares-the-whole-line: "It finds only lines that are the text: the text may stand anywhere in a line."
+  does-not-look-whether-it-opened: "A file that cannot be opened looks empty: a stream says so only when it is asked."
+  takes-an-error-for-the-end: "A read that fails counts as the end: `getline` stops for both, and `bad()` tells which it was."
+
+oser/parallel-search/reader-writer-locks:
+  locks-out-the-other-readers: "One reader locks out the others: reading needs only the shared lock."
+  reads-without-the-lock: "It reads without the lock: a writer may be changing the map at that moment."
+  writes-while-others-read: "It writes with the lock of a reader: others may hold that one at the same time."
+
+oser/parallel-search/reverse-lines:
+  numbers-from-0: "Its first line has the number 0: here lines are counted from 1."
+  numbers-in-the-order-of-the-output: "It numbers the output: every line keeps the number that it had in the input."
+  reads-words: "It reads words and not lines: `>>` stops at every blank, and `getline` at the end of the line."
+
+oser/parallel-search/work-queue:
+  looks-only-once: "It looks only once after it wakes: another thread may have been faster, and a wait can end for no reason."
+  throws-the-waiting-tickets-away: "What still waits is lost when the queue closes: `close` ends the adding, and the rest has to be handed out first."
+  wakes-only-one-when-it-closes: "Closing wakes only one thread: the others sleep on, and nobody will ever wake them."
+
+oser/parallel-search/worker-pool:
+  ends-before-the-last-results: "What still waits is lost when the queue closes: `close` ends the adding, and the rest has to be handed out first."
+
+oser/pipeline/bypass:
+  passes-on-what-is-no-result: "It passes on what is no result: only `LDI` and `ADD` write a register, and the others merely name one."
+  passes-the-result-only-to-the-second-operand: "Only the second operand gets the new value: the first can be waiting for it as well."
+  takes-register-zero-for-a-constant: "Register 0 never gets the new value: on this machine it is a register like the others."
+
+oser/pipeline/compare:
+  counts-the-fault-as-an-instruction: "The instruction that fails is counted: it never came to its end."
+  limits-the-cycles-and-not-the-instructions: "The limit counts cycles: it is meant for instructions, and some of them take longer."
+
+oser/pipeline/redirect:
+  jumps-before-the-load-is-there: "`JZ` does not wait: it needs the value of a register too, and that may still be on its way."
+  lets-the-word-behind-a-taken-jump-go-on: "The word after the jump runs too: it was fetched before the jump was known, and has to be thrown away."
+
+oser/pipeline/stages:
+  stops-when-halt-is-in-e: "It stops one cycle too early: `HALT` is done only when it has reached the last stage."
+  takes-an-empty-slot-for-a-nop: "Empty slots count as instructions: only what is valid has been done."
+
+oser/pipeline/stall:
+  compares-fields-that-are-no-operands: "It waits for registers that are never read: in many instructions the same bits mean something else."
+  holds-e-but-goes-on-with-the-fetch: "It holds one instruction and fetches on: the word after it is overwritten, so fetching has to wait too."
+
+oser/query/compare:
+  builds-the-index-from-customers-as-they-come: "The customers are not sorted: the index can be built only from keys in order."
+
+oser/query/group:
+  counts-on-after-a-reset: "It counts on after a reset: the old counters have to go."
+  counts-with-sixteen-bits: "The counters have only sixteen bits: the key may, and the count after it goes further."
+  gives-the-groups-so-far-after-an-error: "After an error it gives the groups it has so far: they are not complete, so the error has to go on."
+
+oser/query/hash:
+  gives-the-first-match-of-an-order-only: "An order gets only its first customer: others with the same key may stand in the same bucket."
+  takes-the-same-bucket-for-the-same-key: "It compares hashes and not keys: two different customers can have the same one."
+
+oser/query/nested:
+  forgets-to-begin-again-with-the-customers: "Only the first order sees the customers: for every further one they have to begin again."
+  keeps-its-order-over-a-reset: "It keeps its order over a reset: the first order after it begins in the middle of the old one."
+  leaves-the-other-customers-after-a-match: "It leaves an order after the first match: there may be further customers for it."
+  takes-an-error-for-the-end: "An error counts as the end: `next` has three answers, and only one of them means that all is done."
+
+oser/query/scan:
+  a-row-that-does-not-pass-is-the-end: "It ends at the first row that does not pass: that one has to be skipped, and the next may pass again."
+  begins-again-after-the-end: "It begins again after the end: once it has said that all is done, it has to stay so."
+  leaves-out-the-minimum-itself: "The minimum itself is left out: \"at least\" keeps it, so only smaller ones may go."
+  reset-stops-at-the-filter: "A reset stops at the filter: what lies below has to begin again too."
+  takes-an-error-for-the-end: "An error counts as the end: `next` has three answers, and only one of them means that all is done."
+
+oser/raft/elections:
+  counts-votes-of-older-elections: "Votes from an older election count: only those of the current term may."
+  is-content-with-half: "Half of the votes are enough for it: then two can win at the same time, and only more than half prevents that."
+  never-stops-leading: "A leader stays leader when it hears of a newer term: it has to step back like everybody."
+
+oser/raft/log-replication:
+  adds-what-is-there-already: "It adds what is there already: a message can come twice, and only entries past the end are new."
+  believes-the-last-answer: "A late answer takes back what was known: it says less than an earlier one, so the larger of the two counts."
+  commits-older-terms-by-counting: "It commits entries of older terms by counting: those can still be replaced, and follow only with one of this term."
+  commits-what-it-did-not-compare: "It commits what it has not compared: after `index` its own log may hold something else than the leader's."
+
+oser/raft/recovery:
+  commits-an-older-term-by-counting: "It commits entries of older terms by counting: those can still be replaced, and follow only with one of this term."
+  compares-the-length-first: "It compares the length first: the later last term wins, and the length decides only between equal ones."
+  elects-without-looking-at-the-log: "It votes without a look at the log: whoever lacks saved entries must not become leader."
+  forgets-the-term-of-one-it-refuses: "A new term is not saved: after a restart it is forgotten, and a second vote in the same term becomes possible."
+
+oser/records/exception-safety:
+  lets-go-of-the-old-source-first: "It lets go of the old source first: when the new one is bad, nothing is left."
+  loses-the-record-it-tried: "The first record is missing: it was read to try the source, and reading has to begin again at the start."
+
+oser/records/librecords:
+  leaves-mappings-behind: "Its mappings are never undone: every file that was read keeps its place in memory."
+  reports-where-the-body-begins: "It names the place where the body begins: the record that is broken begins at its header."
+
+oser/records/mapped-files:
+  compares-the-failure-with-null: "It takes a failure for success: `mmap` answers with `MAP_FAILED`, and that is not null."
+  forgets-to-unmap: "Its mappings are never undone: whoever maps a file has to unmap it when the object goes."
+  maps-an-empty-file: "An empty file is an error for it: a mapping of no bytes is not allowed, so that case has to be answered before."
+
+oser/records/move-semantics:
+  closes-what-it-moves-into-itself: "Moved into itself, it closes its own file: it has to ask first whether the two are the same."
+  gives-the-descriptor-two-owners: "Two owners share one file: whoever is moved from has to give it up, or both close it."
+  loses-the-descriptor-it-had: "The file it had stays open: before it takes the new one it has to close the old one."
+
+oser/records/raii:
+  can-be-copied: "It can be copied: then two objects own one file, and close it twice."
+  can-still-be-assigned: "It can still be assigned: forbidding the copy is not enough, because `=` copies too."
+  counts-in-an-int: "Large files lose their size: beyond two gigabytes it does not fit into an `int`."
+  takes-0-for-no-descriptor: "It never closes the descriptor 0: that is a number like any other, and only negative ones mean none."
+
+oser/records/record-parser:
+  counts-the-header-as-read: "After a broken record it stands after the header: the place may move only when the whole record is there."
+  puts-negative-bytes-together: "Bytes above 127 spoil the number: taken as `signed char` they are negative, and set all the bits above."
+  reads-any-type: "It promises too much: its concept lets every whole number through, and only two widths are meant."
+  takes-an-empty-record-for-the-end: "An empty record counts as the end: a length of 0 is allowed, and the next one follows right after it."
+
+oser/records/virtual-dispatch:
+  is-silent-about-a-broken-record: "It says nothing of a broken record: the caller believes to have seen everything."
+
+oser/records/visitors:
+  calls-a-copy-of-the-visitor: "It works with a copy of the visitor: what that one collects, the caller never sees."
+  skips-the-records-without-bytes: "Empty records are passed over: they are records too, and have to be visited."
+
+oser/replication/deduplication:
+  answers-with-the-value-of-now: "A repeated request gets the value of now: it has to get the same answer as the first time."
+  knows-numbers-but-not-whose: "All clients count as one: each begins with number one, so it matters whose number it is."
+  remembers-answers-only-while-it-runs: "After a restart the answers are forgotten: then a repeated request is carried out once more."
+
+oser/rust-practice/inventory:
+  forgets-the-count-so-far: "Every word counts as one: `insert` replaces the old count instead of adding to it."
+  prints-in-the-order-of-the-map: "The order is chance: a `HashMap` has none, so the list has to be sorted."
+  sorts-by-count: "It sorts by the count: wanted is the order of the names."
+
+oser/rust-practice/ledger:
+  adds-without-looking: "It adds without looking: a sum that is too large has to be reported, and not to end the program."
+  numbers-only-the-lines-with-amounts: "It counts only lines that hold something: then the number in the error does not fit the file."
+  skips-what-it-cannot-read: "It passes over what it cannot read: a line that is no number has to be reported."
+
+oser/rust-practice/longest:
+  counts-bytes: "It counts bytes and not letters: `é` takes two, and `chars()` counts it once."
+  splits-at-single-blanks: "It splits only at blanks: a line break separates words too."
+
+oser/scheduling/feedback-queues:
+  renews-the-turn-after-a-sleep: "A nap gives a new turn: whoever sleeps shortly before the end would stay on top for ever."
+
+oser/scheduling/priority-inheritance:
+  chooses-by-base-priority: "It chooses by the own priority: the inherited one is worked out and never used here."
+  inherits-only-from-the-first-who-waits: "It inherits only from the first who waits: the highest of all of them counts."
+
+oser/scheduling/round-robin:
+  forgets-the-order-of-equals: "At the same tick the order is chance: then the number has to decide."
+  measures-from-the-first-tick: "It measures from the first tick: a task that comes later has waited only since its arrival."
+
+oser/scheduling/task-traces:
+  stops-when-nobody-is-ready: "It stops when nobody is ready: they may all be asleep, and will wake up again."
+
+oser/sharding/consistent-hashing:
+  passes-over-the-token-itself: "A key right on a token goes one too far: that place still belongs to the token, and `upper_bound` steps over it."
+
+oser/sharding/routing:
+  asks-the-directory-every-time: "It asks the directory every time: what it knows has to be used until somebody says that it is wrong."
+  counts-every-attempt: "Every attempt gets a new number: then nobody can tell that it is the same request, and it is carried out twice."
+  forgets-who-led: "It forgets who led: the next request has to look for the leader all over again."
+  gives-up-after-silence: "It gives up after one silence: the next node may answer, as long as there is time."
+  stays-with-the-old-group: "It stays with the old group: the key has moved, so group and leader have to be looked up again."
+
+oser/shell/builtins:
+  compares-only-the-beginning: "It compares only the beginning: every word that begins like a command would be one."
+  prints-a-value-that-is-not-there: "It prints a value that is not there: `getenv` gives nothing for a name that is not set, and that has to be asked first."
+
+oser/shell/directory-lookup:
+  leaves-out-every-name-with-a-dot: "Hidden files are left out: only `.` and `..` are special, and not every name with a dot in front."
+  takes-a-failure-for-the-end: "A failure counts as the end: `readdir` gives nothing for both, and only `errno` tells them apart."
+
+oser/shell/elf-loading:
+  counts-the-end-as-part-of-the-range: "The end counts as part of the range: it is the first address after it, and may belong to the next."
+  cuts-the-path-at-a-blank: "It cuts the path at a blank: file names may have some in them."
+  keeps-half-of-an-address: "It keeps half of the address: `unsigned` has 32 bits, and an address here has 64."
+
+oser/shell/fork-exec:
+  leaves-its-pipe-open-in-the-child: "The parent waits for ever: the new program keeps the pipe open, and only `O_CLOEXEC` closes it when it starts."
+  prints-the-raw-status: "It prints the raw status: the exit code is only a part of it, and `WEXITSTATUS` takes it out."
+  takes-a-signal-for-an-exit: "A program that was killed seems to have ended well: it has to ask with `WIFSIGNALED` first."
+
+oser/shell/job-control:
+  does-not-take-the-terminal-back: "It never takes the terminal back: after the job has ended, the shell is in the background itself."
+  is-stopped-when-it-takes-the-terminal: "It is stopped when it takes the terminal back: whoever does that from the background gets `SIGTTOU`, and has to ignore it."
+  passes-on-what-it-ignores: "The program ignores what the shell ignores: that is inherited, so Ctrl+C would do nothing to it."
+  waits-only-for-the-end: "It waits only for the end: a job that is stopped with Ctrl+Z holds the shell for ever, and `WUNTRACED` reports it."
+
+oser/shell/parsing:
+  gives-the-file-name-to-the-program: "The file name goes to the program too: what stands after `<` or `>` is meant for the shell."
+  ignores-what-follows-an-ampersand: "What follows `&` is ignored: that is a mistake in the line, and has to be named."
+  needs-blanks-around-operators: "It needs blanks around the operators: a word ends at `|`, `<` and `>` as well."
+
+oser/shell/pipelines:
+  keeps-the-reading-ends: "The reading ends stay open: each stage leaves one more, and a program whose reader has gone never hears of it."
+  traces-into-the-output: "Its notes land in the output: they belong into `stderr`, so that nobody mixes them up with the result."
+  waits-for-each-before-the-next: "It waits for each before it starts the next: when the pipe is full the first stands still, and nobody is there to empty it."
+
+oser/shell/pipes:
+  starts-the-second-when-the-first-is-done: "It starts the reader when the writer is done: a pipe holds only so much, and then the writer waits for a reader that is not there."
+
+oser/shell/redirection:
+  closes-what-it-has-just-placed: "It closes what it has just put in place: when the file already has the right number, there is nothing to move."
+  writes-over-the-old-text: "The end of the old file stays: without `O_TRUNC` only as much is overwritten as is new."
+
+oser/shell/syntax-tree:
+  prints-what-is-on-top: "What is left over goes unnoticed: at the end exactly one tree may lie on the stack."
+  puts-the-first-one-popped-on-the-left: "The operands are swapped: the one that is popped first came last, and belongs on the right."
+
+oser/tcp/echo:
+  compares-as-text: "It compares the bytes as text: `strncmp` stops at the first zero, and anything may follow."
+  takes-one-read-for-the-whole-answer: "It takes one read for the whole answer: the bytes can come in several pieces, so it has to go on until it has them all."
+
+oser/tcp/frame-decoder:
+  forgets-half-a-message: "Half a message is left behind: when a connection ends in the middle, its memory has to go back."
+  keeps-an-empty-message-until-more-comes: "An empty message waits for the next one: it is complete as soon as its header is there."
+  wants-the-header-in-one-piece: "The header has to come in one piece: what was there of it is forgotten when the rest arrives."
+
+oser/tcp/frame-encoder:
+  counts-the-header-too: "It counts the header too: the length is that of the payload alone."
+  refuses-the-longest-payload: "It refuses the longest payload: the limit itself is still allowed."
+  writes-the-length-as-the-machine-has-it: "The length has the byte order of this machine: on the wire the highest byte comes first."
+
+oser/tcp/half-close:
+  answers-after-the-first-read: "It answers after the first read: more may follow, and only a read of 0 says that all is there."
+  closes-both-directions: "It closes both directions: the answer still has to come in, so only the writing one may go."
+  tries-only-the-first-address: "It tries only the first address: a name can have several, and another one may answer."
+  waits-for-the-answer-without-closing-its-side: "Both wait for each other: the receiver answers when the file ends, and it ends only when this side is closed."
+
+oser/tcp/loopback:
+  cannot-start-again: "It cannot start again right away: the connection of the last run lingers on the port, and `SO_REUSEADDR` allows it all the same."
+  listens-at-every-address: "It listens at every address: only this machine was meant, and that is `INADDR_LOOPBACK`."
+
+oser/tcp/multiplexing:
+  drops-the-replies-of-who-has-ended: "It drops the replies of a client that has ended: that one has only stopped writing, and may still read."
+  keeps-every-reply-however-many: "It reads on, however much waits: whoever sends and never reads fills the memory of the server."
+  thinks-accepted-sockets-do-not-block: "One slow client holds up all others: a new socket blocks, whatever the listener does."
+
+oser/tcp/relay:
+  asks-about-senders-while-it-is-paused: "It asks about senders while it is paused: it hears again and again that there is something to read, and never sleeps."
+  asks-about-writing-all-the-time: "It asks all the time whether it can write: it nearly always can, so it never sleeps."
+  goes-on-one-byte-too-early: "It goes on one byte too early: at the low mark itself it still has to wait."
+  takes-a-short-write-for-a-whole-one: "It takes a short write for a whole one: what `write` did not get rid of is lost."
+
+oser/transactions/conflicts:
+  shows-the-way-to-the-cycle-too: "It shows the way to the circle too: the circle begins where the last step leads."
+
+oser/transactions/deadlock:
+  ends-one-cycle-at-most: "It ends only one circle: there can be several at once, so it has to look again until none is left."
+
+oser/transactions/locks:
+  gives-up-the-shared-lock-while-it-waits: "It gives its shared lock away while it waits for more: then another one can change what it has read."
+  reading-weakens-the-lock: "Reading weakens the lock: whoever holds the exclusive one has to keep it."
+  upgrade-waits-for-itself: "It waits for itself: its own shared lock is never in the way of the exclusive one."
+
+oser/transactions/rollback:
+  goes-back-to-before-the-last-change: "It goes back only one change: the value before the first one has to be kept."
+
+oser/udp/dns:
+  follows-pointers-for-ever: "It follows pointers for ever: two that point at each other never end, so the steps have to be counted."
+
+oser/udp/echo:
+  begins-to-wait-anew-for-every-datagram: "Every datagram makes it wait anew: with enough foreign ones it never ends, so the moment has to be fixed once."
+  returns-what-is-left-of-a-long-datagram: "It cuts a long datagram without a word: one byte more in the buffer tells that it was too long."
+  takes-an-empty-datagram-for-the-end: "An empty datagram ends the server: here 0 bytes are a message, and not the end of anything."
+
+oser/udp/file-transfer:
+  sends-the-whole-window-again: "It sends the whole window again: only the chunk whose time is up is missing."
+  takes-acknowledgements-of-other-transfers: "It believes acknowledgements of other transfers: numbers begin again with each, so it matters which one is meant."
+
+oser/udp/relay:
+  trusts-the-clock-on-the-wall: "It trusts the clock on the wall: that one can be set back, and `CLOCK_MONOTONIC` cannot."
+
+oser/udp/retransmission:
+  is-silent-about-what-it-had: "It is silent about what it had already: the answer may have been lost, so it has to be given again."
+  prints-what-it-had-again: "It prints a message twice: one that was sent again has to be answered, and not printed once more."
+
+oser/udp/sliding-window:
+  believes-what-was-not-sent: "It believes in answers to messages that were never sent: a number has to be smaller than `next`."
+  confirms-everything-before-it-too: "One answer confirms all before it: each one counts only for its own message, and the ones before may be lost."
+  leaves-the-old-mark-in-the-place: "The mark of the old message stays: a new one gets the same place, and would count as confirmed at once."
+
+oser/unix/tests:
+  loses-the-last-line-break: "It does not see a missing line break: `$( )` cuts all of them off at the end, on both sides."
+
+oser/virtual-memory/copy-on-write:
+  looks-before-the-child-has-written: "It looks too early: the pages part only when the child has written."
+
+oser/virtual-memory/memory-ranges:
+  looks-only-at-one-neighbor: "It looks only at the range before: the one after can overlap as well."
+
+oser/virtual-memory/memory-trace:
+  adds-up-in-32-bits: "The sum has only 32 bits: with enough bytes it begins again at 0."
+  forgets-the-odd-offset: "The last offset is lost when their number is odd: it goes in pairs, and one is left over."
+  lets-the-first-byte-behind-through: "It lets the first byte past the end through: the last valid offset is `size - 1`."
+  takes-bytes-as-signed: "Bytes above 127 are taken away from the sum: as `signed char` they are negative."
+
+oser/virtual-memory/page-replacement:
+  leaves-the-hand-where-it-is: "The hand stays where it is: it has to go on after the frame it has chosen, or that one is the first again."
+
+oser/virtual-memory/page-tables:
+  keeps-bits-of-the-old-entry: "Bits of the old entry stay: `|=` adds the new ones to them, and a new entry has to replace the old one."
+  lets-a-large-frame-through: "A frame that is too large passes: its highest bits are cut off, and the page leads somewhere else."
+  takes-frame-0-for-nothing: "Frame 0 counts as nothing: only the bit `PRESENT` says whether there is an entry."
+
+oser/virtual-memory/red-black-tree:
+  rotates-once-where-it-takes-two: "It turns once where it takes two: when child and parent lean to different sides, the child has to go up first."
+  stops-after-the-first-recoloring: "It stops after the first recoloring: the one above is red now, and its own parent may be red too."
+
+oser/virtual-memory/simulator:
+  forgets-what-was-written: "It forgets what was written: without the mark `dirty` the page is thrown away and never saved."
+
+oser/virtual-memory/tlb:
+  finds-page-0-in-a-free-place: "It finds page 0 in a free place: an empty one has the page number 0 too, and only `word` tells that it is empty."
+  keeps-the-old-frame: "The old frame stays in the cache: whoever changes the mapping of a page has to throw away what is remembered of it."

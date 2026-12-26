@@ -111,11 +111,14 @@ const family = (s: { kind: string; ref?: string }) =>
   ":" +
   (s.ref ?? "")
     .split("/")
-    .slice(0, s.kind === "lesson" ? 1 : -1)
+    .slice(0, s.kind === "lesson" ? 1 : s.kind === "hunt" ? 0 : -1)
     .join("/");
-/** What gives its tab to it: the lesson of the same course that was open before, or the exercise in front. */
+/** What gives its tab to it: the lesson of the same course that was open before, the last hunt, or the exercise in front. */
 const before = (sources: Source[], active: string | null | undefined, s: Thing) =>
-  sources.find((x) => !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson"));
+  sources.find(
+    (x) =>
+      !same(x, s) && s.ref && family(x) === family(s) && (x.id === active || x.kind === "lesson" || x.kind === "hunt"),
+  );
 /** Opens something in this workspace. The next lesson of a course takes the tab of the one before; with Ctrl or the middle button it gets its own. */
 export function openThing(s: Thing, apart = false) {
   const from = before(desk.sources, desk.ws?.active, s);

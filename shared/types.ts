@@ -10,6 +10,8 @@ export type SourceKind =
   | "pdf"
   | "exercise"
   | "problem"
+  /** A program with one mistake (client/src/features/hunt). */
+  | "hunt"
   | "topic"
   | "route"
   | "code"

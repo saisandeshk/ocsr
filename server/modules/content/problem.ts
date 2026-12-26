@@ -15,6 +15,8 @@ export type ProblemAt = { ref: string; title: string; level: string; dir: string
 export type Section = { ref: string; title: string; under: string[]; problems: string[] };
 export type TrenTorch = { problems: Record<string, ProblemAt>; sections: Record<string, Section> };
 const base = "TrenTorch_Web/data/app_data/";
+/** Where the files of a problem lie. */
+export const folderOf = (p: ProblemAt) => `${base}${p.dir}/`;
 const web = "TrenTorch_Web/processes/";
 const LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
 const unquote = (s = "") =>
@@ -154,7 +156,7 @@ const splitSql = (text: string): [string, string] => {
 type File = NonNullable<Doc["files"]>[number];
 
 function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree): File[] {
-  const at = `${base}${p.dir}/`;
+  const at = folderOf(p);
   const read = (f: string) => tree.read(at + f);
   const tests = (path: string, text: string): File => ({ path, text, role: "tests" });
   const solved = tree.has(at + "solution.py") ? read("solution.py") : "";
@@ -263,7 +265,7 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
 export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics: string[]): Promise<Doc> {
-  const at = `${base}${p.dir}/`;
+  const at = folderOf(p);
   const text = tree.read(at + "README.md");
   const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   const meta = (head ? yaml(tidy(head[1])) : {}) as Record<string, any>;
@@ -379,7 +381,7 @@ export async function solutionOf(
   p: ProblemAt,
   tree: Tree,
 ): Promise<{ files: { path: string; text: string }[]; html: string; faults?: unknown }> {
-  const at = `${base}${p.dir}/`;
+  const at = folderOf(p);
   const text = tree.read(at + "README.md");
   const own = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, ""));
   const why = own.explanation ?? [];

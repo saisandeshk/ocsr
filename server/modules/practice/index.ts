@@ -25,6 +25,7 @@ import { importsOf, looking, type Pythons } from "../../python.ts";
 import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
 import { dataOf, referencesOf } from "../content/library.ts";
+import type { Hunts } from "../hunts/index.ts";
 import type { MadeLang } from "../../../shared/made.ts";
 import type { Again } from "../learn/again.ts";
 import type { Maker } from "../made/index.ts";
@@ -238,11 +239,15 @@ export default function (app: App) {
   ): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[] }) | null> {
     const folder = dirname(inside(dir, path));
     const name = basename(path);
-    const ref = refOf(path);
+    // A program with a mistake is held to the tests of the exercise it was made from, but it is not the reader's answer to that.
+    const hunt = app.use<Hunts>("hunts").at(path);
+    const ref = hunt?.ref ?? refOf(path);
     const doc = ref ? await lib.doc(ref).catch(() => null) : null;
-    const about = doc
-      ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" || referencesOf(ref!).length > 0 }
-      : {};
+    const about = hunt
+      ? { hunt: hunt.id, title: hunt.title }
+      : doc
+        ? { ref: ref!, title: doc.title, solution: doc.kind === "problem" || referencesOf(ref!).length > 0 }
+        : {};
     if (existsSync(join(folder, "tests.py")) && (name === "tests.py" || /^solution\./.test(name)))
       return { kind: "tests", ...about, files: ["tests.py"] };
     if (isTest(name)) return { kind: "tests", files: [name] };
@@ -507,7 +512,7 @@ export default function (app: App) {
   async function check(workspace: string, path: string, own: OwnCase[] = [], signal: AbortSignal): Promise<Checked> {
     const dir = spaces.dir(workspace);
     const w = await what(dir, path);
-    const base = w ? { ref: w.ref, title: w.title } : {};
+    const base = w ? { ref: w.ref, hunt: w.hunt, title: w.title } : {};
     let r: Checked;
     if (w?.unit) {
       // Functions are tested first (tests.c), then the program they make (tests.py, cases.json). A case's id is its number, so that it can be watched like any other.
@@ -555,7 +560,9 @@ export default function (app: App) {
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
     }
-    if (r.ref && !r.broken && r.passed === r.total && r.total > 0) {
+    const good = !r.broken && r.passed === r.total && r.total > 0;
+    if (good && r.hunt) app.use<Hunts>("hunts").passed(r.hunt, workspace);
+    if (good && r.ref) {
       app.use<Progress>("progress").mark(r.ref, "passed");
       r.again = app.use<Again>("again").passed(r.ref, workspace, path);
     }
@@ -675,7 +682,7 @@ export default function (app: App) {
         .pick(dirname(inside(spaces.dir(c.params.workspace), p)), ["pytest"])
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
-    return w ? { kind: w.kind, ref: w.ref, title: w.title, solution: w.solution, langs: w.langs } : null;
+    return w ? { kind: w.kind, ref: w.ref, hunt: w.hunt, title: w.title, solution: w.solution, langs: w.langs } : null;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));
