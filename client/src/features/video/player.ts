@@ -131,6 +131,7 @@ export function page(hole: HTMLElement, id: string, clip: Clip, start: number, h
       met = true;
       clearInterval(again);
       const { phase, at, length, item } = m;
+      if (m.error) return hear({ error: "stopped" });
       hear({
         phase,
         ...(at !== undefined ? { at } : {}),

@@ -39,7 +39,8 @@ class Beside {
     if (this.on && before === text && this.said?.path === path && !this.said.live) return;
     this.stop?.abort();
     this.said = null;
-    if (!this.on || !ws || r.missing?.length || (!r.broken && !r.results.length)) return;
+    // Where the mistake is in somebody else's program is what one is looking for: help with that is on its page.
+    if (!this.on || !ws || r.hunt || r.missing?.length || (!r.broken && !r.results.length)) return;
     const stop = (this.stop = new AbortController());
     this.said = { path, text: "", live: true };
     const said = this.said!;

@@ -433,7 +433,8 @@
     ...(facts?.about ? [["about", "About"]] : []),
   ] as [string, string][]);
   // Nothing is left to do here but go elsewhere. While it may still play, or something else in the list does, the rest stays.
-  const alone = $derived(!!trouble && !(trouble.retry ? parts.length : queue.length));
+  // What was said in it can be read all the same, and asked about.
+  const alone = $derived(!!trouble && !lines.length && !(trouble.retry ? parts.length : queue.length));
   // The one the reader looked at last, or else the playlist they came for, or else the words.
   const has = (p: string) => parts.some(([x]) => x === p);
   const part = $derived(has(prefs.videoPart) ? prefs.videoPart : clip?.list && has("list") ? "list" : parts[0]?.[0]);
@@ -505,8 +506,16 @@
 <svelte:window onblur={back} />
 
 {#snippet notice(name?: string)}{#if trouble}<Notice {name} title={trouble.title} text={trouble.text}>
-      {#if trouble.retry}<Button onclick={retry}>
-          Try again
+      {#if trouble.retry}<Button onclick={retry}>Try again</Button>{/if}{#if trouble.enter}<Button
+          look="quiet"
+          onclick={() =>
+            desk.add({
+              kind: "site",
+              title: "YouTube",
+              url: "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2F",
+            })}
+        >
+          Sign in to YouTube
         </Button>{/if}{#if clip && clip.on !== "file" && helper.ready && !trouble.retry}<Button
           icon={Globe}
           onclick={page}

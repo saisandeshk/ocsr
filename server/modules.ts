@@ -20,6 +20,7 @@ import kernel from "./modules/kernel/index.ts";
 import run from "./modules/run/index.ts";
 import pythons from "./python.ts";
 import practice from "./modules/practice/index.ts";
+import hunts from "./modules/hunts/index.ts";
 import terminal from "./modules/terminal.ts";
 import lsp from "./modules/lsp/index.ts";
 import debug from "./modules/debug/index.ts";
@@ -60,6 +61,7 @@ export const modules: Record<string, Module> = {
   run,
   pythons,
   practice,
+  hunts,
   terminal,
   lsp,
   debug,

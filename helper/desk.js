@@ -314,8 +314,9 @@ const wishes = {
     const s = sites.get(id),
       f = s && !s.lost ? s.view : app,
       had = /** @type {HTMLElement | null} */ (document.activeElement);
-    // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was.
-    if ((id && f === had) || (host.app && had !== f)) had?.blur();
+    // In the app a view takes the keyboard without this page hearing of it, which would go on to think that it is where it was. So it
+    // is handed over anew, also to the desk that seems to have it: it asks only when it has not.
+    if ((id && f === had) || host.app) had?.blur();
     f?.focus();
   },
   ask({ id, ask }) {

@@ -168,6 +168,7 @@ export type SiteSays =
       at?: number;
       length?: number;
       item?: string;
+      /** What the player says when it plays no more. */ error?: string;
     }
   /** `y`: how far down the page it begins, in pixels. */
   | { say: "parts"; list: { title: string; depth: number; y: number }[] }
