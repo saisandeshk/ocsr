@@ -97,7 +97,7 @@ class Changes(ast.NodeVisitor):
     def turned(self, a, b, new):
         """The smallest expression around a place that says something, before and after the change: ("n01 * n01", "n01 * n10")."""
         for n in reversed(self.above):
-            if isinstance(n, (ast.stmt, ast.comprehension, ast.Lambda)) and not isinstance(n, (ast.Assign, ast.AugAssign, ast.Return, ast.Expr)):
+            if isinstance(n, (ast.stmt, ast.comprehension)) and not isinstance(n, (ast.Assign, ast.AugAssign, ast.Return, ast.Expr)):
                 break
             if not hasattr(n, "lineno"):
                 continue
@@ -125,7 +125,7 @@ class Changes(ast.NodeVisitor):
             if ast.dump(tree) == ast.dump(self.tree):
                 return
             # `n01 * n01` is seen at once, and the editor marks it besides.
-            if kind in ("wrong-name", "neighbour") and twins(tree) > twins(self.tree):
+            if twins(tree) > twins(self.tree):
                 return
             if tells(after, tree) > tells(self.text, self.tree):
                 return
@@ -410,7 +410,16 @@ class Changes(ast.NodeVisitor):
         if isinstance(op, (ast.Is, ast.IsNot)) and self.src(y) == "None" and isinstance(x, (ast.Name, ast.Attribute, ast.Subscript)):
             w, no = self.src(x), isinstance(op, ast.Is)
             new = f"not {w}" if no else w
-            self.put("zero-is-nothing", *self.span(n), new, f"It takes 0 for nothing: `{new}` is {'also true' if no else 'false too'} when `{w}` is 0. It has to be `{self.src(n)}`.", 5)
+            if no or self.asked(n):
+                self.put("zero-is-nothing", *self.span(n), new, f"It asks whether `{w}` is true, and not whether it is there: 0 or an empty list is there, and not true. `{new}` has to be `{self.src(n)}`.", 5)
+
+    def asked(self, n):
+        """Whether it only matters here if something is true, and not what it is."""
+        for top in reversed(self.above):
+            if not isinstance(top, ast.BoolOp):
+                return isinstance(top, (ast.If, ast.While, ast.comprehension)) or (isinstance(top, ast.IfExp) and top.test is n) or (isinstance(top, ast.UnaryOp) and isinstance(top.op, ast.Not))
+            n = top
+        return False
 
     def do_BoolOp(self, n):
         x, y = n.values[-2:]
@@ -474,11 +483,13 @@ class Changes(ast.NodeVisitor):
             other = "-" if op == "+" else "+"
             words = "It takes away where it has to add" if op == "+" else "It adds where it has to take away"
             self.put("sign", x[1], y[0], swap(other), words + self.instead_of(l + " " + other + " " + r, self.src(n)), 2)
-        if op == "-" and len(l) <= 26 and len(r) <= 26:
+        # `a * b / c` turned round is `c / a * b`, and that says something else.
+        loose = isinstance(n.left, ast.BinOp) and x == self.span(n.left) and not isinstance(n.left.op, ast.Pow) and not (op == "-" and not isinstance(n.left.op, (ast.Add, ast.Sub)))
+        if op == "-" and len(l) <= 26 and len(r) <= 26 and not loose:
             new = f"{r}{between}{l}"
             self.put("turned-round", a, b, new, f"The subtraction is the wrong way round{self.instead_of(new, self.src(n))}", 3)
         if op == "/" and len(l) <= 30 and len(r) <= 30:
-            if not isinstance(n.left, ast.Constant) and not isinstance(n.right, ast.Constant):
+            if not loose and not isinstance(n.left, ast.Constant) and not isinstance(n.right, ast.Constant):
                 new = f"{r}{between}{l}"
                 self.put("upside-down", a, b, new, f"The division is upside down{self.instead_of(new, self.src(n))}", 3)
             self.put("throws-away", x[1], y[0], swap("//"), f"It throws away the fraction{self.instead_of(l + ' // ' + r, self.src(n))}", 3)
@@ -489,7 +500,7 @@ class Changes(ast.NodeVisitor):
         if op == "@":
             self.put("place-by-place", x[1], y[0], swap("*"), f"It multiplies place by place where the matrix product is meant{self.instead_of(l + ' * ' + r, self.src(n))}", 4)
         if op == "%" and not isinstance(n.left, ast.Constant):
-            self.put("never-round", *only(n.left), l, f"It never comes round again: `% {self.short(r)}` is missing in `{whole}`." if whole else "It never comes round again: the remainder is missing.", 4)
+            self.put("never-round", *only(n.left), l, f"The remainder is not taken: `% {self.short(r)}` is missing in `{whole}`." if whole else "The remainder is not taken: `%` is missing.", 4)
         if op == "*" and self.src(n.left) in ("0.5", "2", "2.0"):
             self.put("factor", *only(n.right), r, f"The factor {self.src(n.left)} is missing" + self.instead(*only(n.right), r), 2)
         if op == "+" and self.src(n.right) in ("eps", "epsilon", "self.eps", "1e-8", "1e-12", "1e-9"):
@@ -503,7 +514,7 @@ class Changes(ast.NodeVisitor):
             new = self.text[a:p] + self.src(part) + self.text[q:b]
             if whole and self.short(new):
                 first = {"/": "divides", "//": "divides", "*": "multiplies", "**": "takes the power", "@": "multiplies", "%": "takes the remainder", "-": "takes away"}.get(op, "does the other")
-                why = f"`{self.short(new)}` {first} first" if isinstance(part.op, (ast.Add, ast.Sub)) and op != "-" else f"`{self.short(new)}` goes from left to right"
+                why = f"`{self.short(new)}` {first} first" if op == "**" or (isinstance(part.op, (ast.Add, ast.Sub)) and op != "-") else f"`{self.short(new)}` goes from left to right"
                 self.put("brackets", a, b, new, f"The brackets are missing: {why}. It has to be `{whole}`.", 5)
 
     def do_Subscript(self, n):

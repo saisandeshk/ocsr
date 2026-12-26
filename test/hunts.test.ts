@@ -64,6 +64,11 @@ def spread(x, lo, hi):
 
 def product(a, b):
     return a * b
+
+
+def before(t, n, a):
+    t = t + 1
+    return (t - 1) % n + a * t / n
 `;
   const out = execFileSync("python3", [join(root, "content/hunts/mutate.py")], {
     input: JSON.stringify({ ref: "x", text }) + "\n",
@@ -75,9 +80,12 @@ def product(a, b):
   assert.equal(of("stops-early")[0].says, "The loop ends one too early: `range(lo, hi)` never comes to `hi`.");
   assert.ok(of("overwrites").length && of("doubles").length && of("brackets").length && of("return-inside").length);
   assert.ok(of("wrong-name").length, "lo for hi");
+  const after = all.map((m) => text.slice(0, m.at) + m.new + text.slice(m.at + m.old.length));
   assert.ok(
-    !all.some((m) => /\ba \* a\b|\bb \* b\b/.test(text.slice(0, m.at) + m.new + text.slice(m.at + m.old.length))),
+    after.some((x) => /return t % n \+ a \* t \/ n/.test(x)),
+    "the brackets go with the 1",
   );
+  for (const x of after) assert.doesNotMatch(x, /\ba \* a\b|\bb \* b\b|\(t\)|t = t$|n \/ a \* t/m);
 });
 
 /* ── Places ────────────────────────────────────────────────────────────── */
