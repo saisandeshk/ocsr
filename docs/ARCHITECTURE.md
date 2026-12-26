@@ -75,9 +75,23 @@ State to use, never to duplicate:
   - Who completes a language also calls `offerSnippets` (`ide/snippets.ts`): Monaco stops asking at the first group of providers that answers.
 - What is typed lives in `ide/docs.svelte.ts`: saved a moment later, kept in the browser while the server is away, and merged line by line (`shared/merge.ts`) with what changed on disk meanwhile. Only where both changed the same lines is the owner asked. Write files through `ide.write` or the server's `files`, never past them, or the history does not know.
 - An error of the server may carry a command (`new Fail(status, message, type)`): what only a terminal can do, such as a sign-in. The message then offers to open one with it typed in.
-- `prefs` / `setPref`, `route` / `go(path)`, `on(event)`, `api.get/post/put/patch/del`, `socket(path)`, `toast(text, {action})`, `fail(error)`.
+- `prefs` / `setPref`, `route` / `go(path)`, `on(event)`, `api.get/post/put/patch/del`, `sure(method, path, body)` for what the reader has done and must not be lost, `socket(path)` from `core/line.ts`, `toast(text, {action})`, `fail(error)`.
 
 Need something these do not offer? Add it to them, small and general, and say so in your report. Do not reach around them.
+
+## The machine is far away
+
+Everything crosses a tunnel, at times one of 200 milliseconds there and back. What costs is not the size of an answer but the number of questions that have to wait for each other. So:
+
+- **What a window asks next comes along.** `shared/next.ts` lists the addresses that a workspace or the front page will ask for, `server/along.ts` sends their answers with the first one, and `api.get` finds them there (`bring` in `core/api.ts`). They count for a few seconds, and not after the server has said that something of the kind changed. The page of the desk (`server/page.ts`) brings the same, and `?at=` says where it opens. A part that asks for something new as soon as it is shown should add its address there. Forgotten, it costs only time.
+- **An address with a version is asked for once.** `c.forGood()` tells the browser to keep an answer; the map is `/atlas?v=…`.
+- **One line for all that is said.** A browser opens WebSockets one after another. `socket(path)` gives a voice on the one that is there (`shared/voices.ts`); to both ends it looks like a WebSocket. Long messages are cut and take turns, so a key never waits behind them. `core/line.ts` makes the line anew when it is gone, and all voices with it. In a test, `routeVoice` (`test/lib/voices.ts`) takes the place of one.
+- **The app is cut by where one is** (`client/chunks.ts`): `app`, `front`, `read`, `work`, `panels`, `book`, and what others have made in files of their own, which stay the same for months. A part that is shown as soon as a workspace opens belongs into the list there, or it is one more question; one that imports Monaco belongs to `work`, or what one reads waits for the editor.
+- **A terminal shows letters before the shell does** (`features/terminal/echo.ts`), but only after the shell has drawn one of this line by itself, and fainter until it has drawn them all.
+- **A page of a book comes whole** (`features/pdf/pieces.ts`): the server opens the file as PDF.js would, and sends all pieces that it asked for.
+- **What was done waits.** Texts have their drafts, `sure` keeps the rest in the browser until the machine has it.
+
+`node test/tools/evening.ts home train` walks through an evening over lines of `test/lib/line.ts` and says what was waited for, `--asks` which questions were asked; `node test/tools/start.ts` does it for the start of the app, over a real SSH connection.
 
 ## Workspaces, sources, places
 
@@ -144,7 +158,7 @@ A notebook is Python text with `# %%` lines in the one editor there is, never on
 
 The desk finds out in `hello` that an app holds its window (`helper.app`), and what the laptop is like in `helper.state`; it asks with `shell({ app: "zoom", by: 1 })`. All of it is in `features/app/`. Its top bar is the window's title bar: `--bar-left` and `--bar-right` keep the room of the system's buttons, and where the bar is empty the desk says so, and strips of the window's page lie there by which the window is moved.
 
-Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
+Two processes share the keyboard, and it is easily lost between them: `retake` in `site/helper.svelte.ts` says how. A shortcut pressed in a site is told by its page; where none is there yet, or it hangs, the main process gives the key to the desk (`heed` in `sites.js`). Look at it with `test/app.keys.test.ts`, which types with real keys. Playwright attached to the app bends the focus, and draws sites at the wrong width in its pictures.
 
 What must hold (`test/attack.app.test.ts` tries to break it):
 
@@ -187,7 +201,7 @@ desk.html ── http ──▶ 127.0.0.1:<local> (door.js) ── one SSH conne
 
 - `link.js` is the only one that decides: which machine, when to try again, what to say. It has one state (`shared/link.ts`), says it whenever it changes, and is told what a person answered. The window draws what it hears and keeps nothing.
 - **A machine that is new** goes through five steps, and each is said when it is true: found (its key is compared, or a person says yes to it), signed in, ocsr set up there if it is missing, the laptop's own key left there, the desk started. A password is only passed on: it is never written down or logged, and there are never more than three tries, because machines lock people out. From then on only the laptop's own key is used.
-- **The local port stays the same for years**, since a browser keeps what it remembers by address. The door outlives the connection: while that is made anew, whoever knocks waits a moment, so a short break is not seen.
+- **The local port stays the same for years**, since a browser keeps what it remembers by address. The door outlives the connection: while that is made anew, whoever knocks waits a moment, so a short break is not seen. A few connections to the desk are always open already, since each takes a way there and back.
 - **What went wrong** is a `Trouble`: a code to act on and a sentence to show. After a refused key it waits a minute, otherwise a few seconds. A desk that was stopped is started only when someone has just opened the app or asks for it. The app renews itself and the desk does not, so a desk can be too old to show that it is the right one: then the window offers to bring it up to date (`renew`, which is `ocsr update` there), and does it without a word when the machine is only now being added. The other way round, a desk can be newer than the app: its page (`helper/`) asks for a `level` in `helper/app.json`, and an app that has a lower one stays with the page it came with. `test/app.past.test.ts` opens the desk with the app of the last release.
 - What `~/.ssh/config` says about name, user, port and keys is read. Where it asks for more (a jump host, a condition), and for a Linux inside Windows, `ways.js` leaves the connection to the programs that are there.
 - `bring.js` fetches the helper that belongs to the machine's version, and puts it in place at the next start, never under an open window.

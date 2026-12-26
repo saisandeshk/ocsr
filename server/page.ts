@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ahead } from "../client/chunks.ts";
+import { enc } from "../shared/next.ts";
 import type { WorkspaceCard } from "../shared/types.ts";
 import { first } from "./along.ts";
 import { type Ctx, type Http, sendText } from "./http.ts";
@@ -58,11 +59,11 @@ export function pageOf(http: Http, dist: string) {
         .filter((f) => FONTS.test(f))
         .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/${f}">`),
       ...(v && !work ? [`<link rel="preload" as="fetch" crossorigin href="/api/atlas?v=${v}">`] : []),
-      // Fetched when all is done, while the reader looks around: the first workspace opens as fast as the tenth.
-      ...later.flatMap((f) => (f && !now?.includes(f) ? [`<link rel="prefetch" crossorigin href="/${f}">`] : [])),
     ];
     const answers = JSON.stringify(has).replaceAll("<", "\\u003c");
-    const more = `${links.join("")}<script type="application/json" id="along">${answers}</script></head>`;
+    const rest = JSON.stringify(later.filter((f) => f && !now?.includes(f))); // for client/src/core/later.ts
+    const data = (id: string, json: string) => `<script type="application/json" id="${id}">${json}</script>`;
+    const more = `${links.join("")}${data("along", answers)}${data("later", rest)}</head>`;
     sendText(
       c,
       html.replace("</head>", () => more),
@@ -72,5 +73,9 @@ export function pageOf(http: Http, dist: string) {
         "Content-Security-Policy": policy(html),
       },
     );
+    // Most likely the reader goes on where they were. The first lesson of a day takes its time to be put together: that is now.
+    const last = all[0]?.sources.find((s) => s.id === all[0].active);
+    if (!work && last?.ref && /^(lesson|exercise|problem)$/.test(last.kind))
+      setTimeout(() => void http.ask("/doc/" + enc(last.ref!)), 300).unref();
   };
 }

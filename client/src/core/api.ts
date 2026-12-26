@@ -28,6 +28,9 @@ function brought(path: string) {
   it.until = Math.min(it.until, performance.now() + 1000);
   return structuredClone(it.answer);
 }
+/** How many questions are out just now. */
+let out = 0;
+export const asking = () => out;
 /* What has been changed right before the page goes may arrive after the next one was asked for, and that one brings along how it was
    before. Then it asks anew. */
 const LATE = "ocsr:late";
@@ -69,13 +72,16 @@ async function call<T>(method: string, path: string, body?: unknown, init: Reque
             : JSON.stringify(body),
       ...(off ? rest : init),
     });
-    if (method === "GET") answer.catch(() => {});
-    else {
-      const over = () => void changing--;
+    const over = () => {
+      out--;
+      if (method !== "GET") changing--;
+    };
+    out++;
+    if (method !== "GET") {
       changing++;
-      answer.then(over, over);
       if (leaving) sessionStorage.setItem(LATE, "1");
     }
+    answer.then(over, over);
     r = await (off ? Promise.race([answer, off]) : answer);
   } catch (e: any) {
     if (e?.name === "AbortError") throw e;
@@ -90,7 +96,7 @@ export const api = {
   post: <T = any>(path: string, body: unknown = {}, init?: RequestInit) => call<T>("POST", path, body, init),
   put: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PUT", path, body, init),
   patch: <T = any>(path: string, body: unknown, init?: RequestInit) => call<T>("PATCH", path, body, init),
-  del: <T = any>(path: string) => call<T>("DELETE", path),
+  del: <T = any>(path: string, init?: RequestInit) => call<T>("DELETE", path, undefined, init),
 };
 export { enc } from "../../../shared/next";
 if (!sessionStorage.getItem(LATE)) bring(JSON.parse(document.querySelector("#along")?.textContent || "{}"));

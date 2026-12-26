@@ -19,6 +19,7 @@ import { saved } from "../../../../shared/take";
 import { chord, commands, keysOf, press, run, strong } from "../../core/commands.svelte";
 import { openLink } from "../../core/desk.svelte";
 import { emit, link } from "../../core/events.svelte";
+import { nudge } from "../../core/line";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go, route } from "../../core/router.svelte";
 import { signed } from "../../core/signed";
@@ -298,6 +299,7 @@ export function start() {
     } else if (m.on === "app") {
       helper.state = m.state;
       link.why = m.state.lost?.text ?? "";
+      if (!m.state.lost) nudge(); // it says so when the way to the machine is open again
     } else if (m.on === "open") void openLink(m.url).catch(fail);
     else if (m.on === "run") inside(m.site, () => run(m.id));
     else if (m.on === "menu") emit("app-menu", m);

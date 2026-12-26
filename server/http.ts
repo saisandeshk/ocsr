@@ -8,6 +8,7 @@ import type { Duplex } from "node:stream";
 import { brotliCompress, constants, gzip } from "node:zlib";
 import { WebSocketServer, type WebSocket } from "ws";
 import { notFile } from "./plain.ts";
+import { voices } from "./voices.ts";
 
 export class Fail extends Error {
   status: number;
@@ -171,7 +172,10 @@ export class Http {
     // would first have to go to the machine and back to open another.
     this.server.keepAliveTimeout = 10 * 60_000;
     this.server.headersTimeout = 11 * 60_000;
+    // Nor is a book too slow that takes more than five minutes to come from the laptop.
+    this.server.requestTimeout = 0;
     this.server.on("upgrade", (req, socket, head) => this.upgrade(req, socket, head));
+    voices(this);
   }
 
   route(method: string, path: string, handle: Handler) {
@@ -239,6 +243,20 @@ export class Http {
         return await r.handle(c);
       }
     } catch {} // the window asks for it, and hears why
+  }
+
+  /** What was done lately under a name, and what the answer was. */
+  private deeds = new Map<string, Promise<unknown>>();
+  /** A window that has heard no answer says it again (client/src/core/sure.ts). It is done once, and the answer is the same. */
+  private once(name: string, act: () => unknown) {
+    let deed = this.deeds.get(name);
+    if (!deed) {
+      deed = Promise.resolve().then(act);
+      this.deeds.set(name, deed);
+      deed.catch(() => this.deeds.delete(name));
+      if (this.deeds.size > 1000) this.deeds.delete(this.deeds.keys().next().value!);
+    }
+    return deed;
   }
 
   private ctx(req: IncomingMessage, res: ServerResponse, url: URL): Ctx {
@@ -310,7 +328,8 @@ export class Http {
         const m = r.method === method && r.test.exec(url.pathname);
         if (!m) continue;
         r.names.forEach((n, i) => (c.params[n] = decodeURIComponent(m[i + 1])));
-        const out = await r.handle(c);
+        const name = method !== "GET" && String(req.headers["x-ocsr-once"] ?? "");
+        const out = await (name ? this.once(name, () => r.handle(c)) : r.handle(c));
         if (out !== undefined && !res.headersSent) sendJson(c, out);
         return;
       }

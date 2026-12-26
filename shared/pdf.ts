@@ -596,3 +596,8 @@ export function pdfAddress(u: URL): { url: string; title: string } | null {
     return { url: u.origin + u.pathname.replace("/blob/", "/raw/"), title: last };
   return /\.pdf$/i.test(u.pathname) ? { url: u.href, title: last.replace(/[-_]+/g, " ") } : null;
 }
+
+/** A file is read in pieces of this size. */
+export const PIECE = 1 << 14;
+/** Numbers of pieces: those that are needed to open the file, and those more that a page needs. */
+export type Needs = { size: number; open: number[]; page: number[] };

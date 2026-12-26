@@ -7,7 +7,10 @@ type Info = { importedIds: readonly string[] } | null;
  *  piece of its own: "shared". */
 const parts: [string, RegExp][] = [
   ["app", /\/src\/main\.ts$/],
-  // Large, and the same for months: it stays in the browser when a new version of the desk comes.
+  // Large, and the same for months: it stays in the browser when a new version of the desk comes. In layers, each with all that it
+  // needs, because a browser reads several files at the same time, each on a processor of its own.
+  ["monaco-base", /\/node_modules\/monaco-editor\/.*\/base\//],
+  ["monaco-core", /\/node_modules\/monaco-editor\/.*\/editor\/(common|browser)\//],
   [
     "monaco",
     /\/node_modules\/(monaco-editor|@shikijs\/(vscode-textmate|core|types|engine-javascript|primitive)|oniguruma-to-es|shiki\/dist\/(core|engine-javascript))[^?]*$/,
@@ -15,11 +18,16 @@ const parts: [string, RegExp][] = [
   ["pdfjs", /\/node_modules\/pdfjs-dist\/build\/pdf\.mjs$/],
   [
     "front",
-    /\/features\/(home\/Home|days\/Week|review\/(Home|Make|Again)|notes\/Open|ask\/Open|video\/Away|app\/News|system\/News)\.svelte$/,
+    /\/features\/(home\/Home|days\/Week|review\/(Home|Make|Again)|(notes|ask|quiz)\/Open|ask\/Who|video\/Away|app\/News|system\/News)\.svelte$/,
+  ],
+  // What one reads does not wait for the editor beside it.
+  [
+    "read",
+    /\/features\/(lesson\/Reader|run\/(RunButton|Count)|practice\/CheckButton|rail\/Rail|route\/(Rail|Guide))\.svelte$/,
   ],
   [
     "work",
-    /\/(ide\/(monaco|snippets|indent)\.ts|features\/(run\/(RunButton|Count)|practice\/CheckButton|languages\/Status|lesson\/Reader|rail\/Rail|route\/(Rail|Guide)|cells\/Status|page\/Turn)\.svelte|features\/languages\/(languages|python)\.svelte\.ts)$/,
+    /\/(ide\/(monaco|snippets|indent)\.ts|features\/(languages\/(languages|python)\.svelte\.ts|(languages|cells)\/Status\.svelte|page\/Turn\.svelte))$/,
   ],
   [
     "panels",
@@ -100,7 +108,7 @@ export const cut: Plugin = {
               .replaceAll(name, to);
       const ahead: Ahead = {
         front: files(["front", "shared"]),
-        work: files(["work", "shared", "monaco"]),
+        work: files(["read", "work", "shared", "monaco", "monaco-base", "monaco-core"]),
         panels: files(["panels"]),
         book: [
           ...files(["book", "pdfjs"]),

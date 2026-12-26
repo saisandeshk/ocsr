@@ -92,6 +92,7 @@ export async function line(to: number, name: keyof typeof kinds | Kind) {
   const all = new Set<Socket>();
   const waiting = new Set<() => void>();
   let gone = false;
+  let dropped = false;
   let opened = 0;
 
   function pipe(from: Socket, into: Socket, way: Way) {
@@ -134,6 +135,7 @@ export async function line(to: number, name: keyof typeof kinds | Kind) {
         );
       });
     };
+    if (dropped) return void a.resetAndDestroy();
     if (!gone) return come();
     waiting.add(come);
     setTimeout(() => waiting.has(come) && (waiting.delete(come), a.resetAndDestroy()), PATIENT).unref();
@@ -183,6 +185,14 @@ export async function line(to: number, name: keyof typeof kinds | Kind) {
     set,
     rest,
     away,
+    /** Until it is mended there is nobody at all, and that is known at once. */
+    drop() {
+      dropped = true;
+      all.forEach((s) => s.resetAndDestroy());
+    },
+    mend() {
+      dropped = false;
+    },
     /** What has gone over it so far. */
     get sent() {
       return { up: up.bytes, down: down.bytes, opened };

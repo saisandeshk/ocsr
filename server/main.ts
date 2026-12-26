@@ -7,7 +7,6 @@ import { Fail, Http, inside, sendFile, typeOf } from "./http.ts";
 import { modules } from "./modules.ts";
 import { pageOf } from "./page.ts";
 import { Store } from "./store.ts";
-import { voices } from "./voices.ts";
 
 // By itself Node gives each address of a name a quarter of a second. From the other side of the world that is too short, and
 // every site there that has an IPv6 address as well would seem to be down.
@@ -16,7 +15,6 @@ setDefaultAutoSelectFamilyAttemptTimeout(2500);
 const config = loadConfig();
 const http = new Http(config.port, config.key);
 const app = new App(config, http, new Store());
-voices(http);
 for (const [name, load] of Object.entries(modules))
   try {
     await load(app);

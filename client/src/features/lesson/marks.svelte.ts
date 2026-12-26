@@ -2,6 +2,7 @@
 // and painted by the browser (CSS highlights) without touching the page.
 import { untrack } from "svelte";
 import { api, enc } from "../../core/api";
+import { sure } from "../../core/sure";
 import { fail, toast } from "../../core/toast.svelte";
 export type LessonMark = {
   id: string;
@@ -161,24 +162,20 @@ export class Marks {
   async save(m: LessonMark) {
     const old = this.list;
     this.list = [...old.filter((x) => x.id !== m.id), m];
-    try {
-      await api.put(`/marks/${enc(this.ref)}`, m);
-    } catch (e) {
+    sure("put", `/marks/${enc(this.ref)}`, m).catch((e) => {
       this.list = old;
       fail(e);
-    }
+    });
   }
   async remove(m: LessonMark) {
     const old = this.list;
     this.list = old.filter((x) => x.id !== m.id);
     if (this.picked === m.id) this.picked = "";
-    try {
-      await api.del(`/marks/${enc(this.ref)}?id=${m.id}`);
-      toast("Removed the mark", { action: { label: "Undo", run: () => void this.save(m) } });
-    } catch (e) {
+    toast("Removed the mark", { action: { label: "Undo", run: () => void this.save(m) } });
+    sure("del", `/marks/${enc(this.ref)}?id=${m.id}`).catch((e) => {
       this.list = old;
       fail(e);
-    }
+    });
   }
 }
 // Several documents are open at once and share the names of the highlights, so each keeps its own ranges.

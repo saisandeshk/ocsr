@@ -184,15 +184,25 @@ test("a page can be left over a slow line, also while an answer for it is still 
   const id = await space("Far away");
   const late = (ms: number) => async (r: { continue(): Promise<void> }) => {
     await new Promise((ok) => setTimeout(ok, ms));
-    await r.continue();
+    await r.continue().catch(() => {}); // nobody waits for it any more
   };
   await a.go("/search?q=heap");
   await a.page.route("**/api/search?*", late(300));
-  await a.page.route(`**/api/workspaces/${id}`, late(900));
-  const asks = a.page.waitForRequest("**/api/search?*");
-  await a.page.locator("main input").first().fill("heaps");
-  await asks;
-  await visit(id, "Far away");
+  // The answer comes before the workspace, and after it.
+  for (const [ms, words] of [
+    [900, "heaps"],
+    [0, "stacks"],
+  ] as const) {
+    await a.page.route(`**/api/workspaces/${id}?*`, late(ms));
+    const asks = a.page.waitForRequest("**/api/search?*");
+    await a.page.locator("main input").first().fill(words);
+    await asks;
+    await visit(id, "Far away");
+    await a.page.waitForTimeout(400);
+    assert.equal(await a.page.title(), "Far away", words);
+    await a.page.unroute(`**/api/workspaces/${id}?*`);
+    await a.go("/search?q=heap");
+  }
   await a.page.unroute("**/api/search?*");
 });
 

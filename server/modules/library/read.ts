@@ -1,7 +1,7 @@
 // Reads PDFs in a process of its own (see readers.ts): a damaged file can hang or crash this one, and only this one.
 import { createCanvas } from "@napi-rs/canvas";
 import { createHash } from "node:crypto";
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -11,8 +11,10 @@ import {
   goodAuthor,
   goodTitle,
   linesOf,
+  type Needs,
   nameFrom,
   pageText,
+  PIECE,
   plain,
   printedNumbers,
   splitHeading,
@@ -22,6 +24,12 @@ import {
 } from "../../../shared/pdf.ts";
 
 const lib = join(dirname(import.meta.resolve("pdfjs-dist/package.json").slice(7)), "/");
+const kit = {
+  cMapUrl: lib + "cmaps/",
+  standardFontDataUrl: lib + "standard_fonts/",
+  wasmUrl: lib + "wasm/",
+  iccUrl: lib + "iccs/",
+};
 let held: { key: string; doc: pdfjs.PDFDocumentProxy } | undefined;
 async function open(path: string, password?: string) {
   const key = path + "\0" + (password || "");
@@ -32,10 +40,7 @@ async function open(path: string, password?: string) {
     data: new Uint8Array(readFileSync(path)),
     password,
     verbosity: 0,
-    cMapUrl: lib + "cmaps/",
-    standardFontDataUrl: lib + "standard_fonts/",
-    wasmUrl: lib + "wasm/",
-    iccUrl: lib + "iccs/",
+    ...kit,
   }).promise;
   held = { key, doc };
   return doc;
@@ -228,10 +233,56 @@ const jobs: Record<string, (o: any) => Promise<unknown>> = {
     };
   },
 
+  /** Which pieces of the file a reader needs to open it, and which more to show this page. A reader far away would ask for one after
+   *  another, because each says where the next one lies. */
+  async needs({ path, password, page }): Promise<Needs> {
+    const { size } = statSync(path);
+    const range = new Noted(path, size);
+    const task = pdfjs.getDocument({
+      ...{ range, password, verbosity: 0, rangeChunkSize: PIECE, disableAutoFetch: true, disableStream: true },
+      ...kit,
+    });
+    try {
+      const doc = await task.promise;
+      const open = range.take();
+      const p = await doc.getPage(page);
+      await p.getOperatorList();
+      await p.getTextContent();
+      await p.getAnnotations();
+      return { size, open, page: range.take() };
+    } finally {
+      await task.destroy();
+    }
+  },
+
   async picture({ path, password, page, width, file }) {
     return picture(await open(path, password), page, width, file);
   },
 };
+
+/** Notes what is asked of the file, in pieces. */
+class Noted extends pdfjs.PDFDataRangeTransport {
+  asked = new Set<number>();
+  private file: number;
+  constructor(path: string, size: number) {
+    super(size, null);
+    this.file = openSync(path, "r");
+  }
+  override requestDataRange(from: number, to: number) {
+    for (let i = Math.floor(from / PIECE); i * PIECE < to; i++) this.asked.add(i);
+    const b = new Uint8Array(to - from);
+    readSync(this.file, b, 0, b.length, from);
+    setImmediate(() => this.onDataRange(from, b));
+  }
+  take() {
+    const all = [...this.asked];
+    this.asked.clear();
+    return all;
+  }
+  override abort() {
+    closeSync(this.file);
+  }
+}
 
 /** A small picture of a page, and where its photographs are, so the reader can darken the paper and leave them alone. */
 async function picture(doc: pdfjs.PDFDocumentProxy, n: number, width: number, file: string) {

@@ -6,11 +6,14 @@
 //   ~/.cache/ocsr/library/     titles, outlines, covers and the words of every page. Rebuilt when deleted.
 import { createHash, randomUUID } from "node:crypto";
 import {
+  closeSync,
   createWriteStream,
   existsSync,
   mkdirSync,
-  readdirSync,
+  openSync,
   readFileSync,
+  readSync,
+  readdirSync,
   renameSync,
   rmSync,
   statSync,
@@ -33,6 +36,8 @@ import {
   type Highlight,
   type Hit,
   type Place,
+  type Needs,
+  PIECE,
 } from "../../shared/pdf.ts";
 import type { App } from "../app.ts";
 import { cache, expand, home, root, saveConfig } from "../config.ts";
@@ -373,6 +378,53 @@ export class Library {
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Images": readFileSync(file + ".json", "utf8"),
     });
+  }
+
+  /** What a page of this book needs, known since somebody asked. */
+  private needs = new Map<string, Map<number, Promise<Needs>>>();
+  private needsOf(id: string, page: number) {
+    const book = this.needs.get(id) ?? new Map<number, Promise<Needs>>();
+    this.needs.delete(id);
+    this.needs.set(id, book);
+    if (this.needs.size > 12) this.needs.delete(this.needs.keys().next().value!);
+    let n = book.get(page);
+    if (!n) {
+      n = this.readers.ask<Needs>("needs", { path: this.path(id), password: this.kept(id).password, page });
+      n.catch(() => book.delete(page));
+      book.set(page, n);
+    }
+    return n;
+  }
+  /** All the pieces of the file that a page needs, in one answer: how long their list is (four bytes), the list, and the pieces.
+   *  `had`: pages whose pieces the reader has already. The first time what it takes to open the book comes along. */
+  async pieces(c: Ctx, id: string, page: number, had: number[]) {
+    const { size, open, page: own } = await this.needsOf(id, page);
+    const known = await Promise.all(
+      had.map((n) =>
+        this.needs
+          .get(id)
+          ?.get(n)
+          ?.catch(() => null),
+      ),
+    );
+    const there = new Set(had.length ? [...open, ...known.flatMap((n) => n?.page ?? [])] : []);
+    const list = [...new Set([...open, ...own])].filter((i) => !there.has(i)).sort((a, b) => a - b);
+    const head = Buffer.from(JSON.stringify({ size, list }));
+    const long = Buffer.alloc(4);
+    long.writeUInt32LE(head.length);
+    const file = openSync(this.path(id), "r");
+    try {
+      const parts = list.map((i) => {
+        const b = Buffer.alloc(Math.min(PIECE, size - i * PIECE));
+        readSync(file, b, 0, b.length, i * PIECE);
+        return b;
+      });
+      c.forGood();
+      const body = Buffer.concat([long, head, ...parts]);
+      c.res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": body.length }).end(body);
+    } finally {
+      closeSync(file);
+    }
   }
 
   /** Every place the words stand. A hit's offsets are those of shared/pdf.ts, so the reader can draw on them. */
@@ -769,6 +821,11 @@ export default function (app: App) {
       "Content-Type": "application/pdf",
       "Cache-Control": "private, max-age=31536000, immutable",
     });
+  });
+  app.route("GET", "/api/library/:id/pieces/:page", async (c) => {
+    await lib.look();
+    const had = c.query("had").split(",").map(Number).filter(Boolean).slice(-60);
+    return lib.pieces(c, id(c), Number(c.params.page), had);
   });
   app.route("GET", "/api/library/:id/page/:page", (c) =>
     lib.show(c, id(c), Number(c.params.page), Number(c.query("w")) || 0),

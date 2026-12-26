@@ -163,7 +163,9 @@ async function reach() {
         void reach();
       }
     }, 4000);
-  app.src = `${config.origin}/?key=${encodeURIComponent(config.key)}${location.hash}`;
+  // The desk brings along what it will need there. What comes after "#" no server hears.
+  const at = encodeURIComponent(location.hash.slice(1));
+  app.src = `${config.origin}/?key=${encodeURIComponent(config.key)}&at=${at}${location.hash}`;
   document.body.append(app);
   away.hidden = true;
   app.focus();
