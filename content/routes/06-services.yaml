@@ -1,0 +1,8 @@
+title: Build services for many people
+text: >-
+  From one program on one machine to several that agree with each other: the web, a database that survives a crash,
+  copies, queues, and what to do when a part of it fails.
+gives: You can design a service that stays up, and say what it does when something breaks.
+path: distributed
+stages: []
+then: [machine, problems]

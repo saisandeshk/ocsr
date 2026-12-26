@@ -1,0 +1,155 @@
+# The first route: for whoever does not know yet where to go. Its programs are in content/exercises/words.
+title: One book, six programs
+asked: I am not sure yet
+text: >-
+  Six small programs for one book, each from another corner of the field. A list of subjects tells nobody what they like.
+  Making something does: watch for the moment when you do not want to stop.
+gives: Six programs of your own that work, and a good idea of where to go on.
+path: core
+stages:
+  - title: Count
+    text: >-
+      Most programs begin like this one: read something, take it apart, count, and show what came out. In Python that takes
+      about twenty lines.
+    gives: A program that says which words a book uses most
+    onto: [problems]
+    steps:
+      - ref: trentorch/sheet-top-characters
+        topic: python-programming
+        do: >-
+          A warm-up: the same task for the letters of one word. Read the theory below the task as well, you need its last
+          idea in the next step. If this is your first Python, do the sets Basics, Strings and Dictionaries of this station
+          before it.
+      - ref: desk/words/count
+        topic: python-programming
+        do: >-
+          Your first program about the book. Press Start, write one function at a time, and let Check tell you how far you
+          are.
+  - title: Look underneath
+    text: >-
+      Python hides the machine from you. C does not: here you see the letters as the numbers they are, and watch your
+      program change its memory one step at a time.
+    gives: A program in C that draws how often each letter occurs, and a recording of what it does in memory
+    onto: [machine]
+    steps:
+      - ref: computer-systems/your-first-c-program
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: c-programming
+        do: >-
+          The smallest program in C, and how it becomes something that runs. Run the blocks right in the page, and change a
+          word in one of them to see what the compiler says.
+      - ref: desk/words/letters
+        topic: c-programming
+        do: >-
+          The same book, one letter at a time. When it passes, record it with line.txt and drag the slider back and forth.
+          This is the picture of a running program that most people never get to see.
+      - ref: computer-systems/what-happens-when-you-run-a-program
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: dev-environment
+        do: >-
+          Now that you have run one: what happened between pressing Enter and the first line of output? Every step in here is
+          a subject of its own.
+  - title: Find it at once
+    text: >-
+      Your first program asked a dictionary for a word 26,687 times and never had to wait. How it does that is one of the best
+      ideas in the field, and it fits on a page.
+    gives: A dictionary made by hand that finds a word with one look
+    onto: [problems]
+    steps:
+      - ref: data-structures-and-algorithms/direct-addressing-the-idea-behind-hashing
+        from: the-question-that-starts-it-all
+        until: picture-it
+        topic: data-structures
+        do: >-
+          The 26 boxes of your last program are such a table: every letter has its own. Read why that does not work for words,
+          and what to do about it.
+      - ref: data-structures-and-algorithms/collision-resolution-by-separate-chaining
+        from: the-question-that-starts-it-all
+        until: why-it-works
+        topic: data-structures
+        do: >-
+          Two words want the same box. Go through the drawing with a pencil until you can say where each word ends up before
+          the page does.
+      - ref: desk/words/table
+        topic: data-structures
+        do: >-
+          Now build it, out of nothing but lists. The number to look for is in the third line it prints: how many words it
+          has to compare until it has found one.
+      - ref: trentorch/sheet-group-anagrams
+        topic: data-structures
+        do: >-
+          The same idea as an answer to a question that sounds quite different. What do all words made of the same letters
+          have in common that could be their key?
+  - title: Let it write
+    text: >-
+      A program that knows which letter tends to follow can write. First you count, then you let a network find it out by
+      itself. The large language models of today do the same job, on a larger scale.
+    gives: Two programs that write in the manner of the book, one that counts and one that learns
+    onto: [language-model, train]
+    steps:
+      - ref: llms-from-scratch/a-language-model-predicts-the-next-token
+        from: the-question-that-starts-it-all
+        until: step-6-the-probability-of-a-whole-sentence
+        topic: language-modeling
+        do: >-
+          The one job that every language model does, in a world of six words. The formulas in it say nothing that the
+          sentences around them do not say as well.
+      - ref: desk/words/write
+        topic: language-modeling
+        do: >-
+          Half a page of Python that writes like Lewis Carroll, from a distance. Run it several times and read aloud what it
+          writes with one, two, four and six letters back.
+      - ref: llms-from-scratch/from-counting-to-learning
+        from: the-question-that-starts-it-all
+        until: step-4-sharing-by-hand
+        topic: language-modeling
+        do: >-
+          With six letters back, your program did not know what to do at almost half of the new places. Here is why. The
+          lesson counts words in four sentences about a cat and a dog, and that table is a small brother of yours.
+      - url: https://www.youtube.com/watch?v=aircAruvnKk
+        title: But what is a neural network?
+        by: 3Blue1Brown
+        topic: deep-learning-fundamentals
+        do: >-
+          What a network is, in pictures. Stop it when the layers appear, and say in your own words what one of the lines
+          between them stands for.
+      - url: https://www.youtube.com/watch?v=IHZwWFHWa-w
+        title: Gradient descent, how neural networks learn
+        by: 3Blue1Brown
+        topic: deep-learning-fundamentals
+        do: >-
+          How it gets better without anybody telling it how. This is what the function step in your next program does.
+      - ref: desk/words/learn
+        topic: deep-learning-fundamentals
+        do: >-
+          Three short functions, and a network learns to write in front of your eyes. Watch what it finds out first, and what
+          only later.
+  - title: Let others ask
+    text: >-
+      Until now you were the only one who could ask your programs something. A website changes that, and brings new questions
+      with it: who asks, how many at once, and what do they type?
+    gives: A website of your own that knows the words of the book
+    onto: [services]
+    steps:
+      - ref: system-design/http-from-the-ground-up-methods-status-codes-headers-keep-alive-http2-http3quic
+        from: the-shape-of-http-requests-and-responses
+        until: caching-the-fastest-request-is-the-one-you-never-send
+        topic: computer-networking
+        do: >-
+          What a browser says and what a server answers, word for word. The names are many. You need four things from it: the
+          request line, the status, the headers and the empty line.
+      - ref: desk/words/serve
+        topic: computer-networking
+        do: >-
+          Start the program, and open the page that the desk offers you. It stands beside your code, and changes when your
+          code does.
+      - ref: databases/life-without-a-database
+        from: the-question-that-starts-it-all
+        until: problem-4-keeping-the-data-consistent
+        topic: databases-intro
+        do: >-
+          What if your visitors could also write something, two of them at the same moment, and the power goes out? Three
+          things that go wrong with plain files, and the reason why databases exist.
+then: [machine, problems, language-model, train, services, fast]

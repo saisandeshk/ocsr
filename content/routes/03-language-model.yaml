@@ -1,0 +1,8 @@
+title: Build a language model
+text: >-
+  From letters to a small GPT that you have trained and that answers. Every part of it is code that you wrote and
+  tried by itself.
+gives: A small language model of your own, and an understanding of what the large ones do.
+path: llm
+stages: []
+then: [fast, train]

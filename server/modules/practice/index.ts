@@ -176,12 +176,12 @@ export default function (app: App) {
       return ["", "problem-"].map((p) => `trentorch/${p}${name}`).find((r) => lib.index.trentorch?.problems[r]) ?? null;
     if (top !== "projects" || !file) return null;
     const step = file.replace(/\.\w+$/, "");
-    const refs = lib.index.oser?.refs ?? {};
-    return step === "main"
-      ? refs[`oser/${name}`]
-        ? `oser/${name}`
-        : null
-      : (Object.keys(refs).find((r) => r.startsWith("oser/") && r.endsWith(`/${name}/${step}`)) ?? null);
+    const refs = Object.keys({ ...lib.index.oser?.refs, ...lib.index.own?.refs });
+    return (
+      refs.find((r) =>
+        step === "main" ? /^\w+\/[^/]+$/.test(r) && r.endsWith(`/${name}`) : r.endsWith(`/${name}/${step}`),
+      ) ?? null
+    );
   }
   /** Tests we wrote for exercises that came without: content/tests/<exercise>/. */
   const ours = (ref: string) => {

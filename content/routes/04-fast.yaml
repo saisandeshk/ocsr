@@ -1,0 +1,8 @@
+title: Make models fast
+text: >-
+  Where the time of a model goes, and how to get it back: memory, vector units, GPUs, attention that does not repeat
+  itself, and numbers with fewer bits.
+gives: You can say why a model is as slow as it is, and make it faster.
+path: mlsys
+stages: []
+then: [machine, language-model]

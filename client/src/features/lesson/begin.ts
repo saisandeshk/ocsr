@@ -89,6 +89,7 @@ export async function begin(d: Doc, lang?: Lang) {
   const given = startOf(d, l);
   const path = `${dir}/${d.part && d.part !== d.ref ? stem(d.ref) : "main"}.${ENDS[l] ?? "txt"}`;
   const s = starters[l];
-  await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false });
+  const data = (d.files ?? []).filter((f) => f.role === "data").map((f) => [`${dir}/${f.path}`, f.text]);
+  await ide.write({ ...Object.fromEntries(data), [path]: given ?? s?.text ?? "" }, { open: false });
   await ide.open(path, !given && s?.at ? { line: s.at[0], column: s.at[1] } : {});
 }

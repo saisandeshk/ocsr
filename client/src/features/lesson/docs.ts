@@ -38,7 +38,13 @@ on("content", (e) => {
 });
 
 export const kindOf = (ref: string): SourceKind =>
-  ref.startsWith("oser/") ? "exercise" : ref.startsWith("trentorch/") ? "problem" : isWeb(ref) ? "notebook" : "lesson";
+  /^(oser|desk)\//.test(ref)
+    ? "exercise"
+    : ref.startsWith("trentorch/")
+      ? "problem"
+      : isWeb(ref)
+        ? "notebook"
+        : "lesson";
 export const said = (d: Pick<Doc, "kind" | "no" | "notebook">) =>
   d.notebook
     ? (d.no ?? "")

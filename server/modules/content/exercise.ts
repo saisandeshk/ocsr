@@ -11,40 +11,33 @@ import type { Tree } from "./sources.ts";
 
 export type ExerciseAt = { ref: string; title: string; file: string; project?: string; no?: number; final?: boolean };
 export type Oser = {
-  /** curriculum file → exercise or project */ files: Record<string, ExerciseAt>;
+  /** What its refs begin with, what it is called, where its files lie, and where they can be read on the web. */
+  id: string;
+  title: string;
+  base: string;
+  site: string;
+  /** folder/file.md → exercise or project */ files: Record<string, ExerciseAt>;
   refs: Record<string, ExerciseAt>;
   projects: { ref: string; title: string; folder: string; steps: string[] }[];
 };
-const base = "curriculum/";
-const site = "https://github.com/sampsn/oser/blob/main/curriculum/";
 const titleOf = (text: string) =>
   plain(parse(/^# (.+)$/m.exec(text)?.[1] ?? "").flatMap((n) => (n.t === "text" ? n.kids : [])));
 
-export function readOser(tree: Tree): Oser {
-  const routes = Object.fromEntries(
-    Object.entries(JSON.parse(tree.read("site/paths.json")) as Record<string, string>).map(([k, v]) => [
-      k.toLowerCase(),
-      v,
-    ]),
-  );
-  const all = tree.list(base).filter((f) => /^curriculum\/[^/]+\/[^/]+\.md$/.test(f));
+/** A curriculum: folders with a README.md that names its steps, and a file for each of them. */
+function readAll(
+  tree: Tree,
+  what: Pick<Oser, "id" | "title" | "base" | "site">,
+  route: (folder: string, name: string) => string,
+  index = "",
+): Oser {
+  const all = tree.list(what.base).filter((f) => /^[^/]+\/[^/]+\.md$/.test(f.slice(what.base.length)));
   const texts = tree.many(all);
-  const out: Oser = { files: {}, refs: {}, projects: [] };
-  const route = (folder: string, name: string) => {
-    const no = folder.split("-")[0].toLowerCase();
-    const stem = name.replace(/\.md$/, "").toLowerCase();
-    return stem === "readme" ? (routes[no] ?? folder) : (routes[stem] ?? `${routes[no] ?? folder}/${stem}`);
-  };
+  const out: Oser = { ...what, files: {}, refs: {}, projects: [] };
   for (const [f, text] of texts) {
-    const [folder, name] = f.slice(base.length).split("/");
-    out.files[`${folder}/${name}`] = out.refs[`oser/${route(folder, name)}`] = {
-      ref: `oser/${route(folder, name)}`,
-      title: titleOf(text),
-      file: f,
-    };
+    const [folder, name] = f.slice(what.base.length).split("/");
+    const ref = `${what.id}/${route(folder, name)}`;
+    out.files[`${folder}/${name}`] = out.refs[ref] = { ref, title: titleOf(text), file: f };
   }
-  // The order of the curriculum's own index.
-  const index = tree.read(base + "README.md");
   const folders = [...new Set([...index.matchAll(/\]\(([\w-]+)\/README\.md\)/g)].map((m) => m[1]))];
   for (const folder of [...folders, ...Object.keys(out.files).map((f) => f.split("/")[0])]) {
     const page = out.files[`${folder}/README.md`];
@@ -61,16 +54,48 @@ export function readOser(tree: Tree): Oser {
   }
   return out;
 }
+export function readOser(tree: Tree): Oser {
+  const routes = Object.fromEntries(
+    Object.entries(JSON.parse(tree.read("site/paths.json")) as Record<string, string>).map(([k, v]) => [
+      k.toLowerCase(),
+      v,
+    ]),
+  );
+  const base = "curriculum/";
+  return readAll(
+    tree,
+    { id: "oser", title: "OSER", base, site: "https://github.com/sampsn/oser/blob/main/curriculum/" },
+    (folder, name) => {
+      const no = folder.split("-")[0].toLowerCase();
+      const stem = name.replace(/\.md$/, "").toLowerCase();
+      return stem === "readme" ? (routes[no] ?? folder) : (routes[stem] ?? `${routes[no] ?? folder}/${stem}`);
+    },
+    // The order of the curriculum's own index.
+    tree.read(base + "README.md"),
+  );
+}
+/** The exercises that were written for this desk, in content/exercises: made like those of OSER, and checked like them. */
+export const readOwn = (tree: Tree): Oser =>
+  readAll(
+    tree,
+    {
+      id: "desk",
+      title: "ocsr",
+      base: "content/exercises/",
+      site: "https://github.com/saisandeshk/ocsr/blob/main/content/exercises/",
+    },
+    (folder, name) => (name === "README.md" ? folder : `${folder}/${name.replace(/\.md$/, "")}`),
+  );
 export function resolveOser(o: Oser, from: string, href: string): Target {
   if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
   const [path, id] = href.split("#");
   const full = path
-    ? posix.normalize(posix.join(posix.dirname(from), path)).slice(base.length)
-    : from.slice(base.length);
+    ? posix.normalize(posix.join(posix.dirname(from), path)).slice(o.base.length)
+    : from.slice(o.base.length);
   const hit = o.files[full];
   return hit
     ? { kind: "doc", ref: hit.ref, title: hit.title }
-    : { kind: "web", url: site + full + (id ? "#" + id : "") };
+    : { kind: "web", url: o.site + full + (id ? "#" + id : "") };
 }
 
 type Text = Extract<Node, { t: "text" }>;
@@ -187,8 +212,10 @@ const section = (sec: string, title: string, html: string) =>
 const here = (s: string) =>
   s.replace(/ · Workshop or a local compiler/g, "").replace(/^\*\*In the editor\*\* — .*\n/gm, "");
 
-/** What we add to an exercise so that it can be checked: what its tests expect of a program, and something to begin with. */
-export type Extras = { about?: string; starters: { path: string; text: string }[] };
+/** What we add to an exercise so that it can be checked: what its tests expect of a program, something to begin with, and what
+    its programs read. */
+type Given = { path: string; text: string };
+export type Extras = { about?: string; starters: Given[]; data?: Given[] };
 
 export async function exerciseDoc(
   o: Oser,
@@ -229,6 +256,7 @@ export async function exerciseDoc(
     if (l?.label === "Platform") platform = `<p class="platform">${show.line(l.rest)}</p>\n`;
     else if (l?.label === "Try first") put("try", strip());
     else if (l?.label === "Scope") put("scope", strip());
+    else if (l?.label === "Go on") put("onward", strip());
     else put(now, n);
   }
   let html = section("task", "What to build", platform + show.blocks(own.task ?? []));
@@ -268,7 +296,7 @@ export async function exerciseDoc(
           code: 0,
         }));
   }
-  const ready_ = cases[at.ref.slice(5)] ?? [];
+  const ready_ = cases[at.ref.slice(o.id.length + 1)] ?? [];
   if (ready_.length)
     add(
       "tests",
@@ -303,6 +331,7 @@ export async function exerciseDoc(
           .join("")}</tbody></table></div>\n`,
     );
   if (own.scope) add("scope", "Scope", () => show.blocks(own.scope));
+  if (own.onward) add("onward", "Go on", () => show.blocks(own.onward));
   const steps = project?.steps ?? [];
   const k = steps.indexOf(at.ref);
   const step = (r?: string): LessonRef | undefined => {
@@ -314,9 +343,9 @@ export async function exerciseDoc(
     kind: "exercise",
     title: at.title,
     no: at.final ? "Final" : at.no ? String(at.no) : undefined,
-    by: "OSER",
-    course: "oser",
-    courseTitle: "OSER",
+    by: o.title,
+    course: o.id,
+    courseTitle: o.title,
     part: project?.ref,
     partTitle: about?.title,
     summary: first(own.task),
@@ -329,7 +358,14 @@ export async function exerciseDoc(
     next: step(steps[k + 1]),
     topics,
     ...(ready_.length || table.length ? { cases: ready_.length ? ready_ : table } : {}),
-    ...(extras.starters.length ? { files: extras.starters.map((f) => ({ ...f, role: "starter" as const })) } : {}),
+    ...(extras.starters.length
+      ? {
+          files: [
+            ...extras.starters.map((f) => ({ ...f, role: "starter" as const })),
+            ...(extras.data ?? []).map((f) => ({ ...f, role: "data" as const })),
+          ],
+        }
+      : {}),
     ...faults(show),
   };
 }
@@ -415,9 +451,9 @@ export async function projectDoc(o: Oser, at: ExerciseAt, tree: Tree, topics: st
     ref: at.ref,
     kind: "exercise",
     title: at.title,
-    by: "OSER",
-    course: "oser",
-    courseTitle: "OSER",
+    by: o.title,
+    course: o.id,
+    courseTitle: o.title,
     summary: first(task),
     html,
     toc: show.toc,

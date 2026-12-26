@@ -1,0 +1,8 @@
+title: Solve problems
+text: >-
+  The ways of thinking behind most programming problems, in an order in which each one helps with the next, up to the
+  kind that interviews ask for.
+gives: You look at a new problem and know what to try first.
+path: theory
+stages: []
+then: [services, train]

@@ -163,7 +163,7 @@ describe("each exercise", { concurrency: 4 }, () => {
   for (const dir of found) {
     const ref = relative(all, dir);
     if (only && !ref.includes(only)) continue;
-    it(ref, { skip: existsSync(join(dir, "tests.rs")) && noRust }, async () => {
+    it(ref, { skip: existsSync(join(dir, "tests.rs")) && noRust }, async (t) => {
       assert.ok(existsSync(join(dir, "about.md")), "about.md says what the tests expect");
       for (const code of readFileSync(join(dir, "about.md"), "utf8").matchAll(/^```[\s\S]*?^```/gm))
         for (const line of code[0].split("\n"))
@@ -175,6 +175,7 @@ describe("each exercise", { concurrency: 4 }, () => {
       for (const f of good) {
         const ext = extname(f);
         const r = await check(ref, readFileSync(join(dir, "reference", f), "utf8"), ext, beside);
+        if (r.missing?.includes("torch")) return t.skip("no PyTorch");
         assert.equal(told(r), "", `${f} passes`);
         assert.ok(r.total >= 3, `${r.total} tests are too few`);
         assert.ok(r.ms < 15_000 * patience, `it takes ${Math.round(r.ms)} ms`);

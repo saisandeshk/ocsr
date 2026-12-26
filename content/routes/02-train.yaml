@@ -1,0 +1,8 @@
+title: Train models and know why they work
+text: >-
+  From a program that works out its own slopes to networks in PyTorch that learn what you want them to. You build each
+  part once by hand, and use the ready one afterwards.
+gives: You can train a network, see from its curves what goes wrong, and mend it.
+path: ml-foundations
+stages: []
+then: [language-model, fast]

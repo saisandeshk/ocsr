@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, posix } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { threadId } from "node:worker_threads";
 import { parse as yaml } from "yaml";
 import type { Atlas, Case, Doc, Question, Unit } from "../../../shared/types.ts";
@@ -11,32 +11,37 @@ import { readable } from "../../../shared/tex.ts";
 import { root, type SourceRepo } from "../../config.ts";
 import { Fail } from "../../http.ts";
 import { compile, readUnits, topicUnits, type Links, type UnitAt } from "./atlas.ts";
+import { readRoutes, routeFiles } from "./routes.ts";
 import { planCourse, recordOf, type CellFiles, type Plan } from "./cells.ts";
 import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
-import { exerciseDoc, projectDoc, readOser, type Extras, type Oser } from "./exercise.ts";
+import { exerciseDoc, projectDoc, readOser, readOwn, type ExerciseAt, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
-import { find, specs, type Spec, type Tree } from "./sources.ts";
+import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 8;
-/** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
-function extras(ref: string): Extras {
-  const dir = join(root, "content/tests", ref);
-  if (!existsSync(dir)) return { starters: [] };
-  const about = join(dir, "about.md");
-  const read = (f: string) => readFileSync(join(dir, f), "utf8");
+const FORMAT = 9;
+/** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. What the programs of
+    a project read lies in the folder data beside its pages. */
+function extras(o: Oser, at: ExerciseAt): Extras {
+  const read = (dir: string, which: RegExp) =>
+    existsSync(dir)
+      ? readdirSync(dir)
+          .filter((f) => which.test(f))
+          .map((path) => ({ path, text: readFileSync(join(dir, path), "utf8") }))
+      : [];
+  const dir = join(root, "content/tests", at.ref);
   return {
-    about: existsSync(about) ? read("about.md") : undefined,
-    starters: readdirSync(dir)
-      .filter((f) => /^start\.\w+$/.test(f))
-      .map((f) => ({ path: f, text: read(f) })),
+    about: read(dir, /^about\.md$/)[0]?.text,
+    starters: read(dir, /^start\.\w+$/),
+    data: o.id === "desk" ? read(join(root, dirname(at.file), "data"), /^[^.]/) : [],
   };
 }
 type Index = {
   courses: Course[];
   oser: Oser | null;
+  /** The exercises that were written for this desk. */ own: Oser | null;
   trentorch: TrenTorch | null;
   units: Record<string, UnitAt[]>;
   atlas: Atlas;
@@ -63,6 +68,7 @@ export class Library {
   private lines = new Map<string, string[]>();
   private figures = new Map<string, Figure | null>();
   private cases: Record<string, Case[]>;
+  private own = new Folder(root, ["content/exercises"]);
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
   planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
 
@@ -124,7 +130,9 @@ export class Library {
     const h = createHash("sha1").update(String(FORMAT));
     for (const s of this.specs)
       h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
-    for (const f of ["content/links.yaml", "content/sources.json"]) h.update(readFileSync(join(root, f)));
+    for (const f of [...["content/links.yaml", "content/sources.json"].map((f) => join(root, f)), ...routeFiles()])
+      h.update(readFileSync(f));
+    h.update(this.own.stamp());
     const stamp = h.digest("hex").slice(0, 16);
     if (stamp === this.stamp && !this.hurt.length) return false;
     this.stamp = stamp;
@@ -162,13 +170,17 @@ export class Library {
       : [];
     const courses = ids.flatMap((id) => this.sure(`The course ${id}`, () => readCourse(c!, id, hidden.has(id))) ?? []);
     const oser = o && this.sure("OSER", () => readOser(o));
+    const own = this.sure("The exercises of this desk", () => readOwn(this.own));
     const trentorch = t && this.sure("TrenTorch", () => readTrenTorch(t));
     const units = (a && this.sure("AI Atlas", () => readUnits(a))) ?? {};
-    const parts = { courses: new Map(courses.map((x) => [x.id, x])), oser, trentorch, units };
+    const parts = { courses: new Map(courses.map((x) => [x.id, x])), oser, own, trentorch, units };
     const made =
       this.sure("The roadmap", () => compile({ roadmap, ...parts }, this.links)) ??
       compile({ roadmap: null, ...parts }, this.links);
-    return { courses, oser, trentorch, units, ...made };
+    const ways = this.sure("The routes", () => readRoutes(made.atlas));
+    made.atlas.routes = ways?.routes ?? [];
+    made.missing.push(...(ways?.missing ?? []));
+    return { courses, oser, own, trentorch, units, ...made };
   }
   get atlas() {
     return this.index.atlas;
@@ -192,20 +204,21 @@ export class Library {
               under: `${c.title} · ${p.title}`,
               topics: this.topics(l.ref),
             });
-    for (const p of this.index.oser?.projects ?? []) {
-      out.push({ ref: p.ref, kind: "exercise", title: p.title, under: "OSER", topics: this.topics(p.ref) });
-      for (const r of p.steps) {
-        const s = this.index.oser!.refs[r];
-        out.push({
-          ref: r,
-          kind: "exercise",
-          title: s.title,
-          no: s.final ? "Final" : String(s.no),
-          under: p.title,
-          topics: this.topics(r),
-        });
+    for (const o of [this.index.own, this.index.oser])
+      for (const p of o?.projects ?? []) {
+        out.push({ ref: p.ref, kind: "exercise", title: p.title, under: o!.title, topics: this.topics(p.ref) });
+        for (const r of p.steps) {
+          const s = o!.refs[r];
+          out.push({
+            ref: r,
+            kind: "exercise",
+            title: s.title,
+            no: s.final ? "Final" : String(s.no),
+            under: p.title,
+            topics: this.topics(r),
+          });
+        }
       }
-    }
     for (const s of Object.values(this.index.trentorch?.sections ?? {}))
       s.problems.forEach((r, i) =>
         out.push({
@@ -323,21 +336,25 @@ export class Library {
         ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? [])
         : pageDoc(where, page, lines);
     }
-    const o = this.index.oser;
-    const e = o?.refs[ref];
-    if (e)
-      return {
-        ...(o!.projects.some((p) => p.ref === ref)
-          ? await projectDoc(o!, e, this.trees.oser!, topics)
-          : await exerciseDoc(o!, e, this.trees.oser!, this.cases, topics, extras(ref))),
-        ...credit("oser"),
-      };
+    for (const [o, tree] of [
+      [this.index.oser, this.trees.oser],
+      [this.index.own, this.own],
+    ] as const) {
+      const e = o?.refs[ref];
+      if (e && tree)
+        return {
+          ...(o.projects.some((p) => p.ref === ref)
+            ? await projectDoc(o, e, tree, topics)
+            : await exerciseDoc(o, e, tree, this.cases, topics, extras(o, e))),
+          ...(tree === this.own ? {} : credit("oser")),
+        };
+    }
     const t = this.index.trentorch;
     const q = t?.problems[ref];
     if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
     const id = ref.split("/")[0];
     const lost = this.specs.find(
-      (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "trentorch"].includes(id))),
+      (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "desk", "trentorch"].includes(id))),
     );
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }

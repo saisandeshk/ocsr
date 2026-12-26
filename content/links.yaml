@@ -2,7 +2,7 @@
 # fails when something named here no longer exists.
 #
 #   lessons    parts of a course by number, or single lessons by name
-#   projects   OSER projects, or single exercises of one
+#   projects   OSER projects, or single exercises of one; desk/… are those in content/exercises, written for this desk
 #   problems   TrenTorch folders without their numbers; a folder stands for everything below it
 #   tests      AI Atlas sections (track/section)
 #   builds     finished implementations to compare your own with
@@ -49,6 +49,7 @@ topics:
   python-programming:
     lessons:
       data-structures-and-algorithms: [variables-values-references-and-pointers, functions-and-the-call-stack, recursion-from-first-principles]
+    projects: [desk/words/count]
     problems:
       - python/semantics
       - dsa-sheet/basics/python-toolbox
@@ -68,7 +69,7 @@ topics:
   c-programming:
     lessons:
       computer-systems: [1, 2, 3, 4, 5, 6]
-    projects: [unix, buffers]
+    projects: [unix, buffers, desk/words/letters]
     tests:
       - programming/native-systems-literacy: [compile-link-abi, integers-pointers-spans, layout-alignment-locality, undefined-behavior-sanitizers]
     builds: [ls-c]
@@ -85,7 +86,7 @@ topics:
   data-structures:
     lessons:
       data-structures-and-algorithms: [1, 4, 5, 6, 9, 10, 11, 12]
-    projects: [lru-cache]
+    projects: [lru-cache, desk/words/table]
     problems:
       - dsa-sheet/arrays/array-basics
       - dsa-sheet/hashing
@@ -509,6 +510,7 @@ topics:
     lessons:
       building-ml-software: [8, 9, 13]
       mathematics-from-scratch: [a-neural-network-from-first-principles]
+    projects: [desk/words/learn]
     problems:
       - deep-learning/core-mechanics
       - deep-learning/training-and-sequence-models
@@ -718,6 +720,7 @@ topics:
   language-modeling:
     lessons:
       llms-from-scratch: [0, 1, 2, 3, 4, 7, 8, 14]
+    projects: [desk/words/write]
     problems:
       - language-modelling-attention-llms/language-modeling-foundations
       - language-modelling-attention-llms/tokens-embeddings-and-attention/tokenization
@@ -1193,7 +1196,7 @@ topics:
     lessons:
       computer-systems: [17]
       system-design: [1]
-    projects: [tcp, udp, packets, http]
+    projects: [tcp, udp, packets, http, desk/words/serve]
     tests:
       - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
       - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]

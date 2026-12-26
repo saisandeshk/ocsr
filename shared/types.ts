@@ -195,11 +195,43 @@ export type Topic = {
   resources: Resource[];
   questions: number;
 };
+/** One thing to do on a route. `ref` is unique, also for an address of the web, and is what progress is kept under. */
+export type RouteStep = {
+  kind: "lesson" | "exercise" | "problem" | "link";
+  ref: string;
+  /** The headings between which the route takes the reader through it. Without them it is the whole. */ from?: string;
+  until?: string;
+  url?: string;
+  title: string;
+  no?: string;
+  by?: string;
+  topic: string;
+  /** What to do with it, and what to look out for. */ do: string;
+};
+export type RouteStage = {
+  title: string;
+  text: string;
+  /** What one has made at its end. */ gives: string;
+  /** The routes that go on from here, for those who liked this best. */ onto?: string[];
+  steps: RouteStep[];
+};
+/** A way through the map that was put together by hand: a few things from its stations, and something finished after every stage. */
+export type Route = {
+  id: string;
+  title: string;
+  /** What someone says who should take it, where that is not its title. */ asked?: string;
+  text: string;
+  gives: string;
+  /** The line whose color it has. */ path: string;
+  stages: RouteStage[];
+  /** Routes that go on from its end. */ then: string[];
+};
 export type Atlas = {
   built: number;
   families: { id: string; title: string }[];
   paths: Path[];
   topics: Record<string, Topic>;
+  routes: Route[];
 };
 
 /* ── Lessons, exercises and problems, ready to show ──────────────────────── */
@@ -266,8 +298,8 @@ export type Doc = {
   credit?: { text: string; url: string };
   /** Problems: Beginner, Intermediate, Advanced or Mastery. */
   level?: string;
-  /** Problems: what to start from and what checks it. The solution is only at /api/doc/<ref>/solution. */
-  files?: { path: string; text: string; role: "starter" | "tests" }[];
+  /** What to start from, what checks it and what its programs read. The solution of a problem is only at /api/doc/<ref>/solution. */
+  files?: { path: string; text: string; role: "starter" | "tests" | "data" }[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
   /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */

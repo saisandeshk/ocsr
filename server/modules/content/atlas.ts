@@ -28,6 +28,7 @@ export type Library = {
   roadmap: Tree | null;
   courses: Map<string, Course>;
   oser: Oser | null;
+  own: Oser | null;
   trentorch: TrenTorch | null;
   units: Record<string, UnitAt[]>;
 };
@@ -83,7 +84,8 @@ export function compile(
     const l = (topicsOf[ref] ??= []);
     if (!l.includes(topic)) l.push(topic);
   };
-  if (!lib.roadmap) return { atlas: { built: Date.now(), families: [], paths: [], topics: {} }, topicsOf, missing };
+  if (!lib.roadmap)
+    return { atlas: { built: Date.now(), families: [], paths: [], topics: {}, routes: [] }, topicsOf, missing };
   const skeleton = yaml(lib.roadmap.read("research/skeleton.yaml")) as { paths: Record<string, string>; nodes: Node[] };
   const copy = yaml(lib.roadmap.read("site/content/paths.yaml")) as {
     families: { id: string; title: string; paths: string[] }[];
@@ -147,16 +149,18 @@ export function compile(
       }
     }
     for (const id of link.projects ?? []) {
-      if (!lib.oser) break;
-      const p = lib.oser.projects.find((x) => x.ref === `oser/${id}`);
-      const one = lib.oser.refs[`oser/${id}`];
-      const home = p ?? lib.oser.projects.find((x) => x.ref === one?.project);
+      const o = id.startsWith("desk/") ? lib.own : lib.oser;
+      if (!o) continue;
+      const ref = o === lib.own ? id : `oser/${id}`;
+      const p = o.projects.find((x) => x.ref === ref);
+      const one = o.refs[ref];
+      const home = p ?? o.projects.find((x) => x.ref === one?.project);
       if (!home || (!p && !one)) {
-        missing.push(`${n.id}: oser/${id}`);
+        missing.push(`${n.id}: ${ref}`);
         continue;
       }
       const steps = (p ? p.steps : [one!.ref]).map((r) => {
-        const s = lib.oser!.refs[r];
+        const s = o.refs[r];
         return { ref: r, title: s.title, ...(s.final ? { final: true } : {}) };
       });
       const same = projects.find((x) => x.ref === home.ref);
@@ -272,7 +276,13 @@ export function compile(
     })),
   );
   return {
-    atlas: { built: Date.now(), families: copy.families.map(({ id, title }) => ({ id, title })), paths, topics },
+    atlas: {
+      built: Date.now(),
+      families: copy.families.map(({ id, title }) => ({ id, title })),
+      paths,
+      topics,
+      routes: [],
+    },
     topicsOf,
     missing,
   };

@@ -1,0 +1,8 @@
+title: Understand the whole machine
+text: >-
+  From one line of C to a shell, a memory allocator and a web server that you wrote yourself. In the end there is no
+  layer left that you only believe in.
+gives: You know what happens in a computer when a program runs, down to the single step.
+path: os-perf
+stages: []
+then: [fast, services]
