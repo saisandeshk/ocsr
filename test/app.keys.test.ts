@@ -48,7 +48,8 @@ describe(
       execFileSync(xdotool!, words, { env: { ...env, DISPLAY: a.display }, encoding: "utf8" }).trim();
     const type = (text: string) => x("type", "--delay", "25", text);
     const click = (at: [number, number]) => x("mousemove", String(at[0]), String(at[1]), "click", "1");
-    const [code, page, field]: [number, number][] = [
+    const [search, code, page, field]: [number, number][] = [
+      [640, 20],
       [1100, 300],
       [300, 500],
       [100, 205],
@@ -109,6 +110,26 @@ describe(
       await d?.stop();
     });
 
+    // Before anything else: the app has begun with a page in front, and the page has the keyboard.
+    test("the first click after the start leads to the search, and what is typed is written there", async () => {
+      const url = `http://town.test:${(s.address() as any).port}/two`;
+      click(search);
+      await wait(400);
+      type(url);
+      await wait(300);
+      x("key", "Return");
+      const there = async () => (await d.api("GET", "/workspaces/" + ws)).data.sources.some((x: any) => x.url === url);
+      for (let n = 0; n < 50 && !(await there()); n++) await wait(100);
+      assert.ok(await there());
+      // The page that has just opened wants the keyboard as well.
+      await wait(800);
+      click(code);
+      await wait(200);
+      type("zero ");
+      assert.equal(await text("zero "), "zero ");
+      x("key", "ctrl+a", "Delete");
+      assert.equal(await text(""), "");
+    });
     test("what is typed lands where the last click or key went", async () => {
       let want = "";
       const write = async (word: string, how: string) => {
