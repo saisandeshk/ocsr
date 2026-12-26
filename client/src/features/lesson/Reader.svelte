@@ -20,7 +20,7 @@
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
   import End from "../route/End.svelte";
-  import { after, goOn, here as route, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
+  import { after, goOn, here as route, isDone, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
   import { begin, begun, langsOf, tongue } from "./begin";
@@ -693,7 +693,9 @@
               </div>{/if}
             <nav aria-label="Before and after">
               {#if place}<button class="next" onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}>
-                  <small>Next on your route</small><span>{ahead?.at.title ?? "You have been all the way"}</span>
+                  <small>{ahead ? "Next on your route" : "Your route"}</small><span>
+                    {ahead?.at.title ?? (isDone(place.at) ? "You have been all the way" : "This is its last step")}
+                  </span>
                 </button>{:else if d.next}<button class="next" onclick={() => go(d!.next!.ref)}>
                   <small>Next</small><span>{title(d.next)}</span>
                 </button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}>

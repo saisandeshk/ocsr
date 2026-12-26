@@ -44,7 +44,7 @@ export function current(r: Route): Place | null {
 export function after(p: Place): Place | null {
   const l = placesOf(p.route);
   const i = l.indexOf(p);
-  return l.slice(i + 1).find((x) => !isDone(x.at)) ?? l.find((x) => !isDone(x.at)) ?? null;
+  return l.slice(i + 1).find((x) => !isDone(x.at)) ?? l.slice(0, i).find((x) => !isDone(x.at)) ?? null;
 }
 
 const host = (u?: string) => (u && URL.canParse(u) ? new URL(u).hostname.replace(/^www\./, "") : "");
@@ -91,9 +91,10 @@ export async function openStep({ route, at }: Place) {
     fail(e);
   }
 }
-/** Done with this step, and on to the next. Between two stages stands the page of the route: it says what was made, and what comes. */
+/** On to the next step. What was read is done with that. What is to be built or solved stays as it is, for its tests say when it is done.
+ *  Between two stages stands the page of the route: it says what was made, and what comes. */
 export function goOn(p: Place) {
-  if (!isDone(p.at)) finish(p.at);
+  if (reads(p.at) && !isDone(p.at)) finish(p.at);
   const next = after(p);
   return next?.stage === p.stage ? openStep(next) : openRoute(p.route);
 }
