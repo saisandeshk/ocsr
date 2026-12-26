@@ -252,6 +252,12 @@ test("a route that one begins oneself takes what is open, and goes away when one
   assert.equal(plan.stages[0].steps[0].links[0].url, `${t.url}/slides1.pdf`);
   await button("Show the route").click();
   await p.locator("article").getByRole("heading", { level: 1, name: "My plan for the exam" }).waitFor();
+  // The front page says what it is, and not that nothing is open in it.
+  assert.equal(plan.text, "1 step");
+  const here = await p.evaluate(() => location.hash);
+  await p.evaluate(() => (location.hash = "/"));
+  await p.locator(".home li").getByText("1 step", { exact: true }).waitFor();
+  await p.evaluate((x) => (location.hash = x), here);
   await button("More").last().click();
   await p.getByRole("menuitem", { name: "Delete the route" }).click();
   await p.getByRole("dialog").getByRole("button", { name: "Delete the route" }).click();
