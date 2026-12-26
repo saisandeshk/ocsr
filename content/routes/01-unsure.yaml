@@ -18,8 +18,8 @@ stages:
         topic: python-programming
         do: >-
           A warm-up: the same task for the letters of one word. Read the theory below the task as well, you need its last
-          idea in the next step. If this is your first Python, do the sets Basics, Strings and Dictionaries of this station
-          before it.
+          idea in the next step. If this is your first Python, do the sets Basics, Strings and Dictionaries at [its
+          station](#python-programming) before it.
       - ref: desk/words/count
         topic: python-programming
         do: >-
@@ -70,8 +70,8 @@ stages:
         until: why-it-works
         topic: data-structures
         do: >-
-          Two words want the same box. Go through the drawing with a pencil until you can say where each word ends up before
-          the page does.
+          Two of them want the same box. Go through the drawing with a pencil until you can say where each number ends up
+          before the page does. A chain in it is a list, nothing more.
       - ref: desk/words/table
         topic: data-structures
         do: >-
@@ -138,8 +138,8 @@ stages:
         until: caching-the-fastest-request-is-the-one-you-never-send
         topic: computer-networking
         do: >-
-          What a browser says and what a server answers, word for word. The names are many. You need four things from it: the
-          request line, the status, the headers and the empty line.
+          What a browser says and what a server answers, word for word, for an app with pictures. The names in it are many.
+          You need four things: the request line, the status, the headers and the empty line.
       - ref: desk/words/serve
         topic: computer-networking
         do: >-

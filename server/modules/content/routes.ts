@@ -56,6 +56,7 @@ export function readRoutes(atlas: Atlas): { routes: Route[]; missing: string[] }
     const w = yaml(readFileSync(f, "utf8")) as Written;
     const step = (s: WrittenStep): RouteStep[] => {
       if (!atlas.topics[s.topic]) return lost(`station ${s.topic}`);
+      for (const [, id] of s.do.matchAll(/\]\(#([\w-]+)\)/g)) if (!atlas.topics[id]) lost(`station ${id}`);
       const { topic, from, until } = s;
       const rest = { topic, do: s.do };
       if (s.url) {

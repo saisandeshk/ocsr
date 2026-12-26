@@ -42,8 +42,9 @@ describe("each route", () => {
   for (const { id, text } of all) {
     it(`${id} is well formed and speaks plainly`, () => {
       const r = read(text);
-      for (const [where, said, most] of words(r)) {
-        assert.equal(typeof said, "string", `${where} is missing`);
+      for (const [where, all, most] of words(r)) {
+        assert.equal(typeof all, "string", `${where} is missing`);
+        const said = all.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"); // a link counts with its words alone
         assert.ok(said.trim() === said && said.length > 2, `${where} is empty, or has blanks around it`);
         assert.ok(said.length <= most, `${where} has ${said.length} signs, and ${most} is the most: ${said}`);
         assert.doesNotMatch(
