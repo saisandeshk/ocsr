@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>From your own server</title>
+<style>
+  body {
+    font: 18px/1.6 system-ui;
+    max-width: 34em;
+    margin: 4em auto;
+    padding: 0 1em;
+  }
+</style>
+<h1>This page came through your own program</h1>
+<p>Your browser asked for <code>/</code>, and this is what your server did for it:</p>
+<ol>
+  <li><code>accept</code> gave it a connection, and <code>fork</code> a child to look after it.</li>
+  <li><code>read</code> brought the question, line by line up to the empty one.</li>
+  <li><code>open</code> and <code>fstat</code> found this file and its size.</li>
+  <li><code>write</code> sent the head of the answer, and then these bytes.</li>
+</ol>
+<p>
+  It can show you <a href="/web.c">its own source</a>, or <a href="/processor.c">your processor</a>, if that lies in the
+  same folder. It also has to say when <a href="/dragon.html">there is nothing</a>.
+</p>

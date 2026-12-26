@@ -337,7 +337,7 @@ topics:
   computer-systems:
     lessons:
       computer-systems: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
-    projects: [allocators, virtual-memory, shell]
+    projects: [allocators, virtual-memory, shell, desk/machine/processor]
     tests:
       - systems/machine-process-memory-io
       - programming/native-systems-literacy: [compile-link-abi, layout-alignment-locality]
@@ -1053,6 +1053,7 @@ topics:
   gemm-and-tensor-cores:
     lessons:
       scaling-llms: [2, tensor-cores-and-matrix-units, precision-formats-in-hardware]
+    projects: [desk/fast/gemm]
     problems:
       - deep-learning/ml-compilers/fundamentals: [mlc-register-blocking-intensity, mlc-loop-tiling-interchange]
       - language-modelling-attention-llms/transformers-and-llm-engineering/modern-transformer-architecture: [txf-modern-flash-attention]
@@ -1065,6 +1066,7 @@ topics:
     lessons:
       scaling-llms: [2, 3, capstone-flashattention-in-triton]
       building-ml-software: [19]
+    projects: [desk/fast/flash]
     problems:
       - distributed-systems/performance-and-efficiency/kernels: [systems-perf-kernel-fusion, systems-perf-real-kernels-cuda-triton]
       - research-papers/inference-distributed-production/flashattention
@@ -1196,7 +1198,7 @@ topics:
     lessons:
       computer-systems: [17]
       system-design: [1]
-    projects: [tcp, udp, packets, http, desk/words/serve, desk/service/chat]
+    projects: [tcp, udp, packets, http, desk/words/serve, desk/service/chat, desk/machine/web]
     tests:
       - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
       - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]
