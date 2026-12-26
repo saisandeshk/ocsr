@@ -46,6 +46,7 @@ after(async () => {
 
 test("a workspace opens with one question", async () => {
   await a.page.locator(".home .last").waitFor();
+  await a.page.waitForLoadState("networkidle"); // the front page asks for the hunt of the day when it has nothing else to do
   asked = [];
   await go("/w/" + id);
   await a.page.locator(".view-line", { hasText: "first" }).waitFor();
