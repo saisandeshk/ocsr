@@ -122,7 +122,8 @@ describe(
     });
     test("the tunnel comes back, follows a new key, and ends with the window", async () => {
       mkdirSync(join(share, "profile"), { recursive: true });
-      const held = spawn("flock", [join(share, "profile/lockfile"), "sleep", "60"]); // what a running browser does to this file
+      // What a running browser does to this file. The program itself holds it, so that nothing else has to be looked for at the end.
+      const held = spawn("flock", ["--no-fork", join(share, "profile/lockfile"), "sleep", "60"]);
       try {
         await w.net.down();
         await until("the reason", () => /^down .*takes no SSH connections/.test(state()));
@@ -135,7 +136,6 @@ describe(
         assert.match((await ps("status")).out, /Tunnel +up/);
       } finally {
         held.kill();
-        execFileSync("sh", ["-c", `pkill -f '^sleep 60$' || true`]);
       }
       await ps("stop");
       assert.equal(state().trim(), "off");
