@@ -31,6 +31,7 @@
   import StatusBar from "./StatusBar.svelte";
   import { starters } from "./starters";
   let seen = $state<Record<string, boolean>>({});
+  /** How wide it is, or was when it was last to be seen. While one only reads, the editor waits as it is. */
   let width = $state(800);
   let files = $state<Files>();
   // In a narrow window the files lie over the code, only for as long as they are asked for.
@@ -469,7 +470,13 @@
   />{/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="ide" aria-label="Code" bind:clientWidth={width} onmousedowncapture={travel} onmouseupcapture={travel}>
+<section
+  class="ide"
+  aria-label="Code"
+  bind:clientWidth={null, (w) => w && (width = w)}
+  onmousedowncapture={travel}
+  onmouseupcapture={travel}
+>
   <div class="work">
     {#if narrow}{@render main()}{#if showing}<button
           class="veil"
