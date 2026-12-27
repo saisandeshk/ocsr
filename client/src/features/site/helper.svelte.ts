@@ -213,16 +213,19 @@ function inside(id: string | undefined, what: () => unknown) {
   }, 60);
 }
 /** In the app a site is a page of its own, in another process than the desk. On a click that leads back from it, the two race: now
- *  and then the desk gets the keys but not the focus, and what is typed is lost. Then it takes the focus, where the click went. */
+ *  and then the desk gets the keys but not the focus, or the focus and nobody in it, and what is typed is lost. Then it takes the
+ *  focus, where the click went. */
 function retake(e: PointerEvent) {
   const at = (e.target as Element).closest?.(
     ".monaco-editor, .xterm, input, textarea, select, button, a[href], [tabindex], [contenteditable]",
   );
   const inner = at?.querySelector<HTMLElement>(".native-edit-context, textarea.inputarea, .xterm-helper-textarea");
+  const field = inner ?? (at?.matches("input, textarea, [contenteditable]") ? at : null);
+  const lost = () => !!field?.isConnected && document.activeElement === document.body;
   const take = (n: number) => {
-    if (document.hasFocus() || !n) return;
+    if ((document.hasFocus() && !lost()) || !n) return;
     // What the click has opened comes first: behind a palette or a dialog nothing can be written.
-    const over = [...document.querySelectorAll<HTMLElement>("dialog[open], :popover-open")].at(-1);
+    const over = [...document.querySelectorAll<HTMLElement>('dialog[open], [popover="auto"]:popover-open')].at(-1);
     const had = over?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
     const el =
       had ??
@@ -237,6 +240,7 @@ function retake(e: PointerEvent) {
     setTimeout(take, 30, n - 1);
   };
   setTimeout(take, 30, 10);
+  setTimeout(() => document.hasFocus() && take(+lost()), 400); // on a busy laptop it can go once more
 }
 /** The page in which the shortcut being run was pressed, if it was one. */
 export const pressedIn = () => from?.id;

@@ -152,6 +152,23 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     );
   });
 
+  test("a click into the code gives it the keyboard, also when the window takes it away once more", async () => {
+    await a().locator(".monaco-editor").first().waitFor();
+    // On a busy laptop the focus comes back to the desk after the click, and is with nobody there: at once, or a little later.
+    for (const ms of [0, 120]) {
+      await a().evaluate(async (ms) => {
+        const lines = document.querySelector(".monaco-editor .view-lines")!;
+        lines.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, ms));
+        (document.activeElement as HTMLElement).blur();
+      }, ms);
+      await h.until(
+        () => a().evaluate(() => !!document.activeElement?.closest(".monaco-editor")),
+        `the code has the keyboard, taken away after ${ms} ms`,
+        2000 * patience,
+      );
+    }
+  });
   test("a shortcut that only the window around the desk has heard is for the desk all the same", async () => {
     const view = async () => (await d.api("GET", "/workspaces/" + ws)).data.view;
     const before = await view();
