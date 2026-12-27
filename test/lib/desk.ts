@@ -31,8 +31,16 @@ export function findBrowser() {
   throw new Error("No browser found. Set OCSR_BROWSER to one.");
 }
 
-export async function startDesk(o: { env?: Record<string, string>; home?: string } = {}) {
-  const port = await free();
+type Wish = { env?: Record<string, string>; home?: string };
+export async function startDesk(o: Wish = {}) {
+  for (let n = 1; ; n++) {
+    const d = await start(o, await free());
+    if (d) return d;
+    if (n === 3) throw new Error("Every port that was free is taken a moment later");
+  }
+}
+/** Null: a test beside this one has got the same port meanwhile. */
+async function start(o: Wish, port: number) {
   const home = o.home || scratch("ocsr-test");
   let log = "";
   // Tests can be killed too, and then nobody would be left to end their desks.
@@ -52,13 +60,24 @@ export async function startDesk(o: { env?: Record<string, string>; home?: string
   });
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (log += d));
   process.once("exit", () => p.kill());
+  const base = `http://127.0.0.1:${port}`;
+  const mine = () => {
+    try {
+      return JSON.parse(readFileSync(join(home, "config.json"), "utf8")).key as string;
+    } catch {
+      return ""; // not written yet
+    }
+  };
+  let key = "";
   for (let i = 0; ; i++) {
-    if ((await fetch(`http://127.0.0.1:${port}/health`).catch(() => null))?.ok) break;
+    // The desk of another test could answer here as well. Only ours takes our key.
+    key = mine();
+    const headers = { Authorization: "Bearer " + key };
+    if (key && (await fetch(base + "/api/about", { headers }).catch(() => null))?.ok) break;
+    if (p.exitCode !== null && /is in use/.test(log)) return null;
     if (i > 150 || p.exitCode !== null) throw new Error("The server did not start:\n" + log);
     await new Promise((r) => setTimeout(r, 100));
   }
-  const key: string = JSON.parse(readFileSync(join(home, "config.json"), "utf8")).key;
-  const base = `http://127.0.0.1:${port}`;
   const api = async (method: string, path: string, body?: unknown) => {
     const r = await fetch(base + "/api" + path, {
       method,
