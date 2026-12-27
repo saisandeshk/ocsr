@@ -137,6 +137,7 @@ command({
   keys: "Alt+Shift+G",
   icon: Footprints,
   when: () => !!desk.ws,
+  off: () => "Open a workspace with code in it first, or paste the address of a repository.",
   /** `root`: somebody has pointed at something, such as a folder, or a repository that has just come. */
   run: async (root?: string) => {
     if (typeof root === "string") return begin(root);

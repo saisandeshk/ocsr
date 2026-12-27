@@ -121,6 +121,13 @@
     page?.scrollTo({ top: 0 });
     page?.focus({ preventScroll: true });
   }
+  /** The answer takes the place of its button, which had the keys. */
+  async function reveal() {
+    shown[at] = true;
+    await tick();
+    page?.focus({ preventScroll: true });
+    page?.querySelector(".answer")?.scrollIntoView({ block: "nearest" });
+  }
   /** On from the beginning to where they have not been yet. */
   const begin = () => {
     const n = stops.findIndex((s) => !s.seen);
@@ -251,7 +258,7 @@
               <p class="label">Look, and think</p>
               <div class="prose" {@attach draw(s.ask)}></div>
               {#if shown[at]}<div class="prose answer" role="status" {@attach draw(s.answer!)}></div>
-              {:else}<Button size="s" onclick={() => (shown[at] = true)}>Show the answer</Button>{/if}
+              {:else}<Button size="s" onclick={reveal}>Show the answer</Button>{/if}
             </div>{/if}
         </article>
       {:else if over}
@@ -457,6 +464,7 @@
   .ask .answer {
     margin: 0;
     color: var(--ink-3);
+    scroll-margin-bottom: 24px;
   }
   .label {
     margin: 0 0 7px;

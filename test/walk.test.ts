@@ -356,8 +356,21 @@ test(
       await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
       await walk.locator("code.spot", { hasText: /^x$/ }).waitFor();
       assert.equal(await walk.locator("code.spot", { hasText: "spare" }).count(), 0, "that is not in these lines");
-      await walk.getByRole("button", { name: "Show the answer" }).click();
+      // The answer comes in the place of its button, whole, and the keys go on from there.
+      await p.setViewportSize({ width: 1280, height: 420 });
+      await walk.getByRole("button", { name: "Show the answer" }).focus();
+      await p.keyboard.press("Enter");
       await walk.getByText("Six.").waitFor();
+      const whole = () => {
+        const [page, answer] = [".walk .page", ".walk .answer"].map((s) => document.querySelector(s)!);
+        return answer.getBoundingClientRect().bottom <= page.getBoundingClientRect().bottom;
+      };
+      await p.waitForFunction(whole);
+      await p.keyboard.press("ArrowLeft");
+      await walk.getByRole("heading", { name: "It counts to four" }).waitFor();
+      await p.keyboard.press("ArrowRight");
+      await walk.getByText("Six.").waitFor();
+      await p.setViewportSize({ width: 1536, height: 864 });
       // Somebody writes above: the lines are the same ones, further down.
       const file = join(d.home, "workspaces", w, "small/model.py");
       writeFileSync(file, "# more\n".repeat(120) + model + "# less\n".repeat(80));
@@ -608,6 +621,8 @@ test(
       await d.api("PATCH", "/workspaces/" + id, { sources, active: "s1" });
       await a.go("#/");
       await p.getByLabel("Paste a link, or name something new").waitFor();
+      await p.keyboard.press("Alt+Shift+G"); // no workspace is open
+      await p.getByText("Open a workspace with code in it first").waitFor();
       await a.go("#/w/" + id);
       await p.getByRole("tab", { name: "o/tiny" }).waitFor();
       await p.keyboard.press("Alt+Shift+G");
