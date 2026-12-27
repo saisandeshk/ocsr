@@ -204,7 +204,7 @@
   }
   kbd {
     margin-left: 3px;
-    opacity: 0.6;
+    opacity: 0.85;
   }
   .say {
     display: flex;

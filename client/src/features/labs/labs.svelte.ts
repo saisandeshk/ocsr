@@ -8,6 +8,7 @@ import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
+import { place } from "../lesson/begin";
 import { openIn, openThing, type Thing } from "../topic/topic";
 
 const all = $derived((roadmap.atlas?.courses ?? []).flatMap((c) => c.labs));
@@ -57,7 +58,8 @@ class Labs {
           desk.set({ labs: w.labs, python: w.python });
         }
         openThing(thingOf(x));
-        for (const f of r.open.toReversed()) await ide.open(f, { apart: true } as object);
+        for (const f of r.open.slice(1)) await ide.open(f, { focus: false });
+        if (r.open[0]) await ide.open(r.open[0], place((await ide.text(r.open[0])) ?? ""));
       } else {
         const w = await api.get<Workspace>("/workspaces/" + r.workspace);
         const tabs = [...new Set([...w.ide.tabs, ...r.open])];

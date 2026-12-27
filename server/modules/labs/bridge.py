@@ -72,6 +72,16 @@ def print_of(folder):
     return h.hexdigest()
 
 
+def commit(message, *folders):
+    """What these folders hold now, as a commit of the workspace: from then on its changes are what the learner has written."""
+    who = ["-c", "user.name=forge learner", "-c", "user.email=learner@localhost"]
+    if subprocess.run(["git", "config", "user.email"], cwd=paths.lab_home(), capture_output=True, check=False).stdout.strip():
+        who = []
+    run = lambda *a: subprocess.run(["git", *who, *a], cwd=paths.lab_home(), capture_output=True, check=False)  # noqa: E731
+    run("add", "-A", "--", *folders)
+    run("commit", "-q", "-m", message, "--", *folders)
+
+
 def take_forge(it, only_if_untouched):
     """Puts the course's forge into src/. Returns the stage that was taken: "07.09"."""
     source, mine, note = stage(it), paths.lab_home() / "src" / "forge", paths.lab_home() / ".lab" / "forge-as-taken"
@@ -85,12 +95,11 @@ def take_forge(it, only_if_untouched):
     if now == print_of(source):
         return None
     if now not in known:
-        run = lambda *a: subprocess.run(["git", "-c", "user.name=forge learner", "-c", "user.email=learner@localhost", *a], cwd=paths.lab_home(), capture_output=True, check=False)  # noqa: E731
-        run("add", "-A")
-        run("commit", "-q", "-m", f"My forge, before the course's of stage {source.parent.name} takes its place")
+        commit(f"My forge, before the course's of stage {source.parent.name} takes its place", "src/forge")
     shutil.rmtree(mine, ignore_errors=True)
     shutil.copytree(source, mine, ignore=shutil.ignore_patterns("__pycache__"))
     note.write_text(f"{source.parent.name} {print_of(mine)}\n")
+    commit(f"The course's forge, stage {source.parent.name}", "src/forge")
     return source.parent.name
 
 
@@ -131,8 +140,12 @@ def main(what, *rest):
     if what == "state":
         return state(it)
     if what == "start":
-        code, text = lab("start", it.id, *(["--force"] if rest[1:] == ("again",) else []))
         folder = workspace.lab_folder(it)
+        if folder.is_dir() and rest[1:] == ("again",):
+            commit(f"Lab {it.id}, before its handout is put there again", f"labs/{it.id}")
+        code, text = lab("start", it.id, *(["--force"] if rest[1:] == ("again",) else []))
+        if not code:
+            commit(f"Lab {it.id}: the handout", f"labs/{it.id}")
         files = sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts) if folder.is_dir() else []
         return {"code": code, "text": text, "files": files[:400], "forge": None if code else take_forge(it, True)}
     if what == "forge":

@@ -77,7 +77,7 @@ export function begun(d: Doc): string | null {
   );
 }
 /** The place to write at, with what is to be replaced selected. In Vim a selection would be another mode. */
-function place(text: string) {
+export function place(text: string) {
   const b = blank(text);
   return (b && prefs.vim ? { line: b.line, column: b.column } : b) ?? {};
 }

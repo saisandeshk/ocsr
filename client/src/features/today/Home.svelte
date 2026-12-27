@@ -141,6 +141,6 @@
   }
   kbd {
     margin-left: 4px;
-    opacity: 0.6;
+    opacity: 0.85;
   }
 </style>

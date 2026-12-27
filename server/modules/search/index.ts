@@ -264,6 +264,7 @@ export default function (app: App) {
   const search = new Search(join(cache, "search.db"));
   let worker: ChildProcess | undefined;
   let again = false;
+  let failed = 0;
   app.offer("search", search);
   const build = () => {
     if (worker) {
@@ -289,10 +290,12 @@ export default function (app: App) {
       app.emit("search", { done: m.done, total: m.total, ready: !!m.ready });
     });
     worker.on("error", (e) => app.log("The search index could not be made:", (e as Error).message));
-    worker.on("exit", () => {
+    worker.on("exit", (code) => {
       worker = undefined;
       search.busy = false;
-      if (again) {
+      // It keeps what it has done, so a second try has less to do. After three it waits until the material changes.
+      failed = code === 0 || code === null ? 0 : failed + 1;
+      if (again || (failed && failed < 3)) {
         again = false;
         build();
       }

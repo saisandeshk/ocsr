@@ -2,7 +2,7 @@
 // It is a program of its own, which the desk starts (search/index.ts). Reading thousands of lessons takes a lot of memory,
 // and only the end of a process gives all of it back.
 import { existsSync, mkdirSync, rmSync } from "node:fs";
-import { availableParallelism, freemem, setPriority } from "node:os";
+import { availableParallelism, freemem, getPriority, setPriority } from "node:os";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -21,11 +21,13 @@ export const schema = `
   create table if not exists vocabulary (word text primary key, n integer) without rowid;
   create virtual table if not exists s using fts5(title, head, words, body, content='pieces', content_rowid='id', prefix='2 3 4', tokenize="porter unicode61 remove_diacritics 2 tokenchars '_'");`;
 
-/** What one renderer may hold, in megabytes. Two thirds of it are the lessons and the grammars that every one of them needs. */
-const EACH = 480;
+/** What one renderer may hold, in megabytes. Two thirds of it are the lessons and the grammars that every one of them needs, and a
+ *  first index with all of the material has taken more than 480. */
+const EACH = 640;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  setPriority(10); // whoever is working goes first
+  // Whoever is working goes first. A desk that was started lower still may not raise it to this.
+  if (getPriority() < 10) setPriority(10);
   process.on("disconnect", () => process.exit()); // the desk has gone
   process.once("message", (w: Work) =>
     build(w).then(
