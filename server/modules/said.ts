@@ -76,7 +76,7 @@ export default function (app: App) {
       return null;
     }
   };
-  app.route("GET", "/api/said", (c): SaidAt[] => {
+  app.route("GET", "/api/said", async (c): Promise<SaidAt[]> => {
     const words = [...new Set(plain(c.query("q")).match(/[\p{L}\p{N}]+/gu) ?? [])]
       .filter((w) => w.length > 1)
       .slice(0, 8);
@@ -86,7 +86,13 @@ export default function (app: App) {
       files = readdirSync(dir).filter((f) => f.endsWith(".lines.json"));
     } catch {}
     const out: (SaidAt & { score: number })[] = [];
+    let since = performance.now();
     for (const f of files) {
+      // Two hundred lectures take a third of a second, and that with every letter. In between others get their turn.
+      if (performance.now() - since > 30) {
+        await new Promise((go) => setImmediate(go));
+        since = performance.now();
+      }
       const at = statSync(join(dir, f)).mtimeMs;
       let v = kept.get(f);
       if (v?.at !== at) {
