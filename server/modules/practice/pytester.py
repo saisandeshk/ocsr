@@ -45,7 +45,11 @@ def show(v):
 def pythonic(s):
     """What a checker has written as JSON, as Python writes it: null is None here."""
     try: return repr(json.loads(s))
-    except ValueError: return s
+    except ValueError: pass
+    # It was too long, and ends in the middle. The other side is whole, and the two are held against each other word by word.
+    words = {"null": "None", "true": "True", "false": "False"}
+    one = lambda t: words.get(t) or (repr(json.loads(t)) if len(t) > 1 and t[-1] == '"' else "'" + t[1:])
+    return re.sub(r'"(?:[^"\\]|\\.)*"?|\b(?:null|true|false)\b', lambda m: one(m[0]), s)
 
 
 def brief(v):

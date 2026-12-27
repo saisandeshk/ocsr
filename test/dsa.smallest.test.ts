@@ -251,6 +251,87 @@ it("an input of one's own is judged by the reference, and what cannot be judged 
   );
 });
 
+it("infinity is an answer like any other", async () => {
+  const { first } = await check(
+    "coin-change",
+    "def coin_change(coins, amount):\n    return 0 if not amount else float('inf')\n",
+  );
+  assert.deepEqual([first.id, first.got, first.want], ["smallest", "inf", "-1"]);
+});
+
+it("one list that is put in many times, also when it is empty in the end", async () => {
+  const { first } = await check(
+    "all-subsets",
+    `def all_subsets(nums):
+    out, now = [], []
+    def go(i):
+        if i == len(nums):
+            return out.append(now)
+        go(i + 1)
+        now.append(nums[i])
+        go(i + 1)
+        now.pop()
+    go(0)
+    return out
+`,
+  );
+  assert.match(why(first), /one and the same list several times/);
+});
+
+it("an int where a float is asked for does not hide what else is wrong", async () => {
+  const median = (half: string) =>
+    `def median_two_sorted(a, b):\n    c = sorted(a + b)\n    n = len(c)\n    return c[n // 2] if n % 2 else (c[n // 2 - 1] + c[n // 2]) ${half}\n`;
+  const [whole, only] = await Promise.all([
+    check("median-two-sorted", median("// 2")),
+    check("median-two-sorted", median("/ 2")),
+  ]);
+  assert.match(whole.first.want!, /\.5$/);
+  assert.match(why(only.first), /is an int and .* is asked for/);
+});
+
+it("one of many random inputs says what came back, and an endless loop does not want a faster way", async () => {
+  const { r } = await check(
+    "course-schedule",
+    "def can_finish(num_courses, prerequisites):\n    return len({a for a, _ in prerequisites}) < num_courses\n",
+  );
+  const batch = r.results.find((t) => /^Wrong on the random input \d+ of \d+\.$/.test(t.message ?? ""));
+  assert.equal(batch?.returned, "True");
+  assert.match(batch.call!, /^can_finish\(\d+, \[\[/);
+  const loop = await check(
+    "lower-bound",
+    `def lower_bound(nums, target):
+    lo, hi = 0, len(nums)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if nums[mid] < target:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+`,
+  );
+  assert.equal(loop.first.error, "No end");
+  assert.ok(!loop.r.results.some((t) => /faster/.test(t.message ?? "")), JSON.stringify(loop.r.results.slice(0, 3)));
+});
+
+it("a loop that fills a list says which, and one outside of the function is found as well", async () => {
+  const grows = await check(
+    "has-duplicate",
+    "def has_duplicate(nums):\n    seen, i = [], 0\n    while i < len(nums):\n        seen.append(nums[i])\n    return len(set(seen)) < len(seen)\n",
+  );
+  assert.equal(grows.first.error, "No end");
+  assert.match(why(grows.first), /`seen` keeps growing\.$/);
+  assert.doesNotMatch(why(grows.first), /Nothing in it changes/);
+  const outside = await check("has-duplicate", "while True:\n    pass\ndef has_duplicate(nums):\n    return True\n");
+  assert.deepEqual([outside.first.error, outside.first.own?.line], ["No end", 2]);
+});
+
+it("what a printing or a yielding function gets to hear", async () => {
+  const { first } = await check("has-duplicate", "def has_duplicate(nums):\n    for x in nums:\n        yield x\n");
+  assert.equal(first.got, "<generator object has_duplicate>");
+  assert.match(why(first), /There is a `yield` in it/);
+});
+
 it("nothing of the solutions is written into the workspace", async () => {
   const { id } = await check("binary-search-index", SEARCH("lo < hi", "mid - 1"));
   const names = (await d.api("GET", `/workspaces/${id}/names`)).data as string[] | { names: string[] };

@@ -191,8 +191,22 @@ function readable(t: Result, a: Answer): Result {
     ? [
         "It calls itself about a thousand times deep, and there Python stops it. A loop has no such limit, and neither has a list of what is still to be done.",
       ]
-    : undefined;
-  return { ...t, name, call, why, returned: address(t.returned) ? undefined : t.returned };
+    : isSlow(t) && (t.out?.length ?? 0) > 1000
+      ? ["It prints on the way, and that takes time too. Take the `print` out before you look for anything else."]
+      : undefined;
+  const out = { ...t, name, call, why, returned: address(t.returned) ? undefined : t.returned };
+  // One of many random inputs. The call holds it already, and what came back belongs beside that.
+  const [, at, of, gave] =
+    /^Wrong answer on random case (\d+) of (\d+)\.\nInput: [^]*\nGot: ([^]*)$/.exec(t.message ?? "") ?? [];
+  if (!at || !call) return out;
+  return { ...out, message: `Wrong on the random input ${at} of ${of}.`, returned: said(gave) };
+}
+function said(json: string) {
+  try {
+    return python(JSON.parse(json));
+  } catch {
+    return json; // it was too long, and ends in the middle
+  }
 }
 
 /** The tests of a problem, with what helps more than they do before them. The search for the smallest input runs beside them. It begins
@@ -225,6 +239,8 @@ export async function judged(
     });
   };
   const tried = owned(a, own);
+  // A loop outside of the function does not even let the tests begin.
+  timer = setTimeout(seek, 3000, []);
   const r = await tests(AbortSignal.any([a.signal, stop.signal]), (t) => {
     clearTimeout(timer);
     if (!search) timer = setTimeout(seek, 700, []);
@@ -242,7 +258,12 @@ export async function judged(
   const found = (!quit.signal.aborted && (await search)) || null;
   const mine = await tried;
   const left = r.total - r.results.length;
-  const results = [...(found ? [found.result] : []), ...mine, ...r.results.map((t) => readable(t, a))];
+  const rest = r.results.map((t) => readable(t, a));
+  // Where there is an endless loop, a faster way is not what it wants.
+  if (found?.endless)
+    for (const t of rest.filter(halted))
+      t.message = t.message!.replace(/\. .*/, ". On the input above it does not come to an end either.");
+  const results = [...(found ? [found.result] : []), ...mine, ...rest];
   if (stop.signal.aborted && left > 0) {
     const [one, more] =
       wrong && cases.slice(-left).every((c) => c.perf)

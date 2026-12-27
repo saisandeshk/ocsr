@@ -498,6 +498,15 @@ const EXT: [string, string][] = [
   ["java", "java"],
   ["js", "javascript"],
 ];
+/** The table of a worked example without what says nothing: where a function or an iterator lies in the memory of another machine. */
+export const quiet = (text: string) =>
+  text.replace(/^\|.* at 0.*\n/gm, (row) => {
+    const left = row
+      .replace(/\w+ = <[\w ]+ .*? at 0(?:\w*\.\.\.|\w+>)(?:, )?/g, "")
+      .replace(/, `/g, "`")
+      .replace(/(\| *)`` *(?=\|)/g, "$1");
+    return /\| *\|\n$/.test(left) ? "" : left;
+  });
 export async function solutionOf(
   t: TrenTorch,
   p: ProblemAt,
@@ -505,7 +514,7 @@ export async function solutionOf(
   own: Tree,
 ): Promise<{ files: { path: string; text: string }[]; html: string; faults?: unknown }> {
   const { has, read } = filesAt(p, tree, own);
-  const text = read("README.md");
+  const text = quiet(read("README.md"));
   const why = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, "")).explanation ?? [];
   await ready([...fences(why).map((f) => parseInfo(f.info).lang), ...EXT.map(([, l]) => l)]);
   const show = new Show({ link: link(t, p, headIds(why)) });
