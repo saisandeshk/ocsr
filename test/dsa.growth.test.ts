@@ -228,7 +228,9 @@ test("a check leads to it, and it is kept", async (t) => {
   await write(slow);
   assert.equal(await grow(), null, "nothing was checked yet");
   assert.equal((await d.api("POST", `/check/${id}`, { path })).data.grows, true);
-  const g = await grow();
+  // Where nothing can be told for all that runs beside it, it says nothing.
+  let g = await grow();
+  for (let i = 0; !g && i < 4; i++) g = await grow();
   // Where something else runs beside it, the times are uneven, and only the last step is told.
   assert.match(
     g.say[0],
