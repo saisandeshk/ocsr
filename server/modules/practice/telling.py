@@ -137,8 +137,8 @@ def why(j, args, want, w):
         state = ", ".join(f"{k} = {v}" for k, v in list(w.state.items())[:6])
         end = " Nothing in it changes any more." if w.still else ""
         return [f"It was in line {w.line} then" + (f", with `{state}`." if state else ".") + end] if w.line else []
-    if any(v == [] or v == "" for v in args.values()) and len(args) < 3:
-        said.append("An empty one is allowed here." if len(args) == 1 else "One of them is empty, which is allowed here.")
+    if len(args) < 3 and (empty := [f"`{n}`" for n, v in args.items() if v in ([], "")]):
+        said.append(f"{' and '.join(empty)} can be empty.")
     if w.how != "wrong":
         return said
     if got is None and want is not None:
@@ -198,6 +198,8 @@ def lists(got, want):
         inner = [Counter(json.dumps(sorted(v, key=key)) for v in x) for x in (got, want)]
         if inner[0] == inner[1]:
             return ["The lists in it are right, but not the order inside them."]
+    if not got:
+        return []  # one sees that
     more, less = a - b, b - a
     show = lambda c: f"`{python(json.loads(next(iter(c))), 60)}`"  # noqa: E731
     if less and not more:

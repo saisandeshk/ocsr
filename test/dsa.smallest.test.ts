@@ -88,6 +88,27 @@ it("a loop without end is found beside the tests, which are not waited for", asy
   assert.ok(r.passed < r.total);
 });
 
+it("what is wrong on small inputs is not tried on large ones, so nobody waits for them", async () => {
+  // Every pair: seconds for a long list. Where no pair works, it returns the wrong thing.
+  const { r, first } = await check(
+    "two-sum-first-pair",
+    `def two_sum_first_pair(nums, target):
+    for i in range(len(nums)):
+        for j in range(i + 1, len(nums)):
+            if nums[i] + nums[j] == target:
+                return [i, j]
+    return []
+`,
+  );
+  assert.deepEqual([first.id, first.call], ["smallest", "two_sum_first_pair([], 0)"]);
+  assert.deepEqual(first.why, ["`nums` can be empty."]);
+  const rest = r.results.at(-1)!;
+  assert.deepEqual([rest.id, rest.ok, rest.name], ["rest", null, "3 large inputs"]);
+  assert.match(rest.message!, /wrong on smaller ones already/);
+  assert.ok(!r.results.some((t) => /Stopped after/.test(t.message ?? "")));
+  assert.equal(r.grows, undefined);
+});
+
 it("a loop that catches everything ends too", async () => {
   const code = `${TREE}def max_depth(root):
     while True:

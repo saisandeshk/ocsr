@@ -209,6 +209,10 @@ export async function judged(
   let running = false;
   let known = "";
   let late = false;
+  // An answer that is wrong on a small input is not worth trying on a large one, and those are what takes long.
+  let count = 0;
+  let wrong = false;
+  const { cases } = a.judging.problem;
   let timer: NodeJS.Timeout | undefined;
   const seek = (failing: string[]) => {
     running = true;
@@ -224,6 +228,9 @@ export async function judged(
   const r = await tests(AbortSignal.any([a.signal, stop.signal]), (t) => {
     clearTimeout(timer);
     if (!search) timer = setTimeout(seek, 700, []);
+    if (t) count++;
+    if (t?.ok === false && !cases[count - 1]?.perf && !isSlow(t) && !halted(t)) wrong = true;
+    if (wrong && cases[count]?.perf) stop.abort();
     if (t?.ok !== false || isSlow(t)) return;
     if (halted(t)) late = true;
     if (halted(t) ? !search : !known) seek([(known = caseOf(t))]);
@@ -236,15 +243,23 @@ export async function judged(
   const mine = await tried;
   const left = r.total - r.results.length;
   const results = [...(found ? [found.result] : []), ...mine, ...r.results.map((t) => readable(t, a))];
-  if (stop.signal.aborted && left > 0)
+  if (stop.signal.aborted && left > 0) {
+    const [one, more] =
+      wrong && cases.slice(-left).every((c) => c.perf)
+        ? ["One large input", "large inputs"]
+        : ["One more test", "more tests"];
     results.push({
       id: "rest",
-      name: left === 1 ? "One more test" : `${left} more tests`,
+      name: left === 1 ? one : `${left} ${more}`,
       ok: null,
-      message: found?.endless
-        ? "Not run: on the input above it was still going when it was stopped."
-        : "Not run, because the one before took too long already.",
+      message:
+        wrong && !late
+          ? "Not run: the answer is wrong on smaller ones already."
+          : found?.endless
+            ? "Not run: on the input above it was still going when it was stopped."
+            : "Not run, because the one before took too long already.",
     });
+  }
   const sized = a.judging.problem.cases.some(
     (c) =>
       Object.values(c.input ?? {}).some((v: any) => v?.$gen) ||

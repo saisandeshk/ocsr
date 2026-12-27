@@ -122,6 +122,7 @@ problem = json.loads((Path(__file__).resolve().parent / "problem.json").read_tex
 solution = getattr(load_solution(__file__), problem["function"]["name"])
 # The limits were set for a browser; a program of its own runs more than twice as fast.
 LIMIT = max(100, round(problem.get("limits", {}).get("timeMs", 1000) * 0.45))
+MOST = max(1000, 3 * LIMIT)
 
 
 @pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
@@ -133,7 +134,7 @@ def test_case(case):
         nonlocal spent
         start = time.process_time()
         signal.signal(signal.SIGALRM, too_slow)
-        signal.setitimer(signal.ITIMER_REAL, 5 * LIMIT / 1000)
+        signal.setitimer(signal.ITIMER_REAL, MOST / 1000)
         try:
             return solution(*args, **kwargs)
         finally:
@@ -146,7 +147,7 @@ def test_case(case):
 
 
 def too_slow(*_):
-    pytest.fail(f"Stopped after {5 * LIMIT:,} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
+    pytest.fail(f"Stopped after {MOST:,} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
 `;
 const SQL = `"""Gives every test \`sql\`: your query from solution.sql, run on the tables of schema.sql."""
 
