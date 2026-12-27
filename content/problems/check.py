@@ -95,8 +95,10 @@ def lay(at: Path, name: str, solution: str, tests: str) -> None:
 
 def run(name: str, solution: str, tests: str) -> tuple[int, int, str]:
     """How many tests passed and failed, and the first thing that was said."""
-    with tempfile.TemporaryDirectory() as d:
-        lay(Path(d), name, solution, tests)
+    with tempfile.TemporaryDirectory() as top:
+        d = Path(top, "a/b/c")  # some of TrenTorch's own tests look four folders up
+        d.mkdir(parents=True)
+        lay(d, name, solution, tests)
         env = {**os.environ, "OMP_NUM_THREADS": "1", "PYTHONDONTWRITEBYTECODE": "1", "MPLBACKEND": "Agg"}
         try:
             r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests.py"], cwd=d, env=env, capture_output=True, text=True, timeout=180)
