@@ -101,6 +101,8 @@ export type Spec = {
   warm?: (p: Place, session: Session, text: string) => Promise<unknown>;
   /** Files came, went or changed. */
   files?: (p: Place) => void;
+  /** Changes something small in what `settings` gives. Asked for once new files have been read, by a server that needs to be woken then. */
+  nudge?: (p: Place) => void;
   /** Added below a document's text, for the server only. */
   tail?: (p: Place, text: string) => string;
   /** A check with the real compiler after a save, for what the server does not notice itself: of the program that the file belongs to.
@@ -208,6 +210,11 @@ function compileCommands(p: Place) {
   }
   for (const f of p.memo.readers ?? [])
     out[f] = { workingDirectory: dirname(f), compilationCommand: [gcc, standard.c, "-c", f] };
+  // Read anew each time it is asked for in another way (`nudge`).
+  if (p.memo.turn) {
+    const f = headers.nothing();
+    out[f] = { workingDirectory: dirname(f), compilationCommand: [gcc, standard.c, `-DTURN=${p.memo.turn}`, "-c", f] };
+  }
   return out;
 }
 /** Four spaces and braces like the starters. clangd looks for this file in the folders above a source file. */
@@ -310,6 +317,9 @@ export const specs: Record<string, Spec> = {
       };
     },
     settings: (p) => ({ compilationDatabaseChanges: compileCommands(p) }),
+    // It makes its index anew when it has nothing left to read. A file that it reads while it does so is in none until something else
+    // changes: its names cannot be found, and are left as they are when they are renamed elsewhere. One more thing to read ends that.
+    nudge: (p) => void (p.memo.turn = (p.memo.turn ?? 0) + 1),
     tells: true,
     shown: /\.(c|h|cc|cpp|cxx|hpp|hh|hxx|cu)$/i,
     fitting: (list, text, path, p) => headers.told(slips.c(list, text, path), text, path, p),

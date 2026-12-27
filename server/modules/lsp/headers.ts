@@ -45,6 +45,16 @@ export function readers(p: Place): string[] {
   });
 }
 
+/** A file with nothing in it, for a server that is only to be given something to read. */
+export function nothing(): string {
+  const f = join(cache, "headers", "nothing.c");
+  if (!existsSync(f)) {
+    mkdirSync(join(cache, "headers"), { recursive: true });
+    writeFileSync(f, "// Read by clangd so that it makes its index anew.\n");
+  }
+  return f;
+}
+
 /** Whether a file is in C. A .h does not say so itself: it is what its neighbours are. */
 const inPlainC = (path: string, p: Place) =>
   /\.c$/i.test(path) || (/\.h$/i.test(path) && !p.files().some((f) => /\.(cc|cpp|cxx)$/i.test(f)));

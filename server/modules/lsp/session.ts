@@ -149,6 +149,8 @@ export class Session {
   /** When it was last given files to read, and when it last had read them all. */
   private fed = 0;
   private went = 0;
+  /** It was told of files that came or went, and has not been given its nudge since (`nudge` in servers.ts). */
+  private owed = false;
   private timers = new Map<string, NodeJS.Timeout>();
   private ended?: () => void;
   /** Whether it knows its surroundings: which Python, and what that has. Until then it would say that there is nothing. */
@@ -362,6 +364,7 @@ export class Session {
   }
   private down() {
     this.live = false;
+    this.owed = false;
     this.begun = false;
     this.held = undefined;
     this.asideText = "";
@@ -466,7 +469,10 @@ export class Session {
         v.percentage !== undefined ? `${Math.round(v.percentage)}%` : /^\d+\/\d+/.exec(v.message || "")?.[0] || "";
       if (v.kind === "end") {
         this.work.delete(p.token);
-        if (reads.test(title)) this.went = Date.now();
+        if (reads.test(title)) {
+          this.went = Date.now();
+          if (this.owed) this.nudge(500);
+        }
       } else this.work.set(p.token, `${title}\t${more}`);
       if (!this.timers.has("work"))
         this.soon("work", 300, () => this.every({ method: "ocsr/work", params: { message: this.busy } }));
@@ -482,7 +488,7 @@ export class Session {
       // Quiet can also mean that a slow machine has not begun. One that always says when it is done is waited for, unless
       // it was only told of something that leaves it nothing to read.
       const done = this.spec.tells ? this.went >= this.fed || (this.went > 0 && long > 2000) : long > 300;
-      if (done && ![...this.work.values()].some((w) => reads.test(w))) return true;
+      if (done && !this.owed && ![...this.work.values()].some((w) => reads.test(w))) return true;
       await sleep(40);
     }
     return false;
@@ -677,11 +683,21 @@ export class Session {
   private follow() {
     const s = this.live && this.spec.settings?.(this.place);
     const now = JSON.stringify(s);
-    if (s && now !== this.told) {
-      this.told = now;
-      this.fed = Date.now();
-      this.say("workspace/didChangeConfiguration", { settings: s });
-    }
+    if (!s || now === this.told) return false;
+    this.told = now;
+    this.fed = Date.now();
+    this.say("workspace/didChangeConfiguration", { settings: s });
+    return true;
+  }
+  /** Wakes a server that has read new files, and may not have taken them in. */
+  private nudge(ms: number) {
+    this.owed = true;
+    this.soon("nudge", ms, () => {
+      this.owed = false;
+      if (!this.live) return;
+      this.spec.nudge!(this.place);
+      this.follow();
+    });
   }
   /** Opens closed files until they are read, so that names are not looked up where they no longer are. One that is gone is shown empty. */
   private show(paths: string[]) {
@@ -714,7 +730,8 @@ export class Session {
     const along = this.spec.along?.(changes.map((c) => place(c.uri)!)) ?? [];
     if (along.length) void this.packages(along);
     if (changes.length) this.say("workspace/didChangeWatchedFiles", { changes });
-    this.follow();
+    // It may have nothing to read of what went, and would not say that it is done.
+    if (this.follow() && this.spec.nudge) this.nudge(700);
     this.spec.files?.(this.place);
     this.show(changes.filter((c) => c.type > 1).map((c) => place(c.uri)!));
     if (this.spec.pull) for (const p of this.docs.keys()) this.pull(p, 200);
