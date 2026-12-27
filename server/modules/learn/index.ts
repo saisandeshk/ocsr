@@ -292,6 +292,20 @@ export class Learn {
       : (1 + (19 / 81) * ((now - s.last_review.getTime()) / DAY / Math.max(0.01, s.stability))) ** -0.5;
   }
 
+  /** Three questions about a lesson that has just been read, today and not only from tomorrow: those that were not asked yet, or
+   *  else those that are remembered least. */
+  async about(ref: string): Promise<Session> {
+    const d = await this.lib.doc(ref);
+    const now = Date.now();
+    for (const q of d.questions) this.add(q.id, ref, { due: morning() + DAY });
+    const rows = d.questions.map((q) => this.row(q.id)).filter((r): r is Row => !!r && !r.suspended);
+    const fresh = rows.filter((r) => !r.reps);
+    const known = rows.filter((r) => r.reps).sort((a, b) => this.strength(a, now) - this.strength(b, now));
+    // Spread over the lesson, for its first questions are about its first pages.
+    const spread = fresh.filter((_, i) => i % Math.max(1, Math.ceil(fresh.length / 3)) === 0);
+    return { cards: [...spread, ...known].slice(0, 3).map((r) => this.card(r)), later: 0, done: this.today().done };
+  }
+
   async ask(id: string): Promise<Asked> {
     this.tuned();
     const r =
@@ -457,7 +471,9 @@ export default function (app: App) {
   });
   app.route("GET", "/api/review", () => learn.summary());
   app.route("GET", "/api/review/session", (c) =>
-    learn.session({ topic: c.query("topic") || undefined, more: !!c.query("more") }),
+    c.query("of")
+      ? learn.about(c.query("of")!)
+      : learn.session({ topic: c.query("topic") || undefined, more: !!c.query("more") }),
   );
   app.route("GET", "/api/review/check/:topic", async (c) => ({
     cards: await learn.check(c.params.topic),

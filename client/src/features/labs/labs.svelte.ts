@@ -34,6 +34,12 @@ class Labs {
     const s = await api.get<LabState>("/lab/state?ref=" + encodeURIComponent(ref)).catch(() => null);
     if (s) this.states = { ...this.states, [ref]: s };
   }
+  /** Its page, beside what is open here. One that was begun, or without a workspace around, is opened where it is worked on. */
+  open(ref: string) {
+    const x = this.of(ref);
+    if (x && desk.ws && !this.begun(ref)) return openThing(thingOf(x));
+    return this.start(ref);
+  }
   /** Goes to the workspace in which the labs of its course are worked on, with its page on one side and its files on the other. */
   async start(ref: string, again = false) {
     const x = this.of(ref);
@@ -45,6 +51,11 @@ class Labs {
         again,
       });
       if (desk.ws?.id === r.workspace) {
+        // Its lessons were read here before. With the first lab it has become the place for those, and runs with their Python.
+        if (!desk.ws.labs) {
+          const w = await api.get<Workspace>("/workspaces/" + r.workspace);
+          desk.set({ labs: w.labs, python: w.python });
+        }
         openThing(thingOf(x));
         for (const f of r.open.toReversed()) await ide.open(f, { apart: true } as object);
       } else {

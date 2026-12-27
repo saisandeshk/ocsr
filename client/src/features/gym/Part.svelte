@@ -8,7 +8,6 @@
   import { go } from "../../core/router.svelte";
   import { tip } from "../../ui/tip";
   import { labs } from "../labs/labs.svelte";
-  import { openDoc } from "../search/open";
   import Station from "../topic/Station.svelte";
   import { doneIn, gym, nextIn } from "./gym.svelte";
   let { stage, course }: { stage: RouteStage; course: string } = $props();
@@ -24,7 +23,7 @@
 {#if own.length || sets.length || stations.length}<dl class="part">
     {#if own.length}<dt class="label">{own.length > 1 ? "Labs" : "Lab"}</dt>
       <dd>
-        {#each own as x (x.ref)}<button class="set" onclick={() => void openDoc(x.ref)}>
+        {#each own as x (x.ref)}<button class="set" onclick={() => void labs.open(x.ref)}>
             <span class="num">{nameOf(x.id).split(" ").pop()}</span>{x.title}{#if labs.passed(x.ref)}<Check
                 size={13}
                 strokeWidth={2.25}

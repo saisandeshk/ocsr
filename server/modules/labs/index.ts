@@ -84,15 +84,27 @@ export default function (app: App) {
     };
   }
 
-  const placeOf = (course: string) => spaces.list().find((w) => w.labs === course)?.id;
+  /** Its lessons may have been read there before: the workspace of the course as a route. */
+  const placeOf = (course: string) => {
+    const all = spaces.list();
+    return (all.find((w) => w.labs === course) ?? all.find((w) => !w.topic && w.route === course))?.id;
+  };
   /** The workspace of a course, made with the first lab. In its terminals there is the command `lab`, as the lessons have it. */
   async function place(course: string) {
     const old = placeOf(course);
     const c = coursesOf(lib.atlas).find((x) => x.id === course)!;
     const { python, env } = await setting(course);
-    const id = old ?? spaces.create({ name: brief(c.title), path: c.path || undefined }).id;
+    const id =
+      old ??
+      spaces.create({
+        name: brief(c.title),
+        route: course,
+        path: c.path || undefined,
+        sources: [{ id: "course", kind: "route", ref: course, title: c.title }],
+      }).id;
     const dir = spaces.dir(id);
-    if (!old) spaces.save({ ...spaces.get(id), labs: course, python });
+    const now = spaces.get(id);
+    if (!now.labs) spaces.save({ ...now, labs: course, python: now.python ?? python });
     const bin = join(dir, ".ocsr/bin");
     mkdirSync(bin, { recursive: true });
     const vars = { ...env, LAB_HOME: dir };

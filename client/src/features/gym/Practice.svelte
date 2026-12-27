@@ -1,7 +1,18 @@
 <script lang="ts">
   // "#/practice": all there is to practise in one place. What was begun, something for now, and every set at its station, to be found by
   // a word, by its kind and by how hard it is. The arrows walk through it, and what is typed looks for something.
-  import { Bug, Check, ChevronDown, ChevronRight, Circle, CodeXml, Dices, Hammer, Search } from "@lucide/svelte";
+  import {
+    Bug,
+    Check,
+    ChevronDown,
+    ChevronRight,
+    Circle,
+    CodeXml,
+    Dices,
+    FlaskConical,
+    Hammer,
+    Search,
+  } from "@lucide/svelte";
   import type { Hunt } from "../../../../shared/hunts";
   import { loadProgress, mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { api } from "../../core/api";
@@ -21,21 +32,22 @@
   void loadProgress();
   void hunts.load();
   let q = $state(route.query.get("q") ?? "");
-  let kind = $state<"all" | "set" | "project" | "mistake">("all");
+  let kind = $state<"all" | "lab" | "set" | "project" | "mistake">("all");
   let level = $state("");
   let box = $state<HTMLInputElement>();
   let page = $state<HTMLElement>();
-  const kinds = [
+  const kinds = $derived([
     { value: "all", label: "All" },
+    ...(gym.labs.length ? [{ value: "lab", label: "Labs" } as const] : []),
     { value: "set", label: "Problems" },
     { value: "project", label: "Projects" },
     { value: "mistake", label: "Mistakes" },
-  ] as const;
+  ] as const);
   const hard = () =>
     ["", ...levels].map((l) => ({ label: l || "Any level", checked: l === level, run: () => void (level = l) }));
   const text = $derived(q.trim());
   const fits = (s: Set) =>
-    (kind === "all" || (kind === "project") === s.project) &&
+    (kind === "all" || (kind === "lab" ? !!s.labs : !s.labs && (kind === "project") === s.project)) &&
     kind !== "mistake" &&
     (!level || s.items.some((x) => x.level === level));
 
@@ -78,12 +90,12 @@
         .sort((a, b) => b.n - a.n)
         .slice(0, most)
         .map((y) => y.x);
-    const all = gym.sets.filter(fits);
+    const all = [...gym.labs, ...gym.sets].filter(fits);
     return {
       sets: best(all, (s) => [s.title, s.topic.title], 12),
       items: best(
         all.flatMap((s) => s.items).filter((x) => !level || x.level === level),
-        (x) => [x.title, `${x.set.title} ${x.set.topic.title}`],
+        (x) => [x.title, `${x.name ?? ""} ${x.set.title} ${x.set.topic.title}`],
         24,
       ),
     };
@@ -132,10 +144,12 @@
 {#snippet one(x: Item, note: string)}{const done = $derived(isMade(x))}
   <div class={["row", { done }]} data-path={x.set.topic.paths[0]}>
     <button class="entry" data-walk onclick={() => open(x)}>
-      {#if x.kind === "problem"}<CodeXml size={16} strokeWidth={1.75} />{:else}<Hammer
+      {#if x.kind === "lab"}<FlaskConical size={16} strokeWidth={1.75} />{:else if x.kind === "problem"}<CodeXml
           size={16}
           strokeWidth={1.75}
-        />{/if}<b class="cut">{x.title}</b><small class="cut">{note}</small>{#if x.level}<small class="level">
+        />{:else}<Hammer size={16} strokeWidth={1.75} />{/if}{#if x.name}<span class="name">
+          {x.name.replace("Capstone ", "")}
+        </span>{/if}<b class="cut">{x.title}</b><small class="cut">{note}</small>{#if x.level}<small class="level">
           {x.level}
         </small>{/if}
     </button><button
@@ -171,9 +185,10 @@
         }
       }}
     >
-      {#if s.project}<Hammer size={16} strokeWidth={1.75} />{:else}<CodeXml size={16} strokeWidth={1.75} />{/if}<b
-        class="cut"
-      >
+      {#if s.labs}<FlaskConical size={16} strokeWidth={1.75} />{:else if s.project}<Hammer
+          size={16}
+          strokeWidth={1.75}
+        />{:else}<CodeXml size={16} strokeWidth={1.75} />{/if}<b class="cut">
         {s.title}
       </b><small class="cut">{at || (next ? next.title : "All done")}</small><span class="num">
         {n ? `${n} of ` : ""}{s.items.length}
@@ -213,7 +228,7 @@
         </label>
         <div class="how">
           <Choice label="What" options={kinds} value={kind} onpick={(v) => (kind = v)} />
-          {#if kind !== "project" && kind !== "mistake"}<Menu items={hard} width={170}>
+          {#if kind === "all" || kind === "set"}<Menu items={hard} width={170}>
               {#snippet button({ toggle })}<Button look={level ? "line" : "quiet"} onclick={toggle}>
                   {level || "Any level"}<ChevronDown size={13} strokeWidth={1.75} />
                 </Button>{/snippet}
@@ -226,11 +241,11 @@
       {#if text}
         {#if found.sets.length}<section aria-label="Sets">
             <h2 class="label">Sets and projects</h2>
-            {#each found.sets as s (s.id)}{@render set(s, s.topic.title)}{/each}
+            {#each found.sets as s (s.id)}{@render set(s, s.labs ? "Labs" : s.topic.title)}{/each}
           </section>{/if}
         {#if found.items.length}<section aria-label="Problems">
             <h2 class="label">Problems and steps</h2>
-            {#each found.items as x (x.ref)}{@render one(x, x.set.topic.title)}{/each}
+            {#each found.items as x (x.ref)}{@render one(x, x.set.labs ? x.set.title : x.set.topic.title)}{/each}
           </section>{/if}
         {#if mistakes.length}<section aria-label="Find the mistake">
             <h2 class="label">Find the mistake</h2>
@@ -262,6 +277,10 @@
                 </div>{/if}
             </section>{/if}
         {/if}
+        {#if gym.labs.length && (kind === "all" || kind === "lab")}<section aria-label="Labs">
+            <h2 class="label">Labs of your courses</h2>
+            {#each gym.labs as s (s.id)}{@render set(s)}{/each}
+          </section>{/if}
         {#each lines as l (l.path.id)}<section aria-label={l.path.name} data-path={l.path.id}>
             <h2 class="line"><span class="sign small">{l.path.code}</span>{l.path.name}</h2>
             {#each l.at as t (t.topic.id)}{const all = $derived(t.sets.flatMap((s) => s.items)),
@@ -298,6 +317,11 @@
 </div>
 
 <style>
+  .name {
+    flex: none;
+    color: var(--path);
+    font: 500 12.5px/1.4 var(--mono);
+  }
   .page {
     height: 100%;
     overflow: hidden auto;

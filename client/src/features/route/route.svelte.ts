@@ -165,7 +165,8 @@ const space = (r: Route) => ({ name: r.title, route: r.id, path: r.path, front: 
 export const openIt = (r: Route, what: Thing) => openSpace(space(r), what);
 /** Its workspace, with its page in front. The page of a course comes to where one is. */
 export const openRoute = (r: Route) => (r.course && desk.ws ? openThing(pageOf(r)) : openSpace(space(r), pageOf(r)));
-export async function openStep(p: Place, link = nextLink(p.at)) {
+/** `home`: in the workspace of its route, whatever is open. */
+export async function openStep(p: Place, link = nextLink(p.at), home = false) {
   const { route, at } = p;
   passed();
   try {
@@ -175,7 +176,7 @@ export async function openStep(p: Place, link = nextLink(p.at)) {
         ? ({ ...((await identify(at.url!)) ?? { kind: "site", url: at.url }), title: at.title, by: at.by } as Thing)
         : { kind: at.kind, ref: at.ref, title: at.title, ...(at.no ? { by: `Lesson ${at.no}` } : {}) };
     // The page of a course can be open beside anything. Whoever is at work there reads the lesson there.
-    if (route.course && desk.ws && desk.ws.route !== route.id) return openThing(thing);
+    if (route.course && desk.ws && desk.ws.route !== route.id && !home) return openThing(thing);
     // The first time it opens where the stretch begins, and later where the reader left it.
     const begin = at.from ? { a: at.from, n: 0, f: 0, flash: true } : undefined;
     const known = (w: Workspace) => w.sources.some((s) => same(s, thing)) || !!w.left?.[nameOf(thing)];

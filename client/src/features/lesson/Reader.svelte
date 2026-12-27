@@ -25,6 +25,7 @@
   import { after, goOn, here as route, isDone, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
   import LabHead from "../labs/Head.svelte";
   import Station from "../topic/Station.svelte";
+  import { today } from "../today/today.svelte";
   import { alive, copied } from "./alive";
   import { begin, begun, elsewhere, langsOf, takeOver, tongue, type Begun } from "./begin";
   import { Copy } from "./copy.svelte";
@@ -294,7 +295,10 @@
       : { "colab.research.google.com": "Colab", "kaggle.com": "Kaggle", "huggingface.co": "Hugging Face" }[host];
     return `on ${name ?? host}`;
   };
+  /** One of today's steps: then the day goes on with this, and not the course. */
+  const planned = $derived(today.running && today.here?.ref === ref);
   const on_ = () => {
+    if (planned) return void today.on();
     if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true });
     if (place) void goOn(place);
     else if (d?.next) go(d.next.ref);
@@ -776,7 +780,14 @@
                 </Button>
               </div>{/if}
             <nav aria-label="Before and after">
-              {#if place}<button class="next" onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}>
+              {#if planned && today.after}<button class="next" onclick={() => void today.on()}>
+                  <small>Next today</small><span>
+                    {today.after.name}{today.after.kind === "questions" ? "" : `: ${today.after.title}`}
+                  </span>
+                </button>{:else if place}<button
+                  class="next"
+                  onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}
+                >
                   <small>{trip ? (ahead ? "Next on your route" : "Your route") : ahead ? "Next" : "The course"}</small>
                   <span>
                     {ahead

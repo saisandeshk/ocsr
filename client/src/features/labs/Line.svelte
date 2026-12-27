@@ -6,6 +6,7 @@
   import { fetchDoc } from "../lesson/docs";
   import type { Doc } from "../../../../shared/types";
   import { openDoc } from "../search/open";
+  import { today } from "../today/today.svelte";
   import { labs, verdict } from "./labs.svelte";
   let { ref, open }: { ref: string; /** All open tests pass, for the code as it is. */ open: boolean } = $props();
   const s = $derived(labs.state(ref));
@@ -57,6 +58,13 @@
     <span class="label">Next</span><span class="cut">
       {said && !said.ok ? "Submit it again" : "Submit it: the hidden tests have a look too"}
     </span><kbd aria-hidden="true">{pretty("Alt+Y")}</kbd><ArrowRight size={14} />
+  </button>{:else if !s.running && passed && today.here?.ref === ref && today.after}<button
+    class="next"
+    onclick={() => void today.on()}
+  >
+    <span class="label">Next today</span><span class="cut">{today.after.name}</span><kbd aria-hidden="true">
+      {pretty("Alt+G")}
+    </kbd><ArrowRight size={14} />
   </button>{:else if !s.running && passed && next}<button class="next" onclick={() => void openDoc(next!.ref)}>
     <span class="label">Next</span><span class="cut">{next.no}: {next.title}</span><ArrowRight size={14} />
   </button>{/if}

@@ -45,7 +45,7 @@
   const said = $derived(verdict(s));
   const ready = $derived(open ? open.passed === open.total : s.attempts[0]?.status === "pass");
   const VERBS: Record<LabAction, string> = {
-    test: d.lab!.tests ? "Running the open tests" : "Trying it",
+    test: "Trying it",
     submit: "Judging it",
     final: "Scoring it on the hidden data",
     grade: "Checking the report",
