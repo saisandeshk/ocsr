@@ -2,7 +2,7 @@
   // Over the tests that fail: what the one beside you has to say about it.
   import { Hand } from "@lucide/svelte";
   import { desk } from "../../core/desk.svelte";
-  import { html } from "../notes/markdown";
+  import { told } from "../notes/markdown";
   import { beside } from "./beside.svelte";
   let { path }: { path: string } = $props();
   const s = $derived(beside.said?.path === path ? beside.said : null);
@@ -11,7 +11,7 @@
 {#if s}<div class="beside" role="status">
     <Hand size={15} strokeWidth={1.75} />{#if s.text}<div
         {@attach (node: HTMLElement) => {
-          node.innerHTML = html(s!.text, desk.ws!.id);
+          node.innerHTML = told(s!.text, desk.ws!.id);
         }}
       ></div>{:else}<p>Looking at it</p>{/if}
   </div>{/if}

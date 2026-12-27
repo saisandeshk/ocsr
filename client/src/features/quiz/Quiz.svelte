@@ -14,7 +14,7 @@
   import Button from "../../ui/Button.svelte";
   import { pretty, tip } from "../../ui/tip";
   import { onColor, paint } from "../notes/color";
-  import { html } from "../notes/markdown";
+  import { told } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { fail } from "../../core/toast.svelte";
@@ -78,7 +78,7 @@
   let version = $state(0);
   const draw = (text: string) => (node: HTMLElement) => {
     void version;
-    node.innerHTML = html(text, ws);
+    node.innerHTML = told(text, ws);
     paint(node);
   };
   const asked = (i: Item) => i.q + (i.code ? `\n\n\`\`\`${i.lang ?? ""}\n${i.code}\n\`\`\`` : "");

@@ -106,8 +106,10 @@ export class Workspaces {
     const blank = name === "Untitled" && !o.sources?.length && this.all().find((w) => this.blank(w));
     if (blank) return blank;
     const stem = slug(name);
+    // One that lies in the trash keeps its name too: its questions, walks and results are kept under it, and it can come back.
+    const gone = new Set((existsSync(trash) ? readdirSync(trash) : []).map((f) => f.replace(/--\d+$/, "")));
     let id = stem;
-    for (let n = 2; existsSync(join(base, id)); n++) id = `${stem}-${n}`;
+    for (let n = 2; existsSync(join(base, id)) || gone.has(id); n++) id = `${stem}-${n}`;
     mkdirSync(join(base, id), { recursive: true });
     // No two are made at the same moment: the history knows a workspace by it.
     const now = (this.made = Math.max(Date.now(), this.made + 1));

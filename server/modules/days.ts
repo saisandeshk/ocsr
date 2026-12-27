@@ -42,7 +42,7 @@ export default function (app: App) {
   let names = { of: null as unknown, stamp: 0, by: new Map<string, Named>() };
   const named = (ref: string): Named | undefined => {
     if (ref.startsWith("made/")) {
-      const m = app.use<Maker>("made").list().find((x) => x.ref === ref); // prettier-ignore
+      const m = app.use<Maker>("made").one(ref);
       return m && ({ ref, kind: "problem", title: m.title, under: m.about.of, topics: [] } as unknown as Named);
     }
     const mine = app.use<Courses>("courses");
