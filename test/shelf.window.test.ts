@@ -19,7 +19,8 @@ after(async () => {
   await a?.browser.close();
   await d?.stop();
 });
-const marks = async () => (await d.api("GET", "/progress")).data.marks as Record<string, { read?: number }>;
+const marks = async () =>
+  (await d.api("GET", "/progress")).data.marks as Record<string, { read?: number; done?: number }>;
 const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 async function until(what: () => Promise<unknown>, why: string) {
   for (const end = Date.now() + 5000 * patience; !(await what());) {
@@ -154,6 +155,16 @@ test("practice has a page of its own: found by a word, opened with Enter, and th
   await begun.getByRole("button", { name: "Done: " + made }).click();
   await begun.waitFor({ state: "detached" });
   await p.getByText("You have done 1 of them.").waitFor();
+});
+test("from anywhere one key leads to something that is not solved", async () => {
+  // There is only one thing to solve here, and it is not solved any more.
+  const [only] = (await d.api("GET", "/atlas")).data.topics["c-programming"].projects[0].steps;
+  await until(async () => (await marks())[only.ref]?.done, "what was ticked off has arrived");
+  await d.api("PATCH", "/progress", { [only.ref]: { done: false } });
+  await a.go("/courses");
+  await until(async () => !(await marks())[only.ref]?.done, "it is open again");
+  await press("Alt+Shift+s");
+  await title(RegExp.escape(only.title));
 });
 test("whoever holds Alt sees the keys, until they let go", async () => {
   const p = a.page;

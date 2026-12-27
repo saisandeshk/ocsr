@@ -32,8 +32,9 @@ command(
   {
     ...all,
     id: "practice.any",
-    title: "Any problem that I have not solved",
-    also: "random surprise",
+    title: "Surprise me with a problem",
+    also: "random any exercise not solved practise",
+    keys: "Alt+Shift+S",
     icon: Dices,
     run: async () => {
       await Promise.all([roadmap.load(), loadProgress()]);

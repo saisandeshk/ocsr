@@ -41,7 +41,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "All practice in one place",
         keys: "Alt+P",
-        text: "Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and Surprise me picks one for you. The parts of a course say what to practise them with.",
+        text: "Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and Surprise me (Alt Shift S, from anywhere) picks one for you. The parts of a course say what to practise them with.",
         try: { label: "Open practice", run: () => go("/practice") },
       },
       {

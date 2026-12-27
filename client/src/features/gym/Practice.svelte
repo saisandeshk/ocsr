@@ -218,7 +218,9 @@
                   {level || "Any level"}<ChevronDown size={13} strokeWidth={1.75} />
                 </Button>{/snippet}
             </Menu>{/if}
-          <Button icon={Dices} onclick={surprise}>Surprise me</Button>
+          <Button icon={Dices} label="One that you have not solved" keys="Alt+Shift+S" onclick={surprise}>
+            Surprise me
+          </Button>
         </div>
       </div>
       {#if text}
