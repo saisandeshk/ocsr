@@ -9,6 +9,7 @@ import { gather, listed, outline, outlines, wordsOf } from "../server/modules/wa
 import { chosen, heard } from "../server/modules/walks/index.ts";
 import { type Desk, openApp, patience, startDesk } from "./lib/desk.ts";
 import { forge } from "./lib/forge.ts";
+import { line } from "./lib/line.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const model = `import torch
@@ -514,6 +515,47 @@ test(
       );
     } finally {
       await a.browser.close();
+    }
+  },
+);
+
+test(
+  "a stop that one goes to without a line shows its place as soon as there is one",
+  { timeout: 60_000 * patience },
+  async () => {
+    await d.api("PATCH", "/prefs", { ask: { using: "claude" } });
+    const { id } = (await d.api("POST", "/workspaces", { name: "Far away" })).data;
+    put(join(d.home, "workspaces", id, "small"));
+    await d.api("POST", "/walks/" + id, { root: "small" });
+    const way = await line(d.port, "here");
+    const { page: p, ...a } = await openApp({ ...d, base: way.base }, { theme: "dark" });
+    p.setDefaultTimeout(8000 * patience);
+    try {
+      await a.go("#/w/" + id);
+      await p.locator(".ide").first().waitFor();
+      await p.keyboard.press("Alt+Shift+G");
+      await p.getByRole("option", { name: /Around small/ }).click();
+      const walk = p.getByRole("region", { name: "A walk through the code" });
+      await walk.getByRole("button", { name: /It counts to four/ }).click();
+      const marked = p.locator(".monaco-editor .walk-edge");
+      await marked.first().waitFor();
+      way.drop();
+      await walk.getByRole("button", { name: "Next" }).click();
+      await walk.getByRole("heading", { name: "One number comes out" }).waitFor();
+      await p.getByText("not answering").first().waitFor();
+      await marked.first().waitFor({ state: "detached" });
+      assert.equal(await walk.getByText("is not here any more").count(), 0, "nobody can know that now");
+      way.mend();
+      await p.getByRole("tab", { name: "model.py", selected: true }).waitFor();
+      await marked.nth(2).waitFor();
+      const seen = async () => ((await d.api("GET", "/walks/" + id)).data as WalkLine[])[0].seen;
+      for (let i = 0; (await seen()) < 2; i++) {
+        assert.ok(i < 200, "and it is known that they were there");
+        await p.waitForTimeout(25);
+      }
+    } finally {
+      await a.browser.close();
+      way.close();
     }
   },
 );

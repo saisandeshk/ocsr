@@ -56,7 +56,10 @@
     const again = () => version++;
     const off = [
       on("walk", (e: { id: string }) => e.id === id && void load()),
-      on("reconnected", () => void load()),
+      on("reconnected", () => {
+        void load();
+        if (late) turn++;
+      }),
       onColor(again),
       onMath(again),
     ];
@@ -69,6 +72,8 @@
   let turn = $state(0);
   /** The file of this stop, when it was not there. */
   let missing = $state("");
+  /** There was no line when its text was asked for. */
+  let late = false;
   const front = $derived(active);
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
   /** The editor has its texts again. After a start its tabs are there first, and which of them is in front a little later. */
@@ -83,7 +88,8 @@
       now = walks.place(s);
       void walks.show(s, { still: !moved, here: () => here }).then((wrong) => {
         if (!here) return;
-        lost = wrong;
+        late = wrong === null;
+        lost = wrong ?? "";
         missing = wrong && !ide.known.has(s.path) ? s.path : "";
         now = walks.place(s);
         version++; // now it is known which words of the text stand in these lines

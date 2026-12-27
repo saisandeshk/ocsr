@@ -76,9 +76,10 @@ class Walks {
   }
 
   private turn = 0;
-  /** Opens the place of a stop and marks its lines. Says why when that is not possible. `still`: for somebody who has not moved, so
+  /** Opens the place of a stop and marks its lines. Says why when that is not possible, and null when its text has not come: the line
+   *  is gone, and that has been said. `still`: for somebody who has not moved, so
    *  another file that is in front stays there; `here`: whether it is still wanted when the file has come. */
-  async show(s: Stop, o: { still: boolean; here: () => boolean }): Promise<string> {
+  async show(s: Stop, o: { still: boolean; here: () => boolean }): Promise<string | null> {
     const turn = ++this.turn;
     if (!ide.known.has(s.path)) {
       const there = await this.there(s.path);
@@ -95,7 +96,7 @@ class Walks {
     const lines = this.linesOf(s);
     const at = lines && whereNow(lines, s);
     this.leave();
-    if (!at) return lines ? CHANGED : "";
+    if (!at) return lines ? CHANGED : follow ? null : "";
     this.mark(s, at);
     if (!follow || ide.active !== s.path) return "";
     // Where they are now is known only from the text. When the editor itself is still on its way, it goes there as soon as it comes.
@@ -115,7 +116,7 @@ class Walks {
     // A folder that has never been opened is not known yet.
     return api.get(`/workspaces/${ws}/names`).then(
       (all: string[]) => all.includes(path),
-      () => false,
+      () => true, // nobody could say; whoever opens it hears why
     );
   }
   /** The stop whose lines are marked. */
