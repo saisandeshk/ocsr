@@ -7,7 +7,11 @@ difficulty: Intermediate
 
 ## Statement
 
-Some long sums fold up like a telescope: each term takes away what another one has added, and only the two ends are left. A classic is $\frac{1}{1 \cdot 3} + \frac{1}{2 \cdot 4} + \frac{1}{3 \cdot 5} + \dots$ Its terms do not look like differences, but they are:
+Some long sums fold up like a telescope: each term takes away what another one has added, and only the two ends are left. Here is one:
+
+$$\frac{1}{1 \cdot 3} + \frac{1}{2 \cdot 4} + \frac{1}{3 \cdot 5} + \dots$$
+
+Its terms do not look like differences, but they are:
 
 $$\frac{1}{k(k+d)} = \frac{1}{d}\left(\frac{1}{k} - \frac{1}{k+d}\right)$$
 
@@ -36,7 +40,8 @@ print(float(gap_sum(10**12, 2)))
 ### Rules
 
 - `lag` is at least 1, and `n` at least 0. A sum of no terms is 0.
-- `telescoped` calls `b` at most `2 * lag` times, whatever `n` is, and also with an `n` smaller than `lag` it is right.
+- `telescoped` calls `b` at most `2 * lag` times, whatever `n` is.
+- `n` may be smaller than `lag`.
 - `telescoped` only adds and subtracts what `b` gives, so fractions stay fractions.
 
 ### Hints

@@ -68,9 +68,9 @@ The output number $i$ is $\sum_j a_{ij} x_j$. For a fixed $i$, this is the dot p
 
 From the column form one reads off at once that
 
-$$A(x + \delta\, e_j) = A x + \delta\, a_{\cdot j}$$
+$$A(x + \delta\, e_j) = A x + \delta\, a_j$$
 
-where $e_j$ has a 1 at place $j$ and zeros elsewhere. The change of the output does not depend on where one starts. Exactly this makes a map linear, and a network with a ReLU in the middle does not have it. So the trick works for one layer and not through the whole network.
+where $e_j$ has a 1 at place $j$ and zeros elsewhere, and $a_j$ is column $j$. The change of the output does not depend on where one starts. Exactly this makes a map linear, and a network with a ReLU in the middle does not have it. So the trick works for one layer and not through the whole network.
 
 The vectors $Ax$ for all possible $x$ are all mixtures of the columns. What lies outside of them, no input can reach. This set is called the column space.
 
