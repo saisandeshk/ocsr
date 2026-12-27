@@ -91,7 +91,7 @@ In `shift_matrix` two index arrays name the columns of the sines and of the cosi
 
 The row stands on the left of the matrix here, because the positions are rows. If you write the map for a column on the right, you get the transpose, which turns the other way. For $k$ and $-k$ the two matrices are each other's transpose, so a test with only the norm would not notice.
 
-Later models went one step further. Instead of adding the position to the vectors, [RoPE](txf-modern-rope-scaling) turns queries and keys by these same angles. Then the score depends only on the distance of two words.
+Later models went one step further. Instead of adding the position to the vectors, [RoPE](seq-embeddings-rope) turns queries and keys by these same angles. Then the score depends only on the distance of two words.
 
 ## Afterwards
 

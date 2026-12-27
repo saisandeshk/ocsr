@@ -10,6 +10,7 @@ starter does not pass, and the problems that build on the solution still work. T
 TrenTorch-Web-Dev). Needs a Python with pytest and what the problems import.
 """
 
+import ast
 import concurrent.futures as cf
 import functools
 import os
@@ -153,18 +154,23 @@ def examples(name: str, page: str, solution: str) -> list[str]:
     if not found and text(name, "tests.py"):
         bad.append("no example with its output that can be run")
     for code, want in found:
-        # Names that no example uses: it runs in the same globals.
-        body = "import ast as _ast, numpy as np\nfrom solution import *\n_tree = _ast.parse(" + repr(code) + """)
-_last = _tree.body.pop() if _tree.body and isinstance(_tree.body[-1], _ast.Expr) else None
-exec(compile(_tree, 'x', 'exec'), globals())
-if _last is not None:
-    _value = eval(compile(_ast.Expression(_last.value), 'x', 'eval'), globals())
-    if _value is not None: print(_value)
+        # The example gets a namespace of its own: it may use any name, also those of this little program.
+        body = "import ast\nsrc = " + repr(code) + """
+own = {}
+exec('import numpy as np\\nfrom solution import *', own)
+t = ast.parse(src)
+last = t.body.pop() if t.body and isinstance(t.body[-1], ast.Expr) else None
+exec(compile(t, 'x', 'exec'), own)
+if last is not None:
+    v = eval(compile(ast.Expression(last.value), 'x', 'eval'), own)
+    if v is not None: print(v)
 """
         with tempfile.TemporaryDirectory() as d:
             lay(Path(d), name, solution, "")
             r = subprocess.run([sys.executable, "-c", body], cwd=d, capture_output=True, text=True, timeout=120)
-        if r.stdout.rstrip() != want.rstrip():
+        if r.returncode:
+            bad.append(f"an example crashes: {r.stderr.strip()[-300:]}")
+        elif r.stdout.rstrip() != want.rstrip():
             bad.append(f"an example prints {r.stdout.rstrip()[-300:] or r.stderr.strip()[-300:]!r}, the page says {want.rstrip()[:300]!r}")
     return bad
 
@@ -214,6 +220,10 @@ def check(name: str) -> list[str]:
     good, wrong, said = run(name, solution, tests)
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
+    try:
+        ast.parse(starter)
+    except SyntaxError as e:
+        bad.append(f"the starter is not Python: {e}")
     p, f, _ = run(name, starter, tests)
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
