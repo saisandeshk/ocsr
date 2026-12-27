@@ -74,7 +74,9 @@ def users(name: str) -> list[str]:
     except subprocess.CalledProcessError:
         return []
     dirs = {h.split(":", 1)[1].rsplit("/", 1)[0] for h in hits.splitlines()}
-    return sorted(n for n, d in problems().items() if d in dirs and n != name)
+    # One that was written anew may stand on its own feet now.
+    still = lambda n: any(re.search(rf"load_solution\(\s*[\"']{re.escape(name)}[\"']", text(n, f) or "") for f in ("solution.py", "tests.py"))
+    return sorted(n for n, d in problems().items() if d in dirs and n != name and still(n))
 
 
 def lay(at: Path, name: str, solution: str, tests: str) -> None:
