@@ -83,10 +83,12 @@ test("history follows a renamed file, and a new workspace of the same name start
   await put(w, "b.c", "");
   assert.equal((await d.api("POST", `/workspaces/${w}/files`, { do: "move", path: "b.c", to: "src/a.c" })).status, 409);
   const { trash } = (await d.api("DELETE", `/workspaces/${w}`)).data;
+  // The one in the trash keeps its folder's name, for all that is kept under it.
   const again = await make("names");
-  assert.equal(again, w);
-  assert.equal((await past(w, "src/a.c")).length, 0);
+  assert.notEqual(again, w);
+  assert.equal((await past(again, "src/a.c")).length, 0);
   const back = (await d.api("POST", `/trash/${trash}/restore`)).data.id;
+  assert.equal(back, w);
   assert.equal((await past(back, "src/a.c")).length, 2);
 });
 test("a file keeps its mode, its other names, its encoding and its line ends", async () => {
