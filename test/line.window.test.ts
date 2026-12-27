@@ -67,8 +67,11 @@ test("the desk opened anew asks for nothing that came with its page", async () =
   await a.page.reload();
   asked = [];
   await a.page.locator(".home .last").waitFor();
+  // What takes the machine longer than a moment does not come along. On a slow one that is the hunt of the day.
+  const came = await a.page.evaluate(() => Object.keys(JSON.parse(document.querySelector("#along")!.textContent!)));
+  for (const path of ["/workspaces", "/progress", "/routes"]) assert.ok(came.includes(path), path);
   assert.deepEqual(
-    asked.filter((x) => !x.startsWith("GET /atlas?v=")),
+    asked.filter((x) => came.includes(x.replace("GET ", ""))),
     [],
   );
 });

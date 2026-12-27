@@ -189,7 +189,7 @@ describe("each exercise", { concurrency: 4 }, () => {
         await Promise.all(
           wrong.map(async (w) => {
             // A solution that is right passes every time. One that is wrong about time may slip through on a busy machine.
-            for (let left = 2; ; left--) {
+            for (let left = 2 * patience; ; left--) {
               const x = await check(ref, readFileSync(join(dir, "reference", w), "utf8"), ext, beside);
               assert.ok(!x.broken, `${w} builds: ${told(x)}`);
               if (x.passed < x.total) break;

@@ -129,7 +129,10 @@ test("another question in the palette shows its answers from the first one on", 
   await keyboard.press("Escape");
 });
 
-test("a sentence somebody remembers is found first where it was said word for word", async () => {
+/** The lessons of the courses are not public, and so not on every machine. */
+const lessons = async () => (await d.api("GET", "/content")).data.sources.every((x: any) => x.here);
+test("a sentence somebody remembers is found first where it was said word for word", async (t) => {
+  if (!(await lessons())) return t.skip("the courses are not here");
   const { keyboard } = a.page;
   await a.go("/");
   const at = [
@@ -276,7 +279,8 @@ test("the keys of a page leave with it", async () => {
   assert.match(a.page.url(), /#\/map/);
 });
 
-test("F6 goes from what is read to the code and back, and a button that one has gone to keeps the keys", async () => {
+test("F6 goes from what is read to the code and back, and a button that one has gone to keeps the keys", async (t) => {
+  if (!(await lessons())) return t.skip("the courses are not here");
   const { keyboard } = a.page;
   const lesson = { id: "s", kind: "lesson", ref: "computer-systems/creating-processes-with-fork", title: "fork" };
   const notes = { id: "n", kind: "notes", title: "Notes" };
