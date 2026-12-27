@@ -1,6 +1,6 @@
 // Every program with one mistake that there is, made out of what lies in content/hunts/ and of the material on this machine.
 //   typical.yaml   mistakes that were written down beside the solutions of our own tests (content/tests/<exercise>/reference/wrong-*)
-//   made.jsonl     small changes to the solutions of TrenTorch, found by content/hunts/make.ts
+//   made.jsonl     small changes to the solutions of TrenTorch's problems, found by content/hunts/make.ts
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -10,7 +10,7 @@ import { langOf } from "../../../shared/syntax.ts";
 import type { Lang } from "../../../shared/types.ts";
 import { root } from "../../config.ts";
 import type { Library } from "../content/library.ts";
-import { folderOf } from "../content/problem.ts";
+import { solutionsOf } from "../content/problem.ts";
 
 /** One line of made.jsonl. `of`: the beginning of the SHA-256 of the solution it belongs to. */
 export type Made = {
@@ -97,10 +97,10 @@ function made(lib: Library): HuntAt[] {
     .filter(Boolean)
     .map((l) => JSON.parse(l) as Made)
     .filter((m) => t.problems[m.ref]);
-  const path = (ref: string) => folderOf(t.problems[ref]) + "solution.py";
-  const solutions = tree.many([...new Set(all.map((m) => path(m.ref)))]);
+  const refs = [...new Set(all.map((m) => m.ref))];
+  const solutions = solutionsOf(refs.map((ref) => t.problems[ref]), tree, lib.own); // prettier-ignore
   return all.flatMap((m) => {
-    const right = solutions.get(path(m.ref));
+    const right = solutions.get(m.ref);
     // The solution has been changed since: the sentence may say something about it that is no longer so.
     if (!right || !sha(right).startsWith(m.of) || right.slice(m.at, m.at + m.old.length) !== m.old) return [];
     return [
