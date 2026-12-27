@@ -1,3 +1,4 @@
+@import "../../ui/drawn.css";
 /* How a lesson looks. The HTML comes from the server (server/modules/content/HTML.md names every class).
    One text with a clear order, not a stack of cards: space and weight carry the structure, hairlines set things apart,
    and only what you act on (code, a question to stop at) gets a surface of its own. All sizes follow the reading size. */
@@ -618,6 +619,10 @@
   margin: 1.35em 0 1.75em;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+.lesson .code > .drawn {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
 }
 .lesson .cut {
   color: var(--ink-4);
