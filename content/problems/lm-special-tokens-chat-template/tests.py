@@ -6,7 +6,7 @@ _module = load_solution(__file__)
 render_chat, split_on_specials = _module.render_chat, _module.split_on_specials
 
 
-def test_one_message():
+def test_one_message_with_its_marks():
     assert render_chat([{"role": "user", "content": "Hi"}]) == "<|user|>\nHi<|end|>\n"
 
 
