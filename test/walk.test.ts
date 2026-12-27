@@ -478,7 +478,27 @@ test(
       await p.keyboard.press("Control+z");
       await walk.getByRole("alert").waitFor({ state: "detached" });
       await marked("def forward", 3);
-      assert.deepEqual(a.errors, []);
+      // A whole file is gone, and comes back.
+      const other = join(dirname(file), "train.py");
+      rmSync(other);
+      await p.getByRole("tab", { name: "train.py" }).locator(".gone").waitFor();
+      await walk.getByRole("button", { name: "Back" }).click();
+      await walk.getByRole("alert").getByText("small/train.py is not here any more.").waitFor();
+      writeFileSync(other, train);
+      await walk.getByRole("alert").waitFor({ state: "detached" });
+      await marked("for step in", 3);
+      // Whoever looks at something else is left there, until they ask for the place.
+      await p.getByRole("tab", { name: "model.py" }).click();
+      await p.getByRole("tab", { name: "model.py", selected: true }).waitFor();
+      await p.waitForTimeout(400);
+      await p.getByRole("tab", { name: "model.py", selected: true }).waitFor();
+      await walk.getByRole("button", { name: "train.py 4–6" }).click();
+      await marked("for step in", 3);
+      // The editor has asked for the file that was gone.
+      assert.deepEqual(
+        a.errors.filter((e) => !/404 .*small\/train\.py$/.test(e)),
+        [],
+      );
     } finally {
       await a.browser.close();
     }
