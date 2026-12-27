@@ -56,18 +56,20 @@ export default function (app: App) {
    *  owner's own files may have put other folders first on the path by then. */
   function entering(cwd: string, shell: string, chosen?: string) {
     const python = chosen && existsSync(chosen) ? chosen : venv(cwd);
-    if (!python) return;
-    const bin = dirname(python);
     const fish = shell === "fish";
-    const script = join(bin, fish ? "activate.fish" : "activate");
-    const from = script.startsWith(cwd + sep) ? relative(cwd, script) : script;
-    if (existsSync(script)) return ` ${fish ? "source" : "."} ${quote(from)}\r`;
-    // One that conda made has nothing to read: its programs come first, and that is all there is to it.
-    return python === chosen
-      ? fish
-        ? ` set -x PATH ${quote(bin)} $PATH\r`
-        : ` PATH=${quote(bin)}:$PATH\r`
-      : undefined;
+    const first = (dir: string) => (fish ? `set -x PATH ${quote(dir)} $PATH` : `PATH=${quote(dir)}:$PATH`);
+    const steps: string[] = [];
+    if (python) {
+      const script = join(dirname(python), fish ? "activate.fish" : "activate");
+      const from = script.startsWith(cwd + sep) ? relative(cwd, script) : script;
+      if (existsSync(script)) steps.push(`${fish ? "source" : "."} ${quote(from)}`);
+      // One that conda made has nothing to read: its programs come first, and that is all there is to it.
+      else if (python === chosen) steps.push(first(dirname(python)));
+    }
+    // Where the labs of a course are worked on, `lab` is the course's own program (modules/labs).
+    const own = join(cwd, ".ocsr/bin");
+    if (existsSync(own)) steps.push(first(own));
+    return steps.length ? ` ${steps.join("; ")}\r` : undefined;
   }
   const write = (s: Shell, text: string) => {
     if (s.held === undefined) s.tty.write(text);

@@ -36,8 +36,10 @@ export type LabState = {
   /** What the last action said, in its own words. */ said?: string;
   /** Which stage of the course's library it can begin with. */ stage?: string | null;
   /** Its Python is not on this machine: what to type to get it. */ lacks?: string;
+  /** It runs on a machine with a graphics card, and nothing here says where that is: what the course calls it. */
+  away?: string;
 };
-export const blankLab: Omit<LabState, "lacks"> = {
+export const blankLab: Omit<LabState, "lacks" | "away"> = {
   begun: false,
   passed: false,
   decides: "submit",

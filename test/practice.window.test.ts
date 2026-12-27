@@ -65,6 +65,9 @@ test("a check is there again after the desk was started anew, and steps back whi
   await open();
   await page.keyboard.press("Alt+t");
   await shown(page, says().filter({ hasText: /^\s*1 of 2 pass\s*$/ }));
+  // What is open is written down a moment later.
+  for (let i = 0; i < 50 && (await d.api("GET", "/workspaces/" + ws)).data.ide.panel !== "tests"; i++)
+    await page.waitForTimeout(50);
   await d.stop();
   d = await startDesk({ home });
   await a.browser.close();

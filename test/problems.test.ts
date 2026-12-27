@@ -1,0 +1,87 @@
+// The problems that were worked over for this desk (content/problems): each stands in the place of one of TrenTorch's, its page is
+// made without faults, and nothing is missing on it. Whether their programs are right is what content/problems/check.py tries.
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { Library } from "../server/modules/content/library.ts";
+import { problemDoc, solutionOf } from "../server/modules/content/problem.ts";
+import { Folder } from "../server/modules/content/sources.ts";
+import { root } from "./lib/desk.ts";
+import { scratch } from "./lib/scratch.ts";
+
+const dir = join(root, "content/problems");
+// Python may have left a folder of its own (__pycache__) beside them.
+const names = readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() && !e.name.startsWith("_") ? [e.name] : [],
+);
+const FILES = ["README.md", "starter.py", "tests.py", "solution.py", "problem.json"];
+const read = (name: string, file: string) =>
+  existsSync(join(dir, name, file)) ? readFileSync(join(dir, name, file), "utf8") : "";
+/** Says at once what is wrong with all of them, and not only with the first. */
+const none = (faults: string[]) => assert.deepEqual(faults, []);
+
+test("each folder has a page, and only files that the desk looks for", () => {
+  assert.ok(names.length);
+  none(names.filter((n) => !read(n, "README.md")));
+  none(names.flatMap((n) => readdirSync(join(dir, n)).flatMap((f) => (FILES.includes(f) ? [] : [`${n}/${f}`]))));
+});
+
+test("the starter names what is to be written, and gives nothing away", () => {
+  const defs = (text: string) => [...text.matchAll(/^(?:def|class) ([A-Za-z]\w*)/gm)].map((m) => m[1]);
+  for (const n of names) {
+    const starter = read(n, "starter.py");
+    if (!starter) continue;
+    assert.match(starter, /^ +\.\.\.$/m, `${n}: something is left to write`);
+    assert.doesNotMatch(starter, /^\s*#|TODO/m, `${n}: a comment stands in the starter`);
+    const solved = defs(read(n, "solution.py"));
+    none(defs(starter).flatMap((d) => (solved.includes(d) ? [] : [`${n}: the solution has no ${d}`])));
+  }
+});
+
+test("the tests have names that say what they try", () => {
+  const faults: string[] = [];
+  for (const n of names) {
+    const tests = [...read(n, "tests.py").matchAll(/^def test_(\w+)/gm)].map((m) => m[1]);
+    if (!read(n, "tests.py")) continue;
+    assert.ok(tests.length >= 4, `${n} has ${tests.length} tests`);
+    assert.equal(new Set(tests).size, tests.length, `${n}: two tests of one name, and Python runs only the last`);
+    faults.push(...tests.filter((t) => t.split("_").length < 3).map((t) => `${n}: ${t}`));
+  }
+  none(faults);
+});
+
+test("every page is made without faults and has all its parts", async (t) => {
+  const nowhere = { path: join(scratch("ocsr-problems"), "nowhere") };
+  const lib = new Library(scratch("ocsr-problems"), {
+    ...{ courses: nowhere, roadmap: nowhere, oser: nowhere, atlas: nowhere },
+  });
+  const { trentorch } = lib.index;
+  const tree = lib.trees.trentorch;
+  if (!trentorch || !tree) return t.skip("TrenTorch is not on this machine");
+  const own = new Folder(root, ["content/problems"], true);
+  const faults: string[] = [];
+  for (const n of names) {
+    const p = trentorch.problems[`trentorch/${n}`];
+    if (!p) {
+      faults.push(`${n}: TrenTorch has no problem of this name`);
+      continue;
+    }
+    const doc = await problemDoc(trentorch, p, tree, own, []);
+    const why = await solutionOf(trentorch, p, tree, own);
+    const wrong = (yes: boolean, what: string) => yes && faults.push(`${n}: ${what}`);
+    for (const { faults: f } of [doc, why] as any[]) {
+      for (const x of f.dead) faults.push(`${n}: a link to nowhere, ${x}`);
+      for (const x of f.broken) faults.push(`${n}: a formula that cannot be set, ${x}`);
+    }
+    wrong(!doc.by?.includes("reworked"), "the page is still TrenTorch's");
+    for (const id of ["task", "hints", "check"])
+      wrong(!doc.toc.some((x) => x.id === id), `nothing stands under "${id}"`);
+    for (const h of ["Example", "Rules"]) wrong(!new RegExp(`<h3[^>]*>${h}s?<`).test(doc.html), `no ${h}`);
+    const hints = [...doc.html.matchAll(/<details class="hint"><summary>(.*?)<\/summary>/g)].map((m) => m[1]);
+    wrong(!hints.length || hints.some((h, i) => !h.startsWith(`Hint ${i + 1}: `)), `hints: ${hints.join(", ")}`);
+    wrong(doc.questions.length < 2, "fewer than two questions for later");
+    wrong(!why.html, "no explanation");
+  }
+  none(faults);
+});

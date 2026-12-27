@@ -213,7 +213,7 @@ export default function (app: App) {
     const path = pathOf(h);
     if (!here(h, workspace) || again) {
       const files: Record<string, string> = { [h.file]: h.texts().wrong };
-      const doc = await lib.doc(h.ref);
+      const doc = await lib.theirs(h.ref);
       for (const f of doc.files ?? []) if (f.role === "tests") files[f.path] = f.text;
       const to = inside(spaces.dir(workspace), h.folder);
       if (again) history.keep(workspace, path, { why: "Begun again" });
@@ -303,7 +303,7 @@ export default function (app: App) {
   async function page(h: HuntAt, workspace?: string): Promise<HuntPage> {
     const marks = progress.all();
     const c = card(h, marks);
-    const d = await lib.doc(h.ref);
+    const d = await lib.theirs(h.ref);
     const over = c.state === "found" || c.state === "shown";
     const other = spaces.list().find((s) => s.id !== workspace && here(h, s.id));
     const next = over ? after(h) : undefined;

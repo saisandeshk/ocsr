@@ -445,6 +445,14 @@ export class Library {
     );
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }
+  /** A problem as TrenTorch has it, also when it was worked over for this desk. The programs with a mistake were made from its own
+   *  solution, and only its own tests fit them. */
+  async theirs(ref: string): Promise<Doc> {
+    const t = this.index.trentorch;
+    const q = t?.problems[ref];
+    if (!q || !this.own.has(`content/problems/${ref.slice("trentorch/".length)}`)) return this.doc(ref);
+    return problemDoc(t!, q, this.trees.trentorch!, new Folder(join(root, "content"), []), this.topics(ref));
+  }
   async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
     if (ref.startsWith("made/") && this.made) return this.made().solution(ref);
     if ([this.index.oser, this.index.own].some((o) => o?.refs[ref])) {

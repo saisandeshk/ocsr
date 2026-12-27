@@ -101,6 +101,7 @@ class Watch:
     def pytest_collection_finish(self, session): self.told = True; self.send({"count": len(session.items)})
     def pytest_runtest_logstart(self, nodeid):
         self.compared, self.calls = None, []
+        if (kit := sys.modules.get("kit")) and hasattr(kit, "last"): kit.last = {}
         if not self.failed: ocsr_shapes.anew()
 
     # What the lines of the solution made: in the first test that fails, which is the one that is looked at, or in the last.
@@ -143,6 +144,8 @@ class Watch:
         if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
         if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
         if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
+        # The kit of the labs in C starts the reader's program itself, and knows what it gave it.
+        given = getattr(sys.modules.get("kit"), "last", None) or {}; t.update({k: str(given[k])[:4000] for k in ("args", "stdin", "call", "returned") if given.get(k)})
         if self.compared and isinstance(e, AssertionError): t["op"], t["got"], t["want"] = self.compared
         elif isinstance(e, AssertionError):
             # numpy's own checks know both sides; "assert np.isclose(f(x), y)" has them in the source.

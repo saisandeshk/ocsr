@@ -94,11 +94,14 @@ test("a day goes from the lesson over its lab to three questions, with one key",
 test("another lesson can follow, and what was left in the middle comes first the next time", async () => {
   await a.page.getByRole("button", { name: "One lesson more" }).click();
   await until(heading, "Letters in a Row");
-  assert.equal(await bar(), "3/6");
+  await until(bar, "3/6");
   await a.go("#/");
-  assert.deepEqual((await steps()).slice(3), [
-    "now: Lesson 1.2, Letters in a Row",
-    "later: Lab 1B, Enough Light",
-    "later: Three questions, about Letters in a Row",
-  ]);
+  await until(
+    async () => (await steps()).slice(3),
+    [
+      "now: Lesson 1.2, Letters in a Row",
+      "later: Lab 1B, Enough Light",
+      "later: Three questions, about Letters in a Row",
+    ],
+  );
 });
