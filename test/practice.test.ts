@@ -93,7 +93,7 @@ test("a problem with cases speaks Python, and leads into the tests and not into 
   const doc = (await d.api("GET", "/doc/trentorch/sheet-top-characters")).data;
   await write(Object.fromEntries(doc.files.map((f: any) => [`${dir}/${f.path}`, f.text])));
   await write({ [`${dir}/solution.py`]: "def top_characters(s, k):\n    return None\n" });
-  const bad = (await check(`${dir}/solution.py`)).results.find((r) => r.ok === false && r.want)!;
+  const bad = (await check(`${dir}/solution.py`)).results.find((r) => r.ok === false && r.at)!;
   assert.equal(bad.got, "None");
   assert.match(bad.want!, /^\[\['\w', \d+\]/);
   assert.equal(bad.at?.path, `${dir}/tests.py`);

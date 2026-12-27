@@ -14,7 +14,9 @@ export type CaseProblem = {
 type Input = Record<string, any>;
 /** An answer to be shown in the picture. `as`: whether it is the right one or the reader's, where both are there. */
 export type Said = { value: unknown; label: string; as?: "ok" | "bad" };
-type Rule = (i: Input, a: any) => View | View[] | null;
+type Rule = ((i: Input, a: any) => View | View[] | null) & {
+  /** The answer is itself a place in the input. */ points?: true;
+};
 
 const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, k) => from + k);
 const sum = (l: number[]) => l.reduce((s, x) => s + x, 0);
@@ -54,10 +56,12 @@ const comes =
       first(i[of].length, (x, y) => to(i[of].slice(x, y + 1)) === a && (!long || y - x + 1 === long(i))),
     );
 /** The answer is a position in it, or several. */
-const place =
-  (of: string): Rule =>
-  (i, a) =>
-    cells(i[of], only((Array.isArray(a) ? a : [a]).filter((x) => isInt(x) && x >= 0 && x < i[of].length)));
+const place = (of: string): Rule =>
+  Object.assign(
+    (i: Input, a: any) =>
+      cells(i[of], only((Array.isArray(a) ? a : [a]).filter((x) => isInt(x) && x >= 0 && x < i[of].length))),
+    { points: true as const },
+  );
 /** The answer is a value in it, or several: each marks the first place where it stands, or all. */
 const value =
   (of: string, all = false): Rule =>
@@ -398,7 +402,7 @@ const course: Rule = (i) =>
 
 /* ── stretches of a line, and points ── */
 const spans = (spans: number[][], then?: number[][]): View | null =>
-  spans.length ? { kind: "spans", spans, then } : null;
+  spans.length ? { kind: "spans", spans, then: then && [{ spans: then }] } : null;
 const pairs = (a: number[], b: number[]) => a.map((x, k) => [x, b[k]]);
 /** Points between which nothing is drawn say less than their numbers when they are far out. */
 const near = (p: number[][]) => p.length > 0 && p.every((q) => q.every((x) => Math.abs(x) <= 60));
@@ -460,7 +464,10 @@ const RULES: Record<string, Rule> = {
   "merge-intervals": (i, a) =>
     spans(
       i.intervals,
-      Array.isArray(a) && a.every((s) => Array.isArray(s) && s.length === 2 && s.every(isInt)) && a.length
+      Array.isArray(a) &&
+        a.length &&
+        a.length <= LARGE.spans &&
+        a.every((s) => Array.isArray(s) && s.length === 2 && s.every(isInt) && s[0] <= s[1])
         ? a
         : undefined,
     ),
@@ -1163,6 +1170,18 @@ function result(p: CaseProblem["function"], name: string, s: Said): View | null 
   return null;
 }
 
+/** Puts a second answer into the picture of the first. What is in both has a color of its own: only the rest is worth looking at. */
+function join(a: View, b: View) {
+  const single = (m: Mark) => !m.whole && !m.trail && m.as !== "q";
+  const [mine, theirs] = [a, b].map((v) => (v.marks ?? []).filter(single).flatMap((m) => m.on));
+  const both = new Set(mine.filter((x) => theirs.includes(x)));
+  const rest = [...(a.marks ?? []), ...(b.marks ?? []).filter((m) => m.as !== "q")].map((m) =>
+    single(m) ? { ...m, on: m.on.filter((x) => !both.has(x)) } : m,
+  );
+  a.marks = both.size ? [...rest, { on: [...both], as: "both" }] : rest;
+  if (a.kind === "spans" && b.kind === "spans" && b.then) a.then = [...(a.then ?? []), ...b.then];
+}
+
 /** The picture of an input, with the answers in it. Empty where a picture says nothing that the text does not. */
 export function picture(name: string, p: CaseProblem["function"], input: Input, said: Said[]): string {
   name = name.replace(/^sheet-/, "");
@@ -1178,14 +1197,13 @@ export function picture(name: string, p: CaseProblem["function"], input: Input, 
     try {
       v = look(s.value);
     } catch {}
+    // A right number is found again in the input. A wrong one may stand there as well, and yet the reader did not get it from there.
+    if (s.as === "bad" && p.returns === "int" && !rule?.points)
+      for (const x of v) x.marks = x.marks?.filter((m) => m.as === "q");
     for (const m of v.flatMap((x) => x.marks ?? [])) if (m.as !== "q" && s.as) m.as = s.as;
+    for (const t of v.flatMap((x) => (x.kind === "spans" && x.then) || [])) t.as = s.as;
     if (!k) views = v;
-    else
-      v.forEach(
-        (x, j) =>
-          views[j]?.kind === x.kind &&
-          (views[j].marks = [...(views[j].marks ?? []), ...(x.marks ?? []).filter((m) => m.as !== "q")]),
-      );
+    else v.forEach((x, j) => views[j]?.kind === x.kind && join(views[j], x));
   });
   const all = [...views, ...said.flatMap((s) => result(p, name, s) ?? [])].filter(fits);
   // One number in a box says no more than the number.

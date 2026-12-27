@@ -91,6 +91,9 @@
 .drawn .bad {
   --mark: var(--bad);
 }
+.drawn .both {
+  --mark: var(--ink-3);
+}
 .drawn .m {
   fill: color-mix(in srgb, var(--mark) 17%, transparent);
   stroke: var(--mark);

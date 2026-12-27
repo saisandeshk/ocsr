@@ -48,7 +48,7 @@ export default function (app: App) {
     if (!traced.has(lang)) throw new Fail(400, "The time machine records C, C++, Rust, Zig and Python.");
     say({ say: "building", path: r.path });
     // One of its tests: the same program, with the input, the folder or the call that the test gives it.
-    const t: Trial | undefined = m.test && (await app.use("practice").trial(id, r.path, m.test.id, m.test.cases));
+    const t: Trial | undefined = m.test && (await app.use("practice").trial(id, r.path, m.test));
     const args = words(t?.kind === "program" ? t.args : r.args);
     const stdin = (t?.kind === "program" ? t.stdin : r.stdin) ?? "";
     const place = t?.kind === "program" ? t.cwd : undefined;

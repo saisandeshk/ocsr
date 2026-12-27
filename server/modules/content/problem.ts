@@ -217,6 +217,30 @@ function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree): File[] {
   ];
 }
 
+/** What an answer to a problem with cases is judged with beside its tests (modules/practice/judged.ts). The solutions are in it, so none
+ *  of it is put into a workspace. */
+export type Judging = {
+  name: string;
+  problem: CaseProblem;
+  runtime: string;
+  solution: string;
+  /** The slow one that is surely right. */ brute?: string;
+  /** Milliseconds that its tests allow. */ limit: number;
+};
+export function judgingOf(p: ProblemAt, tree: Tree, own: Tree): Judging | null {
+  if (p.kind !== "cases") return null;
+  const { has, read } = filesAt(p, tree, own);
+  const problem = JSON.parse(read("problem.json")) as CaseProblem;
+  return {
+    name: p.ref.slice("trentorch/".length).replace(/^sheet-/, ""),
+    problem,
+    runtime: tree.read(web + "curriculum-build/cases-runtime.py"),
+    solution: read("solution.py"),
+    brute: has("brute.py") ? read("brute.py") : undefined,
+    limit: Math.max(100, Math.round((problem.limits?.timeMs ?? 1000) * 0.45)),
+  };
+}
+
 /** Front matter written by hand: a colon in a plain value, or an apostrophe in a quoted one, is not valid YAML. */
 const tidy = (head: string) =>
   head

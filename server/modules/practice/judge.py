@@ -1,4 +1,5 @@
-"""Calls the reader's function for a problem with cases, one input at a time, and says how it went. Used by smallest.py and growth.py.
+"""Calls the reader's function for a problem with cases, one input at a time, and says how it went. Used by smallest.py, own.py
+and growth.py.
 
 The question comes as JSON on standard input: the reader's file, and from TrenTorch the problem, its runtime, its solution and the slow
 solution that is surely right. Nothing of that is put into the reader's folder.
@@ -58,7 +59,9 @@ class Judge:
         self.solution = getattr(module("_solution", compile(q["solution"], "_solution.py", "exec"), "_solution.py"), self.name)
         self.brute = q.get("brute") and getattr(module("_brute", compile(q["brute"], "_brute.py", "exec"), "_brute.py"), self.name)
         self.path = q["path"]
-        sys.path.insert(0, os.path.dirname(self.path))
+        sys.path[:0] = [os.path.dirname(self.path), *q.get("above", [])]
+        # What the tests allow, in seconds. An answer that takes longer is wrong for them too.
+        self.limit = max(0.5, q.get("limit", 0) / 1000)
         with open(self.path, encoding="utf-8-sig") as f:
             self.code = compile(f.read(), self.path, "exec")
         self.known, self.looks = {}, None
@@ -102,20 +105,20 @@ class Judge:
         return self.known[key]
 
     def settled(self, args):
-        said = []
-        for fn in (self.solution, self.brute):
-            if not fn:
-                continue
-            self.lates = 0
-            signal.setitimer(signal.ITIMER_VIRTUAL, 0.3, 0.05)
-            try:
-                a, built = self.prepared(fn, args)
-                said.append(self.run._canon(self.run._finish(self.problem, fn(*a), built)))
-            except (Exception, Endless):
-                return None
-            finally:
-                signal.setitimer(signal.ITIMER_VIRTUAL, 0)
-        return (said[0],) if all(self.same(s, said[0]) for s in said) else None
+        said = [self.said(fn, args, 0.3) for fn in (self.solution, self.brute) if fn]
+        return said[0] if all(said) and all(self.same(s, said[0][0]) for (s,) in said) else None
+
+    def said(self, fn, args, limit):
+        """What one of the problem's own solutions gives, or None where it breaks or takes too long."""
+        self.lates = 0
+        signal.setitimer(signal.ITIMER_VIRTUAL, limit, 0.05)
+        try:
+            a, built = self.prepared(fn, args)
+            return (self.run._canon(self.run._finish(self.problem, fn(*a), built)),)
+        except (Exception, Endless):
+            return None
+        finally:
+            signal.setitimer(signal.ITIMER_VIRTUAL, 0)
 
     def same(self, got, want):
         try:
@@ -178,5 +181,11 @@ def python(v, most=1500):
     return s if len(s) <= most else s[:most] + " …"
 
 
-def ask():
-    return json.loads(sys.stdin.buffer.read())
+def begin():
+    """The question, and a way to answer it. What the reader's code prints or reads is kept away from both."""
+    out, q = os.fdopen(os.dup(1), "w"), json.loads(sys.stdin.buffer.read())
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    sys.stdin = open(os.devnull)
+    return q, lambda answer: print(json.dumps(answer), file=out, flush=True)

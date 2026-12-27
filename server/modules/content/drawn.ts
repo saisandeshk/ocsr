@@ -8,7 +8,8 @@ export type Mark = {
   on: (number | string)[];
   /** One outline around all of them, which stand next to each other. */ whole?: boolean;
   /** A line through them, in this order. */ trail?: boolean;
-  /** "q": what the question asks about. Without one it is the answer. */ as?: "ok" | "bad" | "q";
+  /** "q": what the question asks about. "both": what a wrong answer has in common with the right one. Without one it is the answer. */
+  as?: "ok" | "bad" | "both" | "q";
 };
 type Row = (number | string | boolean | null)[];
 export type View = { label?: string; marks?: Mark[] } & (
@@ -31,7 +32,11 @@ export type View = { label?: string; marks?: Mark[] } & (
       directed?: boolean;
       /** A word beside each node. */ says?: Row;
     }
-  | { kind: "spans"; spans: number[][]; then?: number[][] }
+  | {
+      kind: "spans";
+      spans: number[][];
+      /** What they become, in rows below them. */ then?: { spans: number[][]; as?: Mark["as"] }[];
+    }
   | { kind: "points"; points: number[][]; lines?: [number, number][] }
 );
 
@@ -66,8 +71,17 @@ function cells(v: View & { kind: "cells" }, room: number): Drawn {
     for (let i = 1; i < n; i++) body += line(`M${i * w + 0.5} ${y + 1}v${high - 1}`, "line");
     for (const m of v.marks ?? []) {
       const on = m.on.filter((i) => typeof i === "number" && i >= a && i < a + n) as number[];
+      // A wrong stretch lies within the outline of the right one where they overlap, so that both can be seen.
+      const d = m.as === "bad" ? 3 : 0;
       if (m.whole && on.length)
-        body += rect((Math.min(...on) - a) * w + 0.5, y + 0.5, on.length * w, high, kindOf(m), 6);
+        body += rect(
+          (Math.min(...on) - a) * w + 0.5 + d,
+          y + 0.5 + d,
+          on.length * w - 2 * d,
+          high - 2 * d,
+          kindOf(m),
+          6 - d,
+        );
       else for (const i of on) body += rect((i - a) * w + 0.5, y + 0.5, w, high, kindOf(m), 6);
     }
     for (let i = 0; i < n; i++) {
@@ -496,10 +510,10 @@ function graph(v: View & { kind: "graph" }, room: number): Drawn {
 
 /** Stretches of a line, each on a row of its own, and below them what becomes of them. */
 function spans(v: View & { kind: "spans" }, room: number): Drawn {
-  const all = [...v.spans, ...(v.then ?? [])];
+  const all = [...v.spans, ...(v.then ?? []).flatMap((t) => t.spans)];
   const [lo, hi] = [Math.min(...all.map((s) => s[0])), Math.max(...all.map((s) => s[1]))];
-  const w = Math.min(room, 420);
-  const k = (w - 20) / (hi - lo || 1);
+  const k = Math.min(44, (Math.min(room, 420) - 20) / (hi - lo || 1));
+  const w = Math.max(60, Math.ceil(20 + (hi - lo) * k));
   const x = (n: number) => 10 + (n - lo) * k;
   let body = "";
   const row = (s: number[], y: number, c: string) => {
@@ -522,9 +536,9 @@ function spans(v: View & { kind: "spans" }, room: number): Drawn {
     row(s, lanes[i] * 14, "span" + (m ? " " + kindOf(m) : ""));
   });
   let y = own * 14 + 2;
-  if (v.then) {
-    const l = pack(v.then);
-    v.then.forEach((s, i) => row(s, y + l[i] * 14, "span m"));
+  for (const t of v.then ?? []) {
+    const l = pack(t.spans);
+    t.spans.forEach((s, i) => row(s, y + l[i] * 14, "span " + kindOf({ on: [], as: t.as })));
     y += (Math.max(-1, ...l) + 1) * 14 + 2;
   }
   body += line(`M10 ${y + 3.5}H${w - 10}`, "line");

@@ -7,7 +7,6 @@ than the list, a tree that is a search tree) has to hold for a smaller one as we
 One line of JSON comes out. {"found": …} or {"none": how many were tried}.
 """
 
-import ast
 import itertools
 import json
 import os
@@ -17,8 +16,8 @@ import time
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from judge import Judge, Went, ask, python  # noqa: E402
-from rules import broken  # noqa: E402
+from judge import Judge, Went, begin  # noqa: E402
+from telling import called, grown, inorder, level, size, told  # noqa: E402
 
 del sys.path[0]
 
@@ -28,39 +27,6 @@ WHOLE = {"roman", "path_string", "nested_encoding", "arith_expr", "calc_expr", "
 # Of these a line can be left out, but nothing in it can be changed.
 LINES = {"stack_ops", "word_ops", "design_ops", "equation_list"}
 SIZES = ("n", "rows", "cols", "count", "nodes", "size", "extra")
-
-
-# ── trees as (value, left, right) ──
-def grown(level):
-    if not level or level[0] is None:
-        return None
-    root = [level[0], None, None]
-    row, i = [root], 1
-    for node in row:
-        for side in (1, 2):
-            if i < len(level):
-                if level[i] is not None:
-                    node[side] = [level[i], None, None]
-                    row.append(node[side])
-                i += 1
-    return root
-
-
-def level(root):
-    if not root:
-        return []
-    out, row = [], [root]
-    for node in row:
-        out.append(node and node[0])
-        if node:
-            row += node[1:]
-    while out[-1] is None:
-        out.pop()
-    return out
-
-
-def inorder(t):
-    return inorder(t[1]) + [t[0]] + inorder(t[2]) if t else []
 
 
 def pruned(t):
@@ -314,32 +280,6 @@ class Kind:
 
 
 # ── making one smaller ──
-def size(args):
-    """How much there is to read: first how many things, then how large the numbers are."""
-    many = large = 0
-
-    def look(v):
-        nonlocal many, large
-        if isinstance(v, bool) or v is None:
-            return
-        if isinstance(v, int):
-            large += abs(v) + (v < 0)
-        elif isinstance(v, str):
-            many += len(v)
-            large += sum(map(ord, v))
-        elif isinstance(v, dict):
-            look(v["values"])
-            many += v.get("cycle", -1) >= 0
-        else:
-            for x in v:
-                many += x is not None
-                look(x)
-
-    for v in args.values():
-        look(v)
-    return many, large
-
-
 def ranked(v, least):
     """The same order with the smallest numbers there are."""
     flat = sorted({x for r in v for x in (r if isinstance(r, list) else [r])})
@@ -354,8 +294,9 @@ def less(v, least):
 
 
 class Search:
-    def __init__(self, q):
-        self.j = j = Judge(q)
+    def __init__(self, q, answer):
+        self.j, self.answer = Judge(q), answer
+        j = self.j
         self.began, self.budget = time.monotonic(), q.get("budget", 2.0)
         self.tried, self.best, self.went, self.earlier = 0, None, None, None
         self.now = None
@@ -424,6 +365,10 @@ class Search:
         return s
 
     def find(self):
+        # What a test found wrong and is right by itself: then it is what was called before that matters.
+        for c in self.j.problem["cases"]:
+            if c["id"] in self.j.q["failing"] and c.get("input") in self.own and not self.fails(c["input"]) and self.remembered():
+                return True
         for args in self.pool():
             if self.left(0.7) < 0:
                 break
@@ -431,7 +376,7 @@ class Search:
                 self.best, self.went = args, w
                 self.shrink()
                 return True
-        return self.remembered() or self.large()
+        return self.remembered() or self.drawn() or self.large()
 
     def shrink(self):
         again = True
@@ -623,11 +568,24 @@ class Search:
             before.append(args)
         return False
 
+    # The random inputs of the tests that failed, one by one.
+    def drawn(self):
+        for c in self.j.problem["cases"]:
+            if c["id"] in self.j.q["failing"] and "batch" in c:
+                for i in range(len(c["digests"])):
+                    if self.left(0.85) < 0:
+                        return False
+                    args = self.j.run.batch_args(self.j.problem, c["batch"], i)
+                    if w := self.fails(args):
+                        self.best, self.went = args, w
+                        self.shrink()
+                        return True
+        return False
+
     # Only large inputs go wrong: how large do they have to be?
     def large(self):
-        failing = self.j.q.get("failing") or []
         for c in self.j.problem["cases"]:
-            if c["id"] not in failing or "input" not in c or "$gen" not in json.dumps(c["input"]):
+            if c["id"] not in self.j.q["failing"] or "input" not in c or "$gen" not in json.dumps(c["input"]):
                 continue
             most = max(v["$gen"].get(k, 0) for v in c["input"].values() if isinstance(v, dict) and "$gen" in v for k in SIZES if isinstance(v["$gen"].get(k, 0), int))
             n, good = 32, 0
@@ -673,162 +631,20 @@ class Search:
         if self.best is not None:
             w = self.went
             if w.how == "endless" and w.state and self.left() > -1:
-                # Said only of one that had half a second for what takes the solution no time.
-                w = self.j.call(self.best, self.j.right(self.best)[0], 0.5)
+                # Said only of one that had more time than the tests allow, for what takes the solution none.
+                w = self.j.call(self.best, self.j.right(self.best)[0], self.j.limit)
             if w.how != "right":
-                out = {"found": {"input": self.best, **self.told(self.best, w)}}
+                out = {"found": told(self.j, self.best, self.j.right(self.best)[0], w)}
+                if self.earlier:
+                    before = called(self.j, self.earlier).replace("\n", ", ")
+                    out["found"]["why"] = [f"By itself this is right. It goes wrong after `{before}`: something is kept from one call to the next."]
         out["ms"] = round((time.monotonic() - self.began) * 1000)
-        sys.__stdout__.write(json.dumps(out) + "\n")
-        sys.__stdout__.flush()
-
-    def told(self, args, w):
-        want = self.j.right(args)[0]
-        out = {"how": w.how, "want": want, "call": self.called(args), "wanted": python(want), "line": w.line, "printed": w.out[:600] or None}
-        if w.how == "wrong":
-            try:
-                out["got"] = json.loads(json.dumps(w.got))
-            except (TypeError, ValueError):
-                pass
-            out["gave"] = python(w.got)
-        elif w.how == "endless":
-            out["message"] = "It was stopped after half a second."
-        else:
-            # What the runtime says about an answer that it cannot read is no error of the reader's code.
-            out["error"], out["message"] = None if w.error == "AssertionError" and not w.line else w.error, w.message
-        if self.earlier:
-            out["before"] = self.called(self.earlier)
-        many = size(args)[0]
-        out["large"] = many if many > 100 else None
-        out["why"] = [] if self.earlier else why(self.j, args, want, w)
-        return out
-
-    def called(self, args):
-        """The call as one would type it. Linked lists and trees stand below it, written as the page of the problem writes them."""
-        inline, below = [], []
-        for n, kind in self.j.params:
-            v = args[n]
-            if kind in ("ListNode", "TreeNode", "list[ListNode]"):
-                inline.append(n)
-                if isinstance(v, dict):
-                    text = chain(v["values"])
-                    if v.get("cycle", -1) >= 0:
-                        text += f", and the last points back at position {v['cycle']}"
-                    if (v.get("join") or {}).get("index", -1) >= 0:
-                        text += f", and the last points at position {v['join']['index']} of {v['join']['param']}" if v["values"] else f"position {v['join']['index']} of {v['join']['param']}"
-                    below.append(f"{n} = {text or None}")
-                elif kind == "ListNode":
-                    below.append(f"{n} = {chain(v) or None}")
-                else:
-                    below.append(f"{n} = {brief(v)}")
-            else:
-                inline.append(brief(v))
-        return "\n".join([f"{self.j.name}({', '.join(inline)})", *below])
-
-
-def chain(v):
-    """3 -> 2 -> 0, as on the pages."""
-    return " -> ".join(map(str, v)) if len(v) <= 40 else f"{' -> '.join(map(str, v[:12]))} -> … {len(v):,} nodes"
-
-
-def brief(v):
-    s = repr(v)
-    if len(s) <= 400:
-        return s
-    kind = "numbers" if isinstance(v, list) and all(isinstance(x, (int, type(None))) for x in v) else "letters" if isinstance(v, str) else "entries"
-    return f"{s[:60]} … {len(v):,} {kind}"
-
-
-def why(j, args, want, w):
-    """What can be said about a wrong answer from the two answers alone. Only what is surely so."""
-    said, got = [], w.got
-    if w.error == "RecursionError":
-        return ["It calls itself about a thousand times deep, and there Python stops it." if size(args)[0] > 300 else "It calls itself again and again, and no call comes to an end."]
-    if w.how == "endless":
-        state = ", ".join(f"{k} = {v}" for k, v in list(w.state.items())[:6])
-        end = " Nothing in it changes any more." if w.still else ""
-        return [f"It was in line {w.line} then" + (f", with `{state}`." if state else ".") + end] if w.line else []
-    if any(v == [] or v == "" for v in args.values()) and len(args) < 3:
-        said.append("An empty one is allowed here." if len(args) == 1 else "One of them is empty, which is allowed here.")
-    if w.how != "wrong":
-        return said
-    if got is None and want is not None:
-        if w.out.strip() and python(want) in w.out:
-            return ["It prints the answer, and returns None. What counts is what it returns."]
-        if not returns(j):
-            here = next((n for n, kind in j.params if kind == j.problem["function"]["returns"] and kind.startswith("list")), None)
-            return ["There is no `return` in it, so what comes back is None." + (f" To change `{here}` is not enough." if here else "")]
-        return [*said, "On this way through the function there is no `return`, so what comes back is None."]
-    if rule := broken(j.q.get("name"), args, got, want):
-        return [rule]
-    a, b = type(got).__name__, type(want).__name__
-    if a != b and not (a == "tuple" and b == "list"):
-        if {a, b} == {"int", "float"}:
-            if got == want:
-                return [*said, f"The number is right, but {got!r} is {'a float' if a == 'float' else 'an int'} and {want!r} is asked for."]
-        elif b != "NoneType":
-            names = {"int": "a number", "float": "a float", "str": "a string", "list": "a list", "bool": "True or False", "set": "a set", "dict": "a dict"}
-            return [*said, f"It returns {names.get(a, 'something of the type ' + a)}. What is asked for is {names.get(b, b)}."]
-    if w.shared:
-        said.append("Its rows are one and the same list. `[[0] * n] * m` makes one row and points to it m times.")
-    elif j.problem["function"]["returns"] == "TreeNode" and inorder(grown(got)) == inorder(grown(want)):
-        said.append("The values are right and in the right order, but the tree has another shape.")
-    elif isinstance(got, (list, tuple)) and isinstance(want, list):
-        said += lists(list(got), want)
-    elif isinstance(got, str) and isinstance(want, str) and sorted(got) == sorted(want):
-        said.append("The letters are right, their order is not.")
-    for n, v in w.changed.items():
-        said.append(f"It changes `{n}` on the way: afterwards it is `{python(v, 120)}`.")
-    return said
-
-
-def returns(j):
-    """Whether there is any `return` with something behind it in the function."""
-    with open(j.path, encoding="utf-8-sig") as f:
-        tree = ast.parse(f.read())
-    for d in ast.walk(tree):
-        if isinstance(d, ast.FunctionDef) and d.name == j.name:
-            return any(isinstance(n, ast.Return) and n.value for n in ast.walk(d))
-    return True
-
-
-def lists(got, want):
-    key = lambda v: json.dumps(v)  # noqa: E731
-    try:
-        a, b = Counter(map(key, got)), Counter(map(key, want))
-    except (TypeError, ValueError):
-        return []
-    if a == b:
-        try:
-            if want == sorted(want):
-                return ["The values are right, but they are not sorted."]
-        except TypeError:
-            pass
-        return ["The values are right, their order is not."]
-    if all(isinstance(v, list) for v in got + want):
-        inner = [Counter(json.dumps(sorted(v, key=key)) for v in x) for x in (got, want)]
-        if inner[0] == inner[1]:
-            return ["The lists in it are right, but not the order inside them."]
-    more, less = a - b, b - a
-    show = lambda c: f"`{python(json.loads(next(iter(c))), 60)}`"  # noqa: E731
-    if less and not more:
-        n = less.total()
-        return [f"{show(less)} is missing." if n == 1 else f"{n} are missing, {show(less)} first."]
-    if more and not less:
-        n = more.total()
-        if all(k in b for k in more):
-            return [f"{show(more)} is in it more often than it should be."]
-        return [f"{show(more)} does not belong in it." if n == 1 else f"{n} do not belong in it, {show(more)} first."]
-    return []
+        self.answer(out)
 
 
 def main():
-    out, q = os.dup(1), ask()
-    sys.__stdout__ = os.fdopen(out, "w")
-    null = os.open(os.devnull, os.O_RDWR)
-    for fd in (0, 1, 2):
-        os.dup2(null, fd)
-    sys.stdin = open(os.devnull)
-    s = Search(q)
+    q, answer = begin()
+    s = Search(q, answer)
 
     # Whatever the reader's code does, the search is over after this.
     def over(*_):

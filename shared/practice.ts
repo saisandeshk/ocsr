@@ -21,6 +21,9 @@ export type Result = {
   out?: string;
   /** Programs checked by what they print: how it was started. */ args?: string;
   stdin?: string;
+  /** What can be said about a wrong answer from its input, itself and the right one. A sentence may hold `code`. */ why?: string[];
+  /** The input by itself, for a problem with cases: so it can be watched and kept. `text`: as one types the arguments of a call. */
+  given?: { input: Record<string, unknown>; text: string; /** Its picture, as SVG. */ drawn?: string };
 };
 export type Checked = {
   kind: "tests" | "cases";
@@ -41,7 +44,8 @@ export type Checked = {
   /** It was built once more, and passes: when it comes back, and when it was built before. */
   again?: { in: string; last: number };
 };
-/** A case someone wrote for a program of their own. What is left out is not checked. */
+/** A case someone wrote for a program of their own. What is left out is not checked. For a problem with cases it is only `args`, the
+ *  arguments of the call: what is right comes from its solution. */
 export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };
 /** A check from before: when it was, and the text it was about. */
 export type Kept = { at: number; code: string; result: Checked };
@@ -54,6 +58,7 @@ export type Checkable = {
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
   /** It is part of a lab: which, and whether its open tests can be run here, or by its own program alone. */
   lab?: { ref: string; tests: boolean };
+  /** The names of what its function takes, where an input is enough for a case of one's own. */ takes?: string[];
   /** What the last check of it said. */ last?: Kept;
 } | null;
 const ASKED: Record<string, string> = {

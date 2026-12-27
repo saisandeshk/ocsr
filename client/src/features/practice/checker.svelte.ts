@@ -102,12 +102,13 @@ class Checker {
     if (!path) return;
     if (!t) {
       await this.check(path, false);
-      const all = this.results[path]?.results.filter((x) => x.id !== "end") ?? [];
+      const all = this.results[path]?.results.filter((x) => x.id !== "end" && x.ok !== null) ?? [];
       t = all.find((x) => x.ok === false) ?? all[0];
     }
     if (!t) return ide.show("tests"); // it says why there is none
     const { id, name, call, got, want } = t;
-    await run("trace.record", path, { id, name, call, got, want, error: t.ok ? undefined : (t.error ?? t.message) });
+    const error = t.ok ? undefined : (t.error ?? t.message);
+    await run("trace.record", path, { id, name, call, got, want, error, input: t.given?.input });
   }
   async check(path = this.path, show = true) {
     if (!desk.ws || !path) return;
