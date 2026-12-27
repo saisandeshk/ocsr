@@ -45,7 +45,7 @@ def build_regularized_tree(
     }
 
 
-# What follows is ready.
+# Ready to use:
 
 
 def xgboost_leaf_value(gradients: np.ndarray, hessians: np.ndarray, lam: float) -> float:

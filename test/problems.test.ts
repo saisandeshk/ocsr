@@ -37,7 +37,7 @@ test("the starter names what is to be written, and gives nothing away", () => {
     const starter = read(n, "starter.py");
     if (!starter) continue;
     assert.match(starter, /^ +\.\.\.$/m, `${n}: something is left to write`);
-    assert.doesNotMatch(starter, /^\s*#|TODO/m, `${n}: a comment stands in the starter`);
+    assert.doesNotMatch(starter, /^\s*#(?! Ready to use:$)|TODO/m, `${n}: a comment stands in the starter`);
     const solved = defs(read(n, "solution.py"));
     none(defs(starter).flatMap((d) => (solved.includes(d) ? [] : [`${n}: the solution has no ${d}`])));
   }

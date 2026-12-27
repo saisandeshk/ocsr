@@ -47,7 +47,7 @@ def test_the_gain_is_never_below_0():
         assert information_gain(parent, parent[:cut], parent[cut:]) > -1e-12
 
 
-def test_three_labels():
+def test_a_group_with_three_labels():
     # Before: 2/3. After: a pure group of 2, and one of 4 with two halves.
     parent = np.array([0, 0, 1, 1, 2, 2])
     assert np.isclose(information_gain(parent, parent[:2], parent[2:]), 2 / 3 - 4 / 6 * 0.5)

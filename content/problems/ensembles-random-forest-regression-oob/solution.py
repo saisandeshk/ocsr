@@ -35,7 +35,7 @@ def oob_error(forest: list[tuple[dict, np.ndarray]], input: np.ndarray, targets:
     return float(np.mean((sums[judged] / counts[judged] - targets[judged]) ** 2))
 
 
-# These two are ready.
+# Ready to use:
 
 
 def train_random_forest_regressor(
