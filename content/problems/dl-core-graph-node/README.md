@@ -9,7 +9,7 @@ difficulty: Intermediate
 
 You have the rules for [a sum](dl-core-backward-addition) and for [a product](dl-core-backward-multiplication). What is missing is somebody who applies them. While the numbers are computed, a library for deep learning writes down which operation made which value, and on the way back it goes through these notes. This problem builds one entry of them.
 
-A `Value` holds a number and four things about it:
+A `Value` holds four things:
 
 | | |
 | --- | --- |
