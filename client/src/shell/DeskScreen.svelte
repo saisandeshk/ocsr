@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { command } from "../core/commands.svelte";
+  import { tick } from "svelte";
+  import { can, command } from "../core/commands.svelte";
   import { desk } from "../core/desk.svelte";
   import { prefs } from "../core/prefs.svelte";
   import { slots } from "../core/registry";
   import { route } from "../core/router.svelte";
   import Ide from "../ide/Ide.svelte";
+  import { ide } from "../ide/ide.svelte";
   import Lazy from "../ui/Lazy.svelte";
   import Split from "../ui/Split.svelte";
   import SourcePane from "./SourcePane.svelte";
@@ -19,6 +21,26 @@
     const n = desk.sources[(i + d + desk.sources.length) % desk.sources.length];
     if (n) desk.show(n.id);
   };
+  let work = $state<HTMLElement>();
+  /** The keyboard goes from one half to the other. Whatever is open there takes it, or else its tab has it. */
+  async function cross() {
+    const inCode = () => !!document.activeElement?.closest(".ide");
+    const back = inCode();
+    if (desk.ws!.view === (back ? "code" : "read")) {
+      desk.setView("both");
+      await tick(); // what is not to be seen takes no keys
+    }
+    if (back) desk.call();
+    else ide.editor?.focus();
+    await tick();
+    if (inCode() !== back) return;
+    const first = (what: string) => work?.querySelector<HTMLElement>(what);
+    const to = back
+      ? (first(".views > :not([inert]) :is([tabindex='0'], [contenteditable='true'])") ??
+        first("[role='tab'][aria-selected='true'], input"))
+      : first(".ide :is([role='tab'][aria-selected='true'], button)");
+    to?.focus();
+  }
   $effect(() =>
     command(
       {
@@ -62,6 +84,15 @@
         run: () => next(-1),
       },
       {
+        id: "view.other",
+        title: "Go between what you read and the code",
+        group: "View",
+        keys: "F6",
+        last: true, // a program that is being debugged is paused with it
+        when: () => !!desk.ws && !can("source.focus"), // the page of a site is a window of its own, and has its own way
+        run: cross,
+      },
+      {
         id: "source.close",
         title: "Close this source",
         group: "View",
@@ -87,7 +118,11 @@
       {#if wide}<nav class="rail" aria-label="Outline">
           {#each rail as s (s.id)}<Lazy load={s.load} />{/each}
         </nav>{/if}
-      <div class="work" onfocusin={(e) => desk.at((e.target as HTMLElement).closest(".ide") ? "code" : "read")}>
+      <div
+        class="work"
+        bind:this={work}
+        onfocusin={(e) => desk.at((e.target as HTMLElement).closest(".ide") ? "code" : "read")}
+      >
         <Split
           show={desk.ws.view === "both" ? "both" : desk.ws.view === "read" ? "a" : "b"}
           at={desk.size("read", 0.46)}

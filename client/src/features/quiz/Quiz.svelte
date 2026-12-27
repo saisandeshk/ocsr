@@ -144,9 +144,9 @@
   // A question that has just been written takes the cursor, unless one is busy elsewhere.
   $effect(() => {
     if (!active || !item) return;
+    const takes = desk.takes(source.id);
     untrack(() => {
-      if (desk.takes(source.id) || root.contains(document.activeElement))
-        (field ?? page)?.focus({ preventScroll: true });
+      if (takes || root.contains(document.activeElement)) (field ?? page)?.focus({ preventScroll: true });
     });
   });
   const grow = (t: HTMLTextAreaElement) => {

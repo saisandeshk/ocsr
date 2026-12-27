@@ -53,6 +53,7 @@ class Desk {
       if (this.ws) emit("leaving");
       void this.flush(); // changed while the next one was on its way
       this.ws = w;
+      this.came = "";
       this.color();
       emit("desk", { id });
     } catch (e) {
@@ -79,6 +80,7 @@ class Desk {
   /** Change fields of the workspace. They are written a moment later, together. */
   set(change: Partial<Workspace>) {
     if (!this.ws) return;
+    if ("active" in change && change.active !== this.ws.active) this.came = "";
     Object.assign(this.ws, change);
     Object.assign(this.queue, change);
     clearTimeout(this.timer);
@@ -116,11 +118,20 @@ class Desk {
   }
 
   private asked = $state("");
+  /** The source that had its chance to take the keyboard, as long as it stays in front. */
+  private came = "";
   /** Whether a source that has come to the front takes the keyboard: the reader has just opened it, or is not writing anywhere. */
   takes(id: string) {
     const asked = this.asked === id;
     if (asked) this.asked = "";
-    return asked || (this.free && this.ws?.side !== "code");
+    // It asks again whenever something is noted about it, such as the place that is read. By then one may have gone to a button in it.
+    const nobodys = this.came !== id || document.activeElement === document.body;
+    this.came = id;
+    return asked || (nobodys && this.free && this.ws?.side !== "code");
+  }
+  /** What is open on the reading side is to take the keyboard. */
+  call() {
+    this.asked = this.ws?.active ?? "";
   }
   /** Whether nobody is writing anywhere. */
   get free() {

@@ -143,7 +143,7 @@
   }
   // A walk that was just asked for takes the keys, unless one is busy elsewhere.
   $effect(() => {
-    if (active && walk) untrack(() => desk.takes(source.id) && page?.focus({ preventScroll: true }));
+    if (active && page && desk.takes(source.id)) page.focus({ preventScroll: true });
   });
   async function again() {
     walk = { ...walk!, stops: [], what: "", making: true, error: undefined };

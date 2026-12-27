@@ -276,6 +276,48 @@ test("the keys of a page leave with it", async () => {
   assert.match(a.page.url(), /#\/map/);
 });
 
+test("F6 goes from what is read to the code and back, and a button that one has gone to keeps the keys", async () => {
+  const { keyboard } = a.page;
+  const lesson = { id: "s", kind: "lesson", ref: "computer-systems/creating-processes-with-fork", title: "fork" };
+  const notes = { id: "n", kind: "notes", title: "Notes" };
+  const id = await space("Both halves", { "a.py": "x = 1\n" }, [lesson, { ...video, id: "v" }, notes]);
+  await visit(id, "Both halves");
+  await holds(".reader");
+  await a.page.locator(".view-line", { hasText: /x.=.1/ }).waitFor();
+  const over = async (to: string) => {
+    await keyboard.press("F6");
+    await holds(to);
+  };
+  await over(".monaco-editor");
+  await over(".reader");
+  // The place that is read is noted a moment after a turn of the wheel. The button is still the one that Enter presses.
+  const button = a.page.locator(".reader .tools button").first();
+  await button.focus();
+  const at = async () => JSON.stringify((await d.api("GET", "/workspaces/" + id)).data.sources[0].at);
+  const was = await at();
+  await a.page.locator(".reader .view").evaluate((v) => v.scrollBy(0, 900));
+  for (const end = Date.now() + slow; (await at()) === was; await a.page.waitForTimeout(50))
+    assert.ok(Date.now() < end, "the place is noted");
+  assert.ok(await button.evaluate((b) => b === document.activeElement), "the button keeps the keys");
+  // A half that is not to be seen comes along, with the same editor as before.
+  const editor = await a.page.locator(".monaco-editor").first().elementHandle();
+  await keyboard.press("Alt+1");
+  await a.page.waitForFunction(() => !document.querySelector(".ide")!.clientWidth);
+  await a.page.waitForTimeout(100);
+  await over(".monaco-editor");
+  assert.ok(await editor!.evaluate((e) => e.isConnected), "nothing was built anew");
+  await keyboard.press("Alt+3");
+  await over(".reader");
+  await keyboard.press("Alt+]");
+  await holds(".video");
+  await over(".monaco-editor");
+  await over(".video");
+  await keyboard.press("Alt+]");
+  await a.page.locator(".cm-content").waitFor();
+  await over(".monaco-editor");
+  await over(".cm-content");
+});
+
 test("a page at rest asks the server for nothing", async () => {
   await space("Something written", { "notes.md": "# Heaps\n\nA tree in a list.\n" });
   let asked: string[] = [];

@@ -246,7 +246,7 @@
     });
   });
   $effect(() => {
-    if (active && el) untrack(() => desk.takes(source.id) && el!.focus({ preventScroll: true }));
+    if (active && el && desk.takes(source.id)) el.focus({ preventScroll: true });
   });
   function wheel(e: WheelEvent) {
     if (!e.ctrlKey && !e.metaKey) return;
