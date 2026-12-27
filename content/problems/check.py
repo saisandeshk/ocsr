@@ -149,7 +149,10 @@ def examples(name: str, page: str, solution: str) -> list[str]:
         if not want or want[1].rstrip() != got.stdout.rstrip():
             bad.append(f"the query gives\n{got.stdout or got.stderr[-300:]}")
         return bad
-    for code, want in re.findall(r"```python[^\n]*\n((?:(?!```).)*)```\s*```text output\n(.*?)```", page, re.S):
+    found = re.findall(r"```python[^\n]*\n((?:(?!```).)*)```\s*```text output\n(.*?)```", page, re.S)
+    if not found and text(name, "tests.py"):
+        bad.append("no example with its output that can be run")
+    for code, want in found:
         # Names that no example uses: it runs in the same globals.
         body = "import ast as _ast, numpy as np\nfrom solution import *\n_tree = _ast.parse(" + repr(code) + """)
 _last = _tree.body.pop() if _tree.body and isinstance(_tree.body[-1], _ast.Expr) else None
@@ -166,7 +169,7 @@ if _last is not None:
     return bad
 
 
-SHOUTED = {"LSUV", "SHA", "PSI", "CUSUM", "JPEG", "AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
+SHOUTED = {"AVX", "LSUV", "XLA", "SHA", "PSI", "CUSUM", "JPEG", "AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
 
 
 def page_faults(name: str, page: str) -> list[str]:
