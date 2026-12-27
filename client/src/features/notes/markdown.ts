@@ -64,6 +64,12 @@ export const chip = (label: string, href: string, kind: string) => {
   return `<a class="chip" href="${esc(href)}">${svg(kind)}${where ? `<b>${esc(where)}</b>` : ""}<span>${esc(title)}</span></a>`;
 };
 
+/** Where a later line begins like this. Marked leaves out the first letter of what it hands over, so what stands there is no beginning:
+ *  the "[" of a picture is not one. */
+const lineWith = (s: string, sign: string) => {
+  const i = s.indexOf("\n" + sign);
+  return i < 0 ? undefined : i + 1;
+};
 const marked = new Marked({
   gfm: true,
   breaks: true,
@@ -85,7 +91,7 @@ const marked = new Marked({
     {
       name: "blockMath",
       level: "block",
-      start: (s) => s.match(/^\$\$/m)?.index,
+      start: (s) => lineWith(s, "$$"),
       tokenizer(s) {
         const m = /^\$\$((?:(?!\n\s*\n|\$\$)[^])+)\$\$[ \t]*(?:\n|$)/.exec(s);
         return m ? { type: "blockMath", raw: m[0], text: m[1] } : undefined;
@@ -109,7 +115,7 @@ const marked = new Marked({
     {
       name: "reference",
       level: "block",
-      start: (s) => s.match(/^\[/m)?.index,
+      start: (s) => lineWith(s, "["),
       tokenizer(s) {
         const raw = /^[^\n]*(?:\n|$)/.exec(s)![0];
         const r = raw && referenceOf(raw.trimEnd());
