@@ -35,6 +35,21 @@ def load_solution(ref):
     return module
 '''
 
+# The same for a query, as server/modules/content/problem.ts gives it.
+SQL = '''from pathlib import Path
+import pytest, sql_runtime
+@pytest.fixture
+def sql():
+    here = Path(__file__).resolve().parent
+    context = sql_runtime.SqlContext((here / "schema.sql").read_text(), (here / "solution.sql").read_text())
+    yield context
+    context.close()
+'''
+SHOW = """import re, sys, sql_runtime
+c = sql_runtime.SqlContext(open("schema.sql").read(), open("solution.sql").read())
+print(c.error or re.sub(r"\\n[^\\n]*sec\\)$", "", sql_runtime.render_table(c.columns, c.rows, 0)))
+"""
+
 
 def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, check=True).stdout
@@ -79,8 +94,20 @@ def users(name: str) -> list[str]:
     return sorted(n for n, d in problems().items() if d in dirs and n != name and still(n))
 
 
+def tables(name: str) -> str | None:
+    """The tables of a problem that asks for a query, or None for one in Python."""
+    m = re.match(r"-- @schema\s*\n(.*?)-- @query", text(name, "starter.py") or "", re.S)
+    return m[1] if m else None
+
+
 def lay(at: Path, name: str, solution: str, tests: str) -> None:
     """A folder in which these tests run against this solution, with the finished solutions that they build on."""
+    if schema := tables(name):
+        files = {"schema.sql": schema, "solution.sql": solution.split("-- @query")[-1], "tests.py": tests, "conftest.py": SQL}
+        files["sql_runtime.py"] = git("show", f"{REF}:TrenTorch_Web/processes/code-execution/sql-runtime.py")
+        for file, content in files.items():
+            (at / file).write_text(content)
+        return
     (at / "solution.py").write_text(solution)
     (at / "tests.py").write_text(tests)
     (at / "_load.py").write_text(LOAD % name)
@@ -114,6 +141,14 @@ def run(name: str, solution: str, tests: str) -> tuple[int, int, str]:
 def examples(name: str, page: str, solution: str) -> list[str]:
     """Each ```python block that is followed by a ```text output block: its last expression, printed, is that output."""
     bad = []
+    if tables(name):
+        want = re.search(r"^### Example$.*?```text output\n(.*?)```", page, re.S | re.M)
+        with tempfile.TemporaryDirectory() as d:
+            lay(Path(d), name, solution, "")
+            got = subprocess.run([sys.executable, "-c", SHOW], cwd=d, capture_output=True, text=True, timeout=60)
+        if not want or want[1].rstrip() != got.stdout.rstrip():
+            bad.append(f"the query gives\n{got.stdout or got.stderr[-300:]}")
+        return bad
     for code, want in re.findall(r"```python[^\n]*\n((?:(?!```).)*)```\s*```text output\n(.*?)```", page, re.S):
         # Names that no example uses: it runs in the same globals.
         body = "import ast as _ast, numpy as np\nfrom solution import *\n_tree = _ast.parse(" + repr(code) + """)
@@ -131,7 +166,7 @@ if _last is not None:
     return bad
 
 
-SHOUTED = {"AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
+SHOUTED = {"AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
 
 
 def page_faults(name: str, page: str) -> list[str]:
@@ -180,7 +215,7 @@ def check(name: str) -> list[str]:
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
     other = not defs(starter) & defs(theirs(name, "starter.py") or "")
-    if other:
+    if other and not tables(name):
         bad.append("note: another task than TrenTorch's, with functions of its own")
         if users(name):
             bad.append(f"{', '.join(users(name))} build on the functions that it had")
