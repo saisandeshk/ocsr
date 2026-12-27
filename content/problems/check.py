@@ -113,19 +113,23 @@ def examples(name: str, page: str, solution: str) -> list[str]:
     """Each ```python block that is followed by a ```text output block: its last expression, printed, is that output."""
     bad = []
     for code, want in re.findall(r"```python[^\n]*\n(.*?)```\s*```text output\n(.*?)```", page, re.S):
-        body = "import ast, numpy as np\nfrom solution import *\nsrc = " + repr(code) + """
+        # The example gets a namespace of its own: it may use any name, also those of this little program.
+        body = "import ast\nsrc = " + repr(code) + """
+own = {}
+exec('import numpy as np\\nfrom solution import *', own)
 t = ast.parse(src)
-g = globals()
 last = t.body.pop() if t.body and isinstance(t.body[-1], ast.Expr) else None
-exec(compile(t, 'x', 'exec'), g)
+exec(compile(t, 'x', 'exec'), own)
 if last is not None:
-    v = eval(compile(ast.Expression(last.value), 'x', 'eval'), g)
+    v = eval(compile(ast.Expression(last.value), 'x', 'eval'), own)
     if v is not None: print(v)
 """
         with tempfile.TemporaryDirectory() as d:
             lay(Path(d), name, solution, "")
             r = subprocess.run([sys.executable, "-c", body], cwd=d, capture_output=True, text=True, timeout=120)
-        if r.stdout.rstrip() != want.rstrip():
+        if r.returncode:
+            bad.append(f"an example crashes: {r.stderr.strip()[-300:]}")
+        elif r.stdout.rstrip() != want.rstrip():
             bad.append(f"an example prints {r.stdout.rstrip()[-300:] or r.stderr.strip()[-300:]!r}, the page says {want.rstrip()[:300]!r}")
     return bad
 
