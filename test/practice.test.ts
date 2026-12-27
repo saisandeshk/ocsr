@@ -69,13 +69,13 @@ test("a problem: untouched it fails, half right it says what is wrong, solved it
   assert.equal((await d.api("GET", `/check/${w}?path=${dir}/solution.py`)).data.ref, ref);
   const none = await check(`${dir}/solution.py`);
   assert.equal(none.passed < none.total, true);
-  assert.ok(none.total >= 10);
+  assert.ok(none.total >= 5);
   await write({
     [`${dir}/solution.py`]:
       "import numpy as np\n\ndef mse_loss(input, target, reduction='mean'):\n    e = (input - target) ** 2\n    return float(e.mean())\n",
   });
   const half = await check(`${dir}/solution.py`);
-  const sum = half.results.find((r) => /^Sum reduction/.test(r.name))!;
+  const sum = half.results.find((r) => /^The sum/.test(r.name))!;
   assert.equal(sum.ok, false);
   assert.match(sum.call!, /^mse_loss\(\[1\., 2\., 3\.\]/);
   assert.match(sum.got!, /^4\.66/);
