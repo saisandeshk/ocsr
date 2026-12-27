@@ -124,15 +124,26 @@ function heed(/** @type {Electron.WebContents} */ view, /** @type {(m: any) => v
     for (const [id, frame] of lines) if (frame === view.mainFrame) lines.delete(id);
   });
 }
+/** Ends the process of a page. By a crash of its own it would do so too, but Linux keeps a picture of its memory first, which can take
+ *  many seconds, and tells the reader that a program has crashed. */
+function finish(/** @type {Electron.WebContents} */ view) {
+  const pid = process.platform === "linux" ? view.getOSProcessId() : 0;
+  // Nothing but the number of one other process will do: 0 and those below it mean many.
+  if (Number.isInteger(pid) && pid > 1 && pid !== process.pid)
+    try {
+      return void process.kill(pid, "SIGKILL");
+    } catch {} // it may not be ours to end, or it went by itself
+  view.forcefullyCrashRenderer();
+}
 /** Before a page is sent elsewhere, or asked to load again. One that hangs could not even leave, so its process is ended. */
 async function free(/** @type {Electron.WebContents} */ view) {
   for (let n = 0; n < 2; n++) if (view.isDestroyed() || (await hears(view, 1000)) !== false) return true;
   if (view.isDestroyed()) return true;
+  if (view.isCrashed()) return false; // it has ended already, and does not say so twice
   await new Promise((done) => {
-    // What is asked for before that goes down with it. Nobody has to say so, though, and the reader waits for the next page.
-    view.once("render-process-gone", () => setTimeout(done, 50));
-    setTimeout(done, 1500);
-    view.forcefullyCrashRenderer();
+    view.once("render-process-gone", () => setTimeout(done, 50)); // what is asked for before it has ended goes down with it
+    setTimeout(done, 15_000);
+    finish(view);
   });
   return false;
 }

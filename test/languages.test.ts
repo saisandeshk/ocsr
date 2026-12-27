@@ -71,7 +71,7 @@ test("C: a mistake comes with its fix, and names are known in files that change 
   assert.match(await offered(/strlen/), /Add #include <string\.h>/);
   const uses = async (right: string) => {
     let now = "";
-    for (let i = 0; i < 40 && now !== right; i++) {
+    for (let i = 0; i < 40 * patience && now !== right; i++) {
       const r = await s.ask("references", 1, 25, { context: { includeDeclaration: true } });
       now = r
         .map((x: any) => `${x.uri.split("/").pop()}:${x.range.start.line + 1}`)
