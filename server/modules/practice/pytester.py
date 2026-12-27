@@ -26,7 +26,8 @@ HARNESS = ("cases_runtime.py", "sql_runtime.py", "_load.py")
 
 def show(v):
     """A value the way a person would write it down."""
-    # A list that counts how often it is read must not be read by us.
+    # A text of a kind of its own is still a text. A list that counts how often it is read must not be read by us.
+    if isinstance(v, str) and type(v) is not str: v = str.__str__(v)
     if isinstance(v, (list, dict, tuple, set, str, int, float)) and type(v).__module__ not in ("builtins", "collections", "numpy"): return f"<{type(v).__name__}>"
     try:
         if np is not None and isinstance(v, np.ndarray):
