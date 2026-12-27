@@ -30,8 +30,9 @@ x = np.array([4.0, 8.0, 12.0])
 print(dropout_forward(x, np.array([True, False, True]), p=0.2))
 
 rng = np.random.default_rng(0)
-masks = dropout_mask(rng, (20000, 3), p=0.2)
-print(dropout_forward(np.tile(x, (20000, 1)), masks, p=0.2).mean(0).round(1))
+many = np.tile(x, (20000, 1))
+y = dropout_forward(many, dropout_mask(rng, many.shape, 0.2), 0.2)
+print(y.mean(axis=0).round(1))
 ```
 
 ```text output
