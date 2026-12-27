@@ -261,6 +261,24 @@ test("in C a loop is suggested once, and names of C++ from the file beside it ar
   assert.ok((await suggested("prin")).some((x) => x.startsWith("printf")));
 });
 
+test("a header beside C++ is in C++, with its colors, and beside C it is in C", async () => {
+  const files = { "ring.h": "#pragma once\ntemplate <typename T>\nclass Ring\n{\n};\n" };
+  const language = a.page.locator(".ide footer button", { hasText: /^\s*C(\+\+)?\s*$/ });
+  await space("Rings in C++", { ...files, "main.cpp": '#include "ring.h"\n' }, ["ring.h"]);
+  await language.filter({ hasText: "C++" }).waitFor();
+  const color = (word: string) =>
+    a.page
+      .locator(".view-line span span", { hasText: new RegExp(`^${word}$`) })
+      .first()
+      .evaluate((s) => getComputedStyle(s).color);
+  await until(
+    "a word of the language is not colored as a name is",
+    async () => (await color("class")) !== (await color("Ring")),
+  );
+  await space("Rings in C", { ...files, "main.c": '#include "ring.h"\n' }, ["ring.h"]);
+  await language.filter({ hasNotText: "+" }).waitFor();
+});
+
 test("a shell: its last row is whole, it copies for a program, is called after what runs, and leaves the keyboard to its neighbour", async () => {
   const id = await space("Shells", { "a.txt": "" }, ["a.txt"]);
   const { page } = a;

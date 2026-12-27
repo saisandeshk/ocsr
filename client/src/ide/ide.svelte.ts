@@ -437,6 +437,13 @@ class Ide {
   }
 
   /** The text of a file, loaded once. Null when the file holds no text. */
+  /** The language of a file that nobody has chosen another one for. A .h does not say it: beside C++ it is C++, and the language
+   *  server takes it so too. */
+  langOf(path: string) {
+    const lang = langOf(path);
+    const header = /^[^/].*\.h$/i.test(path);
+    return header && [...this.known.keys()].some((p) => langOf(p) === "cpp") ? "cpp" : lang;
+  }
   private doc(path: string, anyway = false): Promise<Doc | null> {
     const old = this.docs.all.get(path);
     if (old) return Promise.resolve(old);
@@ -456,7 +463,7 @@ class Ide {
       const again = this.docs.all.get(path);
       if (again) return again;
       const d = this.docs.make(path, f.text, {
-        lang: desk.ws?.ide.langs?.[path] ?? (f.broken ? "json" : f.lang),
+        lang: desk.ws?.ide.langs?.[path] ?? (f.broken ? "json" : (f.lang ?? this.langOf(path))),
         virtual: !!f.shown || path[0] === "/",
       });
       d.broken = f.broken ?? "";
@@ -1048,7 +1055,10 @@ class Ide {
       const next = new Map(
         old
           .filter((d) => kind(d.path) === kind(to(d.path)))
-          .map((d) => [d.path, this.docs.rename(d, to(d.path), desk.ws?.ide.langs?.[d.path])] as const),
+          .map((d) => {
+            const lang = desk.ws?.ide.langs?.[d.path] ?? this.langOf(to(d.path));
+            return [d.path, this.docs.rename(d, to(d.path), lang)] as const;
+          }),
       );
       for (const g of this.groups) {
         for (const t of g.tabs)
@@ -1108,7 +1118,7 @@ class Ide {
     void this.docs.color(d, lang);
     if (!d.virtual && desk.ws) {
       const { [d.path]: _, ...rest } = desk.ws.ide.langs || {};
-      desk.set({ ide: { ...desk.ws.ide, langs: lang === langOf(d.path) ? rest : { ...rest, [d.path]: lang } } });
+      desk.set({ ide: { ...desk.ws.ide, langs: lang === this.langOf(d.path) ? rest : { ...rest, [d.path]: lang } } });
     }
   }
 

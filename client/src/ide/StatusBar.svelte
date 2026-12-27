@@ -2,7 +2,7 @@
   // One quiet line under everything: where the cursor is, how the file is written, and what other features have to say.
   // Anything ordinary (UTF-8, Unix line ends, everything saved) is not mentioned.
   import { GitBranch } from "@lucide/svelte";
-  import { langName, langOf } from "../../../shared/syntax";
+  import { langName } from "../../../shared/syntax";
   import { run } from "../core/commands.svelte";
   import { prefs } from "../core/prefs.svelte";
   import { slots } from "../core/registry";
@@ -54,7 +54,7 @@
   ];
   let known = $state.raw<string[]>([]);
   const langs = (): Item[] => {
-    const own = langOf(ide.active || "");
+    const own = ide.langOf(ide.active || "");
     return known.map((l) => ({
       label: title(l),
       checked: l === doc?.lang,
