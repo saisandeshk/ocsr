@@ -209,6 +209,29 @@ test("a program says what becomes of it without a line: one goes on, and one tha
   await out.locator(".xterm-rows", { hasText: "it was 42" }).waitFor();
 });
 
+test("a narrow window says that the line is gone, and nothing in its bar lies over anything else", async () => {
+  await go("/w/" + id);
+  await a.page.locator(".ide").first().waitFor();
+  const was = a.page.viewportSize()!;
+  await a.page.setViewportSize({ width: 570, height: 800 });
+  // As in the app, whose buttons lie over the end of the bar.
+  await a.page.evaluate(() => document.documentElement.style.setProperty("--bar-right", "120px"));
+  way.drop();
+  const off = a.page.locator("header .off");
+  await off.waitFor();
+  assert.equal((await off.textContent())!.trim(), "Reconnecting");
+  const boxes = await a.page
+    .locator("header.bar button, header .off")
+    .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().toJSON()).filter((b) => b.width));
+  boxes.sort((x, y) => x.left - y.left);
+  for (const [i, b] of boxes.slice(1).entries()) assert.ok(b.left >= boxes[i].right - 1, JSON.stringify([boxes[i], b]));
+  assert.ok(boxes.at(-1).right <= 450);
+  await a.page.evaluate(() => document.documentElement.style.removeProperty("--bar-right"));
+  way.mend();
+  await off.waitFor({ state: "detached" });
+  await a.page.setViewportSize(was);
+});
+
 test("whoever uses the app hears nothing of a tunnel", async () => {
   way.drop();
   const says = (app: boolean) =>

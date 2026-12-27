@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     ChevronDown,
+    CloudOff,
     Code,
     Columns2,
     BookOpen,
@@ -125,7 +126,7 @@
         class="off"
         {@attach tip(`${link.why || "Trying to reach your machine."} Your last changes are kept here.`)}
       >
-        Reconnecting
+        <CloudOff size={16} strokeWidth={1.75} /><span>Reconnecting</span>
       </span>{/if}
     {#each slots.filter((s) => s.place === "bar" && (s.when?.() ?? true)) as s (s.id)}<Lazy load={s.load} />{/each}
     {#if desk.ws}<Choice
@@ -308,13 +309,30 @@
     font: 500 10.5px/1 var(--mono);
   }
   .off {
+    flex: none;
+    position: relative;
     font: var(--t-control);
     color: var(--warn);
   }
+  .off > :global(svg) {
+    display: none;
+  }
   @media (width < 760px) {
     header {
-      grid-template-columns: auto minmax(34px, 1fr) auto;
+      /* The name of the workspace gives way to what one can press. */
+      grid-template-columns: auto minmax(34px, 1fr) max-content;
       gap: 8px;
+    }
+    /* A sign says it here. The word is there for those who hear the page. */
+    .off > :global(svg) {
+      display: block;
+    }
+    .off span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     b,
     kbd {
