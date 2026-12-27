@@ -400,6 +400,12 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 * pa
     const two = await a.context.newPage();
     // Its files come late. By then somebody is writing here, and the code must not take the keyboard away.
     await d.api("PATCH", "/workspaces/" + w.id, { side: "code" });
+    // That the notes are open here is written down a moment after they were opened.
+    const open = async () => (await d.api("GET", "/workspaces/" + w.id)).data.sizes?.notes === 1;
+    for (let i = 0; !(await open()); i++) {
+      assert.ok(i < 200, "the desk knows that the notes are open");
+      await page.waitForTimeout(25);
+    }
     await two.route("**/tree", async (r) => {
       await new Promise((done) => setTimeout(done, 1500));
       await r.continue();
