@@ -159,16 +159,15 @@ export class Maker {
   list(): Made[] {
     if (!existsSync(this.dir)) return [];
     return readdirSync(this.dir)
-      .filter((n) => this.has("made/" + n))
-      .flatMap((n) => {
-        try {
-          const { ref, title, lang, made, about } = this.read("made/" + n);
-          return [{ ref, title, lang, made, about }];
-        } catch {
-          return []; // one that somebody has written into and broken does not take the others along
-        }
-      })
+      .flatMap((n) => this.one("made/" + n) ?? [])
       .sort((a, b) => b.made - a.made);
+  }
+  one(ref: string): Made | undefined {
+    if (!this.has(ref)) return;
+    try {
+      const { title, lang, made, about } = this.read(ref);
+      return { ref, title, lang, made, about };
+    } catch {} // one that somebody has written into and broken does not take the others along
   }
   /** Where the tests of one in C lie. Those in Python stand beside the reader's file, as with other problems. */
   tests(ref: string) {
