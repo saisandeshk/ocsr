@@ -30,6 +30,7 @@ from check import BASE, HERE, REF, REPO
 SHEET = BASE + "14-dsa-sheet"
 RUNTIME = "TrenTorch_Web/processes/curriculum-build/cases-runtime.py"
 sys.set_int_max_str_digits(0)
+sys.dont_write_bytecode = True  # our own files are imported from where they lie
 
 
 def unpack(to: str) -> dict[str, Path]:

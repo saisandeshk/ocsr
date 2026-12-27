@@ -334,7 +334,8 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
   let theory = page.theory ?? [];
   if (!theory.length && meta.theory)
     theory = theoryOf(tree, `${base}${p.dir.split("/").slice(0, 2).join("/")}/theory.md`, String(meta.theory));
-  const later = page.afterwards ?? [];
+  // What is to stay stands at the end of a page of ours, or, where the page is still theirs, in a file beside it.
+  const later = page.afterwards ?? (has("afterwards.md") ? parse(read("afterwards.md")) : []);
   // The examples on the page are the cases that may be seen, in their order (content/problems/sheet.py holds them to it).
   const pictures = (cases?.cases ?? [])
     .filter((c) => c.visible && c.input)
