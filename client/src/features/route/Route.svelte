@@ -221,7 +221,7 @@
                   </button>
                 </li>{/each}
             </ol>
-            {#if r.course}<Part stage={g} />{/if}{/if}
+            {#if r.course}<Part stage={g} course={r.id} />{/if}{/if}
           {#if g.gives}<p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>{/if}
         </li>{/each}
       {#if now && !numbered}<li class="stage end">

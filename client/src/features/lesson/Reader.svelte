@@ -23,6 +23,7 @@
   import Menu from "../../ui/Menu.svelte";
   import End from "../route/End.svelte";
   import { after, goOn, here as route, isDone, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
+  import LabHead from "../labs/Head.svelte";
   import Station from "../topic/Station.svelte";
   import { alive, copied } from "./alive";
   import { begin, begun, elsewhere, langsOf, takeOver, tongue, type Begun } from "./begin";
@@ -36,6 +37,8 @@
   import { flash, goTo, placeOf } from "./place";
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
+  /** What one does in a lab. */
+  const KINDS = { build: "Build it", fix: "Mend it", metric: "Reach a score", open: "Write a report" };
   let { source, active }: { source: Source; active: boolean } = $props();
   const id = untrack(() => source.id);
   const ref = untrack(() => source.ref!);
@@ -670,7 +673,9 @@
                   {number}
                 </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
                   {d.level}
-                </span>{/if}{#if d.made}<span>Made for you</span>{/if}{#if d.kind !== "problem"}{#if number}<i
+                </span>{/if}{#if d.lab}<i></i><span>{KINDS[d.lab.kind]}</span>{#if d.lab.gpu}<i></i><span>
+                    Needs the graphics card
+                  </span>{/if}{/if}{#if d.made}<span>Made for you</span>{/if}{#if d.kind !== "problem"}{#if number}<i
                   ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
                     {d.partTitle}
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
@@ -689,7 +694,9 @@
                   See it {where(d)}
                 </Button>
               </div>{/if}
-            {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
+            {#if d.kind === "lab"}<LabHead {d} />{:else if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div
+                class="do"
+              >
                 {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
                     Open your file
                   </Button>{:else if d.kind === "problem"}<Button
@@ -760,7 +767,7 @@
                 </Button>
               </div>{:else if !(d.kind === "exercise" && !d.no)}<div class="end">
                 <Button
-                  look={done ? "line" : "path"}
+                  look={done ? "line" : d.kind === "lab" ? "quiet" : "path"}
                   size="l"
                   icon={done ? undefined : Check}
                   onclick={() => mark(ref, { done: !done })}

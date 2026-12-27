@@ -1,5 +1,6 @@
 // Lessons, the openings of parts, appendices and "About this course" as documents.
-import type { Cell, Doc, LessonRef } from "../../../shared/types.ts";
+import { nameOf } from "../../../shared/labs.ts";
+import type { Cell, Doc, LabInfo, LessonRef } from "../../../shared/types.ts";
 import { META, NAV, headings, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
 import type { Fence, Plan } from "./cells.ts";
 import { esc, parse, parseInfo, plain, walk, type Node } from "./markdown.ts";
@@ -17,7 +18,13 @@ export function lessonText(lines: string[], l: Pick<Lesson, "start" | "end">): s
 export const fences = (nodes: Node[]): Fence[] => [...walk(nodes)].filter((n) => n.t === "fence");
 export const nodesOf = (lines: string[], l: Pick<Lesson, "start" | "end">) => parse(lessonText(lines, l));
 
-export type Place = { course: Course; link: Options["link"]; figure: Options["figure"]; topics: string[] };
+export type Place = {
+  course: Course;
+  link: Options["link"];
+  figure: Options["figure"];
+  topics: string[];
+  /** Those that this lesson opens. */ labs?: LabInfo[];
+};
 const at = (l?: Lesson): LessonRef | undefined => l && { ref: l.ref, no: l.no, title: l.title };
 const clip = (s: string, n = 320) => (s.length <= n ? s : s.slice(0, n).replace(/\s+\S*$/, "") + " …");
 
@@ -43,6 +50,21 @@ function takeLead(nodes: Node[]): Node[] {
   return [];
 }
 
+/** The labs that a lesson opens, where it speaks of them. One that does not has them at its end. */
+function labbed(html: string, labs: LabInfo[], show: Show) {
+  if (!labs.length) return html;
+  const doors = `<p class="labs">${labs
+    .map(
+      (x) =>
+        `<a class="lab" data-ref="${x.ref}" href="#/read/${x.ref}"><b>${nameOf(x.id)}</b><span>${esc(x.title)}</span></a>`,
+    )
+    .join("")}</p>\n`;
+  const at = /<h[23] id="your-labs?(?:-\d+)?"[^>]*>.*?<\/h[23]>\n?/.exec(html);
+  if (at) return html.slice(0, at.index + at[0].length) + doors + html.slice(at.index + at[0].length);
+  show.toc.push({ id: "your-lab", title: "Your lab", depth: 1 });
+  return `${html}<section class="sec" data-sec="lab">\n<h2 id="your-lab">Your lab</h2>\n<p>What this lesson has shown, written by you and judged by tests.</p>\n${doors}</section>\n`;
+}
+
 export async function lessonDoc(
   where: Place,
   part: CoursePart,
@@ -65,7 +87,7 @@ export async function lessonDoc(
   const open = opening
     .map((n) => (n.t === "text" ? `<p class="lead">${show.line(n.kids)}</p>\n` : show.blocks([n])))
     .join("");
-  const html = open + show.page(nodes);
+  const html = labbed(open + show.page(nodes), where.labs ?? [], show);
   const first = opening.find((n) => n.t === "text") ?? nodes.find((n) => n.t === "text" && !lead(n.kids));
   return {
     ref: l.ref,

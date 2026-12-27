@@ -77,6 +77,10 @@ export class Folder implements Tree {
       else
         for (const e of readdirSync(full, { withFileTypes: true }))
           if (e.isDirectory() ? !ASIDE.has(e.name) : TEXT.test(e.name)) visit(join(path, e.name));
+          // Of a course's code only the pages of its labs are read here.
+          else if (e.name === "code" && existsSync(join(full, "code/labs")))
+            for (const l of readdirSync(join(full, "code/labs")))
+              for (const f of ["lab.toml", "README.md"]) visit(join(path, "code/labs", l, f));
     };
     for (const k of this.keep) visit(k.replace(/\/$/, ""));
     return h.digest("hex").slice(0, 16);

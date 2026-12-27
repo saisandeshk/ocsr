@@ -52,6 +52,8 @@ export type Checkable = {
   title?: string;
   solution?: boolean;
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
+  /** It is part of a lab: which, and whether its open tests can be run here, or by its own program alone. */
+  lab?: { ref: string; tests: boolean };
   /** What the last check of it said. */ last?: Kept;
 } | null;
 const ASKED: Record<string, string> = {

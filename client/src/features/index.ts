@@ -21,6 +21,7 @@ import "./shapes";
 import "./cells";
 import "./page";
 import "./practice";
+import "./labs";
 import "./hunt";
 import "./gym";
 import "./trace";

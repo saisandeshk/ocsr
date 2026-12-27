@@ -1,5 +1,5 @@
 // From a result to the thing itself: beside the code when a workspace is open, in its topic's workspace otherwise.
-import { BookOpenText, CircleDot, CodeXml, Hammer, Library, Quote } from "@lucide/svelte";
+import { BookOpenText, CircleDot, CodeXml, FlaskConical, Hammer, Library, Quote } from "@lucide/svelte";
 import type { Found, Passage, SearchAnswer } from "../../../../shared/search";
 import { roadmap } from "../../core/atlas.svelte";
 import { api, enc } from "../../core/api";
@@ -13,6 +13,7 @@ export const icons = {
   lesson: BookOpenText,
   exercise: Hammer,
   problem: CodeXml,
+  lab: FlaskConical,
   word: Quote,
   topic: CircleDot,
   resource: Library,
@@ -20,6 +21,7 @@ export const icons = {
 export const names = {
   lesson: "Lessons",
   word: "Words",
+  lab: "Labs",
   exercise: "Exercises",
   problem: "Problems",
   topic: "Topics",

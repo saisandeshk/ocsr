@@ -12,6 +12,7 @@ export type SourceKind =
   | "pdf"
   | "exercise"
   | "problem"
+  | "lab"
   /** A program with one mistake (client/src/features/hunt). */
   | "hunt"
   | "topic"
@@ -59,6 +60,9 @@ export type Workspace = {
   route?: string;
   /** The roadmap path that gives the workspace its color. */
   path?: string;
+  /** Set when this is where the labs of a course are worked on: the course. One workspace has all of them, since later ones build on
+   *  what was written for earlier ones. */
+  labs?: string;
   sources: Source[];
   active: string | null;
   /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
@@ -78,7 +82,7 @@ export type Workspace = {
 /** A workspace in a list: enough to show what is in it, what was being read and which file was open. */
 export type WorkspaceCard = Pick<
   Workspace,
-  "id" | "name" | "created" | "opened" | "topic" | "route" | "path" | "active"
+  "id" | "name" | "created" | "opened" | "topic" | "route" | "path" | "labs" | "active"
 > & {
   sources: Source[];
   files: string[];
@@ -286,6 +290,19 @@ export type CourseInfo = {
   /** What it is about, in a sentence or two. */ text: string;
   parts: { no: number; title: string; text: string; lessons: LessonRef[] }[];
   /** What it has besides its lessons: about it, and its appendices. */ more: { ref: string; title: string }[];
+  labs: LabInfo[];
+};
+/** A lab of a course: something to build, with a handout and tests, some of them hidden (server/modules/labs). */
+export type LabInfo = {
+  ref: string;
+  /** What the course calls it, "06A", and its program too. */ id: string;
+  title: string;
+  course: string;
+  part: number;
+  /** The lesson that opens it. */ lesson?: string;
+  /** Code to write, code to mend, a score to reach, or a report with a rubric. */
+  kind: "build" | "fix" | "metric" | "open";
+  /** It runs on the machine with a graphics card. */ gpu?: boolean;
 };
 export type Atlas = {
   built: number;
@@ -339,7 +356,7 @@ export type Unit = {
 };
 export type Doc = {
   ref: string;
-  kind: "lesson" | "exercise" | "problem";
+  kind: "lesson" | "exercise" | "problem" | "lab";
   title: string;
   no?: string;
   by?: string;
@@ -366,6 +383,8 @@ export type Doc = {
   data?: string[];
   /** Exercises checked by what the program prints. */
   cases?: Case[];
+  /** Labs: what kind it is, and whether the desk can run its open tests by itself. */
+  lab?: Pick<LabInfo, "kind" | "gpu"> & { tests: boolean };
   /** One that was made for the reader: what it was made from, and what there is about the same already. */
   made?: import("./quiz.ts").About & { also?: { ref: string; title: string }[] };
   /** A notebook from the web. `html` and `toc` are made of its cells in the window, which knows how to clean what strangers wrote. */

@@ -28,6 +28,9 @@ import { dataOf, referencesOf } from "../content/library.ts";
 import type { Hunts } from "../hunts/index.ts";
 import type { MadeLang } from "../../../shared/made.ts";
 import type { Again } from "../learn/again.ts";
+import { nameOf } from "../../../shared/labs.ts";
+import type { LabAt } from "../content/labs.ts";
+import type { Labs } from "../labs/index.ts";
 import type { Maker } from "../made/index.ts";
 import type { Progress } from "../progress.ts";
 import { unbuilt } from "../run/build.ts";
@@ -37,6 +40,7 @@ import type { Run } from "../run/index.ts";
 import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { Results } from "./kept.ts";
+import { layOut } from "./lab.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
 
@@ -56,6 +60,23 @@ function unloaded(broken: string, cause: string | undefined, tests: string[], ow
     broken: `\`${basename(path)}\` cannot be loaded yet. ${what}${why ? `: ${why}` : ""}`,
     problems: f.problems,
   };
+}
+
+/** Why the tests of a lab could not begin, in its last words: a mistake of the compiler has said it all by itself. */
+function cannot(said: string, at: string) {
+  const lines = said
+    .replaceAll(at + "/target/", "")
+    .replaceAll(at + "/", "")
+    .trim()
+    .split("\n");
+  const last = lines.at(-1)!.replace(/^(?:\w+\.)*DoesNotBuild: /, "");
+  const missing = /^ModuleNotFoundError: No module named '([\w.]+)'/.exec(last)?.[1];
+  const absent = /^ImportError: cannot import name '(\w+)' from '([\w.]+)'/.exec(last);
+  return missing
+    ? `The tests ask for \`${missing}\`, and there is no such module yet.`
+    : absent
+      ? `The tests ask for \`${absent[1]}\`, and \`${absent[2]}\` has no such name yet.`
+      : last || said;
 }
 
 /** A Python that has pytest and numpy in its head and answers in a fork of itself. One for each interpreter, gone after ten quiet minutes. */
@@ -120,6 +141,7 @@ class Warm {
       /** They may read Python and its libraries, and nothing else of this machine. */ boxed?: boolean;
       /** More folders with modules of the project, and the outermost that belongs to it. */ above: string[];
       top: string;
+      /** Where they are started, when that is not the folder of the tests. */ cwd?: string;
       /** How many kilobytes it may take, with all that it starts. */ most: number;
     },
     on: (m: any) => void,
@@ -237,9 +259,19 @@ export default function (app: App) {
   async function what(
     dir: string,
     path: string,
-  ): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[] }) | null> {
+  ): Promise<(NonNullable<Checkable> & { doc?: Doc; files?: string[]; unit?: string[]; at?: LabAt }) | null> {
     const folder = dirname(inside(dir, path));
     const name = basename(path);
+    // Tests that the reader has written for a lab are run by themselves, as anywhere.
+    const lab = app.use<Labs>("labs").at(basename(dir), path);
+    if (lab && (!isTest(name) || path.startsWith(`labs/${lab.id}/visible/`)))
+      return {
+        kind: "tests",
+        ref: lab.ref,
+        title: `${nameOf(lab.id)}, ${lab.title}`,
+        lab: { ref: lab.ref, tests: !!lab.visible && !lab.gpu },
+        at: lab,
+      };
     // A program with a mistake is held to the tests of the exercise it was made from, but it is not the reader's answer to that.
     const hunt = app.use<Hunts>("hunts").at(path);
     const ref = hunt?.ref ?? refOf(path);
@@ -344,6 +376,62 @@ export default function (app: App) {
       });
     }
     return out;
+  }
+
+  /** The open tests of a lab, on a copy of what the reader has written for it. */
+  async function lab(
+    dir: string,
+    path: string,
+    x: LabAt,
+    base: Partial<Checked>,
+    signal: AbortSignal,
+  ): Promise<Checked> {
+    const labs = app.use<Labs>("labs");
+    const out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
+    const { python: py, env } = await labs.setting(x.course);
+    const l = layOut(dir, x, labs.folder(x), isTest(basename(path)) ? basename(path) : undefined);
+    try {
+      const place = (p?: { path: string; line: number }) => {
+        const file = p && l.home(p.path);
+        return file ? { path: file, line: p.line } : undefined;
+      };
+      const end = await of(py).run(
+        {
+          dir: l.tests,
+          files: l.files,
+          own: [],
+          limit: x.limit,
+          env: { ...env, ...l.env },
+          above: [join(l.at, "target"), l.at, env.PYTHONPATH],
+          top: l.at,
+          cwd: l.at,
+          most: room(),
+        },
+        (m) => {
+          if (m.count !== undefined) out.total = m.count;
+          if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+          if (m.broken) out.broken = cannot(m.cause ?? m.broken, l.at);
+        },
+        signal,
+      );
+      out.ms = end.ms ?? 0;
+      out.passed = out.results.filter((r) => r.ok).length;
+      out.total = Math.max(out.total, out.results.length);
+      if (end.done === -1 && !signal.aborted && !out.broken)
+        out.results.push({
+          name: out.results.length < out.total ? "The next test" : "Your code",
+          id: "end",
+          ok: false,
+          message: end.full
+            ? FULL
+            : end.late
+              ? `The tests did not come to an end within ${x.limit} seconds.`
+              : "The tests were stopped.",
+        });
+      return out;
+    } finally {
+      wipe(l.at);
+    }
   }
 
   /** Programs that read and print: built once, run for every case in a folder of its own. */
@@ -518,7 +606,10 @@ export default function (app: App) {
     const code = w && existsSync(inside(dir, path)) ? readFileSync(inside(dir, path), "utf8") : null;
     const base = w ? { ref: w.ref, hunt: w.hunt, title: w.title } : {};
     let r: Checked;
-    if (w?.unit) {
+    if (w?.at) {
+      if (!w.lab!.tests) throw new Fail(400, "This lab is judged by its own program.");
+      r = await lab(dir, path, w.at, base, signal);
+    } else if (w?.unit) {
       // Functions are tested first (tests.c), then the program they make (tests.py, cases.json). A case's id is its number, so that it can be watched like any other.
       const parts = [
         ...w.unit.map(
@@ -567,7 +658,8 @@ export default function (app: App) {
     if (code !== null && !signal.aborted) results.keep(workspace, path, r, code);
     const good = !r.broken && r.passed === r.total && r.total > 0;
     if (good && r.hunt) app.use<Hunts>("hunts").passed(r.hunt, workspace);
-    if (good && r.ref) {
+    // A lab is passed with its hidden tests.
+    if (good && r.ref && !w?.at) {
       app.use<Progress>("progress").mark(r.ref, "passed");
       r.again = app.use<Again>("again").passed(r.ref, workspace, path);
     }
@@ -624,6 +716,25 @@ export default function (app: App) {
       return { kind: "built", ...t };
     }
     if (w?.langs) throw new Fail(400, "Only the whole program can be recorded, not one of its tests.");
+    if (w?.at) {
+      // Its tests lie beside a copy of the lab. What is watched is the file that the reader has open.
+      const labs = app.use<Labs>("labs");
+      const { python: py, env } = await labs.setting(w.at.course);
+      const l = layOut(dir, w.at, labs.folder(w.at));
+      const mine = join(dir, w.at.target === "forge" ? "src" : `labs/${w.at.id}`);
+      return {
+        kind: "pytest",
+        python: py,
+        env: {
+          ...env,
+          ...looking([mine, l.at, env.PYTHONPATH]),
+          LAB_TARGET: w.at.target === "forge" ? join(mine, "forge") : mine,
+        },
+        folder: l.tests,
+        id,
+        end: () => wipe(l.at),
+      };
+    }
     if (w?.kind === "tests" && !w.unit) {
       const mods = [...w.files!, basename(path)].flatMap((f) => importsOf(join(folder, f)));
       const { python: py, missing, above } = await pythons.pick(folder, [...new Set(["pytest", ...mods])], dir);
@@ -688,8 +799,14 @@ export default function (app: App) {
         .then((x) => !x.missing.length && of(x.python).warm())
         .catch(() => {});
     if (!w) return null;
-    const { kind, ref, hunt, title, solution, langs } = w;
-    return { kind, ref, hunt, title, solution, langs, last: results.last(c.params.workspace, p, w) };
+    const { kind, ref, hunt, title, solution, langs, lab } = w;
+    if (w.at)
+      void app
+        .use<Labs>("labs")
+        .setting(w.at.course)
+        .then((x) => of(x.python).warm())
+        .catch(() => {});
+    return { kind, ref, hunt, title, solution, langs, lab, last: results.last(c.params.workspace, p, w) };
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));

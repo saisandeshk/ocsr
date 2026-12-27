@@ -9,6 +9,7 @@ import { emit, on } from "../../core/events.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { compareWith } from "../../ide/compare";
 import { ide } from "../../ide/ide.svelte";
+import { labs } from "../labs/labs.svelte";
 import { runner } from "../run/run.svelte";
 
 /** The editor keeps the ends of lines and the mark at the start of a file to itself. */
@@ -110,6 +111,12 @@ class Checker {
   }
   async check(path = this.path, show = true) {
     if (!desk.ws || !path) return;
+    // A lab that is judged by a score or a rubric has a program of its own for that.
+    const lab = this.known[path]?.lab;
+    if (lab && !lab.tests) {
+      if (show && ide.panel !== "tests") ide.show("tests");
+      return labs.judge(lab.ref, "test");
+    }
     this.stop?.abort();
     const stop = (this.stop = new AbortController());
     this.last = path;

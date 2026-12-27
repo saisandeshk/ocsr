@@ -17,11 +17,13 @@ import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Pa
 import { exerciseDoc, projectDoc, readOser, readOwn, type ExerciseAt, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
+import { nameOf } from "../../../shared/labs.ts";
+import { labDoc, readLabs, type LabAt } from "./labs.ts";
 import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 12;
+const FORMAT = 13;
 const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(at: ExerciseAt): Extras {
@@ -46,6 +48,7 @@ export function referencesOf(ref: string): { path: string; text: string }[] {
 }
 type Index = {
   courses: Course[];
+  /** By their refs, in the order of their courses. */ labs: Record<string, LabAt>;
   oser: Oser | null;
   /** The exercises that were written for this desk. */ own: Oser | null;
   trentorch: TrenTorch | null;
@@ -187,6 +190,13 @@ export class Library {
       compile({ roadmap: null, ...parts }, this.links);
     const ways = this.sure("The routes", () => readRoutes(made.atlas));
     made.atlas.routes = ways?.routes ?? [];
+    const labs = Object.fromEntries(
+      courses
+        .filter((x) => !x.hidden)
+        .flatMap((x) => this.sure(`The labs of ${x.title}`, () => readLabs(c!, x)) ?? [])
+        .map((x) => [x.ref, x]),
+    );
+    for (const x of Object.values(labs)) made.topicsOf[x.ref] = (x.lesson && made.topicsOf[x.lesson]) || [];
     made.atlas.courses = courses
       .filter((c) => !c.hidden)
       .map((c) => ({
@@ -203,9 +213,12 @@ export class Library {
           ref: p.ref,
           title: p.letter && !/^appendix/i.test(p.title) ? `Appendix ${p.letter}: ${p.title}` : p.title,
         })),
+        labs: Object.values(labs)
+          .filter((x) => x.course === c.id)
+          .map(({ dir: _, target: __, visible: ___, limit: ____, main: _____, ...x }) => x),
       }));
     made.missing.push(...(ways?.missing ?? []));
-    return { courses, oser, own, trentorch, units, ...made };
+    return { courses, labs, oser, own, trentorch, units, ...made };
   }
   get atlas() {
     return this.index.atlas;
@@ -229,6 +242,15 @@ export class Library {
               under: `${c.title} · ${p.title}`,
               topics: this.topics(l.ref),
             });
+    for (const x of Object.values(this.index.labs))
+      out.push({
+        ref: x.ref,
+        kind: "lab",
+        title: x.title,
+        no: nameOf(x.id),
+        under: `${this.courses.get(x.course)!.title} · ${nameOf(x.id)}`,
+        topics: this.topics(x.ref),
+      });
     for (const o of [this.index.own, this.index.oser])
       for (const p of o?.projects ?? []) {
         out.push({ ref: p.ref, kind: "exercise", title: p.title, under: o!.title, topics: this.topics(p.ref) });
@@ -360,6 +382,13 @@ export class Library {
     if (this.docs.size > 60) this.docs.delete(this.docs.keys().next().value!); // each takes a few megabytes
     return p;
   }
+  /** Where a link in a page of a course leads. The folder of a lab is its page here. */
+  private linked(course: string, file: string, href: string) {
+    const to = resolve(this.courses, this.trees.courses!, { course, file }, href);
+    const dir = to.kind === "file" && /^([^/]+)\/(labs\/[^/]+)(?:\/README\.md)?$/.exec(to.path);
+    const lab = dir && Object.values(this.index.labs).find((x) => x.dir === `courses/${dir[1]}/code/${dir[2]}`);
+    return lab ? { kind: "doc" as const, ref: lab.ref, title: lab.title } : to;
+  }
   private async render(ref: string): Promise<Doc & Faults> {
     const at = this.places.get(ref);
     const topics = this.topics(ref);
@@ -372,13 +401,27 @@ export class Library {
       const lines = this.text(course, page.file);
       const where = {
         course,
-        link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h),
+        labs: Object.values(this.index.labs).filter((x) => x.lesson === ref),
+        link: (h: string) => this.linked(course.id, page.file, h),
         figure: (p: string) => this.figure(p),
         topics,
       };
       return lesson
         ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? [])
         : pageDoc(where, page, lines);
+    }
+    const lab = this.index.labs[ref];
+    if (lab) {
+      const course = this.courses.get(lab.course)!;
+      const file = `${lab.dir.slice(`courses/${course.id}/`.length)}/README.md`;
+      const all = Object.values(this.index.labs).filter((x) => x.course === lab.course);
+      const k = all.indexOf(lab);
+      return labDoc(course, lab, this.trees.courses!.read(`${lab.dir}/README.md`), {
+        link: (h) => this.linked(course.id, file, h),
+        topics,
+        prev: all[k - 1],
+        next: all[k + 1],
+      });
     }
     for (const [o, tree] of [
       [this.index.oser, this.trees.oser],
