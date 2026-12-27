@@ -73,6 +73,18 @@ export default function (app: App) {
       plain = undefined;
       throw e;
     }));
+  /** The machine with the graphics card, by the name that the course has for it, if ssh does not know that name. */
+  const away = (course: string) =>
+    new Promise<string | undefined>((done) => {
+      const file = join(code(course), "runner.toml");
+      const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const name = /^\[hosts\.gpu\]\s*$[^[]*?^ssh\s*=\s*"([^"]+)"/m.exec(text)?.[1];
+      if (!name || name.startsWith("-")) return done(name);
+      execFile("ssh", ["-G", name], { timeout: 5000 }, (e, out) => {
+        const host = /^hostname (.+)$/m.exec(String(out))?.[1];
+        done(!e && host && (host !== name.toLowerCase() || /[.:]/.test(name)) ? undefined : name);
+      });
+    });
   async function setting(course: string): Promise<Setting> {
     const lacks = lacking(course);
     if (lacks) throw new Fail(409, `The Python of this course is not on this machine yet. It comes with: ${lacks}`);
@@ -180,6 +192,7 @@ export default function (app: App) {
       said: said.get(ref),
       ...(now ? { running: { action: now.action, since: now.since } } : {}),
       ...(lacks ? { lacks } : {}),
+      ...(x.gpu && !lacks ? { away: await away(x.course) } : {}),
     };
   }
 

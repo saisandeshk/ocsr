@@ -32,7 +32,7 @@
   void loadProgress();
   void hunts.load();
   let q = $state(route.query.get("q") ?? "");
-  let kind = $state<"all" | "lab" | "set" | "project" | "mistake">("all");
+  let kind = $state<"all" | "lab" | "set" | "project" | "mistake">(route.query.get("kind") === "lab" ? "lab" : "all");
   let level = $state("");
   let box = $state<HTMLInputElement>();
   let page = $state<HTMLElement>();

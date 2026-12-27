@@ -83,6 +83,13 @@
       </p>
       <Button size="s" onclick={() => runner.byHand(s.lacks!)}>Write the command that gets it</Button>
     </div>{/if}
+  {#if s.away}<div class="say">
+      <p>
+        This lab is judged on a machine with a graphics card. The course calls it <code>{s.away}</code>, and ssh on this
+        machine does not know that name. Give it an entry in <code>~/.ssh/config</code>, or write another name under
+        <code>[hosts.gpu]</code> in the course's <code>code/runner.toml</code>. You can write the code meanwhile.
+      </p>
+    </div>{/if}
   <div class="do">
     {#if !here || !s.begun}<Button
         look="path"
@@ -216,6 +223,10 @@
     border-radius: var(--r-3);
     color: var(--ink-2);
     font: 450 14px/1.5 var(--sans);
+  }
+  code {
+    color: var(--ink);
+    font: 500 0.92em/1.4 var(--mono);
   }
   .say p {
     flex: 1 1 280px;
