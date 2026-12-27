@@ -113,14 +113,13 @@ def examples(name: str, page: str, solution: str) -> list[str]:
     """Each ```python block that is followed by a ```text output block: its last expression, printed, is that output."""
     bad = []
     for code, want in re.findall(r"```python[^\n]*\n(.*?)```\s*```text output\n(.*?)```", page, re.S):
-        body = "import ast, numpy as np\nfrom solution import *\nsrc = " + repr(code) + """
-t = ast.parse(src)
-g = globals()
-last = t.body.pop() if t.body and isinstance(t.body[-1], ast.Expr) else None
-exec(compile(t, 'x', 'exec'), g)
-if last is not None:
-    v = eval(compile(ast.Expression(last.value), 'x', 'eval'), g)
-    if v is not None: print(v)
+        # Names that no example uses: it runs in the same globals.
+        body = "import ast as _ast, numpy as np\nfrom solution import *\n_tree = _ast.parse(" + repr(code) + """)
+_last = _tree.body.pop() if _tree.body and isinstance(_tree.body[-1], _ast.Expr) else None
+exec(compile(_tree, 'x', 'exec'), globals())
+if _last is not None:
+    _value = eval(compile(_ast.Expression(_last.value), 'x', 'eval'), globals())
+    if _value is not None: print(_value)
 """
         with tempfile.TemporaryDirectory() as d:
             lay(Path(d), name, solution, "")
