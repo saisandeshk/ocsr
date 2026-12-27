@@ -40,13 +40,15 @@ test("the starter names what is to be written, and gives nothing away", () => {
 });
 
 test("the tests have names that say what they try", () => {
+  const faults: string[] = [];
   for (const n of names) {
     const tests = [...read(n, "tests.py").matchAll(/^def test_(\w+)/gm)].map((m) => m[1]);
     if (!read(n, "tests.py")) continue;
     assert.ok(tests.length >= 4, `${n} has ${tests.length} tests`);
     assert.equal(new Set(tests).size, tests.length, `${n}: two tests of one name, and Python runs only the last`);
-    none(tests.filter((t) => t.split("_").length < 3).map((t) => `${n}: ${t}`));
+    faults.push(...tests.filter((t) => t.split("_").length < 3).map((t) => `${n}: ${t}`));
   }
+  none(faults);
 });
 
 test("every page is made without faults and has all its parts", async (t) => {

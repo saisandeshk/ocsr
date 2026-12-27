@@ -20,7 +20,7 @@ def test_beyond_the_width_it_stays():
     assert np.array_equal(hard_sigmoid(np.array([-1000.0, -2.6, 2.6, 1000.0])), [0, 0, 1, 1])
 
 
-def test_another_width():
+def test_the_width_can_be_chosen():
     # With width 3, as in PyTorch: x / 6 + 1/2.
     assert np.allclose(hard_sigmoid(np.array([-3.0, -1.5, 0.0, 1.5, 6.0]), width=3), [0, 0.25, 0.5, 0.75, 1])
 

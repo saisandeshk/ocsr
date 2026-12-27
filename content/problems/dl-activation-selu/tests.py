@@ -58,7 +58,7 @@ def test_numbers_of_the_wrong_size_find_their_way_back():
         assert 0.7 < x.var() < 1.3
 
 
-def test_nothing_overflows():
+def test_large_inputs_do_not_overflow():
     with np.errstate(over="raise", invalid="raise"):
         got = selu(np.array([[1000.0, -1000.0], [0.0, 1e6]]))
     assert np.allclose(got, [[1000 * LAMBDA, -LAMBDA * ALPHA], [0, 1e6 * LAMBDA]])
