@@ -20,6 +20,7 @@ import {
 } from "./convert";
 import { toast } from "../../core/toast.svelte";
 import { dense } from "../../ide/docs.svelte";
+import { calm, onLeave } from "../../ide/hints.svelte";
 import { offerSnippets, snippetWords } from "../../ide/snippets";
 import { fromServer } from "./edits";
 
@@ -361,6 +362,7 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
 
   if (can("inlayHint"))
     all.push(
+      onLeave(m, () => changed.fire()),
       l.registerInlayHintsProvider(files, {
         onDidChangeInlayHints: changed.event,
         async provideInlayHints(model, r, token) {
@@ -369,22 +371,26 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
             (await ask("inlayHint", { textDocument: { uri: model.uri.toString() }, range: stretch(r) }, token)) || [];
           return {
             dispose() {},
-            hints: list.map((h: any) => ({
-              lsp: h,
-              label:
-                typeof h.label === "string"
-                  ? h.label
-                  : h.label.map((x: any) => ({
-                      label: x.value,
-                      location: x.location && { uri: uri(x.location.uri), range: range(x.location.range) },
-                    })),
-              position: { lineNumber: h.position.line + 1, column: h.position.character + 1 },
-              kind: h.kind,
-              paddingLeft: h.paddingLeft,
-              paddingRight: h.paddingRight,
-              tooltip: h.tooltip && prose(h.tooltip, model.getLanguageId()),
-              textEdits: h.textEdits?.map(edit),
-            })),
+            hints: calm(
+              m,
+              model,
+              list.map((h: any) => ({
+                lsp: h,
+                label:
+                  typeof h.label === "string"
+                    ? h.label
+                    : h.label.map((x: any) => ({
+                        label: x.value,
+                        location: x.location && { uri: uri(x.location.uri), range: range(x.location.range) },
+                      })),
+                position: { lineNumber: h.position.line + 1, column: h.position.character + 1 },
+                kind: h.kind,
+                paddingLeft: h.paddingLeft,
+                paddingRight: h.paddingRight,
+                tooltip: h.tooltip && prose(h.tooltip, model.getLanguageId()),
+                textEdits: h.textEdits?.map(edit),
+              })),
+            ),
           };
         },
         resolveInlayHint: can("inlayHint").resolveProvider

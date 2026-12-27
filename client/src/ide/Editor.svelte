@@ -7,6 +7,7 @@
   import { fail } from "../core/toast.svelte";
   import Menu, { type Item } from "../ui/Menu.svelte";
   import { ide, type Group } from "./ide.svelte";
+  import { hints } from "./hints.svelte";
   let { group, hidden }: { group: Group; hidden: boolean } = $props();
   let menu: Menu;
   let spot = { line: 1, column: 1 };
@@ -70,7 +71,7 @@
     letterSpacing: 0,
     wordWrap: prefs.wrap ? "on" : "off",
     minimap: { enabled: prefs.minimap, renderCharacters: false, maxColumn: 90 },
-    inlayHints: { enabled: prefs.inlay ? "on" : "off", fontSize: 11.5, padding: true },
+    inlayHints: { enabled: prefs.inlay || hints.held ? "on" : "off", fontSize: 11.5, padding: true },
     lineNumbers: prefs.relative ? "relative" : "on",
     stickyScroll: { enabled: prefs.sticky, maxLineCount: 3 },
   });
@@ -78,7 +79,11 @@
     let gone = false;
     const g = group;
     (async () => {
-      const [{ monaco, repaint }, { follow }] = await Promise.all([import("./monaco"), import("./indent")]);
+      const [{ monaco, repaint }, { follow }, { lean }] = await Promise.all([
+        import("./monaco"),
+        import("./indent"),
+        import("./caret"),
+      ]);
       await repaint();
       if (prefs.vim) vim = await import("./vim");
       if (gone) return;
@@ -94,7 +99,7 @@
         showFoldingControls: "mouseover",
         scrollBeyondLastLine: false,
         smoothScrolling: true,
-        cursorSmoothCaretAnimation: "on",
+        cursorSmoothCaretAnimation: "off", // it would trail behind whoever writes fast
         cursorBlinking: "smooth",
         cursorWidth: 2,
         renderLineHighlight: "all",
@@ -156,6 +161,7 @@
         menu.openAt(e.event.browserEvent.clientX, e.event.browserEvent.clientY);
       });
       follow(ed);
+      lean(ed);
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
       // Esc means no list, also when it is still on its way: it would come a moment later and take the next Enter.

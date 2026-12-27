@@ -9,6 +9,7 @@ export type Prefs = {
   vim: boolean;
   minimap: boolean;
   wrap: boolean;
+  /** Types and names of parameters in the code, always. Else they are there while Ctrl and Alt are held. */
   inlay: boolean;
   /** After a run: what each line made, and the numbers it printed as curves. */
   shapes: boolean;
@@ -35,7 +36,7 @@ export const prefs = $state<Prefs>({
   vim: false,
   minimap: false,
   wrap: false,
-  inlay: true,
+  inlay: false,
   shapes: true,
   curves: true,
   tabSize: 4,

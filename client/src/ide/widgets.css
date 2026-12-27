@@ -192,3 +192,9 @@
     margin-bottom: 0;
   }
 }
+
+/* The bar in slanted letters (caret.ts): as far as the font's own italic leans, from the line that the letters stand on. */
+.leans .cursors-layer.cursor-line-style > .cursor {
+  transform: skewX(-9deg);
+  transform-origin: 0 72%;
+}

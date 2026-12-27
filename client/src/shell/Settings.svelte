@@ -26,7 +26,12 @@
   /** Its name, what it means, and the other words it is looked for with. */
   const flags: [keyof Prefs, string, string, string][] = [
     ["vim", "Vim keys", "Modal editing, with a line for commands", "mode modal vi"],
-    ["inlay", "Hints in the code", "Parameter names and inferred types", "inlay types"],
+    [
+      "inlay",
+      "Types in the code, always",
+      "And the names of parameters. Else you see them while you hold Ctrl+Alt",
+      "inlay hints inferred",
+    ],
     ["shapes", "Shapes of arrays", "After a run, what each line of a Python program made", ""],
     ["minimap", "Minimap", "A small view of the whole file", "mini map"],
     ["wrap", "Wrap long lines", "", "word wrap"],
