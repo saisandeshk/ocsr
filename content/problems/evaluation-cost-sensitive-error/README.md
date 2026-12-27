@@ -27,11 +27,13 @@ costs = np.array([[0.0, 5.0], [200.0, 5.0]])
 truth = np.array([0, 0, 0, 0, 0, 0, 0, 0, 0, 1])
 lazy = np.zeros(10, dtype=int)
 eager = np.array([0, 0, 0, 0, 0, 1, 1, 1, 1, 1])
-print(cost_sensitive_error(truth, lazy, costs), cost_sensitive_error(truth, eager, costs))
+print(cost_sensitive_error(truth, lazy, costs))
+print(cost_sensitive_error(truth, eager, costs))
 ```
 
 ```text output
-20.0 2.5
+20.0
+2.5
 ```
 
 ### Rules

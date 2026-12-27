@@ -23,12 +23,13 @@ Nine honest payments and a fraud, and a model that gives every payment a probabi
 y = np.array([0] * 9 + [1])
 for p in (0.1, 0.5):
     same = np.full(10, p)
-    print(p, [round(weighted_bce_loss(same, y, {0: 1.0, 1: w}), 3) for w in (1.0, 10.0)])
+    losses = [weighted_bce_loss(same, y, {0: 1.0, 1: w}) for w in (1.0, 10.0)]
+    print(p, np.round(losses, 3))
 ```
 
 ```text output
-0.1 [0.325, 2.397]
-0.5 [0.693, 1.317]
+0.1 [0.325 2.397]
+0.5 [0.693 1.317]
 ```
 
 ### Rules

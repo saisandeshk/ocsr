@@ -19,7 +19,8 @@ If every second guess is right, a longer draft soon brings nothing more.
 
 ```python
 for alpha in (0.5, 0.8, 0.95):
-    print(alpha, [round(expected_tokens_accepted(alpha, gamma), 2) for gamma in (1, 2, 4, 8, 16)])
+    means = [expected_tokens_accepted(alpha, gamma) for gamma in (1, 2, 4, 8, 16)]
+    print(alpha, [round(mean, 2) for mean in means])
 ```
 
 ```text output

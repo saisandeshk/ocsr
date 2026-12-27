@@ -25,7 +25,8 @@ If a content contains a mark, somebody could write a message in the name of anot
 ### Example
 
 ```python
-text = render_chat([{"role": "user", "content": "2 + 2?"}], add_generation_prompt=True)
+question = {"role": "user", "content": "2 + 2?"}
+text = render_chat([question], add_generation_prompt=True)
 print(repr(text))
 print(split_on_specials(text, ["<|user|>", "<|assistant|>", "<|end|>"]))
 ```

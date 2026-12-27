@@ -31,7 +31,8 @@ The last row is far off. With the squared error it pulls with its full distance,
 y, f = np.array([3.0, -1.0, 2.0, 500.0]), np.array([1.0, -1.0, 5.0, 0.0])
 print(negative_gradient(y, f))
 print(negative_gradient(y, f, "absolute"))
-print(negative_gradient(np.array([1, 0, 1]), np.array([0.0, 0.0, 2.0]), "logistic").round(3))
+y, f = np.array([1, 0, 1]), np.array([0.0, 0.0, 2.0])
+print(negative_gradient(y, f, "logistic").round(3))
 ```
 
 ```text output

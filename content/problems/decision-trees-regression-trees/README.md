@@ -32,13 +32,14 @@ X = np.array([[1.0], [2.0], [3.0], [4.0]])
 y = np.array([1.0, 3.0, 10.0, 12.0])
 print(variance(y), variance_reduction(y, y[:2], y[2:]))
 print(find_best_regression_split(X, y))
-print(build_regression_tree(X, y, max_depth=1))
+tree = build_regression_tree(X, y, max_depth=1)
+print(tree["left"], tree["right"])
 ```
 
 ```text output
 21.25 20.25
 (0, 2.5, 20.25)
-{'leaf': False, 'feature': 0, 'threshold': 2.5, 'left': {'leaf': True, 'prediction': 2.0}, 'right': {'leaf': True, 'prediction': 11.0}}
+{'leaf': True, 'prediction': 2.0} {'leaf': True, 'prediction': 11.0}
 ```
 
 ### Rules

@@ -26,7 +26,8 @@ xs, ys = np.array([0, 0, 0, 0, 1, 1]), np.array([0, 1, 1, 1, 0, 0])
 W = train_bigram_net(xs, ys, V=2, steps=2000, lr=2.0)
 p = np.exp(W) / np.exp(W).sum(axis=1, keepdims=True)
 print(p.round(3))
-print(round(bigram_net_loss(np.zeros((2, 2)), xs, ys), 3), round(bigram_net_loss(W, xs, ys), 3))
+before = bigram_net_loss(np.zeros((2, 2)), xs, ys)
+print(round(before, 3), round(bigram_net_loss(W, xs, ys), 3))
 ```
 
 ```text output

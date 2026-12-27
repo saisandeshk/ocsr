@@ -26,8 +26,9 @@ Three trees with one question each. Between their thresholds they disagree, and 
 
 ```python
 def tree(threshold):
-    left, right = {"leaf": True, "prediction": 0}, {"leaf": True, "prediction": 1}
-    return {"leaf": False, "feature": 0, "threshold": threshold, "left": left, "right": right}
+    below, above = ({"leaf": True, "prediction": label} for label in (0, 1))
+    question = {"leaf": False, "feature": 0, "threshold": threshold}
+    return question | {"left": below, "right": above}
 
 trees = [tree(2.0), tree(3.0), tree(6.0)]
 print(random_forest_predict(trees, np.array([[1.0], [2.5], [4.0], [9.0]])))

@@ -30,13 +30,15 @@ X_val, y_val = np.array([[1.9], [2.2], [3.0], [6.0]]), np.array([0, 0, 0, 1])
 print(predict_tree(tree, X_val))
 small = prune_tree(tree, X_val, y_val)
 print(predict_tree(small, X_val))
-print(small["threshold"], small["left"], small["right"])
+print(small["threshold"], small["left"], small["right"], sep="\n")
 ```
 
 ```text output
 [1 1 0 1]
 [0 0 0 1]
-4.5 {'leaf': True, 'prediction': 0, 'default': 0} {'leaf': True, 'prediction': 1, 'default': 1}
+4.5
+{'leaf': True, 'prediction': 0, 'default': 0}
+{'leaf': True, 'prediction': 1, 'default': 1}
 ```
 
 ### Rules

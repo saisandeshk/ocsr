@@ -33,7 +33,8 @@ Four rows, three of them with the label 1, all with the score 0. Without a penal
 g, h = logistic_grad_hess(np.array([1, 1, 1, 0]), np.zeros(4))
 print(g, h)
 print(leaf_weight(g.sum(), h.sum(), lam=1.0))
-print(round(split_gain(g[:3].sum(), h[:3].sum(), g[3], h[3], lam=1.0, gamma=0.1), 3))
+gain = split_gain(g[:3].sum(), h[:3].sum(), g[3], h[3], lam=1.0, gamma=0.1)
+print(round(gain, 3))
 ```
 
 ```text output

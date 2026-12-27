@@ -30,7 +30,8 @@ A gradient that is always 4. The average needs a long time to get there. Correct
 m, v = 0.0, 0.0
 for t in range(1, 4):
     m, v = update_moments(m, v, 4.0)
-    print(t, round(m, 3), round(bias_correct(m, 0.9, t), 3), round(v, 3), round(bias_correct(v, 0.999, t), 3))
+    right_m, right_v = bias_correct(m, 0.9, t), bias_correct(v, 0.999, t)
+    print(t, round(m, 3), round(right_m, 3), round(v, 3), round(right_v, 3))
 ```
 
 ```text output

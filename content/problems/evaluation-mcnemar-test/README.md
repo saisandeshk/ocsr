@@ -9,7 +9,7 @@ difficulty: Intermediate
 
 Two models have answered the same 100 questions. The old one was right on 85, the new one on 90. Is the new one better, or was it luck?
 
-All questions that both got right say nothing about this, and neither do those that both got wrong. What counts are the questions on which only one of them was right. Let $b$ be the number on which only A was right, and $c$ that on which only B was. If both models were equally good, each of these would be a toss of a coin, and $b$ and $c$ would be about the same.
+All questions that both got right say nothing about this, and neither do those that both got wrong. What counts are the questions on which only one of them was right. Let A be the new model and B the old one. $b$ is the number of questions on which only A was right, and $c$ that on which only B was. If both models were equally good, each of these would be a toss of a coin, and $b$ and $c$ would be about the same.
 
 *McNemar's test* measures how far they are apart:
 
@@ -32,7 +32,7 @@ def answers(only_a, only_b, both):
 
 for only_a, only_b, both in ((5, 0, 85), (15, 10, 75), (25, 10, 60)):
     truth, a, b = answers(only_a, only_b, both)
-    print((a == truth).sum(), (b == truth).sum(), round(mcnemar_statistic(truth, a, b), 2))
+    print(a.sum(), b.sum(), round(mcnemar_statistic(truth, a, b), 2))
 ```
 
 ```text output

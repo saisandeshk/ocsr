@@ -21,7 +21,8 @@ Two of the first three results are relevant. The third relevant one, `z`, was no
 ```python
 ranked, relevant = ["a", "b", "c", "d", "e"], {"a", "c", "z"}
 for k in (1, 3, 5):
-    print(k, round(precision_at_k(ranked, relevant, k), 2), round(recall_at_k(ranked, relevant, k), 2))
+    p, r = precision_at_k(ranked, relevant, k), recall_at_k(ranked, relevant, k)
+    print(k, round(p, 2), round(r, 2))
 ```
 
 ```text output

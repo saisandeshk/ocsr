@@ -18,7 +18,8 @@ Two centers at 0 and at 10. The point 5 is equally far from both and goes to the
 ```python
 points = np.array([[1.0], [4.0], [5.0], [9.0], [70.0]])
 print(kmeans_assign(points, np.array([[0.0], [10.0]])))
-print(kmeans_assign(np.array([[0.0, 3.0], [6.0, 4.0]]), np.array([[0.0, 0.0], [5.0, 5.0], [0.0, 4.0]])))
+centers = np.array([[0.0, 0.0], [5.0, 5.0], [0.0, 4.0]])
+print(kmeans_assign(np.array([[0.0, 3.0], [6.0, 4.0]]), centers))
 ```
 
 ```text output

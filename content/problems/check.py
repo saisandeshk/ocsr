@@ -149,6 +149,8 @@ def page_faults(name: str, page: str) -> list[str]:
         bad.append(f"note: the word {w!r}")
     if re.search(r"\[\d\d-[\w/-]+\]", page):
         bad.append("a path of TrenTorch's folders stands in the text")
+    for line in re.findall(r"^.{85,}$", "\n".join(re.findall(r"```(?:python|text)[^\n]*\n(.*?)```", page, re.S)), re.M):
+        bad.append(f"a line of {len(line)} characters in an example is cut off on the page: {line[:60]}…")
     return bad
 
 
