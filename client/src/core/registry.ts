@@ -109,6 +109,7 @@ export type Lookup = {
   id: string;
   placeholder: string;
   /** Shown when nothing is found. */ none?: string;
+  /** The same before anything is typed, when there is nothing to choose from. */ empty?: string;
   find: (q: string, signal: AbortSignal) => Found[] | Promise<Found[]>;
   /** It closed without a choice: put back what peeking moved. */ leave?: () => void;
 };

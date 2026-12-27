@@ -380,9 +380,9 @@
                 </span>{/if}{#if r.note}<small class="cut">{r.note}</small>{/if}{#if r.keys}<kbd>
                   {pretty(r.keys)}
                 </kbd>{/if}
-            </button>{/each}{:else}{#if q.trim() && !busy && !(away && !only)}<p class="none">
+            </button>{/each}{:else}{#if (q.trim() || lookup?.empty) && !busy && !(away && !only)}<p class="none">
               {lookup
-                ? (lookup.none ?? "Nothing matches that.")
+                ? (!q.trim() && lookup.empty) || lookup.none || "Nothing matches that."
                 : only === "link"
                   ? "That does not look like an address."
                   : "Nothing matches that."}

@@ -590,9 +590,33 @@ test(
       await p.getByRole("option", { name: "Show me around tiny" }).click();
       await walk.getByRole("heading", { name: "It counts to four" }).waitFor();
       assert.equal((await d.api("GET", "/walks/" + tiny.id)).data.length, 1);
+      // Its page is open, in a workspace without any code: a question about it brings the code, and is what the walk is about.
+      const { id } = (await d.api("POST", "/workspaces", { name: "Only reading" })).data;
+      await a.go("#/w/" + id);
+      await p.locator(".ide").first().waitFor();
+      await p.keyboard.press("Alt+Shift+G");
+      await p.getByText("There is no code in this workspace yet.").waitFor();
+      await p.keyboard.press("Escape");
+      const sources = [{ id: "s1", kind: "site", title: "o/tiny", url: there.url + "/o/tiny.git" }];
+      await d.api("PATCH", "/workspaces/" + id, { sources, active: "s1" });
+      await a.go("#/");
+      await p.getByLabel("Paste a link, or name something new").waitFor();
+      await a.go("#/w/" + id);
+      await p.getByRole("tab", { name: "o/tiny" }).waitFor();
+      await p.keyboard.press("Alt+Shift+G");
+      await p.getByRole("option", { name: "Around tiny gets its code first" }).waitFor();
+      await p.getByPlaceholder("What do you want to understand?").fill("how far it counts");
+      await p.getByRole("option", { name: "Show me: how far it counts in tiny, gets its code first" }).click();
+      await walk.getByRole("heading", { name: "how far it counts" }).waitFor();
+      await walk.getByRole("button", { name: /It counts to four/ }).waitFor();
+      assert.equal(readFileSync(join(d.home, "workspaces", id, "tiny/train.py"), "utf8"), train);
+      // Now that it is here, nothing is said of getting it.
+      await p.keyboard.press("Alt+Shift+G");
+      await p.getByRole("option", { name: /Around tiny/ }).waitFor();
+      assert.equal(await p.getByText("gets its code first").count(), 0);
       // There is no page at this address that could be a course.
       assert.deepEqual(
-        a.errors.filter((e) => !/routes.read$/.test(e)),
+        a.errors.filter((e) => !/(routes.read|tiny.git)$/.test(e)),
         [],
       );
     } finally {

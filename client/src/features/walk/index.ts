@@ -2,7 +2,7 @@
 import { FileCode, Folder, Footprints } from "@lucide/svelte";
 import { fuzzy } from "../../../../shared/fuzzy";
 import { repoAt } from "../../../../shared/take";
-import { titleOf } from "../../../../shared/walk";
+import { lastName, titleOf } from "../../../../shared/walk";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerLookup, registerSlot, registerSource, type Found } from "../../core/registry";
@@ -46,22 +46,45 @@ const file = () => {
   const lines = path && path[0] !== "/" && ide.known.has(path) ? ide.docs.all.get(path)?.model.getLineCount() : 0;
   return path && lines && lines > 40 ? { path, lines } : null;
 };
+/** The repository whose page is in front, or the page of a file in it, as long as its code is not here. */
+const ahead = () => {
+  const page = desk.sources.find((s) => s.id === desk.ws?.active)?.url;
+  const r = page ? repoAt(page) : undefined;
+  const whole = r?.kind === "repo" || r?.kind === "part" ? repoAt(r.url) : undefined;
+  return whole && !walks.roots.some((at) => lastName(at) === whole.name) ? whole : undefined;
+};
+const NONE = "There is no code in this workspace yet. Paste the address of a repository to get some.";
 registerLookup({
   id: "walk",
   placeholder: "What do you want to understand? Or choose what to see",
-  none: "There is no code in this workspace yet. Paste the address of a repository to get some.",
+  none: NONE,
+  empty: NONE,
   find(q) {
-    if (!ide.known.size) return [];
-    const roots = walks.roots;
+    const far = ahead();
+    if (!ide.known.size && !far) return [];
+    const roots = ide.known.size ? walks.roots : [];
     const one = file();
+    const fetch = (wish = "") => void around(far!.url, wish).catch(fail);
     const said: Found[] =
       q.length > 2
-        ? roots.slice(0, 3).map((r) => ({
-            title: `Show me: ${q}`,
-            note: `in ${walks.name(r)}`,
-            icon: Footprints,
-            run: () => begin(r, q),
-          }))
+        ? [
+            ...(far
+              ? [
+                  {
+                    title: `Show me: ${q}`,
+                    note: `in ${far.name}, gets its code first`,
+                    icon: Footprints,
+                    run: () => fetch(q),
+                  },
+                ]
+              : []),
+            ...roots.slice(0, 3).map((r) => ({
+              title: `Show me: ${q}`,
+              note: `in ${walks.name(r)}`,
+              icon: Footprints,
+              run: () => begin(r, q),
+            })),
+          ]
         : [];
     const had = walks.lines
       .filter((l) => l.total || l.making)
@@ -74,6 +97,9 @@ registerLookup({
       }));
     const known = new Set(walks.lines.filter((l) => !l.wish && (l.total || l.making)).map((l) => l.root));
     const all: Found[] = [
+      ...(far
+        ? [{ title: `Around ${far.name}`, note: "gets its code first", icon: Footprints, run: () => fetch() }]
+        : []),
       ...roots
         .filter((r) => !known.has(r))
         .slice(0, 6)
