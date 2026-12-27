@@ -88,7 +88,7 @@ class Walks {
     // Who comes back to it finds the lines again, unless they have gone on to another file since.
     const follow = !o.still || ide.active === s.path;
     // In a text that is in front already it glides there. One that has only just come is still being laid out, and would stop half way.
-    const how = !o.still && ide.active === s.path && this.linesOf(s) ? 0 : 1;
+    const how = !o.still && desk.ws?.view !== "read" && ide.active === s.path && this.linesOf(s) ? 0 : 1;
     const open = { preview: !o.still, focus: false, still: o.still };
     if (follow) await ide.open(s.path, open);
     if (turn !== this.turn || !o.here()) return "";

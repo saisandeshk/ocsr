@@ -2,7 +2,7 @@
 // and practice all go through this object; none of them reaches into the editor's components.
 //
 // Tabs live in one or two groups. `ide.editor`, `ide.active` and `ide.tab` always mean the group that has the focus.
-import type { Component } from "svelte";
+import { tick, type Component } from "svelte";
 import type * as M from "monaco-editor/editor/editor.api.js";
 import type { Entry, Problem } from "../../../shared/types";
 import { foldersOf, treeOf } from "../../../shared/next";
@@ -555,7 +555,8 @@ class Ide {
     t = g.tabs.find((x) => x.path === path)!;
     if (o.focus !== false || !o.still) this.focus(g);
     this.front(g, path);
-    if (desk.ws?.view === "read" && !o.still) desk.setView("both");
+    const shut = desk.ws?.view === "read" && !o.still;
+    if (shut) desk.setView("both");
     try {
       const view = viewOf(path);
       if (view && o.as) {
@@ -578,6 +579,11 @@ class Ide {
           this.ahead.end(path);
         }
       }
+      if (shut) {
+        // An editor that was not to be seen has no height, and would take its first line for its middle.
+        await tick();
+        g.editor?.layout();
+      }
       if (g.active !== path || (turn !== this.turns && !o.still)) {
         if (g.active === path) {
           this.put(g);
@@ -585,7 +591,7 @@ class Ide {
         }
         return this.keep();
       }
-      const here = !!t.doc && g.editor?.getModel() === t.doc.model;
+      const here = !shut && !!t.doc && g.editor?.getModel() === t.doc.model;
       this.put(g, !!o.line);
       if (o.line) this.when(g, () => this.reveal(o.line!, o.column, o.endLine, o.endColumn, g.editor, here));
       if (o.focus !== false) this.enter(g, from, () => g.active === path && this.group === g && !t!.shows);

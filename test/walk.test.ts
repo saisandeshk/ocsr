@@ -352,7 +352,7 @@ test(
       await walk.getByText("Six.").waitFor();
       // Somebody writes above: the lines are the same ones, further down.
       const file = join(d.home, "workspaces", w, "small/model.py");
-      writeFileSync(file, "# more\n".repeat(120) + model);
+      writeFileSync(file, "# more\n".repeat(120) + model + "# less\n".repeat(80));
       await p.locator(".view-line", { hasText: "# more" }).first().waitFor({ state: "attached" });
       const kept = async () => (await d.api("GET", "/workspaces/" + w)).data.sources.some((s: any) => s.at?.stop === 1);
       for (let i = 0; !(await kept()); i++) {
@@ -364,7 +364,7 @@ test(
       await marked.first().waitFor();
       // Once the editor has come to rest, the first marked line is still the one where it begins, and all of them are in the middle of
       // the view, far down in a text that has only just come.
-      await p.waitForFunction(() => {
+      const middle = () => {
         const box = (n?: Element) => n?.getBoundingClientRect() ?? new DOMRect();
         const all = (of: string) => [...document.querySelectorAll(".monaco-editor " + of)];
         const def = all(".view-lines .view-line").find((l) => /def\sforward/.test(l.textContent!));
@@ -378,7 +378,20 @@ test(
           edges.length === 3 &&
           edges.every((e) => e.top > frame.top + 40 && e.bottom < frame.bottom - 40)
         );
-      });
+      };
+      await p.waitForFunction(middle);
+      // Whoever has closed the code to read gets it again with the place, wherever it stood before.
+      await p.locator(".monaco-editor .view-lines").click();
+      await p.keyboard.press("Control+Home");
+      await marked.first().waitFor({ state: "detached" });
+      await p.keyboard.press("Alt+1");
+      await p.waitForFunction(
+        () =>
+          parseFloat(document.querySelector<HTMLElement>(".monaco-editor .overflow-guard")?.style.height || "99") < 50,
+      );
+      await walk.getByRole("button", { name: /^model\.py/ }).click();
+      await p.locator(".monaco-editor").waitFor();
+      await p.waitForFunction(middle);
       writeFileSync(file, model);
 
       await walk.getByRole("button", { name: "Done" }).click();
