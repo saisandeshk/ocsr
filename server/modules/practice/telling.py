@@ -129,6 +129,9 @@ def brief(v):
     return f"{s[:60]} … {len(v):,} {kind}"
 
 
+NAMES = {"int": "a number", "float": "a float", "str": "a string", "list": "a list", "bool": "True or False", "set": "a set", "dict": "a dict"}
+
+
 def why(j, args, want, w):
     """What can be said about a wrong answer from the two answers alone. Only what is surely so."""
     said, got = [], w.got
@@ -136,7 +139,8 @@ def why(j, args, want, w):
         return ["It calls itself about a thousand times deep, and there Python stops it." if size(args)[0] > 300 else "It calls itself again and again, and no call comes to an end."]
     if w.how == "endless":
         state = ", ".join(f"{k} = {v}" for k, v in list(w.state.items())[:6])
-        end = " Nothing in it changes any more." if w.still else ""
+        grows = " and ".join(f"`{k}`" for k in w.grows)
+        end = " Nothing in it changes any more." if w.still else f" {grows} keeps growing." if len(w.grows) == 1 else f" {grows} keep growing." if grows else ""
         return [f"It was in line {w.line} then" + (f", with `{state}`." if state else ".") + end] if w.line else []
     if len(args) < 3 and (empty := [f"`{n}`" for n, v in args.items() if v in ([], "")]):
         said.append(f"{' and '.join(empty)} can be empty.")
@@ -157,8 +161,9 @@ def why(j, args, want, w):
             if got == want:
                 return [*said, f"The number is right, but {got!r} is {'a float' if a == 'float' else 'an int'} and {want!r} is asked for."]
         elif b != "NoneType":
-            names = {"int": "a number", "float": "a float", "str": "a string", "list": "a list", "bool": "True or False", "set": "a set", "dict": "a dict"}
-            return [*said, f"It returns {names.get(a, 'something of the type ' + a)}. What is asked for is {names.get(b, b)}."]
+            if a == "generator":
+                return [*said, f"There is a `yield` in it, so it returns a generator. What is asked for is {NAMES.get(b, b)}."]
+            return [*said, f"It returns {NAMES.get(a, 'something of the type ' + a)}. What is asked for is {NAMES.get(b, b)}."]
     if w.shared:
         with open(j.path, encoding="utf-8-sig") as f:
             rows = re.search(r"\]\s*\*", f.read())

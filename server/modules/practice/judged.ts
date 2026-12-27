@@ -191,7 +191,9 @@ function readable(t: Result, a: Answer): Result {
     ? [
         "It calls itself about a thousand times deep, and there Python stops it. A loop has no such limit, and neither has a list of what is still to be done.",
       ]
-    : undefined;
+    : isSlow(t) && (t.out?.length ?? 0) > 1000
+      ? ["It prints on the way, and that takes time too. Take the `print` out before you look for anything else."]
+      : undefined;
   const out = { ...t, name, call, why, returned: address(t.returned) ? undefined : t.returned };
   // One of many random inputs. The call holds it already, and what came back belongs beside that.
   const [, at, of, gave] =
@@ -237,6 +239,8 @@ export async function judged(
     });
   };
   const tried = owned(a, own);
+  // A loop outside of the function does not even let the tests begin.
+  timer = setTimeout(seek, 3000, []);
   const r = await tests(AbortSignal.any([a.signal, stop.signal]), (t) => {
     clearTimeout(timer);
     if (!search) timer = setTimeout(seek, 700, []);

@@ -314,6 +314,24 @@ it("one of many random inputs says what came back, and an endless loop does not 
   assert.ok(!loop.r.results.some((t) => /faster/.test(t.message ?? "")), JSON.stringify(loop.r.results.slice(0, 3)));
 });
 
+it("a loop that fills a list says which, and one outside of the function is found as well", async () => {
+  const grows = await check(
+    "has-duplicate",
+    "def has_duplicate(nums):\n    seen, i = [], 0\n    while i < len(nums):\n        seen.append(nums[i])\n    return len(set(seen)) < len(seen)\n",
+  );
+  assert.equal(grows.first.error, "No end");
+  assert.match(why(grows.first), /`seen` keeps growing\.$/);
+  assert.doesNotMatch(why(grows.first), /Nothing in it changes/);
+  const outside = await check("has-duplicate", "while True:\n    pass\ndef has_duplicate(nums):\n    return True\n");
+  assert.deepEqual([outside.first.error, outside.first.own?.line], ["No end", 2]);
+});
+
+it("what a printing or a yielding function gets to hear", async () => {
+  const { first } = await check("has-duplicate", "def has_duplicate(nums):\n    for x in nums:\n        yield x\n");
+  assert.equal(first.got, "<generator object has_duplicate>");
+  assert.match(why(first), /There is a `yield` in it/);
+});
+
 it("nothing of the solutions is written into the workspace", async () => {
   const { id } = await check("binary-search-index", SEARCH("lo < hi", "mid - 1"));
   const names = (await d.api("GET", `/workspaces/${id}/names`)).data as string[] | { names: string[] };

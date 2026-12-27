@@ -96,8 +96,8 @@ export function grown(
           say: [
             what === "n"
               ? `For n = ${count(cut)} it was not done after 350 ms.`
-              : `With only ${count(cut)} in the input it was not done after 350 ms.` +
-                (m.numbers
+              : `With ${cut <= 64 ? "only " : ""}${count(cut)} in the input it was not done after 350 ms.` +
+                (m.numbers && cut <= 64
                   ? " So few are quickly gone through: what takes the time is how large the numbers are."
                   : ""),
             ...(goal ? [`The problem can be done in \`${goal}\`.`] : []),
