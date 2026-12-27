@@ -486,10 +486,11 @@ test("in all notes a picture on a line of its own is one", { timeout: 40_000 * p
   try {
     page.setDefaultTimeout(6000 * patience);
     await go("#/notes");
-    const pictures = page.locator('.prose img[src*="pictures/"]');
+    const own = page.locator("section", { has: page.getByRole("button", { name: "Pictures", exact: true }) });
+    const pictures = own.locator('.prose img[src*="pictures/"]');
     await pictures.nth(1).waitFor({ state: "attached" });
     assert.deepEqual(await pictures.evaluateAll((l) => l.map((e) => e.getAttribute("alt"))), ["First", "second"]);
-    assert.equal(await page.locator(".prose .chip", { hasText: "main.c" }).count(), 1);
+    assert.equal(await own.locator(".prose .chip", { hasText: "main.c" }).count(), 1);
   } finally {
     await browser.close();
   }
