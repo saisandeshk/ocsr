@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { twigs } from "../server/modules/content/drawn.ts";
 import { picture, type CaseProblem } from "../server/modules/content/examples.ts";
+import { quiet } from "../server/modules/content/problem.ts";
 
 type Fn = CaseProblem["function"];
 const fn = (params: Record<string, string>, returns = "int"): Fn => ({
@@ -74,6 +75,27 @@ test("one number says no more in a box, and hundreds are no picture", () => {
   assert.equal(picture("sheet-single-number", NUMS, { nums: [] }, returns(0)), "");
   assert.equal(picture("sheet-single-number", NUMS, { nums: Array(300).fill(1) }, returns(0)), "");
   assert.equal(picture("sheet-new-one", fn({ n: "int" }), { n: 12 }, returns(3)), "");
+});
+
+test("a worked example says nothing of where things lie in the memory of another machine", () => {
+  const row = (a: string, b: string) => `| \`${a}\` | \`${b}\` |\n`;
+  const kept = row("n = 3", "n = 3") + "The text at 0 stays | as it is.\n";
+  assert.equal(quiet(kept), kept);
+  assert.equal(quiet(row("def f(x):", "f = <function g.<locals>.f at 0x000002BD>") + kept), kept);
+  assert.equal(
+    quiet(
+      row("up, down = a(), b()", "up = <generator object a at 0x00..., down = <generator object b at 0x0...") + kept,
+    ),
+    kept,
+  );
+  assert.equal(
+    quiet(row("def find(a):", "size = [1, 1], find = <function t.<locals>.find at 0x00...")),
+    row("def find(a):", "size = [1, 1]"),
+  );
+  assert.equal(
+    quiet(row("lo = 1", "count = <function k.<locals>.count at 0..., lo = 1, it = <reversed object at 0x01>, hi = 2")),
+    row("lo = 1", "lo = 1, hi = 2"),
+  );
 });
 
 test("what is in a string is text, and nothing else", () => {

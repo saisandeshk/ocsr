@@ -2,6 +2,7 @@
 
 import ast
 import json
+import re
 from collections import Counter
 
 from judge import python
@@ -159,7 +160,13 @@ def why(j, args, want, w):
             names = {"int": "a number", "float": "a float", "str": "a string", "list": "a list", "bool": "True or False", "set": "a set", "dict": "a dict"}
             return [*said, f"It returns {names.get(a, 'something of the type ' + a)}. What is asked for is {names.get(b, b)}."]
     if w.shared:
-        said.append("Its rows are one and the same list. `[[0] * n] * m` makes one row and points to it m times.")
+        with open(j.path, encoding="utf-8-sig") as f:
+            rows = re.search(r"\]\s*\*", f.read())
+        said.append(
+            "Its rows are one and the same list. `[[0] * n] * m` makes one row and points to it m times."
+            if rows
+            else "It holds one and the same list several times, and each shows what that list held last. Put a copy of it in."
+        )
     elif j.problem["function"]["returns"] == "TreeNode" and inorder(grown(got)) == inorder(grown(want)):
         said.append("The values are right and in the right order, but the tree has another shape.")
     elif isinstance(got, (list, tuple)) and isinstance(want, list):

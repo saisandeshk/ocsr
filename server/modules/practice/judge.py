@@ -8,6 +8,7 @@ solution that is surely right. Nothing of that is put into the reader's folder.
 import copy
 import io
 import json
+import math
 import os
 import signal
 import sys
@@ -146,7 +147,7 @@ class Judge:
             got = fn(*a)
             ms = (time.thread_time() - t) * 1000
             signal.setitimer(signal.ITIMER_VIRTUAL, 0)
-            shared = isinstance(got, list) and len({id(r) for r in got if isinstance(r, list) and r}) < sum(isinstance(r, list) and bool(r) for r in got)
+            shared = isinstance(got, list) and one_list(got)
             got = self.run._finish(self.problem, got, built)
             changed = {n: x for (n, kind), x in zip(self.params, a) if kind not in ("ListNode", "TreeNode", "list[ListNode]") and x != args[n]}
             w = Went("right" if self.same(got, want) else "wrong", got, changed=changed, shared=shared, ms=ms)
@@ -185,6 +186,20 @@ def python(v, most=1500):
     return s if len(s) <= most else s[:most] + " …"
 
 
+def one_list(rows):
+    """Whether a list holds one and the same list more than once. Of empty ones only where there is nothing else."""
+    rows = [r for r in rows if isinstance(r, list)]
+    full = [id(r) for r in rows if r]
+    return len({*full}) < len(full) or len(rows) > 1 and len({*map(id, rows)}) == 1
+
+
+def sound(v):
+    """The same without infinity, for which JSON has no word."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return str(v)
+    return [sound(x) for x in v] if isinstance(v, list) else {k: sound(x) for k, x in v.items()} if isinstance(v, dict) else v
+
+
 def begin():
     """The question, and a way to answer it. What the reader's code prints or reads is kept away from both."""
     out, q = os.fdopen(os.dup(1), "w"), json.loads(sys.stdin.buffer.read())
@@ -192,4 +207,4 @@ def begin():
     for fd in (0, 1, 2):
         os.dup2(null, fd)
     sys.stdin = open(os.devnull)
-    return q, lambda answer: print(json.dumps(answer), file=out, flush=True)
+    return q, lambda answer: print(json.dumps(sound(answer)), file=out, flush=True)
