@@ -227,14 +227,17 @@ def test_the_same_inode_number_on_two_devices_is_not_the_same_file(tree):
 def test_a_folder_that_cannot_be_read(tree):
     if os.geteuid() == 0:
         return  # root can read everything
-    for name in ("a", "locked", "z"):
+    names = ("a", "m", "z")
+    for name in names:
         (tree / name).mkdir()
         (tree / name / "file").write_text("hello")
-    (tree / "locked").chmod(0)
+    # The one that readdir names first: whoever gives up there misses all the others, whatever their order is.
+    locked = next(os.scandir(tree)).name
+    (tree / locked).chmod(0)
     entries, _ = looks(tree, status=1)
-    want = {f"tree/{name}" for name in ("a", "a/file", "locked", "z", "z/file")}
+    want = {f"tree/{name}" for name in names} | {f"tree/{name}/file" for name in names if name != locked}
     if entries.keys() != want:
-        fail(f"tree/locked cannot be read. There should still be lines for {sorted(want)}, but there are lines for {sorted(entries)}.")
+        fail(f"tree/{locked} cannot be read. There should still be lines for {sorted(want)}, but there are lines for {sorted(entries)}.")
 
 
 def test_a_folder_that_is_not_there(tree):
