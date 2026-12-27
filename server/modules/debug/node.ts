@@ -72,6 +72,12 @@ export class Node implements Engine {
     };
     o.screen.hide =
       /Debugger listening on ws:\/\/\S+\r?\n|For help, see: https:\/\/nodejs\.org[^\r\n]*\r?\n|Debugger attached\.\r?\n|Waiting for the debugger to disconnect\.\.\.\r?\n/g;
+    o.screen.begin = [
+      "Debugger listening on ws://",
+      "For help, see: https://nodejs.org",
+      "Debugger attached.",
+      "Waiting for the debugger to disconnect...",
+    ];
     const p = o.screen.spawn(
       o.stdin ? ["sh", "-c", `exec "$@" < ${shell(o.stdin)}`, "sh", ...command] : command,
       o.built.cwd,

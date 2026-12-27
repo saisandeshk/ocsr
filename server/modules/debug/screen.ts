@@ -27,6 +27,10 @@ export class Screen {
   hide?: RegExp;
   /** Hears what `hide` takes out. */
   onHide?: (text: string) => void;
+  /** How such lines begin. One that has come in part waits a moment for the rest of it. */
+  begin: string[] = [];
+  private part = "";
+  private late?: NodeJS.Timeout;
 
   constructor(size: [number, number] | undefined, show: (data: string) => void) {
     this.size = size ?? [80, 24];
@@ -55,8 +59,19 @@ export class Screen {
     this.child.onData((d) => this.take(d));
     return this.child;
   }
-  private take(d: string) {
-    if (this.hide) d = d.replace(this.hide, (m) => (this.onHide?.(m), ""));
+  private take(d: string, whole = false) {
+    if (this.hide) {
+      clearTimeout(this.late);
+      d = (this.part + d).replace(this.hide, (m) => (this.onHide?.(m), ""));
+      this.part = "";
+      const at = d.lastIndexOf("\n") + 1;
+      const last = d.slice(at);
+      if (last && !whole && this.begin.some((b) => b.startsWith(last) || last.startsWith(b))) {
+        this.part = last;
+        d = d.slice(0, at);
+        this.late = setTimeout(() => this.take("", true), 120);
+      }
+    }
     if (!d) return;
     this.pending += d;
     this.timer ??= setTimeout(() => this.flush(), 12);
@@ -116,6 +131,7 @@ export class Screen {
   }
   close() {
     this.full = () => false;
+    if (this.part) this.take("", true);
     this.flush();
     this.queue = [];
     if (this.fd < 0) return;
