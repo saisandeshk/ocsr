@@ -58,6 +58,9 @@ export const imageAt = (workspace: string, href: string) =>
     : `/api/workspaces/${workspace}/file/${href.replace(/^\.\//, "").split("#")[0]}?raw=1`;
 // Whose pictures are being shown: marked has no way to pass it along.
 let whose = "";
+/** Whether pictures from the web are fetched. */
+let fetches = true;
+const web = /^\s*https?:/i;
 /** The little sign of a source: its icon, the moment or the page, the title. */
 export const chip = (label: string, href: string, kind: string) => {
   const { where, title } = readLabel(label);
@@ -79,7 +82,10 @@ const marked = new Marked({
       const p = placeOf(href);
       return `<a href="${esc(href)}">${p && p.kind !== "site" ? svg(p.kind) : ""}${this.parser.parseInline(tokens)}</a>`;
     },
-    image: ({ href, text }: Tokens.Image) => `<img src="${esc(imageAt(whose, href))}" alt="${esc(text)}">`,
+    image: ({ href, text }: Tokens.Image) =>
+      !fetches && web.test(href)
+        ? `<a href="${esc(href)}">${esc(text || href)}</a>`
+        : `<img src="${esc(imageAt(whose, href))}" alt="${esc(text)}">`,
     checkbox: ({ checked }: Tokens.Checkbox) =>
       `<i class="check" role="img" aria-label="${checked ? "Done" : "Not done"}"${checked ? " data-on" : ""}></i>`,
     // HTML shows as it was written, as it does in the editor.
@@ -133,4 +139,24 @@ export function html(text: string, workspace: string) {
     FORBID_TAGS: ["style", "form", "input", "button", "iframe", "video", "audio"],
     FORBID_ATTR: ["id", "name"],
   });
+}
+/** What somebody who thinks along has written. They have read what strangers wrote, who may ask them for a picture at an address that
+ *  holds what else they saw, and to show it would send that there. So pictures from the web are links. */
+export function told(text: string, workspace: string) {
+  fetches = false;
+  try {
+    return html(text, workspace);
+  } finally {
+    fetches = true;
+  }
+}
+/** The same for a text that goes into the notes, where pictures are shown. */
+export function linked(text: string) {
+  marked.walkTokens(marked.lexer(text), (t) => {
+    if (t.type !== "image" || !web.test(t.href)) return;
+    const link = `[${t.text.replace(/[[\]]/g, "") || t.href}](${t.href})`;
+    // Behind another "!" it would be a picture again.
+    text = text.replaceAll(t.raw, (_, at: number, all: string) => (all[at - 1] === "!" ? " " : "") + link);
+  });
+  return text;
 }

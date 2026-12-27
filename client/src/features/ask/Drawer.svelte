@@ -27,7 +27,7 @@
   import { tip } from "../../ui/tip";
   import Zoom from "../lesson/Zoom.svelte";
   import { onColor, paint } from "../notes/color";
-  import { html } from "../notes/markdown";
+  import { linked, told } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { asking, HOW, type Turn } from "./ask.svelte";
@@ -100,16 +100,16 @@
     const ws = untrack(() => desk.ws?.id ?? "");
     const p = picture(t.answer);
     if (p) {
-      node.innerHTML = html(p.before, ws);
+      node.innerHTML = told(p.before, ws);
       node.append(p.figure);
-      node.insertAdjacentHTML("beforeend", html(p.after, ws));
+      node.insertAdjacentHTML("beforeend", told(p.after, ws));
       if (!t.live) {
         settle(p.figure);
         p.figure.tabIndex = 0;
         p.figure.setAttribute("role", "button");
         p.figure.setAttribute("aria-label", "Show the picture large");
       }
-    } else node.innerHTML = html(t.answer, ws);
+    } else node.innerHTML = told(t.answer, ws);
     paint(node);
     for (const c of node.querySelectorAll("code"))
       if (!c.closest("pre") && spot.test(c.textContent!)) c.classList.add("spot");
@@ -183,7 +183,7 @@
       const p = picture(answer)!;
       answer = `${p.before}\n\n![${t.question.trim().replace(/[[\]]/g, "")}](${path})\n\n${p.after.trim()}`.trim();
     }
-    emit("capture", { kind: "output", title: "Answer", markdown: `**${t.question.trim()}**\n\n${answer}` });
+    emit("capture", { kind: "output", title: "Answer", markdown: `**${t.question.trim()}**\n\n${linked(answer)}` });
   }
   async function copy(t: Turn) {
     await navigator.clipboard.writeText(t.answer);
