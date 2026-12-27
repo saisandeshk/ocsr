@@ -50,8 +50,14 @@ export const review = new Review();
 type Done = { card: Asked; grade: Grade };
 let left: Sitting | null = null;
 /** The sitting you left in the middle today, to look something up; otherwise a new one. */
-export function sitting(o: { check: string; topic: string }) {
-  if (!left?.now || left.day !== new Date().toDateString() || left.check !== o.check || left.topic !== o.topic)
+export function sitting(o: { check: string; topic: string; of: string }) {
+  if (
+    !left?.now ||
+    left.day !== new Date().toDateString() ||
+    left.check !== o.check ||
+    left.topic !== o.topic ||
+    left.of !== o.of
+  )
     left = new Sitting(o);
   return left;
 }
@@ -72,6 +78,8 @@ class Sitting {
   /** Trying what is known of a topic, without putting anything on the calendar. */
   check: string;
   topic: string;
+  /** Three questions about one lesson, just after it was read. */
+  of: string;
   day = new Date().toDateString();
   private texts = new Map<string, Promise<Asked>>();
   private since = 0;
@@ -79,9 +87,10 @@ class Sitting {
   /** Missed in this session and not known since. */
   again = new SvelteSet<string>();
   second = $derived(!!this.now && this.done.some((d) => d.card.id === this.now!.id));
-  constructor(o: { check: string; topic: string }) {
+  constructor(o: { check: string; topic: string; of: string }) {
     this.check = o.check;
     this.topic = o.topic;
+    this.of = o.of;
   }
   async begin(more = false) {
     this.ready = false;
@@ -92,7 +101,11 @@ class Sitting {
     this.now = null;
     try {
       const s = await api.get<Session>(
-        this.check ? `/review/check/${this.check}` : `/review/session?topic=${this.topic}${more ? "&more=1" : ""}`,
+        this.check
+          ? `/review/check/${this.check}`
+          : this.of && !more
+            ? `/review/session?of=${encodeURIComponent(this.of)}`
+            : `/review/session?topic=${this.topic}${more ? "&more=1" : ""}`,
       );
       this.cards = s.cards;
       this.later = s.later;

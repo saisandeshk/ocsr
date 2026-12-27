@@ -124,6 +124,13 @@ test("in the file of an exercise one writes where it is empty, and not at the to
   // The body of a class of mistakes is nothing to write.
   assert.deepEqual(over("class Full(Exception):\n    pass\n\n\ndef f():\n    pass  \n"), "pass");
   assert.equal(blank("class Full(Exception):\n    pass\n\n\ndef f():\n    pass\n")!.line, 6);
+  assert.deepEqual(blank('def f(x: int) -> int:\n    """Twice x."""\n    ...\n'), {
+    line: 3,
+    column: 5,
+    endLine: 3,
+    endColumn: 8,
+  });
+  assert.equal(blank("def row(n):\n    raise NotImplementedError\n")!.line, 2);
   assert.equal(over("struct bytes {\n    int todo;\n};\n"), "int todo;");
   assert.deepEqual(over("-- TODO: Return every row.\n\n"), [2, 1]);
   assert.deepEqual(over('def f(x):\n    """Says x."""\n'), [2, 18]);

@@ -1,0 +1,144 @@
+/* Small pictures of what a function is given (server/modules/content/drawn.ts): under the examples of a problem and in its tests. The
+   answer has the color of the line; where a wrong one stands beside it, the right one is green and the other red. */
+.drawn {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+.drawn svg {
+  display: block;
+  overflow: visible;
+  font: 450 12px/1 var(--mono);
+  font-variant-ligatures: none;
+  fill: var(--ink-2);
+  text-anchor: middle;
+  --mark: var(--path);
+}
+.drawn .wide {
+  display: none;
+}
+@container (width >= 600px) {
+  .drawn .wide {
+    display: block;
+  }
+  .drawn .narrow {
+    display: none;
+  }
+}
+.drawn .no {
+  fill: var(--ink-4);
+  font-size: 9.5px;
+}
+.drawn .small {
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+.drawn .name {
+  fill: var(--ink-4);
+  font: 500 11px/1 var(--mono);
+  text-anchor: start;
+}
+.drawn .start {
+  text-anchor: start;
+}
+.drawn .end {
+  text-anchor: end;
+}
+.drawn .dim {
+  fill: var(--ink-4);
+}
+.drawn .under {
+  fill: var(--mark);
+  font-weight: 600;
+}
+.drawn text.on {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.drawn .box,
+.drawn .node {
+  fill: var(--bg);
+  stroke: var(--line-3);
+}
+.drawn .cell {
+  fill: none;
+  stroke: var(--line-2);
+}
+.drawn .cell.land {
+  fill: color-mix(in srgb, var(--ink-3) 20%, var(--bg));
+}
+.drawn .line {
+  fill: none;
+  stroke: var(--line-3);
+}
+.drawn .strong {
+  fill: none;
+  stroke: var(--ink-4);
+}
+.drawn .way {
+  fill: none;
+  stroke: var(--ink-4);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.drawn .way.on {
+  stroke: var(--mark);
+  stroke-width: 2;
+}
+.drawn .ok {
+  --mark: var(--ok);
+}
+.drawn .bad {
+  --mark: var(--bad);
+}
+.drawn .both {
+  --mark: var(--ink-3);
+}
+.drawn .m {
+  fill: color-mix(in srgb, var(--mark) 17%, transparent);
+  stroke: var(--mark);
+  stroke-width: 1.5;
+}
+/* What is asked about is outlined, and not filled: it is no answer. */
+.drawn .m.q {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-dasharray: 3 2.5;
+}
+.drawn .bar {
+  fill: color-mix(in srgb, var(--ink-3) 34%, var(--bg));
+}
+.drawn .bar.m {
+  fill: color-mix(in srgb, var(--mark) 60%, var(--bg));
+  stroke: none;
+}
+.drawn .water {
+  fill: color-mix(in srgb, var(--mark) 24%, transparent);
+}
+.drawn .fill {
+  fill: color-mix(in srgb, var(--mark) 14%, transparent);
+}
+.drawn .trail {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.drawn .gap {
+  fill: var(--bg);
+}
+.drawn .span {
+  fill: color-mix(in srgb, var(--ink-3) 45%, var(--bg));
+}
+.drawn .span.m {
+  fill: color-mix(in srgb, var(--mark) 80%, var(--bg));
+  stroke: none;
+}
+.drawn .dot {
+  fill: var(--ink-3);
+}
+.drawn .dot.m {
+  fill: var(--mark);
+  stroke: none;
+}

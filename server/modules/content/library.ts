@@ -17,11 +17,13 @@ import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Pa
 import { exerciseDoc, projectDoc, readOser, readOwn, type ExerciseAt, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
-import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { nameOf } from "../../../shared/labs.ts";
+import { labDoc, readLabs, type LabAt } from "./labs.ts";
+import { answersIn, judgingOf, mended, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 12;
+const FORMAT = 14;
 const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(at: ExerciseAt): Extras {
@@ -46,6 +48,7 @@ export function referencesOf(ref: string): { path: string; text: string }[] {
 }
 type Index = {
   courses: Course[];
+  /** By their refs, in the order of their courses. */ labs: Record<string, LabAt>;
   oser: Oser | null;
   /** The exercises that were written for this desk. */ own: Oser | null;
   trentorch: TrenTorch | null;
@@ -134,11 +137,13 @@ export class Library {
   /** Finds the sources and reads their shape. Quick when nothing changed since last time. Returns whether anything did. */
   load(): boolean {
     for (const s of this.specs) this.trees[s.id] = find(s, this.dir);
+    const { trentorch } = this.trees;
+    if (trentorch) this.trees.trentorch = mended(trentorch, this.own);
     const h = createHash("sha1").update(String(FORMAT));
     for (const s of this.specs)
       h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
-    for (const f of [...["content/links.yaml", "content/sources.json"].map((f) => join(root, f)), ...routeFiles()])
-      h.update(readFileSync(f));
+    const mine = ["links.yaml", "practice.yaml", "sources.json"].map((f) => join(root, "content", f));
+    for (const f of [...mine, ...routeFiles()]) h.update(readFileSync(f));
     h.update(this.own.stamp());
     const stamp = h.digest("hex").slice(0, 16);
     if (stamp === this.stamp && !this.hurt.length) return false;
@@ -187,6 +192,13 @@ export class Library {
       compile({ roadmap: null, ...parts }, this.links);
     const ways = this.sure("The routes", () => readRoutes(made.atlas));
     made.atlas.routes = ways?.routes ?? [];
+    const labs = Object.fromEntries(
+      courses
+        .filter((x) => !x.hidden)
+        .flatMap((x) => this.sure(`The labs of ${x.title}`, () => readLabs(c!, x)) ?? [])
+        .map((x) => [x.ref, x]),
+    );
+    for (const x of Object.values(labs)) made.topicsOf[x.ref] = (x.lesson && made.topicsOf[x.lesson]) || [];
     made.atlas.courses = courses
       .filter((c) => !c.hidden)
       .map((c) => ({
@@ -203,9 +215,30 @@ export class Library {
           ref: p.ref,
           title: p.letter && !/^appendix/i.test(p.title) ? `Appendix ${p.letter}: ${p.title}` : p.title,
         })),
+        labs: Object.values(labs)
+          .filter((x) => x.course === c.id)
+          .map(({ dir: _, target: __, visible: ___, limit: ____, main: _____, ...x }) => x),
       }));
     made.missing.push(...(ways?.missing ?? []));
-    return { courses, oser, own, trentorch, units, ...made };
+    this.sure("What there is to practice after a lesson", () => {
+      const lessons = new Set(courses.flatMap((x) => x.parts.flatMap((p) => p.lessons.map((l) => l.ref))));
+      const all = yaml(readFileSync(join(root, "content/practice.yaml"), "utf8")) as Record<
+        string,
+        Record<string, string[]>
+      >;
+      if (!trentorch) return;
+      for (const [course, map] of Object.entries(all))
+        for (const [name, problems] of parts.courses.get(course) ? Object.entries(map) : []) {
+          const lesson = `${course}/${name}`;
+          if (!lessons.has(lesson)) made.missing.push(`practice after ${lesson}`);
+          made.atlas.practice[lesson] = problems.flatMap((p) => {
+            const at = trentorch.problems[`trentorch/${p}`];
+            if (!at) made.missing.push(`${p}, to practice after ${lesson}`);
+            return at ? [{ ref: at.ref, title: at.title, level: at.level }] : [];
+          });
+        }
+    });
+    return { courses, labs, oser, own, trentorch, units, ...made };
   }
   get atlas() {
     return this.index.atlas;
@@ -229,6 +262,15 @@ export class Library {
               under: `${c.title} · ${p.title}`,
               topics: this.topics(l.ref),
             });
+    for (const x of Object.values(this.index.labs))
+      out.push({
+        ref: x.ref,
+        kind: "lab",
+        title: x.title,
+        no: nameOf(x.id),
+        under: `${this.courses.get(x.course)!.title} · ${nameOf(x.id)}`,
+        topics: this.topics(x.ref),
+      });
     for (const o of [this.index.own, this.index.oser])
       for (const p of o?.projects ?? []) {
         out.push({ ref: p.ref, kind: "exercise", title: p.title, under: o!.title, topics: this.topics(p.ref) });
@@ -360,6 +402,13 @@ export class Library {
     if (this.docs.size > 60) this.docs.delete(this.docs.keys().next().value!); // each takes a few megabytes
     return p;
   }
+  /** Where a link in a page of a course leads. The folder of a lab is its page here. */
+  private linked(course: string, file: string, href: string) {
+    const to = resolve(this.courses, this.trees.courses!, { course, file }, href);
+    const dir = to.kind === "file" && /^([^/]+)\/(labs\/[^/]+)(?:\/README\.md)?$/.exec(to.path);
+    const lab = dir && Object.values(this.index.labs).find((x) => x.dir === `courses/${dir[1]}/code/${dir[2]}`);
+    return lab ? { kind: "doc" as const, ref: lab.ref, title: lab.title } : to;
+  }
   private async render(ref: string): Promise<Doc & Faults> {
     const at = this.places.get(ref);
     const topics = this.topics(ref);
@@ -372,13 +421,27 @@ export class Library {
       const lines = this.text(course, page.file);
       const where = {
         course,
-        link: (h: string) => resolve(this.courses, this.trees.courses!, { course: course.id, file: page.file }, h),
+        labs: Object.values(this.index.labs).filter((x) => x.lesson === ref),
+        link: (h: string) => this.linked(course.id, page.file, h),
         figure: (p: string) => this.figure(p),
         topics,
       };
       return lesson
         ? lessonDoc(where, page as CoursePart, lesson, lines, (await this.coursePlans(course.id))[ref] ?? [])
         : pageDoc(where, page, lines);
+    }
+    const lab = this.index.labs[ref];
+    if (lab) {
+      const course = this.courses.get(lab.course)!;
+      const file = `${lab.dir.slice(`courses/${course.id}/`.length)}/README.md`;
+      const all = Object.values(this.index.labs).filter((x) => x.course === lab.course);
+      const k = all.indexOf(lab);
+      return labDoc(course, lab, this.trees.courses!.read(`${lab.dir}/README.md`), {
+        link: (h) => this.linked(course.id, file, h),
+        topics,
+        prev: all[k - 1],
+        next: all[k + 1],
+      });
     }
     for (const [o, tree] of [
       [this.index.oser, this.trees.oser],
@@ -402,6 +465,16 @@ export class Library {
     );
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
   }
+  /** A problem as TrenTorch has it, also when it was worked over for this desk. The programs with a mistake were made from its own
+   *  solution, and only its own tests fit them. */
+  async theirs(ref: string): Promise<Doc> {
+    const t = this.index.trentorch;
+    const q = t?.problems[ref];
+    const at = `content/problems/${ref.slice("trentorch/".length)}/`;
+    if (!q || !["README.md", "tests.py", "solution.py"].some((f) => this.own.has(at + f))) return this.doc(ref);
+    const none = new Folder(join(root, "content"), []);
+    return problemDoc(t!, q, this.trees.trentorch!, none, this.topics(ref), answersIn(this.own));
+  }
   async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
     if (ref.startsWith("made/") && this.made) return this.made().solution(ref);
     if ([this.index.oser, this.index.own].some((o) => o?.refs[ref])) {
@@ -413,6 +486,10 @@ export class Library {
     if (!q) throw new Fail(404, "There is no reference solution here.");
     const { files, html } = await solutionOf(t!, q, this.trees.trentorch!, this.own);
     return { files, html };
+  }
+  judging(ref: string) {
+    const p = this.index.trentorch?.problems[ref];
+    return p ? judgingOf(p, this.trees.trentorch!, this.own) : null;
   }
   units(topic: string): Unit[] {
     if (!this.atlas.topics[topic]) throw new Fail(404, "No such topic.");

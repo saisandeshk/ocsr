@@ -2,14 +2,43 @@
   // Under the lessons of a part of a course: what there is to practise it with, and the stations of the map where all the rest of it is.
   import { Check } from "@lucide/svelte";
   import type { RouteStage } from "../../../../shared/types";
+  import { nameOf } from "../../../../shared/labs";
   import { roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import { tip } from "../../ui/tip";
+  import { labs } from "../labs/labs.svelte";
   import Station from "../topic/Station.svelte";
-  import { doneIn, gym, nextIn } from "./gym.svelte";
-  let { stage }: { stage: RouteStage } = $props();
-  const sets = $derived(gym.forPart(stage));
+  import { doneIn, gym, isMade, nextIn, type Task } from "./gym.svelte";
+  let { stage, course }: { stage: RouteStage; course: string } = $props();
+  const own = $derived(labs.forPart(course, Number(stage.no)));
+  // What its lessons are practised with. Where nobody has said that, what is called like it.
+  const sets = $derived.by((): { id: string; no?: string; title: string; size: number; done: number; next: Task }[] => {
+    const own = stage.steps.flatMap((s) => {
+      const all = s.ref ? gym.forLesson(s.ref) : [];
+      const done = all.filter(isMade).length;
+      return all.length
+        ? [
+            {
+              id: s.ref!,
+              no: s.no,
+              title: s.title,
+              size: all.length,
+              done,
+              next: all.find((x) => !isMade(x)) ?? all[0],
+            },
+          ]
+        : [];
+    });
+    if (own.length) return own;
+    return gym.forPart(stage).map((s) => ({
+      id: s.id,
+      title: s.title,
+      size: s.items.length,
+      done: doneIn(s),
+      next: nextIn(s) ?? s.items[0],
+    }));
+  });
   const stations = $derived(
     [...new Set(stage.steps.map((s) => s.topic))].flatMap((id) => roadmap.topic(id) ?? []).slice(0, 5),
   );
@@ -17,18 +46,26 @@
     desk.ws ? desk.add({ kind: "topic", ref: id, title }) : go("/topic/" + id);
 </script>
 
-{#if sets.length || stations.length}<dl class="part">
+{#if own.length || sets.length || stations.length}<dl class="part">
+    {#if own.length}<dt class="label">{own.length > 1 ? "Labs" : "Lab"}</dt>
+      <dd>
+        {#each own as x (x.ref)}<button class="set" onclick={() => void labs.open(x.ref)}>
+            <span class="num">{nameOf(x.id).split(" ").pop()}</span>{x.title}{#if labs.passed(x.ref)}<Check
+                size={13}
+                strokeWidth={2.25}
+              />{/if}
+          </button>{/each}
+      </dd>{/if}
     {#if sets.length}<dt class="label">Practise it</dt>
       <dd>
-        {#each sets as s (s.id)}{const n = $derived(doneIn(s)),
-            next = $derived(nextIn(s))}<button
+        {#each sets as s (s.id)}<button
             class="set"
-            onclick={() => void gym.open(next ?? s.items[0])}
-            {@attach tip(next ? next.title : "All of them are done")}
+            onclick={() => void gym.open(s.next)}
+            {@attach tip(s.done < s.size ? s.next.title : "All of them are done")}
           >
-            {s.title}<span class="num">
-              {n ? `${n} of ` : ""}{s.items.length}
-            </span>{#if n === s.items.length}<Check size={13} strokeWidth={2.25} />{/if}
+            {#if s.no}<span class="num">{s.no}</span>{/if}{s.title}<span class="num">
+              {s.done ? `${s.done} of ` : ""}{s.size}
+            </span>{#if s.done === s.size}<Check size={13} strokeWidth={2.25} />{/if}
           </button>{/each}
       </dd>{/if}
     {#if stations.length}<dt class="label">On the map</dt>
@@ -72,6 +109,9 @@
   }
   .set:hover {
     border-color: var(--path);
+  }
+  .set .num {
+    flex: none;
   }
   .set :global(svg) {
     flex: none;

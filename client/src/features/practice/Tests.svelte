@@ -10,6 +10,7 @@
     HandHelping,
     History,
     Minus,
+    Pin,
     Plus,
     Repeat2,
     RotateCcw,
@@ -30,6 +31,7 @@
   import Nudge from "../ask/Nudge.svelte";
   import { beside } from "../ask/beside.svelte";
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
+  import LabLine from "../labs/Line.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { makings } from "../made/made.svelte";
   import { first, problems } from "../run/problems.svelte";
@@ -37,7 +39,10 @@
   import { said } from "../run/words";
   import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
+  import { gym } from "../gym/gym.svelte";
   import { checker } from "./checker.svelte";
+  import Growth from "./Growth.svelte";
+  import "../../ui/drawn.css";
   let { active }: { active: boolean } = $props();
   const r = $derived(checker.now);
   const done = $derived(!!r && r.total > 0 && r.passed === r.total && !r.broken);
@@ -56,6 +61,8 @@
   // On a route its next step comes next, and not what follows in the set or the project that this one is from.
   const place = $derived(here.route && r?.ref ? placesOf(here.route).find((p) => p.at.ref === r.ref) : undefined);
   const ahead = $derived(place && after(place));
+  /** One that trains a lesson is followed by what else trains it. */
+  const onto = $derived((r?.ref && gym.after(r.ref)) || next);
   let editing = $state(-1);
   let now = $state(0);
   // A new result opens its first failure and folds the rest.
@@ -118,7 +125,12 @@
               : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
                 (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
   );
-  const watchable = (t: Result) => checker.traced && t.id !== "end";
+  // The tests of a lab in C start its program by themselves: there is nothing to follow but them.
+  const watchable = (t: Result) =>
+    checker.traced &&
+    t.ok !== null &&
+    t.id !== "end" &&
+    !(checker.what?.lab && langOf(checker.path ?? "") !== "python");
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
@@ -126,6 +138,7 @@
         >an empty line</i
       >{:else}{#each parts as [s, x]}{#if x}<mark class={kind}>{s}</mark>{:else}{s}{/if}{:else}<i>nothing</i
         >{/each}{/if}</pre>{/snippet}
+{#snippet words(s: string)}{#each s.split("`") as t, i}{#if i % 2}<code>{t}</code>{:else}{t}{/if}{/each}{/snippet}
 {#snippet two(t: Result)}{const d = $derived(differ(t.got ?? "", t.want ?? ""))}{const big = $derived(
     (t.got ?? "").includes("\n") || (t.want ?? "").includes("\n") || (t.got ?? "").length > 70,
   )}
@@ -147,7 +160,12 @@
         { on: checker.busy, ok: !checker.busy && !old && done, bad: !checker.busy && !old && !!r && !done },
       ]}
     ></i><b class="cut" role="status">
-      {says || (checker.has ? "Not checked yet" : "No tests for this file")}
+      {says ||
+        (checker.what?.lab?.tests === false
+          ? "Judged by the course's own program"
+          : checker.has
+            ? "Not checked yet"
+            : "No tests for this file")}
     </b>{#if r && !checker.busy && r.ms && !past}<span class="num">
         {r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s`}
       </span>{/if}
@@ -189,7 +207,7 @@
   </div>
   <div class="list">
     {#if checker.path}<Nudge path={checker.path} />{/if}
-    {#if !r && !checker.busy && !checker.failed && checker.what}<Blank>
+    {#if !r && !checker.busy && !checker.failed && checker.what && checker.what.lab?.tests !== false}<Blank>
         Each test calls your code and compares what comes back with what should. The first that fails opens here.{#snippet action()}<Button
             look="path"
             icon={Check}
@@ -212,9 +230,7 @@
           </Button>{/if}
       </div>
     {:else if r?.broken}<div class="say">
-        <p class="pre">
-          {#each r.broken.split("`") as t, i}{#if i % 2}<code>{t}</code>{:else}{t}{/if}{/each}
-        </p>
+        <p class="pre">{@render words(r.broken)}</p>
         {#if wrong}{const p = $derived(wrong)}{const message = $derived(p.message.split("\n")[0])}<button
             class="wrong"
             onclick={() => void ide.open(p.path, { line: p.line, column: p.column })}
@@ -229,7 +245,10 @@
             Show the problems
           </Button>{/if}
       </div>{/if}
-    {#if done && place}<button class="next" onclick={() => void goOn(place)}>
+    {#if checker.what?.lab}<LabLine ref={checker.what.lab.ref} open={done && !old} />{:else if done && place}<button
+        class="next"
+        onclick={() => void goOn(place)}
+      >
         <span class="label">Next</span><span class="cut">
           {!ahead
             ? "The end of your route"
@@ -237,8 +256,8 @@
               ? ahead.at.title
               : ahead.route.stages[ahead.stage].title}
         </span><kbd aria-hidden="true">{pretty("Alt+G")}</kbd><ArrowRight size={14} />
-      </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
-        <span class="label">Next</span><span class="cut">{next.title}</span><kbd aria-hidden="true">
+      </button>{:else if done && onto}<button class="next" onclick={() => void openDoc(onto!.ref).catch(fail)}>
+        <span class="label">Next</span><span class="cut">{onto.title}</span><kbd aria-hidden="true">
           {pretty("Alt+G")}
         </kbd><ArrowRight size={14} />
       </button>{:else if done && harder}<button class="next" onclick={harder}>
@@ -253,6 +272,7 @@
           size={14}
         />
       </button>{/if}
+    {#if checker.growth !== undefined && !old}<Growth g={checker.growth} />{/if}
     {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}
       <div class={["test", { bad: t.ok === false }]}>
         <button class="head" aria-expanded={!shut} onclick={() => (open = { ...open, [t.id]: shut })}>
@@ -286,7 +306,9 @@
             {#if t.asserted && t.asserted !== "False"}<p class="why">
                 This should hold: <code>{t.asserted}</code>
               </p>{/if}
+            {#if t.given?.drawn}{@html t.given.drawn}{/if}
             {#if t.got !== undefined || t.want !== undefined}{@render two(t)}{/if}
+            {#each t.why ?? [] as s (s)}<p class="why">{@render words(s)}</p>{/each}
             {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
             {#if t.out}<span class="label">It printed</span>
               <pre class="in">{t.out}</pre>{/if}
@@ -300,6 +322,16 @@
                   </Button>{/if}
                 {#if watchable(t)}<Button size="s" icon={History} onclick={() => checker.trace(t)}>
                     Watch it run
+                  </Button>{/if}{#if checker.what?.takes && t.id === "smallest" && t.given}{const { text } = $derived(
+                    t.given,
+                  )}{const kept = $derived(own.some((c) => c.args === text))}<Button
+                    size="s"
+                    icon={kept ? Check : Pin}
+                    disabled={kept}
+                    about="Every check will try this input as well"
+                    onclick={() => checker.keep([...own, { args: text }])}
+                  >
+                    {kept ? "Kept as a case" : "Keep as a case"}
                   </Button>{/if}
                 {#if t.own}<button class="link" onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>
                     {t.own.path.split("/").pop()}:{t.own.line}
@@ -312,13 +344,15 @@
               </p>{/if}
           </div>{/if}
       </div>{/each}
-    {#if checker.path && (own.length || (!checker.what && runs.has(langOf(checker.path))))}<section>
+    {#if checker.path && (own.length || checker.what?.takes || (!checker.what && runs.has(langOf(checker.path))))}{const takes =
+        $derived(checker.what?.takes)}
+      <section>
         <h3>Your own cases</h3>
         {#each own as c, i}<div class="case">
             <button class="head" onclick={() => (editing = editing === i ? -1 : i)}>
               <span class="cut">{c.name || `Case ${i + 1}`}</span><small class="cut">
                 {[
-                  c.args && `with ${c.args}`,
+                  c.args && (takes ? c.args : `with ${c.args}`),
                   c.stdout !== undefined && `prints ${JSON.stringify(c.stdout.slice(0, 40))}`,
                 ]
                   .filter(Boolean)
@@ -335,22 +369,25 @@
                 <label>
                   <span>Arguments</span><input
                     value={c.args ?? ""}
+                    placeholder={takes?.join(", ")}
                     spellcheck="false"
+                    {@attach (e: HTMLInputElement) => e.focus()}
+                    onkeydown={(e) => e.key === "Enter" && takes && void checker.check()}
                     oninput={(e) => set(i, { args: e.currentTarget.value || undefined })}
                   />
-                </label><label>
-                  <span>Input</span><textarea
-                    rows="2"
-                    spellcheck="false"
-                    value={c.stdin ?? ""}
-                    oninput={(e) => set(i, { stdin: e.currentTarget.value || undefined })}></textarea>
-                </label><label>
-                  <span>Should print</span><textarea
-                    rows="3"
-                    spellcheck="false"
-                    value={c.stdout ?? ""}
-                    oninput={(e) => set(i, { stdout: e.currentTarget.value })}></textarea>
-                </label>
+                </label>{#if !takes}<label>
+                    <span>Input</span><textarea
+                      rows="2"
+                      spellcheck="false"
+                      value={c.stdin ?? ""}
+                      oninput={(e) => set(i, { stdin: e.currentTarget.value || undefined })}></textarea>
+                  </label><label>
+                    <span>Should print</span><textarea
+                      rows="3"
+                      spellcheck="false"
+                      value={c.stdout ?? ""}
+                      oninput={(e) => set(i, { stdout: e.currentTarget.value })}></textarea>
+                  </label>{/if}
               </div>{/if}
           </div>{/each}
         <div class="add">
@@ -358,14 +395,20 @@
             size="s"
             icon={Plus}
             onclick={() => {
-              checker.keep([...own, { stdout: "" }]);
               editing = own.length;
+              checker.keep([...own, takes ? { args: "" } : { stdout: "" }]);
             }}
           >
             Add a case
-          </Button><Button look="quiet" size="s" onclick={() => checker.fromRun()}>Use what {name} printed last</Button>
+          </Button>{#if !takes}<Button look="quiet" size="s" onclick={() => checker.fromRun()}>
+              Use what {name} printed last
+            </Button>{/if}
         </div>
-        {#if !own.length}<p class="faint">A case is some input and what the program should print for it.</p>{/if}
+        {#if !own.length}<p class="faint">
+            {takes
+              ? "A case is an input you want to try. What is right for it comes from the reference."
+              : "A case is some input and what the program should print for it."}
+          </p>{/if}
       </section>{/if}
   </div>
 </div>

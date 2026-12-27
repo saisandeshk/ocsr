@@ -22,7 +22,9 @@ export function blank(text: string): { line: number; column: number; endLine?: n
   const lines = text.trimEnd().split("\n");
   const end = (i: number) => lines[i].trimEnd().length + 1;
   const at = lines.findIndex(
-    (l, i) => /^\s+(?:pass|int todo;)\s*$/.test(l) && !/^\s*class\b.*:\s*$/.test(lines[i - 1] ?? ""),
+    (l, i) =>
+      /^\s+(?:pass|int todo;|\.{3}|raise NotImplementedError\b.*)\s*$/.test(l) &&
+      !/^\s*class\b.*:\s*$/.test(lines[i - 1] ?? ""),
   );
   if (at >= 0) {
     const bare = /^\s*# TODO(?:: *(?:write your solution here|implement)?\.?)?\s*$/.test(lines[at - 1] ?? "");

@@ -5,12 +5,13 @@ import { parse as yaml } from "yaml";
 import type { Doc, LessonRef } from "../../../shared/types.ts";
 import type { Target } from "./courses.ts";
 import { slug } from "./courses.ts";
+import { picture, type CaseProblem } from "./examples.ts";
 import { review } from "./exercise.ts";
 import { faults, fences } from "./lesson.ts";
 import { inline, parse, parseInfo, plain, type Node } from "./markdown.ts";
 import { ready } from "./paint.ts";
-import { Show } from "./show.ts";
-import type { Tree } from "./sources.ts";
+import { fold, Show } from "./show.ts";
+import { Mended, type Tree } from "./sources.ts";
 
 export type ProblemAt = { ref: string; title: string; level: string; dir: string; kind: "python" | "sql" | "cases" };
 export type Section = { ref: string; title: string; under: string[]; problems: string[] };
@@ -31,6 +32,15 @@ const filesAt = (p: ProblemAt, tree: Tree, own: Tree) => {
   };
 };
 const web = "TrenTorch_Web/processes/";
+/** Which programs in the theory of a chapter are the answer to one of its problems, found by running them (content/problems/sheet.py). */
+export const answersIn = (own: Tree): Record<string, string[]> =>
+  own.has("content/problems/given.json") ? JSON.parse(own.read("content/problems/given.json")) : {};
+/** TrenTorch with what we know to be wrong in its texts put right (content/problems/mended.json). */
+export const mended = (tree: Tree, own: Tree) =>
+  new Mended(
+    tree,
+    JSON.parse(own.read("content/problems/mended.json")).map((w: any) => ({ ...w, in: base + w.in })),
+  );
 const LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
 const unquote = (s = "") =>
   s
@@ -121,6 +131,7 @@ problem = json.loads((Path(__file__).resolve().parent / "problem.json").read_tex
 solution = getattr(load_solution(__file__), problem["function"]["name"])
 # The limits were set for a browser; a program of its own runs more than twice as fast.
 LIMIT = max(100, round(problem.get("limits", {}).get("timeMs", 1000) * 0.45))
+MOST = max(1000, 3 * LIMIT)
 
 
 @pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
@@ -132,7 +143,7 @@ def test_case(case):
         nonlocal spent
         start = time.process_time()
         signal.signal(signal.SIGALRM, too_slow)
-        signal.setitimer(signal.ITIMER_REAL, 5 * LIMIT / 1000)
+        signal.setitimer(signal.ITIMER_REAL, MOST / 1000)
         try:
             return solution(*args, **kwargs)
         finally:
@@ -145,7 +156,7 @@ def test_case(case):
 
 
 def too_slow(*_):
-    pytest.fail(f"Stopped after {5 * LIMIT:,} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
+    pytest.fail(f"Stopped after {MOST:,} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
 `;
 const SQL = `"""Gives every test \`sql\`: your query from solution.sql, run on the tables of schema.sql."""
 
@@ -216,6 +227,32 @@ function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree): File[] {
   ];
 }
 
+/** What an answer to a problem with cases is judged with beside its tests (modules/practice/judged.ts). The solutions are in it, so none
+ *  of it is put into a workspace. */
+export type Judging = {
+  name: string;
+  problem: CaseProblem;
+  runtime: string;
+  solution: string;
+  /** The slow one that is surely right. */ brute?: string;
+  /** Milliseconds that its tests allow. */ limit: number;
+  /** What its explanation says of the time that the solution takes: "O(n log n)". */ goal?: string;
+};
+export function judgingOf(p: ProblemAt, tree: Tree, own: Tree): Judging | null {
+  if (p.kind !== "cases") return null;
+  const { has, read } = filesAt(p, tree, own);
+  const problem = JSON.parse(read("problem.json")) as CaseProblem;
+  return {
+    name: p.ref.slice("trentorch/".length).replace(/^sheet-/, ""),
+    problem,
+    runtime: tree.read(web + "curriculum-build/cases-runtime.py"),
+    solution: read("solution.py"),
+    brute: has("brute.py") ? read("brute.py") : undefined,
+    limit: Math.max(100, Math.round((problem.limits?.timeMs ?? 1000) * 0.45)),
+    goal: /^- Time: (O\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))/m.exec(read("README.md"))?.[1],
+  };
+}
+
 /** Front matter written by hand: a colon in a plain value, or an apostrophe in a quoted one, is not valid YAML. */
 const tidy = (head: string) =>
   head
@@ -249,8 +286,10 @@ function parts(text: string): Parts {
   return out;
 }
 const isLabel = (n: Node | undefined, re: RegExp) => n?.t === "text" && re.test(plain(n.kids));
-/** "Input:" and "Output:" with their blocks become one block with its output; a C++ twin of a Python block is folded away. */
-export function blocks(show: Show, nodes: Node[]): string {
+/** "Input:" and "Output:" with their blocks become one block with its output, and under it the picture of that example; a C++ twin of a
+ *  Python block is folded away, and so is a program that is itself the answer (`given`: the names of what is asked for). */
+export function blocks(show: Show, nodes: Node[], pictures: string[] = [], given: string[] = []): string {
+  const answer = (n: Node) => [...defined(n).keys()].some((x) => given.includes(x));
   let out = "";
   let run: Node[] = [];
   const flush = () => {
@@ -261,15 +300,21 @@ export function blocks(show: Show, nodes: Node[]): string {
     const [a, b, c, d] = nodes.slice(i, i + 4);
     if (isLabel(a, /^Input:?$/) && b?.t === "fence" && isLabel(c, /^Output:?$/) && d?.t === "fence") {
       flush();
-      out += show.code(b, d);
+      const drawn = pictures.shift();
+      out += drawn ? show.code(b, d).replace(/<\/div>\n$/, () => `${drawn}</div>\n`) : show.code(b, d);
       i += 3;
     } else if (a.t === "fence" && b?.t === "fence" && /^text output\b/.test(b.info)) {
       flush();
       out += show.code(a, b);
       i++;
+    } else if (answer(a)) {
+      flush();
+      const twin = b?.t === "fence" && /^cpp/.test(b.info);
+      out += fold("A finished program for this problem", blocks(show, twin ? [a, b] : [a]));
+      if (twin) i++;
     } else if (a.t === "fence" && /^python/.test(a.info) && b?.t === "fence" && /^cpp/.test(b.info)) {
       flush();
-      out += show.code(a) + `<details class="answer"><summary>The same in C++</summary>\n${show.code(b)}</details>\n`;
+      out += show.code(a) + fold("The same in C++", show.code(b));
       i++;
     } else run.push(a);
   }
@@ -282,7 +327,14 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 };
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
-export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree, topics: string[]): Promise<Doc> {
+export async function problemDoc(
+  t: TrenTorch,
+  p: ProblemAt,
+  tree: Tree,
+  own: Tree,
+  topics: string[],
+  answers = answersIn(own),
+): Promise<Doc> {
   const { has, read, reworked } = filesAt(p, tree, own);
   const text = read("README.md");
   const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
@@ -292,7 +344,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
   const cut = statement.findIndex((n) => n.t === "head" && /^Hints$/i.test(plain(n.kids)));
   const end = cut < 0 ? -1 : statement.findIndex((n, i) => i > cut && n.t === "head");
   const hinted = cut < 0 ? [] : statement.splice(cut, (end < 0 ? statement.length : end) - cut);
-  const cases = p.kind === "cases" ? (JSON.parse(read("problem.json")) as { hints?: string[] }) : null;
+  const cases = p.kind === "cases" ? (JSON.parse(read("problem.json")) as CaseProblem) : null;
   const hints: Node[] = [
     ...hinted.filter((n) => n.t === "details"),
     ...[...(cases?.hints ?? []), ...(typeof meta.hint === "string" ? [meta.hint] : [])].map((h, i): Node => ({
@@ -304,7 +356,19 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
   let theory = page.theory ?? [];
   if (!theory.length && meta.theory)
     theory = theoryOf(tree, `${base}${p.dir.split("/").slice(0, 2).join("/")}/theory.md`, String(meta.theory));
-  const later = page.afterwards ?? [];
+  // The theory of a chapter shows the answers to its own problems. They are there, but nobody sees one without wanting to.
+  const given = [
+    ...[...read("starter.py").matchAll(/^(?:def|class) (\w+)/gm)].map((m) => m[1]),
+    ...(answers[p.ref.slice("trentorch/".length)] ?? []),
+  ].filter((n) => !/^(Tree|List)Node$/.test(n));
+  // What is to stay stands at the end of a page of ours, or, where the page is still theirs, in a file beside it.
+  const later = page.afterwards ?? (has("afterwards.md") ? parse(read("afterwards.md")) : []);
+  // The examples on the page are the cases that may be seen, in their order (content/problems/sheet.py holds them to it).
+  const pictures = (cases?.cases ?? [])
+    .filter((c) => c.visible && c.input)
+    .map((c) =>
+      picture(p.ref.slice("trentorch/".length), cases!.function, c.input!, [{ value: c.expected, label: "returns" }]),
+    );
   const files = filesOf(t, p, tree, own);
   const schema = files.find((f) => f.path === "schema.sql");
   await ready([
@@ -317,7 +381,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
     "task",
     "What to build",
     () =>
-      blocks(show, statement) +
+      blocks(show, statement, pictures) +
       (schema
         ? `<h3 id="tables">The tables</h3>\n${show.code({ t: "fence", info: "sql file=schema.sql", text: schema.text.trimEnd() })}`
         : ""),
@@ -332,7 +396,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
         )
         .join(""),
     );
-  if (theory.length) html += section(show, "theory", "Theory", () => blocks(show, theory));
+  if (theory.length) html += section(show, "theory", "Theory", () => blocks(show, theory, [], given));
   // What stays when it is solved. From then on these come back in the reviews.
   if (later.length) html += section(show, "check", "Once it works", () => review(show, later));
   const refs = has("references.json") ? (JSON.parse(read("references.json")) as { title: string; url: string }[]) : [];
@@ -374,7 +438,8 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
   };
 }
 
-/** The part of a step's long theory page that a problem points to, by the slug of its heading without the number. */
+/** The part of a step's long theory page that a problem points to, by the slug of its heading without the number. What its programs
+ *  use from earlier parts comes with it, folded. */
 function theoryOf(tree: Tree, file: string, want: string): Node[] {
   if (!tree.has(file)) return [];
   const nodes = parse(tree.read(file));
@@ -382,9 +447,42 @@ function theoryOf(tree: Tree, file: string, want: string): Node[] {
   if (at < 0) return [];
   const level = (nodes[at] as Extract<Node, { t: "head" }>).level;
   const end = nodes.findIndex((n, i) => i > at && n.t === "head" && n.level <= level);
-  return nodes
-    .slice(at + 1, end < 0 ? undefined : end)
-    .map((n) => (n.t === "head" ? { ...n, level: Math.max(3, n.level) } : n));
+  const own = nodes.slice(at + 1, end < 0 ? undefined : end);
+  const earlier = new Map(nodes.slice(0, at).flatMap((n) => [...defined(n)]));
+  const here = new Set(own.flatMap((n) => [...defined(n).keys()]));
+  return own.flatMap((n): Node[] => {
+    if (n.t === "head") return [{ ...n, level: Math.max(3, n.level) }];
+    const needed = new Map<string, string>();
+    const look = (code: string) => {
+      for (const [, name] of code.matchAll(/(?<![\w.])([A-Za-z_]\w*)(?=\()/g)) {
+        const def = earlier.get(name);
+        if (!def || here.has(name)) continue;
+        here.add(name);
+        look(def);
+        needed.set(name, def);
+      }
+    };
+    if (isPython(n)) look(n.text);
+    if (!needed.size) return [n];
+    const names = [...needed.keys()].map((x) => `\`${x}\``);
+    return [
+      {
+        t: "details",
+        summary: inline(`${new Intl.ListFormat("en").format(names)}, which the next program uses`),
+        kids: [{ t: "fence", info: "python", text: [...needed.values()].join("\n\n\n") }],
+      },
+      n,
+    ];
+  });
+}
+const isPython = (n: Node): n is Extract<Node, { t: "fence" }> => n.t === "fence" && /^python/.test(n.info);
+/** The functions and classes that a block of Python makes, each with its text. The nodes of lists and trees come with every starter. */
+function defined(n: Node): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!isPython(n)) return out;
+  for (const m of n.text.matchAll(/^(?:def|class) (\w+).*(?:\n(?:[ \t)].*|(?=\n)))*/gm))
+    if (!/^(Tree|List)Node$/.test(m[1])) out.set(m[1], m[0].trimEnd());
+  return out;
 }
 
 const EXT: [string, string][] = [

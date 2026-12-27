@@ -90,6 +90,7 @@ export class Workspaces {
           topic: w.topic,
           route: w.route,
           path: w.path,
+          labs: w.labs,
           active: w.active,
           file: w.ide.active,
           sources: w.sources.map(({ id, kind, title, url, ref, at, by }) => ({ id, kind, title, url, ref, at, by })),

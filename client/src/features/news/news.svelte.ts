@@ -5,6 +5,7 @@ import { run } from "../../core/commands.svelte";
 import { make, openLink } from "../../core/desk.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go } from "../../core/router.svelte";
+import { openDoc } from "../search/open";
 import { around } from "../walk/walk.svelte";
 import { network } from "./network";
 
@@ -28,6 +29,47 @@ async function example() {
 /** `day` is its name, too: a second one on the same day has its time as well. `line`: some of it, for the front page, where there is
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
+  {
+    day: "2026-12-28",
+    line: "labs, Today, better problems",
+    things: [
+      {
+        title: "The labs of your courses",
+        keys: "Alt+Y",
+        text: "They open, run and are judged here. A lesson that ends in a lab has a door to it: the task on the left, its files on the right. Check runs the open tests, Submit the hidden ones as well, and the page says where you stand. They are on the practice page too, and under the parts of a course. In the terminal beside it, lab does the same.",
+        try: { label: "See all of them", run: () => go("/practice?kind=lab") },
+      },
+      {
+        title: "Today",
+        keys: "Alt+G",
+        text: "The front page says what there is to do now: what you are about to forget, the next lesson, something to build with it, and three questions. One key leads from each to the next. The ring at the top shows how far you are; behind it you can leave a step out, or end the day.",
+        try: { label: "Go there", run: () => go("/") },
+      },
+      {
+        title: "A lesson leads to its problems",
+        text: "At its end stand the problems that train what it teaches, the first ones first. A problem says in which lesson its idea is taught, and when it is solved the next one about it follows. Today picks from them as well. 514 lessons of your courses have some.",
+        try: {
+          label: "Read about prefix sums",
+          run: () => openDoc("data-structures-and-algorithms/prefix-sums-and-difference-arrays"),
+        },
+      },
+      {
+        title: "Problems that say what is wrong",
+        keys: "Alt+T",
+        text: "Examples of algorithm problems are drawn, with the answer marked in them. When yours is wrong, you see the smallest input on which it goes wrong, and can watch that one run. When it is right, you see how its time grows beside the reference. Finished programs no longer stand in the theory unasked, and what is worth keeping comes back in your reviews.",
+        try: { label: "Try one", run: () => openDoc("trentorch/sheet-trapping-rain-water") },
+      },
+      {
+        title: "Deep learning, written anew",
+        text: "The problems on tensors, activations, layers, attention and more have one idea each, a page that fits on a screen, and tests that catch the mistakes people make.",
+        try: { label: "Hide the future", run: () => openDoc("trentorch/seq-attention-causal-mask") },
+      },
+      {
+        title: "Nothing jumps while you write",
+        text: "Inferred types no longer push the line aside that you are writing. Hold Ctrl and Alt to see them, or keep them always in the settings. The bar stands behind the last letter however fast you are, and leans in slanted text.",
+      },
+    ],
+  },
   {
     day: "2026-12-27T19:00",
     line: "whole courses, practice, quick keys",

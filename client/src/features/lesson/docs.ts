@@ -48,11 +48,13 @@ on("content", (e) => {
 export const kindOf = (ref: string): SourceKind =>
   /^(oser|desk)\//.test(ref)
     ? "exercise"
-    : /^(trentorch|made)\//.test(ref)
-      ? "problem"
-      : isWeb(ref)
-        ? "notebook"
-        : "lesson";
+    : ref.startsWith("lab/")
+      ? "lab"
+      : /^(trentorch|made)\//.test(ref)
+        ? "problem"
+        : isWeb(ref)
+          ? "notebook"
+          : "lesson";
 export const said = (d: Pick<Doc, "kind" | "no" | "notebook">) =>
   d.notebook
     ? (d.no ?? "")
@@ -61,7 +63,9 @@ export const said = (d: Pick<Doc, "kind" | "no" | "notebook">) =>
         ? `Lesson ${d.no}`
         : ""
       : d.no
-        ? `${d.kind === "problem" ? "Problem" : "Step"} ${d.no}`
+        ? d.kind === "lab"
+          ? d.no
+          : `${d.kind === "problem" ? "Problem" : "Step"} ${d.no}`
         : "";
 export const thing = (d: Doc, at?: Source["at"]): Omit<Source, "id"> => ({
   kind: d.notebook ? "notebook" : d.kind,

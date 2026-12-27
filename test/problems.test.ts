@@ -12,19 +12,23 @@ import { scratch } from "./lib/scratch.ts";
 
 const dir = join(root, "content/problems");
 // Python may have left a folder of its own (__pycache__) beside them.
-const names = readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+const all = readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() && !e.name.startsWith("_") ? [e.name] : [],
 );
 const FILES = ["README.md", "starter.py", "tests.py", "solution.py", "problem.json"];
 const read = (name: string, file: string) =>
   existsSync(join(dir, name, file)) ? readFileSync(join(dir, name, file), "utf8") : "";
+/** Written anew. The others are TrenTorch's own, with something added or a file mended. */
+const names = all.filter((n) => read(n, "README.md"));
+const mended = all.filter((n) => !names.includes(n));
 /** Says at once what is wrong with all of them, and not only with the first. */
 const none = (faults: string[]) => assert.deepEqual(faults, []);
 
 test("each folder has a page, and only files that the desk looks for", () => {
   assert.ok(names.length);
-  none(names.filter((n) => !read(n, "README.md")));
-  none(names.flatMap((n) => readdirSync(join(dir, n)).flatMap((f) => (FILES.includes(f) ? [] : [`${n}/${f}`]))));
+  none(all.filter((n) => !readdirSync(join(dir, n)).length));
+  const known = (n: string) => (mended.includes(n) ? [...FILES, "afterwards.md"] : FILES);
+  none(all.flatMap((n) => readdirSync(join(dir, n)).flatMap((f) => (known(n).includes(f) ? [] : [`${n}/${f}`]))));
 });
 
 test("the starter names what is to be written, and gives nothing away", () => {
@@ -51,15 +55,48 @@ test("the tests have names that say what they try", () => {
   none(faults);
 });
 
-test("every page is made without faults and has all its parts", async (t) => {
-  const nowhere = { path: join(scratch("ocsr-problems"), "nowhere") };
-  const lib = new Library(scratch("ocsr-problems"), {
-    ...{ courses: nowhere, roadmap: nowhere, oser: nowhere, atlas: nowhere },
-  });
+const nowhere = { path: join(scratch("ocsr-problems"), "nowhere") };
+const lib = new Library(scratch("ocsr-problems"), {
+  ...{ courses: nowhere, roadmap: nowhere, oser: nowhere, atlas: nowhere },
+});
+const own = new Folder(root, ["content/problems"], true);
+
+test("what was added to a problem of TrenTorch's stands on its page: questions for later, with answers", async (t) => {
   const { trentorch } = lib.index;
   const tree = lib.trees.trentorch;
   if (!trentorch || !tree) return t.skip("TrenTorch is not on this machine");
-  const own = new Folder(root, ["content/problems"], true);
+  const faults: string[] = [];
+  for (const n of mended) {
+    const p = trentorch.problems[`trentorch/${n}`];
+    if (!p) {
+      faults.push(`${n}: TrenTorch has no problem of this name`);
+      continue;
+    }
+    const doc = await problemDoc(trentorch, p, tree, own, []);
+    const { broken = [], dead = [] } = doc.faults ?? {};
+    faults.push(...[...broken, ...dead].map((x) => `${n}: ${x}`));
+    if (doc.by !== "TrenTorch") faults.push(`${n}: by ${doc.by}`);
+    if (!read(n, "afterwards.md")) continue;
+    if (doc.questions.length < 2 || doc.questions.length > 3) faults.push(`${n}: ${doc.questions.length} questions`);
+    if (!doc.toc.some((x) => x.id === "check")) faults.push(`${n}: they stand nowhere`);
+  }
+  none(faults);
+});
+
+test("what is put right in TrenTorch's texts stands there as it is said to", (t) => {
+  const tree = lib.trees.trentorch as any;
+  if (!tree) return t.skip("TrenTorch is not on this machine");
+  const words: { in: string; from: string; to: string }[] = JSON.parse(readFileSync(join(dir, "mended.json"), "utf8"));
+  const at = (w: { in: string }) => "TrenTorch_Web/data/app_data/" + w.in;
+  // A line at the top of a file is given with its beginning only.
+  none(words.filter((w) => tree.tree.read(at(w)).split(w.from).length < 2).map((w) => `${w.in}: ${w.from}`));
+  for (const w of words) assert.ok(tree.read(at(w)).includes(w.to), w.to);
+});
+
+test("every page is made without faults and has all its parts", async (t) => {
+  const { trentorch } = lib.index;
+  const tree = lib.trees.trentorch;
+  if (!trentorch || !tree) return t.skip("TrenTorch is not on this machine");
   const faults: string[] = [];
   for (const n of names) {
     const p = trentorch.problems[`trentorch/${n}`];

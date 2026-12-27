@@ -86,7 +86,7 @@ export function compile(
   };
   if (!lib.roadmap)
     return {
-      atlas: { built: Date.now(), families: [], paths: [], topics: {}, routes: [], courses: [] },
+      atlas: { built: Date.now(), families: [], paths: [], topics: {}, routes: [], courses: [], practice: {} },
       topicsOf,
       missing,
     };
@@ -287,6 +287,7 @@ export function compile(
       topics,
       routes: [],
       courses: [],
+      practice: {},
     },
     topicsOf,
     missing,

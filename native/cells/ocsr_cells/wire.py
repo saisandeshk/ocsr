@@ -41,10 +41,16 @@ class Wire:
         if now < self.noisy or self.forked:
             return
         nap = 0.0001
-        while any(waiting(fd) for fd in (1, 2, OUT)):
-            if time.monotonic() - now > 0.5:
-                # Something in the background never stops: order is not worth waiting for.
-                self.noisy = time.monotonic() + 5
+        until, first = now + 5, None  # a desk that does not read is only busy, and comes
+        while any(left := [waiting(fd) for fd in (1, 2, OUT)]):
+            t = time.monotonic()
+            if first is None:
+                first = left
+            elif left != first:
+                until, first = min(until, t + 0.5), left
+            if t > until:
+                # It reads, and there is always more: something in the background never stops. Order is not worth waiting for.
+                self.noisy = t + 5
                 return
             time.sleep(nap)
             nap = min(0.002, nap * 1.5)
@@ -122,11 +128,11 @@ class Wire:
 
 
 def waiting(fd):
-    """Whether something written there has not been read yet."""
+    """How many bytes that were written there have not been read yet."""
     try:
-        return struct.unpack("i", ioctl(fd, termios.TIOCOUTQ, b"\0\0\0\0"))[0] > 0
+        return struct.unpack("i", ioctl(fd, termios.TIOCOUTQ, b"\0\0\0\0"))[0]
     except OSError:  # it leads elsewhere now
-        return False
+        return 0
 
 
 class Bytes(io.RawIOBase):

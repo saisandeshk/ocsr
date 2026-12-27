@@ -23,7 +23,11 @@
   import Menu from "../../ui/Menu.svelte";
   import End from "../route/End.svelte";
   import { after, goOn, here as route, isDone, openRoute, openStep, placeOf as placeOn } from "../route/route.svelte";
+  import LabHead from "../labs/Head.svelte";
+  import Practice from "../gym/After.svelte";
+  import { gym } from "../gym/gym.svelte";
   import Station from "../topic/Station.svelte";
+  import { today } from "../today/today.svelte";
   import { alive, copied } from "./alive";
   import { begin, begun, elsewhere, langsOf, takeOver, tongue, type Begun } from "./begin";
   import { Copy } from "./copy.svelte";
@@ -36,6 +40,8 @@
   import { flash, goTo, placeOf } from "./place";
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
+  /** What one does in a lab. */
+  const KINDS = { build: "Build it", fix: "Mend it", metric: "Reach a score", open: "Write a report" };
   let { source, active }: { source: Source; active: boolean } = $props();
   const id = untrack(() => source.id);
   const ref = untrack(() => source.ref!);
@@ -81,6 +87,10 @@
   // On a route, the next step follows, and not the next lesson of the course.
   const place = $derived(placeOn(route.route, source));
   const step = $derived(place?.at);
+  /** The lesson behind a problem, for one who does not get on. */
+  const taught = $derived(d?.kind === "problem" ? gym.lessonFor(ref) : undefined);
+  /** Where one goes on: with what else trains the same lesson, or else with what follows in the course or in the set. */
+  const onto = $derived((taught && gym.after(ref)) || d?.next);
   /** The course that it is a lesson of. */
   const course = $derived(d?.kind === "lesson" ? roadmap.courses.find((c) => c.id === d!.course) : undefined);
   /** On a route that somebody has put together one is told so. In its course the next lesson is simply the next. */
@@ -291,7 +301,10 @@
       : { "colab.research.google.com": "Colab", "kaggle.com": "Kaggle", "huggingface.co": "Hugging Face" }[host];
     return `on ${name ?? host}`;
   };
+  /** One of today's steps: then the day goes on with this, and not the course. */
+  const planned = $derived(today.running && today.here?.ref === ref);
   const on_ = () => {
+    if (planned) return void today.on();
     if (d && !done) mark(ref, d.kind === "lesson" ? { read: true } : { done: true });
     if (place) void goOn(place);
     else if (d?.next) go(d.next.ref);
@@ -492,8 +505,8 @@
           also: "done next lesson problem exercise",
           keys: "Alt+G",
           // On a route it is the route that goes on.
-          when: () => here() && !route.route && !!d?.next,
-          run: () => (d!.kind === "lesson" ? on_() : go(d!.next!.ref)),
+          when: () => here() && !route.route && !!onto,
+          run: () => (d!.kind === "lesson" ? on_() : go(onto!.ref)),
         },
         {
           id: "read.next",
@@ -670,8 +683,19 @@
                   {number}
                 </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
                   {d.level}
-                </span>{/if}{#if d.made}<span>Made for you</span>{/if}{#if d.kind !== "problem"}{#if number}<i
-                  ></i>{/if}{#if d.part && d.part !== d.ref}<button class="cut" onclick={() => go(d!.part!)}>
+                </span>{/if}{#if d.lab}<i></i><span>{KINDS[d.lab.kind]}</span>{#if d.lab.gpu}<i></i><span>
+                    Needs the graphics card
+                  </span>{/if}{/if}{#if d.made}<span>Made for you</span>{/if}{#if taught}<i></i><button
+                  class="cut"
+                  onclick={() => desk.add({ kind: "lesson", ref: taught!.ref, title: taught!.title })}
+                  {@attach tip(`Lesson ${taught.no}: ${taught.title}`)}
+                >
+                  Taught in {taught.no}
+                  {taught.title}
+                </button>{/if}{#if d.kind !== "problem"}{#if number}<i></i>{/if}{#if d.part && d.part !== d.ref}<button
+                    class="cut"
+                    onclick={() => go(d!.part!)}
+                  >
                     {d.partTitle}
                   </button>{:else}<span class="cut">{d.courseTitle}</span>{/if}{/if}
             </p>
@@ -689,7 +713,9 @@
                   See it {where(d)}
                 </Button>
               </div>{/if}
-            {#if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div class="do">
+            {#if d.kind === "lab"}<LabHead {d} />{:else if d.kind !== "lesson" && !(d.kind === "exercise" && !d.no)}<div
+                class="do"
+              >
                 {#if own}<Button look="path" size="l" icon={ArrowRight} onclick={() => begin(d!)}>
                     Open your file
                   </Button>{:else if d.kind === "problem"}<Button
@@ -747,6 +773,7 @@
           >
             {@html html}
           </article>
+          {#if d.kind === "lesson"}<Practice lesson={ref} />{/if}
           <footer>
             {#if d.kind === "lesson"}<div class="end">
                 <Button look={done ? "line" : "path"} size="l" icon={done ? undefined : Check} onclick={on_}>
@@ -760,7 +787,7 @@
                 </Button>
               </div>{:else if !(d.kind === "exercise" && !d.no)}<div class="end">
                 <Button
-                  look={done ? "line" : "path"}
+                  look={done ? "line" : d.kind === "lab" ? "quiet" : "path"}
                   size="l"
                   icon={done ? undefined : Check}
                   onclick={() => mark(ref, { done: !done })}
@@ -769,7 +796,14 @@
                 </Button>
               </div>{/if}
             <nav aria-label="Before and after">
-              {#if place}<button class="next" onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}>
+              {#if planned && today.after}<button class="next" onclick={() => void today.on()}>
+                  <small>Next today</small><span>
+                    {today.after.name}{today.after.kind === "questions" ? "" : `: ${today.after.title}`}
+                  </span>
+                </button>{:else if place}<button
+                  class="next"
+                  onclick={() => (ahead ? openStep(ahead) : openRoute(place.route))}
+                >
                   <small>{trip ? (ahead ? "Next on your route" : "Your route") : ahead ? "Next" : "The course"}</small>
                   <span>
                     {ahead
@@ -782,8 +816,8 @@
                           ? "This is its last step"
                           : "This is its last lesson"}
                   </span>
-                </button>{:else if d.next}<button class="next" onclick={() => go(d!.next!.ref)}>
-                  <small>Next</small><span>{title(d.next)}</span>
+                </button>{:else if onto}<button class="next" onclick={() => go(onto!.ref)}>
+                  <small>Next</small><span>{onto === d.next ? title(d.next!) : onto.title}</span>
                 </button>{/if}{#if d.prev}<button onclick={() => go(d!.prev!.ref)}>
                   <small>Before this</small><span>{title(d.prev)}</span>
                 </button>{/if}

@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
+import ast, contextlib, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
 sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../../../native/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
 
@@ -26,7 +26,8 @@ HARNESS = ("cases_runtime.py", "sql_runtime.py", "_load.py")
 
 def show(v):
     """A value the way a person would write it down."""
-    # A list that counts how often it is read must not be read by us.
+    # A text of a kind of its own is still a text. A list that counts how often it is read must not be read by us.
+    if isinstance(v, str) and type(v) is not str: v = str.__str__(v)
     if isinstance(v, (list, dict, tuple, set, str, int, float)) and type(v).__module__ not in ("builtins", "collections", "numpy"): return f"<{type(v).__name__}>"
     try:
         if np is not None and isinstance(v, np.ndarray):
@@ -74,7 +75,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed = send, folder, own, top, None, [], 0, None, [], False
+    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed, self.told = send, folder, own, top, None, [], 0, None, [], False, False
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -98,9 +99,10 @@ class Watch:
             r = f(*a, **k); me[1] = show(r); return r
         return g
 
-    def pytest_collection_finish(self, session): self.send({"count": len(session.items)})
+    def pytest_collection_finish(self, session): self.told = True; self.send({"count": len(session.items)})
     def pytest_runtest_logstart(self, nodeid):
         self.compared, self.calls = None, []
+        if (kit := sys.modules.get("kit")) and hasattr(kit, "last"): kit.last = {}
         if not self.failed: ocsr_shapes.anew()
 
     # What the lines of the solution made: in the first test that fails, which is the one that is looked at, or in the last.
@@ -143,6 +145,8 @@ class Watch:
         if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
         if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
         if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
+        # The kit of the labs in C starts the reader's program itself, and knows what it gave it.
+        given = getattr(sys.modules.get("kit"), "last", None) or {}; t.update({k: str(given[k])[:4000] for k in ("args", "stdin", "call", "returned") if given.get(k)})
         if self.compared and isinstance(e, AssertionError): t["op"], t["got"], t["want"] = self.compared
         elif isinstance(e, AssertionError):
             # numpy's own checks know both sides; "assert np.isclose(f(x), y)" has them in the source.
@@ -172,7 +176,7 @@ class Watch:
 def work(q, w):
     pipe = os.fdopen(w, "w", buffering=1); send = lambda m: pipe.write(json.dumps({"id": q["id"], **m}, default=str) + "\n"); folder = os.path.realpath(q["dir"])
     # A limit of 1 byte turns crash reports off: a program that crashes in a test leaves nothing behind, and takes no second to write it.
-    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
+    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(q.get("cwd") or folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
     sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
@@ -186,7 +190,11 @@ def work(q, w):
         _load.load_solution = load
     # Only what lies here is prepared by pytest. With a plain *.py that would be every module of every library, and torch has thousands.
     ours = f"python_files={shlex.quote(folder)}/*.py"
-    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *q["files"]], plugins=[watch]); send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    t = time.time(); loud = io.StringIO()
+    # What stops pytest before it has looked at a test, such as a conftest.py that cannot be loaded, it only prints.
+    with contextlib.redirect_stderr(loud): code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *(os.path.join(folder, f) for f in q["files"])], plugins=[watch])
+    if code == 4 and not watch.told: send({"broken": watch.tidy(loud.getvalue()), "cause": "\n".join(l[4:] for l in loud.getvalue().split("\n") if l.startswith("E   "))})
+    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
 
 
 running = {}

@@ -1,0 +1,61 @@
+// The labs of the courses, as the desk works on them (server/modules/labs).
+
+/** "06A" is called Lab 6A in the text, and C1 a capstone. */
+export const nameOf = (id: string) => (/^C\d/.test(id) ? `Capstone ${id}` : `Lab ${id.replace(/^0/, "")}`);
+
+/** What the course's own program `lab` does with one. "test": the open tests, or the open part of the score. "submit": the hidden ones
+ *  too. "final": the score that counts, a few times only. "grade": a report against its rubric. */
+export type LabAction = "test" | "submit" | "final" | "grade";
+type Counts = { passed: number; failed: number; errored: number; skipped: number };
+export type Attempt = {
+  id: number;
+  action: LabAction | "register";
+  /** "budget": right, and it cost more than it may. */ status: "pass" | "fail" | "error" | "budget";
+  started: string;
+  seconds: number | null;
+  /** A share of tests, or a score. */ visible: number | null;
+  heldback: number | null;
+  counts: { visible?: Counts; heldback?: Counts; regression?: Counts; original?: Counts };
+  /** What it cost, by the names of the lab's budgets. */ budgets: Record<string, number>;
+  /** The open tests that failed, by their pytest names. */ failed: string[];
+  families: { name: string; value: number }[];
+};
+export type LabState = {
+  /** The workspace in which the labs of this course are worked on, once there is one. */ workspace?: string;
+  begun: boolean;
+  passed: boolean;
+  /** Which action makes it pass. */ decides: LabAction;
+  finals: number;
+  used: number;
+  /** Whether the solution may be read now, and if not, why. */ open: boolean;
+  why: string | null;
+  attempts: Attempt[];
+  target?: { metric: string; threshold: number | null; higher: boolean; families: string[] };
+  budgets: Record<string, number>;
+  /** What works on it now. */ running?: { action: LabAction; since: number };
+  /** What the last action said, in its own words. */ said?: string;
+  /** Which stage of the course's library it can begin with. */ stage?: string | null;
+  /** Its Python is not on this machine: what to type to get it. */ lacks?: string;
+  /** It runs on a machine with a graphics card, and nothing here says where that is: what the course calls it. */
+  away?: string;
+};
+export const blankLab: Omit<LabState, "lacks" | "away"> = {
+  begun: false,
+  passed: false,
+  decides: "submit",
+  finals: 0,
+  used: 0,
+  open: false,
+  why: null,
+  attempts: [],
+  budgets: {},
+};
+/** A pytest name in words: "tests/visible/test_x.py::test_a_short_list[3]" → "A short list: 3". */
+export const spoken = (id: string) => {
+  const [, base = id, one] = /([^:[]+)(?:\[(.*)\])?$/.exec(id.split("::").pop()!) ?? [];
+  const said = base
+    .replace(/^test_?(\d+_)?/, "")
+    .replaceAll("_", " ")
+    .trim();
+  return said.charAt(0).toUpperCase() + said.slice(1) + (one ? `: ${one}` : "");
+};

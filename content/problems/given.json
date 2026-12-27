@@ -1,0 +1,1056 @@
+{
+ "sheet-count-pairs": [
+  "pairs_formula"
+ ],
+ "sheet-count-halving-steps": [
+  "halving_count"
+ ],
+ "sheet-count-doubling-steps": [
+  "doubling_count"
+ ],
+ "sheet-count-square-loop": [
+  "isqrt_search"
+ ],
+ "sheet-count-triple-loop": [
+  "triple_formula"
+ ],
+ "sheet-count-divisor-steps": [
+  "sum_of_quotients"
+ ],
+ "sheet-nth-fibonacci": [
+  "fib_loop"
+ ],
+ "sheet-sort-records": [
+  "order_by_score"
+ ],
+ "sheet-is-anagram": [
+  "can_build",
+  "same_letters"
+ ],
+ "sheet-top-characters": [
+  "top_words"
+ ],
+ "sheet-k-smallest": [
+  "smallest_k"
+ ],
+ "sheet-merge-sorted-lists": [
+  "merge_lists"
+ ],
+ "sheet-count-subset-sums": [
+  "count_subsets_slow"
+ ],
+ "sheet-distinct-permutations": [
+  "distinct_orderings"
+ ],
+ "sheet-lcm-of-list": [
+  "lcm_of"
+ ],
+ "sheet-factorial-digit-sum": [
+  "factorial_digit_sum"
+ ],
+ "sheet-bubble-sort-passes": [
+  "bubble_passes"
+ ],
+ "sheet-merge-sorted-pair": [
+  "merge_sorted"
+ ],
+ "sheet-kth-largest": [
+  "kth_largest"
+ ],
+ "sheet-second-largest": [
+  "second_biggest"
+ ],
+ "sheet-single-number": [
+  "odd_one_out"
+ ],
+ "sheet-max-subarray-range": [
+  "best_run"
+ ],
+ "sheet-count-frequencies": [
+  "lookup_all"
+ ],
+ "sheet-isomorphic-strings": [
+  "same_shape"
+ ],
+ "sheet-word-pattern": [
+  "same_shape"
+ ],
+ "sheet-top-k-frequent": [
+  "top_k_words_buckets"
+ ],
+ "sheet-binary-search-index": [
+  "binary_search"
+ ],
+ "sheet-lower-bound": [
+  "lower_bound"
+ ],
+ "sheet-upper-bound": [
+  "upper_bound"
+ ],
+ "sheet-first-and-last-position": [
+  "find_range"
+ ],
+ "sheet-count-occurrences": [
+  "count_equal"
+ ],
+ "sheet-floor-and-ceil": [
+  "floor_and_ceil_values"
+ ],
+ "sheet-search-in-rotated": [
+  "search_rotated"
+ ],
+ "sheet-search-in-rotated-duplicates": [
+  "search_rotated_with_repeats"
+ ],
+ "sheet-rotated-minimum": [
+  "rotated_min"
+ ],
+ "sheet-rotation-count": [
+  "rotation_amount"
+ ],
+ "sheet-single-non-duplicate": [
+  "single_non_duplicate"
+ ],
+ "sheet-mountain-peak": [
+  "mountain_peak"
+ ],
+ "sheet-nth-root": [
+  "integer_root"
+ ],
+ "sheet-koko-eating-bananas": [
+  "min_speed"
+ ],
+ "sheet-min-days-bouquets": [
+  "min_days_for_bouquets"
+ ],
+ "sheet-smallest-divisor": [
+  "smallest_divisor"
+ ],
+ "sheet-ship-within-days": [
+  "ship_capacity"
+ ],
+ "sheet-kth-missing-positive": [
+  "kth_missing_positive"
+ ],
+ "sheet-aggressive-cows": [
+  "aggressive_cows"
+ ],
+ "sheet-allocate-books": [
+  "allocate_books"
+ ],
+ "sheet-median-two-sorted": [
+  "median_of_two"
+ ],
+ "sheet-kth-of-two-sorted": [
+  "kth_of_two"
+ ],
+ "sheet-search-sorted-matrix": [
+  "search_flat"
+ ],
+ "sheet-search-rows-and-columns": [
+  "search_blocks"
+ ],
+ "sheet-row-with-most-ones": [
+  "row_with_most_ones"
+ ],
+ "sheet-reverse-words": [
+  "reverse_sentence"
+ ],
+ "sheet-longest-common-prefix": [
+  "common_prefix"
+ ],
+ "sheet-is-rotation": [
+  "is_rotation_fast"
+ ],
+ "sheet-max-nesting-depth": [
+  "deepest_level"
+ ],
+ "sheet-valid-palindrome": [
+  "is_clean_palindrome"
+ ],
+ "sheet-reverse-vowels": [
+  "flip_vowels"
+ ],
+ "sheet-largest-odd-number": [
+  "last_odd_prefix"
+ ],
+ "sheet-remove-outer-parentheses": [
+  "strip_outer"
+ ],
+ "sheet-compress-runs": [
+  "squeeze"
+ ],
+ "sheet-add-binary": [
+  "add_bits"
+ ],
+ "sheet-roman-to-integer": [
+  "roman_value"
+ ],
+ "sheet-string-to-integer": [
+  "parse_int"
+ ],
+ "sheet-longest-palindromic-substring": [
+  "longest_palindrome"
+ ],
+ "sheet-count-palindromic-substrings": [
+  "count_palindromes"
+ ],
+ "sheet-count-and-say": [
+  "say_term"
+ ],
+ "sheet-multiply-strings": [
+  "multiply_digits"
+ ],
+ "sheet-integer-to-roman": [
+  "to_roman"
+ ],
+ "sheet-zigzag-conversion": [
+  "zigzag_rows"
+ ],
+ "sheet-min-add-to-make-valid": [
+  "insertions_needed"
+ ],
+ "sheet-gray-code": [
+  "gray_codes"
+ ],
+ "sheet-fast-power": [
+  "power_mod"
+ ],
+ "sheet-all-subset-sums": [
+  "subset_sums"
+ ],
+ "sheet-josephus": [
+  "josephus",
+  "josephus_loop",
+  "josephus_removal"
+ ],
+ "sheet-all-subsets": [
+  "all_subsets"
+ ],
+ "sheet-all-combinations": [
+  "all_combinations"
+ ],
+ "sheet-all-permutations": [
+  "all_permutations"
+ ],
+ "sheet-subsets-with-duplicates": [
+  "subsets_with_duplicates"
+ ],
+ "sheet-unique-permutations": [
+  "unique_permutations"
+ ],
+ "sheet-combination-sum": [
+  "combination_sum"
+ ],
+ "sheet-combination-sum-ii": [
+  "combination_sum_ii"
+ ],
+ "sheet-kth-permutation": [
+  "kth_permutation"
+ ],
+ "sheet-letter-combinations": [
+  "letter_combinations"
+ ],
+ "sheet-generate-parentheses": [
+  "generate_parentheses"
+ ],
+ "sheet-binary-strings-no-adjacent-ones": [
+  "no_adjacent_ones"
+ ],
+ "sheet-restore-ip-addresses": [
+  "restore_ip_addresses"
+ ],
+ "sheet-palindrome-partitions": [
+  "palindrome_partitions"
+ ],
+ "sheet-n-queens-count": [
+  "count_queens"
+ ],
+ "sheet-graph-coloring": [
+  "can_colour"
+ ],
+ "sheet-reverse-linked-list": [
+  "flip_arrows"
+ ],
+ "sheet-middle-of-linked-list": [
+  "middle"
+ ],
+ "sheet-merge-two-sorted-lists": [
+  "merge_sorted"
+ ],
+ "sheet-remove-nth-from-end": [
+  "remove_nth_from_end"
+ ],
+ "sheet-remove-linked-list-elements": [
+  "remove_all"
+ ],
+ "sheet-remove-duplicates-sorted-list": [
+  "dedupe_keep_one"
+ ],
+ "sheet-odd-even-linked-list": [
+  "odd_even"
+ ],
+ "sheet-palindrome-linked-list": [
+  "is_palindrome"
+ ],
+ "sheet-add-two-numbers-lists": [
+  "add_digits"
+ ],
+ "sheet-swap-nodes-in-pairs": [
+  "swap_pairs"
+ ],
+ "sheet-linked-list-cycle": [
+  "has_cycle"
+ ],
+ "sheet-linked-list-cycle-start": [
+  "cycle_start"
+ ],
+ "sheet-linked-list-cycle-length": [
+  "cycle_length"
+ ],
+ "sheet-intersection-of-two-lists": [
+  "intersection"
+ ],
+ "sheet-rotate-linked-list": [
+  "rotate_right"
+ ],
+ "sheet-reorder-linked-list": [
+  "reorder"
+ ],
+ "sheet-partition-linked-list": [
+  "partition"
+ ],
+ "sheet-reverse-linked-list-between": [
+  "reverse_part"
+ ],
+ "sheet-remove-all-duplicates-sorted-list": [
+  "drop_all_repeated"
+ ],
+ "sheet-sort-linked-list": [
+  "merge_sort"
+ ],
+ "sheet-merge-k-sorted-lists": [
+  "merge_k_heap"
+ ],
+ "sheet-reverse-nodes-in-k-group": [
+  "reverse_k_groups"
+ ],
+ "sheet-count-set-bits": [
+  "count_set_bits"
+ ],
+ "sheet-power-of-two": [
+  "is_power_of_two"
+ ],
+ "sheet-power-of-four": [
+  "is_power_of_four"
+ ],
+ "sheet-lowest-set-bit": [
+  "lowest_set_bit"
+ ],
+ "sheet-count-bits-up-to": [
+  "count_bits_up_to"
+ ],
+ "sheet-bit-flips-to-convert": [
+  "bit_flips"
+ ],
+ "sheet-reverse-bits": [
+  "reverse_bits"
+ ],
+ "sheet-swap-odd-even-bits": [
+  "swap_odd_even_bits"
+ ],
+ "sheet-xor-of-range": [
+  "xor_of_range"
+ ],
+ "sheet-single-number-ii": [
+  "single_number_three",
+  "single_number_three_fast"
+ ],
+ "sheet-two-single-numbers": [
+  "two_single_numbers"
+ ],
+ "sheet-add-without-plus": [
+  "bit_add"
+ ],
+ "sheet-and-of-range": [
+  "range_and"
+ ],
+ "sheet-min-flips-to-make-or": [
+  "min_flips"
+ ],
+ "sheet-longest-ones-after-flip": [
+  "longest_ones_after_flip"
+ ],
+ "sheet-total-hamming-distance": [
+  "total_hamming_distance"
+ ],
+ "sheet-maximum-xor-of-two-numbers": [
+  "max_xor_pair"
+ ],
+ "sheet-valid-parentheses": [
+  "is_valid"
+ ],
+ "sheet-remove-adjacent-duplicates": [
+  "remove_adjacent"
+ ],
+ "sheet-backspace-string-compare": [
+  "same_after_typing"
+ ],
+ "sheet-evaluate-rpn": [
+  "eval_rpn"
+ ],
+ "sheet-simplify-path": [
+  "simplify_path"
+ ],
+ "sheet-decode-string": [
+  "decode"
+ ],
+ "sheet-calculator-ii": [
+  "calculate"
+ ],
+ "sheet-basic-calculator-brackets": [
+  "calc_brackets"
+ ],
+ "sheet-asteroid-collision": [
+  "collide"
+ ],
+ "sheet-next-greater-element": [
+  "next_greater"
+ ],
+ "sheet-daily-temperatures": [
+  "days_until_warmer"
+ ],
+ "sheet-min-stack-simulation": [
+  "MinStack",
+  "run_min_stack"
+ ],
+ "sheet-stock-span": [
+  "stock_span"
+ ],
+ "sheet-largest-rectangle-histogram": [
+  "largest_rectangle"
+ ],
+ "sheet-sum-of-subarray-minimums": [
+  "sum_subarray_mins"
+ ],
+ "sheet-remove-k-digits": [
+  "remove_k_digits"
+ ],
+ "sheet-next-greater-circular": [
+  "next_greater_circular"
+ ],
+ "sheet-maximal-rectangle": [
+  "maximal_rectangle"
+ ],
+ "sheet-car-fleet": [
+  "car_fleet"
+ ],
+ "sheet-queue-with-two-stacks": [
+  "run_queue_ops"
+ ],
+ "sheet-first-non-repeating-in-stream": [
+  "first_unique_stream"
+ ],
+ "sheet-sliding-window-maximum": [
+  "window_max"
+ ],
+ "sheet-binary-numbers-up-to-n": [
+  "binary_up_to"
+ ],
+ "sheet-reveal-cards-in-increasing-order": [
+  "reveal_order"
+ ],
+ "sheet-shortest-subarray-with-sum-at-least-k": [
+  "shortest_at_least_k"
+ ],
+ "sheet-longest-subarray-within-limit": [
+  "longest_within_limit"
+ ],
+ "sheet-squares-of-a-sorted-array": [
+  "sorted_squares"
+ ],
+ "sheet-is-subsequence": [
+  "is_subsequence"
+ ],
+ "sheet-valid-palindrome-ii": [
+  "almost_palindrome"
+ ],
+ "sheet-container-with-most-water": [
+  "max_water"
+ ],
+ "sheet-trapping-rain-water": [
+  "trap_water"
+ ],
+ "sheet-three-sum-closest": [
+  "three_sum_closest"
+ ],
+ "sheet-three-sum-smaller": [
+  "count_triplets_smaller"
+ ],
+ "sheet-remove-duplicates-at-most-twice": [
+  "keep_at_most_twice"
+ ],
+ "sheet-boats-to-save-people": [
+  "boats_needed"
+ ],
+ "sheet-longest-mountain": [
+  "longest_mountain"
+ ],
+ "sheet-find-the-duplicate-number": [
+  "find_duplicate"
+ ],
+ "sheet-max-sum-subarray-of-size-k": [
+  "max_sum_k"
+ ],
+ "sheet-longest-substring-with-k-distinct": [
+  "longest_k_distinct"
+ ],
+ "sheet-longest-repeating-character-replacement": [
+  "character_replacement"
+ ],
+ "sheet-fruit-into-baskets": [
+  "total_fruit"
+ ],
+ "sheet-minimum-size-subarray-sum": [
+  "min_subarray_len"
+ ],
+ "sheet-find-all-anagrams": [
+  "find_anagram_starts"
+ ],
+ "sheet-minimum-window-substring": [
+  "min_window"
+ ],
+ "sheet-max-consecutive-ones-iii": [
+  "longest_ones"
+ ],
+ "sheet-subarrays-with-k-different-integers": [
+  "subarrays_with_k_distinct"
+ ],
+ "sheet-subarray-product-less-than-k": [
+  "count_product_less"
+ ],
+ "sheet-maximum-points-from-cards": [
+  "max_points"
+ ],
+ "sheet-count-nice-subarrays": [
+  "number_of_subarrays"
+ ],
+ "sheet-assign-cookies": [
+  "assign_cookies"
+ ],
+ "sheet-lemonade-change": [
+  "lemonade_change"
+ ],
+ "sheet-best-time-to-trade-ii": [
+  "max_profit_many"
+ ],
+ "sheet-minimum-coins-indian": [
+  "fewest_notes"
+ ],
+ "sheet-activity-selection": [
+  "max_activities"
+ ],
+ "sheet-fractional-knapsack": [
+  "fractional_knapsack"
+ ],
+ "sheet-jump-game": [
+  "can_jump"
+ ],
+ "sheet-minimum-platforms": [
+  "min_platforms"
+ ],
+ "sheet-non-overlapping-intervals": [
+  "erase_overlap"
+ ],
+ "sheet-jump-game-ii": [
+  "min_jumps"
+ ],
+ "sheet-candy": [
+  "candy"
+ ],
+ "sheet-partition-labels": [
+  "partition_labels"
+ ],
+ "sheet-minimum-arrows-to-burst-balloons": [
+  "min_arrows"
+ ],
+ "sheet-job-sequencing": [
+  "job_profit",
+  "job_profit_fast"
+ ],
+ "sheet-valid-parenthesis-string": [
+  "check_valid_string"
+ ],
+ "sheet-task-scheduler": [
+  "least_interval"
+ ],
+ "sheet-remove-duplicate-letters": [
+  "remove_duplicate_letters"
+ ],
+ "sheet-wiggle-subsequence": [
+  "wiggle_max_length"
+ ],
+ "sheet-monotone-increasing-digits": [
+  "monotone_increasing_digits"
+ ],
+ "sheet-sort-k-sorted-array": [
+  "fix_nearly_sorted"
+ ],
+ "sheet-merge-k-sorted-arrays": [
+  "merge_many"
+ ],
+ "sheet-connect-ropes": [
+  "cheapest_join_cost"
+ ],
+ "sheet-kth-smallest-in-sorted-matrix": [
+  "kth_in_sorted_lists"
+ ],
+ "sheet-running-median": [
+  "RunningMedian"
+ ],
+ "sheet-meeting-rooms-ii": [
+  "min_tables"
+ ],
+ "sheet-ipo-maximize-capital": [
+  "max_wealth"
+ ],
+ "sheet-minimum-refueling-stops": [
+  "fewest_stops"
+ ],
+ "sheet-furthest-building-you-can-reach": [
+  "furthest_step"
+ ],
+ "sheet-sliding-window-median": [
+  "WindowMedian"
+ ],
+ "sheet-inorder-traversal": [
+  "inorder_iterative"
+ ],
+ "sheet-preorder-traversal": [
+  "preorder_iterative"
+ ],
+ "sheet-postorder-traversal": [
+  "postorder_iterative"
+ ],
+ "sheet-level-order-traversal": [
+  "level_order"
+ ],
+ "sheet-zigzag-level-order": [
+  "zigzag_level_order"
+ ],
+ "sheet-binary-tree-right-side-view": [
+  "right_side_view"
+ ],
+ "sheet-vertical-order-traversal": [
+  "vertical_order"
+ ],
+ "sheet-maximum-depth": [
+  "max_depth"
+ ],
+ "sheet-minimum-depth": [
+  "min_depth"
+ ],
+ "sheet-symmetric-tree": [
+  "is_symmetric"
+ ],
+ "sheet-same-tree": [
+  "is_same_tree"
+ ],
+ "sheet-invert-binary-tree": [
+  "invert_tree"
+ ],
+ "sheet-path-sum": [
+  "has_path_sum"
+ ],
+ "sheet-binary-tree-paths": [
+  "all_paths"
+ ],
+ "sheet-diameter-of-binary-tree": [
+  "diameter"
+ ],
+ "sheet-balanced-binary-tree": [
+  "is_balanced"
+ ],
+ "sheet-lowest-common-ancestor": [
+  "lowest_common_ancestor"
+ ],
+ "sheet-binary-tree-maximum-path-sum": [
+  "max_path_sum"
+ ],
+ "sheet-build-tree-from-preorder-and-inorder": [
+  "build_tree"
+ ],
+ "sheet-flatten-binary-tree": [
+  "flatten",
+  "flatten_in_place"
+ ],
+ "sheet-nodes-at-distance-k": [
+  "distance_k"
+ ],
+ "sheet-time-to-burn-a-tree": [
+  "time_to_burn"
+ ],
+ "sheet-maximum-width-of-binary-tree": [
+  "max_width"
+ ],
+ "sheet-search-in-a-bst": [
+  "search_bst"
+ ],
+ "sheet-insert-into-a-bst": [
+  "insert_into_bst"
+ ],
+ "sheet-delete-node-in-a-bst": [
+  "delete_node"
+ ],
+ "sheet-validate-binary-search-tree": [
+  "is_valid_bst"
+ ],
+ "sheet-kth-smallest-in-a-bst": [
+  "kth_smallest"
+ ],
+ "sheet-floor-and-ceil-in-a-bst": [
+  "floor_ceil"
+ ],
+ "sheet-lowest-common-ancestor-of-a-bst": [
+  "lca_bst"
+ ],
+ "sheet-range-sum-of-a-bst": [
+  "range_sum"
+ ],
+ "sheet-minimum-absolute-difference-in-a-bst": [
+  "min_diff"
+ ],
+ "sheet-closest-value-in-a-bst": [
+  "closest_value"
+ ],
+ "sheet-inorder-successor-in-a-bst": [
+  "inorder_successor"
+ ],
+ "sheet-two-sum-in-a-bst": [
+  "find_target"
+ ],
+ "sheet-convert-sorted-array-to-bst": [
+  "sorted_array_to_bst"
+ ],
+ "sheet-balance-a-bst": [
+  "balance_bst"
+ ],
+ "sheet-trim-a-bst": [
+  "trim_bst"
+ ],
+ "sheet-bst-from-preorder": [
+  "bst_from_preorder"
+ ],
+ "sheet-recover-binary-search-tree": [
+  "recover_tree"
+ ],
+ "sheet-bst-to-greater-tree": [
+  "greater_tree"
+ ],
+ "sheet-merge-two-bsts": [
+  "merge_two_bsts"
+ ],
+ "sheet-largest-bst-subtree": [
+  "largest_bst_subtree"
+ ],
+ "sheet-number-of-islands": [
+  "num_islands"
+ ],
+ "sheet-max-area-of-island": [
+  "max_island_area"
+ ],
+ "sheet-flood-fill": [
+  "flood_fill"
+ ],
+ "sheet-rotting-oranges": [
+  "oranges_rotting"
+ ],
+ "sheet-distance-to-nearest-zero": [
+  "nearest_zero"
+ ],
+ "sheet-pacific-atlantic-water-flow": [
+  "pacific_atlantic"
+ ],
+ "sheet-word-ladder": [
+  "ladder_length"
+ ],
+ "sheet-connected-components": [
+  "count_components"
+ ],
+ "sheet-valid-path": [
+  "has_path"
+ ],
+ "sheet-is-graph-bipartite": [
+  "is_bipartite"
+ ],
+ "sheet-detect-cycle-undirected": [
+  "has_cycle_undirected"
+ ],
+ "sheet-detect-cycle-directed": [
+  "has_cycle_directed"
+ ],
+ "sheet-eventual-safe-states": [
+  "eventual_safe_nodes"
+ ],
+ "sheet-course-schedule": [
+  "can_finish"
+ ],
+ "sheet-course-schedule-order": [
+  "smallest_order"
+ ],
+ "sheet-alien-dictionary": [
+  "alien_order"
+ ],
+ "sheet-dijkstra-shortest-paths": [
+  "shortest_distances"
+ ],
+ "sheet-cheapest-flights-within-k-stops": [
+  "cheapest_price"
+ ],
+ "sheet-path-with-minimum-effort": [
+  "minimum_effort_path"
+ ],
+ "sheet-swim-in-rising-water": [
+  "swim_in_water"
+ ],
+ "sheet-bellman-ford": [
+  "bellman_ford"
+ ],
+ "sheet-floyd-warshall": [
+  "all_pairs_shortest"
+ ],
+ "sheet-number-of-shortest-paths": [
+  "count_shortest_paths"
+ ],
+ "sheet-connect-the-network": [
+  "operations_to_connect"
+ ],
+ "sheet-most-stones-removed": [
+  "removable_stones"
+ ],
+ "sheet-satisfiability-of-equality-equations": [
+  "equations_possible"
+ ],
+ "sheet-minimum-spanning-tree": [
+  "kruskal"
+ ],
+ "sheet-critical-connections": [
+  "critical_connections"
+ ],
+ "sheet-articulation-points": [
+  "articulation_points"
+ ],
+ "sheet-strongly-connected-components": [
+  "count_scc"
+ ],
+ "sheet-minimum-height-trees": [
+  "min_height_trees"
+ ],
+ "sheet-climbing-stairs": [
+  "climb_stairs"
+ ],
+ "sheet-house-robber": [
+  "house_robber"
+ ],
+ "sheet-house-robber-ii": [
+  "house_robber_ii"
+ ],
+ "sheet-decode-ways": [
+  "num_decodings"
+ ],
+ "sheet-coin-change": [
+  "coin_change_min"
+ ],
+ "sheet-coin-change-ii": [
+  "coin_change_ways"
+ ],
+ "sheet-perfect-squares": [
+  "num_squares"
+ ],
+ "sheet-word-break": [
+  "word_break"
+ ],
+ "sheet-longest-increasing-subsequence": [
+  "lis_len_nlogn"
+ ],
+ "sheet-partition-equal-subset-sum": [
+  "can_partition_equal"
+ ],
+ "sheet-target-sum": [
+  "target_sum_ways"
+ ],
+ "sheet-dice-roll-sum": [
+  "dice_roll_sum"
+ ],
+ "sheet-unique-paths": [
+  "unique_paths"
+ ],
+ "sheet-longest-common-subsequence": [
+  "lcs_length"
+ ],
+ "sheet-edit-distance": [
+  "edit_distance"
+ ],
+ "sheet-distinct-subsequences": [
+  "num_distinct_subsequences"
+ ],
+ "sheet-interleaving-string": [
+  "is_interleave"
+ ],
+ "sheet-wildcard-matching": [
+  "is_match_wildcard"
+ ],
+ "sheet-regular-expression-matching": [
+  "is_match_regex"
+ ],
+ "sheet-longest-common-substring": [
+  "longest_common_substring"
+ ],
+ "sheet-unbounded-knapsack": [
+  "unbounded_knapsack"
+ ],
+ "sheet-minimum-subset-sum-difference": [
+  "min_subset_diff"
+ ],
+ "sheet-rod-cutting": [
+  "rod_cutting"
+ ],
+ "sheet-ones-and-zeroes": [
+  "max_strings_on_zero"
+ ],
+ "sheet-burst-balloons": [
+  "max_coins"
+ ],
+ "sheet-stock-with-cooldown": [
+  "max_profit_cooldown"
+ ],
+ "sheet-stock-with-k-transactions": [
+  "max_profit_k_transactions"
+ ],
+ "sheet-minimum-cost-to-cut-a-stick": [
+  "min_cost_cut_stick"
+ ],
+ "sheet-longest-valid-parentheses": [
+  "longest_valid_parentheses"
+ ],
+ "sheet-implement-trie": [
+  "Trie"
+ ],
+ "sheet-stream-of-characters": [
+  "StreamChecker"
+ ],
+ "sheet-short-encoding-of-words": [
+  "shortest_encoding_length"
+ ],
+ "sheet-find-the-needle": [
+  "first_occurrence"
+ ],
+ "sheet-prefix-function": [
+  "border_table"
+ ],
+ "sheet-z-function": [
+  "z_table"
+ ],
+ "sheet-count-overlapping-occurrences": [
+  "count_matches"
+ ],
+ "sheet-repeated-substring-pattern": [
+  "is_repeated_block"
+ ],
+ "sheet-shortest-palindrome": [
+  "shortest_palindrome_front"
+ ],
+ "sheet-longest-happy-prefix": [
+  "widest_border"
+ ],
+ "sheet-longest-repeated-substring": [
+  "longest_repeat_length"
+ ],
+ "sheet-count-palindromic-substrings-manacher": [
+  "count_all_palindromes"
+ ],
+ "sheet-suffix-array": [
+  "suffix_array_doubling"
+ ],
+ "sheet-smallest-rotation": [
+  "least_rotation"
+ ],
+ "sheet-repeated-dna-sequences": [
+  "repeated_windows"
+ ],
+ "sheet-longest-substring-with-at-least-k-repeating": [
+  "longest_all_frequent"
+ ],
+ "sheet-count-primes": [
+  "count_primes"
+ ],
+ "sheet-prime-factorization": [
+  "prime_factors"
+ ],
+ "sheet-count-divisors": [
+  "count_divisors"
+ ],
+ "sheet-modular-inverse": [
+  "mod_inverse"
+ ],
+ "sheet-chinese-remainder-theorem": [
+  "solve_congruences"
+ ],
+ "sheet-miller-rabin-primality": [
+  "is_prime"
+ ],
+ "sheet-trailing-zeros-of-factorial": [
+  "trailing_zeros"
+ ],
+ "sheet-fibonacci-modulo": [
+  "fib_mod"
+ ],
+ "sheet-super-pow": [
+  "super_pow"
+ ],
+ "sheet-count-digit-one": [
+  "count_digit_one"
+ ],
+ "sheet-nth-digit": [
+  "nth_digit"
+ ],
+ "sheet-sum-of-divisor-counts": [
+  "sum_divisor_counts"
+ ],
+ "sheet-max-points-on-a-line": [
+  "max_points"
+ ],
+ "sheet-lru-cache": [
+  "LRUCache"
+ ],
+ "sheet-lfu-cache": [
+  "LFUCache"
+ ],
+ "sheet-fenwick-tree": [
+  "Fenwick"
+ ],
+ "sheet-segment-tree-minimum": [
+  "MinSegTree"
+ ],
+ "sheet-range-add-point-query": [
+  "RangeAddPointQuery"
+ ],
+ "sheet-sparse-table": [
+  "SparseTable"
+ ],
+ "sheet-time-based-key-value-store": [
+  "TimeMap"
+ ],
+ "sheet-snapshot-array": [
+  "SnapshotArray"
+ ],
+ "sheet-browser-history": [
+  "BrowserHistory"
+ ],
+ "sheet-hit-counter": [
+  "HitCounter"
+ ],
+ "sheet-union-find-operations": [
+  "UnionFind"
+ ]
+}

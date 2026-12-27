@@ -151,6 +151,24 @@ Done by itself is only what is certain: a video that played up to its end (`feat
 
 `content/exercises/<project>/` has a `README.md` that names its steps, and a page for each, written like those of OSER and read by the same code (`content/exercise.ts`): `desk/words/count` is `content/exercises/words/count.md`, its tests are in `content/tests/desk/words/count`, and what its programs read lies in `data/` beside the page. The page only names these files, and the server puts them into the workspace (`POST /api/given/<workspace>`), so that a book does not travel with every page. `links.yaml` puts each at its station. The solution that the tests were tried with is offered after the first check, as with problems (`/api/doc/<ref>/solution`), also for exercises of OSER. An exercise may have been begun in another workspace, at its station or on another route: `/api/begun/<ref>` says where, the page offers to go on with it, and the search opens it there.
 
+### Labs, and a day by its steps
+
+A course can bring labs (`code/labs/<id>-<slug>/`: `lab.toml`, `README.md`, `handout/`, `tests/visible/`, and what is hidden, sealed). They are written for **labkit**, the courses' own program, whose command is `lab`; it lies in one of the courses (`code/labkit`) and serves them all. The desk does not judge a lab itself:
+
+- `server/modules/content/labs.ts` reads them and makes their pages; `lab/<course>/<id>` is their ref. A lesson that opens one gets a door to it.
+- `server/modules/labs/index.ts` keeps one workspace for each course, `Workspace.labs`, which is a workspace of labkit too: what is done here and what `lab` does in its terminal (`.ocsr/bin/lab`) is the same. `bridge.py` does one thing with labkit and says what came of it as JSON: start, test, submit, final, grade, unlock, state. What is begun or replaced is a commit there first.
+- Only the open tests are run by the desk's own runner (`server/modules/practice/lab.ts`), laid out as labkit does it, for that takes a tenth of a second and can lead to the line. They alone do not pass a lab.
+- Where a lab builds on a library that grows through the course, and the reader has not written it yet, the course's own stage of it takes its place (`take_forge`).
+- The kit of the labs in C (`kit.py`, in the course) starts the reader's program by itself. What it gave it stands in `kit.last`, and the runner shows that with a failure.
+
+A problem of TrenTorch can be worked over for this desk: files in `content/problems/<name>/` stand in the place of its own, one by one, and `content/problems/check.py` tries them. `## Afterwards` on such a page, or `afterwards.md` beside a page that is still TrenTorch's, is questions that join the reviews when it is solved. `mended.json` puts words right in texts that are otherwise theirs. `given.json` names the programs in the theory of a chapter that are the answer to one of its problems, found by running them (`content/problems/sheet.py --given`); on that problem's page they are folded away.
+
+`content/practice.yaml` says which problems train what a lesson teaches. The atlas carries it (`practice`), a lesson ends with them (`gym/After.svelte`), and `gym.lessonFor`, `gym.after` lead from a problem to its lesson and to the next one.
+
+A problem with cases (`problem.json`, the algorithm sheet) can say more than its tests do. `content/examples.ts` knows what its input is and where the answer lies in it, and `content/drawn.ts` draws that. `practice/judged.ts` runs beside the tests: `smallest.py` looks for the smallest input on which the reader's function is not right, by the problem's own solution and within the shape that all its inputs have, and `rules.py` and `telling.py` say what can be said about it. When an answer is right, or only too slow, `growth.py` measures it and the solution on inputs that double, and `growth.ts` says what the numbers show, or nothing.
+
+**Today** (`client/src/features/today`) keeps nothing but which steps there are today and what was left out; the marks of the desk say what is done. Its `Alt+G` wins over the others where one of its steps is in front.
+
 ### Programs with a mistake
 
 `content/hunts/` says which programs with one mistake the reader may be given (`server/modules/hunts`, `features/hunt`). Those in `typical.yaml` are the `wrong-*` references of the exercises, each with the sentence that is shown at the end. A reference that has no sentence there is not offered, so a new one needs a line. Those in `made.jsonl` are solutions of TrenTorch with one place changed: the file holds the hash of the solution, the place and both pieces, and what no longer fits the solution on this machine is left out. `node content/hunts/make.ts` makes the file again and says how at its top. The program lies in `hunts/…` in the workspace and is held to the tests of the exercise it comes from, but passing them never marks that exercise as solved.
