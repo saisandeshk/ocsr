@@ -140,6 +140,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     await a().locator("dialog[open] input").waitFor();
     await h.page.keyboard.press("Escape");
     await h.until(async () => (await a().locator("dialog[open]").count()) === 0, "the palette is closed");
+    await h.until(
+      () => h.page.evaluate(() => document.activeElement?.localName === "webview"),
+      "the page has them back",
+    );
     await f.locator("h1").click();
     await f.keyboard.press("Escape");
     await h.until(
@@ -363,7 +367,10 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
     const seen = new Set<string>();
     const sheet = () => f.evaluate(() => getComputedStyle(document.body ?? document.documentElement).backgroundColor);
     await h.until(async () => {
-      seen.add(await h.page.evaluate(() => document.querySelector<HTMLElement>(".site.shown")!.style.backgroundColor));
+      const under = await h.page.evaluate(
+        () => document.querySelector<HTMLElement>(".site.shown")!.style.backgroundColor,
+      );
+      if (seen.size || !under) seen.add(under); // for a moment it is still that of the page before
       return !["rgba(0, 0, 0, 0)", "rgb(253, 246, 227)"].includes(await sheet());
     }, "its dark look");
     assert.deepEqual([...seen], [""]);
@@ -429,17 +436,22 @@ describe("the app", { skip: noApp, timeout: 180_000 * patience }, () => {
   });
 
   test("the top bar is the window's: its empty places move it, and the system's buttons have their room", async () => {
-    const [grips, taken] = await Promise.all([
-      h.page.locator(".grip").evaluateAll((g) => g.map((x) => x.getBoundingClientRect().toJSON())),
-      a()
-        .locator("header.bar button")
-        .evaluateAll((b) => b.map((x) => x.getBoundingClientRect().toJSON())),
-    ]);
-    assert.ok(grips.length >= 2, "left and right of the search");
-    for (const g of grips)
-      for (const b of taken) assert.ok(g.right <= b.left || g.left >= b.right, "never over a button");
     const area = await h.page.evaluate(() => (navigator as any).windowControlsOverlay.getTitlebarAreaRect().toJSON());
-    assert.ok(Math.max(...taken.map((b: DOMRect) => b.right)) <= area.right);
+    // A book has just opened, and its buttons come into the bar. The window hears of it a moment later.
+    await h.until(async () => {
+      const [grips, taken]: DOMRect[][] = await Promise.all([
+        h.page.locator(".grip").evaluateAll((g) => g.map((x) => x.getBoundingClientRect().toJSON())),
+        a()
+          .locator("header.bar button")
+          .evaluateAll((b) => b.map((x) => x.getBoundingClientRect().toJSON())),
+      ]);
+      return (
+        grips.length >= 2 &&
+        taken.length > 0 &&
+        grips.every((g) => taken.every((b) => g.right <= b.left || g.left >= b.right)) &&
+        taken.every((b) => b.right <= area.right)
+      );
+    }, "places left and right of the search, none of them over a button, and room for those of the system");
     assert.deepEqual(
       h.errors.filter((e) => !/404|403|Failed to load/.test(e)),
       [],

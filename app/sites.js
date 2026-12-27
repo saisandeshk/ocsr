@@ -76,7 +76,12 @@ function hears(/** @type {Electron.WebContents} */ view, /** @type {number} */ m
       before?.();
       done(true);
     });
-    at.send("page", line, { ask: "hear" });
+    try {
+      at.send("page", line, { ask: "hear" });
+    } catch {
+      clearTimeout(late);
+      done(undefined); // it went in this very moment
+    }
   });
 }
 /** While a site has the keyboard, its page tells the desk of the shortcuts pressed there (helper/site.js). But there may be no page
@@ -112,14 +117,23 @@ function heed(/** @type {Electron.WebContents} */ view, /** @type {(m: any) => v
     deaf.delete(view);
     for (const [id, frame] of lines) if (frame.isDestroyed() || webContents.fromFrame(frame) === view) lines.delete(id);
   });
+  // What the browser shows for a page that did not come answers nobody. The one before may have gone without a word.
+  view.on("did-fail-load", (_, code, _what, _url, main) => {
+    if (!main || code === -3) return; // -3: it was left before it arrived, and the one before is still there
+    deaf.delete(view);
+    for (const [id, frame] of lines) if (frame === view.mainFrame) lines.delete(id);
+  });
 }
 /** Before a page is sent elsewhere, or asked to load again. One that hangs could not even leave, so its process is ended. */
 async function free(/** @type {Electron.WebContents} */ view) {
   for (let n = 0; n < 2; n++) if (view.isDestroyed() || (await hears(view, 1000)) !== false) return true;
   if (view.isDestroyed()) return true;
-  const gone = new Promise((done) => view.once("render-process-gone", () => setTimeout(done, 50)));
-  view.forcefullyCrashRenderer();
-  await gone; // what is asked for before that goes down with it
+  await new Promise((done) => {
+    // What is asked for before that goes down with it. Nobody has to say so, though, and the reader waits for the next page.
+    view.once("render-process-gone", () => setTimeout(done, 50));
+    setTimeout(done, 1500);
+    view.forcefullyCrashRenderer();
+  });
   return false;
 }
 
@@ -280,6 +294,7 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     else if (!known) {
       for (const [old, its] of lines) if (its === frame) lines.delete(old); // it went without a word
       lines.set(id, frame);
+      if (frame === e.sender.mainFrame) deaf.delete(e.sender); // that was the page before
     }
     tell("page", { view, top: !!view && frame === e.sender.mainFrame, url: frame.url }, id, m);
   });
@@ -288,7 +303,10 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
       const frame = lines.get(id);
       const view = frame && webContents.fromFrame(frame);
       if (view && /^(take|reload|traverse)$/.test(m.ask)) sentBy(view); // chosen in the desk
-      if (view && m.ask === "reload") void free(view).then((is) => (is ? frame.send("page", id, m) : view.reload()));
+      if (view && m.ask === "reload")
+        void free(view)
+          .then((is) => (is ? frame.send("page", id, m) : view.reload()))
+          .catch(() => lines.delete(id));
       else frame?.send("page", id, m);
     } catch {
       lines.delete(id); // it is gone, and could not say so
@@ -322,9 +340,13 @@ export function sites({ window, ours, tell, link, helper, quiet }) {
     sentBy(view);
     void free(view).then((is) => {
       if (view.isDestroyed()) return;
-      if (is && replace)
-        view.executeJavaScript(`location.replace(${JSON.stringify(url)})`, true).catch(() => view.loadURL(url));
-      else view.loadURL(url).catch(() => {}); // the view says what went wrong
+      const straight = () => void (view.isDestroyed() || view.loadURL(url).catch(() => {})); // the view says what went wrong
+      if (!is || !replace) return straight();
+      // Asked for in the page itself, it takes the place of the one before in its history. That waits until the page has loaded, and
+      // some never have.
+      const late = setTimeout(straight, 3000);
+      view.once("did-start-navigation", () => clearTimeout(late));
+      view.executeJavaScript(`location.replace(${JSON.stringify(url)})`, true).catch(straight);
     });
   });
   ipcMain.handle("get", async (e, url, signed, ms) => {
