@@ -226,6 +226,7 @@ export type Judging = {
   solution: string;
   /** The slow one that is surely right. */ brute?: string;
   /** Milliseconds that its tests allow. */ limit: number;
+  /** What its explanation says of the time that the solution takes: "O(n log n)". */ goal?: string;
 };
 export function judgingOf(p: ProblemAt, tree: Tree, own: Tree): Judging | null {
   if (p.kind !== "cases") return null;
@@ -238,6 +239,7 @@ export function judgingOf(p: ProblemAt, tree: Tree, own: Tree): Judging | null {
     solution: read("solution.py"),
     brute: has("brute.py") ? read("brute.py") : undefined,
     limit: Math.max(100, Math.round((problem.limits?.timeMs ?? 1000) * 0.45)),
+    goal: /^- Time: (O\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))/m.exec(read("README.md"))?.[1],
   };
 }
 

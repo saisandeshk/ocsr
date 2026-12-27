@@ -4,11 +4,12 @@ import { spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Checked, OwnCase, Result } from "../../../shared/practice.ts";
+import type { Checked, Growth, OwnCase, Result } from "../../../shared/practice.ts";
 import { wipe } from "../../plain.ts";
 import { picture } from "../content/examples.ts";
 import type { Judging } from "../content/problem.ts";
 import { CALM, launch } from "../run/guard.ts";
+import { grown, type Measured } from "./growth.ts";
 import { ended } from "./unit.ts";
 
 /** The answer to be judged. `path`: the reader's file, here and in the workspace. */
@@ -120,6 +121,10 @@ function resultOf(t: Told, id: string, name: string, a: Answer): Result {
 const isSlow = (t: Result) =>
   /^(The answer is right, but|Right answer, but|Skipped: |Time limit exceeded)/.test(t.message ?? "");
 const halted = (t: Result) => /^Stopped after/.test(t.message ?? "");
+/** Deep in itself on a large input only, where Python gives up. On small ones it is right. */
+const deep = (t: Result, { problem }: Judging) =>
+  t.error === "RecursionError" && !!problem.cases.find((c) => c.id === caseOf(t))?.perf;
+const failing = (r: Checked) => r.results.filter((t) => t.ok === false);
 type Found = { result: Result; endless: boolean } | null;
 async function smallest(a: Answer, failing: string[]): Promise<Found> {
   const [r] = await ask<{ found?: Told }>("smallest.py", a, { failing, budget: 2 }, 6000);
@@ -182,7 +187,12 @@ const address = (s?: string | null) => / object at 0x/.test(s ?? "");
 function readable(t: Result, a: Answer): Result {
   const call = callOf(a.judging, caseOf(t)) ?? (address(t.call) ? undefined : t.call);
   const name = t.name.replace(/^Perf (?=\d)/, "Large input ");
-  return { ...t, name, call, returned: address(t.returned) ? undefined : t.returned };
+  const why = deep(t, a.judging)
+    ? [
+        "It calls itself about a thousand times deep, and there Python stops it. A loop has no such limit, and neither has a list of what is still to be done.",
+      ]
+    : undefined;
+  return { ...t, name, call, why, returned: address(t.returned) ? undefined : t.returned };
 }
 
 /** The tests of a problem, with what helps more than they do before them. The search for the smallest input runs beside them. It begins
@@ -210,7 +220,7 @@ export async function judged(
       if (f?.endless || late) stop.abort();
     });
   };
-  const cases = owned(a, own);
+  const tried = owned(a, own);
   const r = await tests(AbortSignal.any([a.signal, stop.signal]), (t) => {
     clearTimeout(timer);
     if (!search) timer = setTimeout(seek, 700, []);
@@ -223,7 +233,7 @@ export async function judged(
   // What passes, or is right and too slow, is not to wait for a search that began because it took long.
   if (!stop.signal.aborted && r.results.every((t) => t.ok !== false || isSlow(t))) quit.abort();
   const found = (!quit.signal.aborted && (await search)) || null;
-  const mine = await cases;
+  const mine = await tried;
   const left = r.total - r.results.length;
   const results = [...(found ? [found.result] : []), ...mine, ...r.results.map((t) => readable(t, a))];
   if (stop.signal.aborted && left > 0)
@@ -235,12 +245,30 @@ export async function judged(
         ? "Not run: on the input above it was still going when it was stopped."
         : "Not run, because the one before took too long already.",
     });
+  const sized = a.judging.problem.cases.some(
+    (c) =>
+      Object.values(c.input ?? {}).some((v: any) => v?.$gen) ||
+      (c.perf && Object.values(c.input ?? {}).every((v) => typeof v === "number")),
+  );
   return {
     ...r,
+    ...(sized &&
+    !r.broken &&
+    results.length &&
+    failing({ ...r, results }).every((t) => isSlow(t) || halted(t) || deep(t, a.judging))
+      ? { grows: true }
+      : {}),
     results,
     passed: r.passed + mine.filter((t) => t.ok).length,
     total: r.total + mine.filter((t) => t.ok !== null).length,
   };
+}
+
+/** How the time of an answer grows, once its check has said that it is right. */
+export async function growth(a: Answer, r: Checked, code: string): Promise<Growth | null> {
+  const slow = failing(r);
+  const [m] = await ask<Measured>("growth.py", a, { failing: slow.map(caseOf) }, 9000);
+  return m?.points ? grown(m, a.judging, code, a.path, slow.length > 0) : null;
 }
 
 /** One input as a test by itself, in a folder that is gone afterwards. */

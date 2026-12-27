@@ -25,6 +25,16 @@ export type Result = {
   /** The input by itself, for a problem with cases: so it can be watched and kept. `text`: as one types the arguments of a call. */
   given?: { input: Record<string, unknown>; text: string; /** Its picture, as SVG. */ drawn?: string };
 };
+/** How the time of an answer grows with its input, measured beside the problem's own solution on the same inputs. */
+export type Growth = {
+  /** Sentences, with `code` in them. */ say: string[];
+  /** Where the time goes, and the line of it. */ where?: string;
+  at?: Place;
+  /** Milliseconds, or how often a list is read. */ of: "ms" | "reads";
+  what: "input" | "cells" | "n";
+  /** Size, yours, the reference. */ points: [number, number, number][];
+  /** What the problem can be done in. */ goal?: string;
+};
 export type Checked = {
   kind: "tests" | "cases";
   path: string;
@@ -43,6 +53,8 @@ export type Checked = {
   /** What the lines of the solution made, in the first test that fails, or in the last. */ shapes?: Shapes;
   /** It was built once more, and passes: when it comes back, and when it was built before. */
   again?: { in: string; last: number };
+  /** All of it is right, whether fast enough or not, so how its time grows can be asked for. It is kept here once it is known. */
+  grows?: true | Growth;
 };
 /** A case someone wrote for a program of their own. What is left out is not checked. For a problem with cases it is only `args`, the
  *  arguments of the call: what is right comes from its solution. */

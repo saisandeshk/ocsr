@@ -1,5 +1,5 @@
 // Checking the file in front: what there is to check it with, the last result for each file, and what comes after passing.
-import type { Checkable, Checked, Kept, OwnCase, Result } from "../../../../shared/practice";
+import type { Checkable, Checked, Growth, Kept, OwnCase, Result } from "../../../../shared/practice";
 import { langOf } from "../../../../shared/syntax";
 import { traced } from "../../../../shared/trace/protocol";
 import { api } from "../../core/api";
@@ -29,6 +29,9 @@ class Checker {
   began = $state(0);
   private last = $state("");
   private stop: AbortController | null = null;
+  /** How the time of what was checked grows, which comes after the check. `g` is null while it is measured. */
+  private grown = $state.raw<Record<string, { of: Checked; g?: Growth | null }>>({});
+  private measuring: AbortController | null = null;
   private timer = 0;
   /** The file Check means now: the one in front, or the one checked last while its tests are being read. */
   path = $derived.by(() => {
@@ -42,6 +45,11 @@ class Checker {
   });
   what = $derived(this.path ? this.known[this.path] : null);
   now = $derived(this.path ? this.results[this.path] : undefined);
+  /** undefined: there is nothing to say about it. */
+  growth = $derived.by((): Growth | null | undefined => {
+    const x = this.grown[this.path];
+    if (this.now?.grows) return this.now.grows !== true ? this.now.grows : x?.of === this.now ? x.g : undefined;
+  });
   /** The code has changed since: what the tests said was about another text. */
   stale = $derived(!!this.now && this.changed.has(this.path));
   /** When it was checked, if that is not from just now. */
@@ -83,6 +91,7 @@ class Checker {
     this.about = { ...this.about, [path]: { code, at } };
     this.compare(path, now);
     emit("recalled", { path, result });
+    if (result.grows === true && !this.changed.has(path)) void this.measure(ws, path, result);
     if (!runner.state && !this.changed.has(path) && result.problems?.length) runner.report(result.problems);
   }
   /** Whether a file still reads as it did when it was checked. Taken back, a change is none. */
@@ -96,6 +105,13 @@ class Checker {
     this.changed = next;
   }
 
+  private async measure(ws: string, path: string, of: Checked) {
+    this.measuring?.abort();
+    const { signal } = (this.measuring = new AbortController());
+    const say = (g?: Growth | null) => (this.grown = { ...this.grown, [path]: { of, g } });
+    say(null);
+    say((await api.post<Growth | null>(`/growth/${ws}`, { path }, { signal }).catch(() => null)) ?? undefined);
+  }
   /** Lets the time machine record a test: this one, or the first that fails now, or the first. */
   async trace(t?: Result) {
     const { path } = this;
@@ -119,6 +135,7 @@ class Checker {
       return labs.judge(lab.ref, "test");
     }
     this.stop?.abort();
+    this.measuring?.abort();
     const stop = (this.stop = new AbortController());
     this.last = path;
     this.busy = true;
@@ -138,6 +155,7 @@ class Checker {
       this.results = { ...this.results, [path]: r };
       this.about = { ...this.about, [path]: { code } };
       this.compare(path);
+      if (r.grows) void this.measure(desk.ws.id, path, r);
       emit("checked", { path, result: r });
       runner.report(r.problems ?? []);
       ide.unmark("check");
@@ -147,7 +165,13 @@ class Checker {
           { line: bad.own.line, whole: true, class: "crash" },
           {
             line: bad.own.line,
-            after: `${bad.error ?? "Wrong here"}${bad.message ? ": " + bad.message.split("\n")[0].slice(0, 120) : ""}`,
+            // What is only too slow is not wrong.
+            after: [
+              bad.error ?? (/^(Stopped after|The answer is right)/.test(bad.message ?? "") ? "" : "Wrong here"),
+              bad.message?.split("\n")[0].slice(0, 120),
+            ]
+              .filter(Boolean)
+              .join(": "),
             afterClass: "crash-says",
           },
         ]);

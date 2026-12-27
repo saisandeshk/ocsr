@@ -38,11 +38,11 @@ export class Results {
     );
   }
   /** Tests that lack a package have said nothing about the code: what is known of it stays. */
-  keep(workspace: string, path: string, r: Checked, code: string) {
+  keep(workspace: string, path: string, r: Checked, code: string, at = Date.now()) {
     if (r.missing?.length) return;
     const text = small(r);
     if (!text || code.length > MOST) return this.drop(workspace, path);
-    this.db.prepare("insert or replace into checks values (?,?,?,?,?)").run(workspace, path, Date.now(), code, text);
+    this.db.prepare("insert or replace into checks values (?,?,?,?,?)").run(workspace, path, at, code, text);
     this.db
       .prepare("delete from checks where at < (select min(at) from (select at from checks order by at desc limit ?))")
       .run(ROWS);

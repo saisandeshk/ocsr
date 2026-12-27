@@ -70,6 +70,11 @@ class Judge:
         signal.signal(signal.SIGVTALRM, self.late)
 
     def late(self, _, frame):
+        # Only while judged code is at work. The timer goes on for a moment after it has been thrown out.
+        while frame and frame.f_code.co_filename not in (self.path, "_solution.py", "_brute.py"):
+            frame = frame.f_back
+        if not frame:
+            return
         self.lates += 1
         if self.lates > 20:
             # It catches everything and goes on. There is no other way out of it.
@@ -77,9 +82,7 @@ class Judge:
             os._exit(0)
         if self.looks is not None and len(self.looks) < 3:
             # Its variables, three times: what stays the same will stay so.
-            while frame and frame.f_code.co_filename != self.path:
-                frame = frame.f_back
-            some = frame.f_locals.items() if frame and frame.f_code.co_name != "<module>" else ()
+            some = frame.f_locals.items() if frame.f_code.co_name != "<module>" else ()
             self.looks.append({k: short(v) for k, v in some if not callable(v)})
             if len(self.looks) < 3:
                 return
@@ -133,14 +136,15 @@ class Judge:
         """Calls the reader's function once. `limit`: seconds of the processor."""
         old, sys.stdout, self.lates, self.looks = sys.stdout, Said(), 0, []
         sys.setrecursionlimit(self.depth)
-        t = time.process_time()
+        # The clock of the thread: while a timer runs, that of the process only moves with every tick of the kernel.
+        t = time.thread_time()
         try:
             signal.setitimer(signal.ITIMER_VIRTUAL, limit, 0.01)
             fn = fn or self.fresh()
             a, built = self.prepared(fn, args)
-            t = time.process_time()
+            t = time.thread_time()
             got = fn(*a)
-            ms = (time.process_time() - t) * 1000
+            ms = (time.thread_time() - t) * 1000
             signal.setitimer(signal.ITIMER_VIRTUAL, 0)
             shared = isinstance(got, list) and len({id(r) for r in got if isinstance(r, list) and r}) < sum(isinstance(r, list) and bool(r) for r in got)
             got = self.run._finish(self.problem, got, built)

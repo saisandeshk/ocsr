@@ -40,6 +40,7 @@
   import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
   import { checker } from "./checker.svelte";
+  import Growth from "./Growth.svelte";
   import "../../ui/drawn.css";
   let { active }: { active: boolean } = $props();
   const r = $derived(checker.now);
@@ -268,6 +269,7 @@
           size={14}
         />
       </button>{/if}
+    {#if checker.growth !== undefined && !old}<Growth g={checker.growth} />{/if}
     {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}
       <div class={["test", { bad: t.ok === false }]}>
         <button class="head" aria-expanded={!shut} onclick={() => (open = { ...open, [t.id]: shut })}>

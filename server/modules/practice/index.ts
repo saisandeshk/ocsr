@@ -12,6 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix } from "node:path";
 import type { Case, Doc } from "../../../shared/types.ts";
@@ -40,7 +41,7 @@ import { CALM, EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
-import { judged, single } from "./judged.ts";
+import { growth, judged, single } from "./judged.ts";
 import { Results } from "./kept.ts";
 import { layOut } from "./lab.ts";
 import { hasTests, langs } from "./langs.ts";
@@ -200,6 +201,13 @@ function left(p: string): { text?: string; what?: string; why?: string } {
       why: "Not even you may read this file. When open makes one, its permissions are the third argument, such as 0644.",
     };
   }
+}
+
+/** Ends when whoever asked does not wait any more. */
+function gone({ req, res }: { req: IncomingMessage; res: ServerResponse }) {
+  const stop = new AbortController();
+  for (const x of [req, res]) x.on("close", () => !res.writableEnded && stop.abort());
+  return stop.signal;
 }
 
 export default function (app: App) {
@@ -836,12 +844,25 @@ export default function (app: App) {
         .catch(() => {});
     return { kind, ref, hunt, title, solution, langs, lab, takes, last: results.last(c.params.workspace, p, w) };
   });
+  // How the time grows is measured after the check, so that nobody waits for it. null: it cannot be told.
+  app.route("POST", "/api/growth/:workspace", async (c) => {
+    const { workspace } = c.params;
+    const { path } = await c.json();
+    const dir = spaces.dir(workspace);
+    const w = await what(dir, String(path ?? ""));
+    const last = w && results.last(workspace, path, w);
+    const a = w && (await answer(dir, path, w));
+    if (!last?.result.grows || !a || readFileSync(inside(dir, path), "utf8") !== last.code) return null;
+    const g = await growth({ ...a, signal: gone(c) }, last.result, last.code);
+    const now = results.last(workspace, path, w!);
+    // Kept with the check, unless there was another meanwhile.
+    if (now?.at === last.at)
+      results.keep(workspace, path, { ...last.result, grows: g ?? undefined }, last.code, last.at);
+    return g;
+  });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));
     const { path, cases: own } = await c.json();
-    const stop = new AbortController();
-    c.req.on("close", () => !c.res.writableEnded && stop.abort());
-    c.res.on("close", () => !c.res.writableEnded && stop.abort());
-    return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], stop.signal);
+    return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], gone(c));
   });
 }
