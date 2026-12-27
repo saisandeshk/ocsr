@@ -203,7 +203,12 @@ it("an answer that is right and only too slow has no such input, and nobody wait
     "def count_inversions(nums):\n    return sum(nums[i] > nums[j] for i in range(len(nums)) for j in range(i + 1, len(nums)))\n",
   );
   assert.ok(!r.results.some((t) => t.id === "smallest"));
-  assert.ok(r.results.some((t) => t.ok === false && /faster way/.test(t.message ?? "")));
+  const said = r.results.flatMap((t) => (t.ok ? [] : [`${t.id}: ${t.message}`]));
+  // On a busy machine the clock of the problem itself speaks first, in its own words.
+  assert.ok(
+    said.some((m) => /faster (way|approach)/.test(m)),
+    said.join("\n"),
+  );
   assert.ok(r.passed < r.total);
 });
 

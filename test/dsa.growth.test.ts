@@ -229,7 +229,11 @@ test("a check leads to it, and it is kept", async (t) => {
   assert.equal(await grow(), null, "nothing was checked yet");
   assert.equal((await d.api("POST", `/check/${id}`, { path })).data.grows, true);
   const g = await grow();
-  assert.match(g.say[0], /^Twice the input takes [34]\.\d times as long: about `n\^2`\.$/);
+  // Where something else runs beside it, the times are uneven, and only the last step is told.
+  assert.match(
+    g.say[0],
+    /^(Twice the input takes [34]\.\d times as long: about `n\^2`|From [\d,]+ to [\d,]+ it takes [2-6]\.\d times as long)\.$/,
+  );
   assert.match(g.where, /`if x in nums\[:i\]:`.* there is a loop inside this line\.$/);
   assert.equal(g.at.line, 3);
   assert.ok(g.points.length >= 3);

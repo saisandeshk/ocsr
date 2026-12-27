@@ -73,7 +73,7 @@ const taught = $derived.by(() => {
   const a = roadmap.atlas;
   for (const c of a?.courses ?? [])
     for (const l of c.parts.flatMap((p) => p.lessons))
-      for (const { ref } of a!.practice[l.ref] ?? []) out.set(ref, [...(out.get(ref) ?? []), { ...l, course: c.id }]);
+      for (const { ref } of a!.practice?.[l.ref] ?? []) out.set(ref, [...(out.get(ref) ?? []), { ...l, course: c.id }]);
   return out;
 });
 
@@ -121,7 +121,7 @@ class Gym {
   of = (ref: string) => items.get(ref);
   /** The problems that train what a lesson teaches, the ones to begin with first. */
   forLesson = (ref: string): Task[] =>
-    roadmap.atlas?.practice[ref]?.map((x) => ({ kind: "problem", ref: x.ref, title: x.title, level: x.level })) ?? [];
+    roadmap.atlas?.practice?.[ref]?.map((x) => ({ kind: "problem", ref: x.ref, title: x.title, level: x.level })) ?? [];
   /** The lesson behind a problem. Taught in several courses, it is the one of the course that was read last. */
   lessonFor(ref: string): LessonRef | undefined {
     const all = taught.get(ref) ?? [];
