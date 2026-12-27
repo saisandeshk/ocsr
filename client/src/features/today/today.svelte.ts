@@ -8,7 +8,7 @@ import { desk } from "../../core/desk.svelte";
 import { prefs, setPref } from "../../core/prefs.svelte";
 import { go, route } from "../../core/router.svelte";
 import { toast } from "../../core/toast.svelte";
-import { gym, nextIn, type Item } from "../gym/gym.svelte";
+import { gym, isMade, nextIn, type Task } from "../gym/gym.svelte";
 import { hunts, openHunt } from "../hunt/hunts.svelte";
 import { labs } from "../labs/labs.svelte";
 import { review } from "../review/review.svelte";
@@ -35,11 +35,20 @@ let day = $state(dayOf());
 setInterval(() => day !== dayOf() && (day = dayOf()), 60_000);
 
 const RECENT = 10 * 864e5;
-/** Something to do with one's hands for this lesson: its lab, one of an earlier lesson that was left out, what goes with its part, or
- *  the mistake of the day. */
+/** Something to do with one's hands for this lesson: its lab, a problem that trains what it teaches, a lab of an earlier lesson that was
+ *  left out, what goes with its part, or the mistake of the day. */
 function work(course: Route, ref: string): Step | undefined {
   const lab = labs.forLesson(ref).find((x) => !labs.passed(x.ref));
   if (lab) return { kind: "lab", key: lab.ref, ref: lab.ref, title: lab.title, name: nameOf(lab.id) };
+  const solve = (x: Task): Step => ({
+    kind: x.kind,
+    key: x.ref,
+    ref: x.ref,
+    title: x.title,
+    name: x.kind === "problem" ? "Solve" : "Build",
+  });
+  const trains = gym.forLesson(ref).find((x) => !isMade(x));
+  if (trains) return solve(trains);
   const stage = course.stages[placesOf(course).find((p) => p.at.ref === ref)?.stage ?? -1];
   const own =
     stage &&
@@ -47,9 +56,8 @@ function work(course: Route, ref: string): Step | undefined {
       .forPart(course.id, Number(stage.no))
       .find((x) => !labs.passed(x.ref) && !!x.lesson && finished(progress.marks[x.lesson]));
   if (own) return { kind: "lab", key: own.ref, ref: own.ref, title: own.title, name: nameOf(own.id) };
-  const x: Item | undefined = stage && gym.forPart(stage).flatMap((s) => nextIn(s) ?? [])[0];
-  if (x)
-    return { kind: x.kind, key: x.ref, ref: x.ref, title: x.title, name: x.kind === "problem" ? "Solve" : "Build" };
+  const x = stage && gym.forPart(stage).flatMap((s) => nextIn(s) ?? [])[0];
+  if (x) return solve(x);
   const h = hunts.today?.hunt;
   return h && h.state !== "found"
     ? { kind: "hunt", key: "hunt/" + h.id, ref: h.id, title: h.title, name: "Find the mistake" }

@@ -23,7 +23,7 @@ import { answersIn, judgingOf, mended, problemDoc, readTrenTorch, solutionOf, ty
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 13;
+const FORMAT = 14;
 const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(at: ExerciseAt): Extras {
@@ -142,8 +142,8 @@ export class Library {
     const h = createHash("sha1").update(String(FORMAT));
     for (const s of this.specs)
       h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
-    for (const f of [...["content/links.yaml", "content/sources.json"].map((f) => join(root, f)), ...routeFiles()])
-      h.update(readFileSync(f));
+    const mine = ["links.yaml", "practice.yaml", "sources.json"].map((f) => join(root, "content", f));
+    for (const f of [...mine, ...routeFiles()]) h.update(readFileSync(f));
     h.update(this.own.stamp());
     const stamp = h.digest("hex").slice(0, 16);
     if (stamp === this.stamp && !this.hurt.length) return false;
@@ -220,6 +220,24 @@ export class Library {
           .map(({ dir: _, target: __, visible: ___, limit: ____, main: _____, ...x }) => x),
       }));
     made.missing.push(...(ways?.missing ?? []));
+    this.sure("What there is to practice after a lesson", () => {
+      const lessons = new Set(courses.flatMap((x) => x.parts.flatMap((p) => p.lessons.map((l) => l.ref))));
+      const all = yaml(readFileSync(join(root, "content/practice.yaml"), "utf8")) as Record<
+        string,
+        Record<string, string[]>
+      >;
+      if (!trentorch) return;
+      for (const [course, map] of Object.entries(all))
+        for (const [name, problems] of parts.courses.get(course) ? Object.entries(map) : []) {
+          const lesson = `${course}/${name}`;
+          if (!lessons.has(lesson)) made.missing.push(`practice after ${lesson}`);
+          made.atlas.practice[lesson] = problems.flatMap((p) => {
+            const at = trentorch.problems[`trentorch/${p}`];
+            if (!at) made.missing.push(`${p}, to practice after ${lesson}`);
+            return at ? [{ ref: at.ref, title: at.title, level: at.level }] : [];
+          });
+        }
+    });
     return { courses, labs, oser, own, trentorch, units, ...made };
   }
   get atlas() {

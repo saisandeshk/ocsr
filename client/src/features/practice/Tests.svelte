@@ -39,6 +39,7 @@
   import { said } from "../run/words";
   import { after, goOn, here, placesOf } from "../route/route.svelte";
   import { openDoc } from "../search/open";
+  import { gym } from "../gym/gym.svelte";
   import { checker } from "./checker.svelte";
   import Growth from "./Growth.svelte";
   import "../../ui/drawn.css";
@@ -60,6 +61,8 @@
   // On a route its next step comes next, and not what follows in the set or the project that this one is from.
   const place = $derived(here.route && r?.ref ? placesOf(here.route).find((p) => p.at.ref === r.ref) : undefined);
   const ahead = $derived(place && after(place));
+  /** One that trains a lesson is followed by what else trains it. */
+  const onto = $derived((r?.ref && gym.after(r.ref)) || next);
   let editing = $state(-1);
   let now = $state(0);
   // A new result opens its first failure and folds the rest.
@@ -253,8 +256,8 @@
               ? ahead.at.title
               : ahead.route.stages[ahead.stage].title}
         </span><kbd aria-hidden="true">{pretty("Alt+G")}</kbd><ArrowRight size={14} />
-      </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
-        <span class="label">Next</span><span class="cut">{next.title}</span><kbd aria-hidden="true">
+      </button>{:else if done && onto}<button class="next" onclick={() => void openDoc(onto!.ref).catch(fail)}>
+        <span class="label">Next</span><span class="cut">{onto.title}</span><kbd aria-hidden="true">
           {pretty("Alt+G")}
         </kbd><ArrowRight size={14} />
       </button>{:else if done && harder}<button class="next" onclick={harder}>

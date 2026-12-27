@@ -311,6 +311,8 @@ export type Atlas = {
   topics: Record<string, Topic>;
   routes: Route[];
   courses: CourseInfo[];
+  /** Which problems train what a lesson teaches, by the lesson. The ones to begin with come first. */
+  practice: Record<string, ProblemSet["problems"]>;
 };
 
 /* ── Lessons, exercises and problems, ready to show ──────────────────────── */
