@@ -50,6 +50,12 @@ test("the front page has the courses, and the arrows and Alt with a number go th
   await press("ArrowUp");
   await press("ArrowUp");
   assert.equal(await p.evaluate(() => document.activeElement?.localName), "input", "and back into it");
+  await press("PageDown");
+  assert.match(await at(), /^A Garden of Numbers/, "to the first part of the page");
+  await press("PageDown");
+  assert.ok(!(await mine.evaluate((e) => e.contains(document.activeElement))), "and on to the next");
+  await press("PageUp");
+  assert.match(await at(), /^A Garden of Numbers/);
   await press("Alt+2");
   await title("Lamps");
   await p.waitForURL(/#\/route\/computer-systems$/);

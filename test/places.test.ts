@@ -428,7 +428,10 @@ test(
       await go("/");
       await page.getByRole("heading", { name: "Data Structures" }).waitFor();
       await page.getByText(first[2].title).first().waitFor();
-      await page.keyboard.press("ArrowDown");
+      // The arrows go through all the lines, and PgDn from one part of the page to the next.
+      const inRecent = () => page.evaluate(() => !!document.activeElement?.matches(".row"));
+      for (let i = 0; i < 9 && !(await inRecent()); i++) await page.keyboard.press("PageDown");
+      assert.ok(await inRecent());
       await page.keyboard.press("F2");
       await page.keyboard.press("Control+A");
       await page.keyboard.type("Lists");

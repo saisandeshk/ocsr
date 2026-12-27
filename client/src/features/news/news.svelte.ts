@@ -51,7 +51,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "The front page without a mouse",
-        text: "The numbers in the margin are keys: Alt and 1 opens the first line. The arrows go through all of them, out of the field and back.",
+        text: "The numbers in the margin are keys: Alt and 1 opens the first line. The arrows go through all of them, out of the field and back, and PgDn jumps to the next part of the page.",
         try: { label: "Go there", run: () => go("/") },
       },
       {

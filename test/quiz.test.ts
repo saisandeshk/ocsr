@@ -339,15 +339,31 @@ test("asked for before there is anything to ask about, the keys say why", async 
   const p = a.page;
   p.setDefaultTimeout(8000 * patience);
   try {
-    const says = async (text: string) => {
-      for (const keys of ["Alt+Shift+Q", "Alt+p"]) {
-        await p.keyboard.press(keys);
-        await shown(p, p.locator(".toast", { hasText: text }));
-        await p.evaluate(() => document.querySelectorAll<HTMLElement>(".toast button").forEach((b) => b.click()));
-        await p.locator(".toast").waitFor({ state: "detached" });
+    const says = async (text: string, all = ["Alt+Shift+Q", "Alt+p"]) => {
+      for (const keys of all) {
+        const away = async () => {
+          await p.evaluate(() => document.querySelectorAll<HTMLElement>(".toast button").forEach((b) => b.click()));
+          await p.locator(".toast").waitFor({ state: "detached" });
+        };
+        const said = p.locator(".toast", { hasText: text });
+        // What has just come may not be known yet when the key is pressed.
+        for (let i = 0; i < 6; i++) {
+          await p.keyboard.press(keys);
+          const there = await said.waitFor({ timeout: 700 * patience }).then(
+            () => true,
+            () => false,
+          );
+          if (there) break;
+          await away();
+        }
+        await shown(p, said);
+        await away();
       }
     };
-    await says("Open something to read or watch first.");
+    await says("Open something to read or watch first.", ["Alt+Shift+Q"]);
+    // Where nothing is open at all, the key for an exercise leads to all there is to practise.
+    await p.keyboard.press("Alt+p");
+    await p.waitForURL(/#\/practice$/);
     await a.go("/w/" + none);
     await says("Open something to read or watch first.");
     // What was said in a video takes a while to come, and some have nothing.

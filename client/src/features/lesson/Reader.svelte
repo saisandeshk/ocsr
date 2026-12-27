@@ -596,8 +596,8 @@
         keys="Alt+ArrowLeft"
         onclick={back}
       />{/if}
-    {#if course && !past}<button
-        class="where whole"
+    {#if course}<button
+        class={["where", "whole", { past }]}
         onclick={() => void openRoute(course)}
         {@attach tip("The whole course")}
       >
@@ -893,6 +893,10 @@
   .whole {
     flex: 0 1 auto;
     margin-right: -8px;
+  }
+  /* Further down the bar says where one is in the lesson. Whoever has gone to this button with the keys keeps it. */
+  .whole.past:not(:focus) {
+    display: none;
   }
   .num {
     font-weight: 500;
