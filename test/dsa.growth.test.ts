@@ -236,7 +236,7 @@ test("a check leads to it, and it is kept", async (t) => {
     g.say[0],
     /^(Twice the input takes [34]\.\d times as long: about `n\^2`|From [\d,]+ to [\d,]+ it takes [2-6]\.\d times as long)\.$/,
   );
-  assert.match(g.where, /`if x in nums\[:i\]:`.* there is a loop inside this line\.$/);
+  assert.match(g.where, /^Most of the time goes into `if x in nums\[:i\]:`/);
   assert.equal(g.at.line, 3);
   assert.ok(g.points.length >= 3);
   assert.deepEqual((await d.api("GET", `/check/${id}?path=${encodeURIComponent(path)}`)).data.last.result.grows, g);
