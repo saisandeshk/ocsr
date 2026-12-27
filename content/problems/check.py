@@ -10,6 +10,7 @@ starter does not pass, and the problems that build on the solution still work. T
 TrenTorch-Web-Dev). Needs a Python with pytest and what the problems import.
 """
 
+import ast
 import concurrent.futures as cf
 import functools
 import os
@@ -169,6 +170,10 @@ def check(name: str) -> list[str]:
     good, wrong, said = run(name, solution, tests)
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
+    try:
+        ast.parse(starter)
+    except SyntaxError as e:
+        bad.append(f"the starter is not Python: {e}")
     p, f, _ = run(name, starter, tests)
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
