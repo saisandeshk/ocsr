@@ -1,0 +1,9 @@
+import numpy as np
+
+
+def standardize_columns(arr: np.ndarray, eps: float = 1e-8) -> np.ndarray:
+    """Each column moved to mean 0 and divided by its standard deviation plus eps.
+
+    arr: (rows, cols). The result has the same shape.
+    """
+    ...
