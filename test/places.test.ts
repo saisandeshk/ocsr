@@ -175,8 +175,13 @@ test("a topic has one workspace, and a card says what is in it", async () => {
   );
   assert.equal(front(card)?.title, "Static arrays");
   assert.equal((await desk.api("DELETE", "/workspaces/" + one.id)).status, 200);
-  assert.notEqual((await make()).data.sources.length, 2, "a deleted one does not come back by itself");
-  await desk.api("DELETE", "/workspaces/" + one.id);
+  const next = (await make()).data;
+  assert.notEqual(next.sources.length, 2, "a deleted one does not come back by itself");
+  assert.notEqual(next.id, one.id, "and what is kept under its name stays its own");
+  assert.equal((await desk.api("DELETE", "/workspaces/" + next.id)).status, 200);
+  // The desk is empty again for the tests below, and the name is free.
+  assert.equal((await desk.api("DELETE", "/trash")).status, 200);
+  assert.equal((await desk.api("GET", "/workspaces")).data.length, 0);
 });
 
 test("the roadmap travels small, and only when it changed", async () => {
