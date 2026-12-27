@@ -48,7 +48,7 @@ print(predict_tree(tree, np.array([[9.0, 9.0], [9.0, 0.0]])))
 ### Rules
 
 - The thresholds to try for a feature are the midpoints between neighbors among its different values, sorted. For the values 1, 4, 4, 6 they are 2.5 and 5.
-- If several questions have the same gain, take the first feature, and in it the lowest threshold. A gain of less than `1e-12` is a rounding error and counts as none.
+- If several questions have the same gain, take the first feature, and in it the lowest threshold. Rounding can make equal gains differ in their last digits: a later question only wins if it gains more than `1e-12` more, and a gain below that counts as none.
 - `build_tree` makes a leaf when `max_depth` is 0, when all labels are the same, or when no question gains anything. Each question below the top uses up one level of depth.
 - A leaf predicts the most frequent label of its rows, and among equally frequent ones the smallest.
 

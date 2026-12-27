@@ -30,7 +30,7 @@ Write two functions.
 | `("uniform", low, high)` | a number between the two |
 | `("log", low, high)` | a number between the two, evenly on a *logarithmic* scale: from 0.0001 to 0.1, each power of ten gets a third of the draws |
 
-`random_search(space, n_iter, fit_and_score_fn, seed=None)` draws `n_iter` combinations, calls `fit_and_score_fn(params)` for each, and returns a dict with `"best_params"`, `"best_score"` and `"all_scores"`, as the [grid search](evaluation-grid-search) does. Higher is better, and the first of equal ones wins.
+`random_search(space, n_iter, fit_and_score_fn, seed=None)` draws `n_iter` combinations, calls `fit_and_score_fn(params)` for each, and returns the same dict as the [grid search](evaluation-grid-search): `"best_params"` and `"best_score"` of the highest score, the first of equal ones, and `"all_scores"`, a list of all pairs `(params, score)` in the order of the draws.
 
 ### Example
 
@@ -61,6 +61,7 @@ print(best["depth"], round(best["rate"], 4))
 
 - One generator for the whole search, `np.random.default_rng(seed)`. The names are drawn in the order of the dict, with one call each: `rng.integers(len(items))` for a list, `rng.uniform(…)` for the other two.
 - Items of a list come out as they are, not turned into NumPy types.
+- A score of `nan`, from a training that has failed, never wins. If `fit_and_score_fn` changes the dict that it gets, the results must not suffer.
 - A kind that is neither `"uniform"` nor `"log"` raises a `ValueError`.
 
 ### Hints

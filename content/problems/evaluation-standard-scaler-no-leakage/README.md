@@ -35,7 +35,7 @@ print(scaled_test.round(3))
 ### Rules
 
 - The standard deviation divides by $N$, as `np.std` does.
-- A column whose training values are all equal has a standard deviation of 0. Divide by 1 there.
+- A column whose training values are all equal has a standard deviation of 0. Divide by 1 there. This also holds for ten times 0.1, for which a computer may give $10^{-17}$.
 - Neither table is changed.
 
 ### Hints

@@ -33,7 +33,7 @@ for predicted in ([1.1, 1.9, 3.2, 3.8], [2.5, 2.5, 2.5, 2.5], [4.0, 3.0, 2.0, 1.
 
 ### Rules
 
-- If all targets are equal, the denominator is 0, and there is nothing to be explained. Raise a `ValueError`.
+- If all targets are equal, there is nothing to be explained. Raise a `ValueError`. This holds for three times 0.1 as well, whose mean is not exactly 0.1 for a computer.
 - Raise a `ValueError` if the shapes differ, even if NumPy could subtract the arrays.
 - Neither array is changed.
 

@@ -25,7 +25,7 @@ A convolutional network repeats one block. A convolution looks for small pattern
                                        side by side
 ```
 
-The starter brings `conv2d_multi_filter(image, kernel)`, `relu_forward(x)` and `max_pool2d(image, kernel_size)` along. If the areas of the pooling do not divide the map evenly, the rest at the right and at the bottom is left out.
+The starter brings `conv2d_multi_filter(image, kernel)`, `relu_forward(x)` and `max_pool2d(image, kernel_size)` along. The last one pools all maps of a `(C, H, W)` at once. If the areas of the pooling do not divide the map evenly, the rest at the right and at the bottom is left out.
 
 ### Example
 

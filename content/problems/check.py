@@ -168,6 +168,9 @@ def check(name: str) -> list[str]:
     bad = page_faults(name, page)
     if tests is None:  # its cases are in problem.json, and the desk makes the tests of them
         return bad
+    for case in re.findall(r"^def test_(\w+)\(", tests, re.M):
+        if len(case.strip("_").split("_")) < 3:
+            bad.append(f"the name of a test says too little: test_{case}")
     good, wrong, said = run(name, solution, tests)
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
