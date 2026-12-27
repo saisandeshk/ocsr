@@ -28,8 +28,8 @@ Twelve monthly means. A mean, a cosine and a sine with a period of a year fit th
 ```python
 month = np.arange(12)
 degrees = np.array([1, 2, 6, 10, 15, 18, 20, 19, 15, 10, 5, 2])
-turn = 2 * np.pi / 12
-functions = [lambda t: 1, lambda t: np.cos(turn * t), lambda t: np.sin(turn * t)]
+a = 2 * np.pi / 12
+functions = [lambda t: 1, lambda t: np.cos(a * t), lambda t: np.sin(a * t)]
 w = fit(functions, month, degrees)
 print(w.round(2), np.hypot(w[1], w[2]).round(2))
 print(curve(functions, w, np.array([0, 6, 18])).round(1))
