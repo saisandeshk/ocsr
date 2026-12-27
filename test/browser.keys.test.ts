@@ -13,8 +13,7 @@ import { hands, noHands, windows } from "./lib/hands.ts";
 import { scratch } from "./lib/scratch.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms * patience));
-const [address, words, link, code]: [number, number][] = [
-  [300, 118],
+const [words, link, code]: [number, number][] = [
   [200, 230],
   [200, 430],
   [1100, 300],
@@ -28,6 +27,8 @@ for (const way of ["with the helper", "as a plain tab"])
     let on = "";
     let ws = "";
     let knows = false;
+    /** Where the page begins on the screen. Browsers have bars of their own, which move everything down. */
+    let top = 0;
     /** Which pages have begun, what was written into their field, and those that wait for a word. */
     const begun: string[] = [];
     const heard: Record<string, string> = {};
@@ -49,10 +50,11 @@ for (const way of ["with the helper", "as a plain tab"])
           begun.push("/" + at.join("/"));
           knows ||= said === "true";
         } else if (what === "heard") heard["/" + at.join("/")] = said;
+        else if (what === "top") top = Number(said);
         else if (!what || what === "next" || what === "search")
           return void r.end(`<!doctype html><title>Page</title>
             <style>body { margin: 0 } p, a { display: block; height: 200px; margin: 0; font-size: 40px }</style>
-            <p onclick="i.focus()">Words</p><a href="/next">Link</a><input id="i"${what === "search" ? " autofocus" : ""}>
+            <p onclick="tell('top', event.screenY - event.clientY); i.focus()">Words</p><a href="/next">Link</a><input id="i"${what === "search" ? " autofocus" : ""}>
             <script>
               const tell = (what, x) => fetch("/" + what + location.pathname + "?" + encodeURIComponent(x));
               i.oninput = () => tell("heard", i.value);
@@ -164,9 +166,11 @@ for (const way of ["with the helper", "as a plain tab"])
       "an address that is written over the page leads to it, with the keyboard, and into the field it begins with",
       { skip: way === "as a plain tab" && "a page in a plain tab gets it with a click" },
       async () => {
+        click(words);
+        assert.ok(await until(() => top));
         for (const path of ["/next", "/search"]) {
           begun.length = 0;
-          click(address);
+          click([300, top - 18]);
           await wait(300);
           type(`http://town.test:${(s.address() as AddressInfo).port}${path}`);
           x("key", "Return");
