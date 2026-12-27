@@ -66,7 +66,7 @@ export default function (app: App) {
       // On a route of one's own a step and all that is linked in it are one thing.
       for (const r of mine.all().routes)
         for (const s of r.stages.flatMap((g) => g.steps)) {
-          const kind = s.links?.[0]?.kind === "video" ? "video" : "site";
+          const kind = /^(video|recording)$/.test(s.links?.[0]?.kind ?? "") ? "video" : "site";
           const it: Named = { ref: s.key, kind, title: s.title, under: r.title, topics: [], url: s.url, path: r.path };
           for (const key of [s.key, ...s.links!.flatMap((l) => (l.url ? l.key : []))])
             if (!names.by.has(key)) names.by.set(key, it);

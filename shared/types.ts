@@ -258,13 +258,16 @@ export type Route = {
   /** Set for a route of one's own: the page it was made from, and when it was last changed. Such a route has no texts, and its
    *  steps have no station. */ own?: { url?: string; changed: number; without: LinkKind[] };
 };
-/** A route of one's own as the reader has put it together. `left`: what they have left out, which does not come back. */
+/** A route of one's own as the reader has put it together. `left`: what they have left out, which does not come back. `lists`: the
+ *  playlists that its recordings come from. `term`: when the course was held. */
 export type RouteDraft = {
   title: string;
   url?: string;
   path?: string;
   left?: string[];
   without?: LinkKind[];
+  lists?: string[];
+  term?: string;
   /** `as`: what the page calls it, where the reader may have named it anew. */
   stages: {
     title: string;

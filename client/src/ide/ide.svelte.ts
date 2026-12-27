@@ -127,6 +127,8 @@ class Ide {
   panel = $state<string | null>(null);
   /** The files and the tabs of this workspace are here. Until then nothing says that there are none. */
   ready = $state(false);
+  /** Its tabs are open too, each at the place where it was left: who moves the text before that is overruled. */
+  settled = $state(false);
   /** The workspace the open texts belong to. */
   private ws = "";
   private dir = "";
@@ -135,7 +137,8 @@ class Ide {
   private closed: { path: string; index: number; pinned: boolean; place?: number[] }[] = [];
   private byOwner = new Map<string, Problem[]>();
   private marks = new Map<string, Map<string, Mark[]>>();
-  private drawn = new WeakMap<Doc, string[]>();
+  /** What each feature has drawn on a text. */
+  private drawn = new WeakMap<Doc, Map<string, string[]>>();
   private held = new Map<string, number>();
   private gutter = new Set<(line: number, path: string) => boolean | void>();
   private saving = new Set<(path: string) => unknown>();
@@ -160,6 +163,7 @@ class Ide {
     this.docs.shown = (path) => this.isOpen(path) || this.held.has(path);
     this.docs.uri = (path) => this.uri(path);
     this.docs.anew = (d) => this.anew(d);
+    this.docs.closing = (d) => this.settle(d);
     this.docs.cursors = (d) =>
       new Set(
         this.groups.flatMap((g) =>
@@ -190,7 +194,7 @@ class Ide {
       return void emit("ide", { id: w.id });
     }
     const s = w.ide;
-    this.ready = false;
+    this.ready = this.settled = false;
     this.panel = s.panel ?? null;
     this.down = !!s.down;
     this.plain = new Set(s.plain ?? []);
@@ -231,6 +235,7 @@ class Ide {
     await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
     if (this.ws === w.id) {
       await this.rescue();
+      this.settled = true;
       emit("ide", { id: w.id });
       setTimeout(() => this.ws === w.id && void this.fetchOthers(w.id), 1000);
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
@@ -1117,25 +1122,48 @@ class Ide {
   mark(owner: string, path: string, list: Mark[]) {
     if (!this.marks.has(owner)) this.marks.set(owner, new Map());
     this.marks.get(owner)!.set(path, list);
-    this.redraw(path);
+    this.redraw(path, owner);
   }
   unmark(owner: string) {
     const m = this.marks.get(owner);
     if (!m) return;
     this.marks.delete(owner);
-    for (const p of m.keys()) this.redraw(p);
+    for (const p of m.keys()) this.redraw(p, owner);
   }
-  private redraw(path: string) {
+  /** Where the drawings of a feature are by now: they move along while somebody writes. */
+  marked(owner: string, path: string) {
     const d = this.docs.all.get(path);
-    const model = d?.model;
-    if (!d || !model) return;
-    const all = [...this.marks.values()]
-      .flatMap((m) => m.get(path) || [])
-      .filter((m) => m.line >= 1 && m.line <= model.getLineCount());
-    this.drawn.set(
-      d,
+    return (d && this.drawn.get(d)?.get(owner))?.flatMap((id) => d!.model.getDecorationRange(id) ?? []) ?? [];
+  }
+  /** A text is closed. If it is opened again, the drawings on it are to be where they were last. */
+  private settle(d: Doc) {
+    for (const [owner, ids] of this.drawn.get(d) ?? []) {
+      const list = this.marks.get(owner)?.get(d.path);
+      const at = ids.map((id) => d.model.getDecorationRange(id));
+      if (list?.length !== ids.length) continue;
+      const now = list.map((m, i) => {
+        const r = at[i];
+        return r ? { ...m, line: r.startLineNumber, ...(m.endLine ? { endLine: r.endLineNumber } : {}) } : m;
+      });
+      this.marks.get(owner)!.set(d.path, now);
+    }
+  }
+  /** Draws what is there by now from one feature, or from all on a text that has just come. Those of the others stay as they are: they
+   *  have moved with the text, and the lines they were given once may be other ones today. */
+  private redraw(path: string, only?: string) {
+    const d = this.docs.all.get(path);
+    if (!d) return;
+    if (!this.drawn.has(d)) this.drawn.set(d, new Map());
+    for (const owner of only ? [only] : this.marks.keys()) this.paint(d, owner);
+  }
+  private paint(d: Doc, owner: string) {
+    const model = d.model;
+    const drawn = this.drawn.get(d)!;
+    const all = (this.marks.get(owner)?.get(d.path) ?? []).filter((m) => m.line >= 1 && m.line <= model.getLineCount());
+    drawn.set(
+      owner,
       model.deltaDecorations(
-        this.drawn.get(d) || [],
+        drawn.get(owner) ?? [],
         all.map((m) => ({
           range: {
             startLineNumber: m.line,

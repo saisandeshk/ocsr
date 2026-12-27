@@ -7,6 +7,7 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
+  import { newest } from "../../core/newest";
   import { prefs } from "../../core/prefs.svelte";
   import { sight, type Scope } from "../../core/sights.svelte";
   import { fail } from "../../core/toast.svelte";
@@ -22,7 +23,7 @@
   import "../notes/prose.css";
   import { quizzes } from "../quiz/quiz.svelte";
   import "./walk.css";
-  import { walks } from "./walk.svelte";
+  import { CHANGED, walks } from "./walk.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   // svelte-ignore state_referenced_locally
   const id = source.ref!;
@@ -32,6 +33,8 @@
   let gone = $state("");
   /** What is wrong with the place in front: its file is gone, or its lines are. */
   let lost = $state("");
+  /** Where its lines are by now. */
+  let now = $state.raw<{ from: number; to: number } | null>(null);
   let shown = $state<Record<number, boolean>>({});
   let root: HTMLElement;
   let page = $state<HTMLElement>();
@@ -44,19 +47,25 @@
   const name = $derived(walk ? walks.name(walk.root) : "");
   const title = $derived(walk ? walk.wish || `Around ${name}` : source.title);
 
-  const load = () =>
+  const load = newest(() =>
     api.get<Walk>(url).then(
       (w) => void (walk = w),
       (e) => void (walk || (gone = e.message)),
-    );
+    ),
+  );
+  /** Where somebody has been: that is all there is to know. */
+  const saw = (n: number) =>
+    void (walk = { ...walk!, stops: walk!.stops.map((s, i) => (i === n ? { ...s, seen: true } : s)) });
   onMount(() => {
     void load();
-    const again = () => version++;
+    const anew = () => version++;
     const off = [
-      on("walk", (e: { id: string }) => e.id === id && void load()),
+      on("walk", (e: { id: string; seen?: number }) => {
+        if (e.id === id) void (e.seen !== undefined && walk ? saw(e.seen) : load());
+      }),
       on("reconnected", () => void load()),
-      onColor(again),
-      onMath(again),
+      onColor(anew),
+      onMath(anew),
     ];
     return () => off.forEach((f) => f());
   });
@@ -64,22 +73,28 @@
   /** Somebody goes from stop to stop. A tab that has only come back with the desk leaves the editor as it is. */
   let moved = false;
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
-  /** The editor has its texts again. After a start its tabs are there first, and which of them is in front a little later. */
-  const there = $derived(ide.ready && (!!ide.active || !ide.group.tabs.length));
   $effect(() => {
-    if (!active || !spot || !there) return;
+    if (!active || !spot || !ide.settled) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {
       if (!s.seen) void api.post(`${url}/${at}`).catch(() => {});
+      now = walks.place(s);
       void walks.show(s, { still: !moved, here: () => here }).then((wrong) => {
         if (!here) return;
         lost = wrong;
+        now = walks.place(s);
         version++; // now it is known which words of the text stand in these lines
       }, fail);
     });
+    const off = ide.onChange((path) => {
+      if (path !== s.path) return;
+      now = walks.follow(s);
+      lost = now ? "" : CHANGED;
+    });
     return () => {
       here = false;
+      off();
       walks.leave();
     };
   });
@@ -206,10 +221,12 @@
       </header>{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="page" bind:this={page} tabindex="0" role="group" aria-label={stop ? `Stop ${at + 1}` : title}>
-      {#if stop}{const s = $derived(stop)}
+      {#if stop}{const s = $derived(stop)}{const on = $derived(now ?? s)}
         <article>
           <button class="place" onclick={() => go(at)} {@attach tip("Show it in the editor")}>
-            <FileCode size={14} strokeWidth={1.75} /><b>{lastName(s.path)}</b><span>{s.from}–{s.to}</span>
+            <FileCode size={14} strokeWidth={1.75} /><b>{lastName(s.path)}</b><span>
+              {on.from}{on.to > on.from ? `–${on.to}` : ""}
+            </span>
           </button>
           <h2>{s.title}</h2>
           {#if lost}<p class="bad" role="alert">{lost}</p>{/if}

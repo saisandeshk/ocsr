@@ -101,6 +101,9 @@ test("a page's name is what it is about, and a sign-in page names nothing", () =
   assert.equal(nameOf("Home | CS 61C Fall 2025", "https://cs61c.org/fa25/"), "CS 61C Fall 2025");
   assert.equal(nameOf("Pointer - Wikipedia", "https://en.wikipedia.org/wiki/Pointer"), "Pointer");
   assert.equal(nameOf("Stacks - and queues", "https://a.org/"), "Stacks - and queues");
+  const gh = "https://github.com/karpathy/makemore";
+  assert.equal(nameOf("GitHub - karpathy/makemore: An autoregressive language model", gh), "karpathy/makemore");
+  assert.equal(nameOf("Issues · karpathy/makemore · GitHub", gh + "/issues"), "Issues · karpathy/makemore");
   assert.ok(gate("https://auth.berkeley.edu/cas/login?service=x"));
   assert.ok(gate("https://accounts.google.com/v3/signin/identifier"));
   assert.ok(!gate("https://cs61c.org/fa25/projects/"));

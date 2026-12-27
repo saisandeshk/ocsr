@@ -188,10 +188,11 @@
             onkeydown={(e) =>
               e.key === "Enter" && !e.ctrlKey && !e.metaKey && (e.preventDefault(), e.currentTarget.blur())}></textarea>
           <p class="sum">
-            {#if draft.wanted}{draft.says}{draft.stages.length > 1 ? `, in ${draft.stages.length} stages` : ""}
+            {#if draft.wanted}{draft.says}
             {:else if url || book}Nothing of it is chosen
             {:else}Paste links below, or open something and choose “Add what is open here to a route” in the palette{/if}
           </p>
+          {#if draft.note}<p class="note">{draft.note}</p>{/if}
           {#if draft.kinds.length > 1 || draft.kinds.some((k) => !k.on)}<div
               class="kinds"
               role="group"
@@ -295,6 +296,11 @@
     margin-top: 8px;
     color: var(--ink-2);
     font: var(--t-read);
+  }
+  .note {
+    margin-top: 4px;
+    color: var(--ink-4);
+    font: var(--t-ui);
   }
   .wait {
     position: relative;

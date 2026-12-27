@@ -11,7 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { whereIs, type Stop, type Walk, type WalkLine } from "../../../shared/walk.ts";
+import { whereIs, whereNow, type Stop, type Walk, type WalkLine } from "../../../shared/walk.ts";
 import type { App } from "../../app.ts";
 import { Fail, inside } from "../../http.ts";
 import type { Mind } from "../../mind.ts";
@@ -99,11 +99,12 @@ export default function (app: App) {
     making: making.has(r.id),
     ...(error ? { error } : {}),
   });
-  const change = (w: { workspace: string; id: string }, f: (b: Body) => void, error?: string) => {
+  /** `seen`: nothing is new but that somebody was at this stop. */
+  const change = (w: { workspace: string; id: string }, f: (b: Body) => void, error?: string, seen?: number) => {
     const b = JSON.parse(row(w.workspace, w.id).body) as Body;
     f(b);
     db.prepare("update walks set body=?, error=? where id=?").run(JSON.stringify(b), error ?? null, w.id);
-    app.emit("walk", { id: w.id, workspace: w.workspace });
+    app.emit("walk", { id: w.id, workspace: w.workspace, seen });
   };
   /** Where a walk is at home, and the one file it is about, if it is about one. */
   const place = (workspace: string, root: string) => {
@@ -238,7 +239,7 @@ export default function (app: App) {
       let code = "";
       try {
         const lines = readFileSync(inside(dir, s.path), "utf8").split(/\r?\n/);
-        const at = whereIs(lines, s);
+        const at = whereNow(lines, s);
         if (at) code = lines.slice(at.from - 1, at.to).join("\n");
       } catch {}
       return `## ${s.title} (${s.path})\n${s.text}${code ? `\n\`\`\`\n${code}\n\`\`\`` : ""}`;
@@ -257,7 +258,8 @@ export default function (app: App) {
     const n = Number(c.params.n);
     const b = JSON.parse(row(c.params.workspace, c.params.id).body) as Body;
     if (!b.stops[n]) throw new Fail(404, "There is no such stop.");
-    if (!b.stops[n].seen) change(c.params as any, (b) => void (b.stops[n].seen = true));
+    const own = row(c.params.workspace, c.params.id).error ?? undefined;
+    if (!b.stops[n].seen) change(c.params as any, (b) => void (b.stops[n].seen = true), own, n);
     return {};
   });
   app.route("DELETE", "/api/walks/:workspace/:id", (c) => {

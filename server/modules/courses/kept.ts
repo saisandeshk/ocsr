@@ -2,7 +2,8 @@
 // there, or from a window, is looked through once, here. What cannot be used is left out, and nothing else.
 import { inOrder, kindOf, kinds, plain, summary, tokenOf, type Course, type What } from "../../../shared/course.ts";
 import type { Route, RouteDraft, RouteLink, SourceKind } from "../../../shared/types.ts";
-import { addressOf } from "../../../shared/web.ts";
+import { pair } from "../../../shared/recordings.ts";
+import { addressOf, clipOf, clipUrl, type VideoFacts } from "../../../shared/web.ts";
 import { Fail } from "../../http.ts";
 import { named } from "../content/routes.ts";
 
@@ -15,9 +16,10 @@ export type KeptStep = {
   links: RouteLink[];
 };
 export type KeptStage = { title: string; as?: string; steps: KeptStep[] };
-export type Kept = Required<Pick<RouteDraft, "title" | "left" | "without">> & {
+export type Kept = Required<Pick<RouteDraft, "title" | "left" | "without" | "lists">> & {
   /** The page it was made from. */ url?: string;
   /** The line of the map whose color it has. */ path?: string;
+  term?: string;
   made: number;
   changed: number;
   stages: KeptStage[];
@@ -42,6 +44,11 @@ const own: SourceKind[] = ["lesson", "exercise", "problem", "pdf", "topic", "not
 const line = (v: unknown, max = 300) =>
   typeof v === "string" || typeof v === "number" ? String(v).replace(/\s+/g, " ").trim().slice(0, max).trim() : "";
 const list = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : []);
+/** The one address of a playlist. */
+export const listAt = (v: unknown) => {
+  const id = typeof v === "string" ? clipOf(v)?.list : undefined;
+  return id && clipUrl({ on: "youtube", id: "", list: id });
+};
 const time = (v: unknown) => (Number.isFinite(v) ? (v as number) : 0);
 
 function link(o: any): RouteLink[] {
@@ -110,6 +117,8 @@ export function clean(o: any, id: string, old?: Kept): Kept {
     changed: time(o.changed) || Date.now(),
     left: [...new Set(list(o.left, 5000).flatMap((x) => line(x, 4000) || []))],
     without: kinds.filter((k) => list(o.without, 20).includes(k)),
+    lists: [...new Set([...(old?.lists ?? []), ...list(o.lists, 20).flatMap((x) => listAt(x) ?? [])])],
+    ...(line(o.term, 40) || old?.term ? { term: line(o.term, 40) || old?.term } : {}),
     stages: list(o.stages, 500).map((g): KeptStage => {
       const steps = list(g?.steps, 3000).flatMap(step);
       const title = line(g?.title) || "Untitled";
@@ -158,8 +167,9 @@ export const asRoute = (id: string, k: Kept): Route => ({
 });
 
 /** What the page has now is put to what the reader has: new lectures where they belong, new links to those that are there. Nothing
- *  goes away, nothing that they have named or moved changes, and what they have left out stays out. */
-export function renewed(kept: Kept, course: Course, id: string) {
+ *  goes away, nothing that they have named or moved changes, and what they have left out stays out. `tapes`: the playlists that they have
+ *  added themselves, which may have more by now. */
+export function renewed(kept: Kept, course: Course, id: string, tapes: VideoFacts[] = []) {
   const next = structuredClone(kept);
   const left = new Set(next.left);
   type At = { stage: KeptStage; step: KeptStep };
@@ -207,6 +217,18 @@ export function renewed(kept: Kept, course: Course, id: string) {
       more.steps.push(s.title);
     }
   }
+  next.lists.push(...(course.lists ?? []));
+  next.term = course.term ?? next.term;
+  for (const facts of tapes)
+    for (const { step, links } of pair(
+      next.stages.flatMap((g) => g.steps),
+      facts,
+      next,
+    ).found) {
+      const fresh = links.filter((l) => !left.has(addressOf(l.url)) && !next.without.includes(l.kind)).flatMap(link);
+      step.links = inOrder([...step.links, ...fresh], step.what);
+      more.links += fresh.length;
+    }
   // It goes through the same hands as everything else, and that gives the new steps their keys.
   return { kept: { ...clean(next, id), changed: Date.now() }, more };
 }

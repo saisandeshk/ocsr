@@ -127,7 +127,7 @@
       onInput: (text) => {
         if (!runner.busy) return;
         runner.type(text);
-        return runner.send({ in: text });
+        runner.send({ in: text });
       },
       onSize: (c, r) => runner.send({ size: [c, r] }),
       onDrawn: (n) => runner.send({ drawn: n }),
@@ -141,7 +141,6 @@
       size: () => [t.term.cols, t.term.rows],
       focus: () => t.focus(),
       clear: () => t.term.reset(),
-      got: (n) => t.got(n),
     });
     return () => {
       leave();

@@ -23,6 +23,7 @@ export type VideoFacts = {
   /** What its maker wrote under it. */ about?: string;
   /** Its owner lets it play on YouTube's own page and nowhere else. */ apart?: boolean;
   /** The videos of a playlist. */ items?: ListItem[];
+  /** How many more a very long playlist has. */ missing?: number;
 };
 export type Transcript = { lang: string; lines: Line[] };
 

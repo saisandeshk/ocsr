@@ -434,7 +434,7 @@ test("a panel that comes does not lie over the line that is being written", asyn
   for (let i = 1; i < low; i++) await key("ArrowDown");
   await at(low);
   const seen = () => page.locator(".monaco-editor .current-line-margin, .monaco-editor .cursor").first().isVisible();
-  assert.ok(await seen());
+  await until(seen, "the line with the cursor");
   await key("Control+j");
   await page.locator(".ide [role='tab']", { hasText: "Problems" }).waitFor();
   await until(async () => new RegExp(`line ${low}\\n`).test((await text()) + "\n"), "its line is still there");

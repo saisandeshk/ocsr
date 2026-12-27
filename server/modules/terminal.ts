@@ -217,7 +217,8 @@ export default function (app: App) {
       } catch {
         return;
       }
-      if (m.in !== undefined) s.once.take(ws, m) && write(s, String(m.in));
+      // Said before the shell has the key: with it, the shell may leave its prompt.
+      if (m.in !== undefined) s.once.take(ws, m, s.tty.prompt ? { prompt: true } : {}) && write(s, String(m.in));
       else if (m.drawn) seat.drawn(m.drawn);
       else if (m.size) s.tty.resize(m.size[0], m.size[1]);
     });

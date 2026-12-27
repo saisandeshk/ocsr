@@ -35,7 +35,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "Any course becomes a route",
         text: "Open the page of a course, or paste a playlist, and choose Follow. The desk finds the weeks, the lectures, their slides and the assignments. From then on the front page says what comes next, and what you finish is ticked off. Films that stand on a page, such as MIT's lectures, play here, with what is said in them.",
-        try: { label: "Open a course", run: () => openLink("https://cs336.stanford.edu/spring2025/", "CS336") },
+        try: { label: "Open a course", run: () => openLink("https://cs336.stanford.edu/", "CS336") },
       },
       {
         title: "And so does a book",

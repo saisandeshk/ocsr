@@ -318,7 +318,8 @@ export function readWatch(html: string) {
         : chaptersIn(v?.shortDescription || ""),
   };
 }
-export function readList(html: string): { title: string; items: ListItem[] } {
+/** `all`: how many it has, also those that nobody can watch and those that are not on this page. */
+export function readList(html: string): { title: string; items: ListItem[]; all: number } {
   const d = data(html, "ytInitialData");
   const items: ListItem[] = [];
   for (const v of under(d, "lockupViewModel")) {
@@ -334,16 +335,52 @@ export function readList(html: string): { title: string; items: ListItem[] } {
   for (const v of under(d, "playlistVideoRenderer"))
     if (v?.videoId && !items.some((i) => i.id === v.videoId))
       items.push({ id: v.videoId, title: said(v.title), seconds: Number(v.lengthSeconds) || undefined });
-  return { title: String(d?.metadata?.playlistMetadataRenderer?.title || ""), items };
+  const all = [...under(d?.header, "metadataParts")]
+    .flat()
+    .map((p) => /^([\d,.]+) videos?$/.exec(said(p?.text))?.[1])
+    .find((n) => n);
+  return {
+    title: String(d?.metadata?.playlistMetadataRenderer?.title || ""),
+    items,
+    all: Number(all?.replace(/\D/g, "")) || items.length,
+  };
+}
+/** A playlist as it stands beside one of its videos. */
+export function readPanel(html: string): ListItem[] {
+  const p = data(html, "ytInitialData")?.contents?.twoColumnWatchNextResults?.playlist;
+  return [...under(p, "playlistPanelVideoRenderer")].flatMap((v) =>
+    v?.videoId ? [{ id: v.videoId, title: said(v.title), seconds: seconds(said(v.lengthText)) }] : [],
+  );
+}
+/** The playlists on the page that a channel has for them. */
+export function readShelf(html: string): { id: string; title: string }[] {
+  return [...under(data(html, "ytInitialData"), "lockupViewModel")].flatMap((v) => {
+    const title = said(v?.metadata?.lockupMetadataViewModel?.title);
+    return title && /^PL[\w-]{8,}$/.test(v?.contentId || "") ? [{ id: v.contentId as string, title }] : [];
+  });
+}
+const big = { limit: 6 << 20, ms: 9000, want: /html/ };
+async function page<T>(url: string, read: (html: string) => T) {
+  const r = await get(url, big).catch(() => null);
+  return r?.status === 200 ? read(text(r)) : null;
+}
+/** The page of a playlist has its first hundred videos. The others stand beside a video of it, some hundred at a time. Adds them, and
+ *  says how many it could not get. */
+async function further({ items, all }: ReturnType<typeof readList>, list: string) {
+  const had = new Set(items.map((i) => i.id));
+  for (let n = 0; n < 8 && items.length < all; n++) {
+    const at = `v=${items.at(-1)!.id}&list=${list}&index=${items.length}`;
+    const next = (await page(`https://www.youtube.com/watch?${at}&hl=en`, readPanel))?.filter((i) => !had.has(i.id));
+    // What does not stand there either is hidden, and missed by nobody.
+    if (next && !next.length) return 0;
+    if (!next) break;
+    for (const i of next) (had.add(i.id), items.push(i));
+  }
+  return Math.max(0, all - items.length);
 }
 /** About one video, or about a playlist when no video of it is named. Null when nobody will say anything: it is gone, or private. */
 async function facts(c: Clip): Promise<VideoFacts | null> {
   if (c.on === "file") return { title: "", by: "", chapters: [] };
-  const big = { limit: 6 << 20, ms: 9000, want: /html/ };
-  const page = async <T>(url: string, read: (html: string) => T) => {
-    const r = await get(url, big).catch(() => null);
-    return r?.status === 200 ? read(text(r)) : null;
-  };
   const home =
     c.on === "youtube" ? "https://www.youtube.com/oembed?format=json&url=" : "https://vimeo.com/api/oembed.json?url=";
   const yt = c.on === "youtube";
@@ -355,6 +392,7 @@ async function facts(c: Clip): Promise<VideoFacts | null> {
     yt && !c.id ? page(`https://www.youtube.com/playlist?list=${c.list}&hl=en`, readList) : null,
   ]);
   if (!o && !w?.title && !l?.items.length) return null;
+  const missing = l && l.items.length && l.all >= 100 ? await further(l, c.list!) : undefined;
   return {
     title: o?.title || w?.title || l?.title || "",
     by: o?.author_name || w?.by || "",
@@ -369,6 +407,7 @@ async function facts(c: Clip): Promise<VideoFacts | null> {
     ...(w ? { about: w.about } : o?.description ? { about: String(o.description).slice(0, 12_000) } : {}),
     ...(w?.apart ? { apart: true } : {}),
     items: l?.items,
+    ...(missing === undefined ? {} : { missing }),
   };
 }
 
@@ -404,16 +443,19 @@ export default function (app: App) {
     if (clip.id) delete clip.list;
     const file = join(dir, `${clip.on}-${clip.id || clip.list}.json`);
     const old = existsSync(file) ? (read(file) as VideoFacts | null) : null;
-    // One that was kept before descriptions were is asked for again.
-    const whole = old && (clip.on !== "youtube" || !clip.id || old.about !== undefined);
+    // One that was kept before descriptions were is asked for again, and so is a long playlist of which only a part is here.
+    const kept = clip.id ? old?.about !== undefined : old?.missing !== undefined || (old?.items?.length ?? 0) < 90;
+    const whole = old && (clip.on !== "youtube" || kept);
+    const long = old?.missing ? day / 24 : 7 * day;
     const parted = (f: VideoFacts | null) =>
       f && clip.on === "youtube" && clip.id && !f.chapters.length ? { ...f, chapters: foundChapters(clip.id) } : f;
-    if (whole && Date.now() - statSync(file).mtimeMs < 7 * day) return parted(old);
+    if (whole && Date.now() - statSync(file).mtimeMs < long) return parted(old);
     const now = await facts(clip);
     if (now) writeFileSync(file, JSON.stringify(now));
     return parted(now ?? old);
   };
   app.offer("video", about);
+  app.offer("shelf", async (channel: string) => (await page(`${channel}/playlists?hl=en`, readShelf)) ?? []);
   app.route("GET", "/api/web/video", (c) => about(c.query("url")));
   // A transcript is read once by the reader's own player (see helper/site.js), and is here the next time.
   const lines = (id: string) => {

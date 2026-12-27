@@ -51,6 +51,9 @@ export function titleOf(href: string) {
 
 /** A page's title as a name: "Home | CS61C" is CS61C, and "Pointer - Wikipedia" is Pointer, since its icon says the rest. */
 export function nameOf(title: string, href: string) {
+  // GitHub puts all that a repository says about itself into its title.
+  const repo = /^https:\/\/github\.com\/([^/]+\/[^/?#]+)\/?(?:[?#]|$)/.exec(href)?.[1];
+  if (repo && title.toLowerCase().includes(repo.toLowerCase())) return repo;
   const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]/gu, "");
   const t = title.trim().replace(/^(home|home ?page|index|welcome|main page)\s+[|·•–—:-]\s+(?=\S)/i, "");
   const [, name, site] = /^(.*\S)\s+[|·•–—-]\s+(.+)$/s.exec(t) ?? [];

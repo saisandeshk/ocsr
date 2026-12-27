@@ -1,0 +1,23 @@
+{"title":"MIT 6.S081","items":[
+{"id":"J3LCzufEYt0","title":"6 S081 Fall 2020 Lecture 1 Introduction and Examples","seconds":4798},
+{"id":"bKfeeIRWrbQ","title":"6 S081 Fall 2020 Lecture 3 OS Organization and System Calls","seconds":4848},
+{"id":"NUf1ST0Yrr0","title":"6 S081 Lecture 4 Page Tables","seconds":5585},
+{"id":"_lsMqF9nJLo","title":"6 S081 Fall 2020 Lecture 5 RISC V Calling Convention and Stack Frames","seconds":4508},
+{"id":"TwdtCvKB8RE","title":"6 S081 Fall 2020 Lecture 6  Isolation & System Call Entry Exit","seconds":5251},
+{"id":"B04t8Y9c8pM","title":"6 S081 Fall 2020 Lecture 7 Q&A for Labs","seconds":5235},
+{"id":"o4_L-BJmQt8","title":"6 S081 Fall 2020 Lecture 8 Page Faults","seconds":4929},
+{"id":"OZP_Yp0gZ2k","title":"6 S081 Fall 2020 Lecture 9 Interrupts","seconds":5838},
+{"id":"dPiKBDgsicQ","title":"6 S081 Fall 2020 Lecture 10 Multiprocessors and Locks","seconds":5576},
+{"id":"x5kwu29Ejng","title":"6 S081 Fall 2020 Lecture 11 Thread Switching","seconds":5487},
+{"id":"VdL-mP1RoZc","title":"6 S081 Fall 2020 Lecture 13 Sleep & Wakeup","seconds":5127},
+{"id":"-PXQ7rX9LKA","title":"6 S081 Fall 2020 Lecture 14 File Systems","seconds":5139},
+{"id":"zroYc7rHahQ","title":"6 S081 Fall 2020 Lecture 15 Crash Recovery","seconds":5430},
+{"id":"8NCvK6p9xd4","title":"6 S081 Fall 2020 Lecture 16 File System Performance and Fast Crash Recovery","seconds":5952},
+{"id":"XNiaUaS6vpI","title":"6 S081 Lecture 17 Virtual Memory for Applications","seconds":4996},
+{"id":"LIk9hqZYov0","title":"6 S081 Lecture 18 OS Organization","seconds":5660},
+{"id":"VvQQf2C80Zs","title":"6 S081 Fall 2020 Lecture 19 Virtual Machines","seconds":5849},
+{"id":"f-STQ3IWOWg","title":"6 S081 Fall 2020 Lecture 20 Kernels and High Level Languages HLL","seconds":5668},
+{"id":"efyL9i4GyfY","title":"6 S081 Fall 2020 Lecture 21 Networking","seconds":5595},
+{"id":"HG6TncfI2ok","title":"6 S081 Fall 2020 Lecture 22 Meltdown","seconds":5448},
+{"id":"8oWIa_45Xxg","title":"6 S081 Fall 2020 Lecture 23 RCU","seconds":5287}
+]}

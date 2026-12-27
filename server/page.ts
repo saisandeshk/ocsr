@@ -47,7 +47,7 @@ export function pageOf(http: Http, dist: string) {
     // Three quarters of a megabyte, for whoever has a book lying open somewhere.
     const all = (has["/workspaces"] ?? []) as WorkspaceCard[];
     const reads = all.some((w) => w.sources.some((s) => s.kind === "pdf"));
-    const later = [ahead[work ? "front" : "work"], ahead.panels, reads ? ahead.book : []].flat();
+    const later = [ahead[work ? "front" : "work"], ahead.beside, ahead.panels, reads ? ahead.book : []].flat();
     const { v } = (has["/atlas/version"] ?? {}) as { v?: string };
     const links = [
       ...(now ?? []).map((f) =>

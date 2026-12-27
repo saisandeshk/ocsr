@@ -83,6 +83,8 @@ export class Docs {
   cursors: (doc: Doc) => Set<number> = () => new Set();
   /** And: its file reads as another kind of text now, so it has to be opened anew. */
   anew: (doc: Doc) => void = () => {};
+  /** And: it is about to be closed. */
+  closing: (doc: Doc) => void = () => {};
   /** True while any text waits for the link to return. */
   late = $state(false);
   uri: (path: string) => M.Uri = (p) => this.monaco!.Uri.file(p);
@@ -197,6 +199,7 @@ export class Docs {
   drop(d: Doc) {
     clearTimeout(d.timer);
     clearTimeout(d.keep);
+    this.closing(d);
     this.all.delete(d.path);
     d.model.dispose();
   }
