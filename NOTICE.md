@@ -11,7 +11,7 @@ This material is not part of this repository. ocsr reads it from your own folder
 | [OSER](https://oser.cc/), the exercises | Gabriel Sampson and OSER contributors | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the curriculum, MIT for the code |
 | [TrenTorch](https://github.com/TrenTorch/TrenTorch), the problems and the program that checks them | TrenTorch contributors | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
-What ocsr changes: OSER's instructions and TrenTorch's problems are laid out as ocsr's own pages, and the tests run in ocsr instead of on their sites. The tests under `content/tests/oser/` were written for ocsr and follow OSER's exercises. The words are the authors' own.
+What ocsr changes: OSER's instructions and TrenTorch's problems are laid out as ocsr's own pages, and the tests run in ocsr instead of on their sites. The tests under `content/tests/oser/` were written for ocsr and follow OSER's exercises. The words are the authors' own. The problems in `content/problems/` are the exception: they are based on TrenTorch's problems of the same names and were written anew for ocsr, with their own pages, starters, tests and solutions, under the same license.
 
 Websites, videos and books you open belong to their authors. ocsr shows them to you and passes them on to nobody.
 
