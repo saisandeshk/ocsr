@@ -28,7 +28,15 @@ const reading = async () =>
 const PACE = 2.2;
 
 /** A test that is watched: which one, and what it says about the result. */
-export type Watched = { id: string; name: string; call?: string; got?: string; want?: string; error?: string };
+export type Watched = {
+  id: string;
+  name: string;
+  call?: string;
+  got?: string;
+  want?: string;
+  error?: string;
+  /** What it is called with, for a problem with cases. */ input?: Record<string, unknown>;
+};
 
 class Machine {
   phase = $state<Phase>("idle");
@@ -124,7 +132,9 @@ class Machine {
         JSON.stringify({
           do: "record",
           request,
-          test: test ? { id: test.id, cases: $state.snapshot(desk.ws?.ide.cases?.[path] ?? []) } : undefined,
+          test: test
+            ? { id: test.id, cases: $state.snapshot(desk.ws?.ide.cases?.[path] ?? []), input: test.input }
+            : undefined,
         } satisfies Ask),
       );
     ws.onmessage = (e) => {

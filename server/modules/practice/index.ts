@@ -12,6 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, posix } from "node:path";
 import type { Case, Doc } from "../../../shared/types.ts";
@@ -26,6 +27,7 @@ import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
 import { dataOf, referencesOf } from "../content/library.ts";
 import type { Hunts } from "../hunts/index.ts";
+import type { Ask } from "../../../shared/trace/protocol.ts";
 import type { MadeLang } from "../../../shared/made.ts";
 import type { Again } from "../learn/again.ts";
 import { nameOf } from "../../../shared/labs.ts";
@@ -39,6 +41,7 @@ import { CALM, EVERYBODY, held, launch, room, words } from "../run/guard.ts";
 import type { Run } from "../run/index.ts";
 import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
+import { growth, judged, single } from "./judged.ts";
 import { Results } from "./kept.ts";
 import { layOut } from "./lab.ts";
 import { hasTests, langs } from "./langs.ts";
@@ -175,6 +178,7 @@ const CODE = /\.(c|cpp|rs|py|zig|go|js|ts|java|sh|sql)$/;
 const absent = (missing: string[]) =>
   `${new Intl.ListFormat("en-GB").format(missing)} ${missing.length > 1 ? "are" : "is"} not installed here.`;
 /** One test or case, ready to be run again on its own, so that it can be watched. `end` clears up after it. */
+type Watched = (Ask & { do: "record" })["test"];
 export type Trial = { end: () => void } & (
   | { kind: "program"; args?: string; stdin: string; cwd?: string }
   | { kind: "pytest"; python: string; env: Record<string, string>; folder: string; id: string }
@@ -197,6 +201,13 @@ function left(p: string): { text?: string; what?: string; why?: string } {
       why: "Not even you may read this file. When open makes one, its permissions are the third argument, such as 0644.",
     };
   }
+}
+
+/** Ends when whoever asked does not wait any more. */
+function gone({ req, res }: { req: IncomingMessage; res: ServerResponse }) {
+  const stop = new AbortController();
+  for (const x of [req, res]) x.on("close", () => !res.writableEnded && stop.abort());
+  return stop.signal;
 }
 
 export default function (app: App) {
@@ -308,6 +319,16 @@ export default function (app: App) {
     return null;
   }
 
+  /** The answer to a problem with cases, for all that can be said about it beside its tests. In a hunt the reader is to find that out. */
+  async function answer(dir: string, path: string, w: { ref?: string; hunt?: string }) {
+    const judging = w.ref && !w.hunt ? lib.judging(w.ref) : null;
+    const at = posix.join(posix.dirname(path), "solution.py");
+    const file = inside(dir, at);
+    if (!judging || !existsSync(file)) return null;
+    const { python, missing, above } = await pythons.pick(dirname(file), importsOf(file), dir);
+    return missing.length ? null : { python, above, file, path: at, judging };
+  }
+
   async function pytest(
     dir: string,
     path: string,
@@ -316,6 +337,7 @@ export default function (app: App) {
     signal: AbortSignal,
     env?: Record<string, string>,
     closed = false,
+    seen: (t?: Result) => void = () => {},
   ): Promise<Checked> {
     const folder = dirname(inside(dir, path));
     const here = readdirSync(folder);
@@ -350,8 +372,14 @@ export default function (app: App) {
         boxed: closed,
       },
       (m) => {
-        if (m.count !== undefined) out.total = m.count;
-        if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+        if (m.count !== undefined) {
+          out.total = m.count;
+          seen();
+        }
+        if (m.test) {
+          out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+          seen(out.results.at(-1)!);
+        }
         if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
         if (m.shapes?.length) out.shapes = gather(m.shapes, new Files(dir, folder));
       },
@@ -649,8 +677,12 @@ export default function (app: App) {
         };
       }
     } else if (w?.langs) r = await langs({ workspace, dir, path, runs, signal });
-    else if (w?.kind === "tests") r = await pytest(dir, path, w.files!, base, signal, undefined, boxed(w.ref));
-    else {
+    else if (w?.kind === "tests") {
+      const tests = (signal: AbortSignal, seen?: (t?: Result) => void) =>
+        pytest(dir, path, w.files!, base, signal, undefined, boxed(w.ref), seen);
+      const a = await answer(dir, path, w);
+      r = a ? await judged({ ...a, signal }, own, tests) : await tests(signal);
+    } else {
       const list = [...(w?.doc?.cases ?? []), ...own];
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
@@ -703,9 +735,12 @@ export default function (app: App) {
       signal,
     });
   }
-  async function trial(workspace: string, path: string, id: string, own: OwnCase[] = []): Promise<Trial> {
+  async function trial(workspace: string, path: string, m: NonNullable<Watched>): Promise<Trial> {
+    const { id, cases: own = [], input } = m;
     const dir = spaces.dir(workspace);
     const w = await what(dir, path);
+    const a = input && w && (await answer(dir, path, w));
+    if (a) return { kind: "pytest", python: a.python, env: looking(a.above), ...single(a.judging, a.file, input) };
     const folder = dirname(inside(dir, path));
     if (w?.unit && !/^\d+$/.test(id)) {
       const file = w.unit.find((f) => /\.(c|cpp|rs)$/.test(f));
@@ -800,20 +835,34 @@ export default function (app: App) {
         .catch(() => {});
     if (!w) return null;
     const { kind, ref, hunt, title, solution, langs, lab } = w;
+    const takes = ref && !hunt && !lab ? lib.judging(ref)?.problem.function.params.map((x) => x.name) : undefined;
     if (w.at)
       void app
         .use<Labs>("labs")
         .setting(w.at.course)
         .then((x) => of(x.python).warm())
         .catch(() => {});
-    return { kind, ref, hunt, title, solution, langs, lab, last: results.last(c.params.workspace, p, w) };
+    return { kind, ref, hunt, title, solution, langs, lab, takes, last: results.last(c.params.workspace, p, w) };
+  });
+  // How the time grows is measured after the check, so that nobody waits for it. null: it cannot be told.
+  app.route("POST", "/api/growth/:workspace", async (c) => {
+    const { workspace } = c.params;
+    const { path } = await c.json();
+    const dir = spaces.dir(workspace);
+    const w = await what(dir, String(path ?? ""));
+    const last = w && results.last(workspace, path, w);
+    const a = w && (await answer(dir, path, w));
+    if (!last?.result.grows || !a || readFileSync(inside(dir, path), "utf8") !== last.code) return null;
+    const g = await growth({ ...a, signal: gone(c) }, last.result, last.code);
+    const now = results.last(workspace, path, w!);
+    // Kept with the check, unless there was another meanwhile.
+    if (now?.at === last.at)
+      results.keep(workspace, path, { ...last.result, grows: g ?? undefined }, last.code, last.at);
+    return g;
   });
   app.route("POST", "/api/check/:workspace", async (c) => {
     ranHere(spaces.dir(c.params.workspace));
     const { path, cases: own } = await c.json();
-    const stop = new AbortController();
-    c.req.on("close", () => !c.res.writableEnded && stop.abort());
-    c.res.on("close", () => !c.res.writableEnded && stop.abort());
-    return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], stop.signal);
+    return check(c.params.workspace, String(path ?? ""), Array.isArray(own) ? own.slice(0, 200) : [], gone(c));
   });
 }

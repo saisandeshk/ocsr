@@ -19,7 +19,7 @@ import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { nameOf } from "../../../shared/labs.ts";
 import { labDoc, readLabs, type LabAt } from "./labs.ts";
-import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { judgingOf, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
@@ -464,6 +464,10 @@ export class Library {
     if (!q) throw new Fail(404, "There is no reference solution here.");
     const { files, html } = await solutionOf(t!, q, this.trees.trentorch!, this.own);
     return { files, html };
+  }
+  judging(ref: string) {
+    const p = this.index.trentorch?.problems[ref];
+    return p ? judgingOf(p, this.trees.trentorch!, this.own) : null;
   }
   units(topic: string): Unit[] {
     if (!this.atlas.topics[topic]) throw new Fail(404, "No such topic.");

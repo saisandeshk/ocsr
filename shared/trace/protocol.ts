@@ -3,9 +3,11 @@ import type { OwnCase } from "../practice.ts";
 import type { RunRequest } from "../types.ts";
 import type { Program } from "./program.ts";
 
-/** `test`: not the program by itself but one of its tests, by the id its result had. */
+/** `test`: not the program by itself but one of its tests, by the id its result had. `input`: or a problem's function on this input. */
 export type Ask =
-  { do: "record"; request: RunRequest; test?: { id: string; cases?: OwnCase[] } } | { do: "more" } | { do: "stop" };
+  | { do: "record"; request: RunRequest; test?: { id: string; cases?: OwnCase[]; input?: Record<string, unknown> } }
+  | { do: "more" }
+  | { do: "stop" };
 
 /** Text messages. Binary ones are the recording of a compiled program, whole records at a time (shared/trace/native.ts). */
 export type Tell =
