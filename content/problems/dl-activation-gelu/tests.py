@@ -12,12 +12,12 @@ gelu_forward, gelu_backward = _module.gelu_forward, _module.gelu_backward
 P1, P2, B1, B2 = 0.8413447461, 0.9772498681, 0.2419707245, 0.0539909665
 
 
-def test_known_values():
+def test_values_from_the_normal_distribution():
     x = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
     assert np.allclose(gelu_forward(x), [-2 * (1 - P2), -(1 - P1), 0, P1, 2 * P2])
 
 
-def test_known_slopes():
+def test_slopes_from_the_normal_distribution():
     x = np.array([-2.0, -1.0, 0.0, 1.0, 2.0])
     want = [1 - P2 - 2 * B2, 1 - P1 - B1, 0.5, P1 + B1, P2 + 2 * B2]
     assert np.allclose(gelu_backward(np.ones(5), x), want)
