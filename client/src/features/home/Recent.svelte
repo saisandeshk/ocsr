@@ -30,7 +30,6 @@
   const shown = $derived(all ? list : list.slice(0, FEW));
   // None when the last one was just deleted: the list goes with it.
   const rows = () => [...(el?.querySelectorAll<HTMLElement>(".row") ?? [])];
-  export const focus = () => rows()[0]?.focus();
   function rename(w: WorkspaceCard) {
     naming = w.id;
     name = w.name;
@@ -108,7 +107,7 @@
               /><small class="cut">{what.join(" · ")}</small>
             </div>
           </div>
-        {:else}<button class="row" onclick={() => go("/w/" + w.id)} onkeydown={(e) => key(e, w)}>
+        {:else}<button class="row" data-walk onclick={() => go("/w/" + w.id)} onkeydown={(e) => key(e, w)}>
             {#if code}<span class="sign">{code}</span>{:else}<span class="sign lang">
                 <Icon size={12} strokeWidth={2} />
               </span>{/if}<span class="text">

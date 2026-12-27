@@ -11,18 +11,17 @@
   import { fail } from "../../core/toast.svelte";
   import { follow, listOf, read } from "../course/course.svelte";
   import { search } from "../map/search";
+  import { named as coursesNamed, see } from "../shelf/shelf.svelte";
   import Station from "../topic/Station.svelte";
   import { inside, match } from "./words";
   let {
     list,
     big = false,
     onenter,
-    ondown,
   }: {
     list: WorkspaceCard[];
     big?: boolean;
     /** Enter in the empty box. */ onenter?: () => void;
-    /** Down in the empty box. */ ondown?: () => void;
   } = $props();
   type Row = {
     id: string;
@@ -139,11 +138,22 @@
           run: () => go(m.line ? "/map/" + m.id : "/topic/" + m.id),
         }))
       : [];
+    const courses = coursesNamed(text)
+      .slice(0, 3)
+      .map((r): Row => ({
+        id: "course:" + r.id,
+        title: r.title,
+        note: "Course",
+        path: r.path,
+        sign: roadmap.path(r.path)?.code,
+        run: () => see(r),
+      }));
     // Typed out in full, a station is meant, and all there is about it comes with it.
     const meant = (r: Row) => r.title.toLowerCase() === text.toLowerCase();
     return [
       ...named.slice(0, 4).map(card),
       ...stations.filter(meant),
+      ...courses.filter(meant),
       file
         ? {
             id: "new",
@@ -154,10 +164,10 @@
           }
         : { id: "new", title: text, note: "Start a new workspace", icon: Plus, run: begin },
       ...other.slice(0, 4).map(card),
+      ...courses.filter((r) => !meant(r)),
       ...stations.filter((r) => !meant(r)),
     ];
   });
-  export const focus = () => box.focus();
   async function pick(r?: Row) {
     if (!r || busy) return;
     busy = true;
@@ -176,10 +186,9 @@
       if (text) void pick(rows[at]);
       else onenter?.();
     } else if (e.key === "ArrowDown") {
-      if (text) {
-        at = (at + 1) % n;
-        open = true;
-      } else ondown?.();
+      if (!text) return; // down to the lines of the page (ui/quick.ts)
+      at = (at + 1) % n;
+      open = true;
     } else if (e.key === "ArrowUp" && text) at = (at - 1 + n) % n;
     else if (e.key === "Escape" && q) q = "";
     else return;
@@ -199,6 +208,7 @@
     <Search size={big ? 18 : 16} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
       bind:this={box}
       bind:value={q}
+      data-walk
       autofocus
       maxlength="4000"
       oninput={() => {

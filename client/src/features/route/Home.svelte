@@ -22,7 +22,7 @@
     <h2 class="label">
       <span>Or begin here</span><button class="aside" onclick={() => go("/map?goal")}>Choose a goal</button>
     </h2>
-    <button class="step" onclick={() => go("/route/" + r.id)}>
+    <button class="step" data-quick onclick={() => go("/route/" + r.id)}>
       <span class="mark"><Station state="new" size={16} ground="var(--bg)" /></span><b>{r.title}</b>
       <span class="do">{r.text}</span>
     </button>
@@ -43,7 +43,7 @@
             </button>
           </li>{/each}
       </ol>{/if}
-    {#if now}<button class="step" onclick={() => openStep(now)}>
+    {#if now}<button class="step" data-quick onclick={() => openStep(now)}>
         <span class="mark"><ArrowRight size={16} strokeWidth={1.75} /></span><b>{verb(now.at)}: {now.at.title}</b>
         <span class="do">
           {#if now.at.links}{[rankOf(now.at), inShort(now.at.links)]

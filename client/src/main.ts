@@ -11,6 +11,7 @@ import { loadPrefs } from "./core/prefs.svelte";
 import { listen as gather } from "./core/sure";
 import { ide } from "./ide/ide.svelte";
 import "./features";
+import "./ui/hold";
 
 connect();
 ide.listen();

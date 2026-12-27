@@ -31,6 +31,8 @@ const never = [
   ["debug.stop", "run.stop"],
   ["debug.pause", "source.focus"],
   ["notes.thought", "notes.follow"],
+  // On to the next one: of the route, or else of what is in front, or else, with no workspace open, of the last course.
+  ["route.on", "read.on", "hunt.on", "courses.on"],
 ];
 
 test("a key means one thing at a time", () => {

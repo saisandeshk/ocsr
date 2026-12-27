@@ -195,7 +195,7 @@
             icon={Check}
             onclick={() => checker.check()}
           >
-            Check<kbd>{pretty("Alt+T")}</kbd>
+            Check<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
           </Button>{/snippet}
       </Blank>{/if}
     {#if r?.missing?.length}<div class="say">
@@ -236,9 +236,11 @@
             : ahead.stage === place.stage
               ? ahead.at.title
               : ahead.route.stages[ahead.stage].title}
-        </span><ArrowRight size={14} />
+        </span><kbd aria-hidden="true">{pretty("Alt+G")}</kbd><ArrowRight size={14} />
       </button>{:else if done && next}<button class="next" onclick={() => void openDoc(next!.ref).catch(fail)}>
-        <span class="label">Next</span><span class="cut">{next.title}</span><ArrowRight size={14} />
+        <span class="label">Next</span><span class="cut">{next.title}</span><kbd aria-hidden="true">
+          {pretty("Alt+G")}
+        </kbd><ArrowRight size={14} />
       </button>{:else if done && harder}<button class="next" onclick={harder}>
         <span class="label">Next</span><span class="cut">The same, one step harder</span><ArrowRight size={14} />
       </button>{/if}
@@ -472,6 +474,11 @@
   }
   .next :global(svg) {
     color: var(--path);
+  }
+  .next kbd {
+    margin-left: auto;
+    color: var(--ink-4);
+    font: 450 11px/1 var(--mono);
   }
   .head {
     display: flex;

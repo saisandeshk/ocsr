@@ -1,7 +1,8 @@
 <script lang="ts">
-  // A route from its beginning to its end: the stages along one line, what to do in each, and what one has made then.
-  import { ArrowRight, ArrowUpRight, Check, ChevronRight, Circle, Flag, Milestone } from "@lucide/svelte";
-  import type { State } from "../../../../shared/progress";
+  // A route from its beginning to its end: the stages along one line, what to do in each, and what one has made then. A course is one as
+  // well: its parts are the stages, and each lesson says in one line what it is about.
+  import { ArrowRight, ArrowUpRight, BookMarked, Check, ChevronRight, Circle, Flag, Milestone } from "@lucide/svelte";
+  import { many, type State } from "../../../../shared/progress";
   import type { Route } from "../../../../shared/types";
   import { roadmap } from "../../core/atlas.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
@@ -13,8 +14,11 @@
   import Links from "../course/Links.svelte";
   import Own from "../course/Own.svelte";
   import { room, tells } from "../course/kinds";
+  import Part from "../gym/Part.svelte";
   import { goal } from "../map/goal.svelte";
+  import { known, linesOf } from "../shelf/lines";
   import Station from "../topic/Station.svelte";
+  import { openThing } from "../topic/topic";
   import {
     current,
     doneOn,
@@ -22,6 +26,7 @@
     isDone,
     isThrough,
     openedAt,
+    openIt,
     openStep,
     placesOf,
     routeOf,
@@ -45,7 +50,25 @@
         : r.stages[i].steps.some(isDone)
           ? "underway"
           : "new";
+  const numbered = $derived(!!(r.own || r.course));
+  const one = $derived(r.course ? "lesson" : "step");
+  // svelte-ignore state_referenced_locally
+  let lines = $state.raw(known(r.id));
+  $effect(() => {
+    if (r.course)
+      void linesOf(r.id).then(
+        (l) => (lines = l),
+        () => {}, // the lessons are there without it
+      );
+  });
+  /** A page of the course that is no lesson: what it is about, or an appendix. */
+  const look = (x: { ref: string; title: string }) => {
+    const page = { kind: "lesson" as const, ref: x.ref, title: x.title };
+    return desk.ws ? openThing(page) : openIt(r, page);
+  };
   const start = (p: Place) => {
+    // Several courses can be under way at once, and none of them has to be the goal.
+    if (r.course) return void openStep(p);
     const was = goal.id;
     goal.choose("route/" + r.id);
     if (was && was !== goal.id)
@@ -94,32 +117,42 @@
               {@attach tip("Open the page of the course")}
             >
               {siteOf(r.own.url)}<ArrowUpRight size={13} strokeWidth={1.75} />
-            </button>{:else}<span>Your own route</span>{/if}{:else}<button
-            onclick={() => go(`/map?way=route/${r.id}`)}
-            {@attach tip("Show it on the map")}
-          >
+            </button>{:else}<span>Your own route</span>{/if}{:else if r.course}<button onclick={() => go("/courses")}>
+            <span class="sign small">{roadmap.path(r.path)?.code}</span>Course
+          </button>{:else}<button onclick={() => go(`/map?way=route/${r.id}`)} {@attach tip("Show it on the map")}>
             <span class="sign small">{roadmap.path(r.path)?.code}</span>Route
           </button>{/if}{#if places.length && (done || r.stages.length > 1 || !r.own)}<i></i><span>
             {done
-              ? `${done} of ${places.length} steps done`
-              : r.stages.length > 1
-                ? `${r.stages.length} stages, ${places.length} steps`
-                : `${places.length} steps`}
+              ? `${done} of ${many(places.length, one)} ${r.course ? "read" : "done"}`
+              : (r.stages.length > 1 ? many(r.stages.length, r.course ? "part" : "stage") + ", " : "") +
+                many(places.length, one)}
           </span>{/if}
       </p>
       <h1>{r.title}</h1>
       <p class="scope">
-        {places.length ? r.text : "There is nothing in it yet. Whatever you have open can be added to it, or a link."}
+        {#if r.course}<Said text={r.text} />{:else}{places.length
+            ? r.text
+            : "There is nothing in it yet. Whatever you have open can be added to it, or a link."}{/if}
       </p>
       {#if !now && places.length}<div class="whole">
-          <p><Check size={17} strokeWidth={2} />You have been all the way.</p>
-          {#if !r.own}<h2>{asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>{/if}
+          <p>
+            <Check size={17} strokeWidth={2} />{r.course ? "You have read all of it." : "You have been all the way."}
+          </p>
+          {#if !numbered}<h2>{asks ? "What did you not want to stop doing?" : "Where to go from here"}</h2>{/if}
           {@render onwards()}
         </div>{/if}
       <div class="do">
-        {#if now}<Button look="path" size="l" class="next" onclick={() => start(now)}>
+        {#if now}<Button
+            look="path"
+            size="l"
+            class="next"
+            keys="Alt+G"
+            label={begun ? "Go on" : "Start"}
+            onclick={() => start(now)}
+          >
             <span>{begun ? "Go on" : "Start"}</span><small class="cut">
-              {verb(now.at)}: {now.at.title}
+              {r.course ? now.at.no : verb(now.at) + ":"}
+              {now.at.title}
             </small><ArrowRight size={16} strokeWidth={2} />
           </Button>{#if goal.route === r}<Button look="quiet" size="l" onclick={() => go("/map?goal")}>
               Another goal
@@ -129,33 +162,53 @@
             onclick={() => go(places.length ? "/map?goal" : "/follow/" + r.id)}
           >
             {places.length ? "Choose the next goal" : "Put something in"}
-          </Button>{/if}{#if r.own}<Own route={r} />{/if}
+          </Button>{/if}{#if r.own}<Own
+            route={r}
+          />{/if}{#if r.course}{#each r.course.more.slice(0, 1) as x (x.ref)}<Button
+              look="quiet"
+              size="l"
+              onclick={() => look(x)}
+            >
+              {x.title}
+            </Button>{/each}{/if}
       </div>
     </header>
-    <ol class="line" bind:this={list} style:--no={r.own && room(places.map((p) => p.at))}>
+    <ol
+      class={["line", { course: r.course }]}
+      bind:this={list}
+      style:--no={numbered ? room(places.map((p) => p.at)) : undefined}
+    >
       {#each r.stages as g, i (i)}{const open = $derived(isOpen(i)),
           through = $derived(isThrough(r, i)),
           n = $derived(g.steps.filter(isDone).length)}
         <li class={["stage", { open, through }]}>
           <span class="dot"><Station state={stateOf(i)} size={18} ground="var(--surface)" /></span>
           <button class="head" aria-expanded={open} onclick={() => (folds[i] = !open)}>
-            <h2>{g.title}</h2>
+            <h2>
+              {#if g.no}<span class="num">{g.no}</span>{/if}{g.title}
+            </h2>
             <span class="num">{n && !through ? `${n} of ` : ""}{g.steps.length}</span><ChevronRight
               size={14}
               strokeWidth={1.75}
             />
           </button>
-          {#if g.text && (open || !through)}<p class="about">{g.text}</p>{/if}
-          {#if open}<ol class={["steps", { own: r.own }]}>
+          {#if g.text && (open || !through)}<p class="about">
+              {#if r.course}<Said text={g.text} />{:else}{g.text}{/if}
+            </p>{/if}
+          {#if open}<ol class={["steps", { own: numbered }]}>
               {#each places.filter((p) => p.stage === i) as p (p.at.key)}{const did = $derived(isDone(p.at))}
                 <li class={{ did, now: p === now }}>
                   <button class="step" onclick={() => start(p)}>
-                    <small>{r.own ? (p.at.no ?? "") : verb(p.at)}</small><b>{p.at.title}</b>
+                    <small>{numbered ? (p.at.no ?? "") : verb(p.at)}</small><b>{p.at.title}</b>
                   </button>
-                  {#if tells(p.at.links)}<div class="links"><Links place={p} most={6} /></div>{:else if !r.own}<p>
+                  {#if tells(p.at.links)}<div class="links">
+                      <Links place={p} most={6} />
+                    </div>{:else if r.course}{#if lines[p.at.ref]}<p>
+                        {@html lines[p.at.ref]}
+                      </p>{/if}{:else if !r.own}<p>
                       <Said text={p.at.do} />
                     </p>{:else if r.own.url && !p.at.links!.length}<p>Nothing is linked there yet</p>{/if}
-                  {#if p === now && begun && !r.own}<Button look="path" onclick={() => start(p)}>
+                  {#if p === now && begun && !numbered}<Button look="path" onclick={() => start(p)}>
                       {verb(p.at)} it<ArrowRight size={14} strokeWidth={1.75} />
                     </Button>{/if}
                   <button
@@ -167,10 +220,11 @@
                     {#if did}<Check size={14} strokeWidth={2.25} />{:else}<Circle size={13} strokeWidth={1.75} />{/if}
                   </button>
                 </li>{/each}
-            </ol>{/if}
+            </ol>
+            {#if r.course}<Part stage={g} />{/if}{/if}
           {#if g.gives}<p class="gives"><small>{through ? "You have made" : "You will make"}</small>{g.gives}</p>{/if}
         </li>{/each}
-      {#if now && !r.own}<li class="stage end">
+      {#if now && !numbered}<li class="stage end">
           <span class="dot"><i></i></span>
           <h2>At the end</h2>
           <p class="about">{r.gives}</p>
@@ -180,6 +234,12 @@
           {@render onwards()}
         </li>{/if}
     </ol>
+    {#if r.course && r.course.more.length > 1}<section class="more" aria-label="To look things up">
+        <h2>To look things up</h2>
+        {#each r.course.more.slice(1) as x (x.ref)}<button class="entry" onclick={() => look(x)}>
+            <BookMarked size={16} strokeWidth={1.75} /><b class="cut">{x.title}</b>
+          </button>{/each}
+      </section>{/if}
   </article>
 </div>
 
@@ -396,6 +456,22 @@
   }
   .own li {
     padding-block: 8px;
+  }
+  /* A course has many parts: what is folded stands closer together. */
+  .course .stage {
+    padding-bottom: 24px;
+  }
+  .course h2 .num {
+    display: inline-block;
+    min-width: 2.2ch;
+    margin: 0 8px 0 0;
+    font-weight: 450;
+  }
+  .course .own li {
+    padding-block: 7px 8px;
+  }
+  .more h2 {
+    margin-bottom: 8px;
   }
   .own p {
     margin-left: var(--no);

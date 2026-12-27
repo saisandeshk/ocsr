@@ -19,6 +19,7 @@
   import { link } from "../core/events.svelte";
   import { screens, slots } from "../core/registry";
   import { coming, go, route } from "../core/router.svelte";
+  import { roadmap } from "../core/atlas.svelte";
   import { fail, toast } from "../core/toast.svelte";
   import Button from "../ui/Button.svelte";
   import Choice from "../ui/Choice.svelte";
@@ -35,6 +36,19 @@
     { value: "both", icon: Columns2, label: "Both", keys: "Alt+2" },
     { value: "code", icon: Code, label: "Code", keys: "Alt+3" },
   ] as const;
+  const places = [
+    { view: "home", to: "/", label: "Desk", keys: "Alt+H" },
+    { view: "map", to: "/map", label: "Map", keys: "Alt+M" },
+    { view: "courses", to: "/courses", label: "Courses", keys: "Alt+U" },
+    { view: "practice", to: "/practice", label: "Practice", keys: "Alt+P" },
+    { view: "review", to: "/review", label: "Review", keys: "Alt+R" },
+    { view: "library", to: "/library", label: "Library", keys: "Alt+B" },
+  ];
+  /** A page that belongs to one of them. */
+  const under = $derived<Record<string, string>>({
+    topic: "map",
+    route: roadmap.courses.some((c) => c.id === route.id) ? "courses" : "map",
+  });
   /** The bar stays while the page turns, so its button lets go of the keyboard: Enter and the arrows are for the page that comes. */
   const turn = (e: MouseEvent & { currentTarget: HTMLElement }, to: string) => {
     e.currentTarget.blur();
@@ -110,9 +124,10 @@
           </button>{/snippet}
       </Menu>
     {:else}<nav aria-label="Screens">
-        {#each [["home", "/", "Desk"], ["map", "/map", "Map"], ["review", "/review", "Review"], ["library", "/library", "Library"]] as [v, to, label]}<button
-            aria-current={route.view === v ? "page" : v === "map" && route.view === "topic" ? "true" : undefined}
+        {#each places as { view: v, to, label, keys } (v)}<button
+            aria-current={route.view === v ? "page" : under[route.view] === v ? "true" : undefined}
             onclick={(e) => turn(e, to)}
+            {@attach tip("", keys)}
           >
             {label}{#if screens.get(v)?.badge?.()}<i>{screens.get(v)!.badge!()}</i>{/if}
           </button>{/each}

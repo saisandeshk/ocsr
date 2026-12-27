@@ -57,7 +57,11 @@
 </script>
 
 {#if r}<div class="rail" bind:this={nav} data-path={r.path}>
-    <button class="line" onclick={() => openRoute(r)} {@attach tip("Show the whole route")}>
+    <button
+      class="line"
+      onclick={() => openRoute(r)}
+      {@attach tip(r.course ? "Show the whole course" : "Show the whole route")}
+    >
       {#if r.own}<Milestone size={16} strokeWidth={1.75} />{:else}<span class="sign small">
           {roadmap.path(r.path)?.code}
         </span>{/if}<span class="cut">{r.title}</span>
@@ -77,6 +81,7 @@
             onclick={() => fold(i)}
           >
             <span class="dot"><Station state={stateOf(i)} size={i === now?.stage ? 16 : 12} /></span><span class="cut">
+              {#if g.no}<i>{g.no}</i>{/if}
               {g.title}
             </span><small>
               {n === g.steps.length ? "" : n ? `${n}/${g.steps.length}` : g.steps.length}
@@ -94,7 +99,7 @@
                   tabindex="-1"
                   onclick={() => open(p)}
                 >
-                  <span class="two"><i>{r.own ? p.at.no : verb(p.at)}</i> {p.at.title}</span>{#if did}<Check
+                  <span class="two"><i>{r.own || r.course ? p.at.no : verb(p.at)}</i> {p.at.title}</span>{#if did}<Check
                       size={12}
                       strokeWidth={2.25}
                       aria-label="Done"

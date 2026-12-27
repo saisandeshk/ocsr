@@ -21,15 +21,16 @@ registerSlot({
   place: "guide",
   id: "route",
   order: 10,
-  when: () => on() && !!desk.source && desk.source.kind !== "route",
+  // A lesson of a course says itself where it is in it, and what comes next.
+  when: () => on() && !here.route!.course && !!desk.source && desk.source.kind !== "route",
   load: () => import("./Guide.svelte"),
 });
 command(
   {
     id: "route.on",
-    title: "Go on with the route",
+    title: "Go on with the route, or the course",
     group: "Route",
-    also: "done next step",
+    also: "done next step lesson",
     keys: "Alt+G",
     icon: Milestone,
     when: on,

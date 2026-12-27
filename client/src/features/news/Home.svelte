@@ -12,7 +12,7 @@
   const { day, line } = editions[0];
 </script>
 
-{#if old}<button class="entry" onclick={() => go("/new")}>
+{#if old}<button class="entry" data-quick onclick={() => go("/new")}>
     <PackageOpen size={16} strokeWidth={1.75} /><span class="cut">
       <b>New here:</b>
       {line}

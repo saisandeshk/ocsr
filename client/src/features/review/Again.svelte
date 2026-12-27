@@ -40,8 +40,8 @@
         </Button>
       </div>
     </div>
-  {:else}<div class="line">
-      <button class="entry" onclick={start} aria-busy={busy}>
+  {:else}<div class="line" data-quick>
+      <button class="entry" data-walk onclick={start} aria-busy={busy}>
         <Hammer size={16} strokeWidth={1.75} /><span class="cut">
           {b.begun ? "Go on building" : "Build"} <b>{b.title}</b>{b.begun ? "" : " again"}
         </span><small>{b.begun ? "" : `Solved on ${solvedOn(b.last)}`}</small>

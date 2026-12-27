@@ -41,7 +41,8 @@ export const tells = (links: Pick<RouteLink, "kind">[] = []) =>
 /** As wide as the longest number of the steps, or nothing where none has one. */
 export const room = (steps: { no?: string }[]) => {
   const most = Math.max(0, ...steps.map((s) => s.no?.length ?? 0));
-  return most ? `calc(${most}ch + 14px)` : "0px";
+  // In signs of the 12px mono they are set in, for what stands under them has another font.
+  return most ? `${(most * 7.2 + 14).toFixed(1)}px` : "0px";
 };
 /** What there is for a step, in a few words: "Video, slides and 3 readings". */
 export function inShort(links: Pick<RouteLink, "kind" | "title" | "at">[]) {

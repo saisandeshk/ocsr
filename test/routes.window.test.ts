@@ -41,7 +41,7 @@ test("whoever does not know where to go begins with one click", async (t) => {
   await d.api("POST", "/workspaces", { name: "A page", sources: [page] });
   await p.getByRole("button", { name: /^Continue/ }).waitFor();
   await begin.getByRole("button", { name: /^One book, six programs/ }).click();
-  await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
+  await p.locator(".page h1", { hasText: "One book, six programs" }).waitFor();
   assert.match(p.url(), /#\/route\/unsure$/);
   await p.getByRole("button", { name: /^Start/ }).click();
   await p.getByRole("region", { name: "Your route" }).waitFor();
@@ -62,7 +62,7 @@ test("what the tests have passed is done, and between two stages stands what was
   assert.ok(!(await marks())["trentorch/sheet-top-characters"]?.done); // what was opened is sent a moment later
   // The key does what the button does.
   await p.keyboard.press("Alt+g");
-  await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
+  await p.locator(".page h1", { hasText: "One book, six programs" }).waitFor();
   assert.ok(!(await marks())["desk/words/count"]?.done, "going on does not say that it was built");
   await p.getByRole("treeitem", { name: /Count the words of a book/ }).click();
   await d.api("PATCH", "/progress", {
@@ -215,7 +215,7 @@ test("a route is offered where one chooses a goal, and found by its name", async
   await p.getByRole("option", { name: /I am not sure yet/ }).waitFor();
   await p.getByRole("combobox", { name: "A route, a line or a station" }).fill("six programs");
   await p.keyboard.press("Enter");
-  await p.getByRole("heading", { level: 1, name: "One book, six programs" }).waitFor();
+  await p.locator(".page h1", { hasText: "One book, six programs" }).waitFor();
   await p.getByRole("button", { name: /^CS\s*Route$/ }).click();
   await p.getByText("The stations that this route still passes through.").waitFor();
 });

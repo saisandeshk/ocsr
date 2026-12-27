@@ -1,4 +1,4 @@
-// A route, and where the reader is on it. Nothing of its own is kept: what is done says where to go on.
+// A route, and where the reader is on it. Nothing of its own is kept: what is done says where to go on. A course is a route as well.
 import type { LinkKind } from "../../../../shared/course";
 import { finished, made } from "../../../../shared/progress";
 import type { Book, Place as Spot } from "../../../../shared/pdf";
@@ -9,7 +9,7 @@ import { mark, markAll, progress, roadmap } from "../../core/atlas.svelte";
 import { desk, identify, nameOf } from "../../core/desk.svelte";
 import { sourceViews } from "../../core/registry";
 import { fail, passed } from "../../core/toast.svelte";
-import { openSpace, same, type Thing } from "../topic/topic";
+import { openSpace, openThing, same, type Thing } from "../topic/topic";
 
 /** A step where it stands: which stage of which route it is in, and the how manieth there. */
 export type Place = { route: Route; stage: number; step: number; at: RouteStep };
@@ -17,7 +17,7 @@ export type Place = { route: Route; stage: number; step: number; at: RouteStep }
 const target = (s: { url?: string; ref?: string; kind?: string }) => (s.ref ? `${s.kind}:${s.ref}` : addressOf(s.url!));
 const all = $derived(
   new Map(
-    roadmap.routes.map((route) => {
+    [...roadmap.routes, ...roadmap.courses].map((route) => {
       const places = route.stages.flatMap((g, stage) => g.steps.map((at, step): Place => ({ route, stage, step, at })));
       /** On a route of one's own: the steps in which a page, a video or a lesson is linked. */
       const at = new Map<string, { place: Place; link: RouteLink }[]>();
@@ -78,9 +78,12 @@ export function finish(s: RouteStep, done = true) {
   markAll({ [s.key]: not, ...(finished(progress.marks[s.ref]) ? { [s.ref]: not } : {}) });
 }
 
-/** A route has marks of its own for where somebody was on it: the same lesson may have been open elsewhere. */
-const openedOn = (p: Place) => `route/${p.route.id}@${p.at.key}`;
+/** A route has marks of its own for where somebody was on it: the same lesson may have been open elsewhere. In a course that is the
+ *  same: whoever has read on at a station goes on from there. */
+const openedOn = (p: Place) => (p.route.course ? p.at.ref : `route/${p.route.id}@${p.at.key}`);
 export const openedAt = (p: Place) => progress.marks[openedOn(p)]?.opened ?? 0;
+/** When somebody was last on it, or 0. */
+export const lastOn = (r: Route) => placesOf(r).reduce((n, p) => Math.max(n, openedAt(p)), 0);
 /** The step to go on with: the one that was opened last, or the first after it that is not done. Null when nothing is left. */
 export function current(r: Route): Place | null {
   const l = placesOf(r);
@@ -158,8 +161,10 @@ export const here = {
 
 const pageOf = (r: Route): Thing => ({ kind: "route", ref: r.id, title: r.title });
 const space = (r: Route) => ({ name: r.title, route: r.id, path: r.path, front: pageOf(r) });
-/** Its workspace, with its page in front. */
-export const openRoute = (r: Route) => openSpace(space(r), pageOf(r));
+/** Something that belongs to it and is no step, in its workspace. */
+export const openIt = (r: Route, what: Thing) => openSpace(space(r), what);
+/** Its workspace, with its page in front. The page of a course comes to where one is. */
+export const openRoute = (r: Route) => (r.course && desk.ws ? openThing(pageOf(r)) : openSpace(space(r), pageOf(r)));
 export async function openStep(p: Place, link = nextLink(p.at)) {
   const { route, at } = p;
   passed();
@@ -169,6 +174,8 @@ export async function openStep(p: Place, link = nextLink(p.at)) {
       at.kind === "link"
         ? ({ ...((await identify(at.url!)) ?? { kind: "site", url: at.url }), title: at.title, by: at.by } as Thing)
         : { kind: at.kind, ref: at.ref, title: at.title, ...(at.no ? { by: `Lesson ${at.no}` } : {}) };
+    // The page of a course can be open beside anything. Whoever is at work there reads the lesson there.
+    if (route.course && desk.ws && desk.ws.route !== route.id) return openThing(thing);
     // The first time it opens where the stretch begins, and later where the reader left it.
     const begin = at.from ? { a: at.from, n: 0, f: 0, flash: true } : undefined;
     const known = (w: Workspace) => w.sources.some((s) => same(s, thing)) || !!w.left?.[nameOf(thing)];
@@ -212,7 +219,7 @@ async function openStretch(route: Route, thing: Thing, { at, to, ref }: RouteLin
 export function goOn(p: Place) {
   if (reads(p.at) && !isDone(p.at)) finish(p.at);
   const next = after(p);
-  return next && (p.route.own || next.stage === p.stage) ? openStep(next) : openRoute(p.route);
+  return next && (p.route.own || p.route.course || next.stage === p.stage) ? openStep(next) : openRoute(p.route);
 }
 
 /** Whatever step stands in front, however it got there, is where somebody is on this route, and at which station of the map. */

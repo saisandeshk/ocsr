@@ -235,6 +235,65 @@ samp {
   font-size: 12.5px;
 }
 
+/* Lines with a number in the margin: Alt and the number opens one (ui/quick.ts). */
+.quick {
+  counter-reset: quick;
+}
+.quick [data-quick] {
+  position: relative;
+  counter-increment: quick;
+}
+.quick [data-quick]::before {
+  content: counter(quick);
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-4);
+  font: 400 11px/1 var(--mono);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* A line around its button does not reach into the margin as the button alone would. */
+.quick div[data-quick]::before {
+  right: calc(100% + 14px);
+}
+[data-held] .quick [data-quick]::before {
+  color: var(--path);
+  font-weight: 600;
+}
+/* Every key where its button is, while Alt is held (ui/hold.ts). */
+.held {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  pointer-events: none;
+  overflow: hidden;
+}
+.held kbd {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background: var(--press);
+  color: var(--ink-2);
+  font: 500 10.5px/1 var(--mono);
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+.held .now {
+  min-width: 18px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+  text-align: center;
+  box-shadow: none;
+}
+
 /* On what is chosen the ground is lighter or darker, so the faintest ink steps up to stay readable. */
 [aria-selected="true"],
 [aria-pressed="true"],

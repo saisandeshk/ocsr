@@ -85,7 +85,11 @@ export function compile(
     if (!l.includes(topic)) l.push(topic);
   };
   if (!lib.roadmap)
-    return { atlas: { built: Date.now(), families: [], paths: [], topics: {}, routes: [] }, topicsOf, missing };
+    return {
+      atlas: { built: Date.now(), families: [], paths: [], topics: {}, routes: [], courses: [] },
+      topicsOf,
+      missing,
+    };
   const skeleton = yaml(lib.roadmap.read("research/skeleton.yaml")) as { paths: Record<string, string>; nodes: Node[] };
   const copy = yaml(lib.roadmap.read("site/content/paths.yaml")) as {
     families: { id: string; title: string; paths: string[] }[];
@@ -282,6 +286,7 @@ export function compile(
       paths,
       topics,
       routes: [],
+      courses: [],
     },
     topicsOf,
     missing,

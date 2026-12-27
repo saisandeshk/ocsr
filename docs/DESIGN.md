@@ -30,7 +30,7 @@ Empty (says what goes here and offers the first step), loading (keeps the layout
 
 ## Keyboard
 
-Everything works without a mouse, focus is always visible, Esc goes back one step, arrow keys move inside lists, tabs and trees. New shortcuts are commands. Do not take keys the editor needs. Mod+K search, Mod+L open a link, Mod+Enter run, Mod+Shift+Enter record, F5 debug, Alt+1/2/3 what to show, Alt+[ ] sources, F6 between what one reads and the code, Alt+J K L the video.
+Everything works without a mouse, focus is always visible, Esc goes back one step, arrow keys move inside lists, tabs and trees. New shortcuts are commands. Do not take keys the editor needs. Mod+K search, Mod+L open a link, Mod+Enter run, Mod+Shift+Enter record, F5 debug, Alt+1/2/3 what to show, Alt+[ ] sources, F6 between what one reads and the code, Alt+J K L the video, Alt+G on to whatever comes next. A page that is a list has numbers in its margin (`ui/quick.ts`), and a button that has a key says so to `tip`, for whoever holds Alt.
 
 ## Words
 

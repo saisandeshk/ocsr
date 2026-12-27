@@ -6,7 +6,7 @@
   const n = $derived(review.waiting);
 </script>
 
-<button class="entry" onclick={() => go("/review")}>
+<button class="entry" data-quick onclick={() => go("/review")}>
   <GalleryVerticalEnd size={16} strokeWidth={1.75} /><span class="cut">
     <b>{n} {n === 1 ? "question" : "questions"}</b>
     from what you have learned

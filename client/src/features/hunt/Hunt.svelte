@@ -9,7 +9,7 @@
   import type { Source } from "../../../../shared/types";
   import { api, enc } from "../../core/api";
   import { progress } from "../../core/atlas.svelte";
-  import { run } from "../../core/commands.svelte";
+  import { command, run } from "../../core/commands.svelte";
   import { desk, openLink } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
   import { look, prefs } from "../../core/prefs.svelte";
@@ -19,6 +19,7 @@
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { checker } from "../practice/checker.svelte";
+  import { here } from "../route/route.svelte";
   import { openDoc } from "../search/open";
   import { openIn } from "../topic/topic";
   import Change from "./Change.svelte";
@@ -159,6 +160,21 @@
   $effect(() => {
     if (active && view && desk.takes(source.id)) view.focus({ preventScroll: true });
   });
+  $effect(() => {
+    // On a route the same key goes on with that.
+    const next = active && !here.route && h?.end && h.next;
+    if (!next) return;
+    return untrack(() =>
+      command({
+        id: "hunt.on",
+        title: "Go on to the next mistake",
+        group: "Practice",
+        keys: "Alt+G",
+        icon: Bug,
+        run: () => openHunt(next.id),
+      }),
+    );
+  });
 </script>
 
 {#snippet task(h: HuntPage)}<article class="lesson">
@@ -209,7 +225,14 @@
               It comes back on {day(end.due)}, for you to find it yourself.
             </p>{/if}
           <div class="do">
-            {#if h.next}<Button look="path" size="l" icon={ArrowRight} onclick={() => openHunt(h!.next!.id)}>
+            {#if h.next}<Button
+                look="path"
+                size="l"
+                icon={ArrowRight}
+                keys={here.route ? "" : "Alt+G"}
+                label="On to the next one"
+                onclick={() => openHunt(h!.next!.id)}
+              >
                 <span class="cut">Next: {h.next.title}</span>
               </Button>{/if}{#if h.read}<Button look="quiet" size="l" onclick={() => read(h!.read!.ref)}>
                 Read about it

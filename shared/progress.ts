@@ -36,7 +36,8 @@ export function apply(old: Mark | undefined, change: Change, now = Date.now()): 
 export const lessonsOf = (t: Topic) => t.parts.flatMap((p) => p.lessons);
 export const tasksOf = (t: Topic) => [...t.projects.flatMap((p) => p.steps), ...t.practice.flatMap((s) => s.problems)];
 const LATE = 3 * 86_400_000;
-const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** "1 lesson", "12 lessons". */
+export const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** The rules, whole:
  *  known     you said so; or every lesson is read and, when there is something to build or solve, one of those is done.

@@ -15,6 +15,7 @@
   import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import { around, layers, links } from "../map/layout";
+  import { openRoute, routeOf } from "../route/route.svelte";
   import Junction from "./Junction.svelte";
   import { pieces } from "./prose";
   import Station from "./Station.svelte";
@@ -276,6 +277,11 @@
                               />{/if}
                           </button>
                         </li>{/each}
+                      {#if s.id === "learn"}{const c = $derived(routeOf(g.id.split("/")[0]))}{#if c}<li class="whole">
+                            <button onclick={() => (desk.ws ? void openRoute(c) : go("/route/" + c.id))}>
+                              The whole course: {c.title}<ArrowRight size={13} strokeWidth={1.75} />
+                            </button>
+                          </li>{/if}{/if}
                       <li class="all">
                         <button onclick={() => whole(s.id, g)}>
                           {n === g.rows.length ? "Mark none of these as done" : "Mark all as done"}
@@ -523,6 +529,18 @@
   .tick:hover {
     color: var(--ink);
   }
+  .whole button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 30px;
+    color: var(--ink-3);
+    font: 400 13px/1.4 var(--sans);
+  }
+  .whole button:hover {
+    color: var(--ink);
+  }
   .all {
     opacity: 0;
   }
@@ -539,7 +557,8 @@
   .all button:hover {
     color: var(--ink);
   }
-  ol .all:hover {
+  ol .all:hover,
+  ol .whole:hover {
     background: none;
   }
   .shelf li {

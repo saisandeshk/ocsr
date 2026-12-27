@@ -25,8 +25,41 @@ async function example() {
   await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
   go("/w/" + id);
 }
-/** `day` is its name, too. `line`: some of it, for the front page, where there is room for forty letters. */
+/** `day` is its name, too: a second one on the same day has its time as well. `line`: some of it, for the front page, where there is
+ *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
+  {
+    day: "2026-12-27T19:00",
+    line: "whole courses, practice, quick keys",
+    things: [
+      {
+        title: "Your courses, from beginning to end",
+        keys: "Alt+U",
+        text: "Every course has a page: its parts, what each lesson is about, how far you are, and the way on. It stays beside you while you read, and every lesson leads back to it. What you read in a course counts on the map, and the other way round.",
+        try: { label: "Open the courses", run: () => go("/courses") },
+      },
+      {
+        title: "All practice in one place",
+        keys: "Alt+P",
+        text: "Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and Surprise me picks one for you. The parts of a course say what to practise them with.",
+        try: { label: "Open practice", run: () => go("/practice") },
+      },
+      {
+        title: "One key goes on",
+        keys: "Alt+G",
+        text: "To the next lesson, problem, step or mistake, wherever you are. What you were reading is ticked off with that. On the front page it takes you back into your last course.",
+      },
+      {
+        title: "The front page without a mouse",
+        text: "The numbers in the margin are keys: Alt and 1 opens the first line. The arrows go through all of them, out of the field and back.",
+        try: { label: "Go there", run: () => go("/") },
+      },
+      {
+        title: "Hold Alt to see the keys",
+        text: "Hold it for a moment, anywhere, and every button shows its key. Let go, and they are gone.",
+      },
+    ],
+  },
   {
     day: "2026-12-27",
     line: "courses as routes, walks through code",

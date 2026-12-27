@@ -239,6 +239,7 @@ export type RouteLink = Omit<CourseLink, "url"> & {
   to?: Spot;
 };
 export type RouteStage = {
+  /** Of a course: the number of the part. */ no?: string;
   title: string;
   text: string;
   /** What one has made at its end. */ gives: string;
@@ -255,6 +256,9 @@ export type Route = {
   /** The line whose color it has. */ path: string;
   stages: RouteStage[];
   /** Routes that go on from its end. */ then: string[];
+  /** Set for a course of the material: its parts are the stages, and its lessons the steps. */ course?: {
+    more: CourseInfo["more"];
+  };
   /** Set for a route of one's own: the page it was made from, and when it was last changed. Such a route has no texts, and its
    *  steps have no station. */ own?: { url?: string; changed: number; without: LinkKind[] };
 };
@@ -275,12 +279,21 @@ export type RouteDraft = {
     steps: { key?: string; title: string; as?: string; no?: string; what?: What; links: Omit<RouteLink, "key">[] }[];
   }[];
 };
+/** A course of the material from its first lesson to its last, as it was written. */
+export type CourseInfo = {
+  id: string;
+  title: string;
+  /** What it is about, in a sentence or two. */ text: string;
+  parts: { no: number; title: string; text: string; lessons: LessonRef[] }[];
+  /** What it has besides its lessons: about it, and its appendices. */ more: { ref: string; title: string }[];
+};
 export type Atlas = {
   built: number;
   families: { id: string; title: string }[];
   paths: Path[];
   topics: Record<string, Topic>;
   routes: Route[];
+  courses: CourseInfo[];
 };
 
 /* ── Lessons, exercises and problems, ready to show ──────────────────────── */

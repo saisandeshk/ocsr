@@ -59,6 +59,7 @@ export const tip =
   (what: string | [string, string], more = "") =>
   (node: HTMLElement) => {
     const [text, keys] = Array.isArray(what) ? what : [what, more];
+    if (keys) node.dataset.keys = keys;
     if (!text && !keys) return;
     const enter = (e: PointerEvent) => {
       clearTimeout(timer);
@@ -71,5 +72,6 @@ export const tip =
     return () => {
       node.removeEventListener("pointerenter", enter);
       for (const e of ["pointerleave", "pointerdown", "click"]) node.removeEventListener(e, hide);
+      delete node.dataset.keys;
     };
   };

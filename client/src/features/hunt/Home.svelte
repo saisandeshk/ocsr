@@ -7,7 +7,7 @@
   const t = $derived(hunts.today);
 </script>
 
-{#if t}<button class="entry" onclick={() => openHunt(t.hunt.id)}>
+{#if t}<button class="entry" data-quick onclick={() => openHunt(t.hunt.id)}>
     <Bug size={16} strokeWidth={1.75} /><span class="cut">
       {#if t.says}<Said text={t.says} />{:else}<b>Find the mistake:</b> {t.hunt.title}{/if}
     </span><small>{t.says ? (t.hunt.state === "found" ? "Found" : "Shown") : langName[t.hunt.lang]}</small>

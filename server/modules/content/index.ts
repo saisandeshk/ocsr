@@ -159,6 +159,10 @@ export default function (app: App) {
     if (c.query("v") === version()) c.forGood();
     return lib.atlas;
   });
+  app.route("GET", "/api/course/:id", (c) => {
+    if (c.query("v") === version()) c.forGood();
+    return { lines: lib.linesOf(c.params.id) };
+  });
   app.route("GET", "/api/content", state);
   app.route("POST", "/api/content/refresh", async () => {
     await bring(true);

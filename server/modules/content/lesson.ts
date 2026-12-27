@@ -15,7 +15,7 @@ export function lessonText(lines: string[], l: Pick<Lesson, "start" | "end">): s
   return lift(out.join("\n")) + "\n";
 }
 export const fences = (nodes: Node[]): Fence[] => [...walk(nodes)].filter((n) => n.t === "fence");
-export const nodesOf = (lines: string[], l: Lesson) => parse(lessonText(lines, l));
+export const nodesOf = (lines: string[], l: Pick<Lesson, "start" | "end">) => parse(lessonText(lines, l));
 
 export type Place = { course: Course; link: Options["link"]; figure: Options["figure"]; topics: string[] };
 const at = (l?: Lesson): LessonRef | undefined => l && { ref: l.ref, no: l.no, title: l.title };
@@ -98,6 +98,34 @@ const row = (ref: string, no: string, title: string, why = "") =>
 const list = (title: string, rows: string[]) =>
   `<section class="sec" data-sec="lessons">\n<h2 id="lessons">${title}</h2>\n<ul class="lessons">\n${rows.join("")}</ul></section>\n`;
 
+/** The source's own table of a part gives each lesson its line. */
+function tableOf(lines: string[]) {
+  const out = new Map<string, string>();
+  for (const x of lines) {
+    const m = /^\|\s*([\d.]+)\s*\|\s*\[[^\]]*\]\(#[^)]+\)\s*\|\s*(.*?)\s*\|\s*$/.exec(x);
+    if (m) out.set(m[1], m[2]);
+  }
+  return out;
+}
+/** Every lesson of a course in one line: the one from the table of its part, or else the sentence it begins with. */
+export function linesOf(where: Place, read: (file: string) => string[]): Record<string, string> {
+  const show = new Show({ link: where.link, figure: where.figure });
+  const say = (nodes: Node[]) => show.line(nodes.flatMap((n) => (n.t === "text" ? n.kids : [])));
+  const out: Record<string, string> = {};
+  for (const p of where.course.parts) {
+    const lines = read(p.file);
+    const table = tableOf(lines.slice(0, p.lessons[0]?.start));
+    for (const l of p.lessons) {
+      const next = lines.findIndex((x, i) => i > l.start && i < l.end && /^###\s/.test(x));
+      const text = table.has(l.no)
+        ? say(parse(table.get(l.no)!))
+        : say(takeLead(nodesOf(lines, { start: l.start, end: next < 0 ? l.end : next })).slice(0, 1));
+      if (text) out[l.ref] = text;
+    }
+  }
+  return out;
+}
+
 export async function pageDoc(where: Place, page: Page | CoursePart, lines: string[]): Promise<Doc> {
   const { course } = where;
   const part = "lessons" in page ? page : null;
@@ -112,13 +140,9 @@ export async function pageDoc(where: Place, page: Page | CoursePart, lines: stri
         ? heads.find((h) => h.text === "Course Contents")?.line
         : undefined,
   );
-  const lines1 = new Map<string, string>();
+  const lines1 = part ? tableOf(text) : new Map<string, string>();
   if (part) {
-    // The list of lessons is drawn from what there is; the source's own table gives each its line.
-    for (const x of text) {
-      const m = /^\|\s*([\d.]+)\s*\|\s*\[[^\]]*\]\(#[^)]+\)\s*\|\s*(.*?)\s*\|\s*$/.exec(x);
-      if (m) lines1.set(m[1], m[2]);
-    }
+    // The list of lessons is drawn from what there is.
     let skip = false;
     text = text.filter((x) => {
       const h = /^##\s+(.*?)\s*$/.exec(x)?.[1];

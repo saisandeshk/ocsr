@@ -12,11 +12,13 @@
   import { fail } from "../../core/toast.svelte";
   import Button from "../../ui/Button.svelte";
   import Lazy from "../../ui/Lazy.svelte";
+  import { quick, step } from "../../ui/quick";
   import { goal } from "../map/goal.svelte";
   import { onward } from "../map/graph";
   import Lines from "../map/Lines.svelte";
   import OnRoute from "../route/Home.svelte";
   import { routeOf } from "../route/route.svelte";
+  import OnShelf from "../shelf/Home.svelte";
   import Station from "../topic/Station.svelte";
   import { nextStep } from "../topic/topic";
   import Recent from "./Recent.svelte";
@@ -26,8 +28,7 @@
   void loadProgress();
   let list = $state.raw<WorkspaceCard[] | null>(null);
   let error = $state("");
-  let start = $state<Start>();
-  let recent = $state<Recent>();
+  let page = $state<HTMLElement>();
   // What was last changed in the workspace you came from is on its way; the list waits for it.
   const load = () =>
     desk
@@ -122,7 +123,7 @@
 
 <div class={["home", { fresh, alone: !!roadmap.error }]}>
   <div class="spread">
-    <div class="col">
+    <div class="col" bind:this={page} {@attach quick()}>
       {#if list || error}
         {#if error}<div class="bad" role="alert">
             <CircleAlert size={16} />
@@ -159,12 +160,12 @@
               Continue<kbd>↵</kbd>
             </Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
-        <Start bind:this={start} list={list ?? []} big={fresh} onenter={resume} ondown={() => recent?.focus()} />
+        <Start list={list ?? []} big={fresh} onenter={resume} />
         {#snippet today()}{#if waiting.length}<section aria-label="Today">
               <h2 class="label">Today</h2>
               {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
             </section>{/if}{/snippet}
-        {#if !fresh}{@render today()}{/if}
+        {#if !fresh}<OnShelf topic={last?.topic} />{@render today()}{/if}
         {#if goal.route}<OnRoute route={goal.route} />
         {:else if goal.id && !next.length}<section class="there" aria-label="Your goal">
             <p>You know everything on the way to <b>{goal.title}</b>.</p>
@@ -191,7 +192,7 @@
             <ol>
               {#each next as t, i (t.id)}{const s = $derived(standingOf(t.id).state)}
                 <li class={{ past: !goal.id && !i && s !== "new" }} data-path={goal.id ? t.paths[0] : line.id}>
-                  <button onclick={() => go("/topic/" + t.id)}>
+                  <button data-walk onclick={() => go("/topic/" + t.id)}>
                     <Station state={s} size={16} ground="var(--bg)" /><span>{t.title.replace(/ \(.*\)$/, "")}</span>
                   </button>
                 </li>{/each}
@@ -215,9 +216,9 @@
             </ul>
           </section>{/if}
         <!-- Whoever is here for the first time needs a beginning first. -->
-        {#if fresh}{@render today()}{:else}<Lazy load={week} />{/if}
+        {#if fresh}<OnShelf />{@render today()}{:else}<Lazy load={week} />{/if}
 
-        {#if rest.length}<Recent bind:this={recent} list={rest} onchange={change} onup={() => start?.focus()} />{/if}
+        {#if rest.length}<Recent list={rest} onchange={change} onup={() => page && step(page, -1)} />{/if}
       {/if}
     </div>
     <div class="map">

@@ -1,5 +1,6 @@
 // The roadmap, loaded once: lines, stations and what is in each. And what the reader has done with them.
 import type { Atlas, Path, Route, Topic } from "../../../shared/types";
+import { coursesOf } from "../../../shared/courses";
 import { apply, standing, type Change, type Mark, type Marks, type Standing } from "../../../shared/progress";
 import { api, type ApiError } from "./api";
 import { desk } from "./desk.svelte";
@@ -13,6 +14,8 @@ class Roadmap {
   /** Routes of one's own (server/modules/courses). They are there without the map too. */
   own = $state.raw<Route[] | null>(null);
   routes = $derived([...(this.own ?? []), ...(this.atlas?.routes ?? [])]);
+  /** The courses of the material, as routes from their first lesson to their last. */
+  courses = $derived(this.atlas ? coursesOf(this.atlas) : []);
   private lines = $derived(new Map(this.atlas?.paths.map((p) => [p.id, p])));
   private coming: Promise<void> | null = null;
   private asked = 0;

@@ -16,12 +16,12 @@ import { planCourse, recordOf, type CellFiles, type Plan } from "./cells.ts";
 import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
 import { exerciseDoc, projectDoc, readOser, readOwn, type ExerciseAt, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
-import { fences, lessonDoc, nodesOf, pageDoc, type Faults } from "./lesson.ts";
+import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 9;
+const FORMAT = 12;
 const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(at: ExerciseAt): Extras {
@@ -73,6 +73,7 @@ export class Library {
   private plans = new Map<string, Promise<Plans>>();
   private lines = new Map<string, string[]>();
   private figures = new Map<string, Figure | null>();
+  private saidOf = new Map<string, Record<string, string>>();
   private cases: Record<string, Case[]>;
   private own = new Folder(root, ["content/exercises"], true);
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
@@ -150,6 +151,7 @@ export class Library {
     this.plans.clear();
     this.lines.clear();
     this.figures.clear();
+    this.saidOf.clear();
     for (const course of this.index.courses)
       if (!course.hidden) {
         for (const p of course.pages) this.places.set(p.ref, { page: p, course });
@@ -185,6 +187,23 @@ export class Library {
       compile({ roadmap: null, ...parts }, this.links);
     const ways = this.sure("The routes", () => readRoutes(made.atlas));
     made.atlas.routes = ways?.routes ?? [];
+    made.atlas.courses = courses
+      .filter((c) => !c.hidden)
+      .map((c) => ({
+        id: c.id,
+        title: c.title,
+        text: c.text,
+        parts: c.parts.map((p) => ({
+          no: p.number,
+          title: p.title,
+          text: p.text,
+          lessons: p.lessons.map(({ ref, no, title }) => ({ ref, no, title })),
+        })),
+        more: c.pages.map((p) => ({
+          ref: p.ref,
+          title: p.letter && !/^appendix/i.test(p.title) ? `Appendix ${p.letter}: ${p.title}` : p.title,
+        })),
+      }));
     made.missing.push(...(ways?.missing ?? []));
     return { courses, oser, own, trentorch, units, ...made };
   }
@@ -301,6 +320,19 @@ export class Library {
     writeFileSync(f + ".new", JSON.stringify(plans));
     renameSync(f + ".new", f);
     return plans;
+  }
+
+  /** What each lesson of a course is about, in one line. */
+  linesOf(id: string) {
+    const course = this.courses.get(id);
+    if (!course || course.hidden) throw new Fail(404, "There is no such course.");
+    let l = this.saidOf.get(id);
+    if (!l) {
+      const link = () => ({ kind: "dead" as const, why: "" });
+      l = linesOf({ course, link, figure: () => null, topics: [] }, (file) => this.text(course, file));
+      this.saidOf.set(id, l);
+    }
+    return l;
   }
 
   /** Those that were made for the reader come from their own folder (modules/made). */

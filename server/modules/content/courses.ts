@@ -1,14 +1,20 @@
 // The shape of the courses, read from their files: parts, lessons, appendices, and where every heading ends up.
 // The rules are those of the course repository's own tools (AGENTS.md, tools/fpa), so an anchor means the same here.
 import { posix } from "node:path";
+import { readable } from "../../../shared/tex.ts";
 import type { Tree } from "./sources.ts";
 
 export type Lesson = { ref: string; no: string; title: string; start: number; end: number };
 export type Page = { ref: string; file: string; title: string; no?: string; letter?: string };
-export type CoursePart = Page & { number: number; lessons: Lesson[] };
+export type CoursePart = Page & {
+  number: number;
+  lessons: Lesson[];
+  /** What it is about, in a sentence or two. */ text: string;
+};
 export type Course = {
   id: string;
   title: string;
+  /** What it is about, in a sentence or two. */ text: string;
   hidden: boolean;
   parts: CoursePart[];
   pages: Page[];
@@ -66,6 +72,57 @@ export function headings(lines: string[]): Heading[] {
   return out;
 }
 
+/** As much of a text as there are whole sentences in `most` signs. */
+function sentences(text: string, most = 230) {
+  let out = "";
+  for (const s of text.split(/(?<=[.!?])(?<!\b\p{Lu}\.)\s+(?=[\p{Lu}`“"(])/u)) {
+    if (out && out.length + s.length >= most) break;
+    out += (out && " ") + s;
+  }
+  return out.length <= most + 90 ? out : out.slice(0, most).replace(/[\s,;:]+\S*$/, "") + " …";
+}
+/** The words of a line without what only its page needs: links, stress, formulas. Code stays code. */
+const words = (md: string) =>
+  md
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\$([^$]+)\$/g, (_, x) => readable(x))
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[\s(“])[*_]([^*_]+)[*_](?=[\s).,;:!?”]|$)/g, "$1$2")
+    .replace(/\s+/g, " ")
+    .trim();
+const capital = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
+/** What a page begins with: its one sentence, where it has such a box, or else its first paragraph, wherever that stands. */
+function opening(lines: string[]) {
+  const box = lines.findIndex((x) => /^>\s*\*\*In one sentence\*\*/i.test(x));
+  const two = lines.findIndex((x) => /^##\s/.test(x));
+  if (box >= 0 && (two < 0 || box < two)) {
+    const rest = lines.slice(box).map((x) => /^>\s?(.*)$/.exec(x)?.[1]);
+    const text = rest.slice(0, rest.indexOf(undefined) < 0 ? undefined : rest.indexOf(undefined)).join(" ");
+    return sentences(words(text.replace(/^\*\*In one sentence\*\*\s*[:—-]?/i, "")));
+  }
+  const end = lines.findIndex((x) => /^##\s+(The lessons|(Course )?Contents|The .*parts)\s*$/i.test(x));
+  const first = lines.findIndex((x) => /^[^\s#>|*<\-`]/.test(x) && !/^\d+[.)]\s/.test(x));
+  if (first < 0 || (end >= 0 && end < first)) return "";
+  const rest = lines.slice(first);
+  const stop = rest.findIndex((x) => !x.trim());
+  return sentences(words(rest.slice(0, stop < 0 ? undefined : stop).join(" ")).replace(/^Welcome[.!]\s+/, ""));
+}
+/** What the course says of a part where it lists them: behind the link to it, in a list or in a table. */
+function said(readme: string[], file: string) {
+  for (const x of readme) {
+    if (/^##\s+Course Contents/.test(x)) return "";
+    const at = x.indexOf(`](${file})`);
+    // In a sentence the link may stand anywhere, and what follows is about something else.
+    if (at < 0 || !/^[\s\-*|\d.]*$/.test(x.slice(0, x.lastIndexOf("[", at)))) continue;
+    const rest = x
+      .slice(at + file.length + 3)
+      .replace(/^[\s*|:—–-]+|[\s|]+$/g, "")
+      .replace(/\s*\*References?:.*$/, "");
+    if ((rest.match(/\p{L}{2,}/gu) ?? []).length > 2) return sentences(capital(words(rest)));
+  }
+  return "";
+}
+
 export function readCourse(tree: Tree, id: string, hidden: boolean): Course {
   const base = `courses/${id}/`;
   const files = tree
@@ -74,7 +131,9 @@ export function readCourse(tree: Tree, id: string, hidden: boolean): Course {
     .filter((f) => !f.includes("/") && f.endsWith(".md"));
   const texts = tree.many(files.map((f) => base + f));
   const lines = (f: string) => texts.get(base + f)!.split("\n");
-  const course: Course = { id, title: id, hidden, parts: [], pages: [], anchors: {} };
+  const course: Course = { id, title: id, text: "", hidden, parts: [], pages: [], anchors: {} };
+  const readme = files.includes("README.md") ? lines("README.md") : [];
+  course.text = opening(readme);
   for (const f of files
     .filter((f) => /^(?:part|module)-\d+-[a-z0-9-]+\.md$/.test(f))
     .sort((a, b) => parseInt(a.split("-")[1]) - parseInt(b.split("-")[1]))) {
@@ -93,6 +152,7 @@ export function readCourse(tree: Tree, id: string, hidden: boolean): Course {
       no: `Part ${number}`,
       title: m?.[2] ?? h1?.text ?? f,
       lessons: [],
+      text: said(readme, f) || opening(text),
     };
     const all = new Slugger();
     const at: Course["anchors"][string] = (course.anchors[f] = {});

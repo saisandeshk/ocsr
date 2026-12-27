@@ -39,7 +39,9 @@ What you bring along yourself is worked with like a lesson that was written for 
 - **Quiz me** (`Alt+Shift+Q`). Three questions about the chapter you have just heard, the section you have just read, or all of it. You answer in your own words, and it says what was right, what is missing, and where that is explained: one click leads back to the second or the paragraph. What you missed comes back in your reviews.
 - **Give me an exercise** (`Alt+P`). A small task made from what is in front of you, in Python or C, with a starting point and tests. The tests have been tried on a solution before you see them, and on the empty start, where they have to fail. After it comes the same, one step harder.
 - **Stay beside me.** After every check, one sentence about where to look, as somebody would say it who sits next to you. For exercises you get a hint and never the solution.
+- **All practice in one place** (`Alt+P` on the front page). Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and **Surprise me** picks one for you.
 - **Find the mistake.** 2,085 programs that somebody else has written, each with one mistake in it. Read them, watch them run, find it and mend it, as with any program that does not work.
+- **Courses from beginning to end** (`Alt+U`). Every course that comes with the desk has a page with its parts, what each lesson is about and how far you are. It stays beside you while you read. The same lessons stand at the stations of the map, and what you read in one place counts in the other.
 - **A map of computer science** with lessons, exercises and tests for its topics, notes that lead back to where you took them, and short reviews of what you are about to forget. What you solved comes back too, weeks later, from the empty starter.
 - **Routes, for the question "and what do I do now?"** Seven ways through the map, put together by hand, with a few steps each, and something you have made at the end of every stage. A step says what to do and what to look out for, takes only the stretch of a lesson that you need, and is done when its tests pass. The first route is for whoever does not know yet where to go: one book, and six small programs for it, each from another corner of the field.
 - **It knows every other way too.** Choose where you want to get, told as what you will be able to do there, and mark what you know already. The desk plans the stations in between, and the front page always shows the next one. **Your days** lists what you read, solved, watched and wrote, and leads back to each.
@@ -119,13 +121,16 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `Alt+Q` | ask about what is in front of you |
 | `Alt+Shift+Q` | be asked about it |
 | `Alt+Shift+G` | be shown around in the code |
-| `Alt+P` | an exercise made from it |
+| `Alt+P` | an exercise made from it; on the front page, all there is to practise |
+| `Alt+G` | on to the next lesson, problem, step or mistake |
+| `Alt+U` | the courses |
 | `Alt+Shift+O` | put the imports in order: add what is missing, take out what nobody uses |
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |
+| hold `Alt` | every button shows its key; on the front page, `Alt` and a number opens a line |
 
 When there is a new version, an **Update** button appears on the front page. The new version is built and tried beside the one you are using, and if it does not work here you keep the one you had.
 
