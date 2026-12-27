@@ -235,6 +235,16 @@ describe(
         ["did not come", "/", 9],
       ] as [string, string, number?][]) {
         await open(path, port);
+        // First of all: after twelve seconds the desk says by itself that a page does not come, and has the keys anyway.
+        if (!port) {
+          click(page);
+          await wait(200);
+          x("key", "Escape");
+          await wait(600);
+          const had = now();
+          type("k");
+          assert.equal((await text(had + "k")).length, had.length + 1, `${how}: Esc leads to the code`);
+        }
         click(page);
         await wait(300);
         x("key", "alt+1");
@@ -249,14 +259,6 @@ describe(
         await shows("code", `${how}: Ctrl+K, and what is typed then`);
         x("key", "alt+2");
         await shows("both", `${how}: and back`);
-        if (port) continue; // there one stands in the desk already
-        click(page);
-        await wait(300);
-        x("key", "Escape");
-        await wait(700);
-        const had = now();
-        type("k");
-        assert.equal((await text(had + "k")).length, had.length + 1, `${how}: Esc leads to the code`);
         if (path !== "/loop") continue;
         click(page);
         await wait(200);
