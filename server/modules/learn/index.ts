@@ -124,10 +124,10 @@ export class Learn {
         o.about ? JSON.stringify(o.about) : null,
       );
   }
-  /** A lesson has been read: its questions join from tomorrow. */
+  /** A lesson has been read, or a problem solved: its questions join from tomorrow. */
   async read(ref: string) {
     const d = await this.lib.doc(ref).catch(() => null);
-    if (!d?.questions.length || d.kind === "problem") return;
+    if (!d?.questions.length) return;
     const from = morning() + DAY;
     this.db.exec("begin");
     try {
@@ -448,11 +448,12 @@ export default function (app: App) {
   again(app, morning);
   const seen = new Set<string>();
   app.on("progress", (e) => {
-    for (const [ref, m] of Object.entries<any>(e.marks ?? {}))
-      if (m?.read && Date.now() - m.read < 60_000 && !seen.has(ref + m.read)) {
-        seen.add(ref + m.read);
-        void learn.read(ref).catch((x) => app.log("Reviews:", x.message));
-      }
+    for (const [ref, m] of Object.entries<any>(e.marks ?? {})) {
+      const at = Math.max(m?.read ?? 0, m?.passed ?? 0);
+      if (Date.now() - at > 60_000 || seen.has(ref + at)) continue;
+      seen.add(ref + at);
+      void learn.read(ref).catch((x) => app.log("Reviews:", x.message));
+    }
   });
   app.route("GET", "/api/review", () => learn.summary());
   app.route("GET", "/api/review/session", (c) =>

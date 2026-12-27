@@ -5,6 +5,7 @@ import { parse as yaml } from "yaml";
 import type { Doc, LessonRef } from "../../../shared/types.ts";
 import type { Target } from "./courses.ts";
 import { slug } from "./courses.ts";
+import { review } from "./exercise.ts";
 import { faults, fences } from "./lesson.ts";
 import { inline, parse, parseInfo, plain, type Node } from "./markdown.ts";
 import { ready } from "./paint.ts";
@@ -17,6 +18,18 @@ export type TrenTorch = { problems: Record<string, ProblemAt>; sections: Record<
 const base = "TrenTorch_Web/data/app_data/";
 /** Where the files of a problem lie. */
 export const folderOf = (p: ProblemAt) => `${base}${p.dir}/`;
+/** Some were worked over for this desk: what lies in this folder of ours, under the name of the problem, stands in place of
+ *  TrenTorch's own file. The programs with a mistake (modules/hunts) are still made from TrenTorch's. */
+const ours = (ref: string) => `content/problems/${ref.slice("trentorch/".length)}/`;
+const filesAt = (p: ProblemAt, tree: Tree, own: Tree) => {
+  const at = (f: string): [Tree, string] =>
+    own.has(ours(p.ref) + f) ? [own, ours(p.ref) + f] : [tree, folderOf(p) + f];
+  return {
+    has: (f: string) => ((t, x) => t.has(x))(...at(f)),
+    read: (f: string) => ((t, x) => t.read(x))(...at(f)),
+    reworked: own.has(ours(p.ref) + "README.md"),
+  };
+};
 const web = "TrenTorch_Web/processes/";
 const LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
 const unquote = (s = "") =>
@@ -25,7 +38,7 @@ const unquote = (s = "") =>
     .replace(/^'(.*)'$/, (_, x) => x.replaceAll("''", "'"))
     .replace(/^"(.*)"$/, "$1");
 
-export function readTrenTorch(tree: Tree): TrenTorch {
+export function readTrenTorch(tree: Tree, own: Tree): TrenTorch {
   const files = new Set(tree.list(base));
   const dirs = [...files]
     .filter((f) => f.endsWith("/README.md") && files.has(f.replace("README.md", "starter.py")))
@@ -47,12 +60,14 @@ export function readTrenTorch(tree: Tree): TrenTorch {
           .replace(/^./, (c) => c.toUpperCase());
   };
   for (const d of dirs) {
-    const head = /^---\n([\s\S]*?)\n---/.exec(texts.get(`${base}${d}/README.md`)!)?.[1] ?? "";
+    const headOf = (text = "") => /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+    let head = headOf(texts.get(`${base}${d}/README.md`));
     const get = (k: string) => unquote(new RegExp(`^${k}:(.*)$`, "m").exec(head)?.[1]);
     const stem = d.split("/").pop()!.replace(/^\d+-/, "");
     let ref = `trentorch/${get("name") || stem}`;
     if (out.problems[ref]) ref = `trentorch/${stem}`;
     for (let n = 2; out.problems[ref]; n++) ref = `trentorch/${stem}-${n}`;
+    if (own.has(ours(ref) + "README.md")) head = headOf(own.read(ours(ref) + "README.md"));
     out.problems[ref] = {
       ref,
       dir: d,
@@ -155,11 +170,10 @@ const splitSql = (text: string): [string, string] => {
 };
 type File = NonNullable<Doc["files"]>[number];
 
-function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree): File[] {
-  const at = folderOf(p);
-  const read = (f: string) => tree.read(at + f);
+function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree): File[] {
+  const { has, read } = filesAt(p, tree, own);
   const tests = (path: string, text: string): File => ({ path, text, role: "tests" });
-  const solved = tree.has(at + "solution.py") ? read("solution.py") : "";
+  const solved = has("solution.py") ? read("solution.py") : "";
   const starter = read("starter.py");
   const me = p.ref.slice("trentorch/".length);
   if (p.kind === "sql") {
@@ -178,7 +192,7 @@ function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree): File[] {
     for (const [, name] of text.matchAll(/load_solution\(\s*["']([\w-]+)["']\s*\)/g)) {
       const q = t.problems[`trentorch/${name}`];
       if (q && name !== me && !others.has(name)) {
-        const s = tree.read(`${base}${q.dir}/solution.py`);
+        const s = filesAt(q, tree, own).read("solution.py");
         others.set(name, s);
         follow(s);
       }
@@ -249,6 +263,10 @@ export function blocks(show: Show, nodes: Node[]): string {
       flush();
       out += show.code(b, d);
       i += 3;
+    } else if (a.t === "fence" && b?.t === "fence" && /^text output\b/.test(b.info)) {
+      flush();
+      out += show.code(a, b);
+      i++;
     } else if (a.t === "fence" && /^python/.test(a.info) && b?.t === "fence" && /^cpp/.test(b.info)) {
       flush();
       out += show.code(a) + `<details class="answer"><summary>The same in C++</summary>\n${show.code(b)}</details>\n`;
@@ -264,17 +282,17 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 };
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
-export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics: string[]): Promise<Doc> {
-  const at = folderOf(p);
-  const text = tree.read(at + "README.md");
+export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree, topics: string[]): Promise<Doc> {
+  const { has, read, reworked } = filesAt(p, tree, own);
+  const text = read("README.md");
   const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
   const meta = (head ? yaml(tidy(head[1])) : {}) as Record<string, any>;
-  const own = parts(text.slice(head?.[0].length ?? 0));
-  const statement = [...(own[""] ?? []), ...(own.statement ?? [])];
+  const page = parts(text.slice(head?.[0].length ?? 0));
+  const statement = [...(page[""] ?? []), ...(page.statement ?? [])];
   const cut = statement.findIndex((n) => n.t === "head" && /^Hints$/i.test(plain(n.kids)));
   const end = cut < 0 ? -1 : statement.findIndex((n, i) => i > cut && n.t === "head");
   const hinted = cut < 0 ? [] : statement.splice(cut, (end < 0 ? statement.length : end) - cut);
-  const cases = p.kind === "cases" ? (JSON.parse(tree.read(at + "problem.json")) as { hints?: string[] }) : null;
+  const cases = p.kind === "cases" ? (JSON.parse(read("problem.json")) as { hints?: string[] }) : null;
   const hints: Node[] = [
     ...hinted.filter((n) => n.t === "details"),
     ...[...(cases?.hints ?? []), ...(typeof meta.hint === "string" ? [meta.hint] : [])].map((h, i): Node => ({
@@ -283,13 +301,14 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics:
       kids: parse(h),
     })),
   ];
-  let theory = own.theory ?? [];
+  let theory = page.theory ?? [];
   if (!theory.length && meta.theory)
     theory = theoryOf(tree, `${base}${p.dir.split("/").slice(0, 2).join("/")}/theory.md`, String(meta.theory));
-  const files = filesOf(t, p, tree);
+  const later = page.afterwards ?? [];
+  const files = filesOf(t, p, tree, own);
   const schema = files.find((f) => f.path === "schema.sql");
   await ready([
-    ...fences([...statement, ...theory, ...hints]).map((f) => parseInfo(f.info).lang),
+    ...fences([...statement, ...theory, ...hints, ...later]).map((f) => parseInfo(f.info).lang),
     ...(schema ? ["sql"] : []),
   ]);
   const show = new Show({ link: link(t, p, headIds([...statement, ...theory])) });
@@ -314,9 +333,9 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics:
         .join(""),
     );
   if (theory.length) html += section(show, "theory", "Theory", () => blocks(show, theory));
-  const refs = tree.has(at + "references.json")
-    ? (JSON.parse(tree.read(at + "references.json")) as { title: string; url: string }[])
-    : [];
+  // What stays when it is solved. From then on these come back in the reviews.
+  if (later.length) html += section(show, "check", "Once it works", () => review(show, later));
+  const refs = has("references.json") ? (JSON.parse(read("references.json")) as { title: string; url: string }[]) : [];
   if (refs.length)
     html += section(
       show,
@@ -335,7 +354,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics:
     kind: "problem",
     title: p.title,
     no: String(k + 1),
-    by: "TrenTorch",
+    by: reworked ? "TrenTorch, reworked for this desk" : "TrenTorch",
     course: "trentorch",
     courseTitle: s.under[0],
     part: s.ref,
@@ -344,7 +363,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, topics:
     html,
     toc: show.toc,
     cells: show.cells,
-    questions: [],
+    questions: show.questions,
     needs: [],
     prev: near(s.problems[k - 1]),
     next: near(s.problems[k + 1]),
@@ -380,16 +399,16 @@ export async function solutionOf(
   t: TrenTorch,
   p: ProblemAt,
   tree: Tree,
+  own: Tree,
 ): Promise<{ files: { path: string; text: string }[]; html: string; faults?: unknown }> {
-  const at = folderOf(p);
-  const text = tree.read(at + "README.md");
-  const own = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, ""));
-  const why = own.explanation ?? [];
+  const { has, read } = filesAt(p, tree, own);
+  const text = read("README.md");
+  const why = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, "")).explanation ?? [];
   await ready([...fences(why).map((f) => parseInfo(f.info).lang), ...EXT.map(([, l]) => l)]);
   const show = new Show({ link: link(t, p, headIds(why)) });
-  const files = EXT.filter(([x]) => tree.has(`${at}solution.${x}`)).map(([x]) => ({
+  const files = EXT.filter(([x]) => has(`solution.${x}`)).map(([x]) => ({
     path: `solution.${x === "py" && p.kind === "sql" ? "sql" : x}`,
-    text: tree.read(`${at}solution.${x}`),
+    text: read(`solution.${x}`),
   }));
   return { files, html: blocks(show, why), ...faults(show) };
 }

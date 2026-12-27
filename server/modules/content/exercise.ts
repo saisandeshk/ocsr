@@ -158,7 +158,8 @@ function cites(show: Show, kids: Token[], isBook: boolean): string {
 }
 const CITES = /^(Book|Books|Also|Read|Book background|Manual)$/;
 
-function review(show: Show, nodes: Node[]): string {
+/** Questions that stand folded, each over its answer. */
+export function review(show: Show, nodes: Node[]): string {
   const asked = nodes.flatMap((n) =>
     n.t === "details"
       ? [show.question(show.blocks([{ t: "text", raw: "", kids: n.summary }]), show.blocks(n.kids), "li")]

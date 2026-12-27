@@ -75,7 +75,7 @@ export class Library {
   private figures = new Map<string, Figure | null>();
   private saidOf = new Map<string, Record<string, string>>();
   private cases: Record<string, Case[]>;
-  private own = new Folder(root, ["content/exercises"], true);
+  private own = new Folder(root, ["content/exercises", "content/problems"], true);
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
   planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
 
@@ -179,7 +179,7 @@ export class Library {
     const courses = ids.flatMap((id) => this.sure(`The course ${id}`, () => readCourse(c!, id, hidden.has(id))) ?? []);
     const oser = o && this.sure("OSER", () => readOser(o));
     const own = this.sure("The exercises of this desk", () => readOwn(this.own));
-    const trentorch = t && this.sure("TrenTorch", () => readTrenTorch(t));
+    const trentorch = t && this.sure("TrenTorch", () => readTrenTorch(t, this.own));
     const units = (a && this.sure("AI Atlas", () => readUnits(a))) ?? {};
     const parts = { courses: new Map(courses.map((x) => [x.id, x])), oser, own, trentorch, units };
     const made =
@@ -395,7 +395,7 @@ export class Library {
     }
     const t = this.index.trentorch;
     const q = t?.problems[ref];
-    if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, topics)), ...credit("trentorch") };
+    if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, this.own, topics)), ...credit("trentorch") };
     const id = ref.split("/")[0];
     const lost = this.specs.find(
       (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "desk", "trentorch"].includes(id))),
@@ -411,7 +411,7 @@ export class Library {
     const t = this.index.trentorch;
     const q = t?.problems[ref];
     if (!q) throw new Fail(404, "There is no reference solution here.");
-    const { files, html } = await solutionOf(t!, q, this.trees.trentorch!);
+    const { files, html } = await solutionOf(t!, q, this.trees.trentorch!, this.own);
     return { files, html };
   }
   units(topic: string): Unit[] {
