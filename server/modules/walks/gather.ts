@@ -49,7 +49,7 @@ const calledBy = (name: string) => {
   const stem = basename(name).replace(/\.\w+$/, "");
   return /^(__init__|index|mod|lib)$/.test(stem) ? basename(dirname(name)) : stem;
 };
-const imports = /^\s*(?:from|import|use|mod|#\s*include|export\b.*\bfrom|(?:const|let|var)\b.*\brequire)\b.*$/gm;
+const imports = /^[^\S\n]*(?:from|import|use|mod|#\s*include|export\b.*\bfrom|(?:const|let|var)\b.*\brequire)\b.*$/gm;
 
 /** One file as a text, if it is one that somebody has written. */
 export async function read(dir: string, name: string, score = 0, large = false): Promise<Text | null> {

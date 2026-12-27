@@ -1,6 +1,6 @@
 """A box for code that nobody has read: a model wrote it, for a question or an exercise. First it is looked at, and only what belongs into
 such a piece passes. Then it runs where it can read Python and its libraries and nothing else of this machine, write nowhere but where it is
-allowed to, and reach no network. Linux keeps the box (Landlock), and a program cannot leave it again.
+allowed to, and reach no network. Linux keeps the box (Landlock, seccomp), and a program cannot leave it again.
 
     python -I box.py [FOLDER] < program.py      runs a program; ends with 3 and a sentence when it may not run
     python -I box.py --look < program.py        only looks at it
@@ -9,6 +9,7 @@ allowed to, and reach no network. Linux keeps the box (Landlock), and a program 
 
 import ast
 import ctypes
+import errno
 import os
 import struct
 import sys
@@ -51,6 +52,40 @@ def look(text, more=()):
     return None
 
 
+KEEP = "LANG LANGUAGE LC_ALL LC_CTYPE TZ PYTHONDONTWRITEBYTECODE PYTHONIOENCODING PYTHONUTF8 MPLBACKEND OMP_NUM_THREADS OMP_WAIT_POLICY CHECK_OUT".split()
+
+
+def forget():
+    """The environment can hold keys, and says whose machine this is. Only what a program needs stays, also in the memory where it was
+    handed over (/proc/self/environ)."""
+    kept = {k: os.environ[k] for k in KEEP if k in os.environ}
+    os.environ.clear()
+    os.environ.update(kept, PATH="/usr/bin:/bin", HOME="/")
+    with open("/proc/self/stat") as f:
+        start, end = map(int, f.read().rsplit(")", 1)[1].split()[47:49])  # env_start, env_end
+    ctypes.memset(start, 0, end - start)
+
+
+def mute(libc):
+    """No socket of any kind. Landlock stops TCP alone, and that only on newer kernels. But a packet can carry a secret as well, and
+    behind a socket in a file sit the session of the reader, or their tmux, and those run whatever they are told."""
+    machine, socket = {"x86_64": (0xC000003E, 41), "aarch64": (0xC00000B7, 198)}.get(os.uname().machine, (0, 0))
+    if not machine:
+        return False
+    steps = [
+        (0x20, 0, 0, 4),  # for which kind of processor was this call made?
+        (0x15, 0, 4, machine),
+        (0x20, 0, 0, 0),  # which call is it?
+        (0x35, 2, 0, 0x40000000),  # the same calls by other numbers (x32)
+        (0x15, 1, 0, socket),
+        (0x15, 0, 1, 425),  # io_uring_setup, which could open one by itself
+        (0x06, 0, 0, 0x50000 | errno.EACCES),
+        (0x06, 0, 0, 0x7FFF0000),
+    ]
+    code = ctypes.create_string_buffer(b"".join(struct.pack("HBBI", *s) for s in steps))
+    return libc.prctl(22, 2, struct.pack("HP", len(steps), ctypes.addressof(code)), 0, 0) == 0  # PR_SET_SECCOMP, a filter
+
+
 READ, WRITE = 0b1101, 0b1_1111_1111_0010  # execute, read a file, list a folder | everything that changes something
 
 
@@ -79,9 +114,10 @@ def close(write=()):
         libc.syscall(445, box, 1, rule, 0)  # landlock_add_rule
         os.close(fd)
     libc.prctl(38, 1, 0, 0, 0)  # PR_SET_NO_NEW_PRIVS
+    forget()
     shut = libc.syscall(446, box, 0) == 0  # landlock_restrict_self
     os.close(box)
-    return shut
+    return shut and mute(libc)
 
 
 if __name__ == "__main__":

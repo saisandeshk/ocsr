@@ -1,9 +1,9 @@
 // Following a course: a page with a schedule, a playlist or the contents of a book becomes a route of one's own.
-import { ListPlus, Milestone, PenLine, Plus, RotateCw } from "@lucide/svelte";
+import { ListPlus, Milestone, PenLine, Plus, RotateCw, SquarePlay } from "@lucide/svelte";
 import { roadmap } from "../../core/atlas.svelte";
 import { command, run } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
-import { registerFinder, registerLookup, registerScreen, type Found } from "../../core/registry";
+import { registerFinder, registerLookup, registerScreen, registerSlot, type Found } from "../../core/registry";
 import { go, route } from "../../core/router.svelte";
 import { here, routeOf } from "../route/route.svelte";
 import { add, again, canAdd, follow, followBook, listOf, through } from "./course.svelte";
@@ -20,6 +20,7 @@ registerScreen({
   path: () => routeOf(route.id)?.path,
   load: () => import("./Follow.svelte"),
 });
+registerSlot({ place: "bar", id: "recordings", order: 0, load: () => import("./Recordings.svelte") });
 listen();
 const list = () => (desk.source?.kind === "video" && listOf(desk.source.url ?? "")) || "";
 const mine = () => here.route?.own;
@@ -70,6 +71,15 @@ command(
     icon: PenLine,
     when: () => !!mine(),
     run: () => go("/follow/" + here.route!.id),
+  },
+  {
+    id: "course.recordings",
+    title: "Add recordings to this route",
+    group: "Route",
+    also: "playlist youtube videos lectures",
+    icon: SquarePlay,
+    when: () => !!mine() && !listOf(mine()!.url ?? ""),
+    run: async () => (await import("./Recordings.svelte")).addRecordings(here.route!),
   },
   {
     id: "course.again",

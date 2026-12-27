@@ -363,12 +363,12 @@ test("a page can be left over a slow line, also while an answer for it is still 
 test("a part that did not load, as after an update under an open window, has a button that brings it", async () => {
   const id = await space("Older than its desk", {}, [video]);
   const page = await a.context.newPage();
-  await page.route(/\/assets\/Video-/, (r) => r.fulfill({ status: 404, body: "" }));
+  await page.route(/\/assets\/(Video|beside)-/, (r) => r.fulfill({ status: 404, body: "" }));
   await page.goto(`${d.base}/#/w/${id}`);
   const says = page.getByRole("alert").filter({ hasText: "This part did not load." });
   const again = says.getByRole("button", { name: "Reload the window" });
   await again.waitFor({ timeout: slow });
-  await page.unroute(/\/assets\/Video-/);
+  await page.unroute(/\/assets\/(Video|beside)-/);
   await again.click();
   await page.locator(".video").first().waitFor({ timeout: slow });
   assert.equal(await says.count(), 0);

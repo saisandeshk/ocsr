@@ -1,18 +1,7 @@
 <script lang="ts">
   // The stages and steps of a route to choose from: a tick at each, every name can be written in, and the links open below a step.
   // With `full` the reader builds: they can move, add and name whatever they like.
-  import {
-    ArrowDown,
-    ArrowUp,
-    Check,
-    ChevronRight,
-    Ellipsis,
-    GripVertical,
-    Link2,
-    Minus,
-    Plus,
-    X,
-  } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, Check, ChevronRight, Ellipsis, GripVertical, Link2, Plus, X } from "@lucide/svelte";
   import { flushSync } from "svelte";
   import type { LinkKind } from "../../../../shared/course";
   import Button from "../../ui/Button.svelte";
@@ -22,12 +11,13 @@
   import { siteOf } from "./course.svelte";
   import { isOn, type Draft, type Link, type Stage, type Step } from "./draft.svelte";
   import { long, looks, room } from "./kinds";
+  import Tick from "./Tick.svelte";
   let { draft, full = false }: { draft: Draft; full?: boolean } = $props();
   // So many that nobody reads them one below the other: the first stage shows how it is, and a line of each what is in it.
   // svelte-ignore state_referenced_locally
   const many = draft.steps.length > 90 && draft.stages.length > 3;
   let folds = $state<Record<number, boolean>>({});
-  const isOpen = (g: Stage) => folds[g.id] ?? (!many || g === draft.stages[0]);
+  const isOpen = (g: Stage) => folds[g.id] ?? (g.apart ? g.steps.length < 7 : !many || g === draft.stages[0]);
   /** The step whose links are shown, and the one that gets another. */
   let wide = $state(0);
   let more = $state(0);
@@ -143,26 +133,18 @@
   }
 </script>
 
-{#snippet tick(on: boolean, label: string, turn: () => void, some = false)}
-  <button class="tick" role="checkbox" aria-checked={some ? "mixed" : on} aria-label={label} onclick={turn}>
-    <i>
-      {#if some}<Minus size={11} strokeWidth={3} />{:else if on}<Check size={11} strokeWidth={3} />{/if}
-    </i>
-  </button>
-{/snippet}
-
 <ol class={["stages", { full, held, many }]} style:--no={room(draft.steps)} bind:this={list}>
   {#each draft.stages as g (g.id)}{const on = $derived(g.steps.filter(isOn).length),
       open = $derived(isOpen(g))}
     <li class={["stage", { off: g.steps.length > 0 && !on }]}>
       <div class="head" data-stage={g.id}>
-        {#if g.steps.length}{@render tick(
-            on === g.steps.length,
-            `All of ${g.title}`,
-            () => draft.tick(g.steps, on < g.steps.length),
-            on > 0 && on < g.steps.length,
-          )}{:else if draft.stages.length < 2}<i></i>{:else}<button
-            class="tick"
+        {#if g.steps.length}<Tick
+            on={on === g.steps.length}
+            some={on > 0 && on < g.steps.length}
+            label="All of {g.title}"
+            turn={() => draft.tick(g.steps, on < g.steps.length)}
+          />{:else if draft.stages.length < 2}<i></i>{:else}<button
+            class="cross"
             aria-label="Remove this stage"
             onclick={() => draft.stages.splice(draft.stages.indexOf(g), 1)}
           >
@@ -197,7 +179,7 @@
         </button>
         {#if !open}<button class="inside cut" tabindex="-1" onclick={() => (folds[g.id] = true)}>
             {g.steps
-              .filter(isOn)
+              .filter((s) => g.apart || isOn(s))
               .map((s) => s.title)
               .join(", ")}
           </button>{/if}
@@ -213,7 +195,7 @@
                 >
                   <GripVertical size={14} strokeWidth={1.75} />
                 </button>{/if}
-              {@render tick(wanted, s.title, () => draft.tick([s], !wanted))}
+              <Tick on={wanted} label={s.title} turn={() => draft.tick([s], !wanted)} />
               <span class="no">{s.no ?? ""}</span>
               <textarea
                 class="name"
@@ -251,10 +233,14 @@
               {#if wide === s.id}<ul class="all">
                   {#each s.links as l, i (i)}{const K = $derived(looks[l.kind])}
                     <li class={{ off: !l.on }}>
-                      {@render tick(l.on, l.title || K.one, () => {
-                        l.on = !l.on;
-                        if (l.on) s.on = true;
-                      })}
+                      <Tick
+                        on={l.on}
+                        label={l.title || K.one}
+                        turn={() => {
+                          l.on = !l.on;
+                          if (l.on) s.on = true;
+                        }}
+                      />
                       <K.icon size={14} strokeWidth={1.75} /><span class="cut">{l.title || K.one}</span><small
                         class="cut"
                       >
@@ -351,29 +337,12 @@
   .held .row:not(.held):hover {
     background: none;
   }
-  .tick {
+  .cross {
     display: grid;
     place-items: center;
     width: 30px;
     height: 30px;
     color: var(--ink-4);
-  }
-  .tick i {
-    display: grid;
-    place-items: center;
-    width: 16px;
-    height: 16px;
-    border: 1px solid var(--line-3);
-    border-radius: 5px;
-    color: var(--path);
-  }
-  /* All of them are ticked at first, so a tick is quiet, and what was left out is what one sees. */
-  .tick:is([aria-checked="true"], [aria-checked="mixed"]) i {
-    border-color: transparent;
-    background: var(--path-soft);
-  }
-  .tick:hover i {
-    border-color: var(--path);
   }
   .grip {
     display: grid;
@@ -508,7 +477,7 @@
     font-size: 12px;
     text-align: right;
   }
-  .all .tick {
+  .all li > :global([role="checkbox"]) {
     height: 28px;
   }
   .add,

@@ -7,13 +7,14 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { emit, on } from "../../core/events.svelte";
+  import { newest } from "../../core/newest";
   import { prefs } from "../../core/prefs.svelte";
   import { sight } from "../../core/sights.svelte";
   import Blank from "../../ui/Blank.svelte";
   import Button from "../../ui/Button.svelte";
   import { pretty, tip } from "../../ui/tip";
   import { onColor, paint } from "../notes/color";
-  import { html } from "../notes/markdown";
+  import { told } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { fail } from "../../core/toast.svelte";
@@ -51,7 +52,7 @@
   const about = $derived(quiz?.about);
   const word: Record<Verdict, string> = { right: "Right.", partly: "Partly.", missed: "Not quite." };
 
-  async function load() {
+  const load = newest(async () => {
     try {
       quiz = await api.get<Quiz>(url);
       if (at < 0) {
@@ -61,7 +62,7 @@
     } catch (e: any) {
       gone = e.message;
     }
-  }
+  });
   onMount(() => {
     void load();
     const again = () => version++;
@@ -77,7 +78,7 @@
   let version = $state(0);
   const draw = (text: string) => (node: HTMLElement) => {
     void version;
-    node.innerHTML = html(text, ws);
+    node.innerHTML = told(text, ws);
     paint(node);
   };
   const asked = (i: Item) => i.q + (i.code ? `\n\n\`\`\`${i.lang ?? ""}\n${i.code}\n\`\`\`` : "");

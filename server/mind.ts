@@ -100,6 +100,17 @@ export class Mind {
     let wrong = "";
     let rest = "";
     let said = "";
+    /** What went wrong where the answer is taken in: the disk is full, say. It ends this answer, and nothing else. */
+    let failed: unknown;
+    const hear = (f: () => void) => {
+      if (failed) return;
+      try {
+        f();
+      } catch (e) {
+        failed = e;
+        p.kill();
+      }
+    };
     const more = (text: string) => {
       answer += text;
       on.text?.(text);
@@ -120,12 +131,14 @@ export class Mind {
         else if (!answer && m.result) more(String(m.result));
       }
     };
-    p.stdout.setEncoding("utf8").on("data", (d: string) => {
-      if (mine) return more(d);
-      const lines = (rest + d).split("\n");
-      rest = lines.pop()!;
-      lines.forEach(line);
-    });
+    p.stdout.setEncoding("utf8").on("data", (d: string) =>
+      hear(() => {
+        if (mine) return more(d);
+        const lines = (rest + d).split("\n");
+        rest = lines.pop()!;
+        lines.forEach(line);
+      }),
+    );
     p.stderr.setEncoding("utf8").on("data", (d: string) => (said = (said + d).slice(-4000)));
     p.stdin.on("error", () => {});
     p.stdin.end(mine ? `${t.system}\n\n${t.text}` : t.text);
@@ -142,7 +155,7 @@ export class Mind {
         done();
       });
       p.on("close", (code) => {
-        if (rest) line(rest);
+        if (rest) hear(() => line(rest));
         if (!wrong && !t.signal?.aborted && (code || !answer.trim()))
           wrong = trouble(said || `It ended with status ${code}.`, using);
         done();
@@ -151,6 +164,7 @@ export class Mind {
     clearTimeout(late);
     t.signal?.removeEventListener("abort", stop);
     this.running.delete(p);
+    if (failed) throw failed;
     return { answer: answer.trim(), wrong };
   }
 }

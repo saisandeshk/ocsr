@@ -138,6 +138,9 @@ test("a long text is thinned out evenly, and keeps its beginning and its end", (
       `something from ${from}`,
     );
   assert.equal(thin("short", 100), "short");
+  const now = performance.now();
+  thin("a line of a book\n".repeat(400_000));
+  assert.ok(performance.now() - now < 1000, "a whole library is no more work than a book");
 });
 
 test("nothing is asked before somebody was chosen, nor about a few words", async () => {
@@ -188,6 +191,16 @@ test("an answer is judged, kept, and comes back in Review with the way to its pl
   assert.match(card.a, /<strong>three<\/strong>/);
   assert.equal(card.title, "A lecture: The slope");
   assert.deepEqual([card.about.where, card.about.workspace, card.about.at.seconds], ["page 12", w, 60]);
+});
+test("a new workspace does not inherit the questions of a deleted one, which has them when it comes back", async () => {
+  const count = async (id: string) => (await d.api("GET", "/quiz/" + id)).data.length;
+  const had = await count(w);
+  assert.ok(had);
+  const { trash } = (await d.api("DELETE", "/workspaces/" + w)).data;
+  const other = (await d.api("POST", "/workspaces", { name: "Lectures" })).data.id;
+  assert.equal(await count(other), 0);
+  assert.equal((await d.api("POST", `/trash/${trash}/restore`)).data.id, w);
+  assert.equal(await count(w), had);
 });
 test("more of them are about something else", async () => {
   const r = await d.api("POST", `/quiz/${w}/${id}/more`);

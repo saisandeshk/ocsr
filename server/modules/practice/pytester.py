@@ -177,7 +177,7 @@ def work(q, w):
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
     sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
     ocsr_shapes.begin([], folder)
-    if q.get("boxed"): box.close([folder])
+    if q.get("boxed") and not box.close([folder]): send({"broken": "Linux on this machine cannot shut these tests in, so they were not run."}); send({"done": 0}); pipe.close(); os._exit(0)
     if os.path.exists("_load.py"):
         import _load; plain = _load.load_solution
 

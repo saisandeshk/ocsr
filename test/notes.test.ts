@@ -478,3 +478,20 @@ test("writing, capturing, going back and losing nothing", { timeout: 40_000 * pa
     [],
   );
 });
+test("in all notes a picture on a line of its own is one", { timeout: 40_000 * patience }, async () => {
+  const w = await make("Pictures", "![First](pictures/a.svg)\n\nand ![second](pictures/b.svg)\n[main.c](main.c)\n");
+  const text = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>';
+  for (const f of ["a", "b"]) await d.api("PUT", `/workspaces/${w.id}/file/pictures/${f}.svg`, { text });
+  const { browser, page, go } = await openApp(d);
+  try {
+    page.setDefaultTimeout(6000 * patience);
+    await go("#/notes");
+    const own = page.locator("section", { has: page.getByRole("button", { name: "Pictures", exact: true }) });
+    const pictures = own.locator('.prose img[src*="pictures/"]');
+    await pictures.nth(1).waitFor({ state: "attached" });
+    assert.deepEqual(await pictures.evaluateAll((l) => l.map((e) => e.getAttribute("alt"))), ["First", "second"]);
+    assert.equal(await own.locator(".prose .chip", { hasText: "main.c" }).count(), 1);
+  } finally {
+    await browser.close();
+  }
+});

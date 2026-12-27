@@ -1,6 +1,16 @@
 // A route while it is put together: everything that was found, with a tick at what is wanted, and what the reader has made of it.
 import type { BookCourse } from "../../../../shared/chapters";
-import { kindOf, kinds, summary, tokenOf, type Course, type LinkKind, type What } from "../../../../shared/course";
+import {
+  kindOf,
+  kinds,
+  summary,
+  tokenOf,
+  type Course,
+  type CourseLink,
+  type CourseStep,
+  type LinkKind,
+  type What,
+} from "../../../../shared/course";
 import type { Route, RouteDraft, RouteLink } from "../../../../shared/types";
 import { addressOf, clipOf } from "../../../../shared/web";
 import { api } from "../../core/api";
@@ -18,7 +28,17 @@ export type Step = {
   links: Link[];
   on: boolean;
 };
-export type Stage = { id: number; as?: string; title: string; steps: Step[] };
+/** `apart`: only offered. What is not taken of it was not left out on purpose. */
+export type Stage = { id: number; as?: string; title: string; steps: Step[]; apart?: true };
+/** What a playlist has for a route, with a tick at what is wanted. */
+export type Tapes = {
+  list: string;
+  title: string;
+  term?: string;
+  note?: string;
+  pairs: { key: string; links: CourseLink[]; said: string; on: boolean }[];
+  rest: (CourseStep & { on: boolean })[];
+};
 let next = 1;
 
 /** A step of which nothing is wanted any more is not wanted either. */
@@ -28,6 +48,10 @@ export class Draft {
   title = $state("");
   path = $state<string>();
   url?: string;
+  /** Where its recordings come from, when the course was held, and what could not be had of it. */
+  lists?: string[];
+  term?: string;
+  note = "";
   /** Which state of a route it was made from, and how that was written. */
   changed?: number;
   private was = "";
@@ -39,7 +63,7 @@ export class Draft {
   /** The kinds of links in it, how many there are, and whether they are wanted. */
   kinds = $derived.by(() => {
     const links = Map.groupBy(
-      this.steps.flatMap((s) => s.links),
+      this.stages.flatMap((g) => g.steps.flatMap((s) => (g.apart && !s.on ? [] : s.links))),
       (l) => l.kind,
     );
     return kinds.flatMap((kind) => {
@@ -48,14 +72,20 @@ export class Draft {
       return [{ kind, n: all.length, on: all.some((l) => l.on) }];
     });
   });
-  says = $derived(summary(this.stages.map((g) => ({ steps: g.steps.filter(isOn) }))));
+  says = $derived.by(() => {
+    const n = this.stages.filter((g) => !g.apart || g.steps.some(isOn)).length;
+    return summary(this.stages.map((g) => ({ steps: g.steps.filter(isOn) }))) + (n > 1 ? `, in ${n} stages` : "");
+  });
 
   static of(c: Course | BookCourse, path?: string) {
     const d = new Draft();
     d.title = c.title;
     d.url = c.url || undefined;
     d.path = path;
-    d.stages = c.stages.map((g) => ({
+    const stage = (
+      g: { title: string; steps: (Omit<Step, "id" | "on" | "links"> & { links: Omit<Link, "on">[] })[] },
+      on: boolean,
+    ): Stage => ({
       id: next++,
       as: g.title,
       title: g.title,
@@ -63,10 +93,15 @@ export class Draft {
         ...s,
         id: next++,
         as: s.title,
-        on: true,
+        on,
         links: s.links.map((l) => ({ ...l, on: true })),
       })),
-    }));
+    });
+    d.stages = c.stages.map((g) => stage(g, true));
+    if ("more" in c && c.more) d.stages.push({ ...stage(c.more, false), apart: true });
+    if ("lists" in c) d.lists = c.lists;
+    if ("term" in c) d.term = c.term;
+    if ("note" in c) d.note = c.note ?? "";
     return d;
   }
   static from(r: Route) {
@@ -172,21 +207,37 @@ export class Draft {
     void called(url).then((t) => t && !l.title && (l.title = t));
   }
 
+  /** What was found in a playlist: a recording goes to its lecture, and what is taken of the others is a stage at the end. */
+  record({ list, term, pairs, rest }: Tapes) {
+    this.lists = [list];
+    this.term = term;
+    for (const { key, links, on } of pairs)
+      this.steps.find((s) => s.key === key)?.links.unshift(...links.map((l) => ({ ...l, on })));
+    const more = rest.filter((s) => s.on);
+    if (!more.length) return;
+    const g = this.stages.find((g) => g.title === "More recordings") ?? this.stage("More recordings");
+    g.steps.push(...more.map((s) => ({ ...s, id: next++, links: s.links.map((l) => ({ ...l, on: true })) })));
+  }
+
   /** As it is sent: what is wanted, and what was left out on purpose. */
   out(): RouteDraft {
     const without = this.kinds.filter((k) => !k.on).map((k) => k.kind);
-    const gone = this.steps.flatMap((s) =>
-      s.on
-        ? s.links.filter((l) => !l.on && !without.includes(l.kind)).map((l) => l.url)
-        : s.links.length
-          ? s.links.map((l) => l.url)
-          : [tokenOf(s.as ?? s.title)],
-    );
+    const gone = this.stages
+      .flatMap((g) => (g.apart ? [] : g.steps))
+      .flatMap((s) =>
+        s.on
+          ? s.links.filter((l) => !l.on && !without.includes(l.kind)).map((l) => l.url)
+          : s.links.length
+            ? s.links.map((l) => l.url)
+            : [tokenOf(s.as ?? s.title)],
+      );
     return {
       title: this.title,
       url: this.url,
       path: this.path,
       without,
+      lists: this.lists,
+      term: this.term,
       left: gone.flatMap((x) => (x ? (x.startsWith("~") ? x : addressOf(x)) : [])),
       stages: this.stages
         .filter((g) => !g.steps.length || g.steps.some(isOn))

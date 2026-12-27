@@ -42,7 +42,7 @@ export default function (app: App) {
   let names = { of: null as unknown, stamp: 0, by: new Map<string, Named>() };
   const named = (ref: string): Named | undefined => {
     if (ref.startsWith("made/")) {
-      const m = app.use<Maker>("made").list().find((x) => x.ref === ref); // prettier-ignore
+      const m = app.use<Maker>("made").one(ref);
       return m && ({ ref, kind: "problem", title: m.title, under: m.about.of, topics: [] } as unknown as Named);
     }
     const mine = app.use<Courses>("courses");
@@ -66,7 +66,7 @@ export default function (app: App) {
       // On a route of one's own a step and all that is linked in it are one thing.
       for (const r of mine.all().routes)
         for (const s of r.stages.flatMap((g) => g.steps)) {
-          const kind = s.links?.[0]?.kind === "video" ? "video" : "site";
+          const kind = /^(video|recording)$/.test(s.links?.[0]?.kind ?? "") ? "video" : "site";
           const it: Named = { ref: s.key, kind, title: s.title, under: r.title, topics: [], url: s.url, path: r.path };
           for (const key of [s.key, ...s.links!.flatMap((l) => (l.url ? l.key : []))])
             if (!names.by.has(key)) names.by.set(key, it);

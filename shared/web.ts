@@ -23,6 +23,7 @@ export type VideoFacts = {
   /** What its maker wrote under it. */ about?: string;
   /** Its owner lets it play on YouTube's own page and nowhere else. */ apart?: boolean;
   /** The videos of a playlist. */ items?: ListItem[];
+  /** How many more a very long playlist has. */ missing?: number;
 };
 export type Transcript = { lang: string; lines: Line[] };
 
@@ -110,8 +111,11 @@ export function filmsIn(html: string, base: string): string[] {
     const c = url ? clipOf(url) : null;
     if (c?.id) out.set(c.id, clipUrl({ ...c, list: undefined }));
   };
-  for (const [tag, kind] of html
-    .replace(/<!--[^]*?-->/g, "")
+  // Behind the last end of a comment there is none, and behind the last ">" no tag: nobody looks for them there from every "<".
+  const said = html.lastIndexOf("-->") + 3;
+  const shown = html.slice(0, said).replace(/<!--[^]*?-->/g, "") + html.slice(said);
+  for (const [tag, kind] of shown
+    .slice(0, shown.lastIndexOf(">") + 1)
     .matchAll(/<(iframe|video|video-js|source|lite-youtube)\b[^>]*>/gi)) {
     const of = (name: string) =>
       new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find(Boolean);

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { isPrivate, mayFrame } from "../server/modules/web.ts";
+import { isPrivate, mayFrame, readPage } from "../server/modules/web.ts";
 import { clipOf, filmOf, filmsIn } from "../shared/web.ts";
 import { gate, nameOf, split, titleOf, trouble, typed, unlocked, walled } from "../client/src/features/site/address.ts";
 import { address as addressIn } from "../client/src/core/link.ts";
@@ -63,6 +63,17 @@ test("the film that a page was made for is found in it, however it is put there"
   assert.equal(filmOf([yt + "dQw4w9WgXcQ", yt + "ZA-tUyM_y7s"]), "");
   assert.equal(filmOf([]), "");
 });
+test("a page of nothing but beginnings is read in a moment, and what is cut off still counts", () => {
+  const t = performance.now();
+  for (const s of ["<link ", "<meta ", "<title ", "<!--", "<iframe ", "<link a"]) {
+    const html = "<title>It</title>" + s.repeat(300_000 / s.length);
+    assert.equal(readPage(html, "https://x.org/").title, "It");
+    assert.deepEqual(filmsIn(html, "https://x.org/"), []);
+  }
+  readPage(`<meta ${"a".repeat(300_000)}>`, "https://x.org/");
+  assert.ok(performance.now() - t < 1500);
+  assert.equal(readPage("<meta charset=utf-8><title>The slope of", "https://x.org/").title, "The slope of");
+});
 test("an address says what it is before the page does", () => {
   assert.match(titleOf("https://cs61c.org/su25/lectures/pointers-and-arrays.html"), /pointers and arrays/i);
   assert.deepEqual(split("https://a.org/b#:~:text=linked%20list"), {
@@ -90,6 +101,9 @@ test("a page's name is what it is about, and a sign-in page names nothing", () =
   assert.equal(nameOf("Home | CS 61C Fall 2025", "https://cs61c.org/fa25/"), "CS 61C Fall 2025");
   assert.equal(nameOf("Pointer - Wikipedia", "https://en.wikipedia.org/wiki/Pointer"), "Pointer");
   assert.equal(nameOf("Stacks - and queues", "https://a.org/"), "Stacks - and queues");
+  const gh = "https://github.com/karpathy/makemore";
+  assert.equal(nameOf("GitHub - karpathy/makemore: An autoregressive language model", gh), "karpathy/makemore");
+  assert.equal(nameOf("Issues · karpathy/makemore · GitHub", gh + "/issues"), "Issues · karpathy/makemore");
   assert.ok(gate("https://auth.berkeley.edu/cas/login?service=x"));
   assert.ok(gate("https://accounts.google.com/v3/signin/identifier"));
   assert.ok(!gate("https://cs61c.org/fa25/projects/"));

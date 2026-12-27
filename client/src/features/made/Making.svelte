@@ -14,7 +14,7 @@
   import { fetchDoc, thing } from "../lesson/docs";
   import "../lesson/lesson.css";
   import { onColor, paint } from "../notes/color";
-  import { html } from "../notes/markdown";
+  import { told } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import Station from "../topic/Station.svelte";
   import Another from "../ask/Another.svelte";
@@ -57,7 +57,7 @@
   }
   const draw = (text: string) => (node: HTMLElement) => {
     void version;
-    node.innerHTML = html(text, desk.ws!.id);
+    node.innerHTML = told(text, desk.ws!.id);
     paint(node);
   };
   const steps = ["The task", "A solution", "Its tests", "A trial"];

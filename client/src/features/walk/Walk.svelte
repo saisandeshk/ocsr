@@ -7,6 +7,7 @@
   import { api } from "../../core/api";
   import { desk } from "../../core/desk.svelte";
   import { on } from "../../core/events.svelte";
+  import { newest } from "../../core/newest";
   import { prefs } from "../../core/prefs.svelte";
   import { sight, type Scope } from "../../core/sights.svelte";
   import { fail } from "../../core/toast.svelte";
@@ -17,7 +18,7 @@
   import Another from "../ask/Another.svelte";
   import { makings } from "../made/made.svelte";
   import { onColor, paint } from "../notes/color";
-  import { html } from "../notes/markdown";
+  import { told } from "../notes/markdown";
   import { onMath } from "../notes/math";
   import "../notes/prose.css";
   import { quizzes } from "../quiz/quiz.svelte";
@@ -46,22 +47,28 @@
   const name = $derived(walk ? walks.name(walk.root) : "");
   const title = $derived(walk ? walk.wish || `Around ${name}` : source.title);
 
-  const load = () =>
+  const load = newest(() =>
     api.get<Walk>(url).then(
       (w) => void (walk = w),
       (e) => void (walk || (gone = e.message)),
-    );
+    ),
+  );
+  /** Where somebody has been: that is all there is to know. */
+  const saw = (n: number) =>
+    void (walk = { ...walk!, stops: walk!.stops.map((s, i) => (i === n ? { ...s, seen: true } : s)) });
   onMount(() => {
     void load();
-    const again = () => version++;
+    const anew = () => version++;
     const off = [
-      on("walk", (e: { id: string }) => e.id === id && void load()),
+      on("walk", (e: { id: string; seen?: number }) => {
+        if (e.id === id) void (e.seen !== undefined && walk ? saw(e.seen) : load());
+      }),
       on("reconnected", () => {
         void load();
         if (late) turn++;
       }),
-      onColor(again),
-      onMath(again),
+      onColor(anew),
+      onMath(anew),
     ];
     return () => off.forEach((f) => f());
   });
@@ -76,11 +83,9 @@
   let late = false;
   const front = $derived(active);
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
-  /** The editor has its texts again. After a start its tabs are there first, and which of them is in front a little later. */
-  const there = $derived(ide.ready && (!!ide.active || !ide.group.tabs.length));
   $effect(() => {
     void turn;
-    if (!front || !spot || !there) return;
+    if (!front || !spot || !ide.settled) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {
@@ -153,7 +158,7 @@
   let version = $state(0);
   const draw = (text: string) => (node: HTMLElement) => {
     void version;
-    node.innerHTML = html(text, ws);
+    node.innerHTML = told(text, ws);
     paint(node);
     // What stands between backticks and in the marked lines as well can be pointed at.
     const s = untrack(() => stop);

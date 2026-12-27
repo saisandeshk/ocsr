@@ -1,5 +1,6 @@
 // The goal and the days: where the reader wants to get, what is next on the way there, and what was done on which day.
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, before, test } from "node:test";
@@ -176,4 +177,23 @@ test("the last seven days are on the front page, and each thing leads back to wh
   } finally {
     await browser.close();
   }
+});
+test("sixty exercises of one's own are told in a moment", async () => {
+  const marks: Record<string, object> = {};
+  for (let i = 0; i < 60; i++) {
+    const at = join(d.home, "made", "thing-" + i);
+    mkdirSync(at, { recursive: true });
+    const about = '{"title":"A","of":"A lecture","kind":"video","scope":"x"}';
+    writeFileSync(
+      join(at, "exercise.md"),
+      `---\ntitle: "Thing ${i}"\nlang: python\nabout: ${about}\n---\n\nBuild it.\n`,
+    );
+    marks["made/thing-" + i] = { passed: true };
+  }
+  await d.api("PATCH", "/progress", marks);
+  await d.api("GET", "/days");
+  const t = performance.now();
+  const { did } = (await d.api("GET", "/days")).data.days[0];
+  assert.ok(performance.now() - t < 300, "each is read once, and not all of them for each");
+  assert.equal(did.filter((x: any) => /^Thing/.test(x.title)).length, 60);
 });
