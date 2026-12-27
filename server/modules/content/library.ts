@@ -19,7 +19,7 @@ import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { nameOf } from "../../../shared/labs.ts";
 import { labDoc, readLabs, type LabAt } from "./labs.ts";
-import { judgingOf, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { answersIn, judgingOf, mended, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
@@ -137,6 +137,8 @@ export class Library {
   /** Finds the sources and reads their shape. Quick when nothing changed since last time. Returns whether anything did. */
   load(): boolean {
     for (const s of this.specs) this.trees[s.id] = find(s, this.dir);
+    const { trentorch } = this.trees;
+    if (trentorch) this.trees.trentorch = mended(trentorch, this.own);
     const h = createHash("sha1").update(String(FORMAT));
     for (const s of this.specs)
       h.update(`${s.id} ${this.trees[s.id]?.where ?? "-"} ${this.trees[s.id]?.stamp() ?? ""}\n`);
@@ -450,8 +452,10 @@ export class Library {
   async theirs(ref: string): Promise<Doc> {
     const t = this.index.trentorch;
     const q = t?.problems[ref];
-    if (!q || !this.own.has(`content/problems/${ref.slice("trentorch/".length)}`)) return this.doc(ref);
-    return problemDoc(t!, q, this.trees.trentorch!, new Folder(join(root, "content"), []), this.topics(ref));
+    const at = `content/problems/${ref.slice("trentorch/".length)}/`;
+    if (!q || !["README.md", "tests.py", "solution.py"].some((f) => this.own.has(at + f))) return this.doc(ref);
+    const none = new Folder(join(root, "content"), []);
+    return problemDoc(t!, q, this.trees.trentorch!, none, this.topics(ref), answersIn(this.own));
   }
   async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
     if (ref.startsWith("made/") && this.made) return this.made().solution(ref);

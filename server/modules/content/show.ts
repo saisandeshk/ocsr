@@ -128,6 +128,10 @@ const cut = (kids: Token[], re = /^\s*[:—–-]?\s*/) =>
       )
     : kids;
 
+/** Something folded away. Once it is open, an answer is called that and nothing else; a program keeps the name it had. */
+export const fold = (name: string, html: string) =>
+  `<details class="answer${!name || /\b(answers?|solutions?|check)\b/i.test(name.replace(/<[^>]+>/g, "")) ? "" : " named"}"><summary>${name || "Show the answer"}</summary>\n${html}</details>\n`;
+
 const formulas = new Map<string, string>();
 export class Show {
   toc: TocItem[] = [];
@@ -425,7 +429,7 @@ export class Show {
     return `<${tag}${check ? ' class="questions"' : trace ? ' class="trace"' : ""}>\n${items.join("")}</${tag}>\n`;
   }
   private answer(n: Of<"details">) {
-    return `<details class="answer"><summary>${this.line(n.summary) || "Show the answer"}</summary>\n${this.blocks(n.kids)}</details>\n`;
+    return fold(this.line(n.summary), this.blocks(n.kids));
   }
 
   /** A question and its answer, with an id made of its words, so that it outlives edits around it. */

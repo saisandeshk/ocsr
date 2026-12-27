@@ -83,6 +83,16 @@ test("what was added to a problem of TrenTorch's stands on its page: questions f
   none(faults);
 });
 
+test("what is put right in TrenTorch's texts stands there as it is said to", (t) => {
+  const tree = lib.trees.trentorch as any;
+  if (!tree) return t.skip("TrenTorch is not on this machine");
+  const words: { in: string; from: string; to: string }[] = JSON.parse(readFileSync(join(dir, "mended.json"), "utf8"));
+  const at = (w: { in: string }) => "TrenTorch_Web/data/app_data/" + w.in;
+  // A line at the top of a file is given with its beginning only.
+  none(words.filter((w) => tree.tree.read(at(w)).split(w.from).length < 2).map((w) => `${w.in}: ${w.from}`));
+  for (const w of words) assert.ok(tree.read(at(w)).includes(w.to), w.to);
+});
+
 test("every page is made without faults and has all its parts", async (t) => {
   const { trentorch } = lib.index;
   const tree = lib.trees.trentorch;

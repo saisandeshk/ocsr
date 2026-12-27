@@ -87,6 +87,45 @@ export class Folder implements Tree {
   }
 }
 
+/** A tree in whose texts a few words are put right: for a file, what stands there and what should. */
+export class Mended implements Tree {
+  where: string;
+  private tree: Tree;
+  private words: Map<string, [string, string][]>;
+  constructor(tree: Tree, words: { in: string; from: string; to: string }[]) {
+    this.where = tree.where;
+    this.tree = tree;
+    this.words = Map.groupBy(words, (w) => w.in) as any;
+    for (const [k, v] of this.words)
+      this.words.set(
+        k,
+        (v as any[]).map((w) => [w.from, w.to]),
+      );
+  }
+  private right(path: string, text: string) {
+    for (const [from, to] of this.words.get(path) ?? []) text = text.replace(from, () => to);
+    return text;
+  }
+  has(path: string) {
+    return this.tree.has(path);
+  }
+  list(prefix: string) {
+    return this.tree.list(prefix);
+  }
+  bytes(path: string) {
+    return this.tree.bytes(path);
+  }
+  read(path: string) {
+    return this.right(path, this.tree.read(path));
+  }
+  many(paths: string[]) {
+    return new Map([...this.tree.many(paths)].map(([p, text]) => [p, this.right(p, text)]));
+  }
+  stamp() {
+    return this.tree.stamp();
+  }
+}
+
 /** One branch of a local repository, whatever is checked out. */
 export class Branch implements Tree {
   where: string;

@@ -3,6 +3,7 @@
 
     python content/problems/sheet.py             # all 454, about a minute
     python content/problems/sheet.py NAME…       # these
+    python content/problems/sheet.py --given     # writes given.json: which programs of a chapter's theory are the answer to a problem
 
 For each: the starter takes the parameters that problem.json names, every example on the page is one of its cases and the solution
 gives what stands there, solution and brute force agree on random small inputs, every case passes, and the slowest one takes less than
@@ -13,11 +14,14 @@ import ast
 import concurrent.futures as cf
 import contextlib
 import copy
+import functools
 import importlib.util
 import inspect
 import io
+import itertools
 import json
 import re
+import signal
 import subprocess
 import sys
 import tarfile
@@ -137,21 +141,113 @@ def look(name: str, folder: str, runtime: str) -> list[str]:
     return bad
 
 
-def one(job: tuple[str, str, str]) -> tuple[str, list[str]]:
+# Classes that are an answer. They are not called the way the problem's function is, so they cannot be tried like one.
+CLASSES = {
+    "min-stack-simulation": ["MinStack"],
+    "queue-with-two-stacks": ["TwoStackQueue"],
+    "running-median": ["RunningMedian"],
+    "sliding-window-median": ["WindowMedian"],
+    "implement-trie": ["Trie"],
+    "count-words-with-prefix": ["CountTrie"],
+    "stream-of-characters": ["StreamChecker"],
+    "browser-history": ["BrowserHistory"],
+    "hit-counter": ["HitCounter", "HitCounterBuckets"],
+    "time-based-key-value-store": ["TimeMap"],
+    "snapshot-array": ["SnapshotArray"],
+    "lru-cache": ["LRUCache", "LRUShort"],
+    "lfu-cache": ["LFUCache"],
+    "fenwick-tree": ["Fenwick"],
+    "range-add-point-query": ["RangeAddPointQuery"],
+    "segment-tree-minimum": ["MinSegTree", "RecMinTree"],
+    "sparse-table": ["SparseTable"],
+    "union-find-operations": ["UnionFind"],
+}
+
+
+def theory(folder: Path, want: str) -> tuple[list[str], list[str]]:
+    """The Python of a chapter's theory: what comes before the section that a problem names, and what stands in it."""
+    before, inside, level, code, block = [], [], 0, "", []
+    for line in (folder.parents[1] / "theory.md").read_text().split("\n"):
+        if line.startswith("```"):
+            if code == "python":
+                (inside if level else before).append("\n".join(block))
+            code, block = ("" if code else line[3:].split(" ")[0] or "text"), []
+        elif code:
+            block.append(line)
+        elif m := re.match(r"(#+) +(.*)", line):
+            name = re.sub(r"[^\w -]", "", re.sub(r"^[\d.]+\s+", "", m[2]).lower()).strip().replace(" ", "-")
+            level = len(m[1]) if name == want else 0 if len(m[1]) <= level else level
+    return before, inside
+
+
+def too_long(*_):
+    raise TimeoutError
+
+
+def solves(name: str, folder: str, runtime: str) -> list[str]:
+    """The functions in the theory of a problem that are the answer to it, whatever they are called."""
+    d, run = Path(folder), load(Path(runtime), "cases_runtime")
+    problem, page = json.loads((d / "problem.json").read_text()), (d / "README.md").read_text()
+    if not (m := re.search(r"^theory: *['\"]?([\w-]+)", page, re.M)):
+        return []
+    before, inside = theory(d, m[1])
+    names = [p["name"] for p in problem["function"]["params"]]
+    small = [c for c in problem["cases"] if "expected" in c and "$gen" not in json.dumps(c["input"]) and not c.get("perf")]
+    world: dict = {}
+    signal.signal(signal.SIGALRM, too_long)
+    for text in before:
+        with contextlib.suppress(Exception), contextlib.redirect_stdout(io.StringIO()):
+            exec(text, world)
+    found = [c for c in CLASSES.get(name.removeprefix("sheet-"), []) if any(re.search(rf"^class {c}\b", t, re.M) for t in inside)]
+    for text in inside:
+        with contextlib.suppress(Exception), contextlib.redirect_stdout(io.StringIO()):
+            exec(text, world)
+        for f in re.findall(r"^def (\w+)", text, re.M):
+            for order in itertools.permutations(names) if len(names) < 4 else [names]:
+
+                def answers(case, f=f, order=order):
+                    # The names of the parameters are the problem's, in the order of the theory.
+                    scope = {k: v for k, v in world.items() if k in ("ListNode", "TreeNode")} | {"_f": world.get(f)}
+                    exec(f"def g({', '.join(names)}): return _f({', '.join(order)})", scope)
+                    args = {k: run._materialize(v) for k, v in copy.deepcopy(case["input"]).items()}
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        got = run.call_fn(problem, scope["g"], args)
+                    return run._same(run._canon(got), case["expected"], problem.get("compare", "exact"), 1e-9)
+
+                try:
+                    signal.alarm(2)  # what is too slow for the small ones is no answer
+                    if len(small) > 3 and all(answers(c) for c in small):
+                        found.append(f)
+                        break
+                except Exception:  # noqa: BLE001, S112
+                    continue
+                finally:
+                    signal.alarm(0)
+    return sorted(set(found))
+
+
+def one(job: tuple[str, str, str], what: str = "--one") -> tuple[str, list[str]]:
     """In a process of its own: a solution may define anything, and may be slow."""
     try:
-        r = subprocess.run([sys.executable, __file__, "--one", *job], capture_output=True, text=True, timeout=90)
+        r = subprocess.run([sys.executable, __file__, what, *job], capture_output=True, text=True, timeout=90)
     except subprocess.TimeoutExpired:
         return job[0], ["it did not end within 90 seconds"]
     return job[0], json.loads(r.stdout.splitlines()[-1]) if r.returncode == 0 else [r.stderr.strip()[-400:]]
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--one"]:
-        print("\n" + json.dumps(look(*sys.argv[2:])))
+    if sys.argv[1:2] in (["--one"], ["--solves"]):
+        print("\n" + json.dumps((look if sys.argv[1] == "--one" else solves)(*sys.argv[2:])))
         sys.exit()
     with tempfile.TemporaryDirectory() as d:
         dirs = unpack(d)
+        if sys.argv[1:2] == ["--given"]:
+            with cf.ThreadPoolExecutor(8) as pool:
+                all_ = pool.map(functools.partial(one, what="--solves"), [(n, str(dirs[n]), str(Path(d, RUNTIME))) for n in dirs])
+                given = {n: found for n, found in all_ if found and " " not in found[0]}
+            (HERE / "given.json").write_text(json.dumps(given, indent=1) + "\n")
+            print(f"{len(given)} of {len(dirs)} have the answer in their theory")
+            sys.exit()
         names = sys.argv[1:] or list(dirs)
         worst = 0
         with cf.ThreadPoolExecutor(4) as pool:
