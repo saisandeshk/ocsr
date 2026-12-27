@@ -19,6 +19,8 @@
   import OnRoute from "../route/Home.svelte";
   import { routeOf } from "../route/route.svelte";
   import OnShelf from "../shelf/Home.svelte";
+  import Today from "../today/Home.svelte";
+  import { today as plan } from "../today/today.svelte";
   import Station from "../topic/Station.svelte";
   import { nextStep } from "../topic/topic";
   import Recent from "./Recent.svelte";
@@ -118,7 +120,15 @@
   const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");
   /** What waits for you today: lines that belong together. */
-  const waiting = $derived(slots.filter((s) => s.place === "home" && (s.when?.() ?? true)));
+  const waiting = $derived(
+    slots.filter(
+      (s) =>
+        s.place === "home" &&
+        (s.when?.() ?? true) &&
+        // What is one of today's steps already need not be said twice.
+        !(plan.steps.length && s.id === "review"),
+    ),
+  );
 </script>
 
 <div class={["home", { fresh, alone: !!roadmap.error }]}>
@@ -161,11 +171,11 @@
             </Button>
           </section>{:else if fresh}<h1 class="ask">What are you learning?</h1>{/if}
         <Start list={list ?? []} big={fresh} onenter={resume} />
-        {#snippet today()}{#if waiting.length}<section aria-label="Today">
-              <h2 class="label">Today</h2>
+        {#snippet today()}{#if waiting.length}<section aria-label={plan.steps.length ? "Besides" : "Today"}>
+              <h2 class="label">{plan.steps.length ? "Besides" : "Today"}</h2>
               {#each waiting as s (s.id)}<Lazy load={s.load} />{/each}
             </section>{/if}{/snippet}
-        {#if !fresh}<OnShelf topic={last?.topic} />{@render today()}{/if}
+        {#if !fresh}<Today /><OnShelf topic={last?.topic} />{@render today()}{/if}
         {#if goal.route}<OnRoute route={goal.route} />
         {:else if goal.id && !next.length}<section class="there" aria-label="Your goal">
             <p>You know everything on the way to <b>{goal.title}</b>.</p>

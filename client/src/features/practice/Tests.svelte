@@ -30,6 +30,7 @@
   import Nudge from "../ask/Nudge.svelte";
   import { beside } from "../ask/beside.svelte";
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
+  import LabLine from "../labs/Line.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { makings } from "../made/made.svelte";
   import { first, problems } from "../run/problems.svelte";
@@ -118,7 +119,9 @@
               : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
                 (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
   );
-  const watchable = (t: Result) => checker.traced && t.id !== "end";
+  // The tests of a lab in C start its program by themselves: there is nothing to follow but them.
+  const watchable = (t: Result) =>
+    checker.traced && t.id !== "end" && !(checker.what?.lab && langOf(checker.path ?? "") !== "python");
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
@@ -147,7 +150,12 @@
         { on: checker.busy, ok: !checker.busy && !old && done, bad: !checker.busy && !old && !!r && !done },
       ]}
     ></i><b class="cut" role="status">
-      {says || (checker.has ? "Not checked yet" : "No tests for this file")}
+      {says ||
+        (checker.what?.lab?.tests === false
+          ? "Judged by the course's own program"
+          : checker.has
+            ? "Not checked yet"
+            : "No tests for this file")}
     </b>{#if r && !checker.busy && r.ms && !past}<span class="num">
         {r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s`}
       </span>{/if}
@@ -189,7 +197,7 @@
   </div>
   <div class="list">
     {#if checker.path}<Nudge path={checker.path} />{/if}
-    {#if !r && !checker.busy && !checker.failed && checker.what}<Blank>
+    {#if !r && !checker.busy && !checker.failed && checker.what && checker.what.lab?.tests !== false}<Blank>
         Each test calls your code and compares what comes back with what should. The first that fails opens here.{#snippet action()}<Button
             look="path"
             icon={Check}
@@ -229,7 +237,10 @@
             Show the problems
           </Button>{/if}
       </div>{/if}
-    {#if done && place}<button class="next" onclick={() => void goOn(place)}>
+    {#if checker.what?.lab}<LabLine ref={checker.what.lab.ref} open={done && !old} />{:else if done && place}<button
+        class="next"
+        onclick={() => void goOn(place)}
+      >
         <span class="label">Next</span><span class="cut">
           {!ahead
             ? "The end of your route"

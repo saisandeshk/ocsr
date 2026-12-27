@@ -2,13 +2,16 @@
   // Under the lessons of a part of a course: what there is to practise it with, and the stations of the map where all the rest of it is.
   import { Check } from "@lucide/svelte";
   import type { RouteStage } from "../../../../shared/types";
+  import { nameOf } from "../../../../shared/labs";
   import { roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { go } from "../../core/router.svelte";
   import { tip } from "../../ui/tip";
+  import { labs } from "../labs/labs.svelte";
   import Station from "../topic/Station.svelte";
   import { doneIn, gym, nextIn } from "./gym.svelte";
-  let { stage }: { stage: RouteStage } = $props();
+  let { stage, course }: { stage: RouteStage; course: string } = $props();
+  const own = $derived(labs.forPart(course, Number(stage.no)));
   const sets = $derived(gym.forPart(stage));
   const stations = $derived(
     [...new Set(stage.steps.map((s) => s.topic))].flatMap((id) => roadmap.topic(id) ?? []).slice(0, 5),
@@ -17,7 +20,16 @@
     desk.ws ? desk.add({ kind: "topic", ref: id, title }) : go("/topic/" + id);
 </script>
 
-{#if sets.length || stations.length}<dl class="part">
+{#if own.length || sets.length || stations.length}<dl class="part">
+    {#if own.length}<dt class="label">{own.length > 1 ? "Labs" : "Lab"}</dt>
+      <dd>
+        {#each own as x (x.ref)}<button class="set" onclick={() => void labs.open(x.ref)}>
+            <span class="num">{nameOf(x.id).split(" ").pop()}</span>{x.title}{#if labs.passed(x.ref)}<Check
+                size={13}
+                strokeWidth={2.25}
+              />{/if}
+          </button>{/each}
+      </dd>{/if}
     {#if sets.length}<dt class="label">Practise it</dt>
       <dd>
         {#each sets as s (s.id)}{const n = $derived(doneIn(s)),

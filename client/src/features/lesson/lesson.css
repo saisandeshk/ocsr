@@ -1021,3 +1021,29 @@
   color: var(--ink-4);
   font-size: 0.87em;
 }
+
+/* ── The labs that a lesson opens ── */
+.lesson .labs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: var(--measure);
+}
+.lesson a.lab {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-3);
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.lesson a.lab:hover {
+  border-color: var(--path);
+  background: var(--hover);
+}
+.lesson a.lab b {
+  flex: none;
+  color: var(--path);
+}

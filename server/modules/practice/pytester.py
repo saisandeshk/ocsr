@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
+import ast, contextlib, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
 sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../../../native/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
 
@@ -74,7 +74,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed = send, folder, own, top, None, [], 0, None, [], False
+    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed, self.told = send, folder, own, top, None, [], 0, None, [], False, False
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -98,7 +98,7 @@ class Watch:
             r = f(*a, **k); me[1] = show(r); return r
         return g
 
-    def pytest_collection_finish(self, session): self.send({"count": len(session.items)})
+    def pytest_collection_finish(self, session): self.told = True; self.send({"count": len(session.items)})
     def pytest_runtest_logstart(self, nodeid):
         self.compared, self.calls = None, []
         if not self.failed: ocsr_shapes.anew()
@@ -172,7 +172,7 @@ class Watch:
 def work(q, w):
     pipe = os.fdopen(w, "w", buffering=1); send = lambda m: pipe.write(json.dumps({"id": q["id"], **m}, default=str) + "\n"); folder = os.path.realpath(q["dir"])
     # A limit of 1 byte turns crash reports off: a program that crashes in a test leaves nothing behind, and takes no second to write it.
-    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
+    os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(q.get("cwd") or folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
     sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
@@ -186,7 +186,11 @@ def work(q, w):
         _load.load_solution = load
     # Only what lies here is prepared by pytest. With a plain *.py that would be every module of every library, and torch has thousands.
     ours = f"python_files={shlex.quote(folder)}/*.py"
-    t = time.time(); code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *q["files"]], plugins=[watch]); send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    t = time.time(); loud = io.StringIO()
+    # What stops pytest before it has looked at a test, such as a conftest.py that cannot be loaded, it only prints.
+    with contextlib.redirect_stderr(loud): code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *(os.path.join(folder, f) for f in q["files"])], plugins=[watch])
+    if code == 4 and not watch.told: send({"broken": watch.tidy(loud.getvalue()), "cause": "\n".join(l[4:] for l in loud.getvalue().split("\n") if l.startswith("E   "))})
+    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
 
 
 running = {}

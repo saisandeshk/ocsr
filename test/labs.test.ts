@@ -1,0 +1,132 @@
+// The labs of a course: found beside its lessons, worked on in one workspace, checked here and judged by the course's own program.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type { LabState } from "../shared/labs.ts";
+import { startDesk, type Desk } from "./lib/desk.ts";
+import { withLabs } from "./lib/labs.ts";
+import { homeWith } from "./lib/material.ts";
+import { scratch } from "./lib/scratch.ts";
+
+let d: Desk;
+const ROW = "lab/computer-systems/01A";
+const LIGHT = "lab/computer-systems/01B";
+before(async () => {
+  d = await startDesk({
+    home: homeWith(withLabs()),
+    env: { OCSR_CACHE: scratch("ocsr-labs-cache"), OCSR_FETCH: "later" },
+  });
+});
+after(() => d?.stop());
+const state = async (ref: string): Promise<LabState> => (await d.api("GET", "/lab/state?ref=" + ref)).data;
+const judged = async (ref: string, action: string) => {
+  assert.equal((await d.api("POST", "/lab/do", { ref, action })).status, 200);
+  for (let i = 0; i < 200; i++) {
+    const s = await state(ref);
+    if (!s.running) return s;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("It never came to an end.");
+};
+const marks = async () => (await d.api("GET", "/progress")).data.marks;
+
+test("they stand with their course, open from their lesson, and have pages of their own", async () => {
+  const course = (await d.api("GET", "/atlas")).data.courses.find((c: any) => c.id === "computer-systems");
+  assert.deepEqual(
+    course.labs.map((x: any) => [x.id, x.kind, x.part, x.lesson, x.dir]),
+    [
+      ["01A", "build", 1, "computer-systems/a-row-of-lamps", undefined],
+      ["01B", "metric", 1, "computer-systems/letters-in-a-row", undefined],
+    ],
+  );
+  const { data: page } = await d.api("GET", "/doc/" + ROW);
+  assert.deepEqual([page.kind, page.no, page.title, page.next.ref], ["lab", "Lab 1A", "A Row that Counts", LIGHT]);
+  assert.deepEqual(
+    page.toc.map((x: any) => x.title),
+    ["The task", "About the hidden ones"],
+    "its commands are buttons",
+  );
+  assert.match(page.html, /data-ref="computer-systems\/a-row-of-lamps"/);
+  const { data: lesson } = await d.api("GET", "/doc/computer-systems/a-row-of-lamps");
+  assert.match(
+    lesson.html,
+    /<h2 id="your-lab">Your lab<\/h2>[\s\S]*<a class="lab" data-ref="lab\/computer-systems\/01A"/,
+  );
+  assert.equal((await d.api("GET", "/doc/lab/computer-systems/ZZ")).status, 404);
+});
+
+test("starting one makes the workspace of the course, and what it says fails first and then passes", async () => {
+  assert.deepEqual((await state(ROW)).begun, false);
+  const { data: s } = await d.api("POST", "/lab/start", { ref: ROW });
+  assert.equal(s.workspace, "lamps");
+  assert.deepEqual(s.open, ["labs/01A/row.py", "labs/01A/look.py"], "the one with the gap to fill first");
+  const dir = join(d.home, "workspaces/lamps");
+  assert.ok(!existsSync(join(dir, "src")), "a course without a library that grows has no place for one");
+  const file = join(dir, "labs/01A/row.py");
+  const check = async () => (await d.api("POST", "/check/lamps", { path: "labs/01A/row.py" })).data;
+  const what = (await d.api("GET", "/check/lamps?path=labs/01A/look.py")).data;
+  assert.deepEqual([what.ref, what.title, what.lab], [ROW, "Lab 1A, A Row that Counts", { ref: ROW, tests: true }]);
+
+  let r = await check();
+  assert.deepEqual([r.passed, r.total], [1, 3]);
+  const bad = r.results.find((x: any) => !x.ok);
+  assert.deepEqual(
+    [bad.name, bad.error, bad.own],
+    ["No lamp at all", "NotImplementedError", { path: "labs/01A/row.py", line: 3 }],
+  );
+  writeFileSync(file, "def rows(n): return ''\n");
+  assert.match((await check()).broken, /The tests ask for `row`, and `row` has no such name yet\./);
+  writeFileSync(file, 'def row(n):\n    return "***" if n else ""\n');
+  r = await check();
+  assert.deepEqual([r.passed, r.total], [3, 3]);
+  assert.ok(!(await marks())[ROW]?.passed, "the open tests alone do not pass a lab");
+
+  // The hidden ones see that it was only made for the open ones.
+  let now = await judged(ROW, "submit");
+  assert.equal(now.passed, false);
+  assert.deepEqual([now.attempts[0].status, now.attempts[0].counts.heldback?.failed], ["fail", 1]);
+  assert.equal((await d.api("POST", "/lab/unlock", { ref: ROW })).status, 403);
+  writeFileSync(file, 'def row(n):\n    return "*" * n\n');
+  now = await judged(ROW, "submit");
+  assert.deepEqual([now.passed, now.open, now.attempts.length], [true, true, 2]);
+  assert.ok((await marks())[ROW].passed);
+  assert.deepEqual((await d.api("POST", "/lab/unlock", { ref: ROW })).data.files, [
+    "labs/01A/solution/WHY.md",
+    "labs/01A/solution/row.py",
+  ]);
+
+  // Begun again by the same button: what was written stays.
+  await d.api("POST", "/lab/start", { ref: ROW });
+  assert.match(readFileSync(file, "utf8"), /"\*" \* n/);
+  assert.equal((await d.api("GET", "/workspaces")).data.filter((w: any) => w.labs).length, 1);
+});
+
+test("one with a score is judged by its program alone, and its command works in a terminal", async () => {
+  const { data: s } = await d.api("POST", "/lab/start", { ref: LIGHT });
+  assert.deepEqual(s, { workspace: "lamps", open: ["labs/01B/solution.py"], forge: null });
+  assert.equal((await d.api("POST", "/check/lamps", { path: s.open[0] })).status, 400);
+  let now = await judged(LIGHT, "submit");
+  assert.deepEqual(now.target, { metric: "light", threshold: 0.5, higher: true, families: [] });
+  assert.deepEqual(
+    [now.attempts[0].visible, now.attempts[0].budgets, now.budgets],
+    [0.2, { fit_seconds: 1.5 }, { fit_seconds: 3 }],
+  );
+  const dir = join(d.home, "workspaces/lamps");
+  writeFileSync(join(dir, "labs/01B/solution.py"), "light = 'bright'\n");
+  assert.equal((await judged(LIGHT, "submit")).passed, false, "the final score decides");
+  // Passed by hand, it counts here too.
+  const cli = readFileSync(join(dir, ".ocsr/bin/lab"), "utf8");
+  assert.match(cli, /export LAB_HOME='.*\/workspaces\/lamps'\n/);
+  execFileSync("sh", [
+    "-c",
+    cli.replace(
+      /exec (.*) -m labkit "\$@"/,
+      `exec $1 -c 'import sys; from labkit import cli; cli.main(sys.argv[1:])' final 01B`,
+    ),
+  ]);
+  now = await state(LIGHT);
+  assert.deepEqual([now.passed, now.used, now.finals], [true, 1, 2]);
+  assert.ok((await marks())[LIGHT].passed);
+});

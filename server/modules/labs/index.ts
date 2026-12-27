@@ -1,0 +1,300 @@
+// The labs of the courses, worked on in the desk. Those of a course share one workspace, which is a workspace of labkit too, the
+// courses' own program: labs/<id>/ for each, src/ for the library that grows, .lab/ for the scoreboard. So what is done here and what
+// `lab` does in a terminal is the same, and the tests that are hidden, the budgets and the scores are labkit's business alone (bridge.py).
+import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { brief, coursesOf } from "../../../shared/courses.ts";
+import { blankLab, type LabAction, type LabState } from "../../../shared/labs.ts";
+import type { App } from "../../app.ts";
+import { home } from "../../config.ts";
+import { Fail } from "../../http.ts";
+import type { Pythons } from "../../python.ts";
+import { ranHere } from "../../ran.ts";
+import type { Content } from "../content/index.ts";
+import type { LabAt } from "../content/labs.ts";
+import type { Progress } from "../progress.ts";
+import type { Workspaces } from "../workspaces.ts";
+
+/** How the programs of a course are run here: labkit, its Python and the environment that the course asks for. */
+export type Setting = { python: string; env: Record<string, string> };
+export type Labs = {
+  /** The lab that a file belongs to: by its folder, or, in the library that grows, the one that is open beside it. */
+  at(workspace: string, path: string): LabAt | null;
+  /** Where a lab lies in the material. */ folder(x: LabAt): string;
+  setting(course: string): Promise<Setting>;
+};
+const ACTIONS = ["test", "submit", "final", "grade"] as const;
+
+export default function (app: App) {
+  const lib = app.use<Content>("content");
+  const spaces = app.use<Workspaces>("workspaces");
+  const pythons = () => app.use<Pythons>("pythons");
+  const running = new Map<string, { action: LabAction; since: number; p: ChildProcess }>();
+  const said = new Map<string, string>();
+  const code = (course: string) => join(lib.trees.courses!.where, "courses", course, "code");
+  const lab = (ref: string) => {
+    const x = lib.index.labs[ref];
+    if (!x) throw new Fail(404, "There is no such lab.");
+    return x;
+  };
+  /** labkit lies in one of the courses, and serves them all. */
+  const kit = () => {
+    const c = lib.index.courses.find((x) => existsSync(join(code(x.id), "labkit/src/labkit/cli.py")));
+    if (!c) throw new Fail(404, "The program that runs the labs, labkit, is not among the courses here.");
+    return c.id;
+  };
+  /** What is to be typed for a Python that is not here: the course says what belongs into it. */
+  const lacking = (course: string) => {
+    const at = code(course);
+    if (!existsSync(join(at, "uv.lock")) || lib.runner(course)) return;
+    const to = /^python\s*=\s*"(.+)\/bin\/python/m.exec(readFileSync(join(at, "runner.toml"), "utf8"))?.[1];
+    return to && `cd "${at}" && UV_PROJECT_ENVIRONMENT=${to.replace(/^~/, "$HOME")} uv sync --locked --extra cpu`;
+  };
+  /** For a course that needs no Python of its own: any that has what labkit asks for, or the desk's, which gets it now. labkit starts
+   *  what it runs with -s, without what somebody has installed for themselves alone. */
+  let plain: Promise<string> | undefined;
+  const ordinary = (from: string) =>
+    (plain ??= (async () => {
+      const wants = [
+        "pytest",
+        ...(existsSync(join(code(from), "labkit/src/labkit/crypto.py")) ? ["cryptography"] : []),
+      ];
+      const { python } = await pythons().pick(home, wants);
+      if (wants.length < 2) return python;
+      const fits = (p: string) =>
+        new Promise<boolean>((done) =>
+          execFile(p, ["-s", "-c", "import " + wants], { timeout: 15_000 }, (e) => done(!e)),
+        );
+      for (const p of new Set([python, ...pythons().every()])) if (await fits(p)) return p;
+      await pythons().add(wants);
+      return (await pythons().pick(home, wants)).python;
+    })().catch((e) => {
+      plain = undefined;
+      throw e;
+    }));
+  async function setting(course: string): Promise<Setting> {
+    const lacks = lacking(course);
+    if (lacks) throw new Fail(409, `The Python of this course is not on this machine yet. It comes with: ${lacks}`);
+    const from = kit();
+    const own = lib.runner(course) ?? lib.runner(from);
+    return {
+      python: own?.python ?? (await ordinary(from)),
+      env: { ...own?.env, PYTHONPATH: join(code(from), "labkit/src"), BMS_CODE: code(course) },
+    };
+  }
+
+  /** Its lessons may have been read there before: the workspace of the course as a route. */
+  const placeOf = (course: string) => {
+    const all = spaces.list();
+    return (all.find((w) => w.labs === course) ?? all.find((w) => !w.topic && w.route === course))?.id;
+  };
+  /** The workspace of a course, made with the first lab. In its terminals there is the command `lab`, as the lessons have it. */
+  async function place(course: string) {
+    const old = placeOf(course);
+    const c = coursesOf(lib.atlas).find((x) => x.id === course)!;
+    const { python, env } = await setting(course);
+    const id =
+      old ??
+      spaces.create({
+        name: brief(c.title),
+        route: course,
+        path: c.path || undefined,
+        sources: [{ id: "course", kind: "route", ref: course, title: c.title }],
+      }).id;
+    const dir = spaces.dir(id);
+    const now = spaces.get(id);
+    if (!now.labs) spaces.save({ ...now, labs: course, python: now.python ?? python });
+    const bin = join(dir, ".ocsr/bin");
+    mkdirSync(bin, { recursive: true });
+    const vars = { ...env, LAB_HOME: dir };
+    writeFileSync(
+      join(bin, "lab"),
+      `#!/bin/sh\n# The course's own program for its labs, for the workspace that this folder is.\n${Object.entries(
+        vars,
+      )
+        .map(([k, v]) => `export ${k}='${v.replaceAll("'", `'\\''`)}'\n`)
+        .join("")}exec '${python}' -m labkit "$@"\n`,
+    );
+    chmodSync(join(bin, "lab"), 0o755);
+    await bridge(course, id, ["home"]);
+    if (!old) app.emit("workspaces");
+    return id;
+  }
+
+  /** One answer of labkit. What it says besides goes to the desk's log. */
+  async function bridge(
+    course: string,
+    workspace: string,
+    args: string[],
+    on?: (p: ChildProcess) => void,
+  ): Promise<any> {
+    const { python, env } = await setting(course);
+    const dir = spaces.dir(workspace);
+    return new Promise((done, fail) => {
+      const p = spawn(python, [join(import.meta.dirname, "bridge.py"), ...args], {
+        cwd: dir,
+        env: { ...process.env, ...env, LAB_HOME: dir },
+        stdio: ["ignore", "pipe", "pipe"],
+        detached: true,
+      });
+      on?.(p);
+      let out = "";
+      let err = "";
+      p.stdout!.on("data", (d) => (out += d));
+      p.stderr!.on("data", (d) => (err = (err + d).slice(-4000)));
+      p.on("error", fail);
+      p.on("close", () => {
+        try {
+          done(JSON.parse(out));
+        } catch {
+          fail(new Fail(500, err.trim().split("\n").at(-1) || "The labs' own program ended without an answer."));
+        }
+      });
+    });
+  }
+  const end = (p: ChildProcess) => {
+    try {
+      process.kill(-p.pid!, "SIGTERM");
+    } catch {}
+  };
+  app.onClose(() => {
+    for (const r of running.values()) end(r.p);
+  });
+
+  async function state(ref: string, known?: Partial<LabState>): Promise<LabState> {
+    const x = lab(ref);
+    const w = placeOf(x.course);
+    const now = running.get(ref);
+    const lacks = lacking(x.course);
+    const s =
+      known ??
+      (w && !lacks && existsSync(join(spaces.dir(w), ".lab")) ? await bridge(x.course, w, ["state", x.id]) : {});
+    // It may have been passed in a terminal.
+    if (s.passed && !app.use<Progress>("progress").all()[ref]?.passed)
+      app.use<Progress>("progress").mark(ref, "passed");
+    return {
+      ...blankLab,
+      ...s,
+      workspace: w,
+      said: said.get(ref),
+      ...(now ? { running: { action: now.action, since: now.since } } : {}),
+      ...(lacks ? { lacks } : {}),
+    };
+  }
+
+  app.offer("labs", {
+    at(workspace, path) {
+      const w = spaces.get(workspace);
+      if (!w.labs) return null;
+      const id = /^labs\/([A-Z0-9]{2,4})\//.exec(path)?.[1];
+      if (id) return lib.index.labs[`lab/${w.labs}/${id}`] ?? null;
+      if (!/^(src|tests)\//.test(path)) return null;
+      const open = [w.sources.find((s) => s.id === w.active), ...w.sources.toReversed()];
+      const ref = open.find((s) => s?.kind === "lab" && lib.index.labs[s.ref!]?.target === "forge")?.ref;
+      return ref ? lib.index.labs[ref] : null;
+    },
+    folder: (x) => join(lib.trees.courses!.where, x.dir),
+    setting,
+  } satisfies Labs);
+
+  app.route("GET", "/api/lab/state", (c) => state(String(c.query("ref"))));
+  app.route("POST", "/api/lab/start", async (c) => {
+    const { ref, again } = await c.json();
+    const x = lab(String(ref));
+    const w = await place(x.course);
+    const here = join(spaces.dir(w), "labs", x.id);
+    const r =
+      existsSync(here) && !again
+        ? { code: 0, forge: null }
+        : await bridge(x.course, w, ["start", x.id, ...(again ? ["again"] : [])]);
+    if (r.code) throw new Fail(400, r.text.replace(/^error: /, ""));
+    app.use<Progress>("progress").mark(x.ref, "opened");
+    return { workspace: w, open: begins(here, x), forge: r.forge };
+  });
+  /** What stands in front when a lab is opened: the code that it is about, and no more than three files of it. */
+  function begins(here: string, x: LabAt): string[] {
+    const walk = (dir: string, deep: number): string[] =>
+      (existsSync(join(here, dir)) ? readdirSync(join(here, dir), { withFileTypes: true }) : []).flatMap((e) =>
+        e.isDirectory()
+          ? deep &&
+            !/^(visible|visible_tests|solution|data|fixtures|regression_tests|tests|__pycache__|\..*)$/.test(e.name)
+            ? walk(join(dir, e.name), deep - 1)
+            : []
+          : [join(dir, e.name)],
+      );
+    const readme = readFileSync(join(lib.trees.courses!.where, x.dir, "README.md"), "utf8");
+    // The one with the gap to fill comes first, or the one that the lab names, then the others in the order in which it speaks of them.
+    const at = (f: string) => {
+      const [named, spoken] = [readme.indexOf(`labs/${x.id}/${f}`), readme.indexOf(`\`${f}`)];
+      const gap =
+        /\.(py|c|s|S)$/.test(f) && /NotImplementedError|^\s*\.\.\.\s*$|TODO/m.test(readFileSync(join(here, f), "utf8"));
+      const aside = basename(f) === "entry.py" ? 1e8 : /\.(md|toml|h)$/.test(f) ? 1e7 : 0;
+      const yours = new RegExp(`\`${f.replaceAll(".", "\\.")}\` *\\| *[Yy]our file`).test(readme);
+      return aside + (f === x.main || gap || yours ? -1 : named >= 0 ? named : spoken >= 0 ? 1e6 + spoken : 1e9);
+    };
+    const code = walk("", 0);
+    return (code.some((f) => /\.(py|c|s|S|sh)$/.test(f)) ? code : walk("", 2))
+      .filter((f) => /\.(py|c|h|s|S|sh|toml|md)$/.test(f) && !/^(README|conftest|__init__)/.test(basename(f)))
+      .sort((a, b) => at(a) - at(b))
+      .slice(0, 3)
+      .map((f) => `labs/${x.id}/${f}`);
+  }
+  app.route("POST", "/api/lab/do", async (c) => {
+    const { ref, action } = await c.json();
+    const x = lab(String(ref));
+    if (!ACTIONS.includes(action)) throw new Fail(400, "A lab is tested, submitted, scored or graded.");
+    const w = placeOf(x.course);
+    if (!w) throw new Fail(409, "Start the lab first.");
+    if (running.has(x.ref)) throw new Fail(409, "This lab is being judged just now.");
+    ranHere(spaces.dir(w));
+    said.delete(x.ref);
+    const since = Date.now();
+    const tell = async (known?: Partial<LabState>) => app.emit("lab", { ref: x.ref, state: await state(x.ref, known) });
+    void bridge(x.course, w, [action, x.id], (p) => running.set(x.ref, { action, since, p }))
+      .then((r) => {
+        running.delete(x.ref);
+        said.set(x.ref, String(r.text ?? ""));
+        return tell(r.state);
+      })
+      .catch((e) => {
+        running.delete(x.ref);
+        said.set(x.ref, (e as Error).message);
+        return tell();
+      })
+      .catch((e) => app.log("Labs:", (e as Error).message));
+    return { since };
+  });
+  app.route("POST", "/api/lab/stop", async (c) => {
+    const r = running.get(String((await c.json()).ref));
+    if (r) end(r.p);
+    return {};
+  });
+  /** The course's library in place of one's own, which git keeps. */
+  app.route("POST", "/api/lab/forge", async (c) => {
+    const x = lab(String((await c.json()).ref));
+    const w = await place(x.course);
+    const r = await bridge(x.course, w, ["forge", x.id]);
+    return { stage: r.forge };
+  });
+  app.route("POST", "/api/lab/unlock", async (c) => {
+    const x = lab(String((await c.json()).ref));
+    const w = placeOf(x.course);
+    if (!w) throw new Fail(409, "Start the lab first.");
+    const r = await bridge(x.course, w, ["unlock", x.id]);
+    if (r.code) throw new Fail(403, r.text.replace(/^error: /, ""));
+    return { files: (r.files as string[]).map((f) => `labs/${x.id}/solution/${f}`) };
+  });
+  /** The open tests of a lab, to read. */
+  app.route("GET", "/api/lab/tests", (c) => {
+    const x = lab(String(c.query("ref")));
+    if (!x.visible) return { files: [] };
+    const dir = join(lib.trees.courses!.where, x.dir, x.visible);
+    return {
+      files: readdirSync(dir)
+        .filter((f) => /\.py$/.test(f))
+        .sort((a, b) => Number(!/^test_/.test(a)) - Number(!/^test_/.test(b)) || (a < b ? -1 : 1))
+        .map((path) => ({ path, text: readFileSync(join(dir, path), "utf8") })),
+    };
+  });
+}

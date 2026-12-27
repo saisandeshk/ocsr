@@ -17,6 +17,7 @@
   import Button from "../../ui/Button.svelte";
   import { pretty, tip } from "../../ui/tip";
   import { openDoc } from "../search/open";
+  import { today } from "../today/today.svelte";
   import { review, sitting } from "./review.svelte";
   /** Whether there is a lesson behind it to go back to, or something of the reader's own that explains it. */
   const placed = (c: Pick<Card, "ref"> & Partial<Asked>) => !!c.about || (!!c.ref && !c.ref.startsWith("atlas/"));
@@ -27,10 +28,11 @@
     ).catch(fail);
   const check = $derived(route.query.get("check") ?? "");
   const topic = $derived(route.query.get("topic") ?? "");
+  const of = $derived(route.query.get("of") ?? "");
   /** Where a check leads back to: the workspace it was asked from, or the topic's page. */
   const from = $derived(route.query.get("in") ? "/w/" + route.query.get("in") : "/topic/" + check);
   const s = $derived.by(() => {
-    const o = { check, topic };
+    const o = { check, topic, of };
     return untrack(() => sitting(o));
   });
   void roadmap.load();
@@ -117,6 +119,14 @@
 </script>
 
 <svelte:window onkeydown={key} />
+{#snippet onward()}{#if today.running && today.here}<Button
+      look="path"
+      size="l"
+      icon={ArrowRight}
+      onclick={() => void today.on()}
+    >
+      {today.after ? `On to: ${today.after.name}` : "Finish today"}<kbd aria-hidden="true">{pretty("Alt+G")}</kbd>
+    </Button>{/if}{/snippet}
 <div class="review" data-path={s.now?.path ?? about?.paths[0]}>
   {#if s.ready && total}<div
       class="line"
@@ -244,7 +254,7 @@
             {s.later} more can wait: they are spread over the coming days.{/if}
         </p>
         <div class="acts">
-          <Button look="solid" size="l" onclick={() => go("/")}>
+          {@render onward()}<Button look={today.here ? "quiet" : "solid"} size="l" onclick={() => go("/")}>
             Back to the desk
           </Button>{#if s.later || (review.summary?.fresh ?? 0)}<Button
               look="quiet"
@@ -261,7 +271,11 @@
             : "When you have read a lesson, its questions come here, a few a day, just before you would forget them."}{#if review.summary?.next}{" "}The
             next one is due {due(review.summary.next)}.{/if}
         </p>
-        <div class="acts"><Button look="solid" size="l" onclick={() => go("/")}>Back to the desk</Button></div>{/if}
+        <div class="acts">
+          {@render onward()}<Button look={today.here ? "quiet" : "solid"} size="l" onclick={() => go("/")}>
+            Back to the desk
+          </Button>
+        </div>{/if}
       {#if hard.length}<div class="hard">
           <p class="label">Worth another look</p>
           {#each hard.slice(0, 6) as c (c.ref || c.about!.scope)}<button onclick={() => back(c)}>

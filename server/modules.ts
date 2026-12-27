@@ -19,6 +19,7 @@ import cost from "./modules/cost/index.ts";
 import kernel from "./modules/kernel/index.ts";
 import run from "./modules/run/index.ts";
 import pythons from "./python.ts";
+import labs from "./modules/labs/index.ts";
 import practice from "./modules/practice/index.ts";
 import hunts from "./modules/hunts/index.ts";
 import terminal from "./modules/terminal.ts";
@@ -62,6 +63,7 @@ export const modules: Record<string, Module> = {
   kernel,
   run,
   pythons,
+  labs,
   practice,
   hunts,
   terminal,

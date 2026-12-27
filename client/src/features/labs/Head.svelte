@@ -1,0 +1,345 @@
+<script lang="ts">
+  // At the head of a lab: beginning it, having it judged, and where it stands.
+  import {
+    ArrowRight,
+    BookOpenCheck,
+    Check,
+    ChevronRight,
+    Ellipsis,
+    Flag,
+    Lock,
+    Play,
+    Send,
+    Square,
+    X,
+  } from "@lucide/svelte";
+  import type { LabAction } from "../../../../shared/labs";
+  import type { Doc } from "../../../../shared/types";
+  import { run } from "../../core/commands.svelte";
+  import { desk } from "../../core/desk.svelte";
+  import { ide } from "../../ide/ide.svelte";
+  import Button from "../../ui/Button.svelte";
+  import Menu from "../../ui/Menu.svelte";
+  import { when } from "../../ui/ago";
+  import { pretty } from "../../ui/tip";
+  import { checker } from "../practice/checker.svelte";
+  import { runner } from "../run/run.svelte";
+  import { openDoc } from "../search/open";
+  import { figure, labs, rowsOf, verdict } from "./labs.svelte";
+  let { d }: { d: Doc } = $props();
+  const s = $derived(labs.state(d.ref));
+  const kind = $derived(d.lab!.kind);
+  $effect(() => {
+    void labs.look(d.ref);
+  });
+  /** Its files are here, and not in another workspace. */
+  const here = $derived(!!s.workspace && desk.ws?.id === s.workspace);
+  const passed = $derived(labs.passed(d.ref));
+  /** What the desk's own check of the open tests says about the code as it is now. */
+  const open = $derived.by(() => {
+    if (!here || checker.stale) return;
+    const r = Object.values(checker.results).findLast((x) => x.ref === d.ref && x.total);
+    return r && { passed: r.passed, total: r.total };
+  });
+  const rows = $derived(rowsOf(d, s, open));
+  const said = $derived(verdict(s));
+  const ready = $derived(open ? open.passed === open.total : s.attempts[0]?.status === "pass");
+  const VERBS: Record<LabAction, string> = {
+    test: "Trying it",
+    submit: "Judging it",
+    final: "Scoring it on the hidden data",
+    grade: "Checking the report",
+  };
+  let now = $state(Date.now());
+  $effect(() => {
+    if (!s.running) return;
+    const t = setInterval(() => (now = Date.now()), 250);
+    return () => clearInterval(t);
+  });
+  const judge = (a: LabAction) => void labs.judge(d.ref, a);
+  /** The open tests: here, where a failing one shows what was called and what came back, or by the program of the course. */
+  const check = () => (d.lab!.tests ? void run("check") : judge("test"));
+  const last = $derived(kind === "open" ? "grade" : "submit");
+  /** What has been handed in keeps to its budgets: now the score on the hidden data decides. */
+  const saved = $derived(s.decides === "final" && s.attempts.find((a) => a.action === "submit")?.status === "pass");
+  const menu = $derived([
+    ...(d.lab!.tests ? [{ label: "Read the open tests", run: () => void labs.tests(d.ref) }] : []),
+    ...(s.stage
+      ? [
+          {
+            label: `Take the course's forge, as before Part ${Number(s.stage.split(".")[0]) + 1}`,
+            run: () => void labs.forge(d.ref),
+          },
+        ]
+      : []),
+    { label: "Put the handout there again", run: () => void labs.start(d.ref, true) },
+  ]);
+</script>
+
+<div class="lab" data-lab-page={d.ref}>
+  {#if s.lacks}<div class="say">
+      <p>
+        The labs of this course run in a Python of their own, with PyTorch in it, and that is not on this machine yet.
+      </p>
+      <Button size="s" onclick={() => runner.byHand(s.lacks!)}>Write the command that gets it</Button>
+    </div>{/if}
+  <div class="do">
+    {#if !here || !s.begun}<Button
+        look="path"
+        size="l"
+        icon={s.begun ? ArrowRight : Play}
+        busy={labs.starting === d.ref}
+        onclick={() => void labs.start(d.ref)}
+      >
+        {s.begun ? "Go on with it" : "Start"}
+      </Button>{:else}
+      <Button
+        look={ready || passed ? "line" : "path"}
+        size="l"
+        icon={Check}
+        busy={checker.busy}
+        disabled={!!s.running}
+        onclick={check}
+      >
+        {d.lab!.tests ? "Check" : "Try it"}<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
+      </Button><Button
+        look={ready && !passed && !saved ? "path" : "line"}
+        size="l"
+        icon={Send}
+        disabled={!!s.running}
+        about={kind === "open"
+          ? "Its checks, and your own scores by the rubric"
+          : "The hidden part too. It is written down, and may be done as often as you like"}
+        onclick={() => judge(last)}
+      >
+        {kind === "open" ? "Grade it" : "Submit"}<kbd aria-hidden="true">{pretty("Alt+Y")}</kbd>
+      </Button>{#if s.finals}<Button
+          look={saved && !passed ? "path" : "line"}
+          size="l"
+          icon={Flag}
+          disabled={!!s.running ||
+            s.used >= s.finals ||
+            !s.attempts.some((a) => a.action === "submit" && a.status !== "error")}
+          about="Your last submission on the hidden data. {s.finals - s.used} of {s.finals} left"
+          onclick={() => judge("final")}
+        >
+          Final score
+        </Button>{/if}<Menu items={menu} width={300}>
+        {#snippet button({ toggle })}<Button
+            look="quiet"
+            size="l"
+            icon={Ellipsis}
+            label="More"
+            onclick={toggle}
+          />{/snippet}
+      </Menu>{/if}
+  </div>
+  {#if s.running}<p class="now" role="status">
+      <i class="lamp"></i>{VERBS[s.running.action]}<span class="num">
+        {Math.max(0, Math.round((now - s.running.since) / 1000))} s
+      </span><Button look="quiet" size="s" icon={Square} onclick={() => labs.stop(d.ref)}>Stop</Button>
+    </p>{:else if said && here}<p class={["verdict", said.ok ? "ok" : "bad"]} role="status">
+      {#if said.ok}<Check size={15} strokeWidth={2.25} />{:else}<X size={15} strokeWidth={2.25} />{/if}<span>
+        {said.text}
+      </span>
+    </p>{/if}
+  {#if rows.length && s.begun}<dl>
+      {#each rows as r (r.name)}<dt>{r.name}</dt>
+        <dd class={{ ok: r.ok, bad: r.ok === false }}>
+          {#if r.value}<b class="num">{r.value}</b>{#if r.of}<span class="num">{r.of}</span>{/if}{#if r.ok}<Check
+                size={13}
+                strokeWidth={2.25}
+              />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}
+        </dd>{/each}
+    </dl>{/if}
+  {#if passed && here}<div class="do">
+      <Button icon={BookOpenCheck} onclick={() => void labs.solution(d.ref)}>
+        Read the reference solution
+      </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void openDoc(d.next!.ref)}>
+          Next, {d.next.no}: {d.next.title}
+        </Button>{/if}
+    </div>{:else if s.begun && s.why && here && s.attempts.some((a) => a.action !== "test")}<p class="lock">
+      <Lock size={13} />The reference solution opens when it is passed.
+    </p>{/if}
+  {#if s.attempts.length > 1 && here}<details class="past">
+      <summary><ChevronRight size={13} class="chev" />What you have tried, {s.attempts.length} times</summary>
+      <ol>
+        {#each s.attempts as a (a.id)}<li>
+            <span class="num">#{a.id}</span><span>
+              {{ test: "Tried", submit: "Submitted", final: "Final score", grade: "Graded", register: "Registered" }[
+                a.action
+              ]}
+            </span><time>{when(Date.parse(a.started))}</time><span class={a.status === "pass" ? "ok" : "bad"}>
+              {a.counts.heldback
+                ? `${a.counts.visible?.passed ?? 0} open, ${a.counts.heldback.passed} of ${a.counts.heldback.passed + a.counts.heldback.failed + a.counts.heldback.errored} hidden`
+                : typeof (a.heldback ?? a.visible) === "number" && !a.counts.visible
+                  ? figure((a.heldback ?? a.visible)!)
+                  : a.counts.visible
+                    ? `${a.counts.visible.passed} of ${a.counts.visible.passed + a.counts.visible.failed + a.counts.visible.errored}`
+                    : { pass: "Passed", fail: "Not yet", error: "Could not be judged", budget: "Over its budget" }[
+                        a.status
+                      ]}
+            </span>
+          </li>{/each}
+      </ol>
+    </details>{/if}
+  {#if s.said && here && !s.running}<details class="past">
+      <summary><ChevronRight size={13} class="chev" />What its program said</summary>
+      <pre>{s.said}</pre>
+    </details>{/if}
+</div>
+
+<style>
+  .lab {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 16px 0 34px;
+  }
+  .do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  kbd {
+    margin-left: 3px;
+    opacity: 0.6;
+  }
+  .say {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-3);
+    color: var(--ink-2);
+    font: 450 14px/1.5 var(--sans);
+  }
+  .say p {
+    flex: 1 1 280px;
+  }
+  .now,
+  .verdict,
+  .lock {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    color: var(--ink-2);
+    font: 450 14.5px/1.5 var(--sans);
+  }
+  .now {
+    align-items: center;
+  }
+  .verdict :global(svg),
+  .lock :global(svg) {
+    flex: none;
+    align-self: center;
+  }
+  .verdict.ok :global(svg) {
+    color: var(--ok);
+  }
+  .verdict.bad :global(svg) {
+    color: var(--bad);
+  }
+  .lock {
+    color: var(--ink-3);
+    font-size: 13.5px;
+  }
+  .lamp {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--path);
+    animation: beat 1.1s var(--ease) infinite alternate;
+  }
+  @keyframes beat {
+    to {
+      opacity: 0.35;
+    }
+  }
+  dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    margin: 0;
+    border-top: 1px solid var(--line);
+    font: 450 14px/1.4 var(--sans);
+  }
+  dt,
+  dd {
+    margin: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    padding-right: 26px;
+    color: var(--ink-3);
+  }
+  dd {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--ink-3);
+  }
+  .goal::first-letter {
+    text-transform: uppercase;
+  }
+  dd b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  dd.ok :global(svg),
+  li .ok {
+    color: var(--ok);
+  }
+  dd.bad b {
+    color: var(--bad);
+  }
+  .past summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-3);
+    font: 450 13.5px/1.6 var(--sans);
+    list-style: none;
+    cursor: pointer;
+  }
+  .past :global(.chev) {
+    transition: rotate 0.15s var(--ease);
+  }
+  .past[open] :global(.chev) {
+    rotate: 90deg;
+  }
+  .past summary:hover {
+    color: var(--ink);
+  }
+  ol {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 34px 90px 110px minmax(0, 1fr);
+    gap: 10px;
+    padding: 3px 0;
+    color: var(--ink-3);
+    font: 450 13px/1.5 var(--sans);
+  }
+  li .bad {
+    color: var(--ink-2);
+  }
+  pre {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font: 450 12.5px/1.55 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
