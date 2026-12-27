@@ -46,7 +46,7 @@ def test_many_vectors_at_positions_in_any_order():
         assert np.allclose(row, apply_rope(vector, position))
 
 
-def test_another_base():
+def test_another_base_turns_at_other_speeds():
     # The speeds are 1 and 100^(-1/2) = 1/10.
     got = apply_rope(np.array([1.0, 0.0, 1.0, 0.0]), 2, base=100.0)
     assert np.allclose(got, [np.cos(2), np.sin(2), np.cos(0.2), np.sin(0.2)])
