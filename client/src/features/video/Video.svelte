@@ -586,7 +586,7 @@
               bind:this={frame}
               src={frameUrl(clip, begin)}
               title={source.title}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture; focus-without-user-activation 'none'"
               referrerpolicy="strict-origin-when-cross-origin"
             ></iframe>{/if}{/key}
         {@render notice()}

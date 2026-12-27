@@ -23,7 +23,7 @@ let screen: Promise<string> | undefined;
 let server: ChildProcess | undefined;
 process.on("exit", () => server?.kill());
 /** One for all tests of a file. */
-const display = () =>
+export const display = () =>
   (screen ??= new Promise((done, fail) => {
     if (process.env.DISPLAY || process.platform !== "linux") return done(process.env.DISPLAY ?? "");
     const own = xvfb!.startsWith(libs);

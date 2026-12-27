@@ -12,7 +12,7 @@ import { guessLang, toFile } from "../client/src/features/site/code.ts";
 import { walkable, type Trail } from "../client/src/features/site/trail.ts";
 import { allowed, fits, fixFor, parse } from "../helper/fixes.js";
 import { openHelped, type Helped } from "./lib/helper.ts";
-import { root, startDesk, type Desk } from "./lib/desk.ts";
+import { patience, root, startDesk, type Desk } from "./lib/desk.ts";
 import { town } from "./lib/town.ts";
 
 test("every kind of YouTube address is the same film at the right second", () => {
@@ -245,8 +245,14 @@ const at = (path: string) =>
     "the page " + path,
   );
 const go = async (url: string) => {
-  await a().locator('.on input[aria-label="Address"]').fill(url);
-  await a().locator('.on input[aria-label="Address"]').press("Enter");
+  const field = a().locator('.on input[aria-label="Address"]');
+  // Quicker than any hand: the keyboard may still be on its way to the page before this one, and leaves the field again.
+  await h.until(async () => {
+    await field.fill(url);
+    await h.page.waitForTimeout(60 * patience);
+    return (await field.inputValue()) === url;
+  }, "the address in its field");
+  await field.press("Enter");
 };
 
 test("a pasted link opens beside the code; its links, title, icon and history work as in a tab", async () => {

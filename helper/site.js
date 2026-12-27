@@ -44,6 +44,14 @@ function start() {
     if (!document.adoptedStyleSheets.includes(veil)) return;
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== veil);
     paper();
+    document.readyState === "loading" ? addEventListener("DOMContentLoaded", greet) : greet();
+  };
+  /** The field a page begins with, as that of a search. It could not have the keyboard while nothing was to be seen, and in a frame
+      the browser never gives it by itself. Only for whoever has gone to the page: nobody who writes elsewhere loses it. */
+  const greet = () => {
+    if (now.role !== "site" || location.hash.length > 1) return;
+    for (const field of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[autofocus]")))
+      if (document.hasFocus() && document.activeElement === document.body) field.focus();
   };
   setTimeout(unveil, 1500);
   on("settle", (m) => {

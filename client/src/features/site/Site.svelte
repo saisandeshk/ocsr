@@ -890,7 +890,7 @@
     {:else if seen?.frame === "yes"}{#key [url, nudge]}<iframe
           src={enter(url, location.origin)}
           title={source.title}
-          allow="fullscreen; clipboard-write; autoplay"
+          allow="fullscreen; clipboard-write; autoplay; focus-without-user-activation 'none'"
         ></iframe>{/key}
     {:else if seen}<Notice
         icon={seen.icon}

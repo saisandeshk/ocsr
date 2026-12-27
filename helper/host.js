@@ -63,7 +63,9 @@ export function view(/** @type {string} */ url) {
   Object.assign(frame, {
     name: "ocsr " + crypto.randomUUID(),
     ariaLabel: "Website",
-    allow: "clipboard-write *; fullscreen *; autoplay *; encrypted-media *; picture-in-picture *",
+    // The last: whoever writes in the code goes on writing there, also when a page that has just come wants the keyboard.
+    allow:
+      "clipboard-write *; fullscreen *; autoplay *; encrypted-media *; picture-in-picture *; focus-without-user-activation 'none'",
   });
   views.set(frame, { url, frameId: 0, port: null });
   frame.src = url;
@@ -92,8 +94,21 @@ export const get = (/** @type {string} */ url, { signed = undefined, ms = 8000 }
 
 /* ── What happens in them ────────────────────────────────────────────────── */
 
+/** A frame of our own that nobody writes in, for all that is said to a page. What the reader types in the desk counts for the window
+    around it, and a message that leaves a window right after a key or a click tells the browser that somebody has clicked in the
+    page that gets it: that page could take the keyboard out of the code, or open windows. */
+const quiet = document.createElement("iframe");
+quiet.hidden = true;
+quiet.src = "quiet.html";
+await new Promise((done) => {
+  quiet.onload = done;
+  document.body.append(quiet);
+});
+/** @type {typeof chrome} */
+const calm = /** @type {any} */ (quiet.contentWindow).chrome;
+
 export function listen(/** @type {Ears} */ ears) {
-  chrome.runtime.onConnect.addListener(async (/** @type {any} */ port) => {
+  calm.runtime.onConnect.addListener(async (/** @type {any} */ port) => {
     if (port.sender.tab?.id !== tab) return;
     const frameId = port.sender.frameId;
     let gone = false;
@@ -127,7 +142,7 @@ export function listen(/** @type {Ears} */ ears) {
       hear: () => {},
       left: () => {},
       ink: () =>
-        chrome.scripting.executeScript({
+        calm.scripting.executeScript({
           target: { tabId: tab, documentIds: [port.sender.documentId] },
           files: ["darkreader.js"],
           injectImmediately: true,
@@ -137,7 +152,7 @@ export function listen(/** @type {Ears} */ ears) {
     port.onMessage.addListener((/** @type {any} */ m) => (m.say === "wrote" ? wrote?.(m) : page.hear(m)));
     ears.page(page);
   });
-  chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  calm.runtime.onMessage.addListener((m, sender, reply) => {
     const answer = m && sender.tab?.id === tab && ears.asked(m, sender.url);
     if (!answer) return;
     void answer.then(reply, () => reply(null));

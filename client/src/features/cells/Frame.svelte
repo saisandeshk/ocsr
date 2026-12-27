@@ -34,6 +34,7 @@
   {src}
   title={typeof o.data["text/plain"] === "string" ? o.data["text/plain"].slice(0, 80) : "A result"}
   sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads"
+  allow="focus-without-user-activation 'none'"
   class={{ sheet: !drawn && look.dark }}
   style:height={(high || (drawn ? 440 : 60)) + "px"}
 ></iframe>

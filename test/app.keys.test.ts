@@ -1,55 +1,32 @@
 // The app under real hands: keys and clicks come from the X server, as from a keyboard, and nothing is attached to the window that
 // could move its focus. A site is another process than the desk, and between the two a key is easily lost.
 import assert from "node:assert/strict";
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import type { ChildProcess } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { noApp, startApp } from "./lib/app.ts";
 import { type Desk, patience, startDesk } from "./lib/desk.ts";
+import { hands, noHands, windows } from "./lib/hands.ts";
 
-const libs = join(process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/cache"), "tools/libs/usr");
-const tool = (name: string) =>
-  [...(process.env.PATH ?? "").split(delimiter), join(libs, "bin")]
-    .map((p) => join(p, name))
-    .find((p) => existsSync(p));
-const [xdotool, openbox] = ["xdotool", "openbox"].map(tool);
-const env = {
-  ...process.env,
-  // Fetched by ocsr, they have their files elsewhere than they think.
-  ...(xdotool?.startsWith(libs)
-    ? {
-        LD_LIBRARY_PATH: join(libs, "lib/x86_64-linux-gnu"),
-        XDG_DATA_DIRS: `${join(libs, "share")}:/usr/share`,
-        XDG_CONFIG_DIRS: join(libs, "../etc/xdg"),
-      }
-    : {}),
-};
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms * patience));
 
 describe(
   "the app under real hands",
   {
-    skip:
-      noApp ||
-      ((!xdotool || !openbox) && "xdotool and openbox are not here") ||
-      (process.platform !== "linux" && "for X"),
+    skip: noApp || noHands,
     timeout: 120_000 * patience,
   },
   () => {
     let d: Desk;
     let s: Server;
-    let windows: ChildProcess;
+    let boxes: ChildProcess;
     let a: Awaited<ReturnType<typeof startApp>>;
     let ws = "";
     /** Every page that was asked for. */
     const asked: string[] = [];
-    const x = (...words: string[]) =>
-      execFileSync(xdotool!, words, { env: { ...env, DISPLAY: a.display }, encoding: "utf8" }).trim();
-    const type = (text: string) => x("type", "--delay", "25", text);
-    const click = (at: [number, number]) => x("mousemove", String(at[0]), String(at[1]), "click", "1");
+    const { x, type, click } = hands(() => a.display);
     const [search, code, page, field]: [number, number][] = [
       [640, 20],
       [1100, 300],
@@ -80,7 +57,7 @@ describe(
         r.setHeader("content-type", "text/html");
         // It wants the keyboard: when it opens, and all the time when it is asked for so.
         r.end(
-          `<!doctype html><title>Page</title><h1>Page</h1><input id="i" autofocus>` +
+          `<!doctype html><title>Page</title><h1>Page</h1><input id="i" autofocus oninput="fetch('/wrote?' + value)">` +
             (q.url === "/greedy"
               ? `<meta http-equiv="refresh" content="1"><script>setInterval(()=>{i.focus();window.focus()},40)</script>`
               : q.url === "/loop"
@@ -99,12 +76,9 @@ describe(
       });
       a = await startApp(d, {
         place: "#/w/" + ws,
-        // It has to be there before the window is, which it makes as large as the screen: the clicks below count on that.
+        // The clicks below count on a window as large as the screen.
         before: async (display) => {
-          windows = spawn(openbox!, {
-            env: { ...env, DISPLAY: display },
-            stdio: "ignore",
-          });
+          boxes = windows(display);
           await wait(800);
         },
       });
@@ -112,7 +86,7 @@ describe(
     });
     after(async () => {
       await a?.close();
-      windows?.kill();
+      boxes?.kill();
       s?.close();
       await d?.stop();
     });
@@ -136,6 +110,18 @@ describe(
       assert.equal(await text("zero "), "zero ");
       x("key", "ctrl+a", "Delete");
       assert.equal(await text(""), "");
+    });
+    test("an address that is written over a page leads to it, and into the field it begins with", async () => {
+      click([300, 98]);
+      await wait(300);
+      type(`http://town.test:${(s.address() as any).port}/search`);
+      x("key", "Return");
+      for (let n = 0; n < 50 && !asked.includes("/search"); n++) await wait(100);
+      await wait(800);
+      type("typed");
+      for (let n = 0; n < 30 && !asked.includes("/wrote?typed"); n++) await wait(100);
+      assert.ok(asked.includes("/wrote?typed"), asked.join(" "));
+      assert.equal(now(), "");
     });
     test("what is typed lands where the last click or key went", async () => {
       let want = "";
