@@ -72,9 +72,15 @@
 
   /** Somebody goes from stop to stop. A tab that has only come back with the desk leaves the editor as it is. */
   let moved = false;
+  /** Counts how often they have asked for a place, so that the same one can be asked for again. */
+  let turn = $state(0);
+  /** The file of this stop, when it was not there. */
+  let missing = $state("");
+  const front = $derived(active);
   const spot = $derived(stop && `${at} ${stop.path} ${stop.from}`);
   $effect(() => {
-    if (!active || !spot || !ide.settled) return;
+    void turn;
+    if (!front || !spot || !ide.settled) return;
     const s = untrack(() => stop!);
     let here = true;
     untrack(() => {
@@ -83,6 +89,7 @@
       void walks.show(s, { still: !moved, here: () => here }).then((wrong) => {
         if (!here) return;
         lost = wrong;
+        missing = wrong && !ide.known.has(s.path) ? s.path : "";
         now = walks.place(s);
         version++; // now it is known which words of the text stand in these lines
       }, fail);
@@ -98,9 +105,16 @@
       walks.leave();
     };
   });
+  // It was thrown away by mistake, and has been brought back.
+  $effect(() => {
+    if (!missing || !ide.tree || !ide.known.has(missing)) return;
+    missing = "";
+    turn++;
+  });
   async function go(n: number) {
     moved = true;
-    lost = "";
+    turn++;
+    lost = missing = "";
     desk.patch(source.id, { at: { stop: Math.max(-1, Math.min(n, stops.length)) } });
     await tick();
     page?.scrollTo({ top: 0 });
