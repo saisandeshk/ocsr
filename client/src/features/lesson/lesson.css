@@ -603,7 +603,8 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
-.lesson .code :is(.code-text, .out pre) {
+.lesson .code .code-text,
+.lesson .out pre {
   font: 400 0.815em/1.63 var(--mono);
   font-variant-ligatures: none;
 }
