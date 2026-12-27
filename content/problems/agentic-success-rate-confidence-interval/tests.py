@@ -7,7 +7,7 @@ success_rate, wilson_interval = _module.success_rate, _module.wilson_interval
 runs_needed = _module.runs_needed
 
 
-def test_the_rate():
+def test_the_rate_by_hand():
     assert success_rate(3, 4) == 0.75 and success_rate(0, 5) == 0 and success_rate(0, 0) == 0
 
 

@@ -20,7 +20,7 @@ def test_a_chain_that_is_listed_backwards():
     assert parallel_waves(["c", "b", "a"], pairs) == [["a"], ["b"], ["c"]]
 
 
-def test_a_diamond():
+def test_a_plan_shaped_like_a_diamond():
     pairs = [("start", "right"), ("start", "left"), ("left", "end"), ("right", "end")]
     assert order_subtasks(["end", "left", "right", "start"], pairs) == ["start", "left", "right", "end"]
     assert parallel_waves(["end", "left", "right", "start"], pairs) == [["start"], ["left", "right"], ["end"]]

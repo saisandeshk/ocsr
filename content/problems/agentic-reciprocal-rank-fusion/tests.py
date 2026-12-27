@@ -37,7 +37,7 @@ def test_sixty_is_the_default():
         assert inspect.signature(function).parameters["k"].default == 60
 
 
-def test_empty_lists():
+def test_empty_lists_and_empty_searches():
     assert reciprocal_rank_fusion([]) == [] and reciprocal_rank_fusion([[], ["a"], []]) == ["a"]
     assert fuse_searches([]) == [] and fuse_searches([{}, {"a": 1.0}]) == ["a"]
 

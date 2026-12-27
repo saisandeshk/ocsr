@@ -83,7 +83,7 @@ def test_no_documents_and_nothing_wanted():
     assert mmr_select([1.0, 2.0], [], 3, 0.5) == [] and mmr_select(QUERY, DOCS, 0, 0.5) == []
 
 
-def test_many_documents():
+def test_a_search_among_many_documents():
     rng = np.random.default_rng(1)
     got = mmr_select(rng.normal(size=32), rng.normal(size=(1000, 32)), 40, 0.5)
     assert len(set(got)) == 40
