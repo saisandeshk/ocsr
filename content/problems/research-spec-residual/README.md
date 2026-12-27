@@ -37,7 +37,7 @@ print(residual_distribution(p, q).round(3))
 
 ### Rules
 
-- If the models agree completely, nothing is left over, and the formula divides 0 by 0. No token is ever thrown away then, so the result is never used. Return `p` in this case, so that no `nan` gets into the program.
+- If the models agree completely, nothing is left over, and the formula divides 0 by 0. No token is ever thrown away then, so the result is never used. Return a copy of `p` in this case, so that no `nan` gets into the program.
 - `p` and `q` are not changed.
 
 ### Hints

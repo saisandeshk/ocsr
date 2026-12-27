@@ -45,7 +45,7 @@ print(tree["left"], tree["right"])
 ### Rules
 
 - The variance of an empty group is 0.
-- If several questions have the same reduction, take the first feature, and in it the lowest threshold. A reduction of less than `1e-12` counts as none.
+- If several questions have the same reduction, take the first feature, and in it the lowest threshold. A later question only wins if it reduces the variance by more than `1e-12` more, and a reduction below that counts as none.
 - `build_regression_tree` makes a leaf when `max_depth` is 0 or when no question reduces the variance.
 
 ### Hints

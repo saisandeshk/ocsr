@@ -39,7 +39,7 @@ robust [-1.  -0.5  0.   0.5]
 
 ### Rules
 
-- A width of 0 becomes 1, so that nothing is ever divided by 0.
+- A width of 0 becomes 1, so that nothing is ever divided by 0. This also holds for a column of ten times 0.1, whose standard deviation a computer may give as $10^{-17}$.
 - Quartiles are those of `np.percentile`. The standard deviation divides by $N$.
 - An unknown `how` raises a `ValueError`.
 - `X` is not changed.

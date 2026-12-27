@@ -11,11 +11,18 @@ A tree that may grow as deep as it likes ends when every leaf is pure. By then i
 
 Write two functions.
 
-`build_tree_pre_pruned(input, labels, max_depth, min_samples_leaf=1)` grows a [tree](decision-trees-best-split-minimal-tree) and stops earlier. If one side of the best question has fewer than `min_samples_leaf` rows, the node becomes a leaf. Every node, leaf or not, also gets a third thing to remember: `default`, the most frequent label of the training rows that came by.
+`build_tree_pre_pruned(input, labels, max_depth, min_samples_leaf=1)` grows a [tree](decision-trees-best-split-minimal-tree) and stops earlier. If one side of the best question has fewer than `min_samples_leaf` rows, the node becomes a leaf. Every node, leaf or not, also remembers `default`, the most frequent label of the training rows that came by. So a node is one of these two:
+
+```text
+{"leaf": True, "prediction": 1, "default": 1}
+
+{"leaf": False, "feature": 0, "threshold": 2.5, "default": 1,
+ "left": ..., "right": ...}
+```
 
 `prune_tree(tree, input_val, labels_val)` cuts back. It gets rows that the tree has not seen and goes through the nodes from the bottom to the top. At each node that asks a question, it compares two numbers of mistakes on the new rows that come by there: that of the branch as it is now, and that of a single leaf that says `default`. If the leaf makes no more mistakes than the branch, it takes its place. It returns the new tree.
 
-The starter brings `find_best_split`, `gini_impurity` and `predict_tree` along.
+The starter brings `find_best_split(input, labels)` along, which returns `(feature, threshold, gain)` or `None`, and `gini_impurity(labels)` and `predict_tree(tree, input)`.
 
 ### Example
 
