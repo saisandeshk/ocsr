@@ -112,7 +112,7 @@ def run(name: str, solution: str, tests: str) -> tuple[int, int, str]:
 def examples(name: str, page: str, solution: str) -> list[str]:
     """Each ```python block that is followed by a ```text output block: its last expression, printed, is that output."""
     bad = []
-    for code, want in re.findall(r"```python[^\n]*\n(.*?)```\s*```text output\n(.*?)```", page, re.S):
+    for code, want in re.findall(r"```python[^\n]*\n((?:(?!```).)*)```\s*```text output\n(.*?)```", page, re.S):
         # Names that no example uses: it runs in the same globals.
         body = "import ast as _ast, numpy as np\nfrom solution import *\n_tree = _ast.parse(" + repr(code) + """)
 _last = _tree.body.pop() if _tree.body and isinstance(_tree.body[-1], _ast.Expr) else None
@@ -129,7 +129,7 @@ if _last is not None:
     return bad
 
 
-SHOUTED = {"AUC", "ROC", "AND", "OR", "NOT", "XOR", "SQL", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
+SHOUTED = {"AUC", "ROC", "LEGB", "AND", "OR", "NOT", "XOR", "SQL", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
 
 
 def page_faults(name: str, page: str) -> list[str]:
@@ -154,6 +154,11 @@ def page_faults(name: str, page: str) -> list[str]:
     return bad
 
 
+def defs(program: str) -> set[str]:
+    """The functions and classes that a program offers."""
+    return set(re.findall(r"^(?:def|class) ([A-Za-z]\w*)", program, re.M))
+
+
 def check(name: str) -> list[str]:
     if name not in problems():
         return ["TrenTorch has no problem of this name"]
@@ -169,7 +174,12 @@ def check(name: str) -> list[str]:
     p, f, _ = run(name, starter, tests)
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
-    if (HERE / name / "tests.py").is_file() or (HERE / name / "solution.py").is_file():
+    other = not defs(starter) & defs(theirs(name, "starter.py") or "")
+    if other:
+        bad.append("note: another task than TrenTorch's, with functions of its own")
+        if users(name):
+            bad.append(f"{', '.join(users(name))} build on the functions that it had")
+    elif (HERE / name / "tests.py").is_file() or (HERE / name / "solution.py").is_file():
         if theirs(name, "tests.py"):
             p, f, said = run(name, solution, theirs(name, "tests.py"))
             if f:
