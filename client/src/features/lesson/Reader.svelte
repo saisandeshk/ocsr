@@ -38,6 +38,7 @@
   import Peek, { type Look } from "./Peek.svelte";
   import Pick from "./Pick.svelte";
   import { flash, goTo, placeOf } from "./place";
+  import { fit } from "./room";
   import { Words } from "./words";
   import Zoom from "./Zoom.svelte";
   /** What one does in a lab. */
@@ -125,6 +126,7 @@
       const l = (lab = new Lab(doc));
       copy = doc.notebook && new Copy(doc);
       const stop = alive(b, doc, l, copy);
+      fit(b);
       const at = source.at;
       const target = at && goTo(v, b, at);
       if (at?.flash) {
@@ -192,6 +194,7 @@
   let queued = 0;
   function measure() {
     if (!view || !body) return;
+    fit(body);
     const o = view.scrollTop - view.getBoundingClientRect().top;
     top = body.getBoundingClientRect().top + o - 24;
     heads = [...body.querySelectorAll<HTMLElement>("h2[id], h3[id]")].map((h) => ({
@@ -238,7 +241,15 @@
   onMount(() => {
     const seen = new ResizeObserver(() => measure());
     if (page) seen.observe(page);
+    // The letters of formulas are fetched with the first formula, and have other widths than those that stood in for them.
+    const lettered = () => {
+      if (!view || !body?.querySelector(".katex")) return;
+      const at = placeOf(view, body);
+      if (fit(body, true) && view.scrollTop > 4) goTo(view, body, at);
+    };
+    document.fonts.addEventListener("loadingdone", lettered);
     return () => {
+      document.fonts.removeEventListener("loadingdone", lettered);
       seen.disconnect();
       clearTimeout(timer);
       cancelAnimationFrame(queued);
@@ -250,6 +261,7 @@
     const w = width;
     const s = prefs.readSize;
     void s;
+    if (w && body) fit(body);
     if (w && last && w !== last && view && body) {
       const at = untrack(() => desk.sources.find((x) => x.id === source.id)?.at);
       if (at) goTo(view, body, at);
