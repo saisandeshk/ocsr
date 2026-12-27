@@ -161,7 +161,11 @@ A course can bring labs (`code/labs/<id>-<slug>/`: `lab.toml`, `README.md`, `han
 - Where a lab builds on a library that grows through the course, and the reader has not written it yet, the course's own stage of it takes its place (`take_forge`).
 - The kit of the labs in C (`kit.py`, in the course) starts the reader's program by itself. What it gave it stands in `kit.last`, and the runner shows that with a failure.
 
-A problem of TrenTorch can be worked over for this desk: files in `content/problems/<name>/` stand in the place of its own, one by one, and `content/problems/check.py` tries them. `## Afterwards` on such a page is questions that join the reviews when it is solved.
+A problem of TrenTorch can be worked over for this desk: files in `content/problems/<name>/` stand in the place of its own, one by one, and `content/problems/check.py` tries them. `## Afterwards` on such a page, or `afterwards.md` beside a page that is still TrenTorch's, is questions that join the reviews when it is solved. `mended.json` puts words right in texts that are otherwise theirs. `given.json` names the programs in the theory of a chapter that are the answer to one of its problems, found by running them (`content/problems/sheet.py --given`); on that problem's page they are folded away.
+
+`content/practice.yaml` says which problems train what a lesson teaches. The atlas carries it (`practice`), a lesson ends with them (`gym/After.svelte`), and `gym.lessonFor`, `gym.after` lead from a problem to its lesson and to the next one.
+
+A problem with cases (`problem.json`, the algorithm sheet) can say more than its tests do. `content/examples.ts` knows what its input is and where the answer lies in it, and `content/drawn.ts` draws that. `practice/judged.ts` runs beside the tests: `smallest.py` looks for the smallest input on which the reader's function is not right, by the problem's own solution and within the shape that all its inputs have, and `rules.py` and `telling.py` say what can be said about it. When an answer is right, or only too slow, `growth.py` measures it and the solution on inputs that double, and `growth.ts` says what the numbers show, or nothing.
 
 **Today** (`client/src/features/today`) keeps nothing but which steps there are today and what was left out; the marks of the desk say what is done. Its `Alt+G` wins over the others where one of its steps is in front.
 
