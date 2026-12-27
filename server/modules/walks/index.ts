@@ -29,15 +29,17 @@ const json = (line: string): any => {
     return JSON.parse(line.trim().replace(/,$/, ""));
   } catch {}
 };
+/** What stands in a list, on a tab and in a question is shown as it is, and there a backtick would be only that. */
+const heading = (x: unknown) => words(typeof x === "string" ? x.replaceAll("`", "") : x, 120);
 /** One line of what was written: a stop at a place that is there, or something about the whole. */
 export function heard(line: string, files: Map<string, string[]>): Partial<Body> & { stop?: Stop } {
   const m = json(line);
   if (!m || typeof m !== "object") return {};
-  const [what, tries, next] = [words(m.what, 1200), words(m.try, 500), words(m.next, 120)];
+  const [what, tries, next] = [words(m.what, 1200), words(m.try, 500), heading(m.next)];
   if (what) return { what };
   if (tries) return { tries: [tries] };
   if (next) return { next: [next.replace(/[?.]$/, "")] };
-  const [title, text, see] = [words(m.title, 120), words(m.text, 2500), words(m.see, 1000)];
+  const [title, text, see] = [heading(m.title), words(m.text, 2500), words(m.see, 1000)];
   const path = words(m.file, 1000)?.replace(/^\.\//, "");
   const lines = path && files.get(path);
   if (!lines || !title || !text || !Number.isInteger(m.from)) return {};

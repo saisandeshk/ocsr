@@ -72,7 +72,7 @@ registerLookup({
               ? [
                   {
                     title: `Show me: ${q}`,
-                    note: `in ${far.name}, gets its code first`,
+                    note: `gets ${far.name} first`, // short: beside it stands a whole question
                     icon: Footprints,
                     run: () => fetch(q),
                   },

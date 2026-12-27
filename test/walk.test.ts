@@ -116,6 +116,13 @@ test("a stop is taken when its place is in the code, and not otherwise", () => {
   assert.equal(heard(JSON.stringify({ ...stop, ask: "Why?", answer: "So." }), all).stop?.answer, "So.");
   assert.deepEqual(heard('{"what":"A thing."}', all), { what: "A thing." });
   assert.deepEqual(heard('{"next":"How does it learn?"}', all), { next: ["How does it learn"] });
+  // A title and a question stand in lists, where a backtick would be seen as one.
+  assert.equal(
+    heard(JSON.stringify({ ...stop, title: "Calling `forward` once" }), all).stop?.title,
+    "Calling forward once",
+  );
+  assert.deepEqual(heard('{"next":"What `forward` hands on"}', all), { next: ["What forward hands on"] });
+  assert.equal(heard(JSON.stringify({ ...stop, text: "`x` goes in." }), all).stop?.text, "`x` goes in.");
   assert.deepEqual(heard("Here is the walk:", all), {});
   assert.deepEqual(heard("null", all), {});
 });
@@ -606,14 +613,14 @@ test(
       await p.keyboard.press("Alt+Shift+G");
       await p.getByRole("option", { name: "Around tiny gets its code first" }).waitFor();
       await p.getByPlaceholder("What do you want to understand?").fill("how far it counts");
-      await p.getByRole("option", { name: "Show me: how far it counts in tiny, gets its code first" }).click();
+      await p.getByRole("option", { name: "Show me: how far it counts gets tiny first" }).click();
       await walk.getByRole("heading", { name: "how far it counts" }).waitFor();
       await walk.getByRole("button", { name: /It counts to four/ }).waitFor();
       assert.equal(readFileSync(join(d.home, "workspaces", id, "tiny/train.py"), "utf8"), train);
       // Now that it is here, nothing is said of getting it.
       await p.keyboard.press("Alt+Shift+G");
       await p.getByRole("option", { name: /Around tiny/ }).waitFor();
-      assert.equal(await p.getByText("gets its code first").count(), 0);
+      assert.equal(await p.getByText(/^gets .* first$/).count(), 0);
       // There is no page at this address that could be a course.
       assert.deepEqual(
         a.errors.filter((e) => !/(routes.read|tiny.git)$/.test(e)),
