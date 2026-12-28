@@ -516,7 +516,8 @@ describe("with the language servers", { concurrency: 3 }, () => {
     if (!s) return t.skip("the server for the shell is not here");
     await d.api("PUT", `/workspaces/${s.id}/file/lib.sh`, { text: "hello() { echo hello; }\n" });
     assert.deepEqual((await s.offered("source ¦\n", "./lib.sh")).map((i) => i.label), ["./lib.sh"]); // prettier-ignore
-    const names = await s.offered("own=1\necho $¦\n", "HOME");
+    // The names of the system are there at once, the one of the file when the server has read it.
+    const names = await s.offered("own=1\necho $¦\n", "own");
     assert.deepEqual(names.slice(0, 3).map((i) => i.label), ["own", "HOME", "PATH"]); // prettier-ignore
     assert.ok(!names.some((i) => i.label === "ls"), "no programs");
     s.write("source ./lob.sh\n");
