@@ -123,14 +123,18 @@ test("a small array stands in the call as one would type it, and the rows of a l
     "rows/_load.py": loader.text,
     "rows/solution.py": "def twice(k, a):\n    return a\n",
     "rows/tests.py":
-      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_small():\n    assert twice(7, np.eye(2)).sum() == 4\n\ndef test_large():\n    assert twice(7, a=np.arange(70.).reshape(7, 10)).sum() == 4\n",
+      "import numpy as np\nfrom _load import load_solution\ntwice = load_solution(__file__).twice\n\ndef test_small():\n    assert twice(7, np.eye(2)).sum() == 4\n\ndef test_large():\n    assert twice(7, a=np.arange(70.).reshape(7, 10)).sum() == 4\n\ndef test_many():\n    assert twice(1, [np.eye(2), np.zeros(3)]) is None\n",
   });
-  const [small, large] = (await check("rows/solution.py")).results.map((r) => r.call!);
+  const { results } = await check("rows/solution.py");
+  const [small, large, many] = results.map((r) => r.call!);
   assert.equal(small, "twice(7, [[1., 0.], [0., 1.]])");
   const lines = large.split("\n");
   assert.deepEqual([lines[0], lines[1], lines.at(-1)], ["twice(", "  k=7,", ")"]);
   assert.match(lines[2], /^  a=\[\[ ?0\.,/);
   assert.equal(lines[3].indexOf("["), lines[2].indexOf("[") + 1);
+  // The weights of a network: each array has a place of its own.
+  assert.equal(many, "twice(1, [[[1., 0.], [0., 1.]], [0., 0., 0.]])");
+  assert.equal(results[2].returned, "[\n  [[1., 0.],\n   [0., 1.]]   float64, shape (2, 2),\n  [0., 0., 0.],\n]");
 });
 test("what a test replaces in a solution is there again for the next one", async (t) => {
   if (!here) return t.skip();

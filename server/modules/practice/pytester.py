@@ -33,13 +33,35 @@ def show(v):
         if np is not None and isinstance(v, np.ndarray):
             s = np.array2string(v, separator=", ", threshold=60, edgeitems=4); s += "" if v.dtype.kind in "fib" and v.ndim == 1 else f"   {v.dtype}, shape {v.shape}"
         elif np is not None and isinstance(v, np.generic): s = repr(v.item())
-        elif isinstance(v, (list, tuple)) and np is not None and any(isinstance(x, (np.ndarray, np.generic)) for x in v): s = ("[%s]" if isinstance(v, list) else "(%s)") % ", ".join(show(x) for x in v)
+        elif arrays(v): s = several(v, show)
+        elif isinstance(v, (list, tuple)) and np is not None and any(isinstance(x, np.generic) for x in v): s = ("[%s]" if isinstance(v, list) else "(%s)") % ", ".join(show(x) for x in v)
         elif type(v).__name__ == "Tensor": s = repr(v)
         elif type(v).__name__ in ("ApproxScalar", "ApproxSequenceLike", "ApproxNumpy", "ApproxMapping"): s = "about " + show(v.expected)
         else: s = repr(v)
     except Exception as e:
         s = f"<{type(v).__name__}: {e}>"
     return s if len(s) <= MOST else s[:MOST] + " …"
+
+
+def arrays(v):
+    """Whether it is a list, a tuple or a dict with arrays in it, such as the weights of a network."""
+    if type(v) not in (list, tuple, dict): return False
+    return any(type(x).__name__ in ("ndarray", "Tensor") or arrays(x) for x in (v.values() if type(v) is dict else v))
+
+
+def several(v, one):
+    """Each array in a line of its own, or all in one line where there is room for them."""
+    a, b = {list: "[]", tuple: "()", dict: "{}"}[type(v)]
+    parts = [f"{k!r}: {one(x)}" for k, x in list(v.items())[:12]] if type(v) is dict else [one(x) for x in v[:12]]
+    line = a + ", ".join(parts) + ("," if type(v) is tuple and len(v) == 1 else "") + b
+    if len(line) <= 72 and "\n" not in line and len(v) <= 12: return line
+    return "\n".join([a, *("  " + under(p, 2) + "," for p in parts), *([f"  … and {len(v) - 12} more"] if len(v) > 12 else []), b])
+
+
+def under(s, by):
+    """The rows of an array stand under each other, and what is listed one step further in."""
+    first = s.split("\n")[0]; begins = re.search(r"tensor\(|\[", first) if first[-1:] not in ("[", "(", "{") else None
+    return s.replace("\n", "\n" + " " * (by + (begins.start() if begins else 0)))
 
 
 def pythonic(s):
@@ -54,6 +76,7 @@ def pythonic(s):
 
 def brief(v):
     """An argument: a small array in one line, as one would type it. Of a larger one the shape is worth knowing."""
+    if arrays(v): return several(v, brief)[:MOST]
     s = show(v)
     if np is None or not isinstance(v, np.ndarray) or v.size > 60: return s
     line = re.sub(r"\s*\n\s*", " ", np.array2string(v, separator=", ", threshold=60, max_line_width=10**6)) + ("" if v.dtype.kind in "fib" else f"   {v.dtype}")
@@ -67,8 +90,7 @@ def called(f, a, k):
     given = [brief(x) for x in a]; more = [f"{n}={brief(x)}" for n, x in k.items()]; line = f"{f.__name__}({', '.join(given + more)})"
     if len(line) <= 76 and "\n" not in line: return line
     rows = [f"{names[i]}={s}" if i < len(names) else s for i, s in enumerate(given)] + more
-    # The rows of an array stand under each other.
-    return f"{f.__name__}(\n" + ",\n".join("  " + r.replace("\n", "\n" + " " * (2 + r.index("[") if "[" in r.split("\n")[0] else 2)) for r in rows) + "\n)"
+    return f"{f.__name__}(\n" + ",\n".join("  " + under(r, 2) for r in rows) + "\n)"
 
 
 def spoken(name):
